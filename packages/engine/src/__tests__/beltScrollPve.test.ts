@@ -1560,4 +1560,162 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
     expect(buffRun.getPhase()).toBe('CAMPAIGN_DEFEAT');
     expect(buffRun.world.pve?.activeTownBuff).toBeNull();
   });
+
+  it('rejects connected-host non-host guests and queued spectators across all 5 Sanctuary Town mutation actions and LEAVE_TOWN', () => {
+    const m = new MatchMachine({
+      roomId: 'town_auth_guard',
+      roomCode: 'TWN2',
+      matchSeed: 6160,
+      config: {
+        matchMode: 'pve_campaign',
+        campaignMissionId: 'ch1_crownhold_keep',
+        difficulty: 'normal',
+        autoFillBots: false,
+      },
+    });
+    m.addPlayer({ id: 'h1', name: 'Host', fighterId: 'bramble' });
+    m.addPlayer({ id: 'h2', name: 'Guest', fighterId: 'voltbean' });
+    expect(
+      m.syncCampaignProgress('h1', {
+        schemaVersion: 3,
+        completedChapters: [],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        partyGold: 450,
+      }).ok,
+    ).toBe(true);
+
+    expect(m.enterMapNode('h1', 'node_town_oakhaven').ok).toBe(true);
+    expect(m.getPhase()).toBe('PVE_TOWN');
+
+    // Seed one completed active bounty so TOWN_CLAIM_BOUNTY would succeed if auth were bypassed
+    m.world.pve!.activeBounties.push({
+      bountyId: 'bounty_ironpaw_sweep',
+      progress: 20,
+      completed: true,
+    });
+
+    // Mid-run joiner enters as SPECTATOR_QUEUED while in PVE_TOWN
+    const specRes = m.addPlayer({ id: 'spec', name: 'QueuedSpec', fighterId: 'peachy' });
+    expect(specRes.ok).toBe(true);
+    expect(findPlayer(m.world, 'spec')?.lifecycle).toBe('SPECTATOR_QUEUED');
+
+    const goldBefore = m.world.pve!.partyGold;
+    for (const actorId of ['h2', 'spec'] as const) {
+      expect(m.townTalkNpc(actorId, 'elder_rowan')).toEqual({ ok: false, reason: 'UNAUTHORIZED' });
+      expect(m.townOrderMeal(actorId, 'hearth_stew')).toEqual({
+        ok: false,
+        reason: 'UNAUTHORIZED',
+      });
+      expect(m.townAcceptBounty(actorId, 'bounty_canopy_culling')).toEqual({
+        ok: false,
+        reason: 'UNAUTHORIZED',
+      });
+      expect(m.townClaimBounty(actorId, 'bounty_ironpaw_sweep')).toEqual({
+        ok: false,
+        reason: 'UNAUTHORIZED',
+      });
+      expect(m.townBuyCurio(actorId, 'curio_training_tome')).toEqual({
+        ok: false,
+        reason: 'UNAUTHORIZED',
+      });
+      expect(m.leaveTown(actorId)).toEqual({ ok: false, reason: 'UNAUTHORIZED' });
+    }
+
+    // Shared party state remains completely untouched
+    expect(m.world.pve!.partyGold).toBe(goldBefore);
+    expect(m.world.pve!.activeTownBuff).toBeNull();
+    expect(m.world.pve!.talkedNpcIds).toEqual([]);
+    expect(m.world.pve!.activeBounties).toHaveLength(1);
+    expect(m.world.pve!.completedBountyIds).toEqual([]);
+    expect(m.world.pve!.purchasedCurioIds).toEqual([]);
+
+    // Even when host and active guest disconnect, queued spectator remains unauthorized
+    expect(m.disconnectPlayer('h1')).toBe(true);
+    expect(m.disconnectPlayer('h2')).toBe(true);
+    expect(m.townTalkNpc('spec', 'elder_rowan')).toEqual({ ok: false, reason: 'UNAUTHORIZED' });
+    expect(m.townOrderMeal('spec', 'hearth_stew')).toEqual({ ok: false, reason: 'UNAUTHORIZED' });
+    expect(m.townAcceptBounty('spec', 'bounty_canopy_culling')).toEqual({
+      ok: false,
+      reason: 'UNAUTHORIZED',
+    });
+    expect(m.townClaimBounty('spec', 'bounty_ironpaw_sweep')).toEqual({
+      ok: false,
+      reason: 'UNAUTHORIZED',
+    });
+    expect(m.townBuyCurio('spec', 'curio_training_tome')).toEqual({
+      ok: false,
+      reason: 'UNAUTHORIZED',
+    });
+    expect(m.leaveTown('spec')).toEqual({ ok: false, reason: 'UNAUTHORIZED' });
+
+    // Reconnecting active guest during host disconnect grace allows town delegation cleanly
+    expect(m.reconnectPlayer('h2')).toBe(true);
+    expect(m.townTalkNpc('h2', 'elder_rowan').ok).toBe(true);
+  });
+
+  it('preserves LOBBY_WARMUP synced v3 activeTownBuff and town state across START_MATCH while clearing activeTownBuff on full playAgain reset', () => {
+    const m = new MatchMachine({
+      roomId: 'town_lobby_start_match',
+      roomCode: 'TWN3',
+      matchSeed: 7170,
+      config: {
+        matchMode: 'pve_campaign',
+        campaignMissionId: 'ch1_crownhold_keep',
+        difficulty: 'normal',
+        autoFillBots: false,
+      },
+    });
+    m.addPlayer({ id: 'h1', name: 'Host', fighterId: 'bramble' });
+
+    expect(
+      m.syncCampaignProgress('h1', {
+        schemaVersion: 3,
+        completedChapters: ['ch1_crownhold_keep'],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        partyGold: 220,
+        talkedNpcIds: ['elder_rowan'],
+        activeTownBuff: 'ember_roast',
+        activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 4, completed: false }],
+        completedBountyIds: ['bounty_canopy_culling'],
+        purchasedCurioIds: ['curio_training_tome'],
+      }).ok,
+    ).toBe(true);
+
+    const lobbyRoom = m.getRoomStatePayload(TEST_LLM_STATUS);
+    expect(lobbyRoom.pveState?.activeTownBuff).toBe('ember_roast');
+
+    expect(m.startMatch().ok).toBe(true);
+    expect(m.getPhase()).toBe('STORY_BRIEFING');
+    expect(m.world.pve?.currentTownId).toBeNull();
+    expect(m.world.pve?.activeTownBuff).toBe('ember_roast');
+    expect(m.world.pve?.talkedNpcIds).toEqual(['elder_rowan']);
+    expect(m.world.pve?.activeBounties).toEqual([
+      { bountyId: 'bounty_ironpaw_sweep', progress: 4, completed: false },
+    ]);
+    expect(m.world.pve?.completedBountyIds).toEqual(['bounty_canopy_culling']);
+    expect(m.world.pve?.purchasedCurioIds).toEqual(['curio_training_tome']);
+
+    // Buff remains active into ROUND_ACTIVE and boosts damageDealtMult
+    expect(m.skipStory('h1').ok).toBe(true);
+    for (let i = 0; i < PHASE_DURATIONS.ROUND_INTRO * TICK_RATE + 3; i++) {
+      m.tick();
+    }
+    expect(m.getPhase()).toBe('ROUND_ACTIVE');
+    expect(m.world.pve?.activeTownBuff).toBe('ember_roast');
+    const h1 = findPlayer(m.world, 'h1')!;
+    const boostedDmg = h1.mods.damageDealtMult;
+    m.world.pve!.activeTownBuff = null;
+    recomputePlayerModifiers(m.world, h1);
+    expect(boostedDmg).toBeCloseTo(h1.mods.damageDealtMult * 1.18, 2);
+
+    // Full run reset via playAgain clears activeTownBuff back to null/omitted
+    m.world.pve!.activeTownBuff = 'ember_roast';
+    m.playAgain('replay');
+    expect(m.getPhase()).toBe('LOBBY_WARMUP');
+    expect(m.getRoomStatePayload(TEST_LLM_STATUS).pveState?.activeTownBuff).toBeUndefined();
+    expect(m.startMatch().ok).toBe(true);
+    expect(m.world.pve?.activeTownBuff).toBeNull();
+  });
 });

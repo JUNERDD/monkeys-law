@@ -111,6 +111,18 @@ describe('StartScreen arcade title UI', () => {
     expect(zhHtml).toContain('蜜桃舞姬');
     expect(zhHtml).toContain('繁花风暴华尔兹');
     expect(zhHtml).not.toContain('AI 模型服务');
+
+    // Fresh campaign (0 chapters cleared) shows updated 16-chapter subtitle copy in both EN and zh-CN
+    const freshEnHtml = renderWithLocale(
+      'en',
+      createElement(StartScreen, makeProps({ completedChaptersCount: 0, totalChaptersCount: 16 })),
+    );
+    expect(freshEnHtml).toContain('Shattered Crown · 16 chapters for 1-6 heroes');
+    const freshZhHtml = renderWithLocale(
+      'zh-CN',
+      createElement(StartScreen, makeProps({ completedChaptersCount: 0, totalChaptersCount: 16 })),
+    );
+    expect(freshZhHtml).toContain('碎冠纪元 · 16 大章节 1-6 人联机闯关');
   });
 
   it('auto-expands the Join Room form when joinCodeInput is prefilled and shows dismissible error banners', () => {

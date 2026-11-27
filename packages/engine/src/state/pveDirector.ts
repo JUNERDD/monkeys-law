@@ -143,13 +143,15 @@ export class PveDirector {
     if (!opts?.keepStory) this.epochs.storyEpoch = null;
   }
 
-  resetRunState(): void {
+  resetRunState(opts?: { readonly preserveActiveTownBuff?: boolean }): void {
     this.trackers.activeRelicIds = [];
     this.trackers.campaignElapsedSec = 0;
     this.trackers.returnChapterAfterSideQuest = null;
     this.trackers.pendingWaveTwist = 'none';
     this.store.currentTownId = null;
-    this.store.activeTownBuff = null;
+    if (!opts?.preserveActiveTownBuff) {
+      this.store.activeTownBuff = null;
+    }
     this.pendingCrossroadsMutator = null;
     this.epochs.bossMutatorSeq = 0;
     this.epochs.bossBanterSeq = 0;

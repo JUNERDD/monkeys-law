@@ -4527,4 +4527,149 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     );
     renderer.dispose();
   });
+
+  it('renders all 4 expansion Arena MapIds (sunspire_bazaar, clockwork_harbor, whispering_bamboo, obsidian_throne) across procedural and panoramic passes', () => {
+    const expansionMaps: readonly MapId[] = [
+      'sunspire_bazaar',
+      'clockwork_harbor',
+      'whispering_bamboo',
+      'obsidian_throne',
+    ];
+    const fakePanorama = { naturalWidth: 2560, naturalHeight: 1086 } as HTMLImageElement;
+    const fakeMid = { naturalWidth: 1280, naturalHeight: 360 } as HTMLImageElement;
+
+    for (const mapId of expansionMaps) {
+      const entry = getMapCatalogEntry(mapId);
+      const theme = resolveMapTheme(mapId);
+      expect(entry).toBeDefined();
+      expect(theme.id).toBe(mapId);
+      expect(MAP_VISUAL_THEMES[mapId]).toBe(theme);
+      expect(STAGE_PARALLAX_BY_ID[mapId]).toBeDefined();
+
+      const { canvas, ctx, drawOps } = createMockCanvas();
+      const renderer = new CanvasArenaRenderer(canvas);
+      renderer.resize(1440, 900, 1);
+      renderer.setSafeInsets({ top: 62, bottom: 96, left: 16, right: 16 });
+
+      const mapSnap = makeSnapshot({
+        phase: 'ROUND_ACTIVE',
+        arena: {
+          ...makeSnapshot().arena,
+          mapId,
+          lavaY: mapId === 'obsidian_throne' ? 420 : null,
+          platforms: [
+            {
+              id: `${mapId}:floor`,
+              x: 0,
+              y: 160,
+              w: 920,
+              h: 56,
+              kind: 'solid',
+              passThrough: false,
+              vx: 0,
+              vy: 0,
+              state: 'intact',
+              material: mapId === 'clockwork_harbor' ? 'steel' : 'stone',
+              styleTag: 'vault',
+            },
+            {
+              id: `${mapId}:upper`,
+              x: -260,
+              y: 10,
+              w: 220,
+              h: 20,
+              kind: mapId === 'clockwork_harbor' ? 'conveyor' : 'passthrough',
+              passThrough: mapId !== 'clockwork_harbor',
+              vx: 0,
+              vy: 0,
+              state: 'intact',
+              material: mapId === 'whispering_bamboo' ? 'wood' : 'stone',
+              ...(mapId === 'clockwork_harbor' ? { conveyorSpeed: 110 } : {}),
+            },
+            {
+              id: `${mapId}:wall`,
+              x: 320,
+              y: 80,
+              w: 28,
+              h: 110,
+              kind: 'breakable_wall',
+              passThrough: false,
+              vx: 0,
+              vy: 0,
+              state: 'cracked',
+              destructible: true,
+              hp: 15,
+              maxHp: 40,
+              material: 'stone',
+            },
+          ],
+          props: [
+            {
+              id: `${mapId}:crate`,
+              kind: 'crate',
+              x: -120,
+              y: 110,
+              vx: 0,
+              vy: 0,
+              w: PROP_STATS.crate.w,
+              h: PROP_STATS.crate.h,
+              hp: PROP_STATS.crate.hp,
+              maxHp: PROP_STATS.crate.hp,
+              state: 'intact',
+            },
+            {
+              id: `${mapId}:crystal`,
+              kind: 'crystal',
+              x: 180,
+              y: 110,
+              vx: 0,
+              vy: 0,
+              w: PROP_STATS.crystal.w,
+              h: PROP_STATS.crystal.h,
+              hp: PROP_STATS.crystal.hp,
+              maxHp: PROP_STATS.crystal.hp,
+              state: 'intact',
+            },
+          ],
+        },
+        players: [
+          makePlayer({ id: 'p1', name: 'HeroA', fighterId: 'bramble', x: -160, y: 110 }),
+          makePlayer({ id: 'p2', name: 'HeroB', fighterId: 'zestlock', x: 180, y: 110 }),
+        ],
+      });
+
+      // 1) Procedural cel-vector stage backdrop (no raster image loaded)
+      const stageSpy = vi.spyOn(arenaAssets, 'getStageImage').mockReturnValue(null);
+      const midSpy = vi.spyOn(arenaAssets, 'getStageParallaxMid').mockReturnValue(null);
+      try {
+        expect(() => renderer.render(mapSnap, 3000, 1 / 60, 'p1')).not.toThrow();
+        expect(drawOps.length).toBeGreaterThan(20);
+        expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length);
+        const translates = ctx.translate.mock.calls as [number, number][];
+        expect(translates.every(([tx, ty]) => Number.isFinite(tx) && Number.isFinite(ty))).toBe(
+          true,
+        );
+
+        // 2) Panoramic stage + midground parallax pass
+        stageSpy.mockReturnValue(fakePanorama);
+        midSpy.mockReturnValue(fakeMid);
+        ctx.drawImage.mockClear();
+        expect(() => renderer.render(mapSnap, 3032, 1 / 60, 'p1')).not.toThrow();
+        expect(ctx.drawImage).toHaveBeenCalled();
+        expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length);
+      } finally {
+        stageSpy.mockRestore();
+        midSpy.mockRestore();
+      }
+
+      // Camera zoom stays within catalog min/max bounds and coordinates round-trip accurately
+      expect(renderer.getCameraZoom()).toBeGreaterThanOrEqual((entry?.cameraMinZoom ?? 0.2) - 0.01);
+      expect(renderer.getCameraZoom()).toBeLessThanOrEqual((entry?.cameraMaxZoom ?? 1.2) + 0.01);
+      const screenPt = renderer.worldToScreen(-160, 110);
+      const worldPt = renderer.screenToWorld(screenPt.x, screenPt.y);
+      expect(worldPt.x).toBeCloseTo(-160, 4);
+      expect(worldPt.y).toBeCloseTo(110, 4);
+      renderer.dispose();
+    }
+  });
 });

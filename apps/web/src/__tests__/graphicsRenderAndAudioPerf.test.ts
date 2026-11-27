@@ -303,6 +303,19 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
     ctx.fillText.mockClear();
     renderer.render(snap, 1032, 1 / 60, 'p1');
     expect(ctx.fillText.mock.calls.some((c) => String(c[0]).includes('丢包'))).toBe(false);
+
+    // Belt-scroll top safe inset (108px) positions telemetry plaque cleanly below ~106px PvePartyHudCards
+    renderer.setSafeInsets({ top: 108, bottom: 24, left: 16, right: 16 });
+    renderer.setGraphicsProfile(lowWithFps);
+    renderer.setCurrentFps(60);
+    renderer.setPacketLossPct(0);
+    renderer.setLocale('en');
+    ctx.roundRect.mockClear();
+    renderer.render(snap, 1048, 1 / 60, 'p1');
+    const plaqueRoundRects = ctx.roundRect.mock.calls.filter(
+      (c) => Number(c[0]) === 28 && Number(c[3]) === 24,
+    );
+    expect(plaqueRoundRects.map((c) => Number(c[1]))).toEqual([118, 116]);
     renderer.dispose();
 
     // Backdrop overdraw elimination: loaded stageImg skips sky gradient fillRect & motes/vignette gate

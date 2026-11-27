@@ -43,7 +43,7 @@ export const EN_CORE_MESSAGES: CoreMessages = {
     arenaModeTitle: 'Arena Brawl',
     arenaModeDesc: "PvP chaos with live AI Monkey's Paw rule twists",
     storyModeTitle: 'Co-op Story',
-    storyModeDesc: 'Shattered Crown · 12 chapters for 1-6 heroes',
+    storyModeDesc: 'Shattered Crown · 16 chapters for 1-6 heroes',
     storyModeProgress: (cleared, total) => `Shattered Crown · ${cleared}/${total} chapters cleared`,
     joinRoomTitle: 'Join Room',
     joinRoomDesc: 'Enter a friend room code to jump right in',

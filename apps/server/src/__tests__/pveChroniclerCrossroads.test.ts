@@ -844,6 +844,41 @@ describe('Split Narrative/Forge Quota, Belt-Scroll PvE WS Routing, Crossroads & 
     expect(room.machine.world.pve?.currentTownId).toBe('town_oakhaven');
     expect(room.machine.world.pve?.unlockedNodeIds).toContain('node_shop_keep');
 
+    // 2b. Mid-run joiner enters as SPECTATOR_QUEUED; both connected-host guest and queued spectator are UNAUTHORIZED on all 6 Town WS actions
+    const specWs = await TestWsClient.connect(bound.wsUrl);
+    activeClients.push(specWs);
+    specWs.send({ type: 'JOIN_ROOM', playerName: 'TownSpec', roomCode });
+    const specW = await specWs.waitFor<WelcomeMessage>((m) => m.type === 'WELCOME');
+    expect(room.machine.world.players.find((p) => p.id === specW.playerId)?.lifecycle).toBe(
+      'SPECTATOR_QUEUED',
+    );
+
+    const townAuthMessages = [
+      { type: 'TOWN_TALK_NPC' as const, npcId: 'elder_rowan' as const },
+      { type: 'TOWN_ORDER_MEAL' as const, buffId: 'hearth_stew' as const },
+      { type: 'TOWN_ACCEPT_BOUNTY' as const, bountyId: 'bounty_ironpaw_sweep' as const },
+      { type: 'TOWN_CLAIM_BOUNTY' as const, bountyId: 'bounty_ironpaw_sweep' as const },
+      { type: 'TOWN_BUY_CURIO' as const, offerId: 'curio_training_tome' as const },
+      { type: 'LEAVE_TOWN' as const },
+    ];
+    for (const client of [guestWs, specWs]) {
+      for (const blockedMsg of townAuthMessages) {
+        const fromIdx = client.messages.length;
+        client.send(blockedMsg);
+        const err = await client.waitFor<ServerErrorMessage>(
+          (m) => m.type === 'ERROR' && m.code === 'UNAUTHORIZED',
+          { fromIndex: fromIdx },
+        );
+        expect(err.code).toBe('UNAUTHORIZED');
+      }
+    }
+    expect(room.machine.getPhase()).toBe('PVE_TOWN');
+    expect(room.machine.world.pve?.partyGold).toBe(500);
+    expect(room.machine.world.pve?.talkedNpcIds).toEqual([]);
+    expect(room.machine.world.pve?.activeTownBuff).toBeNull();
+    expect(room.machine.world.pve?.activeBounties).toEqual([]);
+    expect(room.machine.world.pve?.purchasedCurioIds).toEqual(['curio_spirit_bond']);
+
     // 3. TOWN_TALK_NPC, TOWN_ORDER_MEAL, TOWN_ACCEPT_BOUNTY, TOWN_BUY_CURIO + BUY_SHOP_ITEM & ALLOCATE_STAT_POINT in PVE_TOWN
     hostWs.send({ type: 'TOWN_TALK_NPC', npcId: 'elder_rowan' });
     await waitUntil(() => room.machine.world.pve?.talkedNpcIds.includes('elder_rowan') === true);

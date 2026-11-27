@@ -42,7 +42,7 @@ export const ZH_CN_CORE_MESSAGES: CoreMessages = {
     arenaModeTitle: '竞技场大乱斗',
     arenaModeDesc: '多人浮空激战 · 回合间 AI 猴爪改规则',
     storyModeTitle: '合作剧情战役',
-    storyModeDesc: '碎冠纪元 · 12 大章节 1-6 人联机闯关',
+    storyModeDesc: '碎冠纪元 · 16 大章节 1-6 人联机闯关',
     storyModeProgress: (cleared, total) => `碎冠纪元 · 已通关 ${cleared}/${total} 章`,
     joinRoomTitle: '加入好友房间',
     joinRoomDesc: '输入房间号，立即与好友同台开战',

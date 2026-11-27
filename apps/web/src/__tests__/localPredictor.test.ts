@@ -524,7 +524,16 @@ describe('LocalPlayerPredictor & SnapshotInterpolator integration', () => {
         isBeltScrollCombat: true,
         viewportWidth: 1280,
       }),
-    ).toEqual({ top: 86, bottom: 76, left: 16, right: 16 });
+    ).toEqual({ top: 108, bottom: 76, left: 16, right: 16 });
+    expect(
+      computeArenaSafeInsets({
+        isInRoom: true,
+        activePhase: 'ROUND_ACTIVE',
+        hasBossBar: false,
+        isBeltScrollCombat: true,
+        viewportWidth: 640,
+      }),
+    ).toEqual({ top: 114, bottom: 24, left: 16, right: 16 });
   });
 
   it('retires already-acked jumpPressed and directional pulses inside partially-acked coalesced slots and pending buffers (#32.1)', () => {
