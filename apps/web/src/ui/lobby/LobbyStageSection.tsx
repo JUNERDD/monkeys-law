@@ -120,8 +120,8 @@ export function LobbyStageSection({
               }}
               className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border-[2.5px] text-left transition-[border-color,background-color,transform] duration-150 disabled:cursor-default ${
                 selected
-                  ? 'border-[#f4c430] bg-[var(--surface-elevated)] text-[var(--ink-primary)] shadow-[0_3px_0_#12100e] ring-1 ring-[#181412]'
-                  : 'border-[#181412] bg-[var(--surface-input)] text-[var(--ink-muted)] shadow-[0_2.5px_0_#12100e] hover:border-[#d4a44a]/70 hover:text-[var(--ink-primary)]'
+                  ? 'border-[#181412] bg-gradient-to-b from-[#3b2f16] to-[#231b0d] text-[#FEF08A] shadow-[0_3.5px_0_#12100e] ring-2 ring-inset ring-[#f4c430]'
+                  : 'border-[#181412] bg-[#121c16] text-[var(--ink-muted)] shadow-[0_2.5px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/25 hover:-translate-y-0.5 hover:text-[var(--ink-primary)] hover:ring-[#d4a44a]/65'
               }`}
             >
               <div className="relative w-full">

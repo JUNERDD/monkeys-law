@@ -70,7 +70,7 @@ function PvePartyHeroCardInner({
   return (
     <div
       data-testid={`pve-hero-card-${p.id}`}
-      className={`relative flex min-w-0 flex-col select-none transition-opacity duration-200 ${
+      className={`relative flex min-w-0 flex-col overflow-visible rounded-xl border-[2.5px] border-[#181412] bg-[#131d17] px-2 pb-1.5 pt-1 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/32 select-none transition-opacity duration-200 ${
         isEliminated && !isDownedPve ? 'opacity-50 grayscale' : isDownedPve ? 'opacity-90' : ''
       }`}
     >
@@ -90,7 +90,7 @@ function PvePartyHeroCardInner({
         )}
       </div>
 
-      {/* Frameless Portrait Frame + Right Stacked Inked Bars */}
+      {/* Portrait Frame + Right Stacked Opaque Inked Bars */}
       <div className="flex items-start gap-2">
         <div className="relative h-[54px] w-[54px] shrink-0">
           <div
@@ -131,7 +131,7 @@ function PvePartyHeroCardInner({
           />
         </div>
 
-        {/* Right Stacked Inked Bars (zero outer card background!) */}
+        {/* Right Stacked Opaque Inked Bars */}
         <div className="flex min-w-0 flex-1 flex-col gap-[4px] pt-[3px]">
           {isDownedPve ? (
             <>
@@ -149,7 +149,7 @@ function PvePartyHeroCardInner({
                     ? messages.pve.revivingBadge(reviveProgress * 100)
                     : messages.pve.downedBadge
                 }
-                className="relative h-[11px] w-full overflow-hidden rounded-[3px] border-[2.5px] border-[#181412] bg-[#141110]/80 shadow-[0_2px_0_rgba(20,17,16,0.75)]"
+                className="relative h-[11px] w-full overflow-hidden rounded-[3px] border-[2.5px] border-[#181412] bg-[#141110] shadow-[0_2px_0_rgba(20,17,16,0.75)]"
               >
                 <div
                   className="relative h-full origin-left bg-[#34D399] transition-transform duration-150"
@@ -168,7 +168,7 @@ function PvePartyHeroCardInner({
                 aria-valuemax={maxHp}
                 aria-label={`${messages.pve.hpLabel} ${hp}/${maxHp}`}
                 title={`${messages.pve.hpLabel}: ${hp}/${maxHp}`}
-                className={`relative h-[11px] w-full overflow-hidden rounded-[3px] border-[2.5px] border-[#181412] bg-[#1b1412]/82 shadow-[0_2px_0_rgba(20,17,16,0.72)] ${
+                className={`relative h-[11px] w-full overflow-hidden rounded-[3px] border-[2.5px] border-[#181412] bg-[#1b1412] shadow-[0_2px_0_rgba(20,17,16,0.72)] ${
                   isLowHp ? 'animate-pulse ring-1 ring-[#FF4D4F]' : ''
                 }`}
               >
@@ -199,7 +199,7 @@ function PvePartyHeroCardInner({
                 aria-valuemax={maxMana}
                 aria-label={`${messages.pve.manaLabel} ${mana}/${maxMana}`}
                 title={`${messages.pve.manaLabel}: ${mana}/${maxMana}`}
-                className="relative h-[9px] w-[90%] overflow-hidden rounded-[3px] border-[2.5px] border-[#181412] bg-[#14191e]/82 shadow-[0_2px_0_rgba(20,17,16,0.72)]"
+                className="relative h-[9px] w-[90%] overflow-hidden rounded-[3px] border-[2.5px] border-[#181412] bg-[#14191e] shadow-[0_2px_0_rgba(20,17,16,0.72)]"
               >
                 <div
                   className="relative h-full w-full origin-left bg-[#29B6F6] transition-transform duration-150"
@@ -235,7 +235,7 @@ function PvePartyHeroCardInner({
               aria-valuemax={100}
               aria-label={xpAriaLabel}
               title={xpAriaLabel}
-              className={`relative h-[6px] flex-1 overflow-hidden rounded-[2px] border-[2px] border-[#181412] bg-[#1a141c]/80 ${
+              className={`relative h-[6px] flex-1 overflow-hidden rounded-[2px] border-[2px] border-[#181412] bg-[#1a141c] ${
                 ultReady ? 'va-ult-ready-pulse' : ''
               }`}
             >

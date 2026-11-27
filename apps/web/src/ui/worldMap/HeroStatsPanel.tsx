@@ -112,7 +112,8 @@ function HeroStatsPanelInner({
           const val = heroProgress.stats[statKey];
           const meta = STAT_META[statKey];
           const label = statLabels[statKey];
-          const fillRatio = Math.min(1, val / MAX_DISPLAY_STAT);
+          const rawRatio = Math.min(1, Math.max(0, val / MAX_DISPLAY_STAT));
+          const displayFillRatio = val > 0 ? Math.max(0.14, rawRatio) : 0;
           const plusEnabled = canAllocate && heroProgress.statPoints > 0 && val < MAX_STAT_VALUE;
 
           return (
@@ -146,10 +147,26 @@ function HeroStatsPanelInner({
                 </div>
               </div>
 
-              <div className="h-1.5 w-full overflow-hidden rounded-[3px] border border-[#181412] bg-[#09120c]">
+              <div className="relative h-2 w-full overflow-hidden rounded-[4px] border-[1.5px] border-[#181412] bg-[#09120c]">
                 <div
-                  className={`h-full origin-left bg-gradient-to-r ${meta.bgClass} transition-transform duration-200`}
-                  style={{ transform: `scaleX(${fillRatio})` }}
+                  className={`relative h-full origin-left bg-gradient-to-r ${meta.bgClass} transition-transform duration-200 ${
+                    val > 0 ? 'min-w-[10px]' : ''
+                  }`}
+                  style={{ transform: `scaleX(${displayFillRatio})` }}
+                >
+                  <div className="h-[2px] w-full bg-white/35" />
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-[#181412]/65"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#181412]/70"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-3/4 w-px bg-[#181412]/65"
                 />
               </div>
               <div className="truncate text-[9px] font-semibold text-[var(--ink-muted)]">

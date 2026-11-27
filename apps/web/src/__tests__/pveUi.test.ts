@@ -1909,4 +1909,54 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
     expect(pickerZhHtml).toContain('升空荆棘斩');
     expect(pickerZhHtml).toContain('挥舞荆棘长剑螺旋升空斩击敌人');
   });
+
+  it('WorldMapOverlay enforces size-contained 16:9 canvas, opaque backdrop scrim, visible Lv.1 stat bars, co-op node sync, and flush Story CG portraits', () => {
+    const mapHtml = renderWithLocale(
+      'en',
+      createElement(WorldMapOverlay, {
+        pveState: makePveState({
+          currentNodeId: 'node_ch1_keep',
+          unlockedNodeIds: ['node_ch1_keep', 'node_shop_keep'],
+        }),
+        localPlayerId: 'p1',
+        isHost: false,
+      }),
+    );
+
+    expect(mapHtml).toContain('bg-[#07100a]');
+    expect(mapHtml).not.toContain('bg-[#07100a]/86');
+    expect(mapHtml).not.toContain('bg-[#07100a]/94');
+    expect(mapHtml).toContain('[container-type:size]');
+    expect(mapHtml).toContain('data-testid="world-map-canvas"');
+    expect(mapHtml).toContain('100cqw');
+    expect(mapHtml).toContain('100cqh');
+    expect(mapHtml).toContain('min-w-[10px]');
+
+    const marchedMapHtml = renderWithLocale(
+      'en',
+      createElement(WorldMapOverlay, {
+        pveState: makePveState({
+          currentNodeId: 'node_shop_keep',
+          unlockedNodeIds: ['node_ch1_keep', 'node_shop_keep'],
+        }),
+        localPlayerId: 'p1',
+        isHost: false,
+      }),
+    );
+    expect(marchedMapHtml).toContain('data-testid="map-node-node_shop_keep" aria-pressed="true"');
+
+    const storyHtml = renderWithLocale(
+      'en',
+      createElement(StoryBriefingModal, {
+        pveState: makePveState(),
+        timeLeftSec: 25,
+        isHost: true,
+        onAdvanceStory: () => {},
+        onSkipStory: () => {},
+      }),
+    );
+    expect(storyHtml).toContain('data-testid="story-cg-portrait"');
+    expect(storyHtml).toContain('bottom-0');
+    expect(storyHtml).not.toContain('bottom-[152px]');
+  });
 });

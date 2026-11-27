@@ -3,6 +3,7 @@ import type { ActiveRuleSlot } from '@monkeys-law/shared';
 import { memo, useMemo, useState } from 'react';
 import { localizeRuleCard, useI18n } from '../i18n/index.js';
 import { pickBilingualText } from '../i18n/serverText.js';
+import { WaxSealNotchIcon } from './banners/HeroDockArtwork.js';
 import { ArenaIcon, CategoryGlyph } from './icons.js';
 import { CATEGORY_META, formatFairnessLabel, getCategoryLabel } from './primitives.js';
 
@@ -43,7 +44,7 @@ function TopRuleBarInner({
       <div className="va-hud-contain pointer-events-none fixed inset-x-0 top-2 z-30 flex flex-col items-center px-2 sm:px-3">
         <div
           data-testid="top-rule-bar-pve-clear"
-          className="pointer-events-auto inline-flex h-8 items-center gap-2 rounded-full border-[2.5px] border-[#181412] bg-[var(--surface-panel-glass)] px-3.5 text-[12px] font-extrabold text-[#f4d474] shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/45"
+          className="va-tarot-tray pointer-events-auto inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[12px] font-extrabold text-[#f4d474]"
         >
           <ArenaIcon name="paw" size={14} className="shrink-0 text-[#f4c430]" />
           <span>{pickBilingualText("Monkey's Paw Laws: Clear", '猴爪法则：平静', locale)}</span>
@@ -65,34 +66,38 @@ function TopRuleBarInner({
       }`}
     >
       <div
-        data-testid={isBeltScrollCombat ? 'top-rule-bar-belt-medallions' : undefined}
+        data-testid={
+          isBeltScrollCombat ? 'top-rule-bar-belt-medallions' : 'top-rule-bar-tarot-tray'
+        }
         className={
           isBeltScrollCombat
             ? 'pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
-            : `pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border-[2.5px] border-[#181412] px-1.5 shadow-[0_3px_0_#12100e] ring-1 ring-inset [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
-                allPvpSlotsEmpty ? 'h-9 bg-[#122017]/92 ring-[#d4a44a]/30' : 'h-11'
-              } ${
-                isPve
-                  ? 'bg-[#201627]/95 ring-[#d4a44a]/55'
-                  : allPvpSlotsEmpty
-                    ? ''
-                    : 'bg-[var(--surface-panel-glass)] ring-[#d4a44a]/38'
+            : `va-tarot-tray pointer-events-auto relative flex max-w-full items-center gap-1 overflow-x-auto rounded-[13px] px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+                allPvpSlotsEmpty ? 'h-9' : 'h-11'
               }`
         }
       >
+        {!isBeltScrollCombat && (
+          <span
+            aria-hidden="true"
+            className="hidden h-2 w-2 shrink-0 rotate-45 border border-[#181412] bg-[#d4a44a] sm:block"
+          />
+        )}
+
         {slotIndices.map((idx) => {
           const slot = slotsByIndex.get(idx);
           if (!slot) {
             return (
               <div
                 key={idx}
-                className={`flex shrink-0 items-center justify-center rounded-lg border border-[#181412] bg-[#0d1811]/90 font-bold text-[var(--ink-muted)]/65 ${
+                className={`va-tarot-notch flex shrink-0 items-center justify-center gap-1 rounded-[7px] font-extrabold tracking-wide text-[#c8b288]/70 ${
                   allPvpSlotsEmpty
-                    ? 'h-6 w-[56px] text-[10px] sm:w-[64px]'
-                    : 'h-8 w-[64px] text-[11px] sm:w-[76px]'
+                    ? 'h-[24px] w-[62px] text-[9.5px] sm:w-[70px]'
+                    : 'h-[32px] w-[68px] text-[10px] sm:w-[78px]'
                 }`}
               >
-                {messages.topRuleBar.slotLabel(idx + 1)}
+                <WaxSealNotchIcon />
+                <span className="truncate">{messages.topRuleBar.slotLabel(idx + 1)}</span>
               </div>
             );
           }
@@ -119,48 +124,48 @@ function TopRuleBarInner({
                   ? `relative flex h-7 max-w-[164px] shrink-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-full border-[2.5px] border-[#181412] px-2.5 text-left text-[11px] font-black shadow-[0_2.5px_0_#141110] transition-transform duration-150 hover:-translate-y-0.5 ${
                       isTripped
                         ? 'va-zap-flicker bg-[#3b1214] text-[#FCA5A5] line-through'
-                        : 'bg-[#2a1d34]/92 text-[#FEF3C7]'
+                        : 'bg-[#2a1d34]/95 text-[#FEF3C7]'
                     } ${isSelected ? 'ring-2 ring-[#FFD54F]' : ''}`
-                  : `va-text-sm relative flex h-8 shrink-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-lg border pl-2.5 pr-2 text-left font-bold transition-[background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      isPve ? 'max-w-[172px]' : 'max-w-[112px]'
+                  : `va-tarot-card relative flex h-[34px] shrink-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-[8px] pl-2.5 pr-2 text-left text-[11.5px] font-extrabold transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 ${
+                      isPve ? 'max-w-[172px]' : 'max-w-[122px]'
                     } ${
                       isTripped
-                        ? 'va-zap-flicker border-[var(--tone-danger)]/75 bg-[var(--surface-danger-bg)] text-[var(--tone-danger)] line-through'
-                        : isPve
-                          ? 'border-[#d4a44a]/70 bg-[#2d1e38] text-[#fef3c7] hover:border-[#f4c430] hover:bg-[#3a2748]'
-                          : 'border-[var(--border-hairline)] bg-[var(--surface-elevated)] text-[var(--ink-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated-hover)]'
-                    } ${isSelected ? 'ring-2 ring-[var(--accent-bright)]' : ''}`
+                        ? 'va-zap-flicker bg-[#3b1214]! text-[#FCA5A5] line-through'
+                        : 'text-[#FEF3C7]'
+                    } ${isSelected ? 'ring-2 ring-[#F4C430]' : ''}`
               }
             >
               {!isBeltScrollCombat && (
                 <span
                   aria-hidden="true"
-                  className={`absolute inset-y-0 left-0 w-[3px] ${
-                    isTripped ? 'bg-[var(--tone-danger)]' : meta.railClass
-                  }`}
+                  className="absolute inset-y-0 left-0 w-[4px] border-r border-[#181412]"
+                  style={{ backgroundColor: isTripped ? '#FF4D4F' : meta.bandHex }}
                 />
               )}
               {isTripped ? (
-                <ArenaIcon name="bolt" size={14} className="shrink-0 text-[var(--tone-danger)]" />
+                <ArenaIcon name="bolt" size={13} className="shrink-0 text-[var(--tone-danger)]" />
               ) : (
                 <CategoryGlyph
                   category={localizedRule.category}
-                  size={14}
+                  size={13}
                   className={`shrink-0 ${meta.inkOnPanelClass}`}
                 />
               )}
               <span className="truncate">{localizedRule.title}</span>
+              {!isBeltScrollCombat && !isTripped && (
+                <WaxSealNotchIcon sealed fillColor={meta.bandHex} />
+              )}
               {isDegraded && !isTripped && (
                 <span
                   className="shrink-0 text-[var(--tone-warning)]"
                   title={messages.topRuleBar.degradedTooltip}
                 >
-                  <ArenaIcon name="alert" size={14} />
+                  <ArenaIcon name="alert" size={13} />
                 </span>
               )}
               {slot.evictVotes > 0 && (
                 <span
-                  className="shrink-0 tabular-nums font-bold text-[var(--tone-danger)]"
+                  className="shrink-0 tabular-nums font-black text-[var(--tone-danger)]"
                   title={messages.topRuleBar.evictionVotesTooltip(slot.evictVotes)}
                 >
                   {slot.evictVotes}
@@ -169,16 +174,23 @@ function TopRuleBarInner({
             </button>
           );
         })}
+
+        {!isBeltScrollCombat && (
+          <span
+            aria-hidden="true"
+            className="hidden h-2 w-2 shrink-0 rotate-45 border border-[#181412] bg-[#d4a44a] sm:block"
+          />
+        )}
       </div>
 
       {inspectedSlot && inspectedRule && inspectedMeta && (
         <div
-          className="pointer-events-auto va-pop-in mt-2 w-full max-w-md overflow-hidden rounded-2xl border-[2.5px] border-[#181412] bg-[var(--card-surface)] text-[var(--card-ink)] shadow-[var(--shadow-card-tactile)]"
+          className="pointer-events-auto va-pop-in mt-2 w-full max-w-md overflow-hidden rounded-2xl border-[3px] border-[#181412] bg-[var(--card-surface)] text-[var(--card-ink)] shadow-[var(--shadow-card-tactile)]"
           onMouseEnter={() => setHoveredSlot(inspectedSlot.slotIndex)}
           onMouseLeave={() => setHoveredSlot(null)}
         >
           <div
-            className="flex items-center justify-between gap-2 border-b-2 border-[#181412] px-4 py-2 text-white"
+            className="flex items-center justify-between gap-2 border-b-[2.5px] border-[#181412] px-4 py-2 text-white"
             style={{ backgroundColor: inspectedMeta.bandHex }}
           >
             <div className="va-text-sm flex items-center gap-1.5 font-extrabold">
@@ -191,7 +203,7 @@ function TopRuleBarInner({
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center rounded-full border-[1.5px] border-[#181412] bg-[#181412]/35 px-2 py-0.5 text-[11px] tabular-nums font-extrabold text-[#fef08a]">
+              <span className="inline-flex items-center rounded-full border-[1.5px] border-[#181412] bg-[#181412]/40 px-2 py-0.5 text-[11px] tabular-nums font-extrabold text-[#fef08a]">
                 {messages.topRuleBar.slotLabel(inspectedSlot.slotIndex + 1)}
               </span>
               {selectedSlot !== null && (
@@ -208,7 +220,7 @@ function TopRuleBarInner({
           </div>
 
           <div className="p-3.5">
-            <div className="rounded-xl border border-[#181412]/18 p-3">
+            <div className="rounded-xl border border-[#181412]/20 p-3">
               <div className="flex items-start gap-3">
                 <div
                   aria-hidden="true"

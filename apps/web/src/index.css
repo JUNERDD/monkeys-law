@@ -302,6 +302,207 @@
   text-shadow: 0 1.5px 0 #141110;
 }
 
+/* Forged Cel-Storybook PvP HUD, Tarot Bar, Hardware Switches & Staging Banner (zero backdrop-blur) */
+.va-brawler-plaque {
+  border: 3px solid var(--ink-outline);
+  background:
+    linear-gradient(180deg, rgba(244, 196, 48, 0.08) 0%, rgba(244, 196, 48, 0) 28%),
+    linear-gradient(180deg, #27332b 0%, #19241d 54%, #111914 100%);
+  box-shadow:
+    0 4px 0 var(--ink-shadow),
+    0 10px 22px rgba(6, 10, 8, 0.56),
+    inset 0 2px 0 rgba(255, 245, 214, 0.16),
+    inset 0 0 0 1.5px rgba(212, 164, 74, 0.34);
+}
+
+.va-brawler-plaque-local {
+  border: 3px solid var(--ink-outline);
+  background:
+    linear-gradient(180deg, rgba(244, 196, 48, 0.15) 0%, rgba(244, 196, 48, 0) 34%),
+    linear-gradient(180deg, #2e3b31 0%, #1d2a22 54%, #131c17 100%);
+  box-shadow:
+    0 4px 0 var(--ink-shadow),
+    0 12px 24px rgba(6, 10, 8, 0.6),
+    inset 0 2px 0 rgba(255, 249, 219, 0.24),
+    inset 0 0 0 1.5px rgba(244, 196, 48, 0.62);
+}
+
+.va-pvp-dmg-num {
+  -webkit-text-stroke: 3.2px #141110;
+  paint-order: stroke fill;
+  text-shadow:
+    0 3px 0 #141110,
+    0 5px 10px rgba(8, 10, 9, 0.55);
+}
+
+.va-ult-bar-sheen {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    rgba(255, 253, 245, 0.22) 0px,
+    rgba(255, 253, 245, 0.22) 5px,
+    transparent 5px,
+    transparent 12px
+  );
+}
+
+.va-crest-plaque {
+  border: 2.5px solid var(--ink-outline);
+  background:
+    linear-gradient(180deg, rgba(244, 196, 48, 0.1) 0%, rgba(244, 196, 48, 0) 38%),
+    linear-gradient(180deg, #25332a 0%, #16221b 100%);
+  box-shadow:
+    0 3.5px 0 var(--ink-shadow),
+    0 8px 16px rgba(5, 9, 7, 0.45),
+    inset 0 1.5px 0 rgba(255, 245, 214, 0.18),
+    inset 0 0 0 1.5px rgba(212, 164, 74, 0.36);
+}
+
+.va-crest-plaque-danger {
+  border: 2.5px solid var(--ink-outline);
+  background: linear-gradient(180deg, #4b1918 0%, #2b0f0e 100%);
+  box-shadow:
+    0 3.5px 0 var(--ink-shadow),
+    0 8px 16px rgba(5, 9, 7, 0.5),
+    inset 0 1.5px 0 rgba(255, 200, 200, 0.2),
+    inset 0 0 0 1.5px rgba(255, 110, 74, 0.65);
+}
+
+.va-timer-shield {
+  border: 2.5px solid var(--ink-outline);
+  background: linear-gradient(180deg, #3c2d17 0%, #22190c 58%, #171109 100%);
+  box-shadow:
+    0 3.5px 0 var(--ink-shadow),
+    inset 0 1.5px 0 rgba(254, 240, 138, 0.36),
+    inset 0 0 0 1.5px rgba(244, 196, 48, 0.58);
+}
+
+.va-timer-shield-danger {
+  border: 2.5px solid var(--ink-outline);
+  background: linear-gradient(180deg, #8a1d17 0%, #4d100d 100%);
+  box-shadow:
+    0 3.5px 0 var(--ink-shadow),
+    inset 0 1.5px 0 rgba(255, 218, 185, 0.34),
+    inset 0 0 0 1.5px rgba(255, 110, 74, 0.78);
+}
+
+.va-tarot-tray {
+  border: 2.5px solid var(--ink-outline);
+  background: linear-gradient(180deg, #272019 0%, #191510 52%, #13100d 100%);
+  box-shadow:
+    0 3.5px 0 var(--ink-shadow),
+    0 8px 16px rgba(5, 9, 7, 0.44),
+    inset 0 1.5px 0 rgba(244, 196, 48, 0.24),
+    inset 0 0 0 1.5px rgba(212, 164, 74, 0.38);
+}
+
+.va-tarot-notch {
+  border: 1.5px solid #181412;
+  background: linear-gradient(180deg, #12100d 0%, #1c1813 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.65),
+    0 1px 0 rgba(212, 164, 74, 0.16);
+}
+
+.va-tarot-card {
+  border: 2px solid var(--ink-outline);
+  background: linear-gradient(180deg, #32281c 0%, #221b14 100%);
+  box-shadow:
+    0 2.5px 0 var(--ink-shadow),
+    inset 0 1px 0 rgba(254, 240, 138, 0.3),
+    inset 0 0 0 1px rgba(212, 164, 74, 0.5);
+}
+
+.va-hardware-switch {
+  border: 2.5px solid var(--ink-outline);
+  background: linear-gradient(180deg, #27352c 0%, #17231c 100%);
+  color: var(--ink-primary);
+  box-shadow:
+    0 3px 0 var(--ink-shadow),
+    inset 0 1.5px 0 rgba(255, 245, 214, 0.16),
+    inset 0 0 0 1px rgba(212, 164, 74, 0.34);
+  transition:
+    transform 140ms var(--ease-out-expo),
+    background-color 140ms var(--ease-out-expo),
+    border-color 140ms var(--ease-out-expo),
+    color 140ms var(--ease-out-expo);
+}
+
+.va-hardware-switch:hover:not(:disabled) {
+  background: linear-gradient(180deg, #314338 0%, #1e2e24 100%);
+  box-shadow:
+    0 3px 0 var(--ink-shadow),
+    inset 0 1.5px 0 rgba(254, 240, 138, 0.24),
+    inset 0 0 0 1.5px rgba(244, 196, 48, 0.62);
+}
+
+.va-hardware-switch:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 var(--ink-shadow),
+    inset 0 1px 0 rgba(255, 245, 214, 0.12);
+}
+
+.va-hardware-switch-active {
+  border: 2.5px solid var(--ink-outline);
+  background: linear-gradient(180deg, #3a2d15 0%, #241b0c 100%);
+  color: #fef08a;
+  box-shadow:
+    0 3px 0 var(--ink-shadow),
+    inset 0 1.5px 0 rgba(254, 240, 138, 0.34),
+    inset 0 0 0 1.5px rgba(244, 196, 48, 0.68);
+  transition:
+    transform 140ms var(--ease-out-expo),
+    background-color 140ms var(--ease-out-expo);
+}
+
+.va-hardware-switch-active:hover:not(:disabled) {
+  background: linear-gradient(180deg, #4a3a1b 0%, #2e2310 100%);
+}
+
+.va-hardware-switch-active:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ink-shadow);
+}
+
+.va-lobby-stage-banner {
+  border: 3px solid var(--ink-outline);
+  background:
+    linear-gradient(180deg, rgba(244, 196, 48, 0.11) 0%, rgba(244, 196, 48, 0) 24%),
+    linear-gradient(180deg, #25342b 0%, #17231c 56%, #111a15 100%);
+  box-shadow:
+    0 5px 0 var(--ink-shadow),
+    0 14px 28px rgba(4, 10, 6, 0.56),
+    inset 0 2px 0 rgba(254, 240, 138, 0.24),
+    inset 0 0 0 1.5px rgba(212, 164, 74, 0.48);
+}
+
+.va-btn-start-brawl {
+  border: 3px solid var(--ink-outline);
+  background: linear-gradient(180deg, #ff6433 0%, #db3b14 54%, #b5270b 100%);
+  color: #fffdf5;
+  box-shadow:
+    0 4px 0 #6e1a07,
+    0 6.5px 0 var(--ink-shadow),
+    inset 0 2px 0 rgba(255, 249, 219, 0.42),
+    inset 0 0 0 1.5px rgba(244, 196, 48, 0.68);
+  transition:
+    transform 140ms var(--ease-out-expo),
+    background-color 140ms var(--ease-out-expo);
+}
+
+.va-btn-start-brawl:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ff7446 0%, #e74319 54%, #c22c0e 100%);
+  transform: translateY(-1px);
+}
+
+.va-btn-start-brawl:active:not(:disabled) {
+  transform: translateY(2.5px);
+  box-shadow:
+    0 1.5px 0 #6e1a07,
+    0 3px 0 var(--ink-shadow),
+    inset 0 1px 0 rgba(255, 249, 219, 0.28);
+}
+
 @keyframes va-cel-go-pulse {
   0%,
   100% {

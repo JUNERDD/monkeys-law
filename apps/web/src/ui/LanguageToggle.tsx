@@ -35,7 +35,7 @@ export function LanguageToggle({
     );
   }
 
-  const sizeClass = size === 'hud' ? 'h-12 px-3' : size === 'md' ? 'h-11 px-3' : 'px-3 py-1.5';
+  const sizeClass = size === 'hud' ? 'h-12 px-3' : size === 'md' ? 'h-10 px-3' : 'px-3 py-1.5';
 
   return (
     <button
@@ -46,7 +46,7 @@ export function LanguageToggle({
       }}
       aria-label={messages.common.switchLanguageAria}
       title={messages.common.switchLanguageAria}
-      className={`va-text-sm pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] font-semibold text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] transition-[background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--accent-bright)] hover:bg-[var(--surface-elevated)] ${sizeClass} ${className ?? ''}`}
+      className={`va-hardware-switch va-text-sm pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[11px] font-bold ${sizeClass} ${className ?? ''}`}
     >
       <ArenaIcon name="globe" size={15} className="shrink-0 text-[var(--tone-info)]" />
       <span className="inline-flex items-center gap-1">

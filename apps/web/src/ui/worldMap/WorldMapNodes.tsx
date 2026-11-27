@@ -92,7 +92,14 @@ function WorldMapNodesInner({
   const currentNode = PVE_WORLD_MAP_NODE_BY_ID[currentNodeId] ?? PVE_WORLD_MAP_NODES[0]!;
 
   return (
-    <div className="relative aspect-[16/9] max-h-full w-auto max-w-full overflow-hidden rounded-2xl border-[2.5px] border-[#181412] bg-[#1b140c] shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/65">
+    <div
+      data-testid="world-map-canvas"
+      style={{
+        width: 'min(100cqw, calc(100cqh * 16 / 9))',
+        height: 'min(100cqh, calc(100cqw * 9 / 16))',
+      }}
+      className="relative aspect-[16/9] shrink-0 overflow-hidden rounded-2xl border-[2.5px] border-[#181412] bg-[#1b140c] shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/65"
+    >
       {/* Illustrated Kingdom Overworld Parchment Backdrop */}
       <img
         src="/art/story/world-map-kingdom.jpg"

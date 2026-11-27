@@ -101,7 +101,14 @@ function WorldMapOverlayInner({
       ? (rawNodeId as PveWorldMapNodeId)
       : resolveNodeForMission(activeMissionId ?? pveState?.missionId);
 
-  const [selectedNodeId, setSelectedNodeId] = useState<PveWorldMapNodeId>(currentNodeId);
+  const [selectedNodeState, setSelectedNodeState] = useState<{
+    readonly syncedCurrentNodeId: PveWorldMapNodeId;
+    readonly nodeId: PveWorldMapNodeId;
+  }>({ syncedCurrentNodeId: currentNodeId, nodeId: currentNodeId });
+  const selectedNodeId: PveWorldMapNodeId =
+    selectedNodeState.syncedCurrentNodeId === currentNodeId
+      ? selectedNodeState.nodeId
+      : currentNodeId;
 
   const serverUnlockedNodeSet = useMemo(() => {
     const ids = new Set<string>(getInitialUnlockedMapNodeIds());
@@ -166,7 +173,7 @@ function WorldMapOverlayInner({
           : messages.pve.enterStage;
 
   const handleSelectPin = (nodeId: PveWorldMapNodeId) => {
-    setSelectedNodeId(nodeId);
+    setSelectedNodeState({ syncedCurrentNodeId: currentNodeId, nodeId });
     if (!isHost || !unlockedNodeSet.has(nodeId)) return;
     if (serverUnlockedNodeSet.has(nodeId)) onSelectNode?.(nodeId);
     const def = PVE_WORLD_MAP_NODE_BY_ID[nodeId];
@@ -203,9 +210,7 @@ function WorldMapOverlayInner({
       role="dialog"
       aria-modal="true"
       aria-label={messages.pve.worldMapTitle}
-      className={`fixed inset-0 z-45 flex h-[100dvh] max-h-[100dvh] flex-col items-center justify-center overflow-hidden p-2 sm:p-3 ${
-        variant === 'fullscreen' ? 'bg-[#07100a]/94' : 'bg-[#07100a]/86'
-      }`}
+      className="fixed inset-0 z-45 flex h-[100dvh] max-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-[#07100a] p-2 sm:p-3"
     >
       <div className="va-pop-in flex h-full max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col gap-2 overflow-hidden rounded-2xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] p-2.5 shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 sm:max-h-[calc(100dvh-1.5rem)] sm:p-3">
         <WorldMapHeader
@@ -214,8 +219,8 @@ function WorldMapOverlayInner({
           {...(onClose ? { onClose } : {})}
         />
 
-        {/* Main Interactive Parchment Map — constrained cleanly within remaining viewport height */}
-        <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+        {/* Main Interactive Parchment Map — size-contained so 16:9 canvas never collapses */}
+        <div className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden [container-type:size]">
           <WorldMapNodes
             currentNodeId={currentNodeId}
             selectedNodeId={selectedNodeId}

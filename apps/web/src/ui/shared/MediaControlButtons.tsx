@@ -28,8 +28,8 @@ export function CameraCycleButton({
     variant === 'toolbar'
       ? 'va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 px-2.5 font-semibold text-[var(--ink-primary)] transition-[background-color,color] duration-150 hover:bg-[var(--surface-elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-bright)] sm:px-3'
       : variant === 'rail'
-        ? 'inline-flex h-11 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] px-2 text-[11px] font-bold text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] transition-[background-color,border-color] duration-150 hover:border-[var(--accent-bright)] hover:bg-[var(--surface-elevated)] 2xl:gap-1.5 2xl:px-2.5 2xl:text-[12px]'
-        : 'inline-flex h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] px-2 text-[11px] font-bold text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] transition-[background-color,border-color] duration-150 hover:border-[var(--accent-bright)] hover:bg-[var(--surface-elevated)] 2xl:h-10 2xl:gap-1.5 2xl:px-2.5 2xl:text-[12px]';
+        ? 'va-hardware-switch inline-flex h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[11px] px-2.5 text-[11.5px] font-extrabold 2xl:px-3 2xl:text-[12px]'
+        : 'va-hardware-switch inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[11px] px-2.5 text-[11.5px] font-extrabold 2xl:h-10 2xl:px-3 2xl:text-[12px]';
 
   return (
     <button
@@ -45,7 +45,7 @@ export function CameraCycleButton({
       <ArenaIcon
         name="eye"
         size={variant === 'toolbar' ? 16 : 14}
-        className="shrink-0 text-[var(--tone-info)]"
+        className="shrink-0 text-[#5EE08D]"
       />
       <span>{messages.camera.modes[cameraMode].shortLabel}</span>
     </button>
@@ -73,8 +73,12 @@ export function MusicToggleButton({
     variant === 'toolbar'
       ? 'inline-flex h-10 w-9 cursor-pointer items-center justify-center transition-[background-color,color] duration-150 hover:bg-[var(--surface-elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-bright)] sm:w-10'
       : variant === 'rail'
-        ? 'va-text-sm inline-flex h-11 w-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] font-semibold text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] transition-[background-color,border-color] duration-150 hover:border-[var(--accent-bright)] hover:bg-[var(--surface-elevated)] 2xl:w-auto 2xl:px-3'
-        : 'inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] hover:border-[var(--accent-bright)] hover:bg-[var(--surface-elevated)] 2xl:h-10 2xl:w-10';
+        ? `va-text-sm relative inline-flex h-10 w-10 cursor-pointer items-center justify-center gap-1.5 rounded-[11px] font-extrabold 2xl:w-auto 2xl:px-3 ${
+            effectiveMusicOff ? 'va-hardware-switch' : 'va-hardware-switch-active'
+          }`
+        : `relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[11px] 2xl:h-10 2xl:w-10 ${
+            effectiveMusicOff ? 'va-hardware-switch' : 'va-hardware-switch-active'
+          }`;
 
   return (
     <button
@@ -90,9 +94,17 @@ export function MusicToggleButton({
     >
       <ArenaIcon
         name={effectiveMusicOff ? 'musicOff' : 'musicOn'}
-        size={variant === 'toolbar' ? 17 : variant === 'rail' ? 15 : 16}
-        className={effectiveMusicOff ? 'text-[var(--ink-muted)]' : 'text-[var(--tone-warning)]'}
+        size={variant === 'toolbar' ? 17 : variant === 'rail' ? 15 : 15}
+        className={effectiveMusicOff ? 'text-[var(--ink-muted)]' : 'text-[#F4C430]'}
       />
+      {variant !== 'toolbar' && (
+        <span
+          aria-hidden="true"
+          className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full border border-[#181412] ${
+            effectiveMusicOff ? 'bg-[#3b4740]' : 'bg-[#F4C430]'
+          }`}
+        />
+      )}
       {variant === 'rail' && (
         <span className="hidden 2xl:inline">
           {effectiveMusicOff ? messages.common.musicOff : messages.common.musicOn}
@@ -120,13 +132,17 @@ export function MuteToggleButton({
     variant === 'toolbar'
       ? 'inline-flex h-10 w-9 cursor-pointer items-center justify-center transition-[background-color,color] duration-150 hover:bg-[var(--surface-elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-bright)] sm:w-10'
       : variant === 'rail'
-        ? 'va-text-sm inline-flex h-11 w-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] font-semibold text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] transition-[background-color,border-color] duration-150 hover:border-[var(--accent-bright)] hover:bg-[var(--surface-elevated)] 2xl:w-auto 2xl:px-3'
+        ? `va-text-sm relative inline-flex h-10 w-10 cursor-pointer items-center justify-center gap-1.5 rounded-[11px] font-extrabold 2xl:w-auto 2xl:px-3 ${
+            muted ? 'va-hardware-switch' : 'va-hardware-switch-active'
+          }`
         : variant === 'mobileFab'
-          ? 'fixed bottom-3 left-3 z-35 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] md:hidden'
-          : 'inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] hover:border-[var(--accent-bright)] hover:bg-[var(--surface-elevated)] 2xl:h-10 2xl:w-10';
+          ? 'va-hardware-switch fixed bottom-3 left-3 z-35 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl md:hidden'
+          : `relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[11px] 2xl:h-10 2xl:w-10 ${
+              muted ? 'va-hardware-switch' : 'va-hardware-switch-active'
+            }`;
 
   const iconSize =
-    variant === 'mobileFab' ? 18 : variant === 'toolbar' ? 17 : variant === 'rail' ? 15 : 16;
+    variant === 'mobileFab' ? 18 : variant === 'toolbar' ? 17 : variant === 'rail' ? 15 : 15;
 
   return (
     <button
@@ -143,8 +159,16 @@ export function MuteToggleButton({
       <ArenaIcon
         name={muted ? 'soundOff' : 'soundOn'}
         size={iconSize}
-        className={muted ? 'text-[var(--ink-muted)]' : 'text-[var(--tone-info)]'}
+        className={muted ? 'text-[var(--ink-muted)]' : 'text-[#5EE08D]'}
       />
+      {variant !== 'toolbar' && variant !== 'mobileFab' && (
+        <span
+          aria-hidden="true"
+          className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full border border-[#181412] ${
+            muted ? 'bg-[#3b4740]' : 'bg-[#5EE08D]'
+          }`}
+        />
+      )}
       {variant === 'rail' && (
         <span className="hidden 2xl:inline">
           {muted ? messages.common.muted : messages.common.soundOn}

@@ -10,6 +10,10 @@ interface MinimapLavaGradEntry {
 
 const minimapLavaGradByCtx = new WeakMap<CanvasRenderingContext2D, MinimapLavaGradEntry>();
 
+const MAP_BRASS = '#D4A44A';
+const MAP_BRASS_HI = '#FEF08A';
+const MAP_SHADOW = '#12100E';
+
 function getCachedMinimapLavaGradient(
   ctx: CanvasRenderingContext2D,
   ly: number,
@@ -21,14 +25,77 @@ function getCachedMinimapLavaGradient(
     return cached.grad;
   }
   const grad = ctx.createLinearGradient(0, ly, 0, bottomY);
-  grad.addColorStop(0, 'rgba(251, 146, 60, 0.85)');
-  grad.addColorStop(1, 'rgba(220, 38, 38, 0.78)');
+  grad.addColorStop(0, 'rgba(251, 146, 60, 0.88)');
+  grad.addColorStop(1, 'rgba(220, 38, 38, 0.82)');
   minimapLavaGradByCtx.set(ctx, { key, grad });
   return grad;
 }
 
+function drawBrassRivet(ctx: CanvasRenderingContext2D, rx: number, ry: number): void {
+  ctx.fillStyle = MAP_BRASS;
+  ctx.strokeStyle = CANVAS_INK;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(rx, ry, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = MAP_BRASS_HI;
+  ctx.beginPath();
+  ctx.arc(rx - 0.7, ry - 0.7, 0.85, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawCartographerPlaqueFrame(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  mapW: number,
+  mapH: number,
+): void {
+  // Inner antique brass hairline trim
+  ctx.strokeStyle = MAP_BRASS;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(x0 + 2.5, y0 + 2.5, mapW - 5, mapH - 5, 8);
+  ctx.stroke();
+
+  // Warm top-edge brass specular glint
+  ctx.strokeStyle = 'rgba(254, 240, 138, 0.48)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x0 + 14, y0 + 3.5);
+  ctx.lineTo(x0 + mapW - 14, y0 + 3.5);
+  ctx.stroke();
+
+  // Chunky warm-ink outer cel border
+  ctx.strokeStyle = CANVAS_INK;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(x0, y0, mapW, mapH, 10);
+  ctx.stroke();
+
+  // Top-center forged brass clasp
+  const claspW = 24;
+  const claspX = x0 + (mapW - claspW) * 0.5;
+  ctx.fillStyle = MAP_BRASS;
+  ctx.strokeStyle = CANVAS_INK;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(claspX, y0 - 1.5, claspW, 4.5, 2.2);
+  ctx.fill();
+  ctx.stroke();
+
+  // 4 forged brass corner rivets
+  const inset = 7.5;
+  drawBrassRivet(ctx, x0 + inset, y0 + inset);
+  drawBrassRivet(ctx, x0 + mapW - inset, y0 + inset);
+  drawBrassRivet(ctx, x0 + inset, y0 + mapH - inset);
+  drawBrassRivet(ctx, x0 + mapW - inset, y0 + mapH - inset);
+}
+
 /**
- * Layer 7.5: Compact Corner Stage Minimap Radar (zero HUD overlap across desktop & mobile).
+ * Layer 7.5: Hand-inked Cartographer's Tactical Map Plaque (zero per-frame gradient allocations).
  */
 export function drawStageMinimap(
   ctx: CanvasRenderingContext2D,
@@ -65,7 +132,7 @@ export function drawStageMinimap(
     return;
   }
 
-  const pad = 7;
+  const pad = 9;
   const innerW = mapW - pad * 2;
   const innerH = mapH - pad * 2;
   const toMapX = (wx: number) => x0 + pad + clamp((wx - bz.left) / bzW, 0, 1) * innerW;
@@ -76,40 +143,53 @@ export function drawStageMinimap(
 
   ctx.save();
 
-  ctx.fillStyle = 'rgba(10, 18, 15, 0.72)';
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-  ctx.lineWidth = 1.5;
+  // Hard stepped warm-ink shadow beneath the tactical map plaque
+  ctx.fillStyle = MAP_SHADOW;
+  ctx.beginPath();
+  ctx.roundRect(x0, y0 + 3.5, mapW, mapH, 10);
+  ctx.fill();
+
+  // Warm dark-slate parchment map backing
+  ctx.fillStyle = 'rgba(20, 27, 22, 0.90)';
   ctx.beginPath();
   ctx.roundRect(x0, y0, mapW, mapH, 10);
   ctx.fill();
-  ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(9, 18, 12, 0.85)';
+  // Clipped interior cartography region
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x0 + 3, y0 + 3, mapW - 6, mapH - 6, 7);
+  ctx.clip();
+
+  // Subtle warm top-vellum band + cartographer compass crosshairs
+  ctx.fillStyle = 'rgba(244, 196, 48, 0.06)';
+  ctx.fillRect(x0 + 3, y0 + 3, mapW - 6, 12);
+
+  ctx.strokeStyle = 'rgba(212, 164, 74, 0.10)';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.roundRect(x0 - 1, y0 - 1, mapW + 2, mapH + 2, 11);
+  ctx.moveTo(x0 + mapW * 0.5, y0 + 5);
+  ctx.lineTo(x0 + mapW * 0.5, y0 + mapH - 5);
+  ctx.moveTo(x0 + 5, y0 + mapH * 0.5);
+  ctx.lineTo(x0 + mapW - 5, y0 + mapH * 0.5);
   ctx.stroke();
-
-  ctx.beginPath();
-  ctx.roundRect(x0 + 2, y0 + 2, mapW - 4, mapH - 4, 8);
-  ctx.clip();
 
   if (arena.lavaY !== null) {
     const ly = toMapY(arena.lavaY);
     const lavaH = Math.max(2, y0 + mapH - ly);
     ctx.fillStyle = getCachedMinimapLavaGradient(ctx, ly, y0 + mapH);
-    ctx.fillRect(x0 + 2, ly, mapW - 4, lavaH);
+    ctx.fillRect(x0 + 3, ly, mapW - 6, lavaH);
   }
 
   for (const plat of arena.platforms) {
     const px = toMapX(plat.x - plat.w * 0.5);
     const py = toMapY(plat.y - plat.h * 0.5);
     const pw = Math.max(3, plat.w * scaleX);
-    const ph = Math.max(2, plat.h * scaleY);
+    const ph = Math.max(2.4, plat.h * scaleY);
 
     if (plat.state === 'broken') {
       ctx.save();
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.42)';
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
       ctx.lineWidth = 1.2;
       ctx.setLineDash([3, 3]);
       ctx.strokeRect(px, py, pw, ph);
@@ -124,11 +204,14 @@ export function drawStageMinimap(
     } else if (plat.kind === 'breakable_floor' || plat.kind === 'breakable_wall') {
       ctx.fillStyle = '#FACC15';
     } else if (plat.passThrough) {
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.65)';
+      ctx.fillStyle = '#C89B54';
     } else {
-      ctx.fillStyle = 'rgba(241, 245, 249, 0.9)';
+      ctx.fillStyle = '#EFE7D2';
     }
     ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = CANVAS_INK;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(px, py, pw, ph);
   }
 
   const props = arena.props ?? [];
@@ -143,18 +226,18 @@ export function drawStageMinimap(
     } else if (prop.kind === 'barrel') {
       ctx.fillStyle = prop.state === 'ignited' && Math.sin(time * 24) > 0 ? '#FFFFFF' : '#EF4444';
       ctx.beginPath();
-      ctx.arc(px, py, prop.state === 'ignited' ? 2.6 : 2, 0, Math.PI * 2);
+      ctx.arc(px, py, prop.state === 'ignited' ? 2.6 : 2.1, 0, Math.PI * 2);
       ctx.fill();
     } else if (prop.kind === 'crystal') {
       ctx.fillStyle = '#22D3EE';
       ctx.beginPath();
-      ctx.arc(px, py, 2, 0, Math.PI * 2);
+      ctx.arc(px, py, 2.1, 0, Math.PI * 2);
       ctx.fill();
     } else if (prop.kind === 'crate') {
       ctx.fillStyle = '#F59E0B';
       ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
     } else {
-      ctx.fillStyle = '#94A3B8';
+      ctx.fillStyle = '#CBD5E1';
       ctx.fillRect(px - 1.2, py - 3, 2.4, 6);
     }
   }
@@ -176,6 +259,7 @@ export function drawStageMinimap(
     ctx.fill();
   }
 
+  // Warm brass camera viewport viewfinder frame
   const safeW = Math.max(160, width - safeInsets.left - safeInsets.right);
   const safeH = Math.max(140, height - safeInsets.top - safeInsets.bottom);
   const halfVisW = (safeW * 0.5) / Math.max(0.001, activeScale);
@@ -185,8 +269,8 @@ export function drawStageMinimap(
   const camTop = toMapY(camWorldY - halfVisH);
   const camBottom = toMapY(camWorldY + halfVisH);
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(244, 196, 48, 0.58)';
+  ctx.lineWidth = 1.25;
   ctx.strokeRect(camLeft, camTop, Math.max(4, camRight - camLeft), Math.max(4, camBottom - camTop));
 
   for (const p of players) {
@@ -231,9 +315,9 @@ export function drawStageMinimap(
     }
 
     if (isLocal) {
-      const haloR = 5.2 + Math.sin(time * 7) * 1.1;
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.6;
+      const haloR = 5.4 + Math.sin(time * 7) * 1.1;
+      ctx.strokeStyle = MAP_BRASS_HI;
+      ctx.lineWidth = 1.7;
       ctx.beginPath();
       ctx.arc(px, py, haloR, 0, Math.PI * 2);
       ctx.stroke();
@@ -241,12 +325,17 @@ export function drawStageMinimap(
 
     ctx.fillStyle = p.color;
     ctx.strokeStyle = CANVAS_INK;
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(px, py, isLocal ? 3.5 : 2.9, 0, Math.PI * 2);
+    ctx.arc(px, py, isLocal ? 3.8 : 3.1, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }
+
+  ctx.restore();
+
+  // Outer forged cartographer plaque bezel, brass trim, clasp & corner rivets
+  drawCartographerPlaqueFrame(ctx, x0, y0, mapW, mapH);
 
   ctx.restore();
 }

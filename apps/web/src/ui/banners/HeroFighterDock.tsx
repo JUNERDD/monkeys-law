@@ -47,10 +47,10 @@ function HeroFighterDockInner({
       {hasDownedAlly && (
         <div
           className={`pointer-events-none fixed inset-x-0 z-30 flex justify-center px-4 ${
-            isBeltScrollHud ? (hasActiveBoss ? 'bottom-[82px]' : 'bottom-5') : 'bottom-[108px]'
+            isBeltScrollHud ? (hasActiveBoss ? 'bottom-[82px]' : 'bottom-5') : 'bottom-[114px]'
           }`}
         >
-          <div className="va-pop-in inline-flex items-center gap-2 rounded-full border-2 border-[#181412] bg-[#0a291d]/92 px-3.5 py-1 text-[12px] font-bold text-[#6EE7B7] shadow-[0_3px_0_#141110]">
+          <div className="va-pop-in inline-flex items-center gap-2 rounded-full border-2 border-[#181412] bg-[#0a291d]/95 px-3.5 py-1 text-[12px] font-bold text-[#6EE7B7] shadow-[0_3px_0_#141110]">
             <ArenaIcon name="shield" size={14} className="animate-pulse text-[#34D399]" />
             <span>{messages.pve.revivePrompt}</span>
           </div>
@@ -58,25 +58,38 @@ function HeroFighterDockInner({
       )}
 
       {isBeltScrollHud ? (
-        <section
-          aria-label={messages.phaseBanners.fighterDockAria}
-          data-testid="pve-party-top-hud"
-          className="va-hud-contain pointer-events-none fixed left-3 right-3 top-2.5 z-30 sm:left-6 sm:right-6"
-        >
-          <PvePartyHudCards
-            heroDockPlayers={heroDockPlayers}
-            pveState={pveState}
-            resolvedLocalId={resolvedLocalId}
+        <>
+          {/* Matte top canopy shields PvE Party HUD from sky-reaching vertical lightning/beam VFX */}
+          <div
+            aria-hidden="true"
+            data-testid="pve-party-hud-canopy"
+            className="pointer-events-none fixed inset-x-0 top-0 z-[29] h-[94px]"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(11, 18, 14, 0.96) 0%, rgba(11, 18, 14, 0.88) 54%, rgba(11, 18, 14, 0.42) 80%, rgba(11, 18, 14, 0) 100%)',
+            }}
           />
-        </section>
+          <section
+            aria-label={messages.phaseBanners.fighterDockAria}
+            data-testid="pve-party-top-hud"
+            className="va-hud-contain pointer-events-none fixed left-3 right-3 top-2.5 z-30 sm:left-6 sm:right-6"
+          >
+            <PvePartyHudCards
+              heroDockPlayers={heroDockPlayers}
+              pveState={pveState}
+              resolvedLocalId={resolvedLocalId}
+            />
+          </section>
+        </>
       ) : (
         <section
           aria-label={messages.phaseBanners.fighterDockAria}
-          className={`va-hud-contain pointer-events-none fixed inset-x-0 z-25 flex justify-center px-3 ${
-            isLobbyPhase ? 'bottom-[70px] hidden md:flex' : 'bottom-2.5'
+          data-testid="pvp-fighter-dock"
+          className={`pointer-events-none fixed inset-x-0 z-30 flex justify-center px-2 ${
+            isLobbyPhase ? 'bottom-[74px] hidden md:flex' : 'bottom-2'
           }`}
         >
-          <div className="flex max-w-full items-end gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex max-w-full items-end gap-2.5 overflow-x-auto px-3 pb-1.5 pt-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-visible">
             {heroDockPlayers.map((player) => (
               <HeroDockCard
                 key={player.id}

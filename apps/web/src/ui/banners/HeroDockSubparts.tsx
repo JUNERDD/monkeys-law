@@ -7,9 +7,9 @@ import { ArtImage } from '../primitives.js';
 const WEAPON_RARITY_STYLE: Readonly<
   Record<WeaponRarity, { readonly borderClass: string; readonly pipBg: string }>
 > = {
-  common: { borderClass: 'border-[#94A3B8]', pipBg: '#94A3B8' },
+  common: { borderClass: 'border-[#CBD5E1]', pipBg: '#CBD5E1' },
   rare: { borderClass: 'border-[#38BDF8]', pipBg: '#38BDF8' },
-  epic: { borderClass: 'border-[#F4C430] ring-1 ring-[#A855F7]/75', pipBg: '#F4C430' },
+  epic: { borderClass: 'border-[#F4C430] ring-1 ring-[#C084FC]/80', pipBg: '#F4C430' },
 };
 
 export interface HeroDockWeaponBadgeProps {
@@ -32,13 +32,13 @@ export function HeroDockWeaponBadge({
     <div
       title={weaponName}
       aria-label={messages.phaseBanners.weaponAmmoAria(weaponName, uses, maxUses)}
-      className="flex shrink-0 flex-col items-center gap-0.5"
+      className="flex shrink-0 flex-col items-center gap-0.5 rounded-lg border-[2px] border-[#181412] bg-[#121915] p-0.5 shadow-[0_2px_0_#12100e]"
     >
       <ArtImage
         src={weapon.iconPath}
         alt={weaponName}
-        aspectClassName="h-7 w-7 aspect-square rounded-lg"
-        className={`border-2 bg-[#101d15] shadow-[0_1.5px_0_#12100e] ${rarityStyle.borderClass}`}
+        aspectClassName="h-7 w-7 aspect-square rounded-[5px]"
+        className={`border-[1.5px] bg-[#101d15] ${rarityStyle.borderClass}`}
         fallback={
           <span
             aria-hidden="true"
@@ -48,15 +48,15 @@ export function HeroDockWeaponBadge({
           </span>
         }
       />
-      <div className="flex items-center gap-0.5">
+      <div className="flex items-center gap-0.5 px-0.5">
         {Array.from({ length: Math.min(maxUses, 6) }, (_, idx) => {
           const filled = idx < uses;
           return (
             <span
               key={idx}
-              className="h-1 w-1.5 rounded-full"
+              className="h-1.5 w-1.5 rounded-[2px] border border-[#181412]"
               style={{
-                backgroundColor: filled ? rarityStyle.pipBg : 'rgba(255,255,255,0.18)',
+                backgroundColor: filled ? rarityStyle.pipBg : '#222b25',
               }}
             />
           );
@@ -93,32 +93,39 @@ export function HeroDockSkillStrip({ skillSlots, isLocal }: HeroDockSkillStripPr
             title={`${skill.name} — ${
               ready ? messages.phaseBanners.skillCooldownReady : `${fillPct}%`
             }`}
-            className={`relative flex h-4 items-center justify-center overflow-hidden rounded border-[1.5px] border-[#181412] bg-[#0e1a13] ${
-              isLocal ? 'min-w-[18px] px-1' : 'w-3'
+            className={`relative flex h-[20px] items-center justify-center overflow-hidden rounded-[5px] border-[2px] border-[#181412] bg-[#121915] shadow-[0_2px_0_#12100e] ${
+              isLocal ? 'min-w-[22px] px-1' : 'w-[16px]'
             }`}
+            style={{
+              boxShadow: ready
+                ? `0 2px 0 #12100e, inset 0 1px 0 rgba(255,253,245,0.28), inset 0 0 0 1px ${skill.accent}88`
+                : '0 2px 0 #12100e, inset 0 1px 2px rgba(0,0,0,0.65)',
+            }}
           >
             <div
               className="absolute inset-0 origin-bottom transition-transform duration-150 will-change-transform"
               style={{
                 transform: `scaleY(${fillRatio})`,
                 backgroundColor: skill.accent,
-                opacity: ready ? 0.34 : 0.18,
+                opacity: ready ? 0.36 : 0.16,
               }}
             />
             {isLocal ? (
               <span
-                className="relative z-10 text-[9px] font-extrabold leading-none"
+                className="relative z-10 text-[9.5px] font-black leading-none tracking-tight"
                 style={{
-                  color: ready ? skill.accent : 'rgba(169,194,177,0.55)',
+                  color: ready ? '#FFFDF5' : 'rgba(169,194,177,0.52)',
+                  textShadow: ready ? '0 1px 0 #181412' : 'none',
                 }}
               >
                 {skill.keyLabel}
               </span>
             ) : (
               <span
-                className="relative z-10 h-1.5 w-1.5 rounded-full"
+                aria-hidden="true"
+                className="relative z-10 h-2 w-2 rotate-45 rounded-[1.5px] border border-[#181412]"
                 style={{
-                  backgroundColor: ready ? skill.accent : 'rgba(169,194,177,0.3)',
+                  backgroundColor: ready ? skill.accent : '#2a342e',
                 }}
               />
             )}

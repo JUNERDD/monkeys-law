@@ -232,7 +232,7 @@ function ArenaApp(): JSX.Element {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[var(--bg-stage)]">
-      <canvas ref={s.canvasRef} className="block h-full w-full cursor-crosshair" />
+      <canvas ref={s.canvasRef} className="relative z-0 block h-full w-full cursor-crosshair" />
 
       {isStartScreenVisible && (
         <StartScreen

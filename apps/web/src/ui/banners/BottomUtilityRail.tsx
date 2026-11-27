@@ -52,10 +52,10 @@ function BottomUtilityRailInner({
       {!isLobbyPhase && (
         <div
           data-testid="bottom-utility-rail"
-          className={`pointer-events-none fixed z-35 flex items-center gap-1 [&>button]:pointer-events-auto ${
+          className={`pointer-events-none fixed z-35 flex items-center gap-1.5 [&>button]:pointer-events-auto ${
             isBeltScrollHud
               ? 'bottom-1.5 left-2 h-8 origin-bottom-left scale-90 opacity-50 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100'
-              : 'bottom-2.5 left-2.5 h-10 2xl:left-3 2xl:h-11 2xl:gap-1.5'
+              : 'bottom-2.5 left-2.5 h-10 2xl:left-3 2xl:h-11'
           }`}
         >
           {onOpenMatchMenu && (
@@ -68,11 +68,11 @@ function BottomUtilityRailInner({
               }}
               title={messages.matchMenu.buttonTitle}
               aria-label={messages.matchMenu.buttonTitle}
-              className="pointer-events-auto inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] px-2.5 text-[12px] font-extrabold text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] transition-[border-color,background-color] duration-150 hover:border-[var(--accent-bright)] hover:bg-[var(--surface-elevated)] 2xl:h-10 2xl:px-3"
+              className="va-hardware-switch pointer-events-auto inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[11px] px-2.5 text-[12px] font-black tracking-wide 2xl:h-10 2xl:px-3"
             >
-              <ArenaIcon name="menu" size={15} className="shrink-0 text-[var(--tone-warning)]" />
+              <ArenaIcon name="menu" size={14} className="shrink-0 text-[#F4C430]" />
               <span>{messages.matchMenu.buttonLabel}</span>
-              <span className="hidden rounded border border-[var(--border-hairline)] bg-[var(--surface-input)] px-1 py-0.5 text-[10px] font-bold leading-none text-[var(--ink-muted)] sm:inline">
+              <span className="hidden rounded-[4px] border-[1.5px] border-[#181412] bg-[#121915] px-1.5 py-0.5 text-[9.5px] font-black leading-none text-[#F4D474] shadow-[inset_0_1px_0_rgba(244,196,48,0.2)] sm:inline">
                 Esc
               </span>
             </button>
@@ -102,18 +102,26 @@ function BottomUtilityRailInner({
             }}
             title={messages.controls.toggleControls}
             aria-label={messages.controls.toggleControls}
-            className={`pointer-events-auto hidden h-9 w-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border text-[12px] font-bold shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] sm:inline-flex 2xl:h-10 2xl:w-auto 2xl:px-2.5 ${
-              controlsOpen
-                ? 'border-[var(--accent-bright)] bg-[var(--surface-elevated)] text-[var(--ink-primary)]'
-                : 'border-[var(--border-strong)] bg-[var(--surface-panel-glass)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+            className={`pointer-events-auto relative hidden h-9 w-9 cursor-pointer items-center justify-center gap-1.5 rounded-[11px] text-[12px] font-extrabold sm:inline-flex 2xl:h-10 2xl:w-auto 2xl:px-2.5 ${
+              controlsOpen ? 'va-hardware-switch-active' : 'va-hardware-switch text-[#D1DEC8]'
             }`}
           >
-            <ArenaIcon name="keyboard" size={15} />
+            <ArenaIcon
+              name="keyboard"
+              size={15}
+              className={controlsOpen ? 'text-[#F4C430]' : 'text-[#D4A44A]'}
+            />
             <span className="hidden 2xl:inline">{messages.controls.toggleControls}</span>
+            <span
+              aria-hidden="true"
+              className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full border border-[#181412] ${
+                controlsOpen ? 'bg-[#F4C430]' : 'bg-[#36493d]'
+              }`}
+            />
           </button>
 
           {isSpectatorQueued && (
-            <div className="pointer-events-none va-text-sm inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--border-strong)] border-l-4 border-l-[var(--tone-info)] bg-[var(--surface-panel-glass)] px-3 font-semibold text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)]">
+            <div className="va-crest-plaque pointer-events-none va-text-sm inline-flex h-10 items-center gap-2 rounded-[11px] border-l-4 border-l-[var(--tone-info)] px-3 font-bold text-[var(--ink-primary)]">
               <ArenaIcon name="eye" size={15} className="shrink-0 text-[var(--tone-info)]" />
               <span>{messages.phaseBanners.spectatingNotice}</span>
             </div>
