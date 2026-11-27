@@ -16,6 +16,10 @@ import {
 import type { WebSocket } from 'ws';
 import type { CompileQueue } from '../api/compileQueue.js';
 import { RoomLlmKeyVault, type LlmQuotaManager } from '../api/llmQuota.js';
+import {
+  MODAL_PHASE_SNAPSHOT_STRIDE,
+  isFullRateSnapshotPhase,
+} from './instance/clientStreamPacer.js';
 import { executeRoomJoin, type RoomJoinParams } from './instance/joinHandler.js';
 import { routeRoomClientMessage } from './instance/messageRouter.js';
 import { dispatchRoomSideEffects } from './instance/sideEffects.js';
@@ -26,6 +30,7 @@ import {
   type RoomInstanceOptions,
 } from './instance/types.js';
 
+export { isFullRateSnapshotPhase } from './instance/clientStreamPacer.js';
 export type { RoomInstanceOptions } from './instance/types.js';
 
 // ---------------------------------------------------------------------------
@@ -237,7 +242,15 @@ export class RoomInstance {
     if (tickResult.roomStateChanged) {
       this.broadcastRoomState();
     }
-    this.broadcast({ type: 'SNAPSHOT', snapshot });
+    if (
+      isFullRateSnapshotPhase(snapshot.phase) ||
+      tickResult.phaseChanged ||
+      tickResult.roomStateChanged ||
+      snapshot.events.length > 0 ||
+      snapshot.tick % MODAL_PHASE_SNAPSHOT_STRIDE === 0
+    ) {
+      this.broadcast({ type: 'SNAPSHOT', snapshot });
+    }
     return snapshot;
   }
 

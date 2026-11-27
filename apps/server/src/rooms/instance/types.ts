@@ -9,6 +9,7 @@ import {
   normalizeCampaignMissionId,
   normalizeDifficultyLevel,
   normalizeMapId,
+  type BinarySnapshotEncoder,
   type CampaignMissionId,
   type DifficultyLevel,
   type MapId,
@@ -16,6 +17,7 @@ import {
   type RoomConfig,
   type RuleCardMeta,
   type RuleDeckSnapshot,
+  type SensoryEvent,
   type WireEncoding,
 } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
@@ -52,6 +54,12 @@ export interface RoomClientRecord {
   ip: string | null;
   socket: WebSocket | null;
   wireEncoding: WireEncoding;
+  readonly deltaEncoder: BinarySnapshotEncoder;
+  pacingCounter: number;
+  pendingDroppedSnapshots: number;
+  readonly pendingSensoryEvents: SensoryEvent[];
+  isHidden: boolean;
+  forceNextKeyframe: boolean;
   lastVibeReactMs: number;
   lastVoteEvictMs: number;
   configUpdateTokens: number;

@@ -9,6 +9,7 @@ import {
   type SensoryEvent,
   type ServerErrorCode,
   type ServerMessage,
+  type ServerSnapshot,
 } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
 import type { CompileQueue } from '../../api/compileQueue.js';
@@ -27,6 +28,7 @@ export interface MessageRouterContext {
   readonly pveDirector: PveDirectorCoordinator;
   readonly wishCoordinator: WishCompileCoordinator;
   readonly pendingExtraSensoryEvents: SensoryEvent[];
+  readonly getLastSnapshot?: () => ServerSnapshot | null;
   readonly getLlmStatusSummary: () => LlmStatusSummary;
   readonly dispatchSideEffects: (effects: readonly MatchSideEffect[]) => void;
   readonly broadcast: (message: ServerMessage) => void;
@@ -58,6 +60,16 @@ export function routeRoomClientMessage(
         serverTimeMs: Date.now(),
       });
       return;
+
+    case 'CLIENT_VISIBILITY': {
+      if (ctx.clients.setClientVisibility(playerId, msg.hidden)) {
+        const snap = ctx.getLastSnapshot?.();
+        if (snap) {
+          ctx.clients.sendToSocket(socket, { type: 'SNAPSHOT', snapshot: snap });
+        }
+      }
+      return;
+    }
 
     case 'SELECT_FIGHTER': {
       if (!isFighterId(msg.fighterId)) {
