@@ -18,8 +18,13 @@ import type {
   ForgedPveGear,
   HeroPveProgress,
   PackedCrossroadsResolution,
+  PackedPveBountyProgress,
+  PveBountyId,
+  PveCurioOfferId,
+  PveNpcId,
   PveShopItemKind,
   PveStatKey,
+  PveTownBuffId,
 } from '@monkeys-law/shared';
 
 // ---------------------------------------------------------------------------
@@ -40,6 +45,11 @@ export interface ExtendedCampaignProgressSyncInput extends CampaignProgressSyncI
   readonly completedNodeIds?: readonly string[];
   readonly heroProgress?: HeroPveProgress;
   readonly forgedGear?: readonly ForgedPveGear[];
+  readonly talkedNpcIds?: readonly PveNpcId[];
+  readonly activeTownBuff?: PveTownBuffId;
+  readonly activeBounties?: readonly PackedPveBountyProgress[];
+  readonly completedBountyIds?: readonly PveBountyId[];
+  readonly purchasedCurioIds?: readonly PveCurioOfferId[];
 }
 
 export interface PveCrossroadsBargainRequestedEffect {
@@ -85,6 +95,12 @@ export interface ExtendedPveMachineMethods {
     playerId: string,
     bargain: { readonly choiceId?: string; readonly customWishText?: string },
   ): ExtendedPveActionResult;
+  townTalkNpc(playerId: string, npcId: PveNpcId): ExtendedPveActionResult;
+  townOrderMeal(playerId: string, buffId: PveTownBuffId): ExtendedPveActionResult;
+  townAcceptBounty(playerId: string, bountyId: PveBountyId): ExtendedPveActionResult;
+  townClaimBounty(playerId: string, bountyId: PveBountyId): ExtendedPveActionResult;
+  townBuyCurio(playerId: string, offerId: PveCurioOfferId): ExtendedPveActionResult;
+  leaveTown(playerId: string): ExtendedPveActionResult;
   applyCrossroadsResolution(
     epoch: string,
     input: {

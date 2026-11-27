@@ -38,7 +38,7 @@ type PveClientMessage = Extract<
  * When the host is temporarily disconnected (inside the 15s grace window), returns false
  * so `MatchMachine` can delegate PvE intermission/navigation controls to the lowest-join-order human.
  */
-function isBlockedByConnectedHost(machine: MatchMachine, playerId: string): boolean {
+export function isBlockedByConnectedHost(machine: MatchMachine, playerId: string): boolean {
   const hostId = machine.getHostPlayerId();
   if (hostId === null || hostId === playerId) {
     return false;
@@ -62,7 +62,7 @@ function mapPveReasonToErrorCode(reason: string): ServerErrorCode {
   return 'INVALID_MESSAGE';
 }
 
-function handlePveActionResult(
+export function handlePveActionResult(
   ctx: MessageRouterContext,
   socket: WebSocket,
   actionLabel: string,
@@ -262,7 +262,8 @@ export function routePveClientMessage(
 
     case 'SYNC_CAMPAIGN_PROGRESS': {
       const isHost = ctx.machine.getHostPlayerId() === playerId;
-      const isPerPlayerV2HeroSync = msg.schemaVersion === 2 && msg.heroProgress !== undefined;
+      const isPerPlayerV2HeroSync =
+        (msg.schemaVersion === 2 || msg.schemaVersion === 3) && msg.heroProgress !== undefined;
       if (!isHost && !isPerPlayerV2HeroSync) {
         ctx.clients.sendError(
           socket,
@@ -285,12 +286,21 @@ export function routePveClientMessage(
               : {}),
             ...(msg.heroProgress !== undefined ? { heroProgress: msg.heroProgress } : {}),
             ...(msg.forgedGear !== undefined ? { forgedGear: msg.forgedGear } : {}),
+            ...(msg.talkedNpcIds !== undefined ? { talkedNpcIds: msg.talkedNpcIds } : {}),
+            ...(msg.activeTownBuff !== undefined ? { activeTownBuff: msg.activeTownBuff } : {}),
+            ...(msg.activeBounties !== undefined ? { activeBounties: msg.activeBounties } : {}),
+            ...(msg.completedBountyIds !== undefined
+              ? { completedBountyIds: msg.completedBountyIds }
+              : {}),
+            ...(msg.purchasedCurioIds !== undefined
+              ? { purchasedCurioIds: msg.purchasedCurioIds }
+              : {}),
           }
         : {
             completedChapters: [],
             completedSideQuests: [],
             discoveredSecrets: [],
-            schemaVersion: 2,
+            schemaVersion: msg.schemaVersion ?? 2,
             ...(msg.heroProgress !== undefined ? { heroProgress: msg.heroProgress } : {}),
           };
 

@@ -688,14 +688,15 @@ describe('Split Narrative/Forge Quota, Belt-Scroll PvE WS Routing, Crossroads & 
       room.machine.getActiveRules().some((r) => r.rule.title === 'Real Crossroads Decree'),
     ).toBe(true);
 
-    // 4. Advance straight into Zone 2 Boss Arena -> REAL PVE_BOSS_BANTER_REQUESTED -> REAL MatchMachine.applyBossBanter -> speech_bubble in SNAPSHOT!
+    // 4. Advance straight into Boss Arena -> REAL PVE_BOSS_BANTER_REQUESTED -> REAL MatchMachine.applyBossBanter -> speech_bubble in SNAPSHOT!
     const spec = getPveScrollStage('ch1_crownhold_keep');
+    const bossZoneIdx = spec.zones.length - 1;
     const pve = room.machine.world.pve!;
-    pve.scrollZoneIndex = 2;
+    pve.scrollZoneIndex = bossZoneIdx;
     pve.scrollZoneActive = false;
     pve.scrollBounds = null;
     const hostHero = room.machine.world.players.find((p) => p.id === hostW.playerId)!;
-    hostHero.x = spec.zones[2]!.triggerX + 30;
+    hostHero.x = spec.zones[bossZoneIdx]!.triggerX + 30;
     hostHero.y = spec.beltPlane.groundY - hostHero.radius;
 
     const snapIdx = hostWs.messages.length;
@@ -778,4 +779,127 @@ describe('Split Narrative/Forge Quota, Belt-Scroll PvE WS Routing, Crossroads & 
     const tonicsAfter = offRoom.machine.world.pve!.heroProgress[offW.playerId]?.tonics ?? 0;
     expect(tonicsAfter).toBe(tonicsBefore + (tonicChoice.fallbackOutcome.tonicsDelta ?? 0));
   }, 20_000);
+
+  it('routes all 6 PVE_TOWN WebSocket messages, enforces host-only LEAVE_TOWN, allows town shop/stats, and syncs v3 town fields', async () => {
+    const server = createMonkeysLawServer({
+      config: { port: 0, decksDbPath: ':memory:' },
+    });
+    activeServers.push(server);
+    const bound = await server.listen(0);
+
+    const createRes = await fetch(`${bound.baseUrl}/api/rooms`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        matchMode: 'pve_campaign',
+        campaignMissionId: 'ch1_crownhold_keep',
+        difficulty: 'normal',
+      }),
+    });
+    const { roomCode } = (await createRes.json()) as { roomCode: string };
+    const room = server.roomManager.getRoomByCode(roomCode)!;
+    room.stopLoop();
+
+    const hostWs = await TestWsClient.connect(bound.wsUrl);
+    const guestWs = await TestWsClient.connect(bound.wsUrl);
+    activeClients.push(hostWs, guestWs);
+
+    hostWs.send({ type: 'JOIN_ROOM', playerName: 'TownHost', roomCode });
+    const hostW = await hostWs.waitFor<WelcomeMessage>((m) => m.type === 'WELCOME');
+    guestWs.send({ type: 'JOIN_ROOM', playerName: 'TownGuest', roomCode });
+    await guestWs.waitFor<WelcomeMessage>((m) => m.type === 'WELCOME');
+
+    // 1. Sync v3 campaign progress with town fields
+    hostWs.send({
+      type: 'SYNC_CAMPAIGN_PROGRESS',
+      schemaVersion: 3,
+      completedChapters: ['ch1_crownhold_keep'],
+      completedSideQuests: [],
+      discoveredSecrets: [],
+      partyGold: 500,
+      completedBountyIds: ['bounty_siege_breakers'],
+      purchasedCurioIds: ['curio_spirit_bond'],
+      heroProgress: {
+        level: 2,
+        xp: 0,
+        xpToNext: 150,
+        statPoints: 1,
+        stats: { str: 2, def: 2, mag: 2, agi: 2 },
+        equippedWeaponId: 'rusty_cleaver',
+        equippedCompanionId: null,
+        unlockedWeaponIds: ['rusty_cleaver'],
+        unlockedCompanionIds: [],
+        potions: 1,
+        tonics: 0,
+      },
+    });
+    await waitUntil(
+      () =>
+        room.machine.getRoomStatePayload(room.getLlmStatusSummary()).pveState?.partyGold === 500,
+    );
+
+    // 2. Host enters Oakhaven Sanctuary Town -> transitions to PVE_TOWN
+    hostWs.send({ type: 'ENTER_MAP_NODE', nodeId: 'node_town_oakhaven' });
+    await waitUntil(() => room.machine.getPhase() === 'PVE_TOWN');
+    expect(room.machine.world.pve?.currentTownId).toBe('town_oakhaven');
+    expect(room.machine.world.pve?.unlockedNodeIds).toContain('node_shop_keep');
+
+    // 3. TOWN_TALK_NPC, TOWN_ORDER_MEAL, TOWN_ACCEPT_BOUNTY, TOWN_BUY_CURIO + BUY_SHOP_ITEM & ALLOCATE_STAT_POINT in PVE_TOWN
+    hostWs.send({ type: 'TOWN_TALK_NPC', npcId: 'elder_rowan' });
+    await waitUntil(() => room.machine.world.pve?.talkedNpcIds.includes('elder_rowan') === true);
+    expect(room.machine.world.pve?.partyGold).toBe(545);
+
+    hostWs.send({ type: 'TOWN_ORDER_MEAL', buffId: 'hearth_stew' });
+    await waitUntil(() => room.machine.world.pve?.activeTownBuff === 'hearth_stew');
+
+    hostWs.send({ type: 'TOWN_ACCEPT_BOUNTY', bountyId: 'bounty_ironpaw_sweep' });
+    await waitUntil(
+      () =>
+        room.machine.world.pve?.activeBounties.some(
+          (b) => b.bountyId === 'bounty_ironpaw_sweep',
+        ) === true,
+    );
+
+    hostWs.send({ type: 'TOWN_BUY_CURIO', offerId: 'curio_training_tome' });
+    await waitUntil(
+      () => room.machine.world.pve?.purchasedCurioIds.includes('curio_training_tome') === true,
+    );
+
+    const strBefore = room.machine.world.pve!.heroProgress[hostW.playerId]!.stats.str;
+    hostWs.send({ type: 'ALLOCATE_STAT_POINT', stat: 'str' });
+    await waitUntil(
+      () => room.machine.world.pve!.heroProgress[hostW.playerId]!.stats.str === strBefore + 1,
+    );
+
+    hostWs.send({ type: 'BUY_SHOP_ITEM', itemKind: 'potion_heal' });
+    await waitUntil(
+      () => (room.machine.world.pve!.heroProgress[hostW.playerId]?.potions ?? 0) >= 2,
+    );
+
+    // 4. Mark bounty completed & claim via TOWN_CLAIM_BOUNTY
+    room.machine.world.pve!.activeBounties[0] = {
+      bountyId: 'bounty_ironpaw_sweep',
+      progress: 20,
+      completed: true,
+    };
+    const goldBeforeClaim = room.machine.world.pve!.partyGold;
+    hostWs.send({ type: 'TOWN_CLAIM_BOUNTY', bountyId: 'bounty_ironpaw_sweep' });
+    await waitUntil(
+      () => room.machine.world.pve?.completedBountyIds.includes('bounty_ironpaw_sweep') === true,
+    );
+    expect(room.machine.world.pve!.partyGold).toBe(goldBeforeClaim + 85);
+
+    // 5. Guest LEAVE_TOWN is rejected with UNAUTHORIZED; Host LEAVE_TOWN returns to WORLD_MAP!
+    const guestErrIdx = guestWs.messages.length;
+    guestWs.send({ type: 'LEAVE_TOWN' });
+    const errMsg = await guestWs.waitFor<ServerErrorMessage>((m) => m.type === 'ERROR', {
+      fromIndex: guestErrIdx,
+    });
+    expect(errMsg.code).toBe('UNAUTHORIZED');
+    expect(room.machine.getPhase()).toBe('PVE_TOWN');
+
+    hostWs.send({ type: 'LEAVE_TOWN' });
+    await waitUntil(() => room.machine.getPhase() === 'WORLD_MAP');
+    expect(room.machine.world.pve?.currentTownId).toBeNull();
+  }, 15_000);
 });

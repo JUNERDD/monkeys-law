@@ -2,6 +2,7 @@ import { MAX_ENTITIES_PER_ROOM } from '@monkeys-law/shared';
 import type { CombatantTeam } from '@monkeys-law/shared';
 import { ENGINE_OWNER_MOD_ID, findPlayer, type PropState, type WorldState } from '../world.js';
 import { triggerGoldenPawShrine, triggerOracleMonolith, unlockEasterEgg } from './easterEggs.js';
+import { recordBountyProgress } from './pveTownBuffsAndBounties.js';
 import { dropLootBundle } from './rewards.js';
 
 const ARCADE_TRIAD_ANCHORS = new Set<string>([
@@ -78,12 +79,13 @@ export function onPvePropDestroyed(
     }
   }
 
-  // 2. Easter egg anchors (only heroes may discover/trigger PvE Easter eggs)
+  // 2. Guild bounty & Easter egg anchors (only heroes may discover/trigger PvE Easter eggs)
   const attacker = attackerId ? findPlayer(world, attackerId) : undefined;
   const resolvedTeam = attacker?.team ?? attackerTeam ?? prop.lastHitTeam;
   if (resolvedTeam !== 'heroes') {
     return;
   }
+  recordBountyProgress(world, 'destroy_props', 1);
   if (prop.anchorId === 'egg_golden_paw' && !pve.goldenPawTriggered) {
     triggerGoldenPawShrine(world, prop.x, prop.y, attackerId);
   } else if (prop.anchorId === 'egg_oracle_monolith' && !pve.oracleTriggered) {

@@ -1,4 +1,4 @@
-import { canonicalizePveRoomConfig, hash32 } from '@monkeys-law/shared';
+import { hash32 } from '@monkeys-law/shared';
 import type {
   ActiveRuleSlot,
   CampaignMissionId,
@@ -9,8 +9,12 @@ import type {
   MatchAward,
   ModRuntimePort,
   OracleProphecySnapshot,
+  PveBountyId,
+  PveCurioOfferId,
+  PveNpcId,
   PveShopItemKind,
   PveStatKey,
+  PveTownBuffId,
   RoomConfig,
   RoomConfigPatch,
   RoomStatePayload,
@@ -24,12 +28,7 @@ import { CircuitBreaker } from '../sim/circuitBreaker.js';
 import { ingestPlayerInput } from '../sim/physics.js';
 import { ResourceQuotaTracker } from '../sim/quotaTracker.js';
 import type { PlayerInput, WorldState } from '../sim/world.js';
-import {
-  buildInitialRoomConfig,
-  buildUpdatedRoomConfig,
-  syncWorldToConfig,
-  type SyncWorldConfigOptions,
-} from './configSync.js';
+import { buildInitialRoomConfig, type SyncWorldConfigOptions } from './configSync.js';
 import {
   executeAbortMatch,
   executePlayAgain,
@@ -37,9 +36,12 @@ import {
   type MatchLifecycleContext,
 } from './matchLifecycle.js';
 import {
+  applyMatchConfigSync,
+  applyMatchDeckSnapshot,
+  applyMatchLobbyConfigPatch,
   buildMatchRoomStatePayload,
   createInitialMatchWorld,
-  createMatchSubsystems,
+  createMatchWiring,
   runMatchMachineTick,
   type MatchSubsystems,
 } from './matchSubsystems.js';
@@ -86,17 +88,7 @@ export class MatchMachine {
     this.quotaTracker = new ResourceQuotaTracker(0);
     this.circuitBreaker = new CircuitBreaker();
 
-    const markRoomStateDirty = () => {
-      this.dirtyRoomState = true;
-    };
-    const setAwards = (awards: MatchAward[] | undefined) => {
-      this.awards = awards;
-    };
-    const getConfig = (): RoomConfig => this.config;
-    const applyConfigAndSyncWorld = (next: RoomConfig, syncOpts?: SyncWorldConfigOptions) =>
-      this.applyConfigAndSyncWorld(next, syncOpts);
-
-    this.subsystems = createMatchSubsystems({
+    const wiring = createMatchWiring({
       world: this.world,
       modRuntime: this.modRuntime,
       quotaTracker: this.quotaTracker,
@@ -104,25 +96,22 @@ export class MatchMachine {
       fallbackRuleProvider: options.fallbackRuleProvider,
       pendingSideEffects: this.pendingSideEffects,
       pendingSensoryEvents: this.pendingSensoryEvents,
-      getConfig,
-      applyConfigAndSyncWorld,
-      markRoomStateDirty,
-      setAwards,
-    });
-    this.lifecycleCtx = {
-      world: this.world,
-      getConfig,
-      applyConfigAndSyncWorld,
+      getConfig: () => this.config,
+      applyConfigAndSyncWorld: (next, syncOpts) => this.applyConfigAndSyncWorld(next, syncOpts),
+      markRoomStateDirty: () => {
+        this.dirtyRoomState = true;
+      },
+      setAwards: (awards) => {
+        this.awards = awards;
+      },
       loadDeck: (snapshot, opts) => this.loadDeck(snapshot, opts),
       nextMatchSequence: () => ({
         matchId: `${this.roomId}_m${++this.matchSeq}`,
         matchSeed: hash32(this.baseSeed, this.matchSeq),
       }),
-      ...this.subsystems,
-      pendingSideEffects: this.pendingSideEffects,
-      markRoomStateDirty,
-      setAwards,
-    };
+    });
+    this.subsystems = wiring.subsystems;
+    this.lifecycleCtx = wiring.lifecycleCtx;
     this.applyConfigAndSyncWorld(this.config, { syncArenaMapId: true });
   }
 
@@ -130,10 +119,7 @@ export class MatchMachine {
     nextConfig: RoomConfig,
     options: SyncWorldConfigOptions = {},
   ): void {
-    const prevMapId = options.prevMapId ?? this.config.mapId;
-    const canonical = canonicalizePveRoomConfig(nextConfig, options.patch);
-    this.config = canonical;
-    syncWorldToConfig(this.world, canonical, { ...options, prevMapId });
+    this.config = applyMatchConfigSync(this.world, this.config, nextConfig, options);
   }
 
   getPhase(): GamePhase {
@@ -190,20 +176,11 @@ export class MatchMachine {
   }
 
   updateConfig(patch: RoomConfigPatch): RoomConfig {
-    if (this.world.phase !== 'LOBBY_WARMUP') return { ...this.config };
-    const prevMapId = this.config.mapId;
-    const next = buildUpdatedRoomConfig(
-      this.config,
-      patch,
-      this.subsystems.rules.getOriginalDeck() !== null,
-    );
-    this.applyConfigAndSyncWorld(next, {
-      patch,
-      prevMapId,
-      rebuildLobbyMap: true,
-      syncLobbyMembers: true,
-    });
-    this.dirtyRoomState = true;
+    const res = applyMatchLobbyConfigPatch(this.world, this.config, this.subsystems.rules, patch);
+    if (res.changed) {
+      this.config = res.config;
+      this.dirtyRoomState = true;
+    }
     return { ...this.config };
   }
 
@@ -212,15 +189,12 @@ export class MatchMachine {
   }
 
   loadDeck(snapshot: RuleDeckSnapshot, options?: { readonly pureDeckReplay?: boolean }): void {
-    const pureReplay = options?.pureDeckReplay ?? this.config.pureDeckReplay;
-    const nextMode = pureReplay ? 'pure_deck_replay' : 'deck';
-    this.subsystems.rules.loadDeckRules(snapshot);
-    this.applyConfigAndSyncWorld(
-      { ...this.config, deckId: snapshot.deckId, pureDeckReplay: pureReplay, matchMode: nextMode },
-      {
-        patch: { matchMode: nextMode, deckId: snapshot.deckId, pureDeckReplay: pureReplay },
-        syncLobbyMembers: this.world.phase === 'LOBBY_WARMUP',
-      },
+    this.config = applyMatchDeckSnapshot(
+      this.world,
+      this.config,
+      this.subsystems.rules,
+      snapshot,
+      options,
     );
     this.dirtyRoomState = true;
   }
@@ -284,6 +258,24 @@ export class MatchMachine {
     bargain: { readonly choiceId?: string; readonly customWishText?: string },
   ): T.PveActionResult {
     return this.subsystems.pve.submitCrossroadsBargain(playerId, bargain);
+  }
+  townTalkNpc(playerId: string, npcId: PveNpcId): T.PveActionResult {
+    return this.subsystems.pve.townTalkNpc(playerId, npcId);
+  }
+  townOrderMeal(playerId: string, buffId: PveTownBuffId): T.PveActionResult {
+    return this.subsystems.pve.townOrderMeal(playerId, buffId);
+  }
+  townAcceptBounty(playerId: string, bountyId: PveBountyId): T.PveActionResult {
+    return this.subsystems.pve.townAcceptBounty(playerId, bountyId);
+  }
+  townClaimBounty(playerId: string, bountyId: PveBountyId): T.PveActionResult {
+    return this.subsystems.pve.townClaimBounty(playerId, bountyId);
+  }
+  townBuyCurio(playerId: string, offerId: PveCurioOfferId): T.PveActionResult {
+    return this.subsystems.pve.townBuyCurio(playerId, offerId);
+  }
+  leaveTown(playerId: string): T.PveActionResult {
+    return this.subsystems.pve.leaveTown(playerId);
   }
   applyCrossroadsResolution(epoch: string, input: T.CrossroadsResolutionInput): boolean {
     return this.subsystems.pve.applyCrossroadsResolution(epoch, input);

@@ -1,11 +1,14 @@
-import { isPveMatchMode } from '@monkeys-law/shared';
 import type {
   CampaignMissionId,
   CampaignRelicId,
   MatchAward,
   OracleProphecySnapshot,
+  PveBountyId,
+  PveCurioOfferId,
+  PveNpcId,
   PveShopItemKind,
   PveStatKey,
+  PveTownBuffId,
   RoomConfig,
   RoomConfigPatch,
   SensoryEvent,
@@ -20,6 +23,13 @@ import {
   equipPveLoadoutAction,
 } from './pveArmoryShop.js';
 import {
+  advanceStoryAction,
+  nextChapterAction,
+  pickRelicAction,
+  retryChapterAction,
+  skipStoryAction,
+} from './pveChapterActions.js';
+import {
   applyCrossroadsResolutionAction,
   enterPveCrossroadsAction,
   stepPveCrossroadsTickAction,
@@ -29,7 +39,6 @@ import {
   buildLobbyPveStateFallback,
   createInitialPveDirectorState,
   grantSquadRelic,
-  resolveNextChapterMission,
   snapshotPersistentCampaignProgress,
   stepPveChapterCompleteTimeout,
   syncCampaignProgressAction,
@@ -47,7 +56,15 @@ import {
   type PveAsyncEpochState,
 } from './pveRuntimeHooks.js';
 import {
-  enterPveCampaignVictory,
+  enterPveTownAction,
+  leaveTownAction,
+  townAcceptBountyAction,
+  townBuyCurioAction,
+  townClaimBountyAction,
+  townOrderMealAction,
+  townTalkNpcAction,
+} from './pveTown.js';
+import {
   enterPveStoryBriefing,
   enterPveWaveIntro,
   type PveTransitionContext,
@@ -87,7 +104,7 @@ export interface PveDirectorBridge {
 
 /**
  * Owns persistent online co-op PvE campaign progress, World Map/Armory/Shop,
- * Cursed Crossroads bargains, boss banter, relic drafting, and wave/chapter progression.
+ * Sanctuary Towns, Guild Bounties, Cursed Crossroads bargains, boss banter, and waves.
  */
 export class PveDirector {
   private readonly bridge: PveDirectorBridge;
@@ -131,6 +148,8 @@ export class PveDirector {
     this.trackers.campaignElapsedSec = 0;
     this.trackers.returnChapterAfterSideQuest = null;
     this.trackers.pendingWaveTwist = 'none';
+    this.store.currentTownId = null;
+    this.store.activeTownBuff = null;
     this.pendingCrossroadsMutator = null;
     this.epochs.bossMutatorSeq = 0;
     this.epochs.bossBanterSeq = 0;
@@ -168,90 +187,39 @@ export class PveDirector {
     drainPveRuntimeSideEffects(this.bridge, this.epochs);
   }
 
-  private grantRelicToSquad(relicId: CampaignRelicId): void {
-    if (grantSquadRelic(this.bridge.world, relicId)) this.syncPersistentCampaignFromWorld();
-  }
-
   private autoGrantFirstRelicIfUnpicked(): void {
     const pve = this.bridge.world.pve;
     const first =
       pve && pve.relicPickedId === null && pve.relicChoices.length > 0 ? pve.relicChoices[0] : null;
-    if (first) this.grantRelicToSquad(first);
-  }
-
-  private guardPhase(
-    playerId: string,
-    expectedPhase: 'STORY_BRIEFING' | 'CHAPTER_COMPLETE' | 'CAMPAIGN_DEFEAT',
-  ): PveActionResult | null {
-    if (!this.bridge.world.pve || !isPveMatchMode(this.bridge.getConfig().matchMode)) {
-      return { ok: false, reason: 'INVALID_MODE' };
+    if (first && grantSquadRelic(this.bridge.world, first)) {
+      this.syncPersistentCampaignFromWorld();
     }
-    if (this.bridge.world.phase !== expectedPhase) return { ok: false, reason: 'INVALID_PHASE' };
-    return this.bridge.roster.isAuthorizedPveActor(playerId)
-      ? null
-      : { ok: false, reason: 'UNAUTHORIZED' };
   }
 
   advanceStory(playerId: string): PveActionResult {
-    const err = this.guardPhase(playerId, 'STORY_BRIEFING');
-    if (err) return err;
-    const pve = this.bridge.world.pve!;
-    if (pve.dialogueIndex + 1 < pve.dialogueLines.length) {
-      pve.dialogueIndex += 1;
-      this.bridge.world.phaseTimeLeftSec = Math.max(this.bridge.world.phaseTimeLeftSec, 15);
-      this.bridge.markRoomStateDirty();
-      return { ok: true };
-    }
-    this.enterWaveIntro(1);
-    return { ok: true };
+    return advanceStoryAction(this.getTransitionContext(), playerId, (w) => this.enterWaveIntro(w));
   }
-
   skipStory(playerId: string): PveActionResult {
-    const err = this.guardPhase(playerId, 'STORY_BRIEFING');
-    if (err) return err;
-    this.enterWaveIntro(1);
-    return { ok: true };
+    return skipStoryAction(this.getTransitionContext(), playerId, (w) => this.enterWaveIntro(w));
   }
-
   pickRelic(playerId: string, relicId: CampaignRelicId): PveActionResult {
-    const err = this.guardPhase(playerId, 'CHAPTER_COMPLETE');
-    if (err) return err;
-    const pve = this.bridge.world.pve!;
-    if (pve.relicPickedId !== null) return { ok: false, reason: 'ALREADY_PICKED' };
-    if (!pve.relicChoices.includes(relicId)) return { ok: false, reason: 'INVALID_RELIC' };
-    this.grantRelicToSquad(relicId);
-    this.bridge.pendingSensoryEvents.push({ k: 'sfx', id: 'card_legendary' });
-    this.bridge.markRoomStateDirty();
-    return { ok: true };
+    return pickRelicAction(this.getTransitionContext(), playerId, relicId);
   }
-
   nextChapter(playerId: string, missionId?: CampaignMissionId): PveActionResult {
-    const err = this.guardPhase(playerId, 'CHAPTER_COMPLETE');
-    if (err) return err;
-    const resolved = resolveNextChapterMission(
-      this.bridge.world.pve!,
-      this.trackers.returnChapterAfterSideQuest,
+    return nextChapterAction(
+      this.getTransitionContext(),
+      this.trackers,
+      playerId,
+      () => this.autoGrantFirstRelicIfUnpicked(),
+      (id) => this.enterStoryBriefing(id),
       missionId,
     );
-    if (!resolved.ok) return { ok: false, reason: 'INVALID_MISSION' };
-    this.trackers.returnChapterAfterSideQuest = resolved.updatedReturnChapter;
-    this.autoGrantFirstRelicIfUnpicked();
-    if (!resolved.targetMissionId) {
-      enterPveCampaignVictory(this.getTransitionContext());
-      return { ok: true };
-    }
-    this.enterStoryBriefing(resolved.targetMissionId);
-    return { ok: true };
   }
-
   retryChapter(playerId: string): PveActionResult {
-    const err = this.guardPhase(playerId, 'CAMPAIGN_DEFEAT');
-    if (err) return err;
-    this.syncPersistentCampaignFromWorld();
-    this.enterStoryBriefing(this.bridge.world.pve!.missionId);
-    return { ok: true };
+    return retryChapterAction(this.getTransitionContext(), playerId, (id) =>
+      this.enterStoryBriefing(id),
+    );
   }
-
   selectMapNode(playerId: string, nodeId: string): PveActionResult {
     return selectMapNodeAction(this.getTransitionContext(), this.store, playerId, nodeId, () =>
       this.autoGrantFirstRelicIfUnpicked(),
@@ -263,6 +231,8 @@ export class PveDirector {
       enterStoryBriefing: (missionId) => this.enterStoryBriefing(missionId),
       enterCrossroads: (nid) =>
         enterPveCrossroadsAction(this.getTransitionContext(), this.epochs, this.store, nid),
+      enterTown: (nid, tid) =>
+        enterPveTownAction(this.getTransitionContext(), this.store, nid, tid),
     });
   }
   allocateStatPoint(playerId: string, stat: PveStatKey): PveActionResult {
@@ -287,6 +257,24 @@ export class PveDirector {
       playerId,
       bargain,
     );
+  }
+  townTalkNpc(playerId: string, npcId: PveNpcId): PveActionResult {
+    return townTalkNpcAction(this.getTransitionContext(), this.store, playerId, npcId);
+  }
+  townOrderMeal(playerId: string, buffId: PveTownBuffId): PveActionResult {
+    return townOrderMealAction(this.getTransitionContext(), this.store, playerId, buffId);
+  }
+  townAcceptBounty(playerId: string, bountyId: PveBountyId): PveActionResult {
+    return townAcceptBountyAction(this.getTransitionContext(), this.store, playerId, bountyId);
+  }
+  townClaimBounty(playerId: string, bountyId: PveBountyId): PveActionResult {
+    return townClaimBountyAction(this.getTransitionContext(), this.store, playerId, bountyId);
+  }
+  townBuyCurio(playerId: string, offerId: PveCurioOfferId): PveActionResult {
+    return townBuyCurioAction(this.getTransitionContext(), this.store, playerId, offerId);
+  }
+  leaveTown(playerId: string): PveActionResult {
+    return leaveTownAction(this.getTransitionContext(), this.store, playerId);
   }
   applyCrossroadsResolution(epoch: string, input: CrossroadsResolutionInput): boolean {
     return applyCrossroadsResolutionAction(

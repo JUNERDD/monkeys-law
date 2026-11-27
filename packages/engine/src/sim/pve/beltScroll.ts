@@ -1,12 +1,14 @@
 import {
+  MAX_STAGE_PLATFORMS,
   MAX_STAGE_PROPS,
-  PROP_STATS,
   clamp,
   getMapCatalogEntry,
   getPveScrollStage,
   isMainChapterId,
   type MainChapterId,
   type MapPropKind,
+  type PlatformMaterial,
+  type PveScrollBiome,
   type PveScrollStageSpec,
 } from '@monkeys-law/shared';
 import type { PropAnchorBlueprint } from '../stageLayouts/types.js';
@@ -20,6 +22,7 @@ import {
 } from '../world.js';
 import { getActiveHeroPlayers } from './campaignState.js';
 import { spawnPveMountEntity } from './lootAndMounts.js';
+import { createBeltScrollProp } from './scrollZoneMechanics.js';
 
 export const BELT_MELEE_Z_TOLERANCE = 44;
 export const BELT_AOE_Z_TOLERANCE = 85;
@@ -70,35 +73,13 @@ function makeBeltPlatform(
   };
 }
 
-function makeBeltProp(
-  id: string,
-  kind: MapPropKind,
-  x: number,
-  groundY: number,
-  z: number,
-  opts?: { readonly anchorId?: string | null; readonly corrupted?: boolean },
-): PropState {
-  const stats = PROP_STATS[kind];
-  return {
-    id,
-    anchorId: opts?.anchorId ?? null,
-    kind,
-    x,
-    y: groundY - stats.h * 0.5,
-    vx: 0,
-    vy: 0,
-    w: stats.w,
-    h: stats.h,
-    hp: stats.hp,
-    maxHp: stats.hp,
-    state: 'intact',
-    fuseTicks: 0,
-    grounded: true,
-    standingPlatformId: 'belt_road_floor',
-    lastHitBy: null,
-    z,
-    ...(opts?.corrupted ? { corrupted: true } : {}),
-  };
+function resolveElevatedPlatformMaterial(biome: PveScrollBiome): PlatformMaterial {
+  if (biome === 'foundry' || biome === 'arcade' || biome === 'harbor') return 'steel';
+  if (biome === 'glacier' || biome === 'astral' || biome === 'gauntlet') return 'crystal';
+  if (biome === 'canopy' || biome === 'bamboo' || biome === 'river' || biome === 'siege') {
+    return 'wood';
+  }
+  return 'stone';
 }
 
 function addChapterEasterEggFixtures(
@@ -109,11 +90,15 @@ function addChapterEasterEggFixtures(
   anchors: PropAnchorBlueprint[],
 ): void {
   const pushEgg = (id: string, kind: MapPropKind, x: number, z: number, anchorId: string) => {
-    const prop = makeBeltProp(id, kind, x, groundY, z, { anchorId });
+    const prop = createBeltScrollProp(id, kind, x, groundY, z, { anchorId });
     props.push(prop);
     anchors.push({ anchorId, kind, x, y: prop.y, z });
   };
-  if (missionId === 'ch1_crownhold_keep' || missionId === 'ch2_emerald_canopy') {
+  if (
+    missionId === 'ch1_crownhold_keep' ||
+    missionId === 'ch2_emerald_canopy' ||
+    missionId === 'ch_2c_sunspire_caravan'
+  ) {
     pushEgg(`belt_egg_paw_${missionId}`, 'crystal', 840, -90, 'egg_golden_paw');
   }
   if (missionId === 'ch3_sky_citadel') {
@@ -127,10 +112,14 @@ function addChapterEasterEggFixtures(
       }),
     );
   }
-  if (missionId === 'ch4_frostpeak_glacier' || missionId === 'ch8_astral_colosseum') {
+  if (
+    missionId === 'ch4_frostpeak_glacier' ||
+    missionId === 'ch_4b_obsidian_tribunal' ||
+    missionId === 'ch8_astral_colosseum'
+  ) {
     pushEgg(`belt_egg_oracle_${missionId}`, 'pillar', 920, -80, 'egg_oracle_monolith');
   }
-  if (missionId === 'ch6_neon_arcade') {
+  if (missionId === 'ch6_neon_arcade' || missionId === 'ch_3c_clockwork_docks') {
     for (let t = 1; t <= 3; t++) {
       pushEgg(
         `belt_egg_triad_${t}`,
@@ -145,8 +134,8 @@ function addChapterEasterEggFixtures(
 
 /**
  * Configures `world.arena` into a 2.5D belt-scroll stage for any
- * of the 12 `MAIN_CHAPTER_IDS`, setting `beltPlane`, wide `worldBounds`, continuous road floor,
- * interactive props (`treasure_chest`, `castle_gate`, `catapult`, etc.), and mounts.
+ * of the 16 `MAIN_CHAPTER_IDS`, setting `beltPlane`, wide `worldBounds`, continuous road floor,
+ * elevated zone platforms, Zone 0 interactive props (later zones spawn dynamically), and mounts.
  */
 export function populateBeltScrollStage(
   world: WorldState,
@@ -203,7 +192,7 @@ export function populateBeltScrollStage(
   }
   removeModFromRegistry(world.modifiers, MAP_OWNER_MOD_ID);
 
-  // Build continuous road floor (no floating arena ledges on 2.5D belt-scroll stages)
+  // Build continuous road floor + elevated vertical platforming catwalks per zone
   const roadW = stageW + 400;
   const platforms: PlatformState[] = [
     makeBeltPlatform('belt_road_floor', stageW * 0.5, groundY + 32, roadW, 64, false, {
@@ -211,8 +200,30 @@ export function populateBeltScrollStage(
       styleTag: 'deck',
     }),
   ];
+  const elevMat = resolveElevatedPlatformMaterial(spec.biomeTheme);
+  for (let zi = 0; zi < spec.zones.length; zi++) {
+    const elevated = spec.zones[zi]?.elevatedPlatforms ?? [];
+    for (let pi = 0; pi < elevated.length; pi++) {
+      if (platforms.length >= MAX_STAGE_PLATFORMS) {
+        break;
+      }
+      const ep = elevated[pi]!;
+      const passThrough = ep.oneWay !== false;
+      platforms.push(
+        makeBeltPlatform(
+          `belt_elev_z${zi}_${pi}`,
+          clamp(ep.x, 80, stageW - 80),
+          ep.y,
+          ep.width,
+          20,
+          passThrough,
+          { material: elevMat, styleTag: 'catwalk' },
+        ),
+      );
+    }
+  }
 
-  // Place zone interactive props & mounts
+  // Place Easter eggs + initial 2-zone lookahead props (later zones spawn dynamically on activation)
   const props: PropState[] = [];
   const anchors: PropAnchorBlueprint[] = [];
   addChapterEasterEggFixtures(missionId, groundY, platforms, props, anchors);
@@ -221,7 +232,8 @@ export function populateBeltScrollStage(
   let mountSeq = 0;
   const laneMinZ = spec.beltPlane.minZ + 22;
   const laneMaxZ = spec.beltPlane.maxZ - 22;
-  for (let zi = 0; zi < spec.zones.length; zi++) {
+  const initialPropZones = Math.min(2, spec.zones.length);
+  for (let zi = 0; zi < initialPropZones; zi++) {
     const zone = spec.zones[zi]!;
     for (const p of zone.props) {
       if (props.length >= MAX_STAGE_PROPS) {
@@ -233,7 +245,7 @@ export function populateBeltScrollStage(
           ? (seq % 2 === 0 ? 1 : -1) * (40 + (seq % 3) * 24)
           : p.z;
       props.push(
-        makeBeltProp(
+        createBeltScrollProp(
           `belt_prop_z${zi}_${seq}`,
           p.kind,
           clamp(p.x, 60, stageW - 60),
@@ -243,6 +255,9 @@ export function populateBeltScrollStage(
         ),
       );
     }
+  }
+  for (let zi = 0; zi < spec.zones.length; zi++) {
+    const zone = spec.zones[zi]!;
     for (const m of zone.mounts) {
       const mSeq = mountSeq++;
       const rawZ = m.z === 0 ? (mSeq % 2 === 0 ? 48 : -48) : m.z;

@@ -46,13 +46,17 @@ function clearPveMissionToPhase(
   opts?: { readonly assertUntimed?: boolean },
 ): { readonly sawGoArrowAdvance: boolean } {
   let sawGoArrowAdvance = false;
-  for (let guard = 0; guard < 40 && room.machine.getPhase() !== targetPhase; guard++) {
+  for (let guard = 0; guard < 60 && room.machine.getPhase() !== targetPhase; guard++) {
     const phase = room.machine.getPhase();
     if (phase === 'ROUND_ACTIVE') {
       const pve = room.machine.world.pve;
+      const curBeltZone =
+        pve && pve.stageStyle === 'belt_scroll' && isMainChapterId(pve.missionId)
+          ? getPveScrollStage(pve.missionId).zones[pve.scrollZoneIndex]
+          : undefined;
       if (opts?.assertUntimed) {
         expect(room.machine.world.phaseTimeLeftSec).toBe(0);
-        if (pve) {
+        if (pve && curBeltZone?.kind !== 'outpost_defense') {
           expect(pve.waveTimeLeftSec).toBeNull();
         }
       }
@@ -85,6 +89,8 @@ function clearPveMissionToPhase(
             room.machine.world.arena.props.splice(i, 1);
           }
         }
+        pve.scrollZoneHoldoutRemainingSec = 0;
+        pve.scrollZoneTriggeredReinforcements.fill(true);
       } else {
         for (let i = room.machine.world.arena.props.length - 1; i >= 0; i--) {
           if (room.machine.world.arena.props[i]?.corrupted) {

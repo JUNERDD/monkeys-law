@@ -220,6 +220,7 @@ export function advanceMatchPhase(
   switch (world.phase) {
     case 'LOBBY_WARMUP':
     case 'WORLD_MAP':
+    case 'PVE_TOWN':
       break;
     case 'PVE_CROSSROADS':
       ctx.pve.handleCrossroadsTick();
