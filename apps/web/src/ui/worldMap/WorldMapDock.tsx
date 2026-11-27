@@ -46,7 +46,7 @@ export function WorldMapHeader({
   return (
     <div
       data-testid="world-map-top-bar"
-      className="pointer-events-none absolute inset-x-2 top-2 z-30 flex flex-wrap items-start justify-between gap-2 md:inset-x-3 md:top-3"
+      className="order-1 z-30 flex shrink-0 flex-wrap items-start justify-between gap-2 px-2 pb-1.5 pt-2 min-[1152px]:pointer-events-none min-[1152px]:order-none min-[1152px]:absolute min-[1152px]:inset-x-3 min-[1152px]:top-3 min-[1152px]:p-0"
     >
       {/* Top-Left Royal Heraldic Campaign Ribbon */}
       <div

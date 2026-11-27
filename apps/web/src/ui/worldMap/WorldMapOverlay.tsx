@@ -217,12 +217,12 @@ function WorldMapOverlayInner({
       aria-modal="true"
       aria-label={messages.pve.worldMapTitle}
       data-testid="pve-world-map-overlay"
-      className="fixed inset-0 z-45 flex h-[100dvh] max-h-[100dvh] w-full items-center justify-center overflow-hidden bg-[#07100a]"
+      className="va-scrollbar fixed inset-0 z-45 flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-y-auto bg-[#07100a] min-[1152px]:flex-row min-[1152px]:items-center min-[1152px]:justify-center min-[1152px]:overflow-hidden"
     >
-      {/* Full-Bleed Edge-to-Edge Storybook War-Table Map Stage */}
+      {/* Full-Bleed Edge-to-Edge Storybook War-Table Map Stage (>=1152px) / In-Flow Stage (<1152px) */}
       <div
         data-testid="pve-world-map-stage"
-        className="relative flex h-full w-full items-center justify-center overflow-hidden [container-type:size]"
+        className="relative order-2 flex aspect-[16/9] w-full shrink-0 items-center justify-center overflow-hidden [container-type:size] min-[1152px]:order-none min-[1152px]:aspect-auto min-[1152px]:h-full"
       >
         <WorldMapNodes
           currentNodeId={currentNodeId}
@@ -233,7 +233,7 @@ function WorldMapOverlayInner({
         />
       </div>
 
-      {/* Floating Top War-Table Crests: Royal Heraldic Campaign Ribbon + Purse & Utility Strip */}
+      {/* Floating Top War-Table Crests (>=1152px) / In-Flow Header (<1152px so 22 nodes stay unobstructed) */}
       <WorldMapHeader
         partyGold={partyGold}
         potions={heroProgress.potions}
@@ -243,8 +243,8 @@ function WorldMapOverlayInner({
         {...(onClose ? { onClose } : {})}
       />
 
-      {/* Two Sculpted Floating Bottom Corner Game Plaques (Bottom-Center 100% Open for Shrines) */}
-      <div className="pointer-events-none absolute inset-x-2 bottom-2 z-30 flex flex-col items-stretch gap-2 md:inset-x-3 md:bottom-3 md:flex-row md:items-end md:justify-between">
+      {/* Two Sculpted Bottom Corner Game Plaques (Floating at >=1152px with open center; In-Flow <1152px) */}
+      <div className="order-3 z-30 flex shrink-0 flex-col items-stretch gap-2 px-2 pb-2 pt-2 md:flex-row md:items-end md:justify-between min-[1152px]:pointer-events-none min-[1152px]:order-none min-[1152px]:absolute min-[1152px]:inset-x-3 min-[1152px]:bottom-3 min-[1152px]:p-0">
         <WorldMapNodeDetailCard
           selectedNode={selectedNode}
           isHost={isHost}
