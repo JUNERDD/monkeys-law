@@ -42,6 +42,26 @@ export const ZH_CN_CATALOG_MESSAGES: CatalogMessages = {
       shortName: '星穹',
       featureSummary: '超巨型星海圣殿，轨道星光浮桥、星体弹球导管与双翼观星圣厅',
     },
+    sunspire_bazaar: {
+      name: '日尖沙海集市',
+      shortName: '沙海集',
+      featureSummary: '金色沙海绿洲屋顶集市，丝绸天幕、商队升降台与黄铜弹跳鼓',
+    },
+    clockwork_harbor: {
+      name: '机枢锚港码头',
+      shortName: '锚港',
+      featureSummary: '宏伟海岸黄铜机枢港湾，巨型青铜齿轮、蒸汽吊机升降台与货运传送带',
+    },
+    whispering_bamboo: {
+      name: '听风翠竹圣境',
+      shortName: '翠竹境',
+      featureSummary: '云雾缭绕翠竹山巅圣境，摇曳竹悬桥、古石灯龛与高弹力翠竹梢平台',
+    },
+    obsidian_throne: {
+      name: '黑曜律法王座',
+      shortName: '黑曜座',
+      featureSummary: '悬于星渊之上的超巨型黑曜玄武岩圣庭，鎏金律链浮桥与星穹密库',
+    },
   },
   mapSizeTiers: {
     standard: '标准',

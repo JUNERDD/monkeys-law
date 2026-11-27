@@ -161,22 +161,26 @@ function WorldMapOverlayInner({
   const isAtSelected = selectedNode.id === currentNodeId;
 
   const kindLabel =
-    selectedNode.kind === 'shop'
-      ? messages.pve.nodeKindShop
-      : selectedNode.kind === 'crossroads'
-        ? messages.pve.nodeKindCrossroads
-        : selectedNode.kind === 'shrine'
-          ? messages.pve.nodeKindShrine
-          : messages.pve.nodeKindStage;
+    selectedNode.kind === 'town'
+      ? messages.pve.nodeKindTown
+      : selectedNode.kind === 'shop'
+        ? messages.pve.nodeKindShop
+        : selectedNode.kind === 'crossroads'
+          ? messages.pve.nodeKindCrossroads
+          : selectedNode.kind === 'shrine'
+            ? messages.pve.nodeKindShrine
+            : messages.pve.nodeKindStage;
 
   const enterLabel =
-    selectedNode.kind === 'shop'
-      ? messages.pve.enterShop
-      : selectedNode.kind === 'crossroads'
-        ? messages.pve.enterCrossroads
-        : selectedNode.kind === 'shrine'
-          ? messages.pve.enterShrine
-          : messages.pve.enterStage;
+    selectedNode.kind === 'town'
+      ? messages.pve.enterTown
+      : selectedNode.kind === 'shop'
+        ? messages.pve.enterShop
+        : selectedNode.kind === 'crossroads'
+          ? messages.pve.enterCrossroads
+          : selectedNode.kind === 'shrine'
+            ? messages.pve.enterShrine
+            : messages.pve.enterStage;
 
   const handleSelectPin = (nodeId: PveWorldMapNodeId) => {
     setSelectedNodeId(nodeId);

@@ -71,7 +71,7 @@ export function useCampaignProgress(
       transport.syncCampaignProgress(merged);
     } else if (merged.heroProgress) {
       transport.syncCampaignProgress({
-        schemaVersion: 2,
+        schemaVersion: merged.schemaVersion === 3 ? 3 : 2,
         completedChapters: [],
         completedSideQuests: [],
         discoveredSecrets: [],

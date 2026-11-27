@@ -21,10 +21,18 @@ import {
   MOD_CATEGORIES,
   PROVIDER_SERVICES,
   PVE_ARMORY_WEAPONS,
+  PVE_BOUNTY_CATALOG,
+  PVE_BOUNTY_OBJECTIVE_KINDS,
   PVE_CROSSROADS_ENCOUNTERS,
+  PVE_CURIO_CATALOG,
   PVE_KINGDOMS,
   PVE_LOOT_CATALOG,
   PVE_MOUNT_CATALOG,
+  PVE_NPC_CATALOG,
+  PVE_NPC_ROLES,
+  PVE_NPC_SERVICE_KINDS,
+  PVE_TOWN_BUFF_CATALOG,
+  PVE_TOWN_CATALOG,
   PVE_WORLD_MAP_NODES,
   SERVER_ERROR_CODES,
   SIDE_QUEST_MISSIONS,
@@ -672,21 +680,26 @@ describe('i18n server/engine dynamic text localization', () => {
     }
   });
 
-  it('guarantees EN and zh-CN key parity across all 8 maps, 4 size tiers, 4 difficulties, 7 awards, 12 chapters, 4 side quests, 12 relics, 6 Easter eggs, 19 enemies, 8 Spirit Companions, 18 Armory Weapons, 22 World Map nodes, 12 Crossroads, and bilingual server fields', () => {
-    expect(MAP_IDS).toHaveLength(8);
+  it('guarantees EN and zh-CN key parity across all 12 maps, 4 size tiers, 4 difficulties, 7 awards, 16 chapters, 6 side quests, 14 relics, 6 Easter eggs, 19 enemies, 8 Spirit Companions, 18 Armory Weapons, 32 World Map nodes, 6 Kingdoms, 4 Sanctuary Towns, 6 NPCs, 4 Inn Buffs, 6 Curios, 10 Bounties, 12 Crossroads, and bilingual server fields', () => {
+    expect(MAP_IDS).toHaveLength(12);
     expect(MAP_SIZE_TIERS).toHaveLength(4);
     expect(DIFFICULTY_LEVELS).toHaveLength(4);
     expect(MATCH_AWARD_IDS).toHaveLength(7);
-    expect(MAIN_CAMPAIGN_CHAPTERS).toHaveLength(12);
-    expect(SIDE_QUEST_MISSIONS).toHaveLength(4);
-    expect(CAMPAIGN_RELICS).toHaveLength(12);
+    expect(MAIN_CAMPAIGN_CHAPTERS).toHaveLength(16);
+    expect(SIDE_QUEST_MISSIONS).toHaveLength(6);
+    expect(CAMPAIGN_RELICS).toHaveLength(14);
     expect(EASTER_EGG_CATALOG).toHaveLength(6);
     expect(ENEMY_ARCHETYPE_CATALOG).toHaveLength(19);
     expect(COMPANION_CATALOG).toHaveLength(8);
     expect(PVE_ARMORY_WEAPONS).toHaveLength(18);
-    expect(PVE_WORLD_MAP_NODES).toHaveLength(22);
+    expect(PVE_WORLD_MAP_NODES).toHaveLength(32);
     expect(PVE_CROSSROADS_ENCOUNTERS).toHaveLength(12);
-    expect(PVE_KINGDOMS).toHaveLength(4);
+    expect(PVE_KINGDOMS).toHaveLength(6);
+    expect(PVE_TOWN_CATALOG).toHaveLength(4);
+    expect(PVE_NPC_CATALOG).toHaveLength(6);
+    expect(PVE_TOWN_BUFF_CATALOG).toHaveLength(4);
+    expect(PVE_CURIO_CATALOG).toHaveLength(6);
+    expect(PVE_BOUNTY_CATALOG).toHaveLength(10);
     expect(PVE_LOOT_CATALOG).toHaveLength(9);
     expect(PVE_MOUNT_CATALOG).toHaveLength(4);
 
@@ -733,6 +746,34 @@ describe('i18n server/engine dynamic text localization', () => {
       expect(msg.pve.buyAction(45).length).toBeGreaterThan(0);
       expect(msg.pve.statPointsAvailable(3).length).toBeGreaterThan(0);
       expect(msg.pve.zoneCounter(2, 4).length).toBeGreaterThan(0);
+      expect(msg.pve.enterTown.length).toBeGreaterThan(0);
+      expect(msg.pve.nodeKindTown.length).toBeGreaterThan(0);
+      expect(msg.pve.zoneOutpostDefense.length).toBeGreaterThan(0);
+      expect(msg.pve.zoneWayfarerCamp.length).toBeGreaterThan(0);
+      expect(msg.pve.activeBuffHudLabel.length).toBeGreaterThan(0);
+      expect(msg.pve.activeBountiesHudLabel.length).toBeGreaterThan(0);
+
+      // Sanctuary Town Hub UI copy completeness
+      expect(msg.town.overlayAria.length).toBeGreaterThan(0);
+      expect(msg.town.leaveTown.length).toBeGreaterThan(0);
+      expect(msg.town.tabNpcs.length).toBeGreaterThan(0);
+      expect(msg.town.tabInn.length).toBeGreaterThan(0);
+      expect(msg.town.tabBounties.length).toBeGreaterThan(0);
+      expect(msg.town.tabMarket.length).toBeGreaterThan(0);
+      expect(msg.town.servicesSummary(5, 3, 3).length).toBeGreaterThan(0);
+      expect(msg.town.mealOrderAction(40).length).toBeGreaterThan(0);
+      expect(msg.town.curioBuyAction(120).length).toBeGreaterThan(0);
+      expect(msg.town.activeSlotsBadge(2, 4).length).toBeGreaterThan(0);
+      expect(msg.town.bountyProgressLabel(4, 10).length).toBeGreaterThan(0);
+      for (const role of PVE_NPC_ROLES) {
+        expect(msg.town.npcRoleLabels[role].length).toBeGreaterThan(0);
+      }
+      for (const service of PVE_NPC_SERVICE_KINDS) {
+        expect(msg.town.npcServiceShortcut[service].length).toBeGreaterThan(0);
+      }
+      for (const objKind of PVE_BOUNTY_OBJECTIVE_KINDS) {
+        expect(msg.town.bountyObjectiveLabels[objKind].length).toBeGreaterThan(0);
+      }
 
       // Start screen arcade copy completeness
       expect(msg.startScreen.tagline.length).toBeGreaterThan(0);
@@ -824,14 +865,20 @@ describe('i18n server/engine dynamic text localization', () => {
     expect(ZH_CN_MESSAGES.matchMenu.leaveMatch).toMatch(/[\u3400-\u9fff]/);
     expect(ZH_CN_MESSAGES.matchMenu.leaveRoomButton).toMatch(/[\u3400-\u9fff]/);
 
-    // Verify Chinese translations actually contain CJK characters for new maps, tiers, difficulties, and PvE awards
+    // Verify Chinese translations actually contain CJK characters for expansion maps, tiers, difficulties, and PvE awards
     for (const mapId of [
       'emerald_canopy',
       'frostpeak_glacier',
       'sunken_abyss',
       'astral_colosseum',
+      'sunspire_bazaar',
+      'clockwork_harbor',
+      'whispering_bamboo',
+      'obsidian_throne',
     ] as const) {
       expect(ZH_CN_MESSAGES.maps[mapId].name).toMatch(/[\u3400-\u9fff]/);
+      expect(ZH_CN_MESSAGES.maps[mapId].shortName).toMatch(/[\u3400-\u9fff]/);
+      expect(ZH_CN_MESSAGES.maps[mapId].featureSummary).toMatch(/[\u3400-\u9fff]/);
     }
     for (const tier of MAP_SIZE_TIERS) {
       expect(ZH_CN_MESSAGES.mapSizeTiers[tier]).toMatch(/[\u3400-\u9fff]/);
@@ -903,8 +950,61 @@ describe('i18n server/engine dynamic text localization', () => {
       expect(pickBilingualText(node.subtitle, node.subtitleZh, 'zh-CN')).toMatch(/[\u3400-\u9fff]/);
     }
     for (const kingdom of PVE_KINGDOMS) {
+      expect(pickBilingualText(kingdom.name, kingdom.nameZh, 'en')).toBe(kingdom.name);
       expect(pickBilingualText(kingdom.name, kingdom.nameZh, 'zh-CN')).toMatch(/[\u3400-\u9fff]/);
     }
+    for (const town of PVE_TOWN_CATALOG) {
+      expect(pickBilingualText(town.name, town.nameZh, 'en')).toBe(town.name);
+      expect(pickBilingualText(town.name, town.nameZh, 'zh-CN')).toMatch(/[\u3400-\u9fff]/);
+      expect(pickBilingualText(town.subtitle, town.subtitleZh, 'zh-CN')).toMatch(/[\u3400-\u9fff]/);
+      expect(pickBilingualText(town.description, town.descriptionZh, 'zh-CN')).toMatch(
+        /[\u3400-\u9fff]/,
+      );
+    }
+    for (const npc of PVE_NPC_CATALOG) {
+      expect(pickBilingualText(npc.name, npc.nameZh, 'en')).toBe(npc.name);
+      expect(pickBilingualText(npc.name, npc.nameZh, 'zh-CN')).toMatch(/[\u3400-\u9fff]/);
+      expect(pickBilingualText(npc.title, npc.titleZh, 'zh-CN')).toMatch(/[\u3400-\u9fff]/);
+      expect(
+        pickBilingualText(npc.firstTalkGift.label, npc.firstTalkGift.labelZh, 'zh-CN'),
+      ).toMatch(/[\u3400-\u9fff]/);
+      expect(pickBilingualText(npc.dialogue.greeting, npc.dialogue.greetingZh, 'zh-CN')).toMatch(
+        /[\u3400-\u9fff]/,
+      );
+      expect(pickBilingualText(npc.dialogue.rumor, npc.dialogue.rumorZh, 'zh-CN')).toMatch(
+        /[\u3400-\u9fff]/,
+      );
+      expect(pickBilingualText(npc.dialogue.lore, npc.dialogue.loreZh, 'zh-CN')).toMatch(
+        /[\u3400-\u9fff]/,
+      );
+    }
+    for (const buff of PVE_TOWN_BUFF_CATALOG) {
+      expect(pickBilingualText(buff.name, buff.nameZh, 'en')).toBe(buff.name);
+      expect(pickBilingualText(buff.name, buff.nameZh, 'zh-CN')).toMatch(/[\u3400-\u9fff]/);
+      expect(pickBilingualText(buff.description, buff.descriptionZh, 'zh-CN')).toMatch(
+        /[\u3400-\u9fff]/,
+      );
+    }
+    for (const curio of PVE_CURIO_CATALOG) {
+      expect(pickBilingualText(curio.name, curio.nameZh, 'en')).toBe(curio.name);
+      expect(pickBilingualText(curio.name, curio.nameZh, 'zh-CN')).toMatch(/[\u3400-\u9fff]/);
+      expect(pickBilingualText(curio.description, curio.descriptionZh, 'zh-CN')).toMatch(
+        /[\u3400-\u9fff]/,
+      );
+    }
+    for (const bounty of PVE_BOUNTY_CATALOG) {
+      expect(pickBilingualText(bounty.title, bounty.titleZh, 'en')).toBe(bounty.title);
+      expect(pickBilingualText(bounty.title, bounty.titleZh, 'zh-CN')).toMatch(/[\u3400-\u9fff]/);
+      expect(pickBilingualText(bounty.description, bounty.descriptionZh, 'zh-CN')).toMatch(
+        /[\u3400-\u9fff]/,
+      );
+    }
+    expect(ZH_CN_MESSAGES.town.leaveTown).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.town.innHeading).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.town.bountiesHeading).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.pve.enterTown).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.pve.zoneOutpostDefense).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.pve.zoneWayfarerCamp).toMatch(/[\u3400-\u9fff]/);
     for (const enc of PVE_CROSSROADS_ENCOUNTERS) {
       expect(pickBilingualText(enc.npcName, enc.npcNameZh, 'zh-CN')).toMatch(/[\u3400-\u9fff]/);
       expect(pickBilingualText(enc.prompt, enc.promptZh, 'zh-CN')).toMatch(/[\u3400-\u9fff]/);

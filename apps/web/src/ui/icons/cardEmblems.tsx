@@ -176,6 +176,22 @@ const RELIC_SHAPES: Readonly<Record<CampaignRelicId, readonly CelShape[]>> = {
       1.3,
     ],
   ],
+  relic_sunspire_compass: [
+    ['c', 14, 14, 10.6, '#451A03', '#F4C430', 1.9],
+    ['c', 14, 14, 8, '#78350F', INK, 1.5],
+    ['p', 'M14 4.8 16.5 12.5 14 14 11.5 12.5Z', '#F59E0B', INK, 1.4],
+    ['p', 'M14 23.2 16.5 15.5 14 14 11.5 15.5Z', '#FEF08A', INK, 1.4],
+    ['p', 'M23.2 14 15.5 11.5 14 14 15.5 16.5Z', '#06B6D4', INK, 1.3],
+    ['p', 'M4.8 14 12.5 11.5 14 14 12.5 16.5Z', '#06B6D4', INK, 1.3],
+    ['c', 14, 14, 2.2, '#FFFBEB', INK, 1.4],
+  ],
+  relic_brass_chronometer: [
+    ['r', 11.2, 2.4, 5.6, 3.2, 1.2, '#F4C430', INK, 1.6],
+    ['c', 14, 15.2, 9.6, '#134E4A', '#F4C430', 2],
+    ['c', 14, 15.2, 7.2, '#0F172A', INK, 1.5],
+    ['l', 'M14 15.2V10M14 15.2l3.8 2.2', '#2DD4BF', 2.1],
+    ['c', 14, 15.2, 1.9, '#FEF08A', INK, 1.3],
+  ],
 };
 
 const VIBE_SHAPES: Readonly<Record<VibeEmoji, readonly CelShape[]>> = {

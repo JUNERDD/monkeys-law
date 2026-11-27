@@ -184,6 +184,10 @@ const RELIC_SPECS: Readonly<Record<CampaignRelicId, string>> = {
     'c|#C084FC|7 9 1.9;c|#FDE047|12 6.5 2;c|#C084FC|17 9 1.9;p|#A855F7|M7.5 16C7.5 13 9.5 11.2 12 11.2C14.5 11.2 16.5 13 16.5 16C16.5 18.2 14.8 19.5 12 19.5C9.2 19.5 7.5 18.2 7.5 16Z',
   relic_astral_aegis:
     'p|#FACC15|M12 3.5L5.5 6.5V12.5C5.5 16.5 8.2 19.5 12 20.8C15.8 19.5 18.5 16.5 18.5 12.5V6.5Z;p|#FFFDF5|1.3|M12 7.5L13.4 10.5L16.5 11L14.2 13.1L14.8 16.2L12 14.6L9.2 16.2L9.8 13.1L7.5 11L10.6 10.5Z',
+  relic_sunspire_compass:
+    'c|#78350F|12 12 8.8 2;p|#F59E0B|1.4|M12 4.5L14.4 10.6L12 12L9.6 10.6Z;p|#FEF08A|1.4|M12 19.5L14.4 13.4L12 12L9.6 13.4Z;c|#FFFBEB|12 12 1.8 1.2',
+  relic_brass_chronometer:
+    'r|#F4C430|9.5 2.5 5 2.8 1;c|#14B8A6|12 13.5 7.8 2;c|#0F172A|12 13.5 5.4 1.3;l|#FEF08A|1.8|M12 9.8V13.5L15 15.2',
 };
 
 export function RelicCrestGlyph({
