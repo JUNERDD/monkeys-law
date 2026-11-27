@@ -27,10 +27,10 @@ _Asymmetric arcade start screen with live attract-mode combat, mode selector, an
 
 ## What is Monkey's Law?
 
-**Monkey's Law** blends fast-paced 2D platform fighting with real-time AI rule modding and an 8-chapter online co-op campaign — running entirely in the browser with a single `30Hz` authoritative Node.js server and `60fps` Canvas 2D client.
+**Monkey's Law** blends fast-paced 2D platform fighting with real-time AI rule modding and a 12-chapter online co-op campaign — running entirely in the browser with a single `30Hz` authoritative Node.js server and `60fps` Canvas 2D client.
 
 - **Arena Brawl (1–6 Players PvP):** Battle across sprawling multi-tier destructible stages with auto-filled tactical bots. Between rounds, players submit natural-language wishes (`<= 160` chars) and the **Monkey's Paw AI Referee** compiles them into live JavaScript mods in seconds — twisting greedy or "cheating" wishes into slapstick balance instead of refusing them. Up to **6 active rule slots** stack simultaneously with eviction voting and shareable playable Rule Deck links (`/?deck=...`).
-- **Co-op Story Campaign (_Chronicles of the Shattered Crown_):** Team up solo or with 1–6 players across **8 main chapters**, **4 optional side quests**, **12 persistent squad relics**, **6 hidden secrets**, and **4 difficulty tiers** (`Casual` → `Nightmare`), driven by an AI Story Director and boss chaos mutators.
+- **Co-op Story Campaign (_Chronicles of the Shattered Crown_):** Team up solo or with 1–6 players across **12 main chapters**, **4 optional side quests**, **12 persistent squad relics**, **6 hidden secrets**, and **4 difficulty tiers** (`Casual` → `Nightmare`), driven by an AI Story Director and boss chaos mutators.
 - **Automatic Bilingual Support (`en` / `zh-CN`):** Automatically detects the visitor's browser language (`navigator.languages` / `navigator.language`, live `languagechange` updates, plus `?lang=` URL overrides) with instant manual switching. Even AI-compiled rule cards, canvas labels, combat announcements, and voiceovers localize dynamically for every player in the same lobby.
 
 ---
