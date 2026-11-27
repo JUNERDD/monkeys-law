@@ -2701,9 +2701,12 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     >;
     expect(ellipseCalls[0]?.[2]).toBeCloseTo(24.64 * 0.94, 4);
 
-    // Shield bubble arc radius aligns directly to 24.64 * (0.82 + 0.72) = 37.9456
-    const arcCalls = ctx.arc.mock.calls as Array<[number, number, number, number, number]>;
-    expect(arcCalls.some(([, , rad]) => Math.abs(rad - 24.64 * (0.82 + 0.72)) < 1e-4)).toBe(true);
+    // Faceted hex shield barrier vertices align directly to 24.64 * (0.82 + 0.72) = 37.9456
+    const expectedShieldR = 24.64 * (0.82 + 0.72);
+    const moveToCalls = ctx.moveTo.mock.calls as Array<[number, number]>;
+    expect(
+      moveToCalls.some(([vx, vy]) => Math.abs(Math.hypot(vx, vy) - expectedShieldR) < 1e-4),
+    ).toBe(true);
 
     // Light miniboss (radius 26, scale 1.3) also renders at 1x body scale with 26 radius
     const miniMock = createMockCanvas();
