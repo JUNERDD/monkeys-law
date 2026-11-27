@@ -8,8 +8,9 @@ import {
   useI18n,
 } from '../i18n/index.js';
 import type { Locale } from '../i18n/index.js';
-import { ArenaIcon, CategoryGlyph } from './icons.js';
-import { ArtImage, CATEGORY_META, formatFairnessLabel, getCategoryLabel } from './primitives.js';
+import { EdictCardFront } from './cards/EdictCardFace.js';
+import { ArenaIcon } from './icons.js';
+import { ArtImage } from './primitives.js';
 
 export interface CardRevealProps {
   readonly round: number;
@@ -114,21 +115,37 @@ export function CardReveal({
   }, [round, evictedSignature]);
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center overflow-y-auto bg-[var(--surface-scrim)] p-4 pt-16">
-      <div className="mb-6 text-center">
-        <h2 className="va-text-heading text-[var(--ink-primary)]">{messages.cardReveal.heading}</h2>
-        <p className="va-text-sm mt-1 text-[var(--ink-muted)]">
-          {messages.cardReveal.roundUpdate(round)}
-        </p>
+    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center overflow-y-auto bg-[var(--surface-scrim-matte)] p-4 pt-16">
+      {/* Ornamental Forged Brass Header Banner */}
+      <div className="mb-6 flex flex-col items-center text-center">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="hidden h-[2px] w-12 bg-gradient-to-r from-transparent via-[#d4a44a] to-[#f4c430] sm:block"
+          />
+          <span className="va-stamped-tag inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#fde68a]">
+            <ArenaIcon name="paw" size={13} className="shrink-0 text-[#f4c430]" />
+            <span>{messages.cardReveal.roundUpdate(round)}</span>
+          </span>
+          <span
+            aria-hidden="true"
+            className="hidden h-[2px] w-12 bg-gradient-to-l from-transparent via-[#d4a44a] to-[#f4c430] sm:block"
+          />
+        </div>
+        <h2
+          className="va-cel-ink-text mt-2 text-2xl font-black tracking-tight sm:text-3xl"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          {messages.cardReveal.heading}
+        </h2>
       </div>
 
-      {/* Up to 2 tactile 3D flipping rule cards */}
+      {/* Up to 2 tactile 3D flipping forged arcane edict tablets */}
       <div className="flex flex-wrap items-center justify-center gap-6">
         {cards.slice(0, 2).map((slot, idx) => {
           const localizedRule = localizeRuleCard(slot.rule, locale);
           const isFlipped = flippedCount > idx;
           const legendary = isLegendaryRevealFairness(localizedRule.fairnessMode);
-          const categoryMeta = CATEGORY_META[localizedRule.category];
 
           return (
             <div key={slot.rule.id} className="va-card-perspective aspect-[4/5] w-72 sm:w-80">
@@ -137,8 +154,10 @@ export function CardReveal({
               >
                 {/* Card Back */}
                 <div
-                  className={`va-card-face absolute inset-0 overflow-hidden rounded-[22px] border-2 bg-[var(--bg-stage)] shadow-[var(--shadow-card-tactile)] ${
-                    legendary ? 'border-[#f4c430]' : 'border-[var(--border-strong)]'
+                  className={`va-card-face absolute inset-0 overflow-hidden rounded-[22px] border-[3px] border-[#181412] bg-[#130f0b] shadow-[0_6px_0_#0d0a08,0_18px_36px_rgba(4,8,6,0.72)] ${
+                    legendary
+                      ? 'ring-2 ring-inset ring-[#f4c430]/80'
+                      : 'ring-1 ring-inset ring-[#d4a44a]/50'
                   }`}
                 >
                   <ArtImage
@@ -153,15 +172,15 @@ export function CardReveal({
                       <div
                         className={`flex h-full w-full flex-col items-center justify-center p-6 ${
                           legendary
-                            ? 'bg-gradient-to-b from-[#2b2413] via-[#101d15] to-[#1f130e]'
-                            : 'bg-gradient-to-b from-[#1b3b28] via-[#101d15] to-[#09120c]'
+                            ? 'bg-gradient-to-b from-[#2f220d] via-[#17120c] to-[#100b08]'
+                            : 'bg-gradient-to-b from-[#1f2e22] via-[#131a15] to-[#0c110d]'
                         }`}
                       >
                         <div
-                          className={`flex h-24 w-24 items-center justify-center rounded-full border-2 ${
+                          className={`flex h-24 w-24 items-center justify-center rounded-full border-[2.5px] border-[#181412] shadow-[0_4px_0_#0d0a08] ${
                             legendary
-                              ? 'border-[#f4c430]/80 bg-[#f4c430]/12 text-[#f4c430]'
-                              : 'border-[#5ee08d]/60 bg-[#5ee08d]/12 text-[#5ee08d]'
+                              ? 'bg-gradient-to-b from-[#4f3912] to-[#261b08] text-[#f4c430] ring-2 ring-[#f4c430]/75'
+                              : 'bg-gradient-to-b from-[#213b2a] to-[#132219] text-[#5ee08d] ring-1 ring-[#d4a44a]/55'
                           }`}
                         >
                           <ArenaIcon name={legendary ? 'spark' : 'paw'} size={42} />
@@ -170,103 +189,40 @@ export function CardReveal({
                     }
                   />
 
-                  <div className="absolute inset-x-0 bottom-0 border-t border-[var(--border-hairline)] bg-[#101d15]/96 px-4 py-3 text-center">
-                    <p className="va-text-sm tabular-nums font-bold text-[var(--ink-primary)]">
+                  <div className="absolute inset-x-0 bottom-0 border-t-[2.5px] border-[#181412] bg-gradient-to-b from-[#251d15]/96 to-[#130f0b]/98 px-4 py-3 text-center shadow-[inset_0_1.5px_0_rgba(254,240,138,0.22)]">
+                    <p className="va-text-sm tabular-nums font-extrabold tracking-wide text-[#fde68a]">
                       {messages.cardReveal.unsealingSlot(slot.slotIndex + 1)}
                     </p>
                   </div>
                 </div>
 
-                {/* Card Front: Porcelain Print Stock with Engraved Hairline & Wax-Seal Badge */}
-                <div
-                  className={`va-card-face va-card-front absolute inset-0 flex flex-col overflow-hidden rounded-[22px] border-[2.5px] bg-[var(--card-surface)] text-[var(--card-ink)] shadow-[var(--shadow-card-tactile)] ${
-                    legendary ? 'border-[#181412] ring-2 ring-[#f4c430]' : 'border-[#181412]'
-                  }`}
-                >
-                  {legendary && (
-                    <div
-                      aria-hidden="true"
-                      className="va-foil-sheen pointer-events-none absolute inset-0 z-10"
-                    />
-                  )}
-
-                  {/* Full-width solid chromatic category top band */}
-                  <div
-                    className="flex items-center justify-between gap-2 border-b-2 border-[#181412] px-4 py-2.5 text-white"
-                    style={{ backgroundColor: categoryMeta.bandHex }}
-                  >
-                    <span className="va-text-sm inline-flex items-center gap-1.5 font-extrabold">
-                      <CategoryGlyph category={localizedRule.category} size={15} />
-                      <span>{getCategoryLabel(localizedRule.category, locale)}</span>
-                    </span>
-                    <span className="inline-flex items-center rounded-full border-[1.5px] border-[#181412] bg-[#181412]/35 px-2 py-0.5 text-[11px] tabular-nums font-extrabold text-[#fef08a]">
-                      {messages.topRuleBar.slotLabel(slot.slotIndex + 1)}
-                    </span>
-                  </div>
-
-                  {/* Engraved Inner Porcelain Frame */}
-                  <div className="flex flex-1 flex-col p-3">
-                    <div className="flex flex-1 flex-col justify-between rounded-[14px] border border-[#181412]/20 px-4 py-3.5">
-                      <div className="flex flex-col items-center text-center">
-                        <div
-                          className="flex h-16 w-16 items-center justify-center rounded-2xl border-[2.5px] border-[#181412] text-white shadow-[0_3px_0_#12100e]"
-                          style={{ backgroundColor: categoryMeta.bandHex }}
-                        >
-                          <CategoryGlyph category={localizedRule.category} size={32} />
-                        </div>
-                        <h3 className="va-text-heading mt-3 text-[var(--card-ink)]">
-                          {localizedRule.title}
-                        </h3>
-                        <p
-                          className={`va-text-sm mt-1 font-bold ${
-                            legendary ? 'text-[var(--accent-on-card)]' : 'text-[var(--card-muted)]'
-                          }`}
-                        >
-                          {formatFairnessLabel(localizedRule.fairnessMode, locale)}
-                        </p>
-                      </div>
-
-                      <div className="my-2.5 border-t border-[var(--card-hairline)] pt-2.5">
-                        <p className="va-text-body line-clamp-4 text-center text-[var(--card-ink)]">
-                          &ldquo;{localizedRule.monkeyPawNote}&rdquo;
-                        </p>
-                      </div>
-
-                      <div className="va-text-sm flex items-center justify-between gap-2 border-t border-[var(--card-hairline)] pt-2 text-[var(--card-muted)]">
-                        <span className="truncate font-semibold">
-                          {localizedRule.authorName
-                            ? messages.topRuleBar.wishedBy(localizedRule.authorName)
-                            : messages.cardReveal.arenaReferee}
-                        </span>
-                        <span className="shrink-0 font-semibold">
-                          {formatRuleOrigin(localizedRule.origin, locale)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <EdictCardFront
+                  slot={slot}
+                  legendary={legendary}
+                  originLabel={formatRuleOrigin(localizedRule.origin, locale)}
+                />
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* Shredded porcelain rule strip when older slots were evicted */}
+      {/* Charred broken-seal edict strip when older slots were evicted */}
       {evictedRules.length > 0 && (
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           {evictedRules.map((ev) => (
             <div
               key={`${ev.ruleId}-${ev.slotIndex}`}
-              className="va-shred-evict flex items-center gap-2 rounded-lg border-2 border-dashed border-[var(--card-border)] bg-[var(--card-surface)] px-4 py-2 text-[var(--card-ink)] shadow-[var(--shadow-panel)]"
+              className="va-shred-evict va-edict-shred-strip flex items-center gap-2 rounded-xl px-4 py-2"
             >
-              <ArenaIcon name="shred" size={16} className="shrink-0 text-[var(--accent-on-card)]" />
-              <span className="va-text-sm tabular-nums font-bold text-[var(--accent-on-card)]">
+              <ArenaIcon name="shred" size={16} className="shrink-0 text-[#ff8b70]" />
+              <span className="va-text-sm tabular-nums font-extrabold text-[#ff9c82]">
                 {messages.cardReveal.slotShredded(ev.slotIndex + 1)}
               </span>
-              <span className="va-text-sm text-[var(--card-muted)]" aria-hidden="true">
+              <span className="va-text-sm text-[#c9b998]" aria-hidden="true">
                 ·
               </span>
-              <span className="va-text-sm font-bold text-[var(--card-muted)] line-through">
+              <span className="va-text-sm font-bold text-[#d5c3a8] line-through">
                 {localizeEvictedRule(ev, locale).title}
               </span>
             </div>

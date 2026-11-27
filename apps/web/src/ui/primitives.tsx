@@ -37,8 +37,8 @@ export function ToggleSwitch({
         <label
           id={labelId}
           htmlFor={controlId}
-          className={`va-text-sm block font-semibold ${
-            disabled ? 'text-[var(--ink-muted)]' : 'text-[var(--ink-primary)] cursor-pointer'
+          className={`va-text-sm block font-bold ${
+            disabled ? 'text-[var(--ink-muted)]' : 'cursor-pointer text-[var(--ink-primary)]'
           }`}
         >
           {label}
@@ -59,18 +59,22 @@ export function ToggleSwitch({
           }
           ev.currentTarget.blur();
         }}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-[#181412] p-0.5 shadow-[0_2px_0_#12100e] transition-[background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-bright)] ${
+        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-lg border-[2.5px] border-[#181412] p-0.5 shadow-[inset_0_2px_4px_rgba(0,0,0,0.72),0_2.5px_0_#0d0a08] transition-[background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-bright)] ${
           checked
-            ? 'bg-[var(--accent-primary)] ring-1 ring-[var(--gilded-gold)]/55'
-            : 'bg-[var(--surface-input)]'
+            ? 'bg-gradient-to-b from-[#d9431d] to-[#9b240b] ring-1 ring-inset ring-[#f4c430]/60'
+            : 'bg-gradient-to-b from-[#0d1611] to-[#16231b] ring-1 ring-inset ring-[#d4a44a]/22'
         } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
       >
         <span
           aria-hidden="true"
-          className={`pointer-events-none block h-4 w-4 rounded-full border border-[#181412] bg-[var(--ink-primary)] transition-[transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            checked ? 'translate-x-5' : 'translate-x-0'
+          className={`pointer-events-none relative flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-[1.5px] border-[#181412] shadow-[0_1.5px_0_#0d0a08,inset_0_1px_0_rgba(255,253,244,0.65)] transition-[transform,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            checked
+              ? 'translate-x-5 bg-gradient-to-b from-[#fde68a] via-[#f4c430] to-[#c98b16]'
+              : 'translate-x-0 bg-gradient-to-b from-[#dce3dc] via-[#aeb9b1] to-[#7c8980]'
           }`}
-        />
+        >
+          <span className="h-1.5 w-0.5 rounded-full bg-[#181412]/55" />
+        </span>
       </button>
     </div>
   );
@@ -104,7 +108,7 @@ export function SegmentedControl<T extends string | number>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`inline-flex items-center rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-1 shadow-[0_2px_0_#12100e] ${
+      className={`va-recessed-well inline-flex items-center gap-0.5 rounded-xl border-[2.5px] border-[#181412] p-1 shadow-[inset_0_2px_5px_rgba(0,0,0,0.72),0_2.5px_0_#0d0a08] ${
         disabled ? 'opacity-55' : ''
       } ${className ?? ''}`}
     >
@@ -123,12 +127,12 @@ export function SegmentedControl<T extends string | number>({
               }
               ev.currentTarget.blur();
             }}
-            className={`tabular-nums rounded-lg font-bold transition-[background-color,color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-bright)] ${
+            className={`tabular-nums rounded-lg font-extrabold transition-[background-color,color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-bright)] ${
               size === 'md' ? 'va-text-body px-3.5 py-1.5' : 'va-text-sm px-2.5 py-1'
             } ${
               selected
-                ? 'border border-[#181412] bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-[0_2px_0_#12100e,inset_0_1px_0_rgba(255,253,244,0.24)]'
-                : 'border border-transparent text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink-primary)]'
+                ? 'border-[1.5px] border-[#181412] bg-gradient-to-b from-[#ee5329] to-[#c43110] text-[#fffdf5] shadow-[0_2px_0_#0d0a08,inset_0_1.5px_0_rgba(255,249,219,0.34)] ring-1 ring-inset ring-[#f4c430]/55'
+                : 'border-[1.5px] border-transparent text-[var(--ink-muted)] hover:bg-[#1e3125] hover:text-[var(--ink-primary)]'
             } ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
           >
             {option.label}
@@ -146,16 +150,17 @@ export interface KeycapProps {
 }
 
 const KEYCAP_ACCENT_CLASS: Readonly<Record<'neutral' | 'dash' | 'slap' | 'ult', string>> = {
-  neutral: 'border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[var(--ink-primary)]',
-  dash: 'border-[var(--action-dash)]/55 bg-[var(--action-dash-bg)] text-[var(--action-dash)]',
-  slap: 'border-[var(--action-slap)]/55 bg-[var(--action-slap-bg)] text-[var(--action-slap)]',
-  ult: 'border-[var(--action-ult)]/80 bg-[var(--action-ult-bg)] text-[var(--action-ult)]',
+  neutral:
+    'bg-gradient-to-b from-[#2f4739] to-[#1a2b21] text-[#f5f7f0] ring-1 ring-inset ring-[#d4a44a]/32',
+  dash: 'bg-gradient-to-b from-[#493714] to-[#291f0b] text-[#fde68a] ring-1 ring-inset ring-[#f4c430]/55',
+  slap: 'bg-gradient-to-b from-[#552815] to-[#2f150b] text-[#ffab73] ring-1 ring-inset ring-[#ff853d]/55',
+  ult: 'bg-gradient-to-b from-[#5c410d] to-[#302006] text-[#fef08a] ring-1 ring-inset ring-[#f4c430]/75',
 };
 
 export function Keycap({ children, accent = 'neutral', className }: KeycapProps): JSX.Element {
   return (
     <kbd
-      className={`va-text-sm inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border-2 border-[#181412] px-2 py-0.5 font-bold leading-none shadow-[0_2px_0_#12100e] ${KEYCAP_ACCENT_CLASS[accent]} ${className ?? ''}`}
+      className={`va-text-sm inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border-2 border-[#181412] px-2 py-0.5 font-extrabold leading-none shadow-[0_3px_0_#0d0a08,inset_0_1.5px_0_rgba(255,253,244,0.28)] ${KEYCAP_ACCENT_CLASS[accent]} ${className ?? ''}`}
     >
       {children}
     </kbd>
@@ -211,18 +216,29 @@ export function ModalFrame({
       data-modal-layer={zIndex}
     >
       <div
-        className={`va-pop-in flex max-h-[calc(100dvh-2.5rem)] w-full flex-col overflow-hidden rounded-2xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 ${MODAL_MAX_WIDTH[maxWidth]} ${className ?? ''}`}
+        className={`va-pop-in flex max-h-[calc(100dvh-2.5rem)] w-full flex-col overflow-hidden rounded-2xl border-[3px] border-[#181412] bg-gradient-to-b from-[#1c2d22] via-[#17261d] to-[#111d16] shadow-[0_6px_0_#0d0b09,0_20px_42px_rgba(4,9,6,0.72),inset_0_1.5px_0_rgba(254,240,138,0.2)] ring-1 ring-inset ring-[#d4a44a]/50 ${MODAL_MAX_WIDTH[maxWidth]} ${className ?? ''}`}
       >
         <div
           aria-hidden="true"
-          className="h-1 w-full shrink-0 bg-gradient-to-r from-[#8b5e1a] via-[#f4c430] to-[#8b5e1a]"
+          className="h-1.5 w-full shrink-0 border-b border-[#181412] bg-gradient-to-r from-[#6d4812] via-[#f4c430] to-[#6d4812]"
         />
-        <div className="va-cel-modal-header flex shrink-0 items-start justify-between gap-4 border-b-2 border-[#181412] px-6 py-3.5">
+        <div className="va-cel-modal-header va-modal-rivets flex shrink-0 items-start justify-between gap-4 border-b-[2.5px] border-[#181412] px-6 py-4">
           <div className="min-w-0">
-            <h2 id={resolvedTitleId} className="va-text-heading text-[var(--ink-primary)]">
-              {title}
-            </h2>
-            {subtitle && <p className="va-text-sm mt-1 text-[var(--ink-muted)]">{subtitle}</p>}
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-2.5 w-2.5 shrink-0 rotate-45 border-[1.5px] border-[#181412] bg-gradient-to-br from-[#fef08a] to-[#c98b16] shadow-[0_1px_0_#0d0a08]"
+              />
+              <h2
+                id={resolvedTitleId}
+                className="va-text-heading text-[#fff8e6] [text-shadow:0_2px_0_#141110]"
+              >
+                {title}
+              </h2>
+            </div>
+            {subtitle && (
+              <p className="va-text-sm mt-1 pl-4.5 font-medium text-[#d2c3a4]">{subtitle}</p>
+            )}
           </div>
           {headerRight && <div className="shrink-0">{headerRight}</div>}
         </div>

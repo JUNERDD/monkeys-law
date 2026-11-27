@@ -12,13 +12,13 @@
   --surface-scrim: rgba(9, 18, 12, 0.78);
   --surface-danger-bg: #341614;
 
-  /* Tactile Gallery Card Stock (CardReveal fronts, TopRuleBar print cards) */
-  --card-surface: #f6f7f2;
-  --card-subtle: #e8ece2;
-  --card-ink: #111c15;
-  --card-muted: #3f5246;
-  --card-border: #09120c;
-  --card-hairline: #cbd4c6;
+  /* Forged Obsidian-Lacquer Edict Stock (CardReveal fronts, TopRuleBar inspector) */
+  --card-surface: #1c1611;
+  --card-subtle: #14100c;
+  --card-ink: #faf3e0;
+  --card-muted: #c9b998;
+  --card-border: #181412;
+  --card-hairline: rgba(212, 164, 74, 0.3);
 
   /* Inks on Matte Pine Hardware Surfaces */
   --ink-primary: #f5f7f0;
@@ -42,7 +42,7 @@
   --accent-ink: #ffffff;
   --accent-bright: #ff6e4a;
   --accent-text: #ff8b70;
-  --accent-on-card: #b83012;
+  --accent-on-card: #ff946b;
 
   /* Semantic Status Tones (verified >= 4.9:1 on panel & elevated, zero SaaS blue) */
   --tone-success: #5ee08d;
@@ -186,8 +186,107 @@
 }
 
 .va-cel-modal-header {
-  background: linear-gradient(180deg, #243b2c 0%, #192b20 100%);
-  box-shadow: inset 0 1.5px 0 rgba(244, 196, 48, 0.24);
+  background:
+    linear-gradient(180deg, rgba(244, 196, 48, 0.11) 0%, rgba(244, 196, 48, 0) 42%),
+    linear-gradient(180deg, #271f17 0%, #1b1611 62%, #15110d 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(254, 240, 138, 0.24),
+    inset 0 -1px 0 rgba(212, 164, 74, 0.28);
+}
+
+/* Forged Obsidian-Lacquer Edict Tablets, Recessed Wells, Stamped Seals & Modal Rivets */
+.va-edict-tablet {
+  border: 3px solid var(--ink-outline);
+  background:
+    radial-gradient(
+      ellipse 88% 46% at 50% 0%,
+      rgba(212, 164, 74, 0.14) 0%,
+      rgba(212, 164, 74, 0) 70%
+    ),
+    linear-gradient(180deg, #241c15 0%, #18130f 56%, #120e0b 100%);
+  box-shadow:
+    0 6px 0 #0d0a08,
+    0 18px 34px rgba(4, 8, 6, 0.68),
+    inset 0 2px 0 rgba(254, 240, 138, 0.2),
+    inset 0 0 0 1.5px rgba(212, 164, 74, 0.46);
+}
+
+.va-edict-tablet-legendary {
+  border: 3px solid var(--ink-outline);
+  background:
+    radial-gradient(
+      ellipse 94% 50% at 50% 0%,
+      rgba(244, 196, 48, 0.28) 0%,
+      rgba(244, 196, 48, 0) 70%
+    ),
+    linear-gradient(180deg, #32240f 0%, #20160b 54%, #150f08 100%);
+  box-shadow:
+    0 6px 0 #0d0a08,
+    0 0 0 2px rgba(244, 196, 48, 0.85),
+    0 18px 38px rgba(4, 8, 6, 0.74),
+    0 0 28px rgba(244, 196, 48, 0.22),
+    inset 0 2px 0 rgba(255, 250, 224, 0.34),
+    inset 0 0 0 1.5px rgba(244, 196, 48, 0.72);
+}
+
+.va-edict-scroll-well {
+  border: 1.5px solid rgba(212, 164, 74, 0.34);
+  background: linear-gradient(180deg, #130f0c 0%, #1b1510 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.68),
+    0 1px 0 rgba(244, 196, 48, 0.14);
+}
+
+.va-edict-shred-strip {
+  border: 2.5px dashed rgba(255, 110, 74, 0.72);
+  background: linear-gradient(180deg, #2e1513 0%, #1c0d0c 100%);
+  color: #fde8d8;
+  box-shadow:
+    0 4px 0 #0d0a08,
+    0 12px 24px rgba(4, 8, 6, 0.6),
+    inset 0 1.5px 0 rgba(255, 196, 168, 0.18),
+    inset 0 0 0 1.5px #181412;
+}
+
+.va-recessed-well {
+  border: 2px solid var(--ink-outline);
+  background: linear-gradient(180deg, #0b140f 0%, #122018 100%);
+  box-shadow:
+    inset 0 2.5px 5px rgba(0, 0, 0, 0.7),
+    0 1px 0 rgba(212, 164, 74, 0.18);
+}
+
+.va-stamped-tag {
+  border: 1.5px solid var(--ink-outline);
+  background: linear-gradient(180deg, #2a2117 0%, #18130d 100%);
+  box-shadow:
+    0 2px 0 #0d0a08,
+    inset 0 1px 0 rgba(254, 240, 138, 0.22),
+    inset 0 0 0 1px rgba(212, 164, 74, 0.38);
+}
+
+.va-modal-rivets {
+  position: relative;
+}
+
+.va-modal-rivets::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  pointer-events: none;
+  z-index: 20;
+  background-repeat: no-repeat;
+  background-size: 6px 6px;
+  background-image:
+    radial-gradient(circle at 35% 35%, #fef08a 0%, #c8983f 56%, #181412 64%, transparent 72%),
+    radial-gradient(circle at 35% 35%, #fef08a 0%, #c8983f 56%, #181412 64%, transparent 72%),
+    radial-gradient(circle at 35% 35%, #fef08a 0%, #c8983f 56%, #181412 64%, transparent 72%),
+    radial-gradient(circle at 35% 35%, #fef08a 0%, #c8983f 56%, #181412 64%, transparent 72%);
+  background-position:
+    top left,
+    top right,
+    bottom left,
+    bottom right;
 }
 
 .va-btn-brawler-gold {
@@ -1169,6 +1268,14 @@
 }
 
 .va-foil-sheen {
+  background: linear-gradient(
+    108deg,
+    transparent 20%,
+    rgba(254, 240, 138, 0.12) 42%,
+    rgba(255, 253, 240, 0.34) 50%,
+    rgba(244, 196, 48, 0.16) 58%,
+    transparent 80%
+  );
   will-change: transform, opacity;
   animation: va-foil-sheen 2.8s var(--ease-out-expo) 0.4s infinite;
 }
