@@ -17,11 +17,7 @@ import {
 import { drawDownedReviveRing, drawTeamUnderRing } from './mascotPveOverlays.js';
 import { getActorVisualOffset, isPlayerInEdgePanic } from './mascotSprings.js';
 import type { MascotSpringStore } from './mascotSprings.js';
-import {
-  drawCombatantSpriteBody,
-  drawVectorCelRimAccent,
-  sortMascotBucketByDepth,
-} from './mascotSpriteDraw.js';
+import { drawVectorCelRimAccent, sortMascotBucketByDepth } from './mascotSpriteDraw.js';
 import { drawStatusRings } from './mascotStatusOverlays.js';
 import { drawHeroCompanion } from './pveCompanionAndLootDraw.js';
 
@@ -210,41 +206,28 @@ export function drawPlayersLayer(
         const handPalette = resolveActorHandPalette(p);
         const handRig = computeHandRig(p, visualR, visibleWeapon, time);
 
-        const renderedSprite = drawCombatantSpriteBody(
-          ctx,
-          p,
-          visualR,
-          time,
-          spring.hitFlashMs,
-          theme,
-        );
-
-        if (!renderedSprite) {
-          drawCartoonHand(ctx, handRig.back, visualR, handPalette, 'back');
-          drawFighterMascotBody(ctx, p, visualR, edgePanic, time);
-          drawVectorCelRimAccent(ctx, visualR, theme);
-        }
+        drawCartoonHand(ctx, handRig.back, visualR, handPalette, 'back');
+        drawFighterMascotBody(ctx, p, visualR, edgePanic, time);
+        drawVectorCelRimAccent(ctx, visualR, theme);
 
         if (p.lifecycle === 'ALIVE' && visibleWeapon) {
           drawHeldWeaponInHand(ctx, visualR, visibleWeapon, handRig, time);
-        } else if (p.lifecycle === 'ALIVE' && !renderedSprite) {
+        } else if (p.lifecycle === 'ALIVE') {
           drawDefaultFighterAccessory(ctx, p, visualR, handRig, time);
         }
 
-        if (!renderedSprite) {
-          drawCartoonHand(ctx, handRig.front, visualR, handPalette, 'front');
-          if (p.lifecycle === 'ALIVE' && spring.hitFlashMs > 0) {
-            drawVictimHitFlashOverlay(
-              ctx,
-              p,
-              visualR,
-              spring.hitFlashMs,
-              time,
-              handRig,
-              handPalette,
-              edgePanic,
-            );
-          }
+        drawCartoonHand(ctx, handRig.front, visualR, handPalette, 'front');
+        if (p.lifecycle === 'ALIVE' && spring.hitFlashMs > 0) {
+          drawVictimHitFlashOverlay(
+            ctx,
+            p,
+            visualR,
+            spring.hitFlashMs,
+            time,
+            handRig,
+            handPalette,
+            edgePanic,
+          );
         }
 
         drawStatusRings(ctx, p, visualR, time);

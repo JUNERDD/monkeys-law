@@ -3,7 +3,6 @@ import type { PackedArena } from '@monkeys-law/shared';
 import { CANVAS_INK } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
 import type { BeltPlaneSpec, WorldBounds } from './types.js';
-import { drawVfxAtlasCell } from './vfxAtlasDraw.js';
 
 export const MAX_GROUND_DECALS = 12;
 
@@ -135,14 +134,7 @@ export class GroundDecalPool {
       const alpha = progress < 0.65 ? 0.72 : ((1 - progress) / 0.35) * 0.72;
       ctx.globalAlpha = alpha;
 
-      if (
-        d.kind === 'scorch' &&
-        drawVfxAtlasCell(ctx, 'scorchCrater', d.x, d.y, d.radius * 2.1, d.radius * 0.76)
-      ) {
-        continue;
-      }
-
-      // Procedural crisp crater / impact fissure fallback
+      // Procedural crisp cel-vector scorch crater / impact fissure
       ctx.fillStyle = d.kind === 'scorch' ? 'rgba(17, 24, 39, 0.78)' : 'rgba(15, 23, 42, 0.48)';
       ctx.beginPath();
       ctx.ellipse(d.x, d.y, d.radius, Math.max(4, d.radius * 0.28), 0, 0, Math.PI * 2);

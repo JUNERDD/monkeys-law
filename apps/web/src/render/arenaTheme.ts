@@ -1,25 +1,12 @@
 import { DEFAULT_MAP_ID, getMapCatalogEntry, normalizeMapId } from '@monkeys-law/shared';
 import type { BlastZone, MapId, MapThemeStyle } from '@monkeys-law/shared';
 
-export {
-  ArenaAssetCache,
-  PROPS_HAZARDS_ATLAS_CELL_SIZE,
-  PROPS_HAZARDS_ATLAS_PATH,
-  PROPS_HAZARDS_CELLS,
-  VFX_ATLAS_CELLS,
-  VFX_ATLAS_CELL_SIZE,
-  VFX_ATLAS_PATH,
-  arenaAssets,
-  getImageDimensions,
-} from './arenaAssets.js';
+export { ArenaAssetCache, arenaAssets, getImageDimensions } from './arenaAssets.js';
 export type {
   ArenaAssetCacheOptions,
-  FlashSurface,
-  LedgeTileMaterial,
+  ImageDimensions,
   LoadedImageRecord,
-  PropsHazardsCellName,
   RenderImageSource,
-  VfxAtlasCellName,
 } from './arenaAssets.js';
 
 export const CANVAS_INK = '#111C15';

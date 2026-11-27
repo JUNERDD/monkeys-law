@@ -228,7 +228,7 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
     expect(keepImg.src).toBe('');
   });
 
-  it('decodes async ImageBitmap sprites, pre-bakes hit-flash OffscreenCanvas surfaces, and closes bitmaps + zeroes surfaces on eviction & clear', async () => {
+  it('decodes async ImageBitmap portraits/backdrops, resolves midground parallax paths, and closes bitmaps on LRU eviction & clear', async () => {
     const createdImages: Array<{
       src: string;
       decoding: string;
@@ -242,7 +242,6 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
       height: number;
       close: ReturnType<typeof vi.fn>;
     }> = [];
-    const createdSurfaces: Array<{ width: number; height: number }> = [];
 
     class FakeImage {
       src = '';
@@ -255,27 +254,8 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
         createdImages.push(this);
       }
     }
-    class FakeOffscreenCanvas {
-      width: number;
-      height: number;
-      constructor(width: number, height: number) {
-        this.width = width;
-        this.height = height;
-        createdSurfaces.push(this);
-      }
-      getContext() {
-        return {
-          clearRect: vi.fn(),
-          drawImage: vi.fn(),
-          fillRect: vi.fn(),
-          globalCompositeOperation: 'source-over',
-          fillStyle: '',
-        };
-      }
-    }
 
     vi.stubGlobal('Image', FakeImage);
-    vi.stubGlobal('OffscreenCanvas', FakeOffscreenCanvas);
     vi.stubGlobal(
       'createImageBitmap',
       vi.fn(async (img: { naturalWidth: number; naturalHeight: number }) => {
@@ -288,75 +268,39 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
     const cache = new ArenaAssetCache({
       maxStageCache: 2,
       maxBossCache: 2,
-      maxCombatantSpriteCache: 2,
     });
 
-    // Load 2 enemy/boss sprites using canonical ENEMY_ARCHETYPES hyphenated filenames
-    cache.getCombatantSprite('aubergoliath', 'warden_crag');
+    // Load 2 boss portraits using canonical ENEMY_ARCHETYPE_CATALOG paths
+    cache.getBossPortrait('warden_crag');
     const cragImg = createdImages[createdImages.length - 1]!;
-    expect(cragImg.src).toBe('/art/bosses/sprite-warden-crag.png');
+    expect(cragImg.src).toBe('/art/bosses/boss-warden-crag.png');
     cragImg.onload?.();
 
-    cache.getCombatantSprite('gilded', 'archon_null');
+    cache.getBossPortrait('archon_null');
     const archonImg = createdImages[createdImages.length - 1]!;
-    expect(archonImg.src).toBe('/art/bosses/sprite-archon-null.png');
+    expect(archonImg.src).toBe('/art/bosses/boss-archon-null.png');
     archonImg.onload?.();
 
     await Promise.resolve();
     await Promise.resolve();
 
     expect(createdBitmaps).toHaveLength(2);
-    expect(cache.getCombatantSprite('aubergoliath', 'warden_crag')).toBe(createdBitmaps[0]);
-    expect(cache.getFlashCacheSize()).toBe(2);
+    expect(cache.getBossPortrait('warden_crag')).toBe(createdBitmaps[0]);
 
-    // Load a 3rd enemy sprite -> evicts LRU (archon_null, since warden_crag was touched above)
-    const archonFlashSurface = createdSurfaces[1]!;
-    cache.getCombatantSprite('bramble', 'ironpaw_raider');
+    // Load a 3rd boss portrait -> evicts LRU (archon_null, since warden_crag was touched above)
+    cache.getBossPortrait('cinder_ignis');
+    expect(createdImages[createdImages.length - 1]!.src).toBe('/art/bosses/boss-cinder-ignis.png');
     expect(createdBitmaps[1]!.close).toHaveBeenCalledTimes(1);
-    expect(archonFlashSurface.width).toBe(0);
-    expect(archonFlashSurface.height).toBe(0);
 
-    // VFX atlas, Props/Hazards atlas, tiles, strips, and midground parallax resolve frozen paths
-    cache.getVfxAtlas();
-    expect(createdImages[createdImages.length - 1]!.src).toBe('/art/vfx/vfx-atlas.png');
-    cache.getPropsHazardsAtlas();
-    expect(createdImages[createdImages.length - 1]!.src).toBe('/art/props/props-hazards-atlas.png');
+    // Midground PvP parallax resolves canonical biome paths
     cache.getStageParallaxMid('crownhold_keep');
     expect(createdImages[createdImages.length - 1]!.src).toBe('/art/stages/parallax-ramparts.png');
     cache.getStageParallaxMid('emerald_canopy');
     expect(createdImages[createdImages.length - 1]!.src).toBe('/art/stages/parallax-wilds.png');
 
-    // Seamless road & ledge tiles bump tileAssetRevision on load so platformSpriteCache invalidates cleanly
-    const revBefore = cache.getTileAssetRevision();
-    cache.getStageRoadTile('crownhold_keep');
-    const roadImg = createdImages[createdImages.length - 1]!;
-    expect(roadImg.src).toBe('/art/stages/tiles/road-ramparts.png');
-    roadImg.onload?.();
-    expect(cache.getTileAssetRevision()).toBeGreaterThan(revBefore);
-
-    const revBeforeLedge = cache.getTileAssetRevision();
-    cache.getLedgeTile('stone');
-    const ledgeImg = createdImages[createdImages.length - 1]!;
-    expect(ledgeImg.src).toBe('/art/stages/tiles/ledge-stone.png');
-    ledgeImg.onload?.();
-    expect(cache.getTileAssetRevision()).toBeGreaterThan(revBeforeLedge);
-
-    // 4-frame action strips resolve hero & 8 enemy strip paths while bosses without strips return null (zero 404s)
-    cache.getCombatantStrip('bramble');
-    expect(createdImages[createdImages.length - 1]!.src).toBe('/art/fighters/strip-bramble.png');
-    cache.getCombatantStrip('bramble', 'bastion_knight');
-    expect(createdImages[createdImages.length - 1]!.src).toBe(
-      '/art/bosses/strip-bastion-knight.png',
-    );
-    const countBeforeBossStrip = createdImages.length;
-    expect(cache.getCombatantStrip('gilded', 'archon_null')).toBeNull();
-    expect(createdImages.length).toBe(countBeforeBossStrip);
-
-    // Clear releases remaining bitmaps & zeroes remaining flash surfaces
+    // Clear releases remaining decoded ImageBitmaps
     cache.clear();
     expect(createdBitmaps[0]!.close).toHaveBeenCalledTimes(1);
-    expect(createdSurfaces[0]!.width).toBe(0);
-    expect(cache.getFlashCacheSize()).toBe(0);
   });
 
   it('evicts prior-locale announcer audio on setLocale, bounds story pool, and releases src on dispose', () => {

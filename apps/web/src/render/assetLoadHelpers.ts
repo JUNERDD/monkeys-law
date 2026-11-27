@@ -1,18 +1,46 @@
-import type { RenderImageSource, SpriteFlashCache } from './spriteFlashCache.js';
+export type RenderImageSource = HTMLImageElement | ImageBitmap;
+
+export interface ImageDimensions {
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Extracts pixel dimensions safely from either an `HTMLImageElement` or an `ImageBitmap` / canvas.
+ */
+export function getImageDimensions(source: CanvasImageSource): ImageDimensions {
+  const rec = source as {
+    readonly naturalWidth?: number;
+    readonly naturalHeight?: number;
+    readonly width?: number;
+    readonly height?: number;
+  };
+  const width =
+    typeof rec.naturalWidth === 'number' && rec.naturalWidth > 0
+      ? rec.naturalWidth
+      : typeof rec.width === 'number' && rec.width > 0
+        ? rec.width
+        : 0;
+  const height =
+    typeof rec.naturalHeight === 'number' && rec.naturalHeight > 0
+      ? rec.naturalHeight
+      : typeof rec.height === 'number' && rec.height > 0
+        ? rec.height
+        : 0;
+  return { width, height };
+}
 
 export interface LoadedImageRecord {
   readonly img: HTMLImageElement;
   readonly src: string;
-  readonly flashKey?: string;
   bitmap: ImageBitmap | null;
   ready: boolean;
   failed: boolean;
   disposed: boolean;
 }
 
-export function releaseImageRecord(rec: LoadedImageRecord, flashCache: SpriteFlashCache): void {
+export function releaseImageRecord(rec: LoadedImageRecord): void {
   rec.disposed = true;
-  if (rec.flashKey) flashCache.delete(rec.flashKey);
   if (rec.bitmap) {
     try {
       rec.bitmap.close?.();
@@ -36,18 +64,12 @@ export function resolveReadyImage(rec: LoadedImageRecord): RenderImageSource | n
   return rec.img.naturalWidth > 0 ? rec.img : null;
 }
 
-export function createLoadedImageRecord(
-  src: string,
-  flashCache: SpriteFlashCache,
-  flashKey?: string,
-  onReady?: () => void,
-): LoadedImageRecord | null {
+export function createLoadedImageRecord(src: string): LoadedImageRecord | null {
   try {
     const img = new Image();
     const rec: LoadedImageRecord = {
       img,
       src,
-      ...(flashKey ? { flashKey } : {}),
       bitmap: null,
       ready: false,
       failed: false,
@@ -56,7 +78,6 @@ export function createLoadedImageRecord(
     img.onload = () => {
       if (rec.disposed) return;
       rec.ready = true;
-      onReady?.();
       if (typeof createImageBitmap === 'function') {
         const decoded = typeof img.decode === 'function' ? img.decode().catch(() => {}) : null;
         const finish = (): void => {
@@ -68,19 +89,13 @@ export function createLoadedImageRecord(
                 return;
               }
               rec.bitmap = bmp;
-              if (flashKey) flashCache.getWhiteFlashSprite(flashKey, bmp);
-              onReady?.();
             })
             .catch(() => {
-              if (!rec.disposed && flashKey && img.naturalWidth > 0) {
-                flashCache.getWhiteFlashSprite(flashKey, img);
-              }
+              // Fall back cleanly to HTMLImageElement when ImageBitmap decoding fails
             });
         };
         if (decoded) void decoded.then(finish);
         else finish();
-      } else if (flashKey && img.naturalWidth > 0) {
-        flashCache.getWhiteFlashSprite(flashKey, img);
       }
     };
     img.onerror = () => {
@@ -98,14 +113,11 @@ export function getOrLoadStaticRecord<K>(
   cache: Map<K, LoadedImageRecord>,
   key: K,
   src: string | undefined,
-  flashCache: SpriteFlashCache,
-  flashKey?: string,
-  onReady?: () => void,
 ): RenderImageSource | null {
   let rec = cache.get(key);
   if (!rec) {
     if (!src || typeof Image === 'undefined') return null;
-    rec = createLoadedImageRecord(src, flashCache, flashKey, onReady) ?? undefined;
+    rec = createLoadedImageRecord(src) ?? undefined;
     if (!rec) return null;
     cache.set(key, rec);
   }
@@ -117,9 +129,6 @@ export function getOrLoadLruRecord<K>(
   key: K,
   src: string | undefined,
   maxEntries: number,
-  flashCache: SpriteFlashCache,
-  flashKey?: string,
-  onReady?: () => void,
 ): RenderImageSource | null {
   let rec = cache.get(key);
   if (rec) {
@@ -128,14 +137,14 @@ export function getOrLoadLruRecord<K>(
     return resolveReadyImage(rec);
   }
   if (!src || typeof Image === 'undefined') return null;
-  rec = createLoadedImageRecord(src, flashCache, flashKey, onReady) ?? undefined;
+  rec = createLoadedImageRecord(src) ?? undefined;
   if (!rec) return null;
   cache.set(key, rec);
   while (cache.size > maxEntries) {
     const oldest = cache.entries().next().value as [K, LoadedImageRecord] | undefined;
     if (!oldest) break;
     cache.delete(oldest[0]);
-    releaseImageRecord(oldest[1], flashCache);
+    releaseImageRecord(oldest[1]);
   }
   return resolveReadyImage(rec);
 }

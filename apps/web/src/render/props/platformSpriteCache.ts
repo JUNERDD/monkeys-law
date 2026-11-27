@@ -1,5 +1,4 @@
 import type { PackedPlatform, PlatformMaterial } from '@monkeys-law/shared';
-import { arenaAssets } from '../arenaTheme.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
 
 export interface CachedPlatformSprite {
@@ -26,7 +25,6 @@ const staticPlatformCacheByCtx = new WeakMap<
   CanvasRenderingContext2D,
   Map<string, CachedPlatformSprite>
 >();
-const staticPlatformTileRevByCtx = new WeakMap<CanvasRenderingContext2D, number>();
 let lastPlatformCacheRef: WeakRef<Map<string, CachedPlatformSprite>> | null = null;
 let spriteCacheAccessSeq = 0;
 
@@ -74,15 +72,10 @@ function evictLeastRecentlyUsed(cache: Map<string, CachedPlatformSprite>): void 
 function getOrCreatePlatformCache(
   ctx: CanvasRenderingContext2D,
 ): Map<string, CachedPlatformSprite> {
-  const currentTileRev = arenaAssets.getTileAssetRevision();
   let cache = staticPlatformCacheByCtx.get(ctx);
   if (!cache) {
     cache = new Map<string, CachedPlatformSprite>();
     staticPlatformCacheByCtx.set(ctx, cache);
-    staticPlatformTileRevByCtx.set(ctx, currentTileRev);
-  } else if (staticPlatformTileRevByCtx.get(ctx) !== currentTileRev) {
-    releaseAllEntries(cache);
-    staticPlatformTileRevByCtx.set(ctx, currentTileRev);
   }
   lastPlatformCacheRef = new WeakRef(cache);
   return cache;
@@ -95,7 +88,6 @@ export function clearStaticPlatformCache(ctx?: CanvasRenderingContext2D): void {
       releaseAllEntries(cache);
     }
     staticPlatformCacheByCtx.delete(ctx);
-    staticPlatformTileRevByCtx.delete(ctx);
     return;
   }
   const latest = lastPlatformCacheRef?.deref();

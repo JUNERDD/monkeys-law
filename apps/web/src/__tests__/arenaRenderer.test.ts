@@ -53,8 +53,6 @@ import {
 } from '../render/eventDraw.js';
 import { drawPropOrEntity } from '../render/propDraw.js';
 import { SnapshotInterpolator } from '../render/interpolator.js';
-import { drawVfxAtlasCell, drawVfxAtlasCellLocal } from '../render/arena/vfxAtlasDraw.js';
-import { selectCombatantStripFrame } from '../render/mascot/mascotSpriteDraw.js';
 import { drawPropsLayer } from '../render/props/destructiblePropDraw.js';
 import {
   MAX_STATIC_PLATFORM_CACHE,
@@ -918,101 +916,89 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     const renderer = new CanvasArenaRenderer(canvas);
     renderer.resize(1280, 720, 1);
 
-    // 1) Verify ArenaAssetCache event icon accessor & zero raster weapon PNG stamping on Wave-7 vector pedestals
-    const fakeIcon = { naturalWidth: 512, naturalHeight: 512 } as HTMLImageElement;
-    const weaponSpy = vi
-      .spyOn(arenaAssets, 'getWeaponIcon')
-      .mockImplementation((kind) => (kind === 'katana' ? fakeIcon : null));
-    expect(arenaAssets.getEventIcon('meteor_shower')).toBeNull();
+    // 1) Verify all 13 vector-cel weapon pedestals render cleanly without stamping raster icons
+    const all13Pickups: PackedEntity[] = MAP_PICKUP_KINDS.map((pickupKind, idx) => ({
+      id: `pickup:${pickupKind}`,
+      ownerModId: '__map__',
+      kind: 'stage_item',
+      pickupKind,
+      x: -360 + idx * 60,
+      y: -40,
+      vx: 0,
+      vy: 0,
+      radius: 18,
+      solid: false,
+      color: '#F4C430',
+      emoji: null,
+      ttl: 14,
+    }));
 
-    try {
-      const all13Pickups: PackedEntity[] = MAP_PICKUP_KINDS.map((pickupKind, idx) => ({
-        id: `pickup:${pickupKind}`,
-        ownerModId: '__map__',
-        kind: 'stage_item',
-        pickupKind,
-        x: -360 + idx * 60,
-        y: -40,
-        vx: 0,
-        vy: 0,
-        radius: 18,
-        solid: false,
-        color: '#F4C430',
-        emoji: null,
-        ttl: 14,
-      }));
+    // Render all new action states, ultimate aura, ready rim & in-hand weapons
+    const actionFighters: PackedPlayer[] = [
+      'forward_tilt',
+      'up_tilt',
+      'neutral_air',
+      'forward_air',
+      'up_air',
+      'down_special',
+      'ultimate',
+      'item_use',
+    ].map((actionState, idx) =>
+      makePlayer({
+        id: `act:${actionState}`,
+        name: `F${idx}`,
+        fighterId: FIGHTER_IDS[idx % FIGHTER_IDS.length]!,
+        x: -280 + idx * 80,
+        y: 40,
+        actionState: actionState as PackedPlayer['actionState'],
+        actionTick: 6,
+        ultimateCharge: idx === 0 ? 100 : 50,
+        ultimateActiveTicks: actionState === 'ultimate' ? 20 : 0,
+        heldItem: MAP_PICKUP_KINDS[idx + 5] ?? 'katana',
+        activeWeaponKind: actionState === 'item_use' ? 'greatsword' : null,
+        heldItemUses: 3,
+      }),
+    );
 
-      // Render all new action states, ultimate aura, ready rim & in-hand weapons
-      const actionFighters: PackedPlayer[] = [
-        'forward_tilt',
-        'up_tilt',
-        'neutral_air',
-        'forward_air',
-        'up_air',
-        'down_special',
-        'ultimate',
-        'item_use',
-      ].map((actionState, idx) =>
-        makePlayer({
-          id: `act:${actionState}`,
-          name: `F${idx}`,
-          fighterId: FIGHTER_IDS[idx % FIGHTER_IDS.length]!,
-          x: -280 + idx * 80,
-          y: 40,
-          actionState: actionState as PackedPlayer['actionState'],
-          actionTick: 6,
-          ultimateCharge: idx === 0 ? 100 : 50,
-          ultimateActiveTicks: actionState === 'ultimate' ? 20 : 0,
-          heldItem: MAP_PICKUP_KINDS[idx + 5] ?? 'katana',
-          activeWeaponKind: actionState === 'item_use' ? 'greatsword' : null,
-          heldItemUses: 3,
-        }),
-      );
+    // 2) Switch renderer to zh-CN and verify localized float text + entity/zone labels + ultimate feedback
+    renderer.setLocale('zh-CN');
+    renderer.triggerLocalUltimateFeedback(1, '#F4C430');
+    renderer.ingestSensoryEvents([
+      { k: 'float', text: 'ULTIMATE READY!', textZh: '终极大招就绪！', x: 0, y: -30 },
+      { k: 'fx', preset: 'frost', x: 10, y: 0, count: 4 },
+      { k: 'fx', preset: 'petals', x: -10, y: 0, count: 4 },
+      { k: 'fx', preset: 'ultimate_aura', x: 0, y: 0, count: 4 },
+    ]);
 
-      // 2) Switch renderer to zh-CN and verify localized float text + entity/zone labels + ultimate feedback
-      renderer.setLocale('zh-CN');
-      renderer.triggerLocalUltimateFeedback(1, '#F4C430');
-      renderer.ingestSensoryEvents([
-        { k: 'float', text: 'ULTIMATE READY!', textZh: '终极大招就绪！', x: 0, y: -30 },
-        { k: 'fx', preset: 'frost', x: 10, y: 0, count: 4 },
-        { k: 'fx', preset: 'petals', x: -10, y: 0, count: 4 },
-        { k: 'fx', preset: 'ultimate_aura', x: 0, y: 0, count: 4 },
-      ]);
+    const snap = makeSnapshot({
+      players: actionFighters,
+      entities: [...makeSnapshot().entities, ...all13Pickups],
+    });
+    expect(() => renderer.render(snap, 2600, 1 / 60, 'act:ultimate')).not.toThrow();
 
-      const snap = makeSnapshot({
-        players: actionFighters,
-        entities: [...makeSnapshot().entities, ...all13Pickups],
-      });
-      expect(() => renderer.render(snap, 2600, 1 / 60, 'act:ultimate')).not.toThrow();
+    // Weapon pedestals render pure 2D vector-cel art without stamping raster weapon PNGs
+    expect(ctx.ellipse).toHaveBeenCalled();
+    expect(ctx.stroke).toHaveBeenCalled();
 
-      // Wave 7 weapon pedestals render pure 2D vector-cel art without stamping raster weapon PNGs
-      expect(weaponSpy).not.toHaveBeenCalled();
-      expect(ctx.drawImage.mock.calls.some((call) => call[0] === fakeIcon)).toBe(false);
-      expect(ctx.ellipse).toHaveBeenCalled();
-      expect(ctx.stroke).toHaveBeenCalled();
+    const zhTexts = drawOps.filter((op) => op.op === 'fillText').map((op) => op.text);
+    expect(zhTexts).toContain('终极大招就绪！');
+    expect(zhTexts).toContain('愤怒鸭');
+    expect(zhTexts).toContain('寒冰甲板');
 
-      const zhTexts = drawOps.filter((op) => op.op === 'fillText').map((op) => op.text);
-      expect(zhTexts).toContain('终极大招就绪！');
-      expect(zhTexts).toContain('愤怒鸭');
-      expect(zhTexts).toContain('寒冰甲板');
+    // 3) Localized Attract Mode renders Chinese fighter names when locale === 'zh-CN'
+    const zhAttract = getAttractSnapshot(2000, 'zh-CN');
+    expect(zhAttract.players.map((p) => p.name)).toEqual([
+      '莓刃骑士',
+      '电光豆',
+      '茄巨霸',
+      '蜜桃舞姬',
+    ]);
 
-      // 3) Localized Attract Mode renders Chinese fighter names when locale === 'zh-CN'
-      const zhAttract = getAttractSnapshot(2000, 'zh-CN');
-      expect(zhAttract.players.map((p) => p.name)).toEqual([
-        '莓刃骑士',
-        '电光豆',
-        '茄巨霸',
-        '蜜桃舞姬',
-      ]);
-
-      drawOps.length = 0;
-      expect(() => renderer.render(null, 2800, 1 / 60, null)).not.toThrow();
-      const attractTexts = drawOps.filter((op) => op.op === 'fillText').map((op) => op.text);
-      expect(attractTexts).toContain('莓刃骑士');
-      expect(attractTexts).toContain('电光豆');
-    } finally {
-      weaponSpy.mockRestore();
-    }
+    drawOps.length = 0;
+    expect(() => renderer.render(null, 2800, 1 / 60, null)).not.toThrow();
+    const attractTexts = drawOps.filter((op) => op.op === 'fillText').map((op) => op.text);
+    expect(attractTexts).toContain('莓刃骑士');
+    expect(attractTexts).toContain('电光豆');
   });
 
   it('sanitizes 0, negative, and NaN dimensions in eventDraw with balanced save/restore, localizes direct floats in zh-CN, and renders swinging in-hand weapons', () => {
@@ -3073,12 +3059,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     }
     vi.stubGlobal('OffscreenCanvas', FakeOffscreenCanvas);
 
-    const fakeSprite = { naturalWidth: 256, naturalHeight: 256 } as HTMLImageElement;
-    const fakeWeapon = { naturalWidth: 256, naturalHeight: 256 } as HTMLImageElement;
     const fakeParallax = { naturalWidth: 1280, naturalHeight: 360 } as HTMLImageElement;
-
-    const spriteSpy = vi.spyOn(arenaAssets, 'getCombatantSprite').mockReturnValue(fakeSprite);
-    const weaponSpy = vi.spyOn(arenaAssets, 'getWeaponIcon').mockReturnValue(fakeWeapon);
     const parallaxSpy = vi.spyOn(arenaAssets, 'getStageParallaxMid').mockReturnValue(fakeParallax);
 
     try {
@@ -3170,8 +3151,6 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       expect(panoramaBlits.some(([surf]) => surf.height === 64)).toBe(true); // Layer 4 foreground rim (1.22x)
 
       // 2) Pure 2D vector-cel arena combatants & weapon pedestals never stamp fuzzy raster PNGs
-      expect(spriteSpy).not.toHaveBeenCalled();
-      expect(ctx.drawImage.mock.calls.some((call) => call[0] === fakeSprite)).toBe(false);
       const pickupMock = createMockCanvas();
       drawPropOrEntity(
         pickupMock.ctx as unknown as CanvasRenderingContext2D,
@@ -3179,7 +3158,6 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
         1016,
         'en',
       );
-      expect(weaponSpy).not.toHaveBeenCalled();
       expect(pickupMock.ctx.drawImage).not.toHaveBeenCalled();
       expect(pickupMock.ctx.clip).not.toHaveBeenCalled();
       expect(pickupMock.ctx.ellipse).toHaveBeenCalled();
@@ -3198,8 +3176,6 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       expect(texts).not.toContain('FrontLane');
       expect(texts).toContain('FOR THE KEEP!');
     } finally {
-      spriteSpy.mockRestore();
-      weaponSpy.mockRestore();
       parallaxSpy.mockRestore();
       arenaAssets.clear();
       clearStaticPlatformCache();
@@ -3338,7 +3314,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(ctx.fillRect).toHaveBeenCalled();
   });
 
-  it('skips belt-scroll ground-plane solid platforms, blits cached Wave-7 panorama without raster road/props-atlas PNGs or debug caption boxes, and stamps vfx-atlas', () => {
+  it('skips belt-scroll ground-plane solid platforms and renders cached panorama, hazards, and props in pure 2D cel-vector without debug caption boxes', () => {
     class FakeOffscreenCanvas {
       width: number;
       height: number;
@@ -3351,16 +3327,6 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       }
     }
     vi.stubGlobal('OffscreenCanvas', FakeOffscreenCanvas);
-
-    const fakePropsAtlas = { naturalWidth: 1024, naturalHeight: 1024 } as HTMLImageElement;
-    const fakeVfxAtlas = { naturalWidth: 512, naturalHeight: 512 } as HTMLImageElement;
-    const fakeRoadTile = { naturalWidth: 512, naturalHeight: 256 } as HTMLImageElement;
-
-    const propsAtlasSpy = vi
-      .spyOn(arenaAssets, 'getPropsHazardsAtlas')
-      .mockReturnValue(fakePropsAtlas);
-    const vfxAtlasSpy = vi.spyOn(arenaAssets, 'getVfxAtlas').mockReturnValue(fakeVfxAtlas);
-    const roadTileSpy = vi.spyOn(arenaAssets, 'getStageRoadTile').mockReturnValue(fakeRoadTile);
 
     try {
       // 1) Belt-scroll skips solid ground-plane deck (|y - groundY| <= 48) while blitting cached 4-layer OffscreenCanvas strips and vector braziers
@@ -3415,16 +3381,8 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       ctx.translate.mockClear();
       renderer.render(snap, 1016, 1 / 60, 'h1');
 
-      // Zero raster road-*.png or props-hazards-atlas.png stamping; zero per-frame road gradients
-      expect(roadTileSpy).not.toHaveBeenCalled();
-      expect(propsAtlasSpy).not.toHaveBeenCalled();
-      expect(
-        ctx.drawImage.mock.calls.some(
-          (call) => call[0] === fakeRoadTile || call[0] === fakePropsAtlas,
-        ),
-      ).toBe(false);
+      // Zero per-frame road gradients; cached 1024px cel belt panorama & matte ground field strips are blitted cleanly
       expect(ctx.createLinearGradient).not.toHaveBeenCalled();
-      // Cached 1024px cel belt panorama & matte ground field strips are blitted cleanly
       const cachedStripBlits = (ctx.drawImage.mock.calls as Array<[unknown, ...number[]]>).filter(
         (call): call is [FakeOffscreenCanvas, ...number[]] =>
           call[0] instanceof FakeOffscreenCanvas && call[0].width === 1024,
@@ -3435,7 +3393,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       expect(translateYs).not.toContain(232);
       expect(translateYs).toContain(75);
 
-      // 2) Stage hazards render pure 2D vector-cel silhouettes (zero props-hazards-atlas stamping) and suppress debug labels
+      // 2) Stage hazards render pure 2D vector-cel silhouettes (zero raster stamping) and suppress debug labels
       const hazardCases = [
         { kind: 'tesla_pylon', visualKind: 'tesla_pylon', label: 'TESLA COIL' },
         { kind: 'lightning_strike', visualKind: 'lightning_bolt', label: 'LIGHTNING' },
@@ -3514,40 +3472,13 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       expect(damagedMock.ctx.roundRect.mock.calls.length).toBeGreaterThan(
         intactMock.ctx.roundRect.mock.calls.length,
       );
-
-      // 4) Direct vfxAtlasDraw cell coordinate stamping check
-      const vfxMock = createMockCanvas();
-      expect(
-        drawVfxAtlasCellLocal(
-          vfxMock.ctx as unknown as CanvasRenderingContext2D,
-          'slashSmear',
-          64,
-          48,
-        ),
-      ).toBe(true);
-      expect(
-        drawVfxAtlasCell(
-          vfxMock.ctx as unknown as CanvasRenderingContext2D,
-          'impactStar',
-          10,
-          20,
-          40,
-          40,
-          0.5,
-          0.8,
-        ),
-      ).toBe(true);
-      expect(vfxMock.ctx.drawImage).toHaveBeenCalledTimes(2);
     } finally {
-      propsAtlasSpy.mockRestore();
-      vfxAtlasSpy.mockRestore();
-      roadTileSpy.mockRestore();
       clearStaticPlatformCache();
       vi.unstubAllGlobals();
     }
   });
 
-  it('slices 4-frame action sprite strips with hit-flash, suppresses minion nameplates & undamaged HP bars, deduplicates/merges floating combat text, and suppresses duplicate KO bursts spatially', () => {
+  it('renders pure 2D cel-vector combatants, suppresses minion nameplates & undamaged HP bars, deduplicates/merges floating combat text, and suppresses duplicate KO bursts spatially', () => {
     class FakeOffscreenCanvas {
       width: number;
       height: number;
@@ -3565,31 +3496,8 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     }
     vi.stubGlobal('OffscreenCanvas', FakeOffscreenCanvas);
 
-    const fakeStrip = { naturalWidth: 1024, naturalHeight: 256 } as HTMLImageElement;
-    const stripSpy = vi.spyOn(arenaAssets, 'getCombatantStrip').mockReturnValue(fakeStrip);
-
     try {
-      // 1) Exact 4-frame pose selection: 0=Idle, 1=Run (alternating 0/1), 2=Attack, 3=Hurt/Air
-      expect(
-        selectCombatantStripFrame(makePlayer({ actionState: 'idle', vx: 0, grounded: true }), 0),
-      ).toBe(0);
-      expect(
-        selectCombatantStripFrame(makePlayer({ actionState: 'run', vx: 120, grounded: true }), 0),
-      ).toBe(1);
-      expect(
-        selectCombatantStripFrame(makePlayer({ actionState: 'jab_1', vx: 0, grounded: true }), 0),
-      ).toBe(2);
-      expect(
-        selectCombatantStripFrame(makePlayer({ actionState: 'jump', vx: 0, grounded: false }), 0),
-      ).toBe(3);
-      expect(
-        selectCombatantStripFrame(
-          makePlayer({ actionState: 'hitstun', hitstunTicks: 8, grounded: true }),
-          0,
-        ),
-      ).toBe(3);
-
-      // 2) 4-frame strip slices 256x256 source rect, skips vector mittens/feet, and hides minion nameplates & full HP bars
+      // 1) Pure 2D cel-vector combatants hide minion nameplates & full HP bars
       const { canvas, ctx, drawOps } = createMockCanvas();
       const renderer = new CanvasArenaRenderer(canvas);
       renderer.resize(1280, 720, 1);
@@ -3648,18 +3556,6 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
         1 / 60,
         'h1',
       );
-      // Unified 2D vector-cel mode never stamps fuzzy raster combatant strips
-      expect(ctx.drawImage).not.toHaveBeenCalledWith(
-        fakeStrip,
-        expect.any(Number),
-        expect.any(Number),
-        expect.any(Number),
-        expect.any(Number),
-        expect.any(Number),
-        expect.any(Number),
-        expect.any(Number),
-        expect.any(Number),
-      );
       // PvE omits ALL floating dark hero & enemy pill nameplates
       const renderedTexts = drawOps.filter((op) => op.op === 'fillText').map((op) => op.text);
       expect(renderedTexts).not.toContain('HeroKnight');
@@ -3672,7 +3568,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       );
       expect(enemyHpBgBars).toHaveLength(2);
 
-      // 3) Arcade floating damage & gold numbers: drops noisy banners, merges gold, allows concurrent numerals, enforces 24px separation
+      // 2) Arcade floating damage & gold numbers: drops noisy banners, merges gold, allows concurrent numerals, enforces 24px separation
       renderer.clearEffects();
       const internal = renderer as unknown as {
         floatingTexts: Array<{ text: string; x: number; y: number }>;
@@ -3744,7 +3640,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       ).not.toThrow();
       expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length);
 
-      // 4) Spatial `(x, y)` cooldown in KoEffectsDirector prevents duplicate KO echo when ko_burst lacks actorId
+      // 3) Spatial `(x, y)` cooldown in KoEffectsDirector prevents duplicate KO echo when ko_burst lacks actorId
       renderer.clearEffects();
       const koInternal = renderer as unknown as {
         koDirector: { echoes: { getActiveCount(): number } };
@@ -3781,7 +3677,6 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       );
       expect(koInternal.koDirector.echoes.getActiveCount()).toBe(0);
     } finally {
-      stripSpy.mockRestore();
       arenaAssets.clear();
       vi.unstubAllGlobals();
     }

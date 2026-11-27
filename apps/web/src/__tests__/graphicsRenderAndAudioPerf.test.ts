@@ -510,29 +510,6 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
     expect(getStaticPlatformCacheSize(typedCtx)).toBe(0);
     expect(latestSurface.width).toBe(0);
     expect(latestSurface.height).toBe(0);
-
-    // Tile asset revision bump invalidates cached procedural platform sprites and rebakes with ledge-*.png
-    const tileMock = createMockCanvas2d();
-    const tileCtx = tileMock.ctx as unknown as CanvasRenderingContext2D;
-    const revSpy = vi.spyOn(arenaAssets, 'getTileAssetRevision').mockReturnValue(0);
-    const fakeLedgeTile = { naturalWidth: 512, naturalHeight: 160 } as unknown as HTMLImageElement;
-    const ledgeSpy = vi.spyOn(arenaAssets, 'getLedgeTile').mockReturnValue(null);
-    const stoneOnly = [platforms[0]!];
-    const countBeforeTile = createdSurfaces.length;
-    drawPlatformsLayer(tileCtx, stoneOnly, theme, 1000, undefined, 1, 2);
-    expect(createdSurfaces.length).toBe(countBeforeTile + 1);
-    const procSurface = createdSurfaces[createdSurfaces.length - 1]!;
-    expect(procSurface.width).toBeGreaterThan(0);
-
-    // Simulate ledge-stone.png finishing async load -> revision bumps -> stale procedural surface zeroed & rebaked
-    ledgeSpy.mockReturnValue(fakeLedgeTile);
-    revSpy.mockReturnValue(1);
-    drawPlatformsLayer(tileCtx, stoneOnly, theme, 1016, undefined, 1, 2);
-    expect(procSurface.width).toBe(0);
-    expect(createdSurfaces.length).toBe(countBeforeTile + 2);
-    clearStaticPlatformCache(tileCtx);
-    revSpy.mockRestore();
-    ledgeSpy.mockRestore();
   });
 
   it('culls off-screen fighters & lava, enforces particleCap/density, and avoids save/restore on simple particles', () => {
