@@ -1,6 +1,6 @@
 import { MAIN_CHAPTER_IDS } from '@monkeys-law/shared';
 import type { CampaignRelicId, WishSlotStatus } from '@monkeys-law/shared';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { JSX } from 'react';
 import { I18nProvider, useI18n } from '../i18n/index.js';
 import { ArenaModalsAndHud } from './app/ArenaModalsAndHud.js';
@@ -60,6 +60,7 @@ export function App(): JSX.Element {
 function ArenaApp(): JSX.Element {
   const { locale, messages } = useI18n();
   const s = useArenaSessionState(locale, messages);
+  const [startBackdropOpaque, setStartBackdropOpaque] = useState(true);
 
   const canControlPve = canControlPveIntermission(s.roomState, s.localPlayerId);
   const activePveState = useMemo(
@@ -134,6 +135,9 @@ function ArenaApp(): JSX.Element {
     (activePveState?.stageStyle === 'belt_scroll' || Boolean(s.hudSnapshot?.arena.beltPlane)) &&
     isMatchActivePhase;
 
+  const isStartScreenVisible = !s.isInRoom && s.previewDeckId === null;
+  const pauseCanvasRender = isStartScreenVisible && startBackdropOpaque;
+
   useArenaCanvasLoop({
     canvasRef: s.canvasRef,
     rendererRef: s.rendererRef,
@@ -155,6 +159,7 @@ function ArenaApp(): JSX.Element {
     hasBossBar,
     isBeltScrollCombat,
     modalBlocking,
+    pauseCanvasRender,
   });
 
   const canOpenServerProviders = Boolean(
@@ -227,9 +232,9 @@ function ArenaApp(): JSX.Element {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[var(--bg-stage)]">
-      <canvas ref={s.canvasRef} className="block h-full w-full cursor-crosshair" />
+      <canvas ref={s.canvasRef} className="relative z-0 block h-full w-full cursor-crosshair" />
 
-      {!s.isInRoom && s.previewDeckId === null && (
+      {isStartScreenVisible && (
         <StartScreen
           playerName={s.playerName}
           onChangePlayerName={s.setCustomPlayerName}
@@ -259,6 +264,7 @@ function ArenaApp(): JSX.Element {
           autoEffectiveTier={s.graphics.autoEffectiveTier}
           detectedHardwareTier={s.graphics.detectedHardwareTier}
           onChangeGraphicsSettings={s.graphics.handleChangeGraphicsSettings}
+          onOpaqueBackdropChange={setStartBackdropOpaque}
         />
       )}
 

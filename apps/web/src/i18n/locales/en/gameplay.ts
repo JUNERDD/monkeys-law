@@ -29,7 +29,7 @@ export const EN_GAMEPLAY_MESSAGES: GameplayMessages = {
     hostPicks: 'Host picks',
     setupCount: (count, max) => `Setup · ${count}/${max}`,
     setupMobileCount: (count, max) => `Setup (${count}/${max})`,
-    startMatch: 'Start brawl',
+    startMatch: 'Start Brawl',
     needPlayersShort: 'Need 2+ fighters',
     needPlayersOrBots: 'Need 2+ fighters or bots',
     waitingForHost: 'Waiting for host',

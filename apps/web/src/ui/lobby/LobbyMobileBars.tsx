@@ -38,9 +38,9 @@ export function LobbyMobileBars({
 
   return (
     <>
-      <div className="pointer-events-auto fixed inset-x-2 top-[58px] z-30 flex h-10 items-center justify-between gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] px-2.5 shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] md:hidden">
+      <div className="va-lobby-stage-banner pointer-events-auto fixed inset-x-2 top-[58px] z-30 flex h-11 items-center justify-between gap-2 rounded-xl px-2.5 md:hidden">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="va-text-body tabular-nums font-extrabold tracking-wide text-[var(--ink-primary)]">
+          <span className="va-cel-ink-text-sm tabular-nums text-[15px] font-black tracking-wide text-[#F4D474]">
             {roomState.roomCode}
           </span>
           <button
@@ -50,7 +50,7 @@ export function LobbyMobileBars({
               onCopyInvite();
             }}
             aria-label={messages.lobby.copyInviteAria}
-            className="va-text-sm inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 font-semibold text-[var(--ink-primary)]"
+            className="va-hardware-switch va-text-sm inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-lg px-2 font-bold"
           >
             <ArenaIcon name={copied ? 'check' : 'copy'} size={13} />
             <span>{copied ? messages.common.copied : messages.common.copy}</span>
@@ -61,7 +61,7 @@ export function LobbyMobileBars({
           <button
             type="button"
             onClick={() => onToggleDrawer('fighter')}
-            className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 text-[12px] font-bold text-[var(--ink-primary)]"
+            className="va-hardware-switch inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[12px] font-bold"
           >
             <FighterAvatar
               color={activeFighterDef.color}
@@ -79,7 +79,7 @@ export function LobbyMobileBars({
               ev.currentTarget.blur();
               onToggleDrawer('setup');
             }}
-            className="va-text-sm inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2 font-bold tabular-nums text-[var(--ink-primary)]"
+            className="va-hardware-switch va-text-sm inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-lg px-2 font-bold tabular-nums"
           >
             <ArenaIcon name={setupOpen ? 'close' : 'users'} size={13} />
             <span>
@@ -95,7 +95,7 @@ export function LobbyMobileBars({
               onLeaveRoom();
             }}
             aria-label={messages.lobby.leaveRoom}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--ink-muted)] hover:border-[var(--tone-danger)] hover:text-[var(--tone-danger)]"
+            className="va-hardware-switch inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--tone-danger)]"
           >
             <ArenaIcon name="leave" size={14} />
           </button>
@@ -111,13 +111,15 @@ export function LobbyMobileBars({
               ev.currentTarget.blur();
               onStartMatch();
             }}
-            className="va-text-body inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 font-bold text-[var(--accent-ink)] shadow-[var(--shadow-cta)] disabled:cursor-not-allowed disabled:opacity-45"
+            className="va-btn-start-brawl va-text-body inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl px-4 font-black uppercase tracking-wide disabled:cursor-not-allowed disabled:opacity-45"
           >
-            <ArenaIcon name="play" size={17} />
-            <span>{canStart ? startButtonLabel : messages.lobby.needPlayersOrBots}</span>
+            <ArenaIcon name="play" size={17} className="text-[#FEF08A]" />
+            <span className="va-cel-ink-text-sm">
+              {canStart ? startButtonLabel : messages.lobby.needPlayersOrBots}
+            </span>
           </button>
         ) : (
-          <div className="va-text-sm flex h-12 w-full items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] px-3 font-semibold text-[var(--ink-muted)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)]">
+          <div className="va-crest-plaque va-text-sm flex h-12 w-full items-center justify-center rounded-xl px-3 font-bold text-[var(--ink-muted)]">
             {messages.lobby.waitingForHostStart}
           </div>
         )}

@@ -77,6 +77,12 @@ export const ENGINE_SFX_IDS = [
   'level_up_fanfare',
   'bargain_seal',
   'titan_transform',
+  // Restrained Non-Verbal Character Micro-SFX
+  'char_effort',
+  'char_hop',
+  'char_hurt',
+  'char_focus',
+  'char_ko',
 ] as const;
 
 export type EngineSfxId = (typeof ENGINE_SFX_IDS)[number];

@@ -510,29 +510,6 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
     expect(getStaticPlatformCacheSize(typedCtx)).toBe(0);
     expect(latestSurface.width).toBe(0);
     expect(latestSurface.height).toBe(0);
-
-    // Tile asset revision bump invalidates cached procedural platform sprites and rebakes with ledge-*.png
-    const tileMock = createMockCanvas2d();
-    const tileCtx = tileMock.ctx as unknown as CanvasRenderingContext2D;
-    const revSpy = vi.spyOn(arenaAssets, 'getTileAssetRevision').mockReturnValue(0);
-    const fakeLedgeTile = { naturalWidth: 512, naturalHeight: 160 } as unknown as HTMLImageElement;
-    const ledgeSpy = vi.spyOn(arenaAssets, 'getLedgeTile').mockReturnValue(null);
-    const stoneOnly = [platforms[0]!];
-    const countBeforeTile = createdSurfaces.length;
-    drawPlatformsLayer(tileCtx, stoneOnly, theme, 1000, undefined, 1, 2);
-    expect(createdSurfaces.length).toBe(countBeforeTile + 1);
-    const procSurface = createdSurfaces[createdSurfaces.length - 1]!;
-    expect(procSurface.width).toBeGreaterThan(0);
-
-    // Simulate ledge-stone.png finishing async load -> revision bumps -> stale procedural surface zeroed & rebaked
-    ledgeSpy.mockReturnValue(fakeLedgeTile);
-    revSpy.mockReturnValue(1);
-    drawPlatformsLayer(tileCtx, stoneOnly, theme, 1016, undefined, 1, 2);
-    expect(procSurface.width).toBe(0);
-    expect(createdSurfaces.length).toBe(countBeforeTile + 2);
-    clearStaticPlatformCache(tileCtx);
-    revSpy.mockRestore();
-    ledgeSpy.mockRestore();
   });
 
   it('culls off-screen fighters & lava, enforces particleCap/density, and avoids save/restore on simple particles', () => {
@@ -621,7 +598,9 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
     );
     expect(pCanvas.ctx.save).toHaveBeenCalledTimes(1);
     expect(pCanvas.ctx.restore).toHaveBeenCalledTimes(1);
-    expect(pCanvas.ctx.arc).toHaveBeenCalledTimes(5);
+    expect(pCanvas.ctx.beginPath).toHaveBeenCalledTimes(5);
+    expect(pCanvas.ctx.fill).toHaveBeenCalledTimes(5);
+    expect(pCanvas.ctx.arc).not.toHaveBeenCalled();
 
     // O(1) swap-pop expiry cleans all expired particles cleanly
     ps.stepParticles(1.0);
@@ -1043,11 +1022,13 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
 
     const lowCanvas = createMockCanvas2d();
     decals.draw(lowCanvas.ctx as unknown as CanvasRenderingContext2D, undefined, false);
-    expect(lowCanvas.ctx.ellipse).not.toHaveBeenCalled();
+    expect(lowCanvas.ctx.fill).not.toHaveBeenCalled();
+    expect(lowCanvas.ctx.drawImage).not.toHaveBeenCalled();
 
     const highCanvas = createMockCanvas2d();
     decals.draw(highCanvas.ctx as unknown as CanvasRenderingContext2D, undefined, true);
-    expect(highCanvas.ctx.ellipse).toHaveBeenCalledTimes(MAX_GROUND_DECALS);
+    expect(highCanvas.ctx.fill).toHaveBeenCalledTimes(MAX_GROUND_DECALS);
+    expect(highCanvas.ctx.ellipse).not.toHaveBeenCalled();
 
     decals.step(6.0);
     expect(decals.getActiveCount()).toBe(0);

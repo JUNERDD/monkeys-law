@@ -178,6 +178,11 @@ export const PER_SFX_COOLDOWN_MS: Readonly<Record<string, number>> = {
   level_up_fanfare: 180,
   bargain_seal: 140,
   titan_transform: 160,
+  char_effort: 480,
+  char_hop: 420,
+  char_hurt: 650,
+  char_focus: 400,
+  char_ko: 1000,
 };
 
 export function defaultAudioContextFactory(): AudioContextLike | null {

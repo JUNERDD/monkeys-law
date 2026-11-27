@@ -4,6 +4,13 @@ import type { EntitySilhouetteDrawer } from './eventCommon.js';
 
 export { drawLightningBoltSilhouette } from './entityLightningDraw.js';
 
+const ANVIL_SPEEDLINE_MULTS = [-0.66, 0, 0.66] as const;
+const ANVIL_RIVET_MULTS = [-0.46, 0, 0.46] as const;
+
+/**
+ * Hand-inked 3-tone beveled forged-iron anvil with specular face glint, rivets, and
+ * downward tapered speedlines.
+ */
 export const drawAnvilSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time) => {
   const w = safePositiveDim(ent.w, r * 2.4, 8, 3600);
   const h = safePositiveDim(ent.h, r * 1.9, 8, 2400);
@@ -12,27 +19,32 @@ export const drawAnvilSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time) =
 
   ctx.save();
   try {
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-    ctx.lineWidth = 2.4;
+    ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    for (const lx of [-hw * 0.65, 0, hw * 0.65]) {
-      const len = 14 + ((time * 90 + Math.abs(lx)) % 14);
+
+    // Crisp tapered falling speedlines above anvil
+    ctx.fillStyle = 'rgba(255, 253, 245, 0.78)';
+    for (let i = 0; i < ANVIL_SPEEDLINE_MULTS.length; i++) {
+      const lx = hw * ANVIL_SPEEDLINE_MULTS[i]!;
+      const len = 14 + ((time * 95 + i * 7) % 14);
       ctx.beginPath();
-      ctx.moveTo(lx, -hh - 6);
-      ctx.lineTo(lx, -hh - 6 - len);
-      ctx.stroke();
+      ctx.moveTo(lx, -hh - 6 - len);
+      ctx.lineTo(lx + 2.2, -hh - 6);
+      ctx.lineTo(lx - 2.2, -hh - 6);
+      ctx.closePath();
+      ctx.fill();
     }
 
-    ctx.lineJoin = 'round';
-    ctx.fillStyle = '#4B505C';
+    // 1) Base forged iron body
+    ctx.fillStyle = '#5F6675';
     ctx.strokeStyle = CEL_INK;
     ctx.lineWidth = 2.8;
     ctx.beginPath();
-    ctx.moveTo(-hw * 1.08, -hh * 0.55);
+    ctx.moveTo(-hw * 1.1, -hh * 0.52);
     ctx.lineTo(-hw * 0.48, -hh);
     ctx.lineTo(hw * 0.96, -hh);
-    ctx.lineTo(hw * 0.96, -hh * 0.3);
-    ctx.lineTo(hw * 0.44, -hh * 0.08);
+    ctx.lineTo(hw * 0.96, -hh * 0.28);
+    ctx.lineTo(hw * 0.44, -hh * 0.06);
     ctx.lineTo(hw * 0.38, hh * 0.48);
     ctx.lineTo(hw * 0.88, hh * 0.72);
     ctx.lineTo(hw * 0.88, hh);
@@ -42,10 +54,74 @@ export const drawAnvilSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time) =
     ctx.lineTo(-hw * 0.4, -hh * 0.14);
     ctx.closePath();
     ctx.fill();
+
+    // 2) Deep forged shadow bevel along waist and underside
+    ctx.fillStyle = '#383D47';
+    ctx.beginPath();
+    ctx.moveTo(-hw * 0.36, -hh * 0.14);
+    ctx.lineTo(hw * 0.94, -hh * 0.28);
+    ctx.lineTo(hw * 0.44, -hh * 0.06);
+    ctx.lineTo(hw * 0.38, hh * 0.48);
+    ctx.lineTo(hw * 0.88, hh * 0.72);
+    ctx.lineTo(hw * 0.88, hh);
+    ctx.lineTo(-hw * 0.82, hh);
+    ctx.lineTo(-hw * 0.82, hh * 0.72);
+    ctx.lineTo(-hw * 0.34, hh * 0.48);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3) Bright machined steel top striking face & beveled horn highlight
+    ctx.fillStyle = '#B8C2D0';
+    ctx.beginPath();
+    ctx.moveTo(-hw * 0.98, -hh * 0.56);
+    ctx.lineTo(-hw * 0.46, -hh + 1.5);
+    ctx.lineTo(hw * 0.92, -hh + 1.5);
+    ctx.lineTo(hw * 0.88, -hh * 0.68);
+    ctx.lineTo(-hw * 0.5, -hh * 0.68);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp specular diagonal glint across striking table
+    ctx.fillStyle = '#F8FAFC';
+    ctx.beginPath();
+    ctx.moveTo(-hw * 0.16, -hh + 2.5);
+    ctx.lineTo(hw * 0.12, -hh + 2.5);
+    ctx.lineTo(-hw * 0.04, -hh * 0.7);
+    ctx.lineTo(-hw * 0.28, -hh * 0.7);
+    ctx.closePath();
+    ctx.fill();
+
+    // Re-stroke bold outer warm-ink contour cleanly on top
+    ctx.beginPath();
+    ctx.moveTo(-hw * 1.1, -hh * 0.52);
+    ctx.lineTo(-hw * 0.48, -hh);
+    ctx.lineTo(hw * 0.96, -hh);
+    ctx.lineTo(hw * 0.96, -hh * 0.28);
+    ctx.lineTo(hw * 0.44, -hh * 0.06);
+    ctx.lineTo(hw * 0.38, hh * 0.48);
+    ctx.lineTo(hw * 0.88, hh * 0.72);
+    ctx.lineTo(hw * 0.88, hh);
+    ctx.lineTo(-hw * 0.82, hh);
+    ctx.lineTo(-hw * 0.82, hh * 0.72);
+    ctx.lineTo(-hw * 0.34, hh * 0.48);
+    ctx.lineTo(-hw * 0.4, -hh * 0.14);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Inner bevel crease & stamped base rivets
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-hw * 0.42, -hh * 0.66);
+    ctx.lineTo(hw * 0.92, -hh * 0.66);
+    ctx.moveTo(-hw * 0.76, hh * 0.74);
+    ctx.lineTo(hw * 0.82, hh * 0.74);
     ctx.stroke();
 
     ctx.fillStyle = '#9BA3B0';
-    ctx.fillRect(-hw * 0.4, -hh + 3, w * 0.64, 4);
+    for (let i = 0; i < ANVIL_RIVET_MULTS.length; i++) {
+      const rx = hw * ANVIL_RIVET_MULTS[i]!;
+      ctx.fillRect(rx - 2, hh * 0.82, 4, 3.2);
+    }
   } finally {
     ctx.restore();
   }
@@ -64,7 +140,6 @@ export const drawMeteorSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time) 
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    // 2-tone cel cartoon flame tail
     const flicker = Math.sin(time * 28) * 0.14;
     const tailLen = r * (2.8 + flicker);
     ctx.fillStyle = '#FF6A1A';
@@ -86,7 +161,6 @@ export const drawMeteorSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time) 
     ctx.closePath();
     ctx.fill();
 
-    // Chunky 2-tone cel volcanic boulder head
     ctx.fillStyle = '#575250';
     ctx.strokeStyle = CEL_INK;
     ctx.lineWidth = 2.8;
@@ -122,7 +196,6 @@ export const drawMeteorSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time) 
     ctx.closePath();
     ctx.stroke();
 
-    // Glowing magma fissure cracks
     ctx.strokeStyle = '#FFC233';
     ctx.lineWidth = 2.2;
     ctx.beginPath();
@@ -185,13 +258,18 @@ export const drawMagmaGeyserSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, t
     ctx.fill();
     ctx.stroke();
 
+    // Sharp rising cel diamond embers (no circular dots)
     ctx.fillStyle = '#FFE066';
     for (let i = 0; i < 4; i++) {
       const phase = (time * 2.4 + i * 0.27) % 1;
       const ex = Math.sin(time * 8 + i * 2) * hw * 0.5;
       const ey = hh - phase * h;
       ctx.beginPath();
-      ctx.arc(ex, ey, 3.2, 0, Math.PI * 2);
+      ctx.moveTo(ex, ey - 5.2);
+      ctx.lineTo(ex + 3.2, ey);
+      ctx.lineTo(ex, ey + 5.2);
+      ctx.lineTo(ex - 3.2, ey);
+      ctx.closePath();
       ctx.fill();
     }
   } finally {
@@ -230,7 +308,6 @@ export const drawHazardSawSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, ti
     ctx.fill();
     ctx.stroke();
 
-    // Inner metallic cel bevel ring
     ctx.fillStyle = '#8993A0';
     ctx.beginPath();
     ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2);
@@ -238,7 +315,6 @@ export const drawHazardSawSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, ti
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    // Crimson center hub & dark iron axle
     ctx.fillStyle = CANVAS_VERMILION;
     ctx.lineWidth = 2.4;
     ctx.beginPath();

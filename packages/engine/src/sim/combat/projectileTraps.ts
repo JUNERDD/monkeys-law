@@ -173,14 +173,6 @@ export function resolveTrapOrCrateTargetContact(
         world.events.push(
           { k: 'sfx', id: 'parry_clang', x: target.x, y: target.y, pitch: 1.45 },
           { k: 'fx', preset: 'stars', x: target.x, y: target.y, color: '#FFCA3A', count: 5 },
-          {
-            k: 'float',
-            text: 'TIME SEAL!',
-            textZh: '黄金时停！',
-            x: target.x,
-            y: target.y - target.radius - 16,
-            color: '#FFCA3A',
-          },
         );
       }
       return 'break';

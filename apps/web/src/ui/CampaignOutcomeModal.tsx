@@ -116,7 +116,7 @@ export function CampaignOutcomeModal({
 
       {pveState && (
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] p-3 text-center">
+          <div className="rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-3 text-center shadow-[0_3px_0_#12100e]">
             <div className="text-[11px] font-bold text-[var(--ink-muted)]">
               {messages.pve.elapsedTimeLabel}
             </div>
@@ -124,7 +124,7 @@ export function CampaignOutcomeModal({
               {formatCampaignElapsed(pveState.campaignElapsedSec)}
             </div>
           </div>
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] p-3 text-center">
+          <div className="rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-3 text-center shadow-[0_3px_0_#12100e]">
             <div className="text-[11px] font-bold text-[var(--ink-muted)]">
               {messages.pve.chaptersClearedLabel}
             </div>
@@ -132,7 +132,7 @@ export function CampaignOutcomeModal({
               {pveState.completedChapters.length}/{MAIN_CHAPTER_IDS.length}
             </div>
           </div>
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] p-3 text-center">
+          <div className="rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-3 text-center shadow-[0_3px_0_#12100e]">
             <div className="text-[11px] font-bold text-[var(--ink-muted)]">
               {messages.pve.enemiesDefeatedLabel}
             </div>
@@ -140,7 +140,7 @@ export function CampaignOutcomeModal({
               {pveState.enemiesDefeatedTotal}
             </div>
           </div>
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] p-3 text-center">
+          <div className="rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-3 text-center shadow-[0_3px_0_#12100e]">
             <div className="text-[11px] font-bold text-[var(--ink-muted)]">
               {messages.pve.secretsFoundLabel}
             </div>
@@ -152,10 +152,23 @@ export function CampaignOutcomeModal({
       )}
 
       {ranked.length > 0 && (
-        <ul className="mt-4 divide-y divide-[var(--border-hairline)] rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)]/60 px-4">
-          {ranked.map((player) => (
+        <ul className="mt-4 divide-y divide-[var(--border-hairline)] rounded-xl border-2 border-[#181412] bg-[var(--surface-input)]/90 px-4 shadow-[0_3px_0_#12100e]">
+          {ranked.map((player, idx) => (
             <li key={player.id} className="flex items-center justify-between gap-3 py-2.5">
               <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#181412] text-[10px] font-black tabular-nums ${
+                    idx === 0
+                      ? 'bg-[#f4c430] text-[#181412]'
+                      : idx === 1
+                        ? 'bg-[#cbd5e1] text-[#181412]'
+                        : idx === 2
+                          ? 'bg-[#e88342] text-[#181412]'
+                          : 'bg-[var(--surface-panel)] text-[var(--ink-muted)]'
+                  }`}
+                >
+                  #{idx + 1}
+                </span>
                 <FighterAvatar
                   color={player.color}
                   name={player.name}

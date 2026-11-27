@@ -4,7 +4,13 @@ import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_GOLD } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
 import { traceRegularPolygon } from '../canvasShapes.js';
-import { drawCaptionPill, resolveCaption, safeFinite, safePositiveDim } from './eventCommon.js';
+import {
+  EMPTY_LINE_DASH,
+  drawCaptionPill,
+  resolveCaption,
+  safeFinite,
+  safePositiveDim,
+} from './eventCommon.js';
 import type { ZoneSilhouetteContext, ZoneSilhouetteDrawer } from './eventCommon.js';
 import { inferZoneVisualKind } from './eventVisualInference.js';
 import {
@@ -22,6 +28,8 @@ import {
   drawWindTunnelZone,
 } from './zoneSilhouettesField.js';
 
+const ZONE_TELEGRAPH_DASH: number[] = [12, 8];
+
 const ZONE_SILHOUETTE_DRAWERS: Readonly<Record<ZoneVisualKind, ZoneSilhouetteDrawer>> = {
   ice_sheet: drawIceSheetZone,
   wind_tunnel: drawWindTunnelZone,
@@ -33,6 +41,42 @@ const ZONE_SILHOUETTE_DRAWERS: Readonly<Record<ZoneVisualKind, ZoneSilhouetteDra
   magma_vent: drawMagmaVentZone,
   sticky_honey: drawStickyHoneyZone,
   generic: drawGenericZoneSilhouette,
+};
+
+const scratchSafeZone: PackedZone = {
+  id: '',
+  ownerModId: '',
+  x: 0,
+  y: 0,
+  radius: 60,
+  effect: 'custom',
+  strength: 1,
+  color: '#F4C430',
+  ttl: 1,
+};
+
+const scratchZoneCtx: {
+  zone: PackedZone;
+  w: number;
+  h: number;
+  hw: number;
+  hh: number;
+  r: number;
+  isRectShape: boolean;
+  maxFillAlpha: number;
+  maxStrokeAlpha: number;
+  time: number;
+} = {
+  zone: scratchSafeZone,
+  w: 120,
+  h: 120,
+  hw: 60,
+  hh: 60,
+  r: 60,
+  isRectShape: false,
+  maxFillAlpha: 0.24,
+  maxStrokeAlpha: 0.32,
+  time: 0,
 };
 
 function drawZoneTelegraph(
@@ -64,7 +108,7 @@ function drawZoneTelegraph(
   ctx.globalAlpha = Math.min(ZONE_MAX_ALPHA, maxStrokeAlpha * clamp(pulse, 0.5, 1));
   ctx.strokeStyle = '#FEF08A';
   ctx.lineWidth = 3;
-  ctx.setLineDash([12, 8]);
+  ctx.setLineDash(ZONE_TELEGRAPH_DASH);
   ctx.lineDashOffset = -time * 42;
   if (isRectShape) {
     ctx.beginPath();
@@ -74,12 +118,12 @@ function drawZoneTelegraph(
     traceRegularPolygon(ctx, 8, zone.radius, Math.PI / 8);
     ctx.stroke();
   }
-  ctx.setLineDash([]);
+  ctx.setLineDash(EMPTY_LINE_DASH);
 }
 
 /**
- * Draws any Arena Event or Mod Zone using unmistakable bespoke silhouettes while
- * strictly respecting `globalAlpha <= ZONE_MAX_ALPHA` (`0.42`) on filled areas!
+ * Draws any Arena Event or Mod Zone using bespoke cel silhouettes with zero per-frame
+ * context/clone allocations while strictly respecting `globalAlpha <= ZONE_MAX_ALPHA` (`0.42`).
  */
 export function drawEventOrModZone(
   ctx: CanvasRenderingContext2D,
@@ -121,7 +165,7 @@ export function drawEventOrModZone(
       ? clamp(safeFinite(zone.telegraphProgress, 0.5), 0, 1)
       : undefined;
 
-  const needsClone =
+  const needsSanitize =
     safeX !== zone.x ||
     safeY !== zone.y ||
     safeRadius !== zone.radius ||
@@ -133,21 +177,34 @@ export function drawEventOrModZone(
     safeDirY !== zone.dirY ||
     safeTelegraph !== zone.telegraphProgress;
 
-  const safeZone: PackedZone = needsClone
-    ? {
-        ...zone,
-        x: safeX,
-        y: safeY,
-        radius: safeRadius,
-        ttl: safeTtl,
-        w,
-        h,
-        ...(zone.rotation !== undefined ? { rotation: safeRotation } : {}),
-        ...(safeDirX !== undefined ? { dirX: safeDirX } : {}),
-        ...(safeDirY !== undefined ? { dirY: safeDirY } : {}),
-        ...(safeTelegraph !== undefined ? { telegraphProgress: safeTelegraph } : {}),
-      }
-    : zone;
+  let safeZone: PackedZone = zone;
+  if (needsSanitize) {
+    const dst = scratchSafeZone;
+    dst.w = undefined;
+    dst.h = undefined;
+    dst.rotation = undefined;
+    dst.dirX = undefined;
+    dst.dirY = undefined;
+    dst.telegraphProgress = undefined;
+    dst.tag = undefined;
+    dst.label = undefined;
+    dst.labelZh = undefined;
+    dst.visualKind = undefined;
+    dst.shape = undefined;
+    dst.phase = undefined;
+    Object.assign(dst, zone);
+    dst.x = safeX;
+    dst.y = safeY;
+    dst.radius = safeRadius;
+    dst.ttl = safeTtl;
+    dst.w = w;
+    dst.h = h;
+    if (zone.rotation !== undefined) dst.rotation = safeRotation;
+    if (safeDirX !== undefined) dst.dirX = safeDirX;
+    if (safeDirY !== undefined) dst.dirY = safeDirY;
+    if (safeTelegraph !== undefined) dst.telegraphProgress = safeTelegraph;
+    safeZone = dst;
+  }
 
   ctx.save();
   try {
@@ -159,22 +216,19 @@ export function drawEventOrModZone(
     if (phase === 'telegraph') {
       drawZoneTelegraph(ctx, safeZone, w, h, isRectShape, maxFillAlpha, maxStrokeAlpha, time);
     } else {
-      const zctx: ZoneSilhouetteContext = {
-        zone: safeZone,
-        w,
-        h,
-        hw: w * 0.5,
-        hh: h * 0.5,
-        r: safeZone.radius,
-        isRectShape,
-        maxFillAlpha,
-        maxStrokeAlpha,
-        time,
-      };
-      ZONE_SILHOUETTE_DRAWERS[visualKind](ctx, zctx);
+      scratchZoneCtx.zone = safeZone;
+      scratchZoneCtx.w = w;
+      scratchZoneCtx.h = h;
+      scratchZoneCtx.hw = w * 0.5;
+      scratchZoneCtx.hh = h * 0.5;
+      scratchZoneCtx.r = safeZone.radius;
+      scratchZoneCtx.isRectShape = isRectShape;
+      scratchZoneCtx.maxFillAlpha = maxFillAlpha;
+      scratchZoneCtx.maxStrokeAlpha = maxStrokeAlpha;
+      scratchZoneCtx.time = time;
+      ZONE_SILHOUETTE_DRAWERS[visualKind](ctx, scratchZoneCtx as ZoneSilhouetteContext);
     }
 
-    // Suppress built-in engine/map uppercase zone captions (e.g. "BLOSSOM TYPHOON"); keep custom mod zone labels
     const isBuiltInZone = safeZone.ownerModId === '__engine__' || safeZone.ownerModId === '__map__';
     const caption = isBuiltInZone ? null : resolveCaption(safeZone.label, safeZone.labelZh, locale);
     if (caption) {

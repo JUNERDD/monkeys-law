@@ -9,6 +9,7 @@ import {
   clampVector2D,
 } from '@monkeys-law/shared';
 import { clearTransientCombatState, type PlayerState, type WorldState } from '../world.js';
+import { emitCharacterVocalSfx } from './characterAudio.js';
 import {
   addPlayerUltimateCharge,
   isReflectableProjectileEntity,
@@ -102,6 +103,7 @@ export function handleShieldOrParry(
         color: '#FACC15',
       },
     );
+    emitCharacterVocalSfx(world, victim, 'char_focus', { y: victimY });
     return 'parried';
   }
 

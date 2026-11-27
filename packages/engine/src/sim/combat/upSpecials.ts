@@ -17,6 +17,7 @@ import {
   type PlayerState,
   type WorldState,
 } from '../world.js';
+import { emitCharacterVocalSfx } from './characterAudio.js';
 import { specTotalTicks, type TickPhysicsEvents } from './combatTypes.js';
 
 export function startPlayerUpSpecial(
@@ -150,6 +151,7 @@ export function startPlayerUpSpecial(
     { k: 'sfx', id: 'jump_whoosh', x: player.x, y: player.y, pitch: 1.25 },
     { k: 'fx', preset: 'ring', x: player.x, y: player.y, color: def.color, count: 1 },
   );
+  emitCharacterVocalSfx(world, player, 'char_hop', { pitchScale: 1.08 });
 
   const dirNorm = normalize2D(nextVel.x, nextVel.y);
   events.dashEvents.push({

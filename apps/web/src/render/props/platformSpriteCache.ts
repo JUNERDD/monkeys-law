@@ -1,6 +1,13 @@
 import type { PackedPlatform, PlatformMaterial } from '@monkeys-law/shared';
-import { arenaAssets } from '../arenaTheme.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
+import {
+  CelSpriteLruCache,
+  DEFAULT_MAX_OFFSCREEN_PIXEL_H,
+  DEFAULT_MAX_OFFSCREEN_PIXEL_W,
+  clearAllEntitySpriteCaches,
+  quantizeEntityRasterScale,
+  resolveCelContextScale,
+} from '../celSpriteCacheUtils.js';
 
 export interface CachedPlatformSprite {
   readonly surface: CanvasImageSource;
@@ -20,94 +27,30 @@ export interface StaticPlatformCacheOptions {
 }
 
 export const MAX_STATIC_PLATFORM_CACHE = 48;
-const MAX_OFFSCREEN_PIXEL_W = 2048;
-const MAX_OFFSCREEN_PIXEL_H = 1024;
-const staticPlatformCacheByCtx = new WeakMap<
-  CanvasRenderingContext2D,
-  Map<string, CachedPlatformSprite>
->();
-const staticPlatformTileRevByCtx = new WeakMap<CanvasRenderingContext2D, number>();
-let lastPlatformCacheRef: WeakRef<Map<string, CachedPlatformSprite>> | null = null;
-let spriteCacheAccessSeq = 0;
+export const MAX_DYNAMIC_PLATFORM_CACHE = 48;
 
-function releaseSpriteSurface(sprite: CachedPlatformSprite): void {
-  const surface = sprite.surface as { width?: number; height?: number } | null;
-  if (!surface) return;
-  try {
-    if (typeof surface.width === 'number') {
-      surface.width = 0;
-    }
-    if (typeof surface.height === 'number') {
-      surface.height = 0;
-    }
-  } catch {
-    // Ignore read-only surface implementations in test stubs
-  }
-}
+const staticPlatformCache = new CelSpriteLruCache(MAX_STATIC_PLATFORM_CACHE);
+const dynamicPlatformCache = new CelSpriteLruCache(MAX_DYNAMIC_PLATFORM_CACHE);
 
-function releaseAllEntries(cache: Map<string, CachedPlatformSprite>): void {
-  for (const sprite of cache.values()) {
-    releaseSpriteSurface(sprite);
-  }
-  cache.clear();
-}
-
-function evictLeastRecentlyUsed(cache: Map<string, CachedPlatformSprite>): void {
-  let oldestKey: string | undefined;
-  let oldestSprite: CachedPlatformSprite | undefined;
-  let oldestSeq = Infinity;
-  for (const [key, sprite] of cache.entries()) {
-    if (sprite.lastUsedSeq < oldestSeq) {
-      oldestSeq = sprite.lastUsedSeq;
-      oldestKey = key;
-      oldestSprite = sprite;
-    }
-  }
-  if (oldestKey !== undefined) {
-    if (oldestSprite) {
-      releaseSpriteSurface(oldestSprite);
-    }
-    cache.delete(oldestKey);
-  }
-}
-
-function getOrCreatePlatformCache(
-  ctx: CanvasRenderingContext2D,
-): Map<string, CachedPlatformSprite> {
-  const currentTileRev = arenaAssets.getTileAssetRevision();
-  let cache = staticPlatformCacheByCtx.get(ctx);
-  if (!cache) {
-    cache = new Map<string, CachedPlatformSprite>();
-    staticPlatformCacheByCtx.set(ctx, cache);
-    staticPlatformTileRevByCtx.set(ctx, currentTileRev);
-  } else if (staticPlatformTileRevByCtx.get(ctx) !== currentTileRev) {
-    releaseAllEntries(cache);
-    staticPlatformTileRevByCtx.set(ctx, currentTileRev);
-  }
-  lastPlatformCacheRef = new WeakRef(cache);
-  return cache;
-}
-
+/**
+ * Clears static platforms AND all registered cel-vector entity sprite caches
+ * (dynamic platforms, weapons, PvE loot, destructible props) so renderer dispose
+ * and graphics-tier switches release all OffscreenCanvas VRAM in one call.
+ */
 export function clearStaticPlatformCache(ctx?: CanvasRenderingContext2D): void {
-  if (ctx) {
-    const cache = staticPlatformCacheByCtx.get(ctx);
-    if (cache) {
-      releaseAllEntries(cache);
-    }
-    staticPlatformCacheByCtx.delete(ctx);
-    staticPlatformTileRevByCtx.delete(ctx);
-    return;
-  }
-  const latest = lastPlatformCacheRef?.deref();
-  if (latest) {
-    releaseAllEntries(latest);
-  }
-  lastPlatformCacheRef = null;
+  clearAllEntitySpriteCaches(ctx);
 }
 
 export function getStaticPlatformCacheSize(ctx?: CanvasRenderingContext2D): number {
-  const cache = ctx ? staticPlatformCacheByCtx.get(ctx) : lastPlatformCacheRef?.deref();
-  return cache?.size ?? 0;
+  return staticPlatformCache.size(ctx);
+}
+
+export function clearDynamicPlatformCache(ctx?: CanvasRenderingContext2D): void {
+  dynamicPlatformCache.clear(ctx);
+}
+
+export function getDynamicPlatformCacheSize(ctx?: CanvasRenderingContext2D): number {
+  return dynamicPlatformCache.size(ctx);
 }
 
 /**
@@ -133,8 +76,8 @@ export function quantizePlatformRasterScale(
     bucket = maxScale >= 1.5 ? 1.5 : 1.35;
   }
   const capScale = Number.isFinite(maxScale) && maxScale > 0 ? Math.min(3, maxScale) : 3;
-  const maxByW = MAX_OFFSCREEN_PIXEL_W / Math.max(1, worldW);
-  const maxByH = MAX_OFFSCREEN_PIXEL_H / Math.max(1, worldH);
+  const maxByW = DEFAULT_MAX_OFFSCREEN_PIXEL_W / Math.max(1, worldW);
+  const maxByH = DEFAULT_MAX_OFFSCREEN_PIXEL_H / Math.max(1, worldH);
   const maxSafeScale = Math.max(1, Math.min(capScale, maxByW, maxByH));
   if (bucket > maxSafeScale) {
     if (maxSafeScale >= 2) return 2;
@@ -143,49 +86,6 @@ export function quantizePlatformRasterScale(
     return 1;
   }
   return bucket;
-}
-
-function resolveContextScale(ctx: CanvasRenderingContext2D, pixelScale?: number): number {
-  if (pixelScale !== undefined && Number.isFinite(pixelScale) && pixelScale > 0) {
-    return pixelScale;
-  }
-  if (typeof ctx.getTransform === 'function') {
-    const m = ctx.getTransform();
-    const sx = Math.hypot(m.a, m.b);
-    const sy = Math.hypot(m.c, m.d);
-    const maxAxis = Math.max(sx, sy);
-    if (Number.isFinite(maxAxis) && maxAxis > 0) {
-      return maxAxis;
-    }
-  }
-  return 1;
-}
-
-function createOffscreenSurface(
-  width: number,
-  height: number,
-): { surface: CanvasImageSource; ctx: CanvasRenderingContext2D } | null {
-  try {
-    if (typeof OffscreenCanvas !== 'undefined') {
-      const surface = new OffscreenCanvas(width, height);
-      const ctx = surface.getContext('2d') as unknown as CanvasRenderingContext2D | null;
-      if (ctx) {
-        return { surface: surface as unknown as CanvasImageSource, ctx };
-      }
-    }
-    if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
-      const surface = document.createElement('canvas');
-      surface.width = width;
-      surface.height = height;
-      const ctx = surface.getContext('2d');
-      if (ctx) {
-        return { surface, ctx };
-      }
-    }
-  } catch {
-    // Graceful Node/Vitest fallback
-  }
-  return null;
 }
 
 function isCacheablePlatformKind(plat: PackedPlatform): boolean {
@@ -227,47 +127,75 @@ export function drawOrCacheStaticPlatformSprite(
   const cw = Math.ceil(plat.w + padX * 2);
   const ch = Math.ceil(plat.h + padTop + padBottom);
   const rasterScale = quantizePlatformRasterScale(
-    resolveContextScale(ctx, pixelScale),
+    resolveCelContextScale(ctx, pixelScale),
     cw,
     ch,
     options?.maxScale,
   );
 
-  const cache = getOrCreatePlatformCache(ctx);
   const variant = options?.cacheVariant ?? '';
   const key = `${theme.id}:${plat.kind}:${material}:${plat.styleTag ?? ''}:${variant}:${Math.round(plat.w)}x${Math.round(plat.h)}@${rasterScale}`;
-  let sprite = cache.get(key);
-  if (sprite) {
-    sprite.lastUsedSeq = ++spriteCacheAccessSeq;
-  } else {
-    const pixelW = Math.ceil(cw * rasterScale);
-    const pixelH = Math.ceil(ch * rasterScale);
-    const offscreen = createOffscreenSurface(pixelW, pixelH);
-    if (!offscreen) {
-      return false;
-    }
-    const ox = plat.w * 0.5 + padX;
-    const oy = plat.h * 0.5 + padTop;
-    if (rasterScale !== 1 && typeof offscreen.ctx.scale === 'function') {
-      offscreen.ctx.scale(rasterScale, rasterScale);
-    }
-    offscreen.ctx.translate(ox, oy);
-    renderBody(offscreen.ctx);
-    sprite = {
-      surface: offscreen.surface,
-      offsetX: -ox,
-      offsetY: -oy,
+  const ox = plat.w * 0.5 + padX;
+  const oy = plat.h * 0.5 + padTop;
+
+  return staticPlatformCache.drawOrBake(
+    ctx,
+    key,
+    {
       width: cw,
       height: ch,
+      originX: ox,
+      originY: oy,
       rasterScale,
-      lastUsedSeq: ++spriteCacheAccessSeq,
-    };
-    if (cache.size >= MAX_STATIC_PLATFORM_CACHE) {
-      evictLeastRecentlyUsed(cache);
-    }
-    cache.set(key, sprite);
-  }
+      requireFullCanvas2d: false,
+    },
+    renderBody,
+  );
+}
 
-  ctx.drawImage(sprite.surface, sprite.offsetX, sprite.offsetY, sprite.width, sprite.height);
-  return true;
+/**
+ * Draws a pre-baked HiDPI OffscreenCanvas sprite for dynamic platform static chassis
+ * (`moving`, `conveyor`, `crumbling` by damage bucket, `spring` base, `bumper`) and
+ * `beltScrollScaffoldSupports`, keeping live frames to 1 `drawImage` blit + tiny animations.
+ */
+export function drawOrCacheDynamicPlatformSprite(
+  ctx: CanvasRenderingContext2D,
+  cacheKeyPrefix: string,
+  width: number,
+  height: number,
+  originX: number,
+  originY: number,
+  bakeBody: (targetCtx: CanvasRenderingContext2D) => void,
+  pixelScale?: number,
+  maxScale = 2,
+): boolean {
+  if (width > 1600 || height > 480 || typeof ctx.drawImage !== 'function') {
+    return false;
+  }
+  const cw = Math.ceil(width);
+  const ch = Math.ceil(height);
+  const rasterScale = quantizeEntityRasterScale(
+    resolveCelContextScale(ctx, pixelScale),
+    cw,
+    ch,
+    maxScale,
+  );
+  const key = `${cacheKeyPrefix}@${rasterScale}`;
+  return dynamicPlatformCache.drawOrBake(
+    ctx,
+    key,
+    {
+      width: cw,
+      height: ch,
+      originX,
+      originY,
+      rasterScale,
+      requireFullCanvas2d: true,
+    },
+    (targetCtx) => {
+      targetCtx.lineCap = 'round';
+      targetCtx.lineJoin = 'round';
+      bakeBody(targetCtx);
+    },
+  );
 }

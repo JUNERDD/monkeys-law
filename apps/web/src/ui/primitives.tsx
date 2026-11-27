@@ -59,15 +59,15 @@ export function ToggleSwitch({
           }
           ev.currentTarget.blur();
         }}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border p-0.5 transition-[background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-bright)] ${
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-[#181412] p-0.5 shadow-[0_2px_0_#12100e] transition-[background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-bright)] ${
           checked
-            ? 'border-[var(--accent-bright)] bg-[var(--accent-primary)]'
-            : 'border-[var(--border-strong)] bg-[var(--surface-input)]'
+            ? 'bg-[var(--accent-primary)] ring-1 ring-[var(--gilded-gold)]/55'
+            : 'bg-[var(--surface-input)]'
         } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
       >
         <span
           aria-hidden="true"
-          className={`pointer-events-none block h-4.5 w-4.5 rounded-full bg-[var(--ink-primary)] shadow-sm transition-[transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`pointer-events-none block h-4 w-4 rounded-full border border-[#181412] bg-[var(--ink-primary)] transition-[transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             checked ? 'translate-x-5' : 'translate-x-0'
           }`}
         />
@@ -104,7 +104,7 @@ export function SegmentedControl<T extends string | number>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={`inline-flex items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] p-1 ${
+      className={`inline-flex items-center rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-1 shadow-[0_2px_0_#12100e] ${
         disabled ? 'opacity-55' : ''
       } ${className ?? ''}`}
     >
@@ -127,8 +127,8 @@ export function SegmentedControl<T extends string | number>({
               size === 'md' ? 'va-text-body px-3.5 py-1.5' : 'va-text-sm px-2.5 py-1'
             } ${
               selected
-                ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-sm'
-                : 'text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink-primary)]'
+                ? 'border border-[#181412] bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-[0_2px_0_#12100e,inset_0_1px_0_rgba(255,253,244,0.24)]'
+                : 'border border-transparent text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink-primary)]'
             } ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
           >
             {option.label}
@@ -155,7 +155,7 @@ const KEYCAP_ACCENT_CLASS: Readonly<Record<'neutral' | 'dash' | 'slap' | 'ult', 
 export function Keycap({ children, accent = 'neutral', className }: KeycapProps): JSX.Element {
   return (
     <kbd
-      className={`va-text-sm inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-b-2 px-2 py-0.5 font-bold leading-none ${KEYCAP_ACCENT_CLASS[accent]} ${className ?? ''}`}
+      className={`va-text-sm inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg border-2 border-[#181412] px-2 py-0.5 font-bold leading-none shadow-[0_2px_0_#12100e] ${KEYCAP_ACCENT_CLASS[accent]} ${className ?? ''}`}
     >
       {children}
     </kbd>
@@ -202,7 +202,7 @@ export function ModalFrame({
 
   return (
     <div
-      className={`fixed inset-0 flex items-center justify-center bg-[var(--surface-scrim)] p-4 ${
+      className={`fixed inset-0 flex items-center justify-center bg-[var(--surface-scrim-matte)] p-4 ${
         zIndex === 'top' ? 'z-50' : 'z-40'
       }`}
       role="dialog"
@@ -211,9 +211,13 @@ export function ModalFrame({
       data-modal-layer={zIndex}
     >
       <div
-        className={`va-pop-in flex max-h-[calc(100dvh-2.5rem)] w-full flex-col overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-[var(--border-ink)] ${MODAL_MAX_WIDTH[maxWidth]} ${className ?? ''}`}
+        className={`va-pop-in flex max-h-[calc(100dvh-2.5rem)] w-full flex-col overflow-hidden rounded-2xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 ${MODAL_MAX_WIDTH[maxWidth]} ${className ?? ''}`}
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--border-hairline)] px-6 py-4">
+        <div
+          aria-hidden="true"
+          className="h-1 w-full shrink-0 bg-gradient-to-r from-[#8b5e1a] via-[#f4c430] to-[#8b5e1a]"
+        />
+        <div className="va-cel-modal-header flex shrink-0 items-start justify-between gap-4 border-b-2 border-[#181412] px-6 py-3.5">
           <div className="min-w-0">
             <h2 id={resolvedTitleId} className="va-text-heading text-[var(--ink-primary)]">
               {title}
@@ -222,7 +226,7 @@ export function ModalFrame({
           </div>
           {headerRight && <div className="shrink-0">{headerRight}</div>}
         </div>
-        <div className="va-scrollbar max-h-[calc(100dvh-7.5rem)] overflow-y-auto px-6 py-5">
+        <div className="va-scrollbar max-h-[calc(100dvh-8rem)] overflow-y-auto px-6 py-5">
           {children}
         </div>
       </div>

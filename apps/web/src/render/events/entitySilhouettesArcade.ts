@@ -3,7 +3,13 @@ import { traceRegularPolygon } from '../canvasShapes.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
 
 const MAX_ARCADE_GRAD_CACHE = 24;
-const arcadeGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+const BALL_TRAIL_MULTS = [-0.48, 0, 0.48] as const;
+const BALL_HOLE_SPECS: readonly (readonly [number, number, number])[] = [
+  [0.16, -0.22, 0.14],
+  [0.42, -0.04, 0.14],
+  [0.1, 0.16, 0.16],
+];
+const arcadeGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<number, CanvasGradient>>();
 
 function getCachedBowlingBallGrad(ctx: CanvasRenderingContext2D, r: number): CanvasGradient {
   let cache = arcadeGradCacheByCtx.get(ctx);
@@ -11,7 +17,7 @@ function getCachedBowlingBallGrad(ctx: CanvasRenderingContext2D, r: number): Can
     cache = new Map();
     arcadeGradCacheByCtx.set(ctx, cache);
   }
-  const key = `ball:${Math.round(r * 2)}`;
+  const key = Math.max(4, Math.round(r * 2));
   const existing = cache.get(key);
   if (existing) return existing;
   if (cache.size >= MAX_ARCADE_GRAD_CACHE) {
@@ -46,19 +52,19 @@ export const drawPinballBumperSilhouette: EntitySilhouetteDrawer = (
   ctx.fill();
   ctx.stroke();
 
-  // Glowing radial LED bulbs around turret (multiply inherited baseAlpha so telegraph/decay work)
   for (let i = 0; i < 6; i++) {
     const a = time * 4 + (i * Math.PI * 2) / 6;
     ctx.fillStyle = i % 2 === 0 ? '#FEF08A' : '#38BDF8';
     ctx.globalAlpha = baseAlpha * (0.65 + pulse * 0.35);
+    const sx = Math.cos(a) * r * 0.54;
+    const sy = Math.sin(a) * r * 0.54;
+    const d = Math.max(2.6, r * 0.13);
     ctx.beginPath();
-    ctx.arc(
-      Math.cos(a) * r * 0.54,
-      Math.sin(a) * r * 0.54,
-      Math.max(2.5, r * 0.12),
-      0,
-      Math.PI * 2,
-    );
+    ctx.moveTo(sx, sy - d);
+    ctx.lineTo(sx + d, sy);
+    ctx.lineTo(sx, sy + d);
+    ctx.lineTo(sx - d, sy);
+    ctx.closePath();
     ctx.fill();
   }
   ctx.globalAlpha = baseAlpha;
@@ -170,7 +176,8 @@ export const drawBowlingBallSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, t
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
   ctx.lineWidth = 2.4;
   const trailDir = ent.vx >= 0 ? -1 : 1;
-  for (const oy of [-r * 0.48, 0, r * 0.48]) {
+  for (let i = 0; i < BALL_TRAIL_MULTS.length; i++) {
+    const oy = r * BALL_TRAIL_MULTS[i]!;
     ctx.beginPath();
     ctx.moveTo(trailDir * (r * 0.85), oy);
     ctx.lineTo(trailDir * (r * 1.75), oy);
@@ -196,13 +203,10 @@ export const drawBowlingBallSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, t
   ctx.fillStyle = '#020617';
   ctx.strokeStyle = '#94A3B8';
   ctx.lineWidth = 1.2;
-  for (const [hx, hy, hr] of [
-    [r * 0.16, -r * 0.22, r * 0.14],
-    [r * 0.42, -r * 0.04, r * 0.14],
-    [r * 0.1, r * 0.16, r * 0.16],
-  ] as const) {
+  for (let i = 0; i < BALL_HOLE_SPECS.length; i++) {
+    const h = BALL_HOLE_SPECS[i]!;
     ctx.beginPath();
-    ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+    ctx.arc(r * h[0], r * h[1], r * h[2], 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }

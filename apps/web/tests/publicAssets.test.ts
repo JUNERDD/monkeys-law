@@ -1,0 +1,131 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  ANNOUNCER_AUDIO_PATHS,
+  ANNOUNCER_AUDIO_PATHS_ZH,
+  ARENA_EVENT_CATALOG,
+  BGM_AUDIO_PATHS,
+  ENEMY_ARCHETYPE_CATALOG,
+  FIGHTER_CATALOG,
+  MAP_CATALOG,
+  STORY_INTRO_AUDIO_PATHS,
+  STORY_INTRO_AUDIO_PATHS_ZH,
+  WEAPON_CATALOG,
+} from '@monkeys-law/shared';
+import { describe, expect, it } from 'vitest';
+
+const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
+const WEB_DIR = path.resolve(TESTS_DIR, '..');
+const REPO_ROOT = path.resolve(WEB_DIR, '../..');
+const PUBLIC_DIR = path.join(WEB_DIR, 'public');
+
+const ASSET_LITERAL_RE = /(["'`])(\/(?:art|audio)\/[A-Za-z0-9._/-]+)\1/g;
+
+function walkFiles(dir: string, predicate: (filePath: string) => boolean): string[] {
+  const out: string[] = [];
+  const stack = [dir];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      if (entry.name.startsWith('.')) continue;
+      const fullPath = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === '__tests__' || entry.name === 'node_modules' || entry.name === 'dist') {
+          continue;
+        }
+        stack.push(fullPath);
+      } else if (entry.isFile() && predicate(fullPath)) {
+        out.push(fullPath);
+      }
+    }
+  }
+  return out.sort();
+}
+
+function stripNonCodeComments(source: string): string {
+  const withoutBlocks = source.replace(/\/\*[\s\S]*?\*\//g, '');
+  return withoutBlocks
+    .split('\n')
+    .map((line) => {
+      if (/^\s*\/\//.test(line)) return '';
+      const commentIdx = line.search(/\s\/\//);
+      return commentIdx >= 0 ? line.slice(0, commentIdx) : line;
+    })
+    .join('\n');
+}
+
+function collectPublicAssetPaths(): string[] {
+  return walkFiles(PUBLIC_DIR, () => true)
+    .map((fullPath) => `/${path.relative(PUBLIC_DIR, fullPath).split(path.sep).join('/')}`)
+    .sort();
+}
+
+function collectReferencedAssetPaths(): Set<string> {
+  const sourceFiles = [
+    ...walkFiles(
+      path.join(WEB_DIR, 'src'),
+      (filePath) =>
+        (filePath.endsWith('.ts') || filePath.endsWith('.tsx')) &&
+        !filePath.endsWith('.test.ts') &&
+        !filePath.endsWith('.test.tsx'),
+    ),
+    ...walkFiles(
+      path.join(REPO_ROOT, 'packages/shared/src'),
+      (filePath) => filePath.endsWith('.ts') && !filePath.endsWith('.test.ts'),
+    ),
+    path.join(WEB_DIR, 'index.html'),
+  ];
+
+  const referenced = new Set<string>();
+  for (const filePath of sourceFiles) {
+    const content = stripNonCodeComments(fs.readFileSync(filePath, 'utf8'));
+    for (const match of content.matchAll(ASSET_LITERAL_RE)) {
+      const assetPath = match[2];
+      if (assetPath) referenced.add(assetPath);
+    }
+  }
+  return referenced;
+}
+
+function collectCatalogAssetPaths(): string[] {
+  const paths = new Set<string>([
+    ...FIGHTER_CATALOG.map((f) => f.portraitPath),
+    ...ENEMY_ARCHETYPE_CATALOG.map((e) => e.portraitPath),
+    ...MAP_CATALOG.map((m) => m.artPath),
+    ...WEAPON_CATALOG.map((w) => w.iconPath),
+    ...ARENA_EVENT_CATALOG.map((e) => e.artPath),
+    ...Object.values(ANNOUNCER_AUDIO_PATHS),
+    ...Object.values(ANNOUNCER_AUDIO_PATHS_ZH),
+    ...Object.values(BGM_AUDIO_PATHS),
+    ...Object.values(STORY_INTRO_AUDIO_PATHS),
+    ...Object.values(STORY_INTRO_AUDIO_PATHS_ZH),
+  ]);
+  return Array.from(paths).sort();
+}
+
+describe('public static asset lifecycle hygiene', () => {
+  const onDiskPaths = collectPublicAssetPaths();
+  const onDiskSet = new Set(onDiskPaths);
+  const referencedPaths = collectReferencedAssetPaths();
+
+  it('keeps every catalog-declared art and audio path backed by a non-empty file in apps/web/public', () => {
+    const missingOrEmpty = collectCatalogAssetPaths().filter((assetPath) => {
+      const fullPath = path.join(PUBLIC_DIR, assetPath.slice(1));
+      return !fs.existsSync(fullPath) || fs.statSync(fullPath).size === 0;
+    });
+    expect(missingOrEmpty).toEqual([]);
+  });
+
+  it('keeps every source-referenced /art and /audio path backed by a file on disk (no 404s)', () => {
+    const missing = Array.from(referencedPaths)
+      .filter((assetPath) => !onDiskSet.has(assetPath))
+      .sort();
+    expect(missing).toEqual([]);
+  });
+
+  it('contains zero orphaned or superseded static files in apps/web/public', () => {
+    const orphaned = onDiskPaths.filter((assetPath) => !referencedPaths.has(assetPath));
+    expect(orphaned).toEqual([]);
+  });
+});

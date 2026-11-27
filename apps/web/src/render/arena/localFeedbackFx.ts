@@ -1,9 +1,11 @@
 import { clamp } from '@monkeys-law/shared';
 import type { PackedPlayer, PlayerActionState } from '@monkeys-law/shared';
-import { CANVAS_GOLD, CANVAS_INK } from '../arenaTheme.js';
+import { CANVAS_GOLD } from '../arenaTheme.js';
+import { CEL_INK } from '../mascot/celArtStyle.js';
 import type { MascotSpringStore } from '../mascot/mascotSprings.js';
 import { isAttackAction } from '../mascot/mascotTypes.js';
 import { isNeutralLocomotionState } from './localInputFeedbackTracker.js';
+import { drawDirectionalWindChevronBurst, drawTaperedCelSlash } from './slashFxDraw.js';
 import type { LocalActionPulse, LocalFeedbackKind } from './types.js';
 
 const LOCAL_PULSE_DURATION_MS: Readonly<Record<LocalFeedbackKind, number>> = {
@@ -22,23 +24,84 @@ function isAuthoritativeActionState(kind: LocalFeedbackKind, state: PlayerAction
   return state === 'ultimate';
 }
 
+function createScratchPlayerOverride(): PackedPlayer {
+  return {
+    id: '',
+    name: '',
+    color: '#FFFFFF',
+    isBot: false,
+    isHost: false,
+    connected: true,
+    lifecycle: 'ALIVE',
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    aimX: 1,
+    aimY: 0,
+    radius: 22,
+    scale: 1,
+    dashing: false,
+    dashCooldownRatio: 0,
+    abilityCooldownRatio: 0,
+    fallProgress: 0,
+    score: 0,
+    badgeEmoji: null,
+    invertControls: false,
+    slippery: false,
+    impulseImmune: false,
+    fighterId: 'bramble',
+    damagePct: 0,
+    stocks: 0,
+    facing: 1,
+    grounded: true,
+    jumpsLeft: 0,
+    actionState: 'idle',
+    actionTick: 0,
+    attackDir: null,
+    shieldHp: 0,
+    hitstunTicks: 0,
+    invulnTicks: 0,
+    chargeRatio: 0,
+    heldItem: null,
+    heldItemUses: 0,
+    koType: null,
+  };
+}
+
 /**
  * Manages immediate 0ms local action visual feedback (anticipation hand/weapon swing,
- * crisp local slash/burst VFX, and micro-lunge spring impulse) without polluting the
- * authoritative particle system pool.
+ * tapered cel slash smear / wind-chevron burst / radiant ultimate spikes, and micro-lunge
+ * spring impulse) with zero per-frame object allocations.
  */
 export class LocalFeedbackController {
   private pulse: LocalActionPulse | null = null;
+  private readonly scratchPulse: {
+    kind: LocalFeedbackKind;
+    facing: 1 | -1;
+    color: string;
+    ageMs: number;
+    durationMs: number;
+    springApplied: boolean;
+  } = {
+    kind: 'attack',
+    facing: 1,
+    color: '#FFFFFF',
+    ageMs: 0,
+    durationMs: 115,
+    springApplied: false,
+  };
+  private readonly scratchOverride: PackedPlayer = createScratchPlayerOverride();
 
   trigger(kind: LocalFeedbackKind, facing: 1 | -1, color: string): void {
-    this.pulse = {
-      kind,
-      facing,
-      color,
-      ageMs: 0,
-      durationMs: LOCAL_PULSE_DURATION_MS[kind],
-      springApplied: false,
-    };
+    const p = this.scratchPulse;
+    p.kind = kind;
+    p.facing = facing;
+    p.color = color;
+    p.ageMs = 0;
+    p.durationMs = LOCAL_PULSE_DURATION_MS[kind];
+    p.springApplied = false;
+    this.pulse = p;
   }
 
   clear(): void {
@@ -76,7 +139,6 @@ export class LocalFeedbackController {
       pulse.springApplied = true;
     }
 
-    // Immediate frame-0 hand/weapon anticipation pose while waiting for server confirmation
     const previewTick = Math.max(1, Math.min(4, Math.floor(pulse.ageMs / 28) + 1));
     const previewAction: PlayerActionState =
       pulse.kind === 'attack'
@@ -87,15 +149,30 @@ export class LocalFeedbackController {
           ? 'special'
           : 'ultimate';
 
-    return {
-      ...localPlayer,
-      facing: pulse.facing,
-      actionState: previewAction,
-      actionTick: previewTick,
-      ...(previewAction === 'item_use' && localPlayer.heldItem
-        ? { activeWeaponKind: localPlayer.heldItem }
-        : {}),
-    };
+    const dst = this.scratchOverride;
+    dst.activeWeaponKind = undefined;
+    dst.enemyKind = undefined;
+    dst.role = undefined;
+    dst.team = undefined;
+    dst.hp = undefined;
+    dst.maxHp = undefined;
+    dst.z = undefined;
+    dst.companionId = undefined;
+    dst.mountKind = undefined;
+    dst.titanTicks = undefined;
+    dst.ultimateCharge = undefined;
+    dst.ultimateActiveTicks = undefined;
+    dst.bossPhase = undefined;
+    dst.bossEnraged = undefined;
+    dst.downedReviveProgress = undefined;
+    Object.assign(dst, localPlayer);
+    dst.facing = pulse.facing;
+    dst.actionState = previewAction;
+    dst.actionTick = previewTick;
+    if (previewAction === 'item_use' && localPlayer.heldItem) {
+      dst.activeWeaponKind = localPlayer.heldItem;
+    }
+    return dst;
   }
 
   drawOverlay(
@@ -128,63 +205,65 @@ export class LocalFeedbackController {
     ctx.translate(cx, cy);
 
     if (pulse.kind === 'attack') {
-      const arcR = radius * (1.18 + progress * 0.42);
-      const startA = facing > 0 ? -0.95 : Math.PI - 0.95;
-      const endA = facing > 0 ? 0.65 : Math.PI + 0.65;
-      ctx.globalAlpha = 0.72 * fade;
-      ctx.strokeStyle = pulse.color || '#FFFFFF';
-      ctx.lineWidth = Math.max(2, 6 * fade);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(facing * radius * 0.28, -2, arcR, startA, endA);
-      ctx.stroke();
-
-      ctx.globalAlpha = 0.85 * fade;
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = Math.max(1.2, 2.8 * fade);
-      ctx.beginPath();
-      ctx.arc(facing * radius * 0.34, -2, arcR * 0.9, startA + 0.12, endA - 0.12);
-      ctx.stroke();
+      const arcR = radius * (1.24 + progress * 0.36);
+      drawTaperedCelSlash(ctx, {
+        cx: facing * radius * 0.24,
+        cy: -2,
+        radius: arcR,
+        thickness: Math.max(10, radius * 0.56) * (0.72 + fade * 0.28),
+        baseAngle: facing > 0 ? -0.14 : Math.PI + 0.14,
+        spread: 0.88,
+        direction: facing,
+        wakeColor: pulse.color && pulse.color !== '#FFFFFF' ? pulse.color : '#BAE6FD',
+        alpha: fade * 0.92,
+        speedLineCount: 2,
+        tipSparkSize: Math.max(6, radius * 0.32 * fade),
+      });
     } else if (pulse.kind === 'special') {
-      const ringR = radius * (0.95 + progress * 1.15);
-      const outerW = Math.max(2, 5.5 * fade);
-      ctx.globalAlpha = 0.78 * fade;
-      ctx.strokeStyle = CANVAS_INK;
-      ctx.lineWidth = outerW + 3.2;
-      ctx.beginPath();
-      ctx.arc(0, 0, ringR, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.globalAlpha = 0.78 * fade;
-      ctx.strokeStyle = pulse.color || '#38BDF8';
-      ctx.lineWidth = outerW;
-      ctx.stroke();
-
-      ctx.globalAlpha = 0.65 * fade;
-      ctx.strokeStyle = CANVAS_INK;
-      ctx.lineWidth = Math.max(1.5, 2.5 * fade) + 2.4;
-      ctx.beginPath();
-      ctx.arc(0, 0, ringR * 0.72, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = Math.max(1.5, 2.5 * fade);
-      ctx.stroke();
+      // Directional cel-inked wind-chevron ribbons + sharp 4-pt flash crest (NO circles!)
+      drawDirectionalWindChevronBurst(
+        ctx,
+        radius * 1.12,
+        facing,
+        progress,
+        pulse.color || '#38BDF8',
+        fade * 0.9,
+      );
     } else {
-      const ringR = radius * (1.1 + progress * 1.7);
-      ctx.globalAlpha = 0.8 * fade;
-      ctx.strokeStyle = CANVAS_GOLD;
-      ctx.lineWidth = Math.max(2.5, 7 * fade);
+      // Radiant 8-point cel-inked crown flare spikes + rising golden speed-chevrons (NO circles!)
+      const flareR = radius * (1.28 + progress * 1.15);
+      ctx.globalAlpha = 0.88 * fade;
+      ctx.fillStyle = CANVAS_GOLD;
+      ctx.strokeStyle = CEL_INK;
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+      for (let k = 0; k < 16; k++) {
+        const a = (k * Math.PI) / 8 + progress * 0.35;
+        const rad = k % 2 === 0 ? flareR * (k % 4 === 0 ? 1.18 : 0.84) : flareR * 0.36;
+        const px = Math.cos(a) * rad;
+        const py = Math.sin(a) * rad;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
 
-      ctx.globalAlpha = 0.45 * fade;
-      ctx.strokeStyle = CANVAS_INK;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, ringR + 4, 0, Math.PI * 2);
-      ctx.stroke();
+      // Rising upward golden speed-chevrons flanking the fighter
+      ctx.fillStyle = '#FFFDF5';
+      for (let side = -1; side <= 1; side += 2) {
+        const sx = side * radius * (0.95 + progress * 0.45);
+        const sy = -progress * radius * 0.85;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - 14);
+        ctx.lineTo(sx + 8, sy + 2);
+        ctx.lineTo(sx, sy - 3);
+        ctx.lineTo(sx - 8, sy + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
     }
 
     ctx.restore();

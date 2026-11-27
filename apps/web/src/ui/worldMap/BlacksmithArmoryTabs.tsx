@@ -1,122 +1,13 @@
-import {
-  COMPANION_CATALOG,
-  PVE_ARMORY_WEAPONS,
-  PVE_SHOP_CONSUMABLE_PRICES,
-} from '@monkeys-law/shared';
-import type {
-  ForgedPveGear,
-  HeroPveProgress,
-  PveShopItemKind,
-  PveStatDelta,
-} from '@monkeys-law/shared';
+import { COMPANION_CATALOG, PVE_SHOP_CONSUMABLE_PRICES } from '@monkeys-law/shared';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
+import { ArenaIcon } from '../icons.js';
+import { ArmoryWeaponsTab, formatStatDelta } from './ArmoryWeaponsTab.js';
+import type { ArmoryTabProps } from './ArmoryWeaponsTab.js';
 
-export interface ArmoryTabProps {
-  readonly heroProgress: HeroPveProgress;
-  readonly partyGold: number;
-  readonly forgedGear: readonly ForgedPveGear[];
-  readonly onEquipLoadout: (payload: {
-    readonly weaponId?: string;
-    readonly companionId?: string | null;
-  }) => void;
-  readonly onBuyItem: (itemKind: PveShopItemKind, itemId?: string) => void;
-}
-
-function formatStatDelta(delta: PveStatDelta): string {
-  const parts: string[] = [];
-  if (delta.str !== 0) parts.push(`${delta.str > 0 ? '+' : ''}${delta.str} STR`);
-  if (delta.mag !== 0) parts.push(`${delta.mag > 0 ? '+' : ''}${delta.mag} MAG`);
-  if (delta.def !== 0) parts.push(`${delta.def > 0 ? '+' : ''}${delta.def} DEF`);
-  if (delta.agi !== 0) parts.push(`${delta.agi > 0 ? '+' : ''}${delta.agi} AGI`);
-  return parts.join(' · ') || '—';
-}
-
-export function ArmoryWeaponsTab({
-  heroProgress,
-  partyGold,
-  onEquipLoadout,
-  onBuyItem,
-}: ArmoryTabProps): JSX.Element {
-  const { locale, messages } = useI18n();
-  const unlockedWeapons = new Set(heroProgress.unlockedWeaponIds);
-
-  return (
-    <div className="grid max-h-[54vh] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
-      {PVE_ARMORY_WEAPONS.map((weapon) => {
-        const owned = unlockedWeapons.has(weapon.id) || weapon.shopCost === 0;
-        const equipped = heroProgress.equippedWeaponId === weapon.id;
-        const meetsLevel = heroProgress.level >= weapon.levelReq;
-        const canBuy = !owned && meetsLevel && partyGold >= weapon.shopCost;
-        return (
-          <div
-            key={weapon.id}
-            style={{ borderColor: equipped ? weapon.accentHex : undefined }}
-            className={`flex flex-col justify-between gap-2 rounded-xl border p-3 ${
-              equipped
-                ? 'bg-[var(--surface-elevated)] ring-1 ring-[#f4c430]/70'
-                : 'border-[var(--border-hairline)] bg-[var(--surface-input)]/90'
-            }`}
-          >
-            <div>
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span aria-hidden="true" className="text-xl leading-none">
-                    {weapon.emoji}
-                  </span>
-                  <div>
-                    <div className="text-[13px] font-extrabold text-[var(--ink-primary)]">
-                      {pickBilingualText(weapon.name, weapon.nameZh, locale)}
-                    </div>
-                    <div
-                      style={{ color: weapon.accentHex }}
-                      className="text-[10px] font-extrabold uppercase tracking-wide"
-                    >
-                      {formatStatDelta(weapon.statDelta)}
-                    </div>
-                  </div>
-                </div>
-                <span className="shrink-0 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-muted)]">
-                  {messages.pve.levelReqLabel(weapon.levelReq)}
-                </span>
-              </div>
-              <p className="mt-1.5 text-[11px] leading-snug text-[var(--ink-muted)]">
-                {pickBilingualText(weapon.description, weapon.descriptionZh, locale)}
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-1">
-              {equipped ? (
-                <span className="rounded-lg bg-[#10b981]/20 px-2.5 py-1 text-[11px] font-extrabold text-[#34d399]">
-                  {messages.pve.equippedBadge}
-                </span>
-              ) : owned ? (
-                <button
-                  type="button"
-                  disabled={!meetsLevel}
-                  onClick={() => onEquipLoadout({ weaponId: weapon.id })}
-                  className="cursor-pointer rounded-lg bg-[var(--accent-primary)] px-3 py-1 text-[11px] font-extrabold text-[var(--accent-ink)] disabled:cursor-default disabled:opacity-45"
-                >
-                  {messages.pve.equipAction}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={!canBuy}
-                  onClick={() => onBuyItem('armory_weapon', weapon.id)}
-                  className="cursor-pointer rounded-lg border border-[#f4c430]/70 bg-[#2a210a] px-3 py-1 text-[11px] font-extrabold text-[#f4c430] hover:bg-[#3a2d10] disabled:cursor-default disabled:opacity-45"
-                >
-                  {messages.pve.buyAction(weapon.shopCost)}
-                </button>
-              )}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
+export { ArmoryWeaponsTab };
+export type { ArmoryTabProps };
 
 export function ArmoryCompanionsTab({
   heroProgress,
@@ -128,7 +19,7 @@ export function ArmoryCompanionsTab({
   const unlockedCompanions = new Set(heroProgress.unlockedCompanionIds);
 
   return (
-    <div className="grid max-h-[54vh] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+    <div className="va-scrollbar grid max-h-[54vh] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
       {COMPANION_CATALOG.map((companion) => {
         const owned = unlockedCompanions.has(companion.id);
         const equipped = heroProgress.equippedCompanionId === companion.id;
@@ -137,22 +28,23 @@ export function ArmoryCompanionsTab({
           <div
             key={companion.id}
             style={{ borderColor: equipped ? companion.accentColor : undefined }}
-            className={`flex flex-col justify-between gap-2 rounded-xl border p-3 ${
+            className={`flex flex-col justify-between gap-2 rounded-xl border-[2.5px] p-3 shadow-[0_3px_0_#12100e] ${
               equipped
-                ? 'bg-[var(--surface-elevated)] ring-1 ring-[#38bdf8]/75'
-                : 'border-[var(--border-hairline)] bg-[var(--surface-input)]/90'
+                ? 'bg-[var(--surface-elevated)] ring-1 ring-[#181412]'
+                : 'border-[#181412] bg-[var(--surface-input)]/95'
             }`}
           >
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <span
+                  aria-hidden="true"
                   style={{
                     backgroundColor: `${companion.primaryColor}33`,
-                    borderColor: companion.accentColor,
+                    color: companion.accentColor,
                   }}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-lg"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#181412] shadow-[0_2px_0_#12100e]"
                 >
-                  {companion.emoji}
+                  <ArenaIcon name="spark" size={16} />
                 </span>
                 <div className="min-w-0">
                   <div className="truncate text-[13px] font-extrabold text-[var(--ink-primary)]">
@@ -177,7 +69,7 @@ export function ArmoryCompanionsTab({
                 <button
                   type="button"
                   onClick={() => onEquipLoadout({ companionId: null })}
-                  className="cursor-pointer rounded-lg border border-[var(--border-strong)] bg-[var(--surface-panel)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                  className="va-btn-brawler-utility cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-bold"
                 >
                   {messages.pve.unequipAction}
                 </button>
@@ -185,7 +77,7 @@ export function ArmoryCompanionsTab({
                 <button
                   type="button"
                   onClick={() => onEquipLoadout({ companionId: companion.id })}
-                  className="cursor-pointer rounded-lg bg-[var(--accent-primary)] px-3 py-1 text-[11px] font-extrabold text-[var(--accent-ink)]"
+                  className="va-btn-brawler-primary cursor-pointer rounded-lg px-3 py-1 text-[11px] font-extrabold"
                 >
                   {messages.pve.equipAction}
                 </button>
@@ -194,7 +86,7 @@ export function ArmoryCompanionsTab({
                   type="button"
                   disabled={!canBuy}
                   onClick={() => onBuyItem('spirit_companion', companion.id)}
-                  className="cursor-pointer rounded-lg border border-[#f4c430]/70 bg-[#2a210a] px-3 py-1 text-[11px] font-extrabold text-[#f4c430] hover:bg-[#3a2d10] disabled:cursor-default disabled:opacity-45"
+                  className="va-btn-brawler-gold cursor-pointer rounded-lg px-3 py-1 text-[11px] font-extrabold disabled:cursor-default disabled:opacity-45"
                 >
                   {messages.pve.buyAction(companion.shopCost)}
                 </button>
@@ -215,13 +107,13 @@ export function ArmoryForgedTab({
   const { locale, messages } = useI18n();
   if (forgedGear.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-input)]/75 p-6 text-center text-[13px] font-semibold text-[var(--ink-muted)]">
+      <div className="rounded-xl border-2 border-dashed border-[#181412] bg-[var(--surface-input)]/85 p-6 text-center text-[13px] font-semibold text-[var(--ink-muted)]">
         {messages.pve.forgedEmptyHint}
       </div>
     );
   }
   return (
-    <div className="grid max-h-[54vh] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+    <div className="va-scrollbar grid max-h-[54vh] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
       {forgedGear.map((gear) => {
         const equipped =
           gear.slot === 'weapon'
@@ -230,14 +122,15 @@ export function ArmoryForgedTab({
         return (
           <div
             key={gear.id}
-            className="flex flex-col justify-between gap-2 rounded-xl border border-[#a855f7]/65 bg-[#1b1128]/85 p-3"
+            className="flex flex-col justify-between gap-2 rounded-xl border-[2.5px] border-[#181412] bg-[#1b1128]/95 p-3 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#a855f7]/55"
           >
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] font-extrabold text-[#f5d0fe]">
-                  🐾 {pickBilingualText(gear.name, gear.nameZh, locale)}
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-extrabold text-[#f5d0fe]">
+                  <ArenaIcon name="paw" size={14} className="shrink-0 text-[#f4c430]" />
+                  <span>{pickBilingualText(gear.name, gear.nameZh, locale)}</span>
                 </span>
-                <span className="rounded-full bg-[#581c87] px-2 py-0.5 text-[10px] font-bold uppercase text-[#e9d5ff]">
+                <span className="rounded-full border border-[#181412] bg-[#581c87] px-2 py-0.5 text-[10px] font-bold uppercase text-[#e9d5ff]">
                   {gear.element}
                 </span>
               </div>
@@ -254,8 +147,9 @@ export function ArmoryForgedTab({
             </div>
             <div className="flex justify-end">
               {equipped ? (
-                <span className="rounded-lg bg-[#10b981]/20 px-2.5 py-1 text-[11px] font-extrabold text-[#34d399]">
-                  {messages.pve.equippedBadge}
+                <span className="inline-flex items-center gap-1 rounded-lg border border-[#181412] bg-[#0e3322] px-2.5 py-1 text-[11px] font-extrabold text-[#5ee08d]">
+                  <ArenaIcon name="check" size={11} />
+                  <span>{messages.pve.equippedBadge}</span>
                 </span>
               ) : (
                 <button
@@ -265,7 +159,7 @@ export function ArmoryForgedTab({
                       gear.slot === 'weapon' ? { weaponId: gear.id } : { companionId: gear.id },
                     )
                   }
-                  className="cursor-pointer rounded-lg bg-[#a855f7] px-3 py-1 text-[11px] font-extrabold text-white hover:bg-[#9333ea]"
+                  className="cursor-pointer rounded-lg border-2 border-[#181412] bg-[#a855f7] px-3 py-1 text-[11px] font-extrabold text-white shadow-[0_2.5px_0_#12100e] hover:bg-[#9333ea]"
                 >
                   {messages.pve.equipAction}
                 </button>
@@ -286,13 +180,16 @@ export function ArmorySuppliesTab({
   const { messages } = useI18n();
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#fb7185]/45 bg-[#241016]/85 p-4">
+      <div className="flex flex-col justify-between gap-3 rounded-xl border-[2.5px] border-[#181412] bg-[#241016]/95 p-4 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#fb7185]/40">
         <div>
-          <div className="flex items-center justify-between">
-            <span className="text-[14px] font-extrabold text-[var(--ink-primary)]">
-              🧪 {messages.pve.potionName}
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[14px] font-extrabold text-[var(--ink-primary)]">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border-2 border-[#181412] bg-[#3f1622] text-[#fb7185]">
+                <ArenaIcon name="potion" size={15} />
+              </span>
+              <span>{messages.pve.potionName}</span>
             </span>
-            <span className="rounded-full bg-[#3f1622] px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums text-[#fda4af]">
+            <span className="rounded-full border border-[#181412] bg-[#3f1622] px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums text-[#fda4af]">
               {messages.pve.pocketCount(heroProgress.potions, 5)}
             </span>
           </div>
@@ -303,19 +200,22 @@ export function ArmorySuppliesTab({
           data-testid="buy-potion-btn"
           disabled={heroProgress.potions >= 5 || partyGold < PVE_SHOP_CONSUMABLE_PRICES.potion_heal}
           onClick={() => onBuyItem('potion_heal')}
-          className="w-full cursor-pointer rounded-xl bg-[#e11d48] py-2 text-[12px] font-extrabold text-white hover:bg-[#be123c] disabled:cursor-default disabled:opacity-45"
+          className="w-full cursor-pointer rounded-xl border-2 border-[#181412] bg-[#e11d48] py-2 text-[12px] font-extrabold text-white shadow-[0_3px_0_#12100e] hover:bg-[#be123c] disabled:cursor-default disabled:opacity-45"
         >
           {messages.pve.buyAction(PVE_SHOP_CONSUMABLE_PRICES.potion_heal)}
         </button>
       </div>
 
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#fb923c]/45 bg-[#26160c]/85 p-4">
+      <div className="flex flex-col justify-between gap-3 rounded-xl border-[2.5px] border-[#181412] bg-[#26160c]/95 p-4 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#fb923c]/40">
         <div>
-          <div className="flex items-center justify-between">
-            <span className="text-[14px] font-extrabold text-[var(--ink-primary)]">
-              ⚗️ {messages.pve.tonicName}
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[14px] font-extrabold text-[var(--ink-primary)]">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border-2 border-[#181412] bg-[#422310] text-[#fb923c]">
+                <ArenaIcon name="tonic" size={15} />
+              </span>
+              <span>{messages.pve.tonicName}</span>
             </span>
-            <span className="rounded-full bg-[#422310] px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums text-[#fdba74]">
+            <span className="rounded-full border border-[#181412] bg-[#422310] px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums text-[#fdba74]">
               {messages.pve.pocketCount(heroProgress.tonics, 5)}
             </span>
           </div>
@@ -326,7 +226,7 @@ export function ArmorySuppliesTab({
           data-testid="buy-tonic-btn"
           disabled={heroProgress.tonics >= 5 || partyGold < PVE_SHOP_CONSUMABLE_PRICES.titan_tonic}
           onClick={() => onBuyItem('titan_tonic')}
-          className="w-full cursor-pointer rounded-xl bg-[#ea580c] py-2 text-[12px] font-extrabold text-white hover:bg-[#c2410c] disabled:cursor-default disabled:opacity-45"
+          className="w-full cursor-pointer rounded-xl border-2 border-[#181412] bg-[#ea580c] py-2 text-[12px] font-extrabold text-white shadow-[0_3px_0_#12100e] hover:bg-[#c2410c] disabled:cursor-default disabled:opacity-45"
         >
           {messages.pve.buyAction(PVE_SHOP_CONSUMABLE_PRICES.titan_tonic)}
         </button>

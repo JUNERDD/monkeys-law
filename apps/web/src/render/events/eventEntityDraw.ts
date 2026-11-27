@@ -71,50 +71,61 @@ const ENTITY_SILHOUETTE_DRAWERS: Readonly<Record<EntityVisualKind, EntitySilhoue
   generic: drawGenericEntitySilhouette,
 };
 
+/** Pre-allocated scratch entity used only when sanitizing non-finite/clamped fields (zero heap allocs). */
+const scratchSafeEnt: PackedEntity = {
+  id: '',
+  ownerModId: '',
+  kind: 'generic',
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  radius: 20,
+  solid: false,
+  color: '#F4C430',
+  emoji: null,
+  ttl: 1,
+};
+
 function inferSpecialHazardVectorKind(ent: PackedEntity): SpecialHazardVectorKind | null {
   const hay = `${ent.kind} ${ent.tag ?? ''}`.toLowerCase();
   if (hay.includes('turret') || hay.includes('cannon_auto')) return 'turret';
   if (hay.includes('portal') || hay.includes('warp_rift')) return 'portal';
-  if (hay.includes('black_hole') || hay.includes('blackhole') || hay.includes('singularity')) {
+  if (hay.includes('black_hole') || hay.includes('blackhole') || hay.includes('singularity'))
     return 'black_hole';
-  }
-  if (hay.includes('tornado') || hay.includes('twister') || hay.includes('cyclone')) {
+  if (hay.includes('tornado') || hay.includes('twister') || hay.includes('cyclone'))
     return 'tornado';
-  }
   if (hay.includes('boulder')) return 'boulder';
   return null;
 }
 
+const SUPPRESSED_CAPTION_KINDS: ReadonlySet<EntityVisualKind> = new Set<EntityVisualKind>([
+  'tesla_pylon',
+  'lightning_bolt',
+  'meteor',
+  'hazard_saw',
+  'magma_geyser',
+  'supply_crate',
+  'anvil',
+  'rail_beam',
+  'solar_beam',
+  'petal_bomb',
+  'vault_trap',
+  'citrus_mortar',
+  'frost_lance',
+  'boomerang',
+  'acid_flask',
+  'thrown_weapon',
+  'pinball_bumper',
+]);
+
 function shouldSuppressEntityCaption(ent: PackedEntity, visualKind: EntityVisualKind): boolean {
-  // Never draw floating debug text boxes like "TESLA COIL" on built-in engine/map entities or hazards
-  if (ent.ownerModId === '__engine__' || ent.ownerModId === '__map__') {
-    return true;
-  }
-  if (
-    visualKind === 'tesla_pylon' ||
-    visualKind === 'lightning_bolt' ||
-    visualKind === 'meteor' ||
-    visualKind === 'hazard_saw' ||
-    visualKind === 'magma_geyser' ||
-    visualKind === 'supply_crate' ||
-    visualKind === 'anvil' ||
-    visualKind === 'rail_beam' ||
-    visualKind === 'solar_beam' ||
-    visualKind === 'petal_bomb' ||
-    visualKind === 'vault_trap' ||
-    visualKind === 'citrus_mortar' ||
-    visualKind === 'frost_lance' ||
-    visualKind === 'boomerang' ||
-    visualKind === 'acid_flask' ||
-    visualKind === 'thrown_weapon' ||
-    visualKind === 'pinball_bumper'
-  ) {
-    return true;
-  }
-  if (inferSpecialHazardVectorKind(ent) !== null) {
-    return true;
-  }
-  return false;
+  return (
+    ent.ownerModId === '__engine__' ||
+    ent.ownerModId === '__map__' ||
+    SUPPRESSED_CAPTION_KINDS.has(visualKind) ||
+    inferSpecialHazardVectorKind(ent) !== null
+  );
 }
 
 function drawEntitySilhouette(
@@ -124,6 +135,9 @@ function drawEntitySilhouette(
   rawR: number,
   time: number,
   baseAlpha: number,
+  maxSpriteScale?: number,
+  viewport?: WorldBounds,
+  renderY?: number,
 ): void {
   const r = safePositiveDim(rawR, 20, ENTITY_RADIUS_MIN, ENTITY_RADIUS_MAX);
   const specialKind = inferSpecialHazardVectorKind(ent);
@@ -131,7 +145,16 @@ function drawEntitySilhouette(
     drawSpecialHazardVector(ctx, specialKind, r, time, baseAlpha);
     return;
   }
-  ENTITY_SILHOUETTE_DRAWERS[visualKind](ctx, ent, r, time, baseAlpha);
+  ENTITY_SILHOUETTE_DRAWERS[visualKind](
+    ctx,
+    ent,
+    r,
+    time,
+    baseAlpha,
+    maxSpriteScale,
+    viewport,
+    renderY,
+  );
 }
 
 function getDefaultBeamHalfWidth(visualKind: EntityVisualKind, r: number): number {
@@ -146,9 +169,44 @@ function getDefaultColumnHalfHeight(visualKind: EntityVisualKind, r: number): nu
   return 0;
 }
 
+function populateSafeEntityScratch(
+  ent: PackedEntity,
+  safeX: number,
+  safeY: number,
+  safeVx: number,
+  safeVy: number,
+  r: number,
+  safeTtl: number,
+  safeW: number | undefined,
+  safeH: number | undefined,
+  safeRotation: number,
+  safeDirX: number | undefined,
+  safeDirY: number | undefined,
+  safeTelegraph: number | undefined,
+): PackedEntity {
+  const dst = scratchSafeEnt;
+  dst.w = dst.h = dst.rotation = dst.dirX = dst.dirY = dst.telegraphProgress = undefined;
+  dst.tag = dst.label = dst.labelZh = dst.visualKind = dst.shape = dst.phase = undefined;
+  dst.lootKind = dst.z = undefined;
+  Object.assign(dst, ent);
+  dst.x = safeX;
+  dst.y = safeY;
+  dst.vx = safeVx;
+  dst.vy = safeVy;
+  dst.radius = r;
+  dst.ttl = safeTtl;
+  if (safeW !== undefined) dst.w = safeW;
+  if (safeH !== undefined) dst.h = safeH;
+  if (ent.rotation !== undefined) dst.rotation = safeRotation;
+  if (safeDirX !== undefined) dst.dirX = safeDirX;
+  if (safeDirY !== undefined) dst.dirY = safeDirY;
+  if (safeTelegraph !== undefined) dst.telegraphProgress = safeTelegraph;
+  return dst;
+}
+
 /**
  * Draws any non-pickup Arena Event, Skill Projectile, or Mod Entity using bespoke
- * Hand-inked 2D vector-cel silhouettes with `#181412` dark ink outlines — NEVER a plain circle!
+ * hand-inked 2D vector-cel silhouettes with `#181412` dark ink outlines and zero per-frame cloning.
  */
 export function drawEventOrModEntity(
   ctx: CanvasRenderingContext2D,
@@ -157,6 +215,7 @@ export function drawEventOrModEntity(
   locale: 'en' | 'zh-CN' = 'en',
   viewport?: WorldBounds,
   hasBeltPlane = false,
+  maxSpriteScale?: number,
 ): void {
   const r = safePositiveDim(ent.radius, 20, ENTITY_RADIUS_MIN, ENTITY_RADIUS_MAX);
   const safeZ = hasBeltPlane ? safeFinite(ent.z, 0) : 0;
@@ -166,7 +225,7 @@ export function drawEventOrModEntity(
     ) {
       return;
     }
-    drawPveLootEntity(ctx, ent, r, safeFinite(nowMs, 0) * 0.001, safeZ);
+    drawPveLootEntity(ctx, ent, r, safeFinite(nowMs, 0) * 0.001, safeZ, maxSpriteScale);
     return;
   }
   const safeX = safeFinite(ent.x, 0);
@@ -194,7 +253,7 @@ export function drawEventOrModEntity(
       ? clamp(safeFinite(ent.telegraphProgress, 0.5), 0, 1)
       : undefined;
 
-  const needsClone =
+  const needsSanitize =
     safeX !== ent.x ||
     safeY !== ent.y ||
     safeVx !== ent.vx ||
@@ -208,43 +267,37 @@ export function drawEventOrModEntity(
     safeDirY !== ent.dirY ||
     safeTelegraph !== ent.telegraphProgress;
 
-  const safeEnt: PackedEntity = needsClone
-    ? {
-        ...ent,
-        x: safeX,
-        y: safeY,
-        vx: safeVx,
-        vy: safeVy,
-        radius: r,
-        ttl: safeTtl,
-        ...(safeW !== undefined ? { w: safeW } : {}),
-        ...(safeH !== undefined ? { h: safeH } : {}),
-        ...(ent.rotation !== undefined ? { rotation: safeRotation } : {}),
-        ...(safeDirX !== undefined ? { dirX: safeDirX } : {}),
-        ...(safeDirY !== undefined ? { dirY: safeDirY } : {}),
-        ...(safeTelegraph !== undefined ? { telegraphProgress: safeTelegraph } : {}),
-      }
+  const safeEnt: PackedEntity = needsSanitize
+    ? populateSafeEntityScratch(
+        ent,
+        safeX,
+        safeY,
+        safeVx,
+        safeVy,
+        r,
+        safeTtl,
+        safeW,
+        safeH,
+        safeRotation,
+        safeDirX,
+        safeDirY,
+        safeTelegraph,
+      )
     : ent;
-
   const time = safeFinite(nowMs, 0) * 0.001;
   const phase = safeEnt.phase ?? 'active';
 
   ctx.save();
   try {
     ctx.translate(safeX, renderY);
-
     let baseAlpha = ctx.globalAlpha;
     if (phase === 'decay') {
       baseAlpha *= clamp(safeTtl * 0.9, 0.18, 0.85);
       ctx.globalAlpha = baseAlpha;
     }
-
-    if (Math.abs(safeRotation) > 0.0005) {
-      ctx.rotate(safeRotation);
-    }
-
+    if (Math.abs(safeRotation) > 0.0005) ctx.rotate(safeRotation);
     if (phase === 'telegraph') {
-      drawEntityTelegraphOverlay(ctx, safeEnt, r, time);
+      drawEntityTelegraphOverlay(ctx, safeEnt, r, time, viewport, renderY);
       ctx.save();
       try {
         const ghostAlpha = baseAlpha * 0.42;
@@ -256,21 +309,31 @@ export function drawEventOrModEntity(
           Math.max(ENTITY_RADIUS_MIN, r * 0.85),
           time,
           ghostAlpha,
+          maxSpriteScale,
+          viewport,
+          renderY,
         );
       } finally {
         ctx.restore();
       }
     } else {
-      drawEntitySilhouette(ctx, visualKind, safeEnt, r, time, baseAlpha);
+      drawEntitySilhouette(
+        ctx,
+        visualKind,
+        safeEnt,
+        r,
+        time,
+        baseAlpha,
+        maxSpriteScale,
+        viewport,
+        renderY,
+      );
     }
-
     const caption = shouldSuppressEntityCaption(safeEnt, visualKind)
       ? null
       : resolveCaption(safeEnt.label, safeEnt.labelZh, locale);
     if (caption) {
-      if (Math.abs(safeRotation) > 0.0005) {
-        ctx.rotate(-safeRotation);
-      }
+      if (Math.abs(safeRotation) > 0.0005) ctx.rotate(-safeRotation);
       const yOff = -(safeH !== undefined ? Math.min(safeH * 0.5, 96) : r) - 16;
       drawCaptionPill(ctx, caption, yOff, safeEnt.color || CANVAS_GOLD);
     }

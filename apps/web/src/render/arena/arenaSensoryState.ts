@@ -56,6 +56,8 @@ export class ArenaSensoryState {
   };
   private hitstopRemainingMs = 0;
   private readonly floatManager = new FloatingTextManager();
+  private readonly stepTimersOut = { hitstopActive: false, particleDt: 0 };
+  private readonly shakeOffsetOut = { shakeX: 0, shakeY: 0 };
 
   triggerLocalHitstop(ms: number): void {
     const safeMs = clamp(ms, HITSTOP_MIN_MS, HITSTOP_MAX_MS);
@@ -68,13 +70,11 @@ export class ArenaSensoryState {
     const safeMs = clamp(ms, SCREEN_SHAKE_MIN_MS, maxMs);
     if (safeIntensity >= this.shake.intensity || this.shake.remainingMs <= 0) {
       const len = Math.hypot(dirX, dirY);
-      this.shake = {
-        intensity: safeIntensity,
-        remainingMs: safeMs,
-        totalMs: safeMs,
-        dirX: len > 0.001 ? dirX / len : 0,
-        dirY: len > 0.001 ? dirY / len : 0,
-      };
+      this.shake.intensity = safeIntensity;
+      this.shake.remainingMs = safeMs;
+      this.shake.totalMs = safeMs;
+      this.shake.dirX = len > 0.001 ? dirX / len : 0;
+      this.shake.dirY = len > 0.001 ? dirY / len : 0;
     }
   }
 
@@ -86,13 +86,11 @@ export class ArenaSensoryState {
   ): void {
     const safeMs = clamp(ms, 18, 120);
     if (this.flash.remainingMs <= 0 || maxAlpha >= this.flash.maxAlpha) {
-      this.flash = {
-        remainingMs: safeMs,
-        totalMs: safeMs,
-        color,
-        edge,
-        maxAlpha: clamp(maxAlpha, 0.08, 0.65),
-      };
+      this.flash.remainingMs = safeMs;
+      this.flash.totalMs = safeMs;
+      this.flash.color = color;
+      this.flash.edge = edge;
+      this.flash.maxAlpha = clamp(maxAlpha, 0.08, 0.65);
     }
   }
 
@@ -185,7 +183,7 @@ export class ArenaSensoryState {
     }
   }
 
-  stepTimers(safeDt: number): { hitstopActive: boolean; particleDt: number } {
+  stepTimers(safeDt: number): { readonly hitstopActive: boolean; readonly particleDt: number } {
     const dtMs = safeDt * 1000;
     this.floatManager.advanceClock(dtMs);
     const hitstopActive = this.hitstopRemainingMs > 0;
@@ -200,22 +198,25 @@ export class ArenaSensoryState {
     if (this.flash.remainingMs > 0) {
       this.flash.remainingMs = Math.max(0, this.flash.remainingMs - dtMs);
     }
-    return { hitstopActive, particleDt };
+    this.stepTimersOut.hitstopActive = hitstopActive;
+    this.stepTimersOut.particleDt = particleDt;
+    return this.stepTimersOut;
   }
 
-  computeShakeOffset(nowMs: number): { shakeX: number; shakeY: number } {
+  computeShakeOffset(nowMs: number): { readonly shakeX: number; readonly shakeY: number } {
     if (this.shake.remainingMs <= 0 || this.shake.totalMs <= 0) {
-      return { shakeX: 0, shakeY: 0 };
+      this.shakeOffsetOut.shakeX = 0;
+      this.shakeOffsetOut.shakeY = 0;
+      return this.shakeOffsetOut;
     }
     const decay = this.shake.remainingMs / this.shake.totalMs;
     const amp = clamp(this.shake.intensity * 11, 0, 12) * decay * decay;
     const oscX = Math.sin(nowMs * 0.095) * 0.65 + Math.cos(nowMs * 0.181) * 0.35;
     const oscY = Math.cos(nowMs * 0.117) * 0.65 + Math.sin(nowMs * 0.203) * 0.35;
     const punchSign = Math.cos((1 - decay) * Math.PI * 2.5);
-    return {
-      shakeX: (oscX * 0.6 + this.shake.dirX * punchSign * 0.55) * amp,
-      shakeY: (oscY * 0.6 + this.shake.dirY * punchSign * 0.55) * amp,
-    };
+    this.shakeOffsetOut.shakeX = (oscX * 0.6 + this.shake.dirX * punchSign * 0.55) * amp;
+    this.shakeOffsetOut.shakeY = (oscY * 0.6 + this.shake.dirY * punchSign * 0.55) * amp;
+    return this.shakeOffsetOut;
   }
 
   drawScreenImpactFlash(
@@ -255,8 +256,16 @@ export class ArenaSensoryState {
   }
 
   reset(): void {
-    this.shake = { intensity: 0, remainingMs: 0, totalMs: 0, dirX: 0, dirY: 0 };
-    this.flash = { remainingMs: 0, totalMs: 0, color: '#FFFFFF', edge: 'all', maxAlpha: 0 };
+    this.shake.intensity = 0;
+    this.shake.remainingMs = 0;
+    this.shake.totalMs = 0;
+    this.shake.dirX = 0;
+    this.shake.dirY = 0;
+    this.flash.remainingMs = 0;
+    this.flash.totalMs = 0;
+    this.flash.color = '#FFFFFF';
+    this.flash.edge = 'all';
+    this.flash.maxAlpha = 0;
     this.hitstopRemainingMs = 0;
     this.floatManager.reset();
   }

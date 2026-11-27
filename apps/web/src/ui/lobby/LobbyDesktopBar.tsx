@@ -8,6 +8,7 @@ import type {
 } from '@monkeys-law/shared';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
+import { PlaqueCornerRivets } from '../banners/HeroDockArtwork.js';
 import { ArenaIcon, FighterAvatar } from '../icons.js';
 import type { LobbyActiveDrawer, LobbyModeGroup } from '../LobbyOverlay.js';
 import { LobbyDesktopMapStrip } from './LobbyDesktopMapStrip.js';
@@ -71,20 +72,41 @@ export function LobbyDesktopBar({
   const setupOpen = effectiveDrawer === 'setup';
 
   return (
-    <div className="va-medieval-panel pointer-events-auto fixed inset-x-3 bottom-2.5 z-30 mx-auto hidden h-14 max-w-[1440px] items-center justify-between gap-2 rounded-2xl border border-[#d4a44a]/60 bg-[var(--surface-panel-glass)] px-3 shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] md:flex">
-      <div className="flex shrink-0 items-center gap-1.5">
-        <h2 className="va-text-heading tabular-nums tracking-wide text-[var(--ink-primary)]">
-          {roomState.roomCode}
-        </h2>
+    <div
+      data-testid="lobby-staging-banner"
+      className="va-lobby-stage-banner pointer-events-auto fixed inset-x-3 bottom-2.5 z-30 mx-auto hidden h-[60px] max-w-[1440px] items-center justify-between gap-2 rounded-[16px] px-3.5 md:flex"
+    >
+      <PlaqueCornerRivets gilded />
+
+      {/* Ornate Top Brass Crest Hairline Accent */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-10 top-0 h-[3px] rounded-b-full bg-gradient-to-r from-transparent via-[#F4C430]/70 to-transparent"
+      />
+
+      {/* Room Code Brass Plaque + Copy / Leave Hardware Switches */}
+      <div className="relative z-10 flex shrink-0 items-center gap-1.5">
+        <div className="flex h-10 items-center rounded-[10px] border-[2px] border-[#181412] bg-[#101813] px-2.5 shadow-[inset_0_2px_3px_rgba(0,0,0,0.68)] ring-1 ring-inset ring-[#d4a44a]/40">
+          <h2
+            className="va-cel-ink-text-sm tabular-nums text-[17px] font-black tracking-[0.06em] text-[#F4D474]"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            {roomState.roomCode}
+          </h2>
+        </div>
         <button
           type="button"
           onClick={(ev) => {
             ev.currentTarget.blur();
             onCopyInvite();
           }}
-          className="va-text-sm inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 font-bold text-[var(--ink-primary)] transition-[border-color,background-color,color] duration-150 hover:border-[var(--tone-info)] hover:text-[var(--tone-info)]"
+          className="va-hardware-switch va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[11px] px-2.5 font-extrabold hover:text-[#FEF08A]"
         >
-          <ArenaIcon name={copied ? 'check' : 'copy'} size={15} />
+          <ArenaIcon
+            name={copied ? 'check' : 'copy'}
+            size={14}
+            className={copied ? 'text-[#5EE08D]' : 'text-[#D4A44A]'}
+          />
           <span>{copied ? messages.common.copied : messages.common.copy}</span>
         </button>
         <button
@@ -95,14 +117,18 @@ export function LobbyDesktopBar({
           }}
           aria-label={messages.lobby.leaveRoom}
           title={messages.lobby.leaveRoom}
-          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--tone-danger)] hover:text-[var(--tone-danger)]"
+          className="va-hardware-switch inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[11px] text-[#C8D8CE] hover:text-[var(--tone-danger)]"
         >
-          <ArenaIcon name="leave" size={16} />
+          <ArenaIcon name="leave" size={15} />
         </button>
       </div>
 
-      <div className="h-7 w-px shrink-0 bg-[var(--border-hairline)]" aria-hidden="true" />
+      <div
+        className="relative z-10 h-7 w-[2px] shrink-0 rounded-full bg-gradient-to-b from-transparent via-[#d4a44a]/45 to-transparent"
+        aria-hidden="true"
+      />
 
+      {/* Fighter Medallion Picker Trigger */}
       <button
         type="button"
         aria-expanded={fighterPickerOpen}
@@ -110,10 +136,8 @@ export function LobbyDesktopBar({
           ev.currentTarget.blur();
           onToggleDrawer('fighter');
         }}
-        className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-2 transition-[border-color,background-color] duration-150 ${
-          fighterPickerOpen
-            ? 'border-[var(--accent-bright)] bg-[var(--surface-elevated)] ring-1 ring-[var(--accent-bright)]'
-            : 'border-[var(--border-strong)] bg-[var(--surface-input)] hover:border-[var(--accent-bright)] hover:bg-[var(--surface-elevated)]'
+        className={`relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-[11px] px-2 ${
+          fighterPickerOpen ? 'va-hardware-switch-active' : 'va-hardware-switch'
         }`}
       >
         <FighterAvatar
@@ -123,19 +147,16 @@ export function LobbyDesktopBar({
           size="sm"
         />
         <div className="hidden text-left leading-tight 2xl:block">
-          <div className="text-[12px] font-extrabold text-[var(--ink-primary)]">
-            {activeFighterText.name}
-          </div>
-          <div className="text-[10px] font-semibold text-[var(--ink-muted)]">
-            {messages.lobby.chooseFighter}
-          </div>
+          <div className="text-[12px] font-black text-[#FFFDF5]">{activeFighterText.name}</div>
+          <div className="text-[10px] font-bold text-[#D4A44A]">{messages.lobby.chooseFighter}</div>
         </div>
       </button>
 
+      {/* Forged Mode Toggle Track */}
       <div
         role="radiogroup"
         aria-label={messages.pve.modeAria}
-        className="inline-flex shrink-0 items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] p-0.5"
+        className="relative z-10 inline-flex shrink-0 items-center rounded-[11px] border-[2px] border-[#181412] bg-[#0f1712] p-0.5 shadow-[inset_0_2px_3px_rgba(0,0,0,0.65)] ring-1 ring-inset ring-[#d4a44a]/25"
       >
         {modeOptions.map((opt) => {
           const selected = modeGroup === opt.id;
@@ -150,10 +171,10 @@ export function LobbyDesktopBar({
                 onSelectModeGroup(opt.id);
                 ev.currentTarget.blur();
               }}
-              className={`rounded-lg px-2 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-[background-color,color] duration-150 disabled:cursor-default ${
+              className={`rounded-[8px] px-2.5 py-1.5 text-[11px] font-black whitespace-nowrap transition-[background-color,color] duration-150 disabled:cursor-default ${
                 selected
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-sm'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                  ? 'border-[1.5px] border-[#181412] bg-gradient-to-b from-[#EE5329] to-[#C22F0F] text-[#FFFDF5] shadow-[0_2px_0_#12100e]'
+                  : 'border-[1.5px] border-transparent text-[#A9C2B1] hover:text-[#FFFDF5]'
               } ${isHost ? 'cursor-pointer' : ''}`}
             >
               {opt.label}
@@ -162,8 +183,12 @@ export function LobbyDesktopBar({
         })}
       </div>
 
-      <div className="h-7 w-px shrink-0 bg-[var(--border-hairline)]" aria-hidden="true" />
+      <div
+        className="relative z-10 h-7 w-[2px] shrink-0 rounded-full bg-gradient-to-b from-transparent via-[#d4a44a]/45 to-transparent"
+        aria-hidden="true"
+      />
 
+      {/* Battle Stage / Campaign Mission Selector Strip */}
       <LobbyDesktopMapStrip
         isHost={isHost}
         isPve={isPve}
@@ -176,9 +201,13 @@ export function LobbyDesktopBar({
         {...(onOpenCodex ? { onOpenCodex } : {})}
       />
 
-      <div className="h-7 w-px shrink-0 bg-[var(--border-hairline)]" aria-hidden="true" />
+      <div
+        className="relative z-10 h-7 w-[2px] shrink-0 rounded-full bg-gradient-to-b from-transparent via-[#d4a44a]/45 to-transparent"
+        aria-hidden="true"
+      />
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      {/* Difficulty Crest + Setup Switch + Studded Gilded START BRAWL CTA */}
+      <div className="relative z-10 flex shrink-0 items-center gap-1.5">
         <button
           type="button"
           onClick={(ev) => {
@@ -186,16 +215,20 @@ export function LobbyDesktopBar({
             onToggleDrawer('setup');
           }}
           style={{
-            borderColor: activeDiffPreset.badgeColor,
             color: activeDiffPreset.badgeColor,
           }}
           title={messages.pve.difficultyTooltip(
             messages.difficulties[activeDifficulty].botSummary,
             messages.difficulties[activeDifficulty].pveSummary,
           )}
-          className="hidden h-9 cursor-pointer items-center rounded-xl border bg-[var(--surface-input)] px-2.5 text-[11px] font-extrabold whitespace-nowrap xl:inline-flex"
+          className="va-hardware-switch hidden h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-2.5 text-[11px] font-black whitespace-nowrap xl:inline-flex"
         >
-          {messages.difficulties[activeDifficulty].name}
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rotate-45 border border-[#181412]"
+            style={{ backgroundColor: activeDiffPreset.badgeColor }}
+          />
+          <span>{messages.difficulties[activeDifficulty].name}</span>
         </button>
 
         <button
@@ -205,13 +238,11 @@ export function LobbyDesktopBar({
             ev.currentTarget.blur();
             onToggleDrawer('setup');
           }}
-          className={`va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 font-bold transition-[border-color,background-color] duration-150 ${
-            setupOpen
-              ? 'border-[var(--accent-bright)] bg-[var(--surface-elevated)] text-[var(--ink-primary)]'
-              : 'border-[var(--border-strong)] bg-[var(--surface-input)] text-[var(--ink-primary)] hover:border-[var(--accent-bright)] hover:bg-[var(--surface-elevated)]'
+          className={`va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[11px] px-2.5 font-extrabold ${
+            setupOpen ? 'va-hardware-switch-active' : 'va-hardware-switch'
           }`}
         >
-          <ArenaIcon name="users" size={15} />
+          <ArenaIcon name="users" size={14} className="text-[#D4A44A]" />
           <span className="tabular-nums">
             {messages.lobby.setupCount(roomState.players.length, MAX_PLAYERS)}
           </span>
@@ -229,13 +260,22 @@ export function LobbyDesktopBar({
               ev.currentTarget.blur();
               onStartMatch();
             }}
-            className="va-text-body inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent-primary)] px-4 font-bold text-[var(--accent-ink)] shadow-[var(--shadow-cta)] transition-[transform,background-color,opacity] duration-200 hover:bg-[var(--accent-hover)] active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45"
+            className="va-btn-start-brawl relative inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[12px] px-4.5 text-[14px] font-black uppercase tracking-wide disabled:cursor-not-allowed disabled:opacity-45"
+            style={{ fontFamily: 'var(--font-display)' }}
           >
-            <ArenaIcon name="play" size={15} />
-            <span>{startButtonLabel}</span>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1.5 top-1.5 h-1 w-1 rounded-full bg-[#FEF08A]"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-1.5 top-1.5 h-1 w-1 rounded-full bg-[#FEF08A]"
+            />
+            <ArenaIcon name="play" size={15} className="text-[#FEF08A]" />
+            <span className="va-cel-ink-text-sm">{startButtonLabel}</span>
           </button>
         ) : (
-          <span className="va-text-sm whitespace-nowrap px-1 font-semibold text-[var(--ink-muted)]">
+          <span className="va-text-sm whitespace-nowrap px-1 font-bold text-[var(--ink-muted)]">
             {messages.lobby.waitingForHost}
           </span>
         )}

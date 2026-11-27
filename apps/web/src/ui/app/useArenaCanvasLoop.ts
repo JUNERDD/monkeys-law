@@ -46,6 +46,7 @@ export interface UseArenaCanvasLoopParams {
   readonly hasBossBar: boolean;
   readonly isBeltScrollCombat?: boolean;
   readonly modalBlocking: boolean;
+  readonly pauseCanvasRender?: boolean;
 }
 
 export function useArenaCanvasLoop({
@@ -69,8 +70,10 @@ export function useArenaCanvasLoop({
   hasBossBar,
   isBeltScrollCombat = false,
   modalBlocking,
+  pauseCanvasRender = false,
 }: UseArenaCanvasLoopParams): void {
   const isBeltScrollCombatRef = useRef(isBeltScrollCombat);
+  const pauseCanvasRenderRef = useRef(pauseCanvasRender);
   const hasBeltPlaneRef = useRef(false);
 
   useEffect(() => {
@@ -216,6 +219,11 @@ export function useArenaCanvasLoop({
       const dtSec = Math.min(0.05, Math.max(0, rawDtMs / 1000));
       lastNow = now;
 
+      if (pauseCanvasRenderRef.current) {
+        rafId = window.requestAnimationFrame(loop);
+        return;
+      }
+
       if (fpsGovernor && graphicsSettingsRef && resolvedGraphicsProfileRef) {
         const isHidden = typeof document !== 'undefined' && document.hidden;
         const govSnap = fpsGovernor.recordFrame(rawDtMs, now, isHidden);
@@ -315,6 +323,10 @@ export function useArenaCanvasLoop({
   useEffect(() => {
     inputRef.current?.setPaused(modalBlocking);
   }, [inputRef, modalBlocking]);
+
+  useEffect(() => {
+    pauseCanvasRenderRef.current = pauseCanvasRender;
+  }, [pauseCanvasRender]);
 
   useEffect(() => {
     isBeltScrollCombatRef.current = isBeltScrollCombat;

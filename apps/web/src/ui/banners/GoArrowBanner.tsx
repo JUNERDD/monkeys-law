@@ -16,13 +16,13 @@ function GoArrowBannerInner({ scrollBounds }: GoArrowBannerProps): JSX.Element |
       role="status"
       aria-live="polite"
       data-testid="go-arrow-banner"
-      className="pointer-events-none fixed right-5 top-[98px] z-35 flex flex-col items-end gap-0.5 sm:top-[104px]"
+      className="va-hud-contain pointer-events-none fixed right-5 top-[98px] z-35 flex flex-col items-end gap-0.5 sm:top-[104px]"
     >
-      <div className="va-cel-go-pulse relative flex items-center justify-center drop-shadow-[0_5px_0_#141110]">
+      <div className="va-cel-go-pulse relative flex items-center justify-center will-change-transform">
         <svg
           aria-hidden="true"
-          viewBox="0 0 184 72"
-          className="h-[58px] w-[150px] sm:h-[66px] sm:w-[172px]"
+          viewBox="0 0 184 78"
+          className="h-[62px] w-[150px] sm:h-[70px] sm:w-[172px]"
         >
           <defs>
             <linearGradient id="cel-go-arrow-fill" x1="0" y1="0" x2="0" y2="1">
@@ -31,6 +31,14 @@ function GoArrowBannerInner({ scrollBounds }: GoArrowBannerProps): JSX.Element |
               <stop offset="100%" stopColor="#F59E0B" />
             </linearGradient>
           </defs>
+          {/* Compositor-safe hard warm-ink offset shadow (zero CSS filter: drop-shadow!) */}
+          <path
+            d="M12 21 L118 21 L118 10 L176 41 L118 72 L118 61 L12 61 Q6 61 6 55 L6 27 Q6 21 12 21 Z"
+            fill="#141110"
+            stroke="#141110"
+            strokeWidth="5"
+            strokeLinejoin="round"
+          />
           {/* Hand-inked cel-shaded yellow directional arrow sign */}
           <path
             d="M12 16 L118 16 L118 5 L176 36 L118 67 L118 56 L12 56 Q6 56 6 50 L6 22 Q6 16 12 16 Z"
@@ -52,7 +60,7 @@ function GoArrowBannerInner({ scrollBounds }: GoArrowBannerProps): JSX.Element |
         </svg>
 
         <span
-          className="va-cel-ink-text absolute inset-0 flex items-center justify-center pr-5 text-[20px] font-black tracking-wider text-[#FFFDF5] sm:text-[23px]"
+          className="va-cel-ink-text absolute inset-0 flex items-center justify-center pb-1 pr-5 text-[20px] font-black tracking-wider text-[#FFFDF5] sm:text-[23px]"
           style={{ fontFamily: 'var(--font-display)' }}
         >
           {messages.pve.goArrowBanner}

@@ -5,70 +5,36 @@ import {
   drawKoBlastCannon,
   drawRisingSoulWisp,
 } from './particleDrawKo.js';
+import { resolveParticleAtlasMeta } from './particlePresets.js';
+import type { PooledParticle } from './particlePresets.js';
 import {
   blitParticleAtlasSprite,
   getParticleSpriteAtlas,
-  type ParticleAtlasSpriteId,
   type ParticleAtlasSurface,
 } from './particleSpriteAtlas.js';
+import { drawTaperedCelSlash } from './slashFxDraw.js';
 import type { Particle } from './types.js';
 
-const GOLD_SPARK_RE = /^(|#FFE14D|#FEF08A|#FACC15|#F4C430|#FFCA3A|#FFFFFF)$/;
-const CYAN_RE = /^(#38BDF8|#22D3EE|#67E8F9|#00BBF9|#E0F2FE)$/;
-const CRIMSON_RE = /^(#FF595E|#EF4444|#FB7185|#F97316|#D43B18)$/;
-const GOLD_DIAMOND_RE = /^(|#F4C430|#FEF08A|#FFE14D|#FACC15|#D43B18|#FF6E4A)$/;
-const GOLD_PETAL_RE = /^(#FDE047|#FFE14D|#FACC15)$/;
-
-function tryBlitTransformedAtlasSprite(
-  ctx: CanvasRenderingContext2D,
-  atlas: ParticleAtlasSurface,
-  p: Particle,
-  progress: number,
-): boolean {
-  const c = (p.color || '').trim().toUpperCase();
-  let id: ParticleAtlasSpriteId | null = null;
-  let r = p.size;
-  if (p.preset === 'armor_shatter' || p.preset === 'debris_stone') {
-    id = p.variant % 2 === 0 ? 'rock_debris_a' : 'rock_debris_b';
-    r = p.size * 0.62;
-  } else if (p.preset === 'debris_wood') {
-    id = 'wood_splinter';
-    r = p.size * 0.56;
-  } else if (p.preset === 'debris_metal') {
-    id = 'metal_shard';
-    r = p.size * 0.55;
-  } else if (p.preset === 'stars' || p.preset === 'star_burst') {
-    id = GOLD_SPARK_RE.test(c)
-      ? 'spark_gold'
-      : CYAN_RE.test(c)
-        ? 'spark_cyan'
-        : CRIMSON_RE.test(c)
-          ? 'spark_crimson'
-          : null;
-    r = p.size * (1 - progress * 0.35);
-  } else if (p.preset === 'frost') {
-    id = 'frost_shard';
-    r = p.size * (1 - progress * 0.25);
-  } else if (p.preset === 'petals') {
-    id = GOLD_PETAL_RE.test(c) ? 'petal_gold' : 'petal_pink';
-    r = p.size * 0.76;
-  } else if (
-    p.preset === 'magic_cast_burst' ||
-    p.preset === 'level_up_pillar' ||
-    p.preset === 'ultimate_aura'
-  ) {
-    id = GOLD_DIAMOND_RE.test(c) ? 'diamond_gold' : CYAN_RE.test(c) ? 'diamond_cyan' : null;
-    r = p.size * (1 - progress * 0.35);
+function computeAtlasDrawRadius(p: PooledParticle, progress: number): number {
+  const baseScale = p.atlasScale ?? 1;
+  switch (p.preset) {
+    case 'stars':
+    case 'star_burst':
+    case 'magic_cast_burst':
+    case 'level_up_pillar':
+    case 'ultimate_aura':
+      return p.size * baseScale * (1 - progress * 0.35);
+    case 'frost':
+      return p.size * baseScale * (1 - progress * 0.25);
+    case 'enemy_death_burst':
+    case 'boss_explosion_chain':
+      return p.size * (0.68 + progress * 0.82);
+    default:
+      return p.size * baseScale;
   }
-  if (!id) return false;
-  blitParticleAtlasSprite(ctx, atlas, id, 0, 0, r);
-  return true;
 }
 
-/**
- * Draws crisp 6-point radial white cel hit-sparks.
- */
-function drawRadialSixPointHitSpark(
+function drawAsymHitSparkFallback(
   ctx: CanvasRenderingContext2D,
   radius: number,
   innerTint: string,
@@ -80,7 +46,7 @@ function drawRadialSixPointHitSpark(
   ctx.beginPath();
   for (let k = 0; k < 12; k++) {
     const a = (k * Math.PI) / 6;
-    const rad = k % 2 === 0 ? radius * 1.35 : radius * 0.36;
+    const rad = k % 2 === 0 ? radius * (k % 4 === 0 ? 1.45 : 1.15) : radius * 0.32;
     const px = Math.cos(a) * rad;
     const py = Math.sin(a) * rad;
     if (k === 0) ctx.moveTo(px, py);
@@ -92,30 +58,59 @@ function drawRadialSixPointHitSpark(
 
   ctx.fillStyle = innerTint;
   ctx.beginPath();
-  ctx.arc(0, 0, radius * 0.24, 0, Math.PI * 2);
+  ctx.moveTo(0, -radius * 0.38);
+  ctx.lineTo(radius * 0.34, 0);
+  ctx.lineTo(0, radius * 0.38);
+  ctx.lineTo(-radius * 0.34, 0);
+  ctx.closePath();
   ctx.fill();
 }
 
 /**
- * Draws rotated/transformed cel-vector particle presets (zero `vfx-atlas` stamps).
+ * Draws rotated/transformed cel-vector particle presets using pre-resolved 1024x1024 atlas
+ * sprite IDs (zero per-particle `.trim().toUpperCase()` or RegExp overhead), skipping
+ * `save()/rotate()/restore()` for symmetric or zero-rotation atlas blits.
  */
 export function drawTransformedParticle(
   ctx: CanvasRenderingContext2D,
-  p: Particle,
+  particle: Particle,
   progress: number,
   alpha: number,
   atlasArg?: ParticleAtlasSurface | null,
 ): void {
+  const p = particle as PooledParticle;
   const atlas = atlasArg === undefined ? getParticleSpriteAtlas() : atlasArg;
+  const spriteId = resolveParticleAtlasMeta(p);
+
+  // Fast-path atlas blit: skip save/rotate/restore for non-rotating or zero-rotation sprites
+  if (atlas && spriteId && p.preset !== 'soul_ascend' && p.preset !== 'slash') {
+    const drawR = computeAtlasDrawRadius(p, progress);
+    const drawAlpha =
+      p.preset === 'debris_glass'
+        ? clamp(alpha * 0.86, 0, 1)
+        : p.preset === 'enemy_death_burst' || p.preset === 'boss_explosion_chain'
+          ? clamp(alpha * (1 - progress * 0.2), 0, 1)
+          : alpha;
+    const needsRotate = !p.atlasNoRotate && Math.abs(p.rotation) >= 0.01;
+    if (!needsRotate) {
+      ctx.globalAlpha = drawAlpha;
+      blitParticleAtlasSprite(ctx, atlas, spriteId, p.x, p.y, drawR);
+      return;
+    }
+    ctx.save();
+    ctx.globalAlpha = drawAlpha;
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rotation);
+    blitParticleAtlasSprite(ctx, atlas, spriteId, 0, 0, drawR);
+    ctx.restore();
+    return;
+  }
+
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.translate(p.x, p.y);
-  if (p.preset !== 'hearts' && p.preset !== 'soul_ascend') {
+  if (p.preset !== 'hearts' && p.preset !== 'soul_ascend' && Math.abs(p.rotation) >= 0.005) {
     ctx.rotate(p.rotation);
-  }
-  if (atlas && tryBlitTransformedAtlasSprite(ctx, atlas, p, progress)) {
-    ctx.restore();
-    return;
   }
 
   switch (p.preset) {
@@ -125,38 +120,43 @@ export function drawTransformedParticle(
       break;
     case 'enemy_death_burst':
     case 'boss_explosion_chain':
-      drawComicExplosionBurst(ctx, p, progress, alpha);
+      drawComicExplosionBurst(ctx, p, progress, alpha, atlas);
       break;
     case 'soul_ascend':
-      drawRisingSoulWisp(ctx, p, progress, alpha);
+      drawRisingSoulWisp(ctx, p, progress, alpha, atlas);
       break;
     case 'slash': {
-      // Crisp pure-white cel blade crescent smear with subtle ink outer rim
-      const rad = p.size * (0.9 + progress * 0.25);
-      const inner = rad * 0.62;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.strokeStyle = CEL_INK;
-      ctx.lineWidth = 2.0;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.arc(0, 0, rad, -0.82, 0.82);
-      ctx.arc(0, 0, inner, 0.82, -0.82, true);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = '#BAE6FD';
-      ctx.lineWidth = Math.max(1.2, 2.4 * (1 - progress));
-      ctx.beginPath();
-      ctx.arc(0, 0, inner + 1.5, -0.7, 0.7);
-      ctx.stroke();
+      const rad = p.size * (0.94 + progress * 0.22);
+      const wake = p.color && p.color !== '#FFFFFF' ? p.color : '#BAE6FD';
+      drawTaperedCelSlash(ctx, {
+        cx: 0,
+        cy: 0,
+        radius: rad,
+        thickness: Math.max(9, rad * 0.42),
+        baseAngle: 0,
+        spread: 0.92,
+        direction: p.spin >= 0 ? 1 : -1,
+        wakeColor: wake,
+        alpha,
+        speedLineCount: 2,
+        tipSparkSize: Math.max(5.5, rad * 0.24),
+      });
       break;
     }
     case 'confetti': {
       ctx.fillStyle = p.color;
       ctx.strokeStyle = CEL_INK;
-      ctx.lineWidth = 1.2;
-      ctx.fillRect(-p.size * 0.5, -p.size * 0.28, p.size, p.size * 0.56);
-      ctx.strokeRect(-p.size * 0.5, -p.size * 0.28, p.size, p.size * 0.56);
+      ctx.lineWidth = 1.4;
+      const w = p.size * 0.55;
+      const h = p.size * 0.26;
+      ctx.beginPath();
+      ctx.moveTo(-w, -h);
+      ctx.quadraticCurveTo(0, -h * 2.2, w, -h * 0.6);
+      ctx.lineTo(w * 0.9, h);
+      ctx.quadraticCurveTo(0, -h * 0.3, -w * 0.9, h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       break;
     }
     case 'armor_shatter':
@@ -231,40 +231,24 @@ export function drawTransformedParticle(
       break;
     }
     case 'loot_fountain': {
-      const r = p.size * 0.5;
+      const r = p.size * 0.52;
       ctx.strokeStyle = CEL_INK;
-      ctx.lineWidth = 2.2;
-      if (p.variant === 0) {
-        // Mini inked roast drumstick
-        ctx.fillStyle = '#C2621A';
-        ctx.beginPath();
-        ctx.ellipse(-r * 0.2, 0, r * 0.72, r * 0.52, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      } else if (p.variant === 1) {
-        // Mini crimson potion
-        ctx.fillStyle = '#E11D48';
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      } else {
-        // Mini minted gold coin
-        ctx.fillStyle = '#FFE14D';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, r * 0.72, r * 0.84, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
+      ctx.lineWidth = 2.0;
+      ctx.fillStyle = p.variant === 0 ? '#C2621A' : p.variant === 1 ? '#E11D48' : '#FFE14D';
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.9);
+      ctx.lineTo(r * 0.8, 0);
+      ctx.lineTo(0, r * 0.9);
+      ctx.lineTo(-r * 0.8, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       break;
     }
     case 'stars':
-    case 'star_burst': {
-      // Crisp white 6-point radial cel hit-spark
-      const sparkR = p.size * (1 - progress * 0.35);
-      drawRadialSixPointHitSpark(ctx, sparkR, p.color || '#FFE14D');
+    case 'star_burst':
+      drawAsymHitSparkFallback(ctx, p.size * (1 - progress * 0.35), p.color || '#FFE14D');
       break;
-    }
     case 'hearts': {
       ctx.fillStyle = p.color;
       ctx.strokeStyle = CEL_INK;
@@ -280,44 +264,48 @@ export function drawTransformedParticle(
     }
     case 'frost': {
       const fr = p.size * (1 - progress * 0.25);
-      ctx.strokeStyle = p.color;
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      for (let k = 0; k < 3; k++) {
-        const a = (k * Math.PI) / 3;
-        ctx.beginPath();
-        ctx.moveTo(-Math.cos(a) * fr, -Math.sin(a) * fr);
-        ctx.lineTo(Math.cos(a) * fr, Math.sin(a) * fr);
-        ctx.stroke();
-      }
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = CEL_INK;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(0, 0, fr * 0.28, 0, Math.PI * 2);
+      ctx.moveTo(0, -fr * 1.25);
+      ctx.lineTo(fr * 0.55, 0);
+      ctx.lineTo(0, fr * 1.25);
+      ctx.lineTo(-fr * 0.55, 0);
+      ctx.closePath();
       ctx.fill();
+      ctx.stroke();
       break;
     }
     case 'petals': {
+      const s = p.size * 0.72;
       ctx.fillStyle = p.color;
       ctx.strokeStyle = CEL_INK;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.ellipse(0, 0, p.size * 0.72, p.size * 0.4, 0, 0, Math.PI * 2);
+      ctx.moveTo(-s, 0);
+      ctx.quadraticCurveTo(-s * 0.2, -s * 0.7, s, -s * 0.2);
+      ctx.lineTo(s * 0.7, 0);
+      ctx.lineTo(s, s * 0.2);
+      ctx.quadraticCurveTo(-s * 0.2, s * 0.7, -s, 0);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
       break;
     }
     case 'magic_cast_burst':
     case 'level_up_pillar':
-    case 'ultimate_aura': {
+    case 'ultimate_aura':
+    case 'splash': {
       const ur = p.size * (1 - progress * 0.35);
       ctx.fillStyle = p.color;
       ctx.strokeStyle = CEL_INK;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(0, -ur * 1.42);
-      ctx.lineTo(ur * 0.56, 0);
-      ctx.lineTo(0, ur * 1.42);
-      ctx.lineTo(-ur * 0.56, 0);
+      ctx.moveTo(0, -ur * 1.38);
+      ctx.lineTo(ur * 0.54, 0);
+      ctx.lineTo(0, ur * 1.38);
+      ctx.lineTo(-ur * 0.54, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();

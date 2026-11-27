@@ -1,68 +1,123 @@
 import { SHIELD_MAX_HP, clamp } from '@monkeys-law/shared';
 import type { PackedPlayer } from '@monkeys-law/shared';
-import {
-  CANVAS_FONT_NAMEPLATE,
-  CANVAS_GOLD,
-  CANVAS_MINT,
-  CANVAS_VERMILION,
-} from '../arenaTheme.js';
-import { measureCachedTextWidth } from '../canvasRenderUtils.js';
+import { CANVAS_GOLD, CANVAS_VERMILION } from '../arenaTheme.js';
+import { traceRegularPolygon } from '../canvasShapes.js';
 import { CEL_INK, CEL_INNER_LINE } from './celArtStyle.js';
+import { drawPlayerNameplate } from './mascotActorOverlays.js';
 
+export { drawPlayerNameplate };
+
+/**
+ * Faceted hexagonal crystalline energy barrier with warm-ink outer rim, prismatic bevel,
+ * and fracture lines when low (replaces plain circular shield bubble).
+ */
 export function drawShieldBubble(ctx: CanvasRenderingContext2D, p: PackedPlayer, r: number): void {
   const hpRatio = clamp(p.shieldHp / SHIELD_MAX_HP, 0.15, 1);
-  const bubbleR = r * (0.82 + hpRatio * 0.72);
+  const hexR = r * (0.82 + hpRatio * 0.72);
+  const isCritical = hpRatio < 0.35;
+
   ctx.save();
   ctx.translate(p.x, p.y);
-  ctx.fillStyle = p.color;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  ctx.fillStyle = isCritical ? '#EF4444' : p.color;
   ctx.globalAlpha = 0.22;
-  ctx.beginPath();
-  ctx.arc(0, 0, bubbleR, 0, Math.PI * 2);
+  traceRegularPolygon(ctx, 6, hexR, -Math.PI / 6);
   ctx.fill();
 
-  ctx.globalAlpha = 0.85;
+  ctx.globalAlpha = 0.34;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.moveTo(0, -hexR * 0.88);
+  ctx.lineTo(-hexR * 0.76, -hexR * 0.44);
+  ctx.lineTo(-hexR * 0.36, -hexR * 0.08);
+  ctx.lineTo(hexR * 0.34, -hexR * 0.56);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.globalAlpha = 0.9;
   ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 4.0;
-  ctx.beginPath();
-  ctx.arc(0, 0, bubbleR, 0, Math.PI * 2);
+  ctx.lineWidth = 4.2;
+  traceRegularPolygon(ctx, 6, hexR, -Math.PI / 6);
   ctx.stroke();
 
-  ctx.strokeStyle = hpRatio < 0.3 ? '#EF4444' : '#FFFFFF';
-  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = isCritical ? '#FCA5A5' : '#E0F2FE';
+  ctx.lineWidth = 2.0;
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-  ctx.beginPath();
-  ctx.ellipse(
-    -bubbleR * 0.35,
-    -bubbleR * 0.35,
-    bubbleR * 0.26,
-    bubbleR * 0.12,
-    -0.7,
-    0,
-    Math.PI * 2,
-  );
-  ctx.fill();
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 1.6;
+  ctx.globalAlpha = 0.72;
+  for (let i = 0; i < 3; i++) {
+    const a = -Math.PI / 6 + (i * Math.PI * 2) / 3;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * hexR * 0.72, Math.sin(a) * hexR * 0.72);
+    ctx.lineTo(Math.cos(a) * hexR * 0.95, Math.sin(a) * hexR * 0.95);
+    ctx.stroke();
+  }
+
+  if (hpRatio < 0.45) {
+    ctx.globalAlpha = 0.88;
+    ctx.strokeStyle = CEL_INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-hexR * 0.35, -hexR * 0.55);
+    ctx.lineTo(-hexR * 0.12, -hexR * 0.16);
+    ctx.lineTo(-hexR * 0.32, hexR * 0.12);
+    ctx.moveTo(hexR * 0.42, hexR * 0.2);
+    ctx.lineTo(hexR * 0.14, hexR * 0.02);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
+/**
+ * Sharp 4-point diagonal golden star-glint + cross-flash + angled energy buckler arcs
+ * for perfect parry (replaces plain circular double ring).
+ */
 export function drawParryGoldRing(
   ctx: CanvasRenderingContext2D,
   p: PackedPlayer,
   r: number,
   time: number,
 ): void {
+  const pulse = 1 + Math.sin(time * 32) * 0.1;
+  const rad = (r + 16) * pulse;
   ctx.save();
   ctx.translate(p.x, p.y);
-  ctx.strokeStyle = '#FFE14D';
-  ctx.lineWidth = 4.5;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  for (let side = -1; side <= 1; side += 2) {
+    ctx.fillStyle = '#FFE14D';
+    ctx.strokeStyle = CEL_INK;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(side * (rad * 0.52), -rad * 0.84);
+    ctx.lineTo(side * (rad * 1.12), -rad * 0.32);
+    ctx.lineTo(side * (rad * 1.12), rad * 0.32);
+    ctx.lineTo(side * (rad * 0.52), rad * 0.84);
+    ctx.lineTo(side * (rad * 0.78), 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 2.0;
   ctx.beginPath();
-  ctx.arc(0, 0, r + 15 + Math.sin(time * 30) * 3, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.arc(0, 0, r + 10, 0, Math.PI * 2);
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4 + Math.PI / 4;
+    const len = k % 2 === 0 ? rad * (k % 4 === 0 ? 1.24 : 0.92) : rad * 0.18;
+    const px = Math.cos(a) * len;
+    const py = Math.sin(a) * len;
+    if (k === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
   ctx.stroke();
   ctx.restore();
 }
@@ -74,22 +129,38 @@ export function drawDizzyStars(
   time: number,
 ): void {
   ctx.save();
-  ctx.translate(p.x, p.y - r - 10);
+  ctx.translate(p.x, p.y - r - 11);
+  ctx.lineJoin = 'round';
   for (let i = 0; i < 3; i++) {
     const a = time * 5.2 + (i * Math.PI * 2) / 3;
-    const sx = Math.cos(a) * (r * 0.9);
+    const sx = Math.cos(a) * (r * 0.92);
     const sy = Math.sin(a) * 6;
+    const sz = 5.4;
     ctx.fillStyle = CANVAS_GOLD;
     ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = CEL_INNER_LINE + 0.3;
+    ctx.lineWidth = CEL_INNER_LINE + 0.2;
     ctx.beginPath();
-    ctx.arc(sx, sy, 4.2, 0, Math.PI * 2);
+    ctx.moveTo(sx, sy - sz);
+    ctx.lineTo(sx + sz * 0.36, sy - sz * 0.32);
+    ctx.lineTo(sx + sz, sy);
+    ctx.lineTo(sx + sz * 0.36, sy + sz * 0.32);
+    ctx.lineTo(sx, sy + sz);
+    ctx.lineTo(sx - sz * 0.36, sy + sz * 0.32);
+    ctx.lineTo(sx - sz, sy);
+    ctx.lineTo(sx - sz * 0.36, sy - sz * 0.32);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
   }
   ctx.restore();
 }
 
+/**
+ * Distinct non-circular status glyphs (zero dashed ground ellipses):
+ * - `impulseImmune`: rising golden shield-chevron ticks flanking fighter
+ * - `invertControls`: twin jagged violet confusion zigzag sparks around crown
+ * - `slippery`: crystalline cyan frost-shard wedges flanking boots
+ */
 export function drawStatusRings(
   ctx: CanvasRenderingContext2D,
   p: PackedPlayer,
@@ -97,37 +168,70 @@ export function drawStatusRings(
   time: number,
 ): void {
   if (p.lifecycle !== 'ALIVE') return;
-  const baseY = r * 0.9;
-  const rx = r * 1.18;
-  const ry = Math.max(5.5, r * 0.3);
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
 
   if (p.impulseImmune) {
-    ctx.strokeStyle = `rgba(254, 240, 138, ${(0.55 + Math.sin(time * 16) * 0.25).toFixed(3)})`;
-    ctx.lineWidth = 2.0;
-    ctx.setLineDash([5, 4]);
-    ctx.beginPath();
-    ctx.ellipse(0, baseY, rx + 2, ry + 1, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    const lift = (time * 26) % 16;
+    ctx.globalAlpha = 0.84;
+    ctx.fillStyle = '#FFE14D';
+    ctx.strokeStyle = CEL_INK;
+    ctx.lineWidth = 1.6;
+    for (let side = -1; side <= 1; side += 2) {
+      const cx = side * (r * 1.08);
+      const cy = r * 0.25 - lift;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 7);
+      ctx.lineTo(cx + 5.5, cy + 2);
+      ctx.lineTo(cx, cy - 1);
+      ctx.lineTo(cx - 5.5, cy + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
   }
 
   if (p.invertControls) {
-    ctx.strokeStyle = 'rgba(200, 155, 255, 0.82)';
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.ellipse(0, baseY, rx + 1, ry + 0.6, 0, time * 4.5, time * 4.5 + Math.PI);
-    ctx.stroke();
+    const jitter = Math.sin(time * 16) * 3;
+    ctx.globalAlpha = 0.9;
+    for (let side = -1; side <= 1; side += 2) {
+      const bx = side * (r * 0.85);
+      const by = -r * 0.65 + jitter * side;
+      ctx.beginPath();
+      ctx.moveTo(bx - 5, by - 4);
+      ctx.lineTo(bx + 1, by - 9);
+      ctx.lineTo(bx - 2, by);
+      ctx.lineTo(bx + 5, by - 5);
+      ctx.strokeStyle = CEL_INK;
+      ctx.lineWidth = 4.0;
+      ctx.stroke();
+      ctx.strokeStyle = '#C084FC';
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+    }
   }
 
   if (p.slippery) {
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
-    ctx.lineWidth = 1.8;
-    ctx.setLineDash([3, 5]);
-    ctx.beginPath();
-    ctx.ellipse(0, baseY, rx, ry, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    const baseY = r * 0.86;
+    const shift = Math.sin(time * 12) * 2.5;
+    ctx.globalAlpha = 0.88;
+    ctx.fillStyle = '#7DD3FC';
+    ctx.strokeStyle = CEL_INK;
+    ctx.lineWidth = 1.6;
+    for (let side = -1; side <= 1; side += 2) {
+      const fx = side * (r * 0.96) + shift * side;
+      ctx.beginPath();
+      ctx.moveTo(fx, baseY - 8);
+      ctx.lineTo(fx + side * 6, baseY + 1);
+      ctx.lineTo(fx, baseY + 5);
+      ctx.lineTo(fx - side * 4, baseY + 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
   }
+  ctx.restore();
 }
 
 export function drawVectorLeaderCrown(ctx: CanvasRenderingContext2D, x: number, y: number): void {
@@ -154,7 +258,11 @@ export function drawVectorLeaderCrown(ctx: CanvasRenderingContext2D, x: number, 
 
   ctx.fillStyle = CANVAS_VERMILION;
   ctx.beginPath();
-  ctx.arc(0, -5.2, 1.9, 0, Math.PI * 2);
+  ctx.moveTo(0, -7.2);
+  ctx.lineTo(2.1, -5.1);
+  ctx.lineTo(0, -3.0);
+  ctx.lineTo(-2.1, -5.1);
+  ctx.closePath();
   ctx.fill();
   ctx.restore();
 }
@@ -171,8 +279,7 @@ export function drawDisconnectedBadge(
   ctx.fillStyle = CANVAS_GOLD;
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.arc(0, 0, 10, 0, Math.PI * 2);
+  traceRegularPolygon(ctx, 6, 10.5, -Math.PI / 6);
   ctx.fill();
   ctx.stroke();
 
@@ -186,52 +293,5 @@ export function drawDisconnectedBadge(
   ctx.lineTo(0.4, -0.8);
   ctx.closePath();
   ctx.fill();
-  ctx.restore();
-}
-
-/**
- * Compact PvP nameplate pill (never rendered in PvE / belt-scroll mode where hero names live in the top HUD).
- */
-export function drawPlayerNameplate(
-  ctx: CanvasRenderingContext2D,
-  p: PackedPlayer,
-  visualR: number,
-): void {
-  ctx.save();
-  ctx.font = CANVAS_FONT_NAMEPLATE;
-  const textWidth = measureCachedTextWidth(ctx, CANVAS_FONT_NAMEPLATE, p.name);
-  const botMarkerW = p.isBot && p.team !== 'enemies' && p.team !== 'neutral' ? 10 : 0;
-  const padX = 8;
-  const pillW = textWidth + padX * 2 + botMarkerW;
-  const pillH = 20;
-  const pillX = p.x - pillW * 0.5;
-  const pillY = p.y - visualR - 32;
-
-  ctx.fillStyle = 'rgba(24, 20, 18, 0.86)';
-  ctx.beginPath();
-  ctx.roundRect(pillX, pillY, pillW, pillH, 6);
-  ctx.fill();
-
-  ctx.strokeStyle = p.color || CEL_INK;
-  ctx.lineWidth = 1.8;
-  ctx.stroke();
-
-  if (botMarkerW > 0) {
-    const mx = pillX + padX + 3;
-    const my = pillY + pillH * 0.5;
-    ctx.fillStyle = CANVAS_MINT;
-    ctx.beginPath();
-    ctx.moveTo(mx, my - 3.2);
-    ctx.lineTo(mx + 3.2, my);
-    ctx.lineTo(mx, my + 3.2);
-    ctx.lineTo(mx - 3.2, my);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  ctx.fillStyle = '#FFFDF5';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(p.name, p.x + botMarkerW * 0.5, pillY + pillH * 0.5 + 0.5);
   ctx.restore();
 }

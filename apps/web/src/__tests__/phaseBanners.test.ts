@@ -37,6 +37,7 @@ import type { AnnouncementToast } from '../ui/PhaseBanners.js';
 import { TopRuleBar } from '../ui/TopRuleBar.js';
 import { areHeroDockCardPropsEqual } from '../ui/banners/HeroDockCard.js';
 import type { HeroDockCardProps } from '../ui/banners/HeroDockCard.js';
+import { LobbyDesktopMapStrip } from '../ui/lobby/LobbyDesktopMapStrip.js';
 import { computeFighterStatBars } from '../ui/shared/fighterStats.js';
 import {
   MemoryStorage,
@@ -1121,8 +1122,135 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
       'en',
       createElement(TopRuleBar, { activeRules: [], isPve: false }),
     );
+    expect(pvpEmptyHtml).toContain('data-testid="top-rule-bar-tarot-tray"');
+    expect(pvpEmptyHtml).toContain('va-tarot-notch');
     expect(pvpEmptyHtml).toContain('Slot 1');
     expect(pvpEmptyHtml).toContain('Slot 6');
     expect(pvpEmptyHtml).not.toContain('data-testid="top-rule-bar-pve-clear"');
+  });
+
+  it('renders forged cel-storybook PvP HUD plaques, unclipped combo tags, carved timer shield, hardware switches, opaque PvE bar troughs, and lobby stage scroll chevrons', () => {
+    const local = makePackedPlayer({ id: 'p1', name: 'GildedLock', damagePct: 55, comboCount: 5 });
+    const rival = makePackedPlayer({ id: 'p2', name: 'VoltBot', damagePct: 35, comboCount: 0 });
+    const pvpHtml = renderPhaseBanners('en', {
+      packedPlayers: [local, rival],
+      localPlayerId: 'p1',
+      phaseTimeLeftSec: 73,
+    });
+
+    expect(pvpHtml).toContain('data-testid="pvp-standings-crest"');
+    expect(pvpHtml).toContain('data-testid="pvp-match-banner"');
+    expect(pvpHtml).toContain('data-testid="pvp-timer-shield"');
+    expect(pvpHtml).toContain('>73s<');
+    expect(pvpHtml).toContain('data-testid="pvp-fighter-dock"');
+    expect(pvpHtml).toContain('pt-7');
+    expect(pvpHtml).toContain('overflow-x-auto');
+    expect(pvpHtml).not.toContain('md:overflow-visible');
+    expect(pvpHtml).toContain('min-w-[164px] max-w-[194px]');
+    expect(pvpHtml).toContain('data-testid="pvp-fighter-plaque-p1"');
+    expect(pvpHtml).toContain('va-brawler-plaque-local');
+    expect(pvpHtml).toContain('overflow-visible');
+    expect(pvpHtml).toContain('data-testid="pvp-combo-tag-p1"');
+    expect(pvpHtml).toContain('va-hardware-switch');
+    expect(pvpHtml).not.toContain('backdrop-blur');
+
+    const beltHero = makePackedPlayer({
+      id: 'h1',
+      name: 'NeonPeach',
+      team: 'heroes',
+      role: 'hero',
+      hp: 160,
+      maxHp: 200,
+      mana: 70,
+      maxMana: 100,
+    });
+    const beltPveHtml = renderPhaseBanners('en', {
+      packedPlayers: [beltHero],
+      localPlayerId: 'h1',
+      pveState: {
+        missionId: 'ch1_crownhold_keep',
+        isSideQuest: false,
+        chapterNumber: 1,
+        chapterTitle: 'Siege of Crownhold Keep',
+        chapterTitleZh: '王冠堡垒围攻战',
+        difficulty: 'normal',
+        stageStyle: 'belt_scroll',
+        waveIndex: 1,
+        totalWaves: 3,
+        enemiesRemaining: 2,
+        enemiesDefeatedTotal: 0,
+        partyGold: 10,
+        activeRelicIds: [],
+        completedChapters: [],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        trueEndingUnlocked: false,
+        campaignElapsedSec: 12,
+      },
+    });
+    expect(beltPveHtml).toContain('data-testid="pve-party-hud-canopy"');
+    expect(beltPveHtml).not.toContain('bg-[#1b1412]/82');
+    expect(beltPveHtml).not.toContain('bg-[#14191e]/82');
+    expect(beltPveHtml).not.toContain('bg-[#1a141c]/80');
+
+    const mapStripEn = renderWithLocale(
+      'en',
+      createElement(LobbyDesktopMapStrip, {
+        isHost: true,
+        isPve: false,
+        missionPickerOpen: false,
+        activeMission: {
+          id: 'ch1_crownhold_keep',
+          isSideQuest: false,
+          chapterNumber: 1,
+          title: 'Siege of Crownhold Keep',
+          titleZh: '王冠堡垒围攻战',
+          subtitle: '',
+          subtitleZh: '',
+          mapId: 'crownhold_keep',
+          bossId: 'warden_crag',
+          waves: [],
+          openingDialogue: [],
+          clearDialogue: [],
+          relicPool: [],
+        } as unknown as Parameters<typeof LobbyDesktopMapStrip>[0]['activeMission'],
+        activeMapId: 'crownhold_keep',
+        discoveredSecretsCount: 0,
+        onToggleMissionPicker: () => {},
+        onSelectMap: () => {},
+      }),
+    );
+    expect(mapStripEn).toContain('data-testid="lobby-map-scroll-left"');
+    expect(mapStripEn).toContain('data-testid="lobby-map-scroll-right"');
+    expect(mapStripEn).toContain('Scroll stages right');
+
+    const mapStripZh = renderWithLocale(
+      'zh-CN',
+      createElement(LobbyDesktopMapStrip, {
+        isHost: true,
+        isPve: false,
+        missionPickerOpen: false,
+        activeMission: {
+          id: 'ch1_crownhold_keep',
+          isSideQuest: false,
+          chapterNumber: 1,
+          title: 'Siege of Crownhold Keep',
+          titleZh: '王冠堡垒围攻战',
+          subtitle: '',
+          subtitleZh: '',
+          mapId: 'crownhold_keep',
+          bossId: 'warden_crag',
+          waves: [],
+          openingDialogue: [],
+          clearDialogue: [],
+          relicPool: [],
+        } as unknown as Parameters<typeof LobbyDesktopMapStrip>[0]['activeMission'],
+        activeMapId: 'crownhold_keep',
+        discoveredSecretsCount: 0,
+        onToggleMissionPicker: () => {},
+        onSelectMap: () => {},
+      }),
+    );
+    expect(mapStripZh).toContain('向右滚动舞台');
   });
 });

@@ -1,7 +1,16 @@
-import { clamp } from '@monkeys-law/shared';
-import type { MapCatalogEntry, PackedArena, PackedPlayer } from '@monkeys-law/shared';
+import { CAMERA_DEFAULT_ZOOM, clamp } from '@monkeys-law/shared';
+import type {
+  MapCatalogEntry,
+  PackedArena,
+  PackedPlayer,
+  PveScrollBounds,
+} from '@monkeys-law/shared';
 
 const GLOBAL_CAMERA_MIN_ZOOM = 0.12;
+const scratchGlobalFrame = { x: 0, y: 0, zoom: 1 };
+const scratchPriorityTargets: PackedPlayer[] = [];
+const scratchFallbackTargets: PackedPlayer[] = [];
+const scratchAutoFrame = { x: 0, y: -14, zoom: CAMERA_DEFAULT_ZOOM };
 
 export function playerRenderY(p: PackedPlayer, hasBeltPlane: boolean): number {
   return p.y + (hasBeltPlane && typeof p.z === 'number' && Number.isFinite(p.z) ? p.z : 0);
@@ -55,8 +64,23 @@ export function computeGlobalCameraFrame(
   baseScale: number,
   minZoom: number,
   maxZoom: number,
+  scrollBounds?: PveScrollBounds | null,
 ): CameraTargetFrame {
   const bz = arena.blastZone;
+  if (arena.beltPlane && scrollBounds) {
+    const fL = scrollBounds.minX - 30;
+    const fR = scrollBounds.maxX + 30;
+    const desiredScale = Math.min(safeW / Math.max(480, fR - fL), safeH / 540);
+    scratchGlobalFrame.x = (fL + fR) * 0.5;
+    scratchGlobalFrame.y = arena.beltPlane.groundY - 40;
+    scratchGlobalFrame.zoom = clamp(
+      desiredScale / Math.max(0.001, baseScale),
+      Math.min(minZoom, GLOBAL_CAMERA_MIN_ZOOM),
+      maxZoom,
+    );
+    return scratchGlobalFrame;
+  }
+
   const baseBounds = arena.playableBounds ?? mapEntry?.playableBounds;
   let sL = baseBounds ? baseBounds.left : Infinity;
   let sR = baseBounds ? baseBounds.right : -Infinity;
@@ -97,13 +121,88 @@ export function computeGlobalCameraFrame(
   const fB = Math.min(bz.bottom, sB + 100);
   const desiredScale = Math.min(safeW / Math.max(480, fR - fL), safeH / Math.max(300, fB - fT));
 
-  return {
-    x: (fL + fR) * 0.5,
-    y: (fT + fB) * 0.5,
-    zoom: clamp(
-      desiredScale / Math.max(0.001, baseScale),
-      Math.min(minZoom, GLOBAL_CAMERA_MIN_ZOOM),
-      maxZoom,
-    ),
-  };
+  scratchGlobalFrame.x = (fL + fR) * 0.5;
+  scratchGlobalFrame.y = (fT + fB) * 0.5;
+  scratchGlobalFrame.zoom = clamp(
+    desiredScale / Math.max(0.001, baseScale),
+    Math.min(minZoom, GLOBAL_CAMERA_MIN_ZOOM),
+    maxZoom,
+  );
+  return scratchGlobalFrame;
+}
+
+export function computeAutoCameraFrame(
+  players: readonly PackedPlayer[],
+  bz: PackedArena['blastZone'],
+  isPve: boolean,
+  isLargeMap: boolean,
+  hasBeltPlane: boolean,
+  safeW: number,
+  safeH: number,
+  baseScale: number,
+  minZoom: number,
+  maxZoom: number,
+): CameraTargetFrame {
+  const useSquadPriority = isPve || isLargeMap;
+  scratchPriorityTargets.length = 0;
+  scratchFallbackTargets.length = 0;
+
+  try {
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i]!;
+      if (p.lifecycle !== 'ALIVE') continue;
+      scratchFallbackTargets.push(p);
+      if (
+        !useSquadPriority ||
+        (p.team !== 'enemies' && p.team !== 'neutral') ||
+        p.role === 'boss' ||
+        p.role === 'miniboss'
+      ) {
+        scratchPriorityTargets.push(p);
+      }
+    }
+
+    const tracked =
+      scratchPriorityTargets.length > 0 ? scratchPriorityTargets : scratchFallbackTargets;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    for (let i = 0; i < tracked.length; i++) {
+      const p = tracked[i]!;
+      const px = clamp(p.x + p.vx * 0.1, bz.left + 120, bz.right - 120);
+      const py = clamp(playerRenderY(p, hasBeltPlane) + p.vy * 0.07, bz.top + 100, bz.bottom - 80);
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
+    }
+
+    let x = 0;
+    let y = -14;
+    let zoom = clamp(CAMERA_DEFAULT_ZOOM, minZoom, maxZoom);
+
+    if (tracked.length > 0) {
+      const fighterMidX = (minX + maxX) * 0.5;
+      const fighterMidY = (minY + maxY) * 0.5;
+      const centerBiasX = isLargeMap ? 1.0 : 0.92;
+      const centerBiasY = isLargeMap ? 1.0 : 0.86;
+      x = fighterMidX * centerBiasX;
+      y = fighterMidY * centerBiasY - 10;
+
+      const spanX = Math.max(460, maxX - minX + 380);
+      const spanY = Math.max(280, maxY - minY + 280);
+      const desiredScale = Math.min(safeW / spanX, safeH / spanY);
+      zoom = clamp(desiredScale / Math.max(0.001, baseScale), minZoom, maxZoom);
+    }
+
+    scratchAutoFrame.x = x;
+    scratchAutoFrame.y = y;
+    scratchAutoFrame.zoom = zoom;
+    return scratchAutoFrame;
+  } finally {
+    scratchPriorityTargets.length = 0;
+    scratchFallbackTargets.length = 0;
+  }
 }

@@ -1,7 +1,60 @@
 import { clamp, getWeaponDef } from '@monkeys-law/shared';
 import type { PackedPlayer } from '@monkeys-law/shared';
 import { computeThreePhaseCurve, lerp } from './mascotTypes.js';
-import type { FighterHandRig } from './mascotTypes.js';
+import type { FighterHandRig, HandPose } from './mascotTypes.js';
+
+const SCRATCH_BACK_HAND: HandPose = { x: 0, y: 0, angle: 0, scale: 1, style: 'open' };
+const SCRATCH_FRONT_HAND: HandPose = { x: 0, y: 0, angle: 0, scale: 1, style: 'grip' };
+const SCRATCH_WEAPON_RIG: FighterHandRig = {
+  back: SCRATCH_BACK_HAND,
+  front: SCRATCH_FRONT_HAND,
+  weaponAnchorX: 0,
+  weaponAnchorY: 0,
+  weaponAngle: 0,
+  weaponSwingActive: false,
+  weaponSwingFade: 0,
+};
+
+/**
+ * Populates and returns a reusable scratch `FighterHandRig` (zero per-frame object allocations).
+ * Callers consume the returned rig immediately within the same fighter render pass.
+ */
+export function fillScratchWeaponHandRig(
+  backX: number,
+  backY: number,
+  backAngle: number,
+  backScale: number,
+  backStyle: HandPose['style'],
+  frontX: number,
+  frontY: number,
+  frontAngle: number,
+  frontScale: number,
+  frontStyle: HandPose['style'],
+  weaponAnchorX: number,
+  weaponAnchorY: number,
+  weaponAngle: number,
+  weaponSwingActive: boolean,
+  weaponSwingFade: number,
+): FighterHandRig {
+  SCRATCH_BACK_HAND.x = backX;
+  SCRATCH_BACK_HAND.y = backY;
+  SCRATCH_BACK_HAND.angle = backAngle;
+  SCRATCH_BACK_HAND.scale = backScale;
+  SCRATCH_BACK_HAND.style = backStyle;
+
+  SCRATCH_FRONT_HAND.x = frontX;
+  SCRATCH_FRONT_HAND.y = frontY;
+  SCRATCH_FRONT_HAND.angle = frontAngle;
+  SCRATCH_FRONT_HAND.scale = frontScale;
+  SCRATCH_FRONT_HAND.style = frontStyle;
+
+  SCRATCH_WEAPON_RIG.weaponAnchorX = weaponAnchorX;
+  SCRATCH_WEAPON_RIG.weaponAnchorY = weaponAnchorY;
+  SCRATCH_WEAPON_RIG.weaponAngle = weaponAngle;
+  SCRATCH_WEAPON_RIG.weaponSwingActive = weaponSwingActive;
+  SCRATCH_WEAPON_RIG.weaponSwingFade = weaponSwingFade;
+  return SCRATCH_WEAPON_RIG;
+}
 
 /**
  * 3-phase keyframed hand rigs for heavy 2H melee (`hammer`, `greatsword`) and draw-slash (`katana`).
@@ -51,21 +104,23 @@ export function computeMeleeWeaponHandRig(
     const cosA = Math.cos(angle);
     const sinA = Math.sin(angle);
     const pommelGap = r * 0.28;
-    return {
-      front: { x: anchorX, y: anchorY, angle, scale: punchScale, style: 'grip' },
-      back: {
-        x: anchorX - cosA * pommelGap,
-        y: anchorY - sinA * pommelGap,
-        angle,
-        scale: punchScale * 0.94,
-        style: 'grip',
-      },
-      weaponAnchorX: anchorX,
-      weaponAnchorY: anchorY,
-      weaponAngle: angle,
-      weaponSwingActive: curve !== null && curve.activeAlpha > 0.02,
-      weaponSwingFade: curve ? curve.activeAlpha : 0,
-    };
+    return fillScratchWeaponHandRig(
+      anchorX - cosA * pommelGap,
+      anchorY - sinA * pommelGap,
+      angle,
+      punchScale * 0.94,
+      'grip',
+      anchorX,
+      anchorY,
+      angle,
+      punchScale,
+      'grip',
+      anchorX,
+      anchorY,
+      angle,
+      curve !== null && curve.activeAlpha > 0.02,
+      curve ? curve.activeAlpha : 0,
+    );
   }
 
   const spec = getWeaponDef('katana').meleeSpec;
@@ -107,13 +162,21 @@ export function computeMeleeWeaponHandRig(
     }
   }
 
-  return {
-    front: { x: frontX, y: frontY, angle, scale: punchScale, style: 'grip' },
-    back: { x: backX, y: backY, angle: -2.4, scale: 0.94, style: 'open' },
-    weaponAnchorX: frontX,
-    weaponAnchorY: frontY,
-    weaponAngle: angle,
-    weaponSwingActive: curve !== null && curve.activeAlpha > 0.02,
-    weaponSwingFade: curve ? curve.activeAlpha : 0,
-  };
+  return fillScratchWeaponHandRig(
+    backX,
+    backY,
+    -2.4,
+    0.94,
+    'open',
+    frontX,
+    frontY,
+    angle,
+    punchScale,
+    'grip',
+    frontX,
+    frontY,
+    angle,
+    curve !== null && curve.activeAlpha > 0.02,
+    curve ? curve.activeAlpha : 0,
+  );
 }

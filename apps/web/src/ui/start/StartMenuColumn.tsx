@@ -49,7 +49,7 @@ export function StartMenuColumn({
     <div className="pointer-events-none mt-3 flex w-full flex-col justify-between lg:mt-0 lg:w-[408px] lg:shrink-0 xl:w-[432px]">
       <header className="va-pop-in pointer-events-auto lg:pt-2">
         <div className="flex items-center gap-3 sm:gap-4">
-          <div className="h-14 w-14 shrink-0 -rotate-6 overflow-hidden rounded-full border-[3px] border-[#09120c] bg-[#14231a] shadow-[0_5px_0_#09120c,0_12px_24px_rgba(4,10,6,0.55)] ring-2 ring-[#f4c430] sm:h-[72px] sm:w-[72px]">
+          <div className="h-14 w-14 shrink-0 -rotate-6 overflow-hidden rounded-full border-[3px] border-[#181412] bg-[#14231a] shadow-[0_5px_0_#12100e,0_12px_24px_rgba(4,10,6,0.55)] ring-2 ring-[#f4c430] sm:h-[72px] sm:w-[72px]">
             <ArtImage
               src="/art/referee-forge-medallion.jpg"
               alt={messages.startScreen.refereeMedallionAlt}
@@ -192,7 +192,7 @@ export function StartMenuColumn({
               type="button"
               aria-expanded={false}
               onClick={() => onSetJoinExpanded(true)}
-              className="va-arcade-slab va-arcade-btn-secondary group relative w-full cursor-pointer overflow-hidden rounded-xl border-2 border-[#09120c] px-4 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--tone-info)]"
+              className="va-arcade-slab va-arcade-btn-secondary group relative w-full cursor-pointer overflow-hidden rounded-xl border-[2.5px] border-[#181412] px-4 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--tone-info)]"
             >
               <span
                 aria-hidden="true"
@@ -273,7 +273,7 @@ export function StartMenuColumn({
               onOpenCodex();
               ev.currentTarget.blur();
             }}
-            className="va-arcade-tile flex cursor-pointer items-center justify-between gap-2 rounded-xl border-2 border-[#09120c] px-3.5 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4c430]"
+            className="va-arcade-tile flex cursor-pointer items-center justify-between gap-2 rounded-xl border-[2.5px] border-[#181412] px-3.5 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4c430]"
           >
             <span className="inline-flex min-w-0 items-center gap-2">
               <ArenaIcon name="star" size={16} className="shrink-0 text-[#f4c430]" />
@@ -292,7 +292,7 @@ export function StartMenuColumn({
               onOpenControls();
               ev.currentTarget.blur();
             }}
-            className="va-arcade-tile flex cursor-pointer items-center justify-between gap-2 rounded-xl border-2 border-[#09120c] px-3.5 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tone-info)]"
+            className="va-arcade-tile flex cursor-pointer items-center justify-between gap-2 rounded-xl border-[2.5px] border-[#181412] px-3.5 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tone-info)]"
           >
             <span className="inline-flex min-w-0 items-center gap-2">
               <ArenaIcon name="keyboard" size={16} className="shrink-0 text-[var(--tone-info)]" />

@@ -1,7 +1,19 @@
 import { clamp } from '@monkeys-law/shared';
-import { CANVAS_GOLD, CANVAS_VERMILION_BRIGHT, CEL_INK, CEL_SHADOW_COLOR } from '../arenaTheme.js';
+import { CANVAS_GOLD, CEL_INK, CEL_SHADOW_COLOR } from '../arenaTheme.js';
 import { traceRegularPolygon } from '../canvasShapes.js';
+import { drawCitrusMortarSilhouette, drawPetalBombSilhouette } from './entitySilhouettesFlora.js';
+import { EMPTY_LINE_DASH } from './eventCommon.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
+
+export { drawCitrusMortarSilhouette, drawPetalBombSilhouette };
+
+const VAULT_TRAP_DASH: number[] = [7, 5];
+const GENERIC_ENTITY_DASH: number[] = [6, 4];
+const TESLA_RING_SPECS: readonly (readonly [number, number])[] = [
+  [-0.28, 0.56],
+  [-0.02, 0.68],
+  [0.22, 0.78],
+];
 
 export const drawAcidFlaskSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, time) => {
   const wobble = Math.sin(time * 12) * 0.14;
@@ -32,17 +44,6 @@ export const drawAcidFlaskSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, ti
   ctx.lineTo(-r * 0.84, r * 0.84);
   ctx.closePath();
   ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.28, -r * 0.96);
-  ctx.lineTo(r * 0.28, -r * 0.96);
-  ctx.lineTo(r * 0.24, -r * 0.42);
-  ctx.lineTo(r * 0.94, r * 0.78);
-  ctx.quadraticCurveTo(r * 0.96, r * 0.98, r * 0.72, r * 0.98);
-  ctx.lineTo(-r * 0.72, r * 0.98);
-  ctx.quadraticCurveTo(-r * 0.96, r * 0.98, -r * 0.94, r * 0.78);
-  ctx.lineTo(-r * 0.24, -r * 0.42);
-  ctx.closePath();
   ctx.stroke();
 
   ctx.fillStyle = '#8E5B32';
@@ -58,9 +59,6 @@ export const drawAcidFlaskSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, ti
   ctx.restore();
 };
 
-/**
- * Pure 2D orthographic side-view hand-inked vector-cel copper-and-crystal Tesla Coil spire.
- */
 export const drawTeslaPylonSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time, baseAlpha) => {
   const w = ent.w ?? r * 2.1;
   const h = ent.h ?? r * 2.8;
@@ -73,15 +71,12 @@ export const drawTeslaPylonSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, ti
   try {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-
-    // Soft ground oval contact shadow
     ctx.globalAlpha = baseAlpha;
     ctx.fillStyle = CEL_SHADOW_COLOR;
     ctx.beginPath();
     ctx.ellipse(0, hh + 2, hw * 0.98, Math.max(5, hh * 0.16), 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Chunky stone pedestal plinth (2-tone flat cel)
     ctx.fillStyle = '#736E6B';
     ctx.strokeStyle = CEL_INK;
     ctx.lineWidth = 2.8;
@@ -108,7 +103,6 @@ export const drawTeslaPylonSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, ti
     ctx.closePath();
     ctx.stroke();
 
-    // Riveted copper core shaft (2-tone flat cel)
     ctx.fillStyle = '#BD7037';
     ctx.beginPath();
     ctx.roundRect(-hw * 0.28, -hh * 0.56, hw * 0.56, hh * 0.96, 4);
@@ -119,12 +113,10 @@ export const drawTeslaPylonSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, ti
     ctx.roundRect(-hw * 0.28, -hh * 0.56, hw * 0.56, hh * 0.96, 4);
     ctx.stroke();
 
-    // Three stepped brass capacitor torus rings
-    for (const [ry, span] of [
-      [-hh * 0.28, 0.56],
-      [-hh * 0.02, 0.68],
-      [hh * 0.22, 0.78],
-    ] as const) {
+    for (let i = 0; i < TESLA_RING_SPECS.length; i++) {
+      const spec = TESLA_RING_SPECS[i]!;
+      const ry = hh * spec[0];
+      const span = spec[1];
       ctx.fillStyle = '#E0A43B';
       ctx.beginPath();
       ctx.roundRect(-hw * span, ry - 4.5, w * span, 9, 4);
@@ -136,7 +128,6 @@ export const drawTeslaPylonSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, ti
       ctx.stroke();
     }
 
-    // Faceted cel cyan crystal finial at top
     const orbR = Math.max(9.5, hw * 0.46);
     ctx.fillStyle = '#5CD6F5';
     ctx.beginPath();
@@ -171,12 +162,11 @@ export const drawTeslaPylonSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, ti
     ctx.closePath();
     ctx.stroke();
 
-    // Animated crackling cel blue-white electric arcs dancing around crystal tip
     const jitterStep = Math.floor(time * 20);
-    ctx.globalAlpha = baseAlpha * 0.2 * pulse;
+    const flareR = Math.max(14, hw * 0.82) * pulse;
+    ctx.globalAlpha = baseAlpha * 0.34;
     ctx.fillStyle = '#5CD6F5';
-    ctx.beginPath();
-    ctx.arc(0, tipY, Math.max(15, hw * 0.88) * pulse, 0, Math.PI * 2);
+    traceRegularPolygon(ctx, 4, flareR, Math.PI / 4);
     ctx.fill();
 
     ctx.lineJoin = 'bevel';
@@ -192,9 +182,9 @@ export const drawTeslaPylonSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, ti
       const mx = (x0 + x2) * 0.5 - Math.sin(a) * perp;
       const my = (y0 + y2) * 0.5 + Math.cos(a) * perp;
 
-      ctx.globalAlpha = baseAlpha * 0.72;
+      ctx.globalAlpha = baseAlpha * 0.74;
       ctx.strokeStyle = '#38BDF8';
-      ctx.lineWidth = 3.6;
+      ctx.lineWidth = 3.4;
       ctx.beginPath();
       ctx.moveTo(x0, y0);
       ctx.lineTo(mx, my);
@@ -203,39 +193,12 @@ export const drawTeslaPylonSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, ti
 
       ctx.globalAlpha = baseAlpha * 0.96;
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
     }
   } finally {
     ctx.restore();
   }
-};
-
-export const drawPetalBombSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, time) => {
-  const pulse = 1 + Math.sin(time * 18) * 0.1;
-  ctx.save();
-  ctx.rotate(time * 2.5);
-  ctx.scale(pulse, pulse);
-
-  ctx.fillStyle = '#FB7185';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.6;
-  for (let i = 0; i < 5; i++) {
-    ctx.save();
-    ctx.rotate((i * Math.PI * 2) / 5);
-    ctx.beginPath();
-    ctx.ellipse(0, -r * 0.58, r * 0.34, r * 0.52, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  ctx.fillStyle = '#FFE066';
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.36, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
 };
 
 export const drawVaultTrapSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, time) => {
@@ -245,11 +208,11 @@ export const drawVaultTrapSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, ti
 
   ctx.strokeStyle = CANVAS_GOLD;
   ctx.lineWidth = 2.6;
-  ctx.setLineDash([7, 5]);
+  ctx.setLineDash(VAULT_TRAP_DASH);
   ctx.lineDashOffset = -time * 24;
   traceRegularPolygon(ctx, 8, r * 1.25, time * 0.8);
   ctx.stroke();
-  ctx.setLineDash([]);
+  ctx.setLineDash(EMPTY_LINE_DASH);
 
   ctx.fillStyle = '#E8B838';
   ctx.strokeStyle = CEL_INK;
@@ -258,7 +221,6 @@ export const drawVaultTrapSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, ti
   ctx.fill();
   ctx.stroke();
 
-  // Obsidian vault sigil diamond & glowing amber crown-star center
   ctx.fillStyle = '#242026';
   traceRegularPolygon(ctx, 4, r * 0.56, 0);
   ctx.fill();
@@ -268,51 +230,16 @@ export const drawVaultTrapSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, ti
   ctx.restore();
 };
 
-export const drawCitrusMortarSilhouette: EntitySilhouetteDrawer = (ctx, ent, r) => {
-  const ang = ent.vx === 0 && ent.vy === 0 ? 0 : Math.atan2(ent.vy, ent.vx);
-  ctx.save();
-  ctx.rotate(ang);
-
-  ctx.fillStyle = '#EAB308';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.95, -r * 0.72);
-  ctx.lineTo(-r * 0.25, -r * 0.34);
-  ctx.lineTo(-r * 0.25, r * 0.34);
-  ctx.lineTo(-r * 0.95, r * 0.72);
-  ctx.lineTo(-r * 0.65, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#7BB82E';
-  ctx.beginPath();
-  ctx.ellipse(r * 0.12, 0, r * 0.88, r * 0.56, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = CANVAS_VERMILION_BRIGHT;
-  ctx.beginPath();
-  ctx.arc(r * 0.72, 0, r * 0.28, -Math.PI * 0.5, Math.PI * 0.5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-};
-
 export const drawGenericEntitySilhouette: EntitySilhouetteDrawer = (ctx, ent, r) => {
   const color = ent.color || CANVAS_GOLD;
   ctx.fillStyle = color;
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = ent.solid ? 2.8 : 2.4;
-  if (!ent.solid) {
-    ctx.setLineDash([6, 4]);
-  }
+  if (!ent.solid) ctx.setLineDash(GENERIC_ENTITY_DASH);
   traceRegularPolygon(ctx, 6, r * 1.05, -Math.PI * 0.5);
   ctx.fill();
   ctx.stroke();
-  ctx.setLineDash([]);
+  ctx.setLineDash(EMPTY_LINE_DASH);
 
   ctx.fillStyle = 'rgba(24, 20, 18, 0.22)';
   traceRegularPolygon(ctx, 6, r * 0.78, -Math.PI * 0.5);

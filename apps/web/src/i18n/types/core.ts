@@ -61,6 +61,7 @@ export interface FighterTranslation {
   readonly title: string;
   readonly specialName: string;
   readonly upSpecialName: string;
+  readonly upSpecialDesc: string;
   readonly specialDesc: string;
   readonly downSpecialName: string;
   readonly downSpecialDesc: string;

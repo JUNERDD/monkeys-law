@@ -329,6 +329,7 @@ export function drawHeldWeaponInHand(
   weaponKind: MapPickupKind,
   handRig: FighterHandRig,
   time: number,
+  maxSpriteScale?: number,
 ): void {
   ctx.save();
   ctx.translate(handRig.weaponAnchorX, handRig.weaponAnchorY);
@@ -340,6 +341,7 @@ export function drawHeldWeaponInHand(
     handRig.weaponSwingActive,
     handRig.weaponSwingFade,
     time,
+    maxSpriteScale,
   );
   ctx.restore();
 }

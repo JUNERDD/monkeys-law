@@ -16,9 +16,11 @@ import type {
   HeroPveProgress,
   MatchAward,
   PackedPveState,
+  PveWorldMapNodeId,
   RoomStatePayload,
 } from '@monkeys-law/shared';
-import { createElement } from 'react';
+import { createElement, useState } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { Locale } from '../i18n/index.js';
 import {
@@ -45,7 +47,12 @@ import {
   formatCampaignElapsed as reexportedFormatCampaignElapsed,
 } from '../ui/MatchAwardsModal.js';
 import { RelicDraftModal } from '../ui/RelicDraftModal.js';
-import { StoryBriefingModal, resolveStoryPortrait } from '../ui/StoryBriefingModal.js';
+import {
+  StoryBriefingModal,
+  resolveStoryCgBackdrop,
+  resolveStoryPortrait,
+} from '../ui/StoryBriefingModal.js';
+import { LobbyFighterPickerTray } from '../ui/lobby/LobbyFighterPickerTray.js';
 import { BossHealthBar } from '../ui/banners/BossHealthBar.js';
 import { CombatAlertOverlays } from '../ui/banners/CombatAlertOverlays.js';
 import { GoArrowBanner } from '../ui/banners/GoArrowBanner.js';
@@ -54,7 +61,7 @@ import { PvePartyHudCards } from '../ui/banners/PvePartyHudCards.js';
 import { BlacksmithArmoryModal } from '../ui/worldMap/BlacksmithArmoryModal.js';
 import { CrossroadsBargainModal } from '../ui/worldMap/CrossroadsBargainModal.js';
 import { HeroStatsPanel } from '../ui/worldMap/HeroStatsPanel.js';
-import { WorldMapOverlay } from '../ui/worldMap/WorldMapOverlay.js';
+import { WorldMapOverlay, useSyncedWorldMapSelection } from '../ui/worldMap/WorldMapOverlay.js';
 import { shouldSyncCampaignProgressInPhase } from '../ui/app/pveSessionHelpers.js';
 import {
   MemoryStorage,
@@ -171,6 +178,13 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
         onPlayNarration: () => {},
       }),
     );
+    expect(resolveStoryCgBackdrop('ch1_crownhold_keep')).toBe('/art/story/cg-crownlands.jpg');
+    expect(resolveStoryCgBackdrop('ch2_emerald_canopy')).toBe('/art/story/cg-high-peaks.jpg');
+    expect(resolveStoryCgBackdrop('ch5_magma_foundry')).toBe('/art/story/cg-iron-crypt.jpg');
+    expect(resolveStoryCgBackdrop('ch8_astral_colosseum')).toBe('/art/story/cg-astral-realm.jpg');
+    expect(hostEnHtml).toContain('data-testid="story-cg-stage"');
+    expect(hostEnHtml).toContain('data-testid="story-cg-portrait"');
+    expect(hostEnHtml).toContain('/art/story/cg-high-peaks.jpg');
     expect(hostEnHtml).toContain('CHAPTER 2');
     expect(hostEnHtml).toContain('The Tangled Crown');
     expect(hostEnHtml).toContain('Gemini Story Director');
@@ -1797,7 +1811,8 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
     expect(partyHtml).toContain('PeachyBot &lt;4&gt;');
     expect(partyHtml).toContain('Lv.21');
     expect(partyHtml).toContain('Lv.36');
-    expect(partyHtml).toContain('NADA');
+    expect(partyHtml).toContain('data-testid="pve-empty-medallion-slot"');
+    expect(partyHtml).not.toContain('NADA');
     expect(partyHtml).toContain('270');
     expect(partyHtml).not.toContain('va-pve-hero-card');
     expect(partyHtml).toContain('data-testid="pve-hero-cel-portrait"');
@@ -1870,7 +1885,146 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
     );
     expect(beltBossHtml).toContain('data-testid="boss-health-bar-belt"');
     expect(beltBossHtml).toContain('data-testid="pve-boss-medallion"');
+    expect(beltBossHtml).toContain('/art/bosses/boss-archon-null.png');
     expect(beltBossHtml).toContain('bottom-3');
     expect(beltBossHtml).toContain('510 / 780');
+
+    // LobbyFighterPickerTray renders distinct Skill 2 recovery description instead of fighter title
+    const pickerEnHtml = renderWithLocale(
+      'en',
+      createElement(LobbyFighterPickerTray, {
+        activeFighterId: 'bramble',
+        onSelectFighter: () => {},
+        onClose: () => {},
+      }),
+    );
+    expect(pickerEnHtml).toContain('Rising Thorn Uppercut');
+    expect(pickerEnHtml).toContain('spiraling thornblade slash');
+    const pickerZhHtml = renderWithLocale(
+      'zh-CN',
+      createElement(LobbyFighterPickerTray, {
+        activeFighterId: 'bramble',
+        onSelectFighter: () => {},
+        onClose: () => {},
+      }),
+    );
+    expect(pickerZhHtml).toContain('升空荆棘斩');
+    expect(pickerZhHtml).toContain('挥舞荆棘长剑螺旋升空斩击敌人');
+  });
+
+  it('WorldMapOverlay enforces size-contained 16:9 canvas, opaque backdrop scrim, visible Lv.1 stat bars, co-op node sync, and flush Story CG portraits', () => {
+    const mapHtml = renderWithLocale(
+      'en',
+      createElement(WorldMapOverlay, {
+        pveState: makePveState({
+          currentNodeId: 'node_ch1_keep',
+          unlockedNodeIds: ['node_ch1_keep', 'node_shop_keep'],
+        }),
+        localPlayerId: 'p1',
+        isHost: false,
+      }),
+    );
+
+    expect(mapHtml).toContain('bg-[#07100a]');
+    expect(mapHtml).not.toContain('bg-[#07100a]/86');
+    expect(mapHtml).not.toContain('bg-[#07100a]/94');
+    expect(mapHtml).not.toContain('backdrop-blur');
+    expect(mapHtml).not.toContain('max-w-6xl');
+    expect(mapHtml).toContain('data-testid="pve-world-map-overlay"');
+    expect(mapHtml).toContain('data-testid="pve-world-map-stage"');
+    expect(mapHtml).toContain('data-testid="world-map-title-ribbon"');
+    expect(mapHtml).toContain('data-testid="world-map-purse"');
+    expect(mapHtml).toContain('data-testid="world-map-detail-plaque"');
+    expect(mapHtml).toContain('data-testid="pve-hero-stats-panel"');
+    expect(mapHtml).toContain('[container-type:size]');
+    expect(mapHtml).toContain('data-testid="world-map-canvas"');
+    expect(mapHtml).toContain('100cqw');
+    expect(mapHtml).toContain('100cqh');
+    expect(mapHtml).toContain('min-w-[10px]');
+
+    const marchedMapHtml = renderWithLocale(
+      'en',
+      createElement(WorldMapOverlay, {
+        pveState: makePveState({
+          currentNodeId: 'node_shop_keep',
+          unlockedNodeIds: ['node_ch1_keep', 'node_shop_keep'],
+        }),
+        localPlayerId: 'p1',
+        isHost: false,
+      }),
+    );
+    expect(marchedMapHtml).toContain('data-testid="map-node-node_shop_keep" aria-pressed="true"');
+
+    const storyHtml = renderWithLocale(
+      'en',
+      createElement(StoryBriefingModal, {
+        pveState: makePveState(),
+        timeLeftSec: 25,
+        isHost: true,
+        onAdvanceStory: () => {},
+        onSkipStory: () => {},
+      }),
+    );
+    expect(storyHtml).toContain('data-testid="story-cg-portrait"');
+    expect(storyHtml).toContain('bottom-0');
+    expect(storyHtml).not.toContain('bottom-[152px]');
+  });
+
+  it('WorldMapOverlay selection sync never resurrects stale guest selection across A -> B -> A transitions', () => {
+    const stepNodes: readonly PveWorldMapNodeId[] = [
+      'node_ch1_keep',
+      'node_ch1_keep',
+      'node_ch2_canopy',
+      'node_ch1_keep',
+    ];
+    const settledSelections: Array<{
+      readonly step: number;
+      readonly currentNodeId: PveWorldMapNodeId;
+      readonly selectedNodeId: PveWorldMapNodeId;
+    }> = [];
+    let syncedStep2 = false;
+    let syncedStep3 = false;
+
+    function TransitionHarness() {
+      const [step, setStep] = useState(0);
+      const currentNodeId = stepNodes[step]!;
+      const [selectedNodeId, setSelectedNodeId] = useSyncedWorldMapSelection(currentNodeId);
+
+      if (step === 0) {
+        settledSelections.push({ step, currentNodeId, selectedNodeId });
+        setSelectedNodeId('node_shop_keep');
+        setStep(1);
+        return null;
+      }
+      if (step === 1) {
+        settledSelections.push({ step, currentNodeId, selectedNodeId });
+        setStep(2);
+        return null;
+      }
+      if (step === 2) {
+        if (!syncedStep2) {
+          syncedStep2 = true;
+          return null;
+        }
+        settledSelections.push({ step, currentNodeId, selectedNodeId });
+        setStep(3);
+        return null;
+      }
+      if (!syncedStep3) {
+        syncedStep3 = true;
+        return null;
+      }
+      settledSelections.push({ step, currentNodeId, selectedNodeId });
+      return null;
+    }
+
+    renderToStaticMarkup(createElement(TransitionHarness));
+
+    expect(settledSelections).toEqual([
+      { step: 0, currentNodeId: 'node_ch1_keep', selectedNodeId: 'node_ch1_keep' },
+      { step: 1, currentNodeId: 'node_ch1_keep', selectedNodeId: 'node_shop_keep' },
+      { step: 2, currentNodeId: 'node_ch2_canopy', selectedNodeId: 'node_ch2_canopy' },
+      { step: 3, currentNodeId: 'node_ch1_keep', selectedNodeId: 'node_ch1_keep' },
+    ]);
   });
 });

@@ -6,7 +6,7 @@ import type {
   PackedPlayer,
   PackedProp,
 } from '@monkeys-law/shared';
-import { CANVAS_GOLD, CEL_INK, resolveMapTheme } from '../arenaTheme.js';
+import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
 import { getActorVisualOffset } from '../mascotDraw.js';
@@ -14,11 +14,10 @@ import type { MascotSpringStore } from '../mascotDraw.js';
 import type { ArenaCamera } from './arenaCamera.js';
 import { getCachedDangerGradient, getCachedVignetteGradient } from './backdropGradientCache.js';
 import { drawPvpStageBackdrop, readArenaBeltPlane } from './beltScrollBackdrop.js';
-import { drawBeltForegroundRim, drawBeltPanoramaBackdrop } from './beltBiomePanorama.js';
+import { drawBeltPanoramaBackdrop } from './beltBiomePanorama.js';
 import type { BeltPlaneSpec, ResolvedGraphicsProfile, WorldBounds } from './types.js';
 
 const scratchShadowPlatforms: PackedPlatform[] = [];
-const lastBackdropCamXByCtx = new WeakMap<CanvasRenderingContext2D, number>();
 
 function readDepthZ(obj: { readonly z?: number }, hasBeltPlane: boolean): number {
   return hasBeltPlane && typeof obj.z === 'number' && Number.isFinite(obj.z) ? obj.z : 0;
@@ -63,14 +62,15 @@ export function drawLayer0StageBackdrop(
   nowMs: number,
   reducedMotion: boolean,
   profile?: ResolvedGraphicsProfile,
+  disableParallax = false,
+  dpr = 1,
 ): void {
-  const { width, height, camWorldX } = camera;
-  lastBackdropCamXByCtx.set(ctx, camWorldX);
+  const { width, height } = camera;
   const time = reducedMotion ? 1.5 : nowMs * 0.001;
   const beltPlane = readArenaBeltPlane(arena);
 
-  if (beltPlane) drawBeltPanoramaBackdrop(ctx, camera, arena, theme, beltPlane);
-  else drawPvpStageBackdrop(ctx, camera, arena, theme, profile);
+  if (beltPlane) drawBeltPanoramaBackdrop(ctx, camera, arena, theme, beltPlane, dpr, profile);
+  else drawPvpStageBackdrop(ctx, camera, arena, theme, profile, disableParallax);
 
   if (profile?.enableBackdropMotes ?? true) {
     ctx.save();
@@ -265,18 +265,6 @@ export function drawLayer8EdgeVignette(
   nowMs: number,
   enableVignette = true,
 ): void {
-  const beltPlane = readArenaBeltPlane(arena);
-  if (beltPlane) {
-    const camX = lastBackdropCamXByCtx.get(ctx) ?? 0;
-    drawBeltForegroundRim(
-      ctx,
-      width,
-      height,
-      camX,
-      resolveMapTheme(arena.mapId),
-      beltPlane.biomeTheme,
-    );
-  }
   const isDanger =
     arena.suddenDeath ||
     arena.shrinkWarning ||

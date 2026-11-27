@@ -16,8 +16,10 @@ import {
   drawLayer8EdgeVignette,
   drawLocalPlayerChevron,
 } from './arenaBackdropLayers.js';
+import { drawAirWallBarriers } from './airWallBarrierDraw.js';
 import type { ArenaCamera } from './arenaCamera.js';
 import type { ArenaSensoryState } from './arenaSensoryState.js';
+import { drawBeltWorldMidWall } from './beltBiomePanorama.js';
 import { drawBeltScrollRoad, readArenaBeltPlane } from './beltScrollBackdrop.js';
 import { drawCanvasFpsBadge } from './fpsBadgeDraw.js';
 import type { GroundDecalPool } from './groundDecalPool.js';
@@ -30,6 +32,7 @@ import { drawStageMinimap } from './stageMinimap.js';
 import type { ResolvedGraphicsProfile, WorldBounds } from './types.js';
 
 const ZERO_SHAKE = { shakeX: 0, shakeY: 0 } as const;
+const ZERO_IMPULSE = { x: 0, y: 0 } as const;
 const scratchSortedProps: PackedProp[] = [];
 const scratchSortedEntities: PackedEntity[] = [];
 
@@ -125,16 +128,17 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   } = input;
   const { arena, players, entities, zones } = frame;
   const props = arena.props ?? [];
+  const isPve = frame.pveState !== undefined;
 
   ctx.save();
   ctx.scale(dpr, dpr);
 
-  drawLayer0StageBackdrop(ctx, camera, arena, theme, nowMs, reducedMotion, profile);
+  drawLayer0StageBackdrop(ctx, camera, arena, theme, nowMs, reducedMotion, profile, isPve, dpr);
 
   const { shakeX, shakeY } = profile.enableScreenShake
     ? sensory.computeShakeOffset(nowMs)
     : ZERO_SHAKE;
-  const impulse = profile.enableScreenShake ? camera.getImpulseOffset() : { x: 0, y: 0 };
+  const impulse = profile.enableScreenShake ? camera.getImpulseOffset() : ZERO_IMPULSE;
 
   ctx.save();
   ctx.translate(
@@ -147,7 +151,8 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   const beltPlane = readArenaBeltPlane(arena);
   const hasBeltPlane = beltPlane !== null;
   drawLayer1StageBoundaries(ctx, arena, players, nowMs);
-  drawBeltScrollRoad(ctx, arena, theme, nowMs, viewport);
+  drawBeltWorldMidWall(ctx, arena, theme, viewport, dpr, profile);
+  drawBeltScrollRoad(ctx, arena, theme, nowMs, viewport, dpr, profile);
   drawPlatformsLayer(
     ctx,
     arena.platforms,
@@ -168,17 +173,54 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   }
 
   const orderedProps = depthSortIfNeeded(props, scratchSortedProps, hasBeltPlane);
-  drawPropsLayer(ctx, orderedProps, theme, nowMs, viewport, hasBeltPlane);
+  drawPropsLayer(
+    ctx,
+    orderedProps,
+    theme,
+    nowMs,
+    viewport,
+    hasBeltPlane,
+    profile.spriteCacheMaxScale,
+  );
   scratchSortedProps.length = 0;
 
   const orderedEntities = depthSortIfNeeded(entities, scratchSortedEntities, hasBeltPlane);
   for (let i = 0; i < orderedEntities.length; i++) {
-    drawPropOrEntity(ctx, orderedEntities[i]!, nowMs, locale, viewport, hasBeltPlane);
+    drawPropOrEntity(
+      ctx,
+      orderedEntities[i]!,
+      nowMs,
+      locale,
+      viewport,
+      hasBeltPlane,
+      profile.spriteCacheMaxScale,
+    );
   }
   scratchSortedEntities.length = 0;
 
-  drawPlayersLayer(ctx, players, arena, mascotSprings, nowMs, localActionOverride, viewport, theme);
+  drawPlayersLayer(
+    ctx,
+    players,
+    arena,
+    mascotSprings,
+    nowMs,
+    localActionOverride,
+    viewport,
+    theme,
+    profile.spriteCacheMaxScale,
+  );
   koDirector.draw(ctx, nowMs, viewport);
+  if (!isAttractMode && (hasBeltPlane || isPve)) {
+    drawAirWallBarriers(
+      ctx,
+      arena,
+      players,
+      theme,
+      nowMs,
+      frame.pveState?.scrollBounds ?? null,
+      viewport,
+    );
+  }
 
   if (!isAttractMode) {
     localFeedback.drawOverlay(ctx, localPlayer, hasBeltPlane);

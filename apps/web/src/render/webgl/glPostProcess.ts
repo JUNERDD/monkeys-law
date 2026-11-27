@@ -256,8 +256,8 @@ export class GlPostProcessPipeline implements PostProcessEventTarget {
 
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.fullscreenVao);
-    this.runKawasePass(gl, downProg, 'down', emissive, quarter, 1.5);
-    this.runKawasePass(gl, upProg, 'up', quarter, half, 1.75);
+    this.runKawasePass(gl, downProg, 'down', emissive, quarter, 1.15);
+    this.runKawasePass(gl, upProg, 'up', quarter, half, 1.25);
 
     const activeSw = this.packShockwaves(opts.transform);
     const l = this.locs;
@@ -271,7 +271,7 @@ export class GlPostProcessPipeline implements PostProcessEventTarget {
     gl.bindTexture(gl.TEXTURE_2D, half.texture);
     gl.uniform1i(l.uBloom ?? null, 1);
     gl.uniform1f(l.uAspect ?? null, opts.backingWidth / Math.max(1, opts.backingHeight));
-    gl.uniform1f(l.uBloomIntensity ?? null, 0.88);
+    gl.uniform1f(l.uBloomIntensity ?? null, 0.46);
     gl.uniform1f(l.uChromaStrength ?? null, this.getChromaStrength());
     this.uploadTintAndVignette(gl, opts);
     gl.uniform1i(l.uShockwaveCount ?? null, activeSw);

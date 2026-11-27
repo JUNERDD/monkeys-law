@@ -16,11 +16,10 @@ import type {
 import { memo, useMemo, useState } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
-import { pickBilingualText } from '../../i18n/serverText.js';
-import { ArenaIcon } from '../icons.js';
 import { useModalEscape } from '../shared/modalStack.js';
 import { BlacksmithArmoryModal } from './BlacksmithArmoryModal.js';
 import { HeroStatsPanel } from './HeroStatsPanel.js';
+import { WorldMapHeader, WorldMapNodeDetailCard } from './WorldMapDock.js';
 import { WorldMapNodes } from './WorldMapNodes.js';
 
 export interface WorldMapOverlayProps {
@@ -69,6 +68,19 @@ function resolveNodeForMission(missionId?: CampaignMissionId): PveWorldMapNodeId
   return 'node_ch1_keep';
 }
 
+export function useSyncedWorldMapSelection(
+  currentNodeId: PveWorldMapNodeId,
+): readonly [PveWorldMapNodeId, (nodeId: PveWorldMapNodeId) => void] {
+  const [syncedCurrentNodeId, setSyncedCurrentNodeId] = useState<PveWorldMapNodeId>(currentNodeId);
+  const [selectedNodeId, setSelectedNodeId] = useState<PveWorldMapNodeId>(currentNodeId);
+  if (syncedCurrentNodeId !== currentNodeId) {
+    setSyncedCurrentNodeId(currentNodeId);
+    setSelectedNodeId(currentNodeId);
+    return [currentNodeId, setSelectedNodeId] as const;
+  }
+  return [selectedNodeId, setSelectedNodeId] as const;
+}
+
 function WorldMapOverlayInner({
   pveState = null,
   localPlayerId = null,
@@ -89,7 +101,7 @@ function WorldMapOverlayInner({
   onOpenCodex,
   onClose,
 }: WorldMapOverlayProps): JSX.Element {
-  const { locale, messages } = useI18n();
+  const { messages } = useI18n();
   const [armoryOpen, setArmoryOpen] = useState(false);
 
   useModalEscape(variant === 'drawer' && !armoryOpen && Boolean(onClose), 'modal', () => {
@@ -102,7 +114,7 @@ function WorldMapOverlayInner({
       ? (rawNodeId as PveWorldMapNodeId)
       : resolveNodeForMission(activeMissionId ?? pveState?.missionId);
 
-  const [selectedNodeId, setSelectedNodeId] = useState<PveWorldMapNodeId>(currentNodeId);
+  const [selectedNodeId, setSelectedNodeId] = useSyncedWorldMapSelection(currentNodeId);
 
   const serverUnlockedNodeSet = useMemo(() => {
     const ids = new Set<string>(getInitialUnlockedMapNodeIds());
@@ -195,63 +207,23 @@ function WorldMapOverlayInner({
     if (variant === 'drawer') onClose?.();
   };
 
+  const canMarchHere = Boolean(
+    isHost && !isAtSelected && serverUnlockedNodeSet.has(selectedNode.id) && onSelectNode,
+  );
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={messages.pve.worldMapTitle}
-      className={
-        variant === 'fullscreen'
-          ? 'fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#07100a]/88 p-3 backdrop-blur-xs sm:p-5'
-          : 'fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#07100a]/72 p-3 backdrop-blur-xs sm:p-5'
-      }
+      data-testid="pve-world-map-overlay"
+      className="va-scrollbar fixed inset-0 z-45 flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-y-auto bg-[#07100a] min-[1152px]:flex-row min-[1152px]:items-center min-[1152px]:justify-center min-[1152px]:overflow-hidden"
     >
-      <div className="va-pop-in flex w-full max-w-6xl flex-col gap-3 rounded-3xl border border-[#d4a44a]/65 bg-[var(--surface-panel)]/98 p-4 shadow-[var(--shadow-modal)] ring-1 ring-[var(--border-ink)]">
-        {/* Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <ArenaIcon name="map" size={18} className="shrink-0 text-[#f4c430]" />
-              <h2 className="va-text-heading truncate text-[var(--ink-primary)]">
-                {messages.pve.worldMapTitle}
-              </h2>
-            </div>
-            <p className="va-text-sm text-[var(--ink-muted)]">{messages.pve.worldMapSubtitle}</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {onOpenCodex && (
-              <button
-                type="button"
-                onClick={onOpenCodex}
-                className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#f4c430]/55 bg-[#2a210a] px-3 py-1.5 font-bold text-[#f4c430] hover:bg-[#3a2d10]"
-              >
-                <ArenaIcon name="star" size={14} />
-                <span>{messages.pve.codexShort}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setArmoryOpen(true)}
-              className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#f4c430]/70 bg-[#2a210a] px-3 py-1.5 font-extrabold text-[#f4c430] hover:bg-[#3a2d10]"
-            >
-              <span aria-hidden="true">⚒️</span>
-              <span>{messages.pve.armoryButton}</span>
-            </button>
-            {onClose && (
-              <button
-                type="button"
-                aria-label={messages.common.close}
-                onClick={onClose}
-                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-              >
-                <ArenaIcon name="close" size={16} />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Main Interactive Parchment Map */}
+      {/* Full-Bleed Edge-to-Edge Storybook War-Table Map Stage (>=1152px) / In-Flow Stage (<1152px) */}
+      <div
+        data-testid="pve-world-map-stage"
+        className="relative order-2 flex aspect-[16/9] w-full shrink-0 items-center justify-center overflow-hidden [container-type:size] min-[1152px]:order-none min-[1152px]:aspect-auto min-[1152px]:h-full"
+      >
         <WorldMapNodes
           currentNodeId={currentNodeId}
           selectedNodeId={selectedNodeId}
@@ -259,76 +231,38 @@ function WorldMapOverlayInner({
           completedNodeSet={completedNodeSet}
           onSelectNode={handleSelectPin}
         />
+      </div>
 
-        {/* Bottom Dock: Selected Node Card + Hero RPG Stat Allocator */}
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_1.3fr]">
-          <section className="flex flex-col justify-between gap-2.5 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-elevated)]/90 p-3.5">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-[#f4c430]/55 bg-[#2a210a] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#f4c430]">
-                  {kindLabel}
-                </span>
-                {isSelectedCompleted && (
-                  <span className="rounded-full bg-[#10b981]/20 px-2 py-0.5 text-[10px] font-extrabold text-[#34d399]">
-                    ✓ {messages.pve.nodeCompleted}
-                  </span>
-                )}
-                {!isSelectedUnlocked && (
-                  <span className="rounded-full bg-[var(--surface-input)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-muted)]">
-                    🔒 {messages.pve.nodeLocked}
-                  </span>
-                )}
-              </div>
-              <h3 className="va-text-body mt-1.5 font-extrabold text-[var(--ink-primary)]">
-                {pickBilingualText(selectedNode.title, selectedNode.titleZh, locale)}
-              </h3>
-              <p className="va-text-sm text-[var(--ink-muted)]">
-                {pickBilingualText(selectedNode.subtitle, selectedNode.subtitleZh, locale)}
-              </p>
-            </div>
+      {/* Floating Top War-Table Crests (>=1152px) / In-Flow Header (<1152px so 22 nodes stay unobstructed) */}
+      <WorldMapHeader
+        partyGold={partyGold}
+        potions={heroProgress.potions}
+        tonics={heroProgress.tonics}
+        onOpenArmory={() => setArmoryOpen(true)}
+        {...(onOpenCodex ? { onOpenCodex } : {})}
+        {...(onClose ? { onClose } : {})}
+      />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              {!isHost && selectedNode.kind !== 'shop' ? (
-                <span className="va-text-sm font-semibold text-[var(--ink-muted)]">
-                  {messages.pve.hostControlsMap}
-                </span>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2">
-                  {isHost &&
-                    !isAtSelected &&
-                    serverUnlockedNodeSet.has(selectedNode.id) &&
-                    onSelectNode && (
-                      <button
-                        type="button"
-                        data-testid="world-map-march-btn"
-                        onClick={() => onSelectNode(selectedNode.id)}
-                        className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-input)] px-3.5 py-2 font-bold text-[var(--ink-primary)] hover:border-[#f4c430]"
-                      >
-                        <span>🚩 {messages.pve.marchHere}</span>
-                      </button>
-                    )}
-                  <button
-                    type="button"
-                    data-testid="world-map-enter-btn"
-                    disabled={!isSelectedUnlocked || (!isHost && selectedNode.kind !== 'shop')}
-                    onClick={handleEnterSelected}
-                    className="va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2 font-extrabold text-[var(--accent-ink)] shadow-[var(--shadow-cta)] transition-[background-color,transform] duration-150 hover:bg-[var(--accent-hover)] active:translate-y-0.5 disabled:cursor-default disabled:opacity-45"
-                  >
-                    <ArenaIcon name="play" size={14} />
-                    <span>{enterLabel}</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </section>
+      {/* Two Sculpted Bottom Corner Game Plaques (Floating at >=1152px with open center; In-Flow <1152px) */}
+      <div className="order-3 z-30 flex shrink-0 flex-col items-stretch gap-2 px-2 pb-2 pt-2 md:flex-row md:items-end md:justify-between min-[1152px]:pointer-events-none min-[1152px]:order-none min-[1152px]:absolute min-[1152px]:inset-x-3 min-[1152px]:bottom-3 min-[1152px]:p-0">
+        <WorldMapNodeDetailCard
+          selectedNode={selectedNode}
+          isHost={isHost}
+          isSelectedUnlocked={isSelectedUnlocked}
+          isSelectedCompleted={isSelectedCompleted}
+          canMarchHere={canMarchHere}
+          kindLabel={kindLabel}
+          enterLabel={enterLabel}
+          onMarchHere={() => onSelectNode?.(selectedNode.id)}
+          onEnterSelected={handleEnterSelected}
+        />
 
-          <HeroStatsPanel
-            heroProgress={heroProgress}
-            partyGold={partyGold}
-            canAllocate={Boolean(onAllocateStat)}
-            onAllocateStat={(stat) => onAllocateStat?.(stat)}
-          />
-        </div>
+        <HeroStatsPanel
+          heroProgress={heroProgress}
+          partyGold={partyGold}
+          canAllocate={Boolean(onAllocateStat)}
+          onAllocateStat={(stat) => onAllocateStat?.(stat)}
+        />
       </div>
 
       {armoryOpen && (

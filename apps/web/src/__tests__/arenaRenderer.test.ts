@@ -35,6 +35,11 @@ import type {
 } from '@monkeys-law/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { computeBlastZoneInwardNormal } from '../render/arena/particlePresetsKo.js';
+import { ArenaCamera } from '../render/arena/arenaCamera.js';
+import { ArenaSensoryState } from '../render/arena/arenaSensoryState.js';
+import { resolveBeltBiome } from '../render/arena/beltBiomePalettes.js';
+import { drawStageMidgroundParallax } from '../render/arena/beltScrollBackdrop.js';
+import { DEFAULT_GRAPHICS_SETTINGS, resolveGraphicsProfile } from '../render/graphicsSettings.js';
 import { CAMERA_MODES, CanvasArenaRenderer } from '../render/arenaRenderer.js';
 import type { CameraMode } from '../render/arenaRenderer.js';
 import { MascotSpringStore, drawPlayersLayer, getActorVisualOffset } from '../render/mascotDraw.js';
@@ -53,8 +58,6 @@ import {
 } from '../render/eventDraw.js';
 import { drawPropOrEntity } from '../render/propDraw.js';
 import { SnapshotInterpolator } from '../render/interpolator.js';
-import { drawVfxAtlasCell, drawVfxAtlasCellLocal } from '../render/arena/vfxAtlasDraw.js';
-import { selectCombatantStripFrame } from '../render/mascot/mascotSpriteDraw.js';
 import { drawPropsLayer } from '../render/props/destructiblePropDraw.js';
 import {
   MAX_STATIC_PLATFORM_CACHE,
@@ -918,101 +921,89 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     const renderer = new CanvasArenaRenderer(canvas);
     renderer.resize(1280, 720, 1);
 
-    // 1) Verify ArenaAssetCache event icon accessor & zero raster weapon PNG stamping on Wave-7 vector pedestals
-    const fakeIcon = { naturalWidth: 512, naturalHeight: 512 } as HTMLImageElement;
-    const weaponSpy = vi
-      .spyOn(arenaAssets, 'getWeaponIcon')
-      .mockImplementation((kind) => (kind === 'katana' ? fakeIcon : null));
-    expect(arenaAssets.getEventIcon('meteor_shower')).toBeNull();
+    // 1) Verify all 13 vector-cel weapon pedestals render cleanly without stamping raster icons
+    const all13Pickups: PackedEntity[] = MAP_PICKUP_KINDS.map((pickupKind, idx) => ({
+      id: `pickup:${pickupKind}`,
+      ownerModId: '__map__',
+      kind: 'stage_item',
+      pickupKind,
+      x: -360 + idx * 60,
+      y: -40,
+      vx: 0,
+      vy: 0,
+      radius: 18,
+      solid: false,
+      color: '#F4C430',
+      emoji: null,
+      ttl: 14,
+    }));
 
-    try {
-      const all13Pickups: PackedEntity[] = MAP_PICKUP_KINDS.map((pickupKind, idx) => ({
-        id: `pickup:${pickupKind}`,
-        ownerModId: '__map__',
-        kind: 'stage_item',
-        pickupKind,
-        x: -360 + idx * 60,
-        y: -40,
-        vx: 0,
-        vy: 0,
-        radius: 18,
-        solid: false,
-        color: '#F4C430',
-        emoji: null,
-        ttl: 14,
-      }));
+    // Render all new action states, ultimate aura, ready rim & in-hand weapons
+    const actionFighters: PackedPlayer[] = [
+      'forward_tilt',
+      'up_tilt',
+      'neutral_air',
+      'forward_air',
+      'up_air',
+      'down_special',
+      'ultimate',
+      'item_use',
+    ].map((actionState, idx) =>
+      makePlayer({
+        id: `act:${actionState}`,
+        name: `F${idx}`,
+        fighterId: FIGHTER_IDS[idx % FIGHTER_IDS.length]!,
+        x: -280 + idx * 80,
+        y: 40,
+        actionState: actionState as PackedPlayer['actionState'],
+        actionTick: 6,
+        ultimateCharge: idx === 0 ? 100 : 50,
+        ultimateActiveTicks: actionState === 'ultimate' ? 20 : 0,
+        heldItem: MAP_PICKUP_KINDS[idx + 5] ?? 'katana',
+        activeWeaponKind: actionState === 'item_use' ? 'greatsword' : null,
+        heldItemUses: 3,
+      }),
+    );
 
-      // Render all new action states, ultimate aura, ready rim & in-hand weapons
-      const actionFighters: PackedPlayer[] = [
-        'forward_tilt',
-        'up_tilt',
-        'neutral_air',
-        'forward_air',
-        'up_air',
-        'down_special',
-        'ultimate',
-        'item_use',
-      ].map((actionState, idx) =>
-        makePlayer({
-          id: `act:${actionState}`,
-          name: `F${idx}`,
-          fighterId: FIGHTER_IDS[idx % FIGHTER_IDS.length]!,
-          x: -280 + idx * 80,
-          y: 40,
-          actionState: actionState as PackedPlayer['actionState'],
-          actionTick: 6,
-          ultimateCharge: idx === 0 ? 100 : 50,
-          ultimateActiveTicks: actionState === 'ultimate' ? 20 : 0,
-          heldItem: MAP_PICKUP_KINDS[idx + 5] ?? 'katana',
-          activeWeaponKind: actionState === 'item_use' ? 'greatsword' : null,
-          heldItemUses: 3,
-        }),
-      );
+    // 2) Switch renderer to zh-CN and verify localized float text + entity/zone labels + ultimate feedback
+    renderer.setLocale('zh-CN');
+    renderer.triggerLocalUltimateFeedback(1, '#F4C430');
+    renderer.ingestSensoryEvents([
+      { k: 'float', text: 'ULTIMATE READY!', textZh: '终极大招就绪！', x: 0, y: -30 },
+      { k: 'fx', preset: 'frost', x: 10, y: 0, count: 4 },
+      { k: 'fx', preset: 'petals', x: -10, y: 0, count: 4 },
+      { k: 'fx', preset: 'ultimate_aura', x: 0, y: 0, count: 4 },
+    ]);
 
-      // 2) Switch renderer to zh-CN and verify localized float text + entity/zone labels + ultimate feedback
-      renderer.setLocale('zh-CN');
-      renderer.triggerLocalUltimateFeedback(1, '#F4C430');
-      renderer.ingestSensoryEvents([
-        { k: 'float', text: 'ULTIMATE READY!', textZh: '终极大招就绪！', x: 0, y: -30 },
-        { k: 'fx', preset: 'frost', x: 10, y: 0, count: 4 },
-        { k: 'fx', preset: 'petals', x: -10, y: 0, count: 4 },
-        { k: 'fx', preset: 'ultimate_aura', x: 0, y: 0, count: 4 },
-      ]);
+    const snap = makeSnapshot({
+      players: actionFighters,
+      entities: [...makeSnapshot().entities, ...all13Pickups],
+    });
+    expect(() => renderer.render(snap, 2600, 1 / 60, 'act:ultimate')).not.toThrow();
 
-      const snap = makeSnapshot({
-        players: actionFighters,
-        entities: [...makeSnapshot().entities, ...all13Pickups],
-      });
-      expect(() => renderer.render(snap, 2600, 1 / 60, 'act:ultimate')).not.toThrow();
+    // Weapon pedestals render pure 2D vector-cel art without stamping raster weapon PNGs
+    expect(ctx.ellipse).toHaveBeenCalled();
+    expect(ctx.stroke).toHaveBeenCalled();
 
-      // Wave 7 weapon pedestals render pure 2D vector-cel art without stamping raster weapon PNGs
-      expect(weaponSpy).not.toHaveBeenCalled();
-      expect(ctx.drawImage.mock.calls.some((call) => call[0] === fakeIcon)).toBe(false);
-      expect(ctx.ellipse).toHaveBeenCalled();
-      expect(ctx.stroke).toHaveBeenCalled();
+    const zhTexts = drawOps.filter((op) => op.op === 'fillText').map((op) => op.text);
+    expect(zhTexts).toContain('终极大招就绪！');
+    expect(zhTexts).toContain('愤怒鸭');
+    expect(zhTexts).toContain('寒冰甲板');
 
-      const zhTexts = drawOps.filter((op) => op.op === 'fillText').map((op) => op.text);
-      expect(zhTexts).toContain('终极大招就绪！');
-      expect(zhTexts).toContain('愤怒鸭');
-      expect(zhTexts).toContain('寒冰甲板');
+    // 3) Localized Attract Mode renders Chinese fighter names when locale === 'zh-CN'
+    const zhAttract = getAttractSnapshot(2000, 'zh-CN');
+    expect(zhAttract.players.map((p) => p.name)).toEqual([
+      '莓刃骑士',
+      '电光豆',
+      '茄巨霸',
+      '蜜桃舞姬',
+    ]);
 
-      // 3) Localized Attract Mode renders Chinese fighter names when locale === 'zh-CN'
-      const zhAttract = getAttractSnapshot(2000, 'zh-CN');
-      expect(zhAttract.players.map((p) => p.name)).toEqual([
-        '莓刃骑士',
-        '电光豆',
-        '茄巨霸',
-        '蜜桃舞姬',
-      ]);
-
-      drawOps.length = 0;
-      expect(() => renderer.render(null, 2800, 1 / 60, null)).not.toThrow();
-      const attractTexts = drawOps.filter((op) => op.op === 'fillText').map((op) => op.text);
-      expect(attractTexts).toContain('莓刃骑士');
-      expect(attractTexts).toContain('电光豆');
-    } finally {
-      weaponSpy.mockRestore();
-    }
+    drawOps.length = 0;
+    expect(() => renderer.render(null, 2800, 1 / 60, null)).not.toThrow();
+    const attractTexts = drawOps.filter((op) => op.op === 'fillText').map((op) => op.text);
+    expect(attractTexts).toContain('莓刃骑士');
+    expect(attractTexts).toContain('电光豆');
   });
 
   it('sanitizes 0, negative, and NaN dimensions in eventDraw with balanced save/restore, localizes direct floats in zh-CN, and renders swinging in-hand weapons', () => {
@@ -2710,9 +2701,12 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     >;
     expect(ellipseCalls[0]?.[2]).toBeCloseTo(24.64 * 0.94, 4);
 
-    // Shield bubble arc radius aligns directly to 24.64 * (0.82 + 0.72) = 37.9456
-    const arcCalls = ctx.arc.mock.calls as Array<[number, number, number, number, number]>;
-    expect(arcCalls.some(([, , rad]) => Math.abs(rad - 24.64 * (0.82 + 0.72)) < 1e-4)).toBe(true);
+    // Faceted hex shield barrier vertices align directly to 24.64 * (0.82 + 0.72) = 37.9456
+    const expectedShieldR = 24.64 * (0.82 + 0.72);
+    const moveToCalls = ctx.moveTo.mock.calls as Array<[number, number]>;
+    expect(
+      moveToCalls.some(([vx, vy]) => Math.abs(Math.hypot(vx, vy) - expectedShieldR) < 1e-4),
+    ).toBe(true);
 
     // Light miniboss (radius 26, scale 1.3) also renders at 1x body scale with 26 radius
     const miniMock = createMockCanvas();
@@ -3073,12 +3067,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     }
     vi.stubGlobal('OffscreenCanvas', FakeOffscreenCanvas);
 
-    const fakeSprite = { naturalWidth: 256, naturalHeight: 256 } as HTMLImageElement;
-    const fakeWeapon = { naturalWidth: 256, naturalHeight: 256 } as HTMLImageElement;
     const fakeParallax = { naturalWidth: 1280, naturalHeight: 360 } as HTMLImageElement;
-
-    const spriteSpy = vi.spyOn(arenaAssets, 'getCombatantSprite').mockReturnValue(fakeSprite);
-    const weaponSpy = vi.spyOn(arenaAssets, 'getWeaponIcon').mockReturnValue(fakeWeapon);
     const parallaxSpy = vi.spyOn(arenaAssets, 'getStageParallaxMid').mockReturnValue(fakeParallax);
 
     try {
@@ -3152,26 +3141,30 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       };
       renderer.render(hitSnap, 1016, 1 / 60, 'z_back');
 
-      // 1) Belt-scroll suppresses raster parallax PNGs and blits the 4-layer beltBiomePanorama OffscreenCanvas strips
+      // 1) Belt-scroll suppresses raster parallax PNGs and blits HiDPI stationary sky + 1.0x world-locked A/B mid-wall, road & landmark stamps
       expect(parallaxSpy).not.toHaveBeenCalled();
       expect(ctx.drawImage.mock.calls.some((call) => call[0] === fakeParallax)).toBe(false);
-      const panoramaBlits = (ctx.drawImage.mock.calls as Array<[unknown, ...number[]]>).filter(
+      const offscreenBlits = (ctx.drawImage.mock.calls as Array<[unknown, ...number[]]>).filter(
         (call): call is [FakeOffscreenCanvas, ...number[]] =>
-          call[0] instanceof FakeOffscreenCanvas && call[0].width === 1024,
+          call[0] instanceof FakeOffscreenCanvas,
       );
-      expect(panoramaBlits.some(([surf]) => surf.height === 220)).toBe(true); // Layer 1 far hills (0.18x)
-      expect(panoramaBlits.some(([surf]) => surf.height === 210)).toBe(true); // Layer 2 mid wall (0.45x)
+      // Stationary sky vista blitted at screen (0, 0)
+      expect(offscreenBlits.some(([, dx, dy]) => dx === 0 && dy === 0)).toBe(true);
+      // World-locked 1024px (1536px at 1.5x HiDPI high tier) mid-wall (height 285) & road tiles
+      expect(offscreenBlits.some(([surf]) => surf.width === 1536 && surf.height === 285)).toBe(
+        true,
+      );
       expect(
-        panoramaBlits.some(
-          ([surf]) =>
-            surf.height >= 160 && surf.height <= 480 && surf.height !== 220 && surf.height !== 210,
+        offscreenBlits.some(
+          ([surf]) => surf.width === 1536 && surf.height >= 240 && surf.height !== 285,
         ),
-      ).toBe(true); // Layer 3 matte ground field (1.0x)
-      expect(panoramaBlits.some(([surf]) => surf.height === 64)).toBe(true); // Layer 4 foreground rim (1.22x)
+      ).toBe(true);
+      // Pre-baked biome landmark stamps (84*1.5=126 x 92*1.5=138)
+      expect(offscreenBlits.some(([surf]) => surf.width === 126 && surf.height === 138)).toBe(true);
+      // Legacy 1.22x shearing foreground rim strip (64px) is eliminated
+      expect(offscreenBlits.some(([surf]) => surf.height === 64 || surf.height === 96)).toBe(false);
 
       // 2) Pure 2D vector-cel arena combatants & weapon pedestals never stamp fuzzy raster PNGs
-      expect(spriteSpy).not.toHaveBeenCalled();
-      expect(ctx.drawImage.mock.calls.some((call) => call[0] === fakeSprite)).toBe(false);
       const pickupMock = createMockCanvas();
       drawPropOrEntity(
         pickupMock.ctx as unknown as CanvasRenderingContext2D,
@@ -3179,7 +3172,6 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
         1016,
         'en',
       );
-      expect(weaponSpy).not.toHaveBeenCalled();
       expect(pickupMock.ctx.drawImage).not.toHaveBeenCalled();
       expect(pickupMock.ctx.clip).not.toHaveBeenCalled();
       expect(pickupMock.ctx.ellipse).toHaveBeenCalled();
@@ -3198,8 +3190,6 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       expect(texts).not.toContain('FrontLane');
       expect(texts).toContain('FOR THE KEEP!');
     } finally {
-      spriteSpy.mockRestore();
-      weaponSpy.mockRestore();
       parallaxSpy.mockRestore();
       arenaAssets.clear();
       clearStaticPlatformCache();
@@ -3338,7 +3328,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(ctx.fillRect).toHaveBeenCalled();
   });
 
-  it('skips belt-scroll ground-plane solid platforms, blits cached Wave-7 panorama without raster road/props-atlas PNGs or debug caption boxes, and stamps vfx-atlas', () => {
+  it('skips belt-scroll ground-plane solid platforms and renders cached panorama, hazards, and props in pure 2D cel-vector without debug caption boxes', () => {
     class FakeOffscreenCanvas {
       width: number;
       height: number;
@@ -3351,16 +3341,6 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       }
     }
     vi.stubGlobal('OffscreenCanvas', FakeOffscreenCanvas);
-
-    const fakePropsAtlas = { naturalWidth: 1024, naturalHeight: 1024 } as HTMLImageElement;
-    const fakeVfxAtlas = { naturalWidth: 512, naturalHeight: 512 } as HTMLImageElement;
-    const fakeRoadTile = { naturalWidth: 512, naturalHeight: 256 } as HTMLImageElement;
-
-    const propsAtlasSpy = vi
-      .spyOn(arenaAssets, 'getPropsHazardsAtlas')
-      .mockReturnValue(fakePropsAtlas);
-    const vfxAtlasSpy = vi.spyOn(arenaAssets, 'getVfxAtlas').mockReturnValue(fakeVfxAtlas);
-    const roadTileSpy = vi.spyOn(arenaAssets, 'getStageRoadTile').mockReturnValue(fakeRoadTile);
 
     try {
       // 1) Belt-scroll skips solid ground-plane deck (|y - groundY| <= 48) while blitting cached 4-layer OffscreenCanvas strips and vector braziers
@@ -3415,19 +3395,11 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       ctx.translate.mockClear();
       renderer.render(snap, 1016, 1 / 60, 'h1');
 
-      // Zero raster road-*.png or props-hazards-atlas.png stamping; zero per-frame road gradients
-      expect(roadTileSpy).not.toHaveBeenCalled();
-      expect(propsAtlasSpy).not.toHaveBeenCalled();
-      expect(
-        ctx.drawImage.mock.calls.some(
-          (call) => call[0] === fakeRoadTile || call[0] === fakePropsAtlas,
-        ),
-      ).toBe(false);
+      // Zero per-frame road gradients; HiDPI cached cel belt sky, world-locked mid-wall & matte ground field strips are blitted cleanly
       expect(ctx.createLinearGradient).not.toHaveBeenCalled();
-      // Cached 1024px cel belt panorama & matte ground field strips are blitted cleanly
       const cachedStripBlits = (ctx.drawImage.mock.calls as Array<[unknown, ...number[]]>).filter(
         (call): call is [FakeOffscreenCanvas, ...number[]] =>
-          call[0] instanceof FakeOffscreenCanvas && call[0].width === 1024,
+          call[0] instanceof FakeOffscreenCanvas && call[0].width >= 1024,
       );
       expect(cachedStripBlits.length).toBeGreaterThanOrEqual(4);
       // Ground-plane solid deck was skipped (never translated to y=232), while elevated ledge at y=75 rendered
@@ -3435,7 +3407,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       expect(translateYs).not.toContain(232);
       expect(translateYs).toContain(75);
 
-      // 2) Stage hazards render pure 2D vector-cel silhouettes (zero props-hazards-atlas stamping) and suppress debug labels
+      // 2) Stage hazards render pure 2D vector-cel silhouettes (zero raster stamping) and suppress debug labels
       const hazardCases = [
         { kind: 'tesla_pylon', visualKind: 'tesla_pylon', label: 'TESLA COIL' },
         { kind: 'lightning_strike', visualKind: 'lightning_bolt', label: 'LIGHTNING' },
@@ -3514,40 +3486,13 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       expect(damagedMock.ctx.roundRect.mock.calls.length).toBeGreaterThan(
         intactMock.ctx.roundRect.mock.calls.length,
       );
-
-      // 4) Direct vfxAtlasDraw cell coordinate stamping check
-      const vfxMock = createMockCanvas();
-      expect(
-        drawVfxAtlasCellLocal(
-          vfxMock.ctx as unknown as CanvasRenderingContext2D,
-          'slashSmear',
-          64,
-          48,
-        ),
-      ).toBe(true);
-      expect(
-        drawVfxAtlasCell(
-          vfxMock.ctx as unknown as CanvasRenderingContext2D,
-          'impactStar',
-          10,
-          20,
-          40,
-          40,
-          0.5,
-          0.8,
-        ),
-      ).toBe(true);
-      expect(vfxMock.ctx.drawImage).toHaveBeenCalledTimes(2);
     } finally {
-      propsAtlasSpy.mockRestore();
-      vfxAtlasSpy.mockRestore();
-      roadTileSpy.mockRestore();
       clearStaticPlatformCache();
       vi.unstubAllGlobals();
     }
   });
 
-  it('slices 4-frame action sprite strips with hit-flash, suppresses minion nameplates & undamaged HP bars, deduplicates/merges floating combat text, and suppresses duplicate KO bursts spatially', () => {
+  it('renders pure 2D cel-vector combatants, suppresses minion nameplates & undamaged HP bars, deduplicates/merges floating combat text, and suppresses duplicate KO bursts spatially', () => {
     class FakeOffscreenCanvas {
       width: number;
       height: number;
@@ -3565,31 +3510,8 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     }
     vi.stubGlobal('OffscreenCanvas', FakeOffscreenCanvas);
 
-    const fakeStrip = { naturalWidth: 1024, naturalHeight: 256 } as HTMLImageElement;
-    const stripSpy = vi.spyOn(arenaAssets, 'getCombatantStrip').mockReturnValue(fakeStrip);
-
     try {
-      // 1) Exact 4-frame pose selection: 0=Idle, 1=Run (alternating 0/1), 2=Attack, 3=Hurt/Air
-      expect(
-        selectCombatantStripFrame(makePlayer({ actionState: 'idle', vx: 0, grounded: true }), 0),
-      ).toBe(0);
-      expect(
-        selectCombatantStripFrame(makePlayer({ actionState: 'run', vx: 120, grounded: true }), 0),
-      ).toBe(1);
-      expect(
-        selectCombatantStripFrame(makePlayer({ actionState: 'jab_1', vx: 0, grounded: true }), 0),
-      ).toBe(2);
-      expect(
-        selectCombatantStripFrame(makePlayer({ actionState: 'jump', vx: 0, grounded: false }), 0),
-      ).toBe(3);
-      expect(
-        selectCombatantStripFrame(
-          makePlayer({ actionState: 'hitstun', hitstunTicks: 8, grounded: true }),
-          0,
-        ),
-      ).toBe(3);
-
-      // 2) 4-frame strip slices 256x256 source rect, skips vector mittens/feet, and hides minion nameplates & full HP bars
+      // 1) Pure 2D cel-vector combatants hide minion nameplates & full HP bars
       const { canvas, ctx, drawOps } = createMockCanvas();
       const renderer = new CanvasArenaRenderer(canvas);
       renderer.resize(1280, 720, 1);
@@ -3648,18 +3570,6 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
         1 / 60,
         'h1',
       );
-      // Unified 2D vector-cel mode never stamps fuzzy raster combatant strips
-      expect(ctx.drawImage).not.toHaveBeenCalledWith(
-        fakeStrip,
-        expect.any(Number),
-        expect.any(Number),
-        expect.any(Number),
-        expect.any(Number),
-        expect.any(Number),
-        expect.any(Number),
-        expect.any(Number),
-        expect.any(Number),
-      );
       // PvE omits ALL floating dark hero & enemy pill nameplates
       const renderedTexts = drawOps.filter((op) => op.op === 'fillText').map((op) => op.text);
       expect(renderedTexts).not.toContain('HeroKnight');
@@ -3672,7 +3582,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       );
       expect(enemyHpBgBars).toHaveLength(2);
 
-      // 3) Arcade floating damage & gold numbers: drops noisy banners, merges gold, allows concurrent numerals, enforces 24px separation
+      // 2) Arcade floating damage & gold numbers: drops noisy banners, merges gold, allows concurrent numerals, enforces 24px separation
       renderer.clearEffects();
       const internal = renderer as unknown as {
         floatingTexts: Array<{ text: string; x: number; y: number }>;
@@ -3744,7 +3654,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       ).not.toThrow();
       expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length);
 
-      // 4) Spatial `(x, y)` cooldown in KoEffectsDirector prevents duplicate KO echo when ko_burst lacks actorId
+      // 3) Spatial `(x, y)` cooldown in KoEffectsDirector prevents duplicate KO echo when ko_burst lacks actorId
       renderer.clearEffects();
       const koInternal = renderer as unknown as {
         koDirector: { echoes: { getActiveCount(): number } };
@@ -3781,7 +3691,6 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       );
       expect(koInternal.koDirector.echoes.getActiveCount()).toBe(0);
     } finally {
-      stripSpy.mockRestore();
       arenaAssets.clear();
       vi.unstubAllGlobals();
     }
@@ -4096,5 +4005,513 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       'hero_1',
     );
     expect(ctx.createLinearGradient).not.toHaveBeenCalled();
+  });
+
+  it('locks PvE belt-scroll camera in combat zones, enforces wide corridor deadzone with locked Y/zoom, and disables parallax on non-belt PvE side quests', () => {
+    const { canvas, ctx } = createMockCanvas();
+    const renderer = new CanvasArenaRenderer(canvas);
+    renderer.resize(1280, 720, 1);
+
+    const beltArena: ServerSnapshot['arena'] = {
+      ...makeSnapshot().arena,
+      blastZone: { left: -320, right: 5600, top: -1020, bottom: 920 },
+      playableBounds: { left: 0, right: 5400, top: -620, bottom: 340 },
+      worldBounds: { left: -360, right: 5640, top: -1100, bottom: 1000 },
+      beltPlane: { minZ: -140, maxZ: 140, groundY: 220, biomeTheme: 'keep' },
+    };
+
+    const basePve: PackedPveState = {
+      missionId: 'ch1_crownhold_keep',
+      isSideQuest: false,
+      chapterNumber: 1,
+      chapterTitle: 'Crownhold Keep',
+      chapterTitleZh: '王冠堡垒',
+      difficulty: 'normal',
+      waveIndex: 1,
+      totalWaves: 3,
+      enemiesRemaining: 4,
+      enemiesDefeatedTotal: 0,
+      activeRelicIds: [],
+      completedChapters: [],
+      completedSideQuests: [],
+      discoveredSecrets: [],
+      trueEndingUnlocked: false,
+      campaignElapsedSec: 12,
+      scrollBounds: {
+        minX: 400,
+        maxX: 1650,
+        locked: true,
+        goArrow: false,
+        zoneIndex: 0,
+        totalZones: 3,
+      },
+    };
+
+    // 1) Locked combat zone: hero sprinting, jumping, and crossing full Z-lane causes ZERO X/Y/zoom shift!
+    const lockedSnapA = makeSnapshot({
+      pveState: basePve,
+      arena: beltArena,
+      players: [
+        makePlayer({ id: 'h1', team: 'heroes', x: 540, y: 198, z: -130, vx: 420, vy: 0 }),
+        makePlayer({ id: 'e1', team: 'enemies', role: 'boss', x: 1520, y: 198, z: 120, vx: -200 }),
+      ],
+    });
+    renderer.render(lockedSnapA, 1000, 0, 'h1');
+    const posLockedA = renderer.getCameraWorldPosition();
+    const zoomLockedA = renderer.getCameraZoom();
+    expect(posLockedA.x).toBeCloseTo(1025, 3);
+    expect(posLockedA.y).toBeCloseTo(180, 3); // beltPlane.groundY (220) - 40
+
+    const lockedSnapB = makeSnapshot({
+      pveState: basePve,
+      arena: beltArena,
+      players: [
+        makePlayer({ id: 'h1', team: 'heroes', x: 1480, y: 62, z: 135, vx: 600, vy: -420 }),
+        makePlayer({ id: 'e1', team: 'enemies', role: 'boss', x: 460, y: 198, z: -120, vx: 300 }),
+      ],
+    });
+    for (let i = 0; i < 30; i++) {
+      renderer.render(lockedSnapB, 1020 + i * 16, 1 / 60, 'h1');
+    }
+    const posLockedB = renderer.getCameraWorldPosition();
+    expect(posLockedB.x).toBeCloseTo(1025, 3);
+    expect(posLockedB.y).toBeCloseTo(180, 3);
+    expect(renderer.getCameraZoom()).toBeCloseTo(zoomLockedA, 4);
+
+    // 2) Unlocked advance corridor (`locked: false`): wide ±19% deadzone ignores micro-steps & velocity lookahead
+    const corridorPve: PackedPveState = {
+      ...basePve,
+      scrollBounds: {
+        minX: 400,
+        maxX: 3350,
+        locked: false,
+        goArrow: true,
+        zoneIndex: 1,
+        totalZones: 3,
+      },
+    };
+    renderer.clearEffects();
+    renderer.render(
+      makeSnapshot({
+        pveState: corridorPve,
+        arena: beltArena,
+        players: [makePlayer({ id: 'h1', team: 'heroes', x: 1400, y: 198, z: 0, vx: 0 })],
+      }),
+      2000,
+      0,
+      'h1',
+    );
+    const corridorInitPos = renderer.getCameraWorldPosition();
+    const corridorZoom = renderer.getCameraZoom();
+    expect(corridorInitPos.x).toBeCloseTo(1400, 2);
+    expect(corridorInitPos.y).toBeCloseTo(180, 3);
+
+    // Hero steps +140px (inside ±19% deadzone ≈ ±250px) with fast velocity & Z-shift -> ZERO camera drift!
+    for (let i = 0; i < 20; i++) {
+      renderer.render(
+        makeSnapshot({
+          pveState: corridorPve,
+          arena: beltArena,
+          players: [
+            makePlayer({ id: 'h1', team: 'heroes', x: 1540, y: 110, z: 125, vx: 550, vy: -300 }),
+          ],
+        }),
+        2020 + i * 16,
+        1 / 60,
+        'h1',
+      );
+    }
+    expect(renderer.getCameraWorldPosition().x).toBeCloseTo(corridorInitPos.x, 2);
+    expect(renderer.getCameraWorldPosition().y).toBeCloseTo(180, 3);
+    expect(renderer.getCameraZoom()).toBeCloseTo(corridorZoom, 4);
+
+    // Exiting deadzone smoothly pans right & clamps cleanly inside [minX + halfVisW, maxX - halfVisW]
+    for (let i = 0; i < 90; i++) {
+      renderer.render(
+        makeSnapshot({
+          pveState: corridorPve,
+          arena: beltArena,
+          players: [makePlayer({ id: 'h1', team: 'heroes', x: 3300, y: 198, z: -100, vx: 200 })],
+        }),
+        2400 + i * 33,
+        1 / 30,
+        'h1',
+      );
+    }
+    const clampedRightPos = renderer.getCameraWorldPosition();
+    expect(clampedRightPos.x).toBeGreaterThan(2400);
+    expect(clampedRightPos.x).toBeLessThanOrEqual(3350 - 600);
+    expect(clampedRightPos.y).toBeCloseTo(180, 3);
+
+    // 3) 'global' mode frames active scrollBounds instead of shrinking across full 5400px stage
+    renderer.setCameraMode('global');
+    renderer.clearEffects();
+    renderer.render(lockedSnapA, 5000, 0, 'h1');
+    expect(renderer.getCameraWorldPosition().x).toBeCloseTo(1025, 2);
+    expect(renderer.getCameraWorldPosition().y).toBeCloseTo(180, 2);
+    expect(renderer.getCameraZoom()).toBeGreaterThan(0.55);
+
+    // 4) 'personal' mode on PvE belt-scroll locks Y to beltPlane.groundY - 40 with zero velocity lookahead
+    renderer.setCameraMode('personal');
+    renderer.clearEffects();
+    renderer.render(
+      makeSnapshot({
+        pveState: corridorPve,
+        arena: beltArena,
+        players: [
+          makePlayer({ id: 'h1', team: 'heroes', x: 1600, y: 120, z: 130, vx: 500, vy: -350 }),
+        ],
+      }),
+      6000,
+      0,
+      'h1',
+    );
+    expect(renderer.getCameraWorldPosition().x).toBeCloseTo(1600, 2);
+    expect(renderer.getCameraWorldPosition().y).toBeCloseTo(180, 2);
+
+    // 5) Non-belt PvE side quest (`pveState` with `beltPlane === undefined`): stage backdrop stays locked (overscan=1, pan=0)
+    const fakeStage = { naturalWidth: 2560, naturalHeight: 1086 } as HTMLImageElement;
+    const fakeMid = { naturalWidth: 1280, naturalHeight: 360 } as HTMLImageElement;
+    const stageSpy = vi.spyOn(arenaAssets, 'getStageImage').mockReturnValue(fakeStage);
+    const midSpy = vi.spyOn(arenaAssets, 'getStageParallaxMid').mockReturnValue(fakeMid);
+    try {
+      renderer.setCameraMode('auto');
+      renderer.clearEffects();
+      const sideQuestPve: PackedPveState = {
+        ...basePve,
+        isSideQuest: true,
+        scrollBounds: undefined,
+      };
+      ctx.drawImage.mockClear();
+      renderer.render(
+        makeSnapshot({
+          pveState: sideQuestPve,
+          players: [makePlayer({ id: 'h1', team: 'heroes', x: -750, y: -180, vx: 0 })],
+        }),
+        7000,
+        0,
+        'h1',
+      );
+      const leftStageCall = ctx.drawImage.mock.calls.find((c) => c[0] === fakeStage);
+      const leftMidCall = ctx.drawImage.mock.calls.find((c) => c[0] === fakeMid);
+
+      ctx.drawImage.mockClear();
+      renderer.render(
+        makeSnapshot({
+          pveState: sideQuestPve,
+          players: [makePlayer({ id: 'h1', team: 'heroes', x: 750, y: 180, vx: 0 })],
+        }),
+        7050,
+        0,
+        'h1',
+      );
+      const rightStageCall = ctx.drawImage.mock.calls.find((c) => c[0] === fakeStage);
+      const rightMidCall = ctx.drawImage.mock.calls.find((c) => c[0] === fakeMid);
+
+      expect(leftStageCall).toBeDefined();
+      expect(rightStageCall).toEqual(leftStageCall);
+      expect(leftMidCall).toBeDefined();
+      expect(rightMidCall).toEqual(leftMidCall);
+      // Overscan === 1.0 -> exact height fit 720px for 21:9 image in 1280x720 viewport
+      expect(leftStageCall?.[4]).toBeCloseTo(720, 2);
+    } finally {
+      stageSpy.mockRestore();
+      midSpy.mockRestore();
+      renderer.dispose();
+    }
+  });
+
+  it('resolves all 8 distinct cel-vector biomes, bakes HiDPI OffscreenCanvas caches with VRAM cleanup, feathers PvP parallax seams, and avoids hot-path allocations', () => {
+    // 1) All 12 campaign biome themes map to 8 distinct cel-vector biome geometries (ch6 arcade != foundry!)
+    expect(resolveBeltBiome('arcade', 'arcade').id).toBe('arcade');
+    expect(resolveBeltBiome('foundry', 'foundry').id).toBe('foundry');
+    expect(resolveBeltBiome('keep', 'keep').id).toBe('ramparts');
+    expect(resolveBeltBiome('keep', 'siege').variant).toBe('siege');
+    expect(resolveBeltBiome('canopy', 'river').id).toBe('river');
+    expect(resolveBeltBiome('canopy', 'canopy').id).toBe('canopy');
+    expect(resolveBeltBiome('glacier', 'glacier').id).toBe('glacier');
+    expect(resolveBeltBiome('abyss', 'abyss').id).toBe('abyss');
+    expect(resolveBeltBiome('abyss', 'crypt').variant).toBe('crypt');
+    expect(resolveBeltBiome('citadel', 'citadel').id).toBe('citadel');
+    expect(resolveBeltBiome('astral', 'astral').variant).toBe('astral');
+    expect(resolveBeltBiome('astral', 'gauntlet').variant).toBe('gauntlet');
+
+    // 2) Zero per-frame object allocations in ArenaCamera.getImpulseOffset() & ArenaSensoryState
+    const cam = new ArenaCamera();
+    cam.triggerImpulse(0.05, 8, -4);
+    expect(cam.getImpulseOffset()).toBe(cam.getImpulseOffset());
+    const sensory = new ArenaSensoryState();
+    sensory.triggerTraumaShake(0.6, 150, 1, 0);
+    expect(sensory.stepTimers(1 / 60)).toBe(sensory.stepTimers(1 / 60));
+    expect(sensory.computeShakeOffset(1000)).toBe(sensory.computeShakeOffset(1016));
+
+    // 3) HiDPI OffscreenCanvas baking across all 8 biomes + PvP parallax bottom-feathering + VRAM cleanup
+    const createdSurfaces: Array<{
+      width: number;
+      height: number;
+      compositeOps: string[];
+    }> = [];
+    class CleanTrackedOffscreen {
+      width: number;
+      height: number;
+      readonly compositeOps: string[] = [];
+      constructor(width: number, height: number) {
+        this.width = width;
+        this.height = height;
+        createdSurfaces.push(this);
+      }
+      getContext() {
+        const inner = createMockCanvas().ctx;
+        let gco = 'source-over';
+        const ops = this.compositeOps;
+        return {
+          ...inner,
+          get globalCompositeOperation() {
+            return gco;
+          },
+          set globalCompositeOperation(v: string) {
+            gco = v;
+          },
+          fillRect: vi.fn(() => {
+            ops.push(gco);
+          }),
+        };
+      }
+    }
+    vi.stubGlobal('OffscreenCanvas', CleanTrackedOffscreen);
+
+    try {
+      // PvP midground parallax bakes a bottom-feathered OffscreenCanvas with destination-in gradient
+      const fakeMid = { naturalWidth: 1280, naturalHeight: 360 } as HTMLImageElement;
+      const midSpy = vi.spyOn(arenaAssets, 'getStageParallaxMid').mockReturnValue(fakeMid);
+      const pvpMock = createMockCanvas();
+      drawStageMidgroundParallax(
+        pvpMock.ctx as unknown as CanvasRenderingContext2D,
+        'crownhold_keep',
+        1280,
+        720,
+        100,
+        0.2,
+        0,
+      );
+      midSpy.mockRestore();
+      expect(createdSurfaces.some((s) => s.compositeOps.includes('destination-in'))).toBe(true);
+
+      // Render all 8 belt biomes cleanly on high tier (dpr=2 -> 2.0x HiDPI), then switch to medium (1.0x) and dispose
+      const { canvas, ctx } = createMockCanvas();
+      const renderer = new CanvasArenaRenderer(canvas);
+      renderer.resize(1280, 720, 2);
+
+      const biomeThemes = [
+        'keep',
+        'river',
+        'canopy',
+        'glacier',
+        'foundry',
+        'arcade',
+        'abyss',
+        'citadel',
+      ] as const;
+
+      for (const biomeTheme of biomeThemes) {
+        const snap = makeSnapshot({
+          arena: {
+            ...makeSnapshot().arena,
+            beltPlane: { minZ: -140, maxZ: 140, groundY: 220, biomeTheme },
+          },
+          players: [makePlayer({ id: 'h1', team: 'heroes', x: 200, y: 198, z: 0 })],
+        });
+        expect(() => renderer.render(snap, 1000, 1 / 60, 'h1')).not.toThrow();
+        ctx.createLinearGradient.mockClear();
+        expect(() => renderer.render(snap, 1016, 1 / 60, 'h1')).not.toThrow();
+        expect(ctx.createLinearGradient).not.toHaveBeenCalled();
+        expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length);
+      }
+
+      // High tier at dpr=2 baked 2048px wide mid-wall & road tiles (1024 * 2.0)
+      expect(createdSurfaces.some((s) => s.width === 2048)).toBe(true);
+
+      // Switching to medium tier clears old surfaces and re-bakes at 1.0x (1024px)
+      const countBeforeSwitch = createdSurfaces.length;
+      const medProfile = resolveGraphicsProfile(
+        { ...DEFAULT_GRAPHICS_SETTINGS, preset: 'medium' },
+        'medium',
+      );
+      renderer.setGraphicsProfile(medProfile);
+      for (let i = 0; i < countBeforeSwitch; i++) {
+        expect(createdSurfaces[i]!.width).toBe(0);
+        expect(createdSurfaces[i]!.height).toBe(0);
+      }
+      renderer.render(
+        makeSnapshot({
+          arena: {
+            ...makeSnapshot().arena,
+            beltPlane: { minZ: -140, maxZ: 140, groundY: 220, biomeTheme: 'arcade' },
+          },
+          players: [makePlayer({ id: 'h1', team: 'heroes', x: 200, y: 198, z: 0 })],
+        }),
+        2000,
+        1 / 60,
+        'h1',
+      );
+      const medSurfaces = createdSurfaces.slice(countBeforeSwitch);
+      expect(medSurfaces.some((s) => s.width === 1024)).toBe(true);
+
+      // Dispose zeroes ALL remaining offscreen surfaces (full VRAM cleanup)
+      renderer.dispose();
+      for (const s of createdSurfaces) {
+        expect(s.width).toBe(0);
+        expect(s.height).toBe(0);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('renders visible cel-vector PvE air walls for locked zones, proximity flares, Z-curb shimmers, and unlock shatter without generic circles', () => {
+    const { canvas, ctx } = createMockCanvas();
+    const renderer = new CanvasArenaRenderer(canvas);
+    renderer.resize(1280, 720, 1);
+
+    const beltArena: ServerSnapshot['arena'] = {
+      ...makeSnapshot().arena,
+      blastZone: { left: -320, right: 5600, top: -1020, bottom: 920 },
+      worldBounds: { left: -360, right: 5640, top: -1100, bottom: 1000 },
+      beltPlane: { minZ: -140, maxZ: 140, groundY: 220, biomeTheme: 'keep' },
+    };
+    const lockedPve: PackedPveState = {
+      missionId: 'ch1_crownhold_keep',
+      isSideQuest: false,
+      chapterNumber: 1,
+      chapterTitle: 'Crownhold Keep',
+      chapterTitleZh: '王冠堡垒',
+      difficulty: 'normal',
+      waveIndex: 1,
+      totalWaves: 3,
+      enemiesRemaining: 2,
+      enemiesDefeatedTotal: 0,
+      activeRelicIds: [],
+      completedChapters: [],
+      completedSideQuests: [],
+      discoveredSecrets: [],
+      trueEndingUnlocked: false,
+      campaignElapsedSec: 15,
+      scrollBounds: {
+        minX: 400,
+        maxX: 1650,
+        locked: true,
+        goArrow: false,
+        zoneIndex: 0,
+        totalZones: 3,
+      },
+    };
+
+    // 1) Locked zone baseline (hero centered away from walls)
+    ctx.strokeRect.mockClear();
+    ctx.stroke.mockClear();
+    renderer.render(
+      makeSnapshot({
+        pveState: lockedPve,
+        arena: beltArena,
+        players: [makePlayer({ id: 'h1', team: 'heroes', x: 1025, y: 198, z: 0 })],
+        entities: [],
+        zones: [],
+      }),
+      1000,
+      1 / 60,
+      'h1',
+    );
+    const baselineStrokes = ctx.stroke.mock.calls.length;
+    // Locked ground caution threshold rects drawn at exact minX (400-5=395) and maxX (1650-5=1645)
+    const strokeRectCalls = ctx.strokeRect.mock.calls as unknown as number[][];
+    expect(strokeRectCalls.some((args) => args[0] === 395)).toBe(true);
+    expect(strokeRectCalls.some((args) => args[0] === 1645)).toBe(true);
+
+    // 2) Proximity flare + Z-curb shimmer when hero approaches maxX (within 140px) & bottom Z curb (within 30px)
+    ctx.stroke.mockClear();
+    renderer.render(
+      makeSnapshot({
+        pveState: lockedPve,
+        arena: beltArena,
+        players: [makePlayer({ id: 'h1', team: 'heroes', x: 1590, y: 198, z: 132 })],
+        entities: [],
+        zones: [],
+      }),
+      1032,
+      1 / 60,
+      'h1',
+    );
+    expect(ctx.stroke.mock.calls.length).toBeGreaterThan(baselineStrokes + 6);
+
+    // 3) Unlock transition (`locked: true -> false`) triggers cel-inked tumbling shard shatter at prevMaxX (1650)
+    const unlockedPve: PackedPveState = {
+      ...lockedPve,
+      scrollBounds: {
+        minX: 400,
+        maxX: 3350,
+        locked: false,
+        goArrow: true,
+        zoneIndex: 1,
+        totalZones: 3,
+      },
+    };
+    ctx.rotate.mockClear();
+    renderer.render(
+      makeSnapshot({
+        pveState: unlockedPve,
+        arena: beltArena,
+        players: [makePlayer({ id: 'h1', team: 'heroes', x: 1025, y: 198, z: 0 })],
+        entities: [],
+        zones: [],
+      }),
+      1064,
+      1 / 60,
+      'h1',
+    );
+    // 8 tumbling diamond shards apply distinct rotations during unlock shatter
+    expect(ctx.rotate.mock.calls.length).toBeGreaterThanOrEqual(8);
+    expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length);
+
+    // 4) When scrollBounds === null on a beltPlane stage, proximity distance uses center p.x (zero radius subtraction)
+    //    matching playerLocomotion.ts: at p.x = wb.left + 120 (radius = 22), center distance is 120 > 110 -> NO flare,
+    //    whereas at p.x = wb.left + 100 (center distance 100 <= 110) -> flare activates!
+    const freeBeltArena: ServerSnapshot['arena'] = {
+      ...beltArena,
+      worldBounds: { left: 0, right: 2400, top: -1100, bottom: 1000 },
+      blastZone: { left: 0, right: 2400, top: -1020, bottom: 920 },
+    };
+    ctx.stroke.mockClear();
+    renderer.render(
+      makeSnapshot({
+        pveState: { ...unlockedPve, scrollBounds: undefined },
+        arena: freeBeltArena,
+        players: [makePlayer({ id: 'h1', team: 'heroes', x: 120, y: 198, z: 0, radius: 22 })],
+        entities: [],
+        zones: [],
+      }),
+      2000,
+      1 / 60,
+      'h1',
+    );
+    const strokesJustOutsideCenterThresh = ctx.stroke.mock.calls.length;
+
+    ctx.stroke.mockClear();
+    renderer.render(
+      makeSnapshot({
+        pveState: { ...unlockedPve, scrollBounds: undefined },
+        arena: freeBeltArena,
+        players: [makePlayer({ id: 'h1', team: 'heroes', x: 100, y: 198, z: 0, radius: 22 })],
+        entities: [],
+        zones: [],
+      }),
+      2032,
+      1 / 60,
+      'h1',
+    );
+    // Proximity flare adds 2 diamond rings + 3 double-stroked chevrons + 4 sparks = 12 extra strokes
+    expect(ctx.stroke.mock.calls.length).toBeGreaterThanOrEqual(
+      strokesJustOutsideCenterThresh + 10,
+    );
+    renderer.dispose();
   });
 });

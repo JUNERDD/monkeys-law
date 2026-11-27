@@ -37,7 +37,7 @@ export function StartSystemToolbar({
     <div
       role="toolbar"
       aria-label={messages.startScreen.systemBarAria}
-      className="pointer-events-auto flex max-w-full w-fit items-center self-end overflow-hidden rounded-xl border-2 border-[#09120c] bg-[#14231a]/95 shadow-[0_4px_0_#09120c,0_10px_22px_rgba(4,10,6,0.45)] ring-1 ring-inset ring-white/10 lg:fixed lg:right-7 lg:top-6 lg:z-35"
+      className="pointer-events-auto flex w-fit max-w-full items-center self-end overflow-hidden rounded-xl border-[2.5px] border-[#181412] bg-[#132219]/96 shadow-[0_4px_0_#12100e,0_10px_22px_rgba(4,10,6,0.48)] ring-1 ring-inset ring-[#d4a44a]/30 lg:fixed lg:right-7 lg:top-6 lg:z-35"
     >
       {canOpenServerProviders && (
         <>
@@ -49,9 +49,9 @@ export function StartSystemToolbar({
             }}
             title={messages.app.aiProvidersTitle}
             aria-label={messages.app.aiProvidersTitle}
-            className="va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 px-2.5 font-semibold text-[var(--ink-primary)] transition-[background-color,color] duration-150 hover:bg-[var(--surface-elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-bright)] sm:px-3"
+            className="va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 px-2.5 font-semibold text-[var(--ink-muted)] transition-[background-color,color] duration-150 hover:bg-[var(--surface-elevated)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-bright)] sm:px-3"
           >
-            <ArenaIcon name="server" size={16} className="shrink-0 text-[var(--tone-info)]" />
+            <ArenaIcon name="server" size={15} className="shrink-0 text-[var(--ink-muted)]" />
             <span className="hidden sm:inline">{messages.app.aiProviders}</span>
           </button>
           <span aria-hidden="true" className="h-5 w-px bg-[var(--border-hairline)]" />

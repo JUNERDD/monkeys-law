@@ -164,10 +164,10 @@ class FakeMediaAudio implements MediaAudioElementLike {
 }
 
 describe('SfxEngine (Arena SFX + Gemini BGM + Bilingual Referee Announcer)', () => {
-  it('synthesizes all 61 SfxId values (12 Mod + 49 Engine/Arena/Destruction/Action/Arcade) cleanly', () => {
+  it('synthesizes all 66 SfxId values (12 Mod + 54 Engine/Arena/Destruction/Action/Arcade/Character) cleanly', () => {
     expect(MOD_SFX_IDS).toHaveLength(12);
-    expect(ENGINE_SFX_IDS).toHaveLength(49);
-    expect(SFX_IDS).toHaveLength(61);
+    expect(ENGINE_SFX_IDS).toHaveLength(54);
+    expect(SFX_IDS).toHaveLength(66);
     expect(SfxEngine.getSupportedSfxIds()).toEqual(SFX_IDS);
     for (const sfxId of [
       'wood_crack',
@@ -185,6 +185,11 @@ describe('SfxEngine (Arena SFX + Gemini BGM + Bilingual Referee Announcer)', () 
       'railgun_fire',
       'frost_cast',
       'event_alert',
+      'char_effort',
+      'char_hop',
+      'char_hurt',
+      'char_focus',
+      'char_ko',
     ] as const) {
       expect(ENGINE_SFX_IDS).toContain(sfxId);
     }

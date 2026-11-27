@@ -1,5 +1,5 @@
 import { PVE_MOUNT_BY_ID } from '@monkeys-law/shared';
-import type { PackedPlayer, PackedProp } from '@monkeys-law/shared';
+import type { PackedPlayer } from '@monkeys-law/shared';
 import { CEL_INK, CEL_INNER_LINE } from './celArtStyle.js';
 
 export { drawHeroCompanion } from './pveCompanionDraw.js';
@@ -125,99 +125,4 @@ export function drawHeroMountAndTitanAura(
   ctx.arc(mw * 0.26, -mh * 0.1, 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-}
-
-/**
- * Draws the 3 PvE interactive structures (`treasure_chest`, `castle_gate`, `catapult`)
- * in crisp `#181412`-inked flat 2-tone cel vectors.
- */
-export function drawPveStructureProp(
-  ctx: CanvasRenderingContext2D,
-  prop: PackedProp,
-  damageRatio: number,
-  time: number,
-): void {
-  const hw = prop.w * 0.5;
-  const hh = prop.h * 0.5;
-
-  if (prop.kind === 'treasure_chest') {
-    const isOpen = damageRatio >= 0.65;
-    ctx.fillStyle = '#92400E';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.roundRect(-hw, -hh * 0.62, prop.w, prop.h * 0.88, 6);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#78350F';
-    ctx.fillRect(-hw + 3, -hh * 0.08, prop.w - 6, hh * 0.32);
-
-    ctx.fillStyle = '#B45309';
-    ctx.beginPath();
-    ctx.roundRect(-hw - 1, isOpen ? -hh * 1.06 : -hh * 0.72, prop.w + 2, hh * 0.44, 6);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#FFE14D';
-    ctx.fillRect(-hw + 2, -hh * 0.22, prop.w - 4, 6);
-    ctx.strokeRect(-hw + 2, -hh * 0.22, prop.w - 4, 6);
-    ctx.beginPath();
-    ctx.roundRect(-6.5, -hh * 0.3, 13, 14, 3);
-    ctx.fill();
-    ctx.stroke();
-    return;
-  }
-
-  if (prop.kind === 'castle_gate') {
-    ctx.fillStyle = '#6B4226';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 3.0;
-    ctx.beginPath();
-    ctx.roundRect(-hw, -hh, prop.w, prop.h, 5);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#475569';
-    for (const ry of [-hh * 0.6, hh * 0.22]) {
-      ctx.fillRect(-hw + 3, ry, prop.w - 6, 11);
-      ctx.strokeRect(-hw + 3, ry, prop.w - 6, 11);
-    }
-    if (damageRatio > 0.2) {
-      ctx.strokeStyle = '#FFE14D';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(-hw * 0.4, -hh * 0.35);
-      ctx.lineTo(hw * 0.15, 0);
-      ctx.lineTo(-hw * 0.2, hh * 0.42);
-      ctx.stroke();
-    }
-    return;
-  }
-
-  ctx.fillStyle = '#78350F';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.8;
-  ctx.fillRect(-hw, 0, prop.w, hh * 0.55);
-  ctx.strokeRect(-hw, 0, prop.w, hh * 0.55);
-
-  const armAngle = -0.75 + Math.sin(time * 2.2 + prop.x) * 0.14;
-  ctx.save();
-  ctx.rotate(armAngle);
-  ctx.fillStyle = '#B45309';
-  ctx.fillRect(-6, -hh * 1.15, 12, hh * 1.15);
-  ctx.strokeRect(-6, -hh * 1.15, 12, hh * 1.15);
-  ctx.fillStyle = '#64748B';
-  ctx.beginPath();
-  ctx.arc(0, -hh * 1.18, 10, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-
-  ctx.fillStyle = '#334155';
-  ctx.beginPath();
-  ctx.arc(-hw * 0.58, hh * 0.52, 10, 0, Math.PI * 2);
-  ctx.arc(hw * 0.58, hh * 0.52, 10, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
 }

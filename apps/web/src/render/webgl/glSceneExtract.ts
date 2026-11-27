@@ -1,4 +1,5 @@
-import type { ServerSnapshot } from '@monkeys-law/shared';
+import { WEAPON_BY_ID } from '@monkeys-law/shared';
+import type { MapPickupKind, PackedPlayer, ServerSnapshot } from '@monkeys-law/shared';
 
 export interface WorldToUvTransform {
   originX: number;
@@ -35,6 +36,19 @@ const EMISSIVE_VISUAL_KINDS = new Set([
 ]);
 
 const EMISSIVE_KIND_RE = /beam|laser|explos|proj|fire|bolt|orb|bomb|plasma|meteor/i;
+
+/** Zero-GC lookup of the active local alive player without `Array.prototype.find` closure allocation. */
+export function findAliveLocalPlayer(
+  players: readonly PackedPlayer[],
+  localPlayerId: string | null,
+): PackedPlayer | undefined {
+  if (!localPlayerId) return undefined;
+  for (let i = 0; i < players.length; i++) {
+    const p = players[i]!;
+    if (p.id === localPlayerId && p.lifecycle === 'ALIVE') return p;
+  }
+  return undefined;
+}
 
 function hexNib(code: number): number {
   if (code >= 48 && code <= 57) return code - 48;
@@ -97,7 +111,22 @@ export function parseCssColorInto(
   }
 }
 
-/** Extracts dynamic 2D point lights from the live snapshot in priority order. */
+function resolveEpicPickupKind(kind: string, tag?: string | null): MapPickupKind | null {
+  if (tag && tag in WEAPON_BY_ID) {
+    const key = tag as MapPickupKind;
+    if (WEAPON_BY_ID[key]?.rarity === 'epic') return key;
+  }
+  if (kind in WEAPON_BY_ID) {
+    const key = kind as MapPickupKind;
+    if (WEAPON_BY_ID[key]?.rarity === 'epic') return key;
+  }
+  return null;
+}
+
+/**
+ * Extracts crisp, cel-safe dynamic 2D point lights from the live snapshot in priority order
+ * within the existing `MAX_DYNAMIC_LIGHTS = 24` budget (zero extra GL draw calls).
+ */
 export function extractSnapshotLights(
   frame: ServerSnapshot,
   t: WorldToUvTransform,
@@ -117,9 +146,9 @@ export function extractSnapshotLights(
       const r = (colorScratch[0] ?? 1) * 0.55 + 0.45;
       const g = (colorScratch[1] ?? 0.8) * 0.55 + 0.38;
       const b = (colorScratch[2] ?? 0.25) * 0.55 + 0.1;
-      out.addLight(p.x, p.y + z, 175 * pulse, r, g, b, 0.78, t);
+      out.addLight(p.x, p.y + z, 150 * pulse, r, g, b, 0.58, t);
     } else if (p.bossEnraged === true) {
-      out.addLight(p.x, p.y + z, 195 * pulse, 1, 0.26, 0.18, 0.72, t);
+      out.addLight(p.x, p.y + z, 165 * pulse, 1, 0.26, 0.18, 0.54, t);
     }
   }
 
@@ -134,11 +163,11 @@ export function extractSnapshotLights(
         out.addLight(
           visLeft + span * ((i + 0.5) / 4),
           arena.lavaY - 12,
-          220 * wave,
+          205 * wave,
           1,
           0.44,
           0.12,
-          0.58 * wave,
+          0.46 * wave,
           t,
         );
       }
@@ -151,25 +180,55 @@ export function extractSnapshotLights(
     if (prop.kind === 'crystal') {
       const r = prop.corrupted ? 0.78 : 0.32;
       const g = prop.corrupted ? 0.48 : 0.88;
-      out.addLight(prop.x, prop.y + z, 125 * pulse, r, g, 1, 0.52, t);
+      out.addLight(prop.x, prop.y + z, 112 * pulse, r, g, 1, 0.44, t);
     } else if (prop.kind === 'barrel' && prop.state === 'ignited') {
       const fl = 0.82 + 0.18 * Math.sin(nowMs * 0.03 + prop.x);
-      out.addLight(prop.x, prop.y + z, 145 * fl, 1, 0.42, 0.12, 0.74 * fl, t);
+      out.addLight(prop.x, prop.y + z, 128 * fl, 1, 0.42, 0.12, 0.58 * fl, t);
+    } else if (
+      prop.kind === 'treasure_chest' &&
+      (prop.state === 'cracked' || prop.hp < prop.maxHp)
+    ) {
+      out.addLight(prop.x, prop.y + z - 6, 110 * pulse, 1, 0.84, 0.28, 0.42 * pulse, t);
     }
   }
 
   for (let i = 0; i < entities.length && out.hasLightCapacity(); i++) {
     const ent = entities[i]!;
+    const z = typeof ent.z === 'number' && Number.isFinite(ent.z) ? ent.z : 0;
+
+    if (ent.lootKind === 'titan_tonic') {
+      out.addLight(ent.x, ent.y + z, 102 * pulse, 0.34, 0.96, 0.62, 0.42, t);
+      continue;
+    }
+    const epicKind = resolveEpicPickupKind(ent.kind, ent.tag);
+    if (epicKind !== null) {
+      if (epicKind === 'ult_core') {
+        out.addLight(ent.x, ent.y + z, 118 * pulse, 0.98, 0.86, 0.34, 0.46, t);
+      } else {
+        parseCssColorInto(WEAPON_BY_ID[epicKind].color, colorScratch, 0.94, 0.78, 0.3);
+        out.addLight(
+          ent.x,
+          ent.y + z,
+          98 * pulse,
+          colorScratch[0] ?? 0.94,
+          colorScratch[1] ?? 0.78,
+          colorScratch[2] ?? 0.3,
+          0.38,
+          t,
+        );
+      }
+      continue;
+    }
+
     const emissive =
       ent.shape === 'beam' ||
       ent.shape === 'column' ||
       (ent.visualKind !== undefined && EMISSIVE_VISUAL_KINDS.has(ent.visualKind)) ||
       EMISSIVE_KIND_RE.test(ent.kind);
     if (!emissive) continue;
-    const z = typeof ent.z === 'number' && Number.isFinite(ent.z) ? ent.z : 0;
     parseCssColorInto(ent.color, colorScratch, 1, 0.65, 0.25);
-    const rad = Math.max(95, Math.min(240, Math.max(ent.radius * 3.2, (ent.w ?? 0) * 0.55)));
-    const inten = ent.shape === 'beam' ? 0.72 : 0.58;
+    const rad = Math.max(84, Math.min(200, Math.max(ent.radius * 2.8, (ent.w ?? 0) * 0.48)));
+    const inten = ent.shape === 'beam' ? 0.58 : 0.46;
     out.addLight(
       ent.x,
       ent.y + z,
@@ -185,8 +244,8 @@ export function extractSnapshotLights(
   for (let i = 0; i < zones.length && out.hasLightCapacity(); i++) {
     const zone = zones[i]!;
     parseCssColorInto(zone.color, colorScratch, 0.4, 0.85, 1);
-    const rad = Math.max(100, Math.min(260, zone.radius * 1.45));
-    const inten = zone.phase === 'telegraph' ? 0.34 : 0.5;
+    const rad = Math.max(92, Math.min(220, zone.radius * 1.32));
+    const inten = zone.phase === 'telegraph' ? 0.34 : 0.4;
     out.addLight(
       zone.x,
       zone.y,

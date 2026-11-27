@@ -10,6 +10,7 @@ import {
   MusicToggleButton,
   MuteToggleButton,
 } from '../shared/MediaControlButtons.js';
+import { CrossedSwordsEmblem, PlaqueCornerRivets } from './HeroDockArtwork.js';
 
 export interface TopBroadcastRailsProps {
   readonly phase: GamePhase;
@@ -63,19 +64,36 @@ function TopBroadcastRailsInner({
   onOpenCodex,
 }: TopBroadcastRailsProps): JSX.Element {
   const { messages } = useI18n();
+  const isDangerClock = suddenDeath || shrinkWarning;
+  const showMatchTimer = !(isPveActive && phase === 'ROUND_ACTIVE');
 
   return (
     <>
+      {/* Top-Left Heraldic Alive & Score Battle Crest */}
       {!isPveActive && isMatchActivePhase && sortedPlayers.length > 0 && (
         <aside
           aria-label={messages.phaseBanners.matchStandingsAria}
-          className="fixed left-3 top-2 z-30 hidden h-11 items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] px-3 shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] xl:flex"
+          data-testid="pvp-standings-crest"
+          className="va-crest-plaque fixed left-3 top-2 z-30 hidden h-12 items-center gap-2 rounded-[14px] px-2.5 xl:flex"
         >
-          <span className="va-text-sm shrink-0 tabular-nums font-bold text-[var(--tone-success)]">
-            {messages.phaseBanners.aliveCount(aliveCount)}
-          </span>
-          <span aria-hidden="true" className="h-5 w-px shrink-0 bg-[var(--border-hairline)]" />
-          <div className="flex items-center gap-1.5">
+          <PlaqueCornerRivets />
+
+          <div className="relative z-10 flex shrink-0 items-center gap-1.5 rounded-lg border-[2px] border-[#181412] bg-[#131d16] px-2 py-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.65)]">
+            <CrossedSwordsEmblem />
+            <span
+              className="va-cel-ink-text-sm tabular-nums text-[12px] font-black leading-none text-[#6EE7B7]"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              {messages.phaseBanners.aliveCount(aliveCount)}
+            </span>
+          </div>
+
+          <span
+            aria-hidden="true"
+            className="relative z-10 h-6 w-[2px] shrink-0 rounded-full bg-gradient-to-b from-transparent via-[#d4a44a]/60 to-transparent"
+          />
+
+          <div className="relative z-10 flex items-center gap-1.5">
             {sortedPlayers.map((p) => {
               const isLocal = resolvedLocalId !== null && p.id === resolvedLocalId;
               const isLeader = topScore > 0 && p.score === topScore;
@@ -85,8 +103,10 @@ function TopBroadcastRailsInner({
                 <div
                   key={p.id}
                   title={messages.phaseBanners.playerPointsTitle(p.name, p.score)}
-                  className={`flex items-center gap-1 rounded-lg px-1 py-0.5 ${
-                    isLocal ? 'bg-[var(--surface-tint)]' : ''
+                  className={`flex items-center gap-1 rounded-lg border-[1.5px] px-1.5 py-0.5 ${
+                    isLocal
+                      ? 'border-[#f4c430]/80 bg-[#2a210d] shadow-[0_1.5px_0_#12100e]'
+                      : 'border-[#181412] bg-[#121b15]'
                   }`}
                 >
                   <FighterAvatar
@@ -98,13 +118,17 @@ function TopBroadcastRailsInner({
                     isLeader={isLeader}
                     isLocal={isLocal}
                     eliminated={isEliminated}
+                    className="!h-[26px] !w-[26px]"
                   />
                   <span
-                    className={`va-text-sm tabular-nums font-bold ${
+                    className={`va-cel-ink-text-sm min-w-[14px] text-center tabular-nums text-[12px] font-black leading-none ${
                       isEliminated
-                        ? 'text-[var(--ink-muted)] line-through'
-                        : 'text-[var(--ink-primary)]'
+                        ? 'text-[#94a3b8] line-through opacity-75'
+                        : isLeader
+                          ? 'text-[#F4C430]'
+                          : 'text-[#FFFDF5]'
                     }`}
+                    style={{ fontFamily: 'var(--font-display)' }}
                   >
                     {p.score}
                   </span>
@@ -115,8 +139,9 @@ function TopBroadcastRailsInner({
         </aside>
       )}
 
+      {/* Top-Right Lobby Hardware Switch Rail */}
       {isLobbyPhase && (
-        <div className="fixed right-2 top-2 z-30 hidden h-11 items-center gap-1 md:flex 2xl:right-3 2xl:gap-1.5">
+        <div className="fixed right-2 top-2 z-30 hidden h-11 items-center gap-1.5 md:flex 2xl:right-3">
           {onOpenCodex && (
             <button
               type="button"
@@ -126,9 +151,9 @@ function TopBroadcastRailsInner({
               }}
               title={messages.pve.codexShort}
               aria-label={messages.pve.codexShort}
-              className="va-text-sm inline-flex h-11 w-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#f4c430]/55 bg-[#2a210c]/90 font-bold text-[#f4c430] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] transition-[background-color,border-color] duration-150 hover:bg-[#3a2d10] 2xl:w-auto 2xl:px-3"
+              className="va-hardware-switch-active va-text-sm inline-flex h-10 w-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl font-extrabold 2xl:w-auto 2xl:px-3"
             >
-              <ArenaIcon name="star" size={14} />
+              <ArenaIcon name="star" size={14} className="shrink-0 text-[#f4c430]" />
               <span className="hidden 2xl:inline">{messages.pve.codexShort}</span>
             </button>
           )}
@@ -148,8 +173,12 @@ function TopBroadcastRailsInner({
         </div>
       )}
 
+      {/* Top-Right Chunky Game-Style Match Banner with Carved Timer Shield */}
       {isMatchActivePhase && !isBeltScrollHud && (
-        <div className="pointer-events-none fixed right-2 top-[58px] z-30 flex h-10 items-center gap-1.5 xl:right-3 xl:top-2 xl:h-11">
+        <div
+          data-testid="pvp-match-banner"
+          className="pointer-events-none fixed right-2 top-[58px] z-30 flex items-center gap-1.5 xl:right-3 xl:top-2"
+        >
           {isPveActive && onOpenCodex && (
             <button
               type="button"
@@ -157,49 +186,64 @@ function TopBroadcastRailsInner({
                 onOpenCodex();
                 ev.currentTarget.blur();
               }}
-              className="pointer-events-auto va-text-sm inline-flex h-full cursor-pointer items-center gap-1.5 rounded-xl border border-[#f4c430]/55 bg-[#2a210c]/90 px-2.5 font-bold text-[#f4c430] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] hover:bg-[#3a2d10]"
+              className="va-hardware-switch-active pointer-events-auto va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 font-extrabold"
             >
-              <ArenaIcon name="star" size={14} />
+              <ArenaIcon name="star" size={14} className="text-[#f4c430]" />
               <span className="hidden lg:inline">{messages.pve.codexShort}</span>
             </button>
           )}
+
           <div
-            className={`va-text-sm flex h-full items-center gap-2 rounded-xl border px-3 font-bold tabular-nums shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] ${
-              suddenDeath || shrinkWarning
-                ? 'border-[var(--tone-danger)]/85 bg-[var(--surface-danger-bg)] text-[var(--tone-danger)]'
-                : 'border-[var(--border-strong)] bg-[var(--surface-panel-glass)] text-[var(--ink-primary)]'
+            className={`relative flex h-11 items-center gap-1.5 overflow-visible rounded-[14px] px-2.5 ${
+              isDangerClock ? 'va-crest-plaque-danger' : 'va-crest-plaque'
             }`}
           >
-            <span
-              className={
-                suddenDeath || shrinkWarning
-                  ? 'text-[var(--tone-danger)]/90'
-                  : isPveActive && phase === 'ROUND_ACTIVE'
-                    ? 'text-[var(--ink-primary)]'
-                    : 'text-[var(--ink-muted)]'
-              }
-            >
-              {isPveActive && pveState
-                ? messages.pve.waveCounter(Math.max(1, pveState.waveIndex), pveState.totalWaves)
-                : messages.phaseBanners.roundShort(round, totalRounds)}
-            </span>
-            {!(isPveActive && phase === 'ROUND_ACTIVE') && (
-              <>
-                <span aria-hidden="true" className="text-[var(--border-strong)]">
-                  ·
-                </span>
-                <span>
+            <PlaqueCornerRivets gilded={isDangerClock} />
+
+            {/* Left Ribbon Plate: ROUND X/Y or WAVE X/Y */}
+            <div className="relative z-10 flex items-center rounded-md border-[1.5px] border-[#181412] bg-[#121a15] px-2 py-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.65)]">
+              <span
+                className={`text-[11px] font-black uppercase leading-none tracking-wide ${
+                  isDangerClock ? 'text-[#FCA5A5]' : 'text-[#F4D474]'
+                }`}
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                {isPveActive && pveState
+                  ? messages.pve.waveCounter(Math.max(1, pveState.waveIndex), pveState.totalWaves)
+                  : messages.phaseBanners.roundShort(round, totalRounds)}
+              </span>
+            </div>
+
+            {/* Center Carved Timer Shield */}
+            {showMatchTimer && (
+              <div
+                data-testid="pvp-timer-shield"
+                className={`relative z-20 -my-1 flex min-w-[56px] items-center justify-center rounded-[11px] px-2.5 py-1.5 ${
+                  isDangerClock ? 'va-timer-shield-danger animate-pulse' : 'va-timer-shield'
+                }`}
+              >
+                <span
+                  className={`va-cel-ink-text tabular-nums text-[16px] font-black leading-none tracking-tight ${
+                    isDangerClock ? 'text-[#FFE4E6]' : 'text-[#FEF08A]'
+                  }`}
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
                   {messages.common.secondsShort(Math.max(0, Math.ceil(phaseTimeLeftSec)))}
                 </span>
-              </>
+              </div>
             )}
+
+            {/* Right Heraldic Stage Plate */}
             {activeMapName && (
-              <>
-                <span aria-hidden="true" className="hidden text-[var(--border-strong)] lg:inline">
-                  ·
+              <div className="relative z-10 hidden items-center gap-1.5 pl-0.5 pr-1 lg:flex">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rotate-45 border border-[#181412] bg-[#D4A44A]"
+                />
+                <span className="max-w-[144px] truncate text-[12px] font-extrabold text-[#F5F7F0]">
+                  {activeMapName}
                 </span>
-                <span className="hidden text-[var(--ink-muted)] lg:inline">{activeMapName}</span>
-              </>
+              </div>
             )}
           </div>
         </div>

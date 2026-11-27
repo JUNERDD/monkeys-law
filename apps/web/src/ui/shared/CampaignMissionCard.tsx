@@ -160,20 +160,25 @@ export function CampaignMissionCard({
   if (isCodex) {
     return (
       <div
-        className={`flex items-start gap-3 rounded-xl border p-3 ${
+        className={`relative flex items-start gap-3 overflow-hidden rounded-xl border-[2.5px] p-3 pt-3.5 shadow-[0_3px_0_#12100e] ${
           cleared
-            ? 'border-[#10B981]/55 bg-[#0e261d]/65'
-            : 'border-[var(--border-hairline)] bg-[var(--surface-input)]'
+            ? 'border-[#181412] bg-[#0e261d]/85 ring-1 ring-inset ring-[#34d399]/55'
+            : 'border-[#181412] bg-[var(--surface-input)]'
         }`}
       >
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-1"
+          style={{ backgroundColor: boss.primaryColor }}
+        />
         {cardContent}
       </div>
     );
   }
 
   const selectedBorderClass = mission.isSideQuest
-    ? 'border-[#d8b4fe] bg-[var(--surface-elevated)] ring-1 ring-[#d8b4fe]'
-    : 'border-[var(--accent-bright)] bg-[var(--surface-elevated)] ring-1 ring-[var(--accent-bright)]';
+    ? 'border-[#d8b4fe] bg-[var(--surface-elevated)] shadow-[0_3px_0_#12100e] ring-1 ring-[#181412]'
+    : 'border-[#f4c430] bg-[var(--surface-elevated)] shadow-[0_3px_0_#12100e] ring-1 ring-[#181412]';
 
   return (
     <button
@@ -185,12 +190,17 @@ export function CampaignMissionCard({
         onSelect?.(mission.id);
         ev.currentTarget.blur();
       }}
-      className={`flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition-[border-color,background-color] duration-150 disabled:cursor-default ${
+      className={`relative flex items-start gap-2.5 overflow-hidden rounded-xl border-[2.5px] p-2.5 pt-3 text-left transition-[border-color,background-color] duration-150 disabled:cursor-default ${
         selected
           ? selectedBorderClass
-          : 'border-[var(--border-hairline)] bg-[var(--surface-input)] hover:border-[var(--border-strong)]'
+          : 'border-[#181412] bg-[var(--surface-input)] shadow-[0_2.5px_0_#12100e] hover:border-[#d4a44a]/70'
       } ${!disabled ? 'cursor-pointer' : ''}`}
     >
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 h-1"
+        style={{ backgroundColor: boss.primaryColor }}
+      />
       {cardContent}
     </button>
   );

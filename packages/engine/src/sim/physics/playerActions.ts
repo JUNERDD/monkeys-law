@@ -23,6 +23,7 @@ import {
   triggerShieldBreak,
   type TickPhysicsEvents,
 } from '../combat.js';
+import { emitCharacterVocalSfx } from '../combat/characterAudio.js';
 import {
   clearTransientCombatState,
   findPlatform,
@@ -77,6 +78,7 @@ export function performPlayerJump(world: WorldState, p: PlayerState): boolean {
       { k: 'sfx', id: 'jump_whoosh', x: p.x, y: p.y + zOff },
       { k: 'fx', preset: 'smoke', x: p.x, y: p.y + p.radius + zOff, count: 2 },
     );
+    emitCharacterVocalSfx(world, p, 'char_hop', { y: p.y + zOff, volScale: 0.8 });
     return true;
   }
   if (p.jumpsLeft > 0) {
@@ -103,6 +105,11 @@ export function performPlayerJump(world: WorldState, p: PlayerState): boolean {
         count: 1,
       },
     );
+    emitCharacterVocalSfx(world, p, 'char_hop', {
+      y: p.y + zOff,
+      pitchScale: 1.07,
+      volScale: 0.92,
+    });
     return true;
   }
   return false;

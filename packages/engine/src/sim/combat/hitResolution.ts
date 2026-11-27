@@ -33,6 +33,7 @@ import {
   type PlayerState,
   type WorldState,
 } from '../world.js';
+import { emitCharacterVocalSfx } from './characterAudio.js';
 import {
   addPlayerUltimateCharge,
   pushCoalescedShake,
@@ -68,15 +69,8 @@ function triggerThornCounter(
     { k: 'fx', preset: 'slash', x: victim.x, y: vy, color: '#FF595E', count: 5 },
     { k: 'fx', preset: 'ring', x: victim.x, y: vy, color: '#4CC947', count: 2 },
     { k: 'hitstop', ms: HITSTOP_HEAVY_MS },
-    {
-      k: 'float',
-      text: 'COUNTER!',
-      textZh: '荆棘反击！',
-      x: victim.x,
-      y: vy - victim.radius - 16,
-      color: '#4CC947',
-    },
   );
+  emitCharacterVocalSfx(world, victim, 'char_focus', { y: vy });
   pushCoalescedShake(world, 0.36, 150);
 
   const counterRadius = 115;
@@ -335,7 +329,7 @@ export function applyCombatHit(
   recordHitAttributionAndCombo(world, events, params, rawDamage, kb);
 
   // 6. Tiered sensory juice (SFX, FX, hitstop, shake)
-  emitHitSensoryJuice(world, victim, attacker, params, kb);
+  emitHitSensoryJuice(world, victim, attacker, params, kb, rawDamage);
 
   // 7. PvE HP Decrement, Boss Damage Telemetry & Dual Kill / Phase Enrage Path
   applyPveHpDamageAndTransitions(world, victim, attacker, rawDamage);

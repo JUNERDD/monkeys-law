@@ -124,24 +124,17 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
 
   it('renders 0ms local action feedback differentially without particles and clears pulse on jab_1, KO, and hitstun', () => {
     const snap = makeSnapshot(1, [makePlayer({ id: 'local', x: 0, y: 0, actionState: 'idle' })]);
-    const countSlashArcs = (arcCalls: unknown[][]): number =>
-      arcCalls.filter((call) => {
-        const startA = Number(call[3]);
-        const endA = Number(call[4]);
-        return Math.abs(startA - -0.95) < 0.01 && Math.abs(endA - 0.65) < 0.01;
-      }).length;
 
-    // 1) Baseline un-triggered render at identical timestamp to measure exact overlay delta
+    // 1) Baseline un-triggered render at identical timestamp to measure exact tapered-slash delta
     const baselineCanvas = createMockCanvas();
     const baselineRenderer = new CanvasArenaRenderer(baselineCanvas.canvas);
     baselineRenderer.render(snap, 1000, 1 / 60, 'local');
-    baselineCanvas.ctx.arc.mockClear();
+    baselineCanvas.ctx.quadraticCurveTo.mockClear();
     baselineRenderer.render(snap, 1016, 1 / 60, 'local');
-    const baselineArcCount = baselineCanvas.ctx.arc.mock.calls.length;
-    expect(countSlashArcs(baselineCanvas.ctx.arc.mock.calls)).toBe(0);
+    const baselineQuadCount = baselineCanvas.ctx.quadraticCurveTo.mock.calls.length;
     baselineRenderer.dispose();
 
-    // 2) Triggered attack feedback draws exact +2 slash arcs with zero particle spam
+    // 2) Triggered attack feedback draws tapered cel slash smear curves with zero particle spam
     const { canvas, ctx } = createMockCanvas();
     const renderer = new CanvasArenaRenderer(canvas);
     renderer.render(snap, 1000, 1 / 60, 'local');
@@ -150,31 +143,37 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
     const internal = renderer as unknown as { particles: unknown[] };
     expect(internal.particles.length).toBe(0);
 
-    ctx.arc.mockClear();
+    ctx.quadraticCurveTo.mockClear();
     renderer.render(snap, 1016, 1 / 60, 'local');
-    expect(ctx.arc.mock.calls.length).toBe(baselineArcCount + 2);
-    expect(countSlashArcs(ctx.arc.mock.calls)).toBe(1);
+    expect(ctx.quadraticCurveTo.mock.calls.length).toBeGreaterThan(baselineQuadCount + 4);
 
-    // 3) Authoritative jab_1 permanently cancels the pulse so returning to idle within 115ms draws 0 slash arcs
+    // 3) Authoritative jab_1 permanently cancels the pulse so returning to idle within 115ms draws 0 extra curves
     const authAttack = makeSnapshot(2, [
       makePlayer({ id: 'local', x: 0, y: 0, actionState: 'jab_1', actionTick: 1 }),
     ]);
     renderer.render(authAttack, 1033, 1 / 60, 'local');
 
-    ctx.arc.mockClear();
+    ctx.quadraticCurveTo.mockClear();
     renderer.render(snap, 1049, 1 / 60, 'local');
-    expect(countSlashArcs(ctx.arc.mock.calls)).toBe(0);
+    expect(ctx.quadraticCurveTo.mock.calls.length).toBe(baselineQuadCount);
 
     // 4) B12: KO (ELIMINATED) and locked states (hitstun) permanently clear active pulses
+    const localFeedback = (
+      renderer as unknown as {
+        localFeedback: {
+          drawOverlay: (c: CanvasRenderingContext2D, p: unknown) => void;
+        };
+      }
+    ).localFeedback;
     for (const lockedSnap of [
       makeSnapshot(3, [makePlayer({ id: 'local', x: 0, y: 0, lifecycle: 'ELIMINATED' })]),
       makeSnapshot(4, [makePlayer({ id: 'local', x: 0, y: 0, actionState: 'hitstun' })]),
     ]) {
       renderer.triggerLocalAttackFeedback(1, '#FF595E');
       renderer.render(lockedSnap, 1100, 1 / 60, 'local');
-      ctx.arc.mockClear();
-      renderer.render(snap, 1116, 1 / 60, 'local');
-      expect(countSlashArcs(ctx.arc.mock.calls)).toBe(0);
+      const probe = createMockCanvas();
+      localFeedback.drawOverlay(probe.ctx as unknown as CanvasRenderingContext2D, snap.players[0]!);
+      expect(probe.ctx.quadraticCurveTo).not.toHaveBeenCalled();
     }
 
     renderer.dispose();
@@ -228,7 +227,7 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
     expect(keepImg.src).toBe('');
   });
 
-  it('decodes async ImageBitmap sprites, pre-bakes hit-flash OffscreenCanvas surfaces, and closes bitmaps + zeroes surfaces on eviction & clear', async () => {
+  it('decodes async ImageBitmap portraits/backdrops, resolves midground parallax paths, and closes bitmaps on LRU eviction & clear', async () => {
     const createdImages: Array<{
       src: string;
       decoding: string;
@@ -242,7 +241,6 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
       height: number;
       close: ReturnType<typeof vi.fn>;
     }> = [];
-    const createdSurfaces: Array<{ width: number; height: number }> = [];
 
     class FakeImage {
       src = '';
@@ -255,27 +253,8 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
         createdImages.push(this);
       }
     }
-    class FakeOffscreenCanvas {
-      width: number;
-      height: number;
-      constructor(width: number, height: number) {
-        this.width = width;
-        this.height = height;
-        createdSurfaces.push(this);
-      }
-      getContext() {
-        return {
-          clearRect: vi.fn(),
-          drawImage: vi.fn(),
-          fillRect: vi.fn(),
-          globalCompositeOperation: 'source-over',
-          fillStyle: '',
-        };
-      }
-    }
 
     vi.stubGlobal('Image', FakeImage);
-    vi.stubGlobal('OffscreenCanvas', FakeOffscreenCanvas);
     vi.stubGlobal(
       'createImageBitmap',
       vi.fn(async (img: { naturalWidth: number; naturalHeight: number }) => {
@@ -288,75 +267,39 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
     const cache = new ArenaAssetCache({
       maxStageCache: 2,
       maxBossCache: 2,
-      maxCombatantSpriteCache: 2,
     });
 
-    // Load 2 enemy/boss sprites using canonical ENEMY_ARCHETYPES hyphenated filenames
-    cache.getCombatantSprite('aubergoliath', 'warden_crag');
+    // Load 2 boss portraits using canonical ENEMY_ARCHETYPE_CATALOG paths
+    cache.getBossPortrait('warden_crag');
     const cragImg = createdImages[createdImages.length - 1]!;
-    expect(cragImg.src).toBe('/art/bosses/sprite-warden-crag.png');
+    expect(cragImg.src).toBe('/art/bosses/boss-warden-crag.png');
     cragImg.onload?.();
 
-    cache.getCombatantSprite('gilded', 'archon_null');
+    cache.getBossPortrait('archon_null');
     const archonImg = createdImages[createdImages.length - 1]!;
-    expect(archonImg.src).toBe('/art/bosses/sprite-archon-null.png');
+    expect(archonImg.src).toBe('/art/bosses/boss-archon-null.png');
     archonImg.onload?.();
 
     await Promise.resolve();
     await Promise.resolve();
 
     expect(createdBitmaps).toHaveLength(2);
-    expect(cache.getCombatantSprite('aubergoliath', 'warden_crag')).toBe(createdBitmaps[0]);
-    expect(cache.getFlashCacheSize()).toBe(2);
+    expect(cache.getBossPortrait('warden_crag')).toBe(createdBitmaps[0]);
 
-    // Load a 3rd enemy sprite -> evicts LRU (archon_null, since warden_crag was touched above)
-    const archonFlashSurface = createdSurfaces[1]!;
-    cache.getCombatantSprite('bramble', 'ironpaw_raider');
+    // Load a 3rd boss portrait -> evicts LRU (archon_null, since warden_crag was touched above)
+    cache.getBossPortrait('cinder_ignis');
+    expect(createdImages[createdImages.length - 1]!.src).toBe('/art/bosses/boss-cinder-ignis.png');
     expect(createdBitmaps[1]!.close).toHaveBeenCalledTimes(1);
-    expect(archonFlashSurface.width).toBe(0);
-    expect(archonFlashSurface.height).toBe(0);
 
-    // VFX atlas, Props/Hazards atlas, tiles, strips, and midground parallax resolve frozen paths
-    cache.getVfxAtlas();
-    expect(createdImages[createdImages.length - 1]!.src).toBe('/art/vfx/vfx-atlas.png');
-    cache.getPropsHazardsAtlas();
-    expect(createdImages[createdImages.length - 1]!.src).toBe('/art/props/props-hazards-atlas.png');
+    // Midground PvP parallax resolves canonical biome paths
     cache.getStageParallaxMid('crownhold_keep');
     expect(createdImages[createdImages.length - 1]!.src).toBe('/art/stages/parallax-ramparts.png');
     cache.getStageParallaxMid('emerald_canopy');
     expect(createdImages[createdImages.length - 1]!.src).toBe('/art/stages/parallax-wilds.png');
 
-    // Seamless road & ledge tiles bump tileAssetRevision on load so platformSpriteCache invalidates cleanly
-    const revBefore = cache.getTileAssetRevision();
-    cache.getStageRoadTile('crownhold_keep');
-    const roadImg = createdImages[createdImages.length - 1]!;
-    expect(roadImg.src).toBe('/art/stages/tiles/road-ramparts.png');
-    roadImg.onload?.();
-    expect(cache.getTileAssetRevision()).toBeGreaterThan(revBefore);
-
-    const revBeforeLedge = cache.getTileAssetRevision();
-    cache.getLedgeTile('stone');
-    const ledgeImg = createdImages[createdImages.length - 1]!;
-    expect(ledgeImg.src).toBe('/art/stages/tiles/ledge-stone.png');
-    ledgeImg.onload?.();
-    expect(cache.getTileAssetRevision()).toBeGreaterThan(revBeforeLedge);
-
-    // 4-frame action strips resolve hero & 8 enemy strip paths while bosses without strips return null (zero 404s)
-    cache.getCombatantStrip('bramble');
-    expect(createdImages[createdImages.length - 1]!.src).toBe('/art/fighters/strip-bramble.png');
-    cache.getCombatantStrip('bramble', 'bastion_knight');
-    expect(createdImages[createdImages.length - 1]!.src).toBe(
-      '/art/bosses/strip-bastion-knight.png',
-    );
-    const countBeforeBossStrip = createdImages.length;
-    expect(cache.getCombatantStrip('gilded', 'archon_null')).toBeNull();
-    expect(createdImages.length).toBe(countBeforeBossStrip);
-
-    // Clear releases remaining bitmaps & zeroes remaining flash surfaces
+    // Clear releases remaining decoded ImageBitmaps
     cache.clear();
     expect(createdBitmaps[0]!.close).toHaveBeenCalledTimes(1);
-    expect(createdSurfaces[0]!.width).toBe(0);
-    expect(cache.getFlashCacheSize()).toBe(0);
   });
 
   it('evicts prior-locale announcer audio on setLocale, bounds story pool, and releases src on dispose', () => {

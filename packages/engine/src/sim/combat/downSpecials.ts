@@ -16,6 +16,7 @@ import {
   type PlayerState,
   type WorldState,
 } from '../world.js';
+import { emitCharacterVocalSfx } from './characterAudio.js';
 import {
   pushCoalescedShake,
   spawnEngineProjectile,
@@ -64,6 +65,7 @@ export function startPlayerDownSpecial(
 
   const hitPlayerIds: string[] = [];
   world.events.push({ k: 'sfx', id: 'skill_cast', x: player.x, y: player.y });
+  emitCharacterVocalSfx(world, player, 'char_effort');
 
   switch (def.downSpecialKind) {
     case 'thorn_counter': {
@@ -147,14 +149,6 @@ export function startPlayerDownSpecial(
       world.events.push(
         { k: 'sfx', id: 'knockback_heavy', x: player.x, y: player.y },
         { k: 'fx', preset: 'shockwave', x: player.x, y: player.y, color: def.color, count: 1 },
-        {
-          k: 'float',
-          text: 'IRON BULWARK!',
-          textZh: '铁壁震吼！',
-          x: player.x,
-          y: player.y - player.radius - 14,
-          color: def.color,
-        },
       );
       pushCoalescedShake(world, 0.28, 120);
       break;

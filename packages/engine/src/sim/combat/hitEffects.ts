@@ -21,6 +21,7 @@ import {
   type PlayerState,
   type WorldState,
 } from '../world.js';
+import { emitCharacterVocalSfx } from './characterAudio.js';
 import {
   addPlayerUltimateCharge,
   pushCoalescedShake,
@@ -174,8 +175,12 @@ export function emitHitSensoryJuice(
   attacker: PlayerState | null,
   params: CombatHitParams,
   kb: number,
+  rawDamage = 0,
 ): void {
   const vy = victim.y + (world.arena.beltPlane ? victim.z : 0);
+  if (rawDamage >= 16 || params.isMeteor === true || params.isUltimateHit === true || kb >= 620) {
+    emitCharacterVocalSfx(world, victim, 'char_hurt', { y: vy });
+  }
   if (params.isUltimateHit) {
     world.events.push(
       { k: 'sfx', id: 'ultimate_burst', x: victim.x, y: vy },

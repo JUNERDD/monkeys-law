@@ -25,25 +25,29 @@ export function LobbyFighterPickerTray({
 
   return (
     <>
-      <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-35 bg-[#09120c]/50" />
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className="fixed inset-0 z-40 bg-[var(--surface-scrim-matte)]"
+      />
       <section
         aria-label={messages.lobby.fighterRosterAria}
-        className="va-medieval-panel va-pop-in va-scrollbar pointer-events-auto fixed inset-x-3 bottom-[74px] z-40 mx-auto max-h-[calc(100dvh-140px)] max-w-4xl overflow-y-auto rounded-2xl border border-[#d4a44a]/60 bg-[var(--surface-panel)] p-4 shadow-[var(--shadow-modal)] ring-1 ring-[var(--border-ink)]"
+        className="va-medieval-panel va-pop-in va-scrollbar pointer-events-auto fixed inset-x-3 bottom-4 z-45 mx-auto max-h-[calc(100dvh-2rem)] max-w-4xl overflow-y-auto rounded-2xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] p-4 shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 sm:bottom-6"
       >
-        <div className="flex items-center justify-between gap-3">
-          <div>
+        <div className="flex items-center justify-between gap-3 border-b-2 border-[#181412]/70 pb-3">
+          <div className="min-w-0">
             <h3 className="va-text-heading text-[var(--ink-primary)]">
               {messages.lobby.chooseFighter}
             </h3>
-            <p className="va-text-sm mt-0.5 text-[var(--ink-muted)]">
-              {activeFighterText.name} · {activeFighterText.title} — {activeFighterText.specialDesc}
+            <p className="va-text-sm mt-0.5 font-semibold text-[#f4d474]">
+              {activeFighterText.name} · {activeFighterText.title}
             </p>
           </div>
           <button
             type="button"
             aria-label={messages.common.close}
             onClick={onClose}
-            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+            className="va-btn-brawler-utility inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg"
           >
             <ArenaIcon name="close" size={16} />
           </button>
@@ -69,19 +73,19 @@ export function LobbyFighterPickerTray({
                   onSelectFighter(fighter.id);
                   ev.currentTarget.blur();
                 }}
-                className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border-2 p-2 text-left transition-[transform,border-color,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 ${
+                className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border-[2.5px] p-2 text-left transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 ${
                   selected
-                    ? 'border-[#f4c430] bg-[var(--surface-elevated)] shadow-[0_4px_0_#09120c] ring-1 ring-[#f4c430]/75'
-                    : 'border-[#09120c] bg-[var(--surface-input)]/95 hover:border-[#5ee08d]/65 hover:bg-[var(--surface-elevated)]'
+                    ? 'border-[#f4c430] bg-[var(--surface-elevated)] shadow-[0_4px_0_#12100e] ring-2 ring-[#181412]'
+                    : 'border-[#181412] bg-[var(--surface-input)]/95 shadow-[0_3px_0_#12100e] hover:border-[#d4a44a]/75 hover:bg-[var(--surface-elevated)]'
                 }`}
               >
                 <div
-                  className="w-full overflow-hidden rounded-lg border-2 border-[#09120c]"
+                  className="w-full overflow-hidden rounded-lg border-2 border-[#181412]"
                   style={{
-                    background: `radial-gradient(circle at 50% 30%, ${fighter.color}62 0%, #192d22 62%, #0c1710 100%)`,
+                    background: `radial-gradient(circle at 50% 30%, ${fighter.color}42 0%, #192d22 62%, #0c1710 100%)`,
                     boxShadow: selected
-                      ? `inset 0 1px 0 rgba(255,253,244,0.32), 0 0 12px ${fighter.color}44`
-                      : 'inset 0 1px 0 rgba(255,253,244,0.16)',
+                      ? 'inset 0 1px 0 rgba(255,253,244,0.34), 0 0 0 1px rgba(244,196,48,0.55)'
+                      : 'inset 0 1px 0 rgba(255,253,244,0.14)',
                   }}
                 >
                   <ArtImage
@@ -102,31 +106,26 @@ export function LobbyFighterPickerTray({
                   <div className="va-text-sm truncate font-extrabold text-[var(--ink-primary)]">
                     {fText.name}
                   </div>
-                  <div className="truncate text-[11px] font-semibold text-[var(--ink-muted)]">
-                    {fText.specialName}
+                  <div className="line-clamp-2 min-h-[26px] text-[10.5px] leading-tight font-semibold text-[var(--ink-muted)]">
+                    {fText.title}
                   </div>
                 </div>
 
                 <div className="mt-2 space-y-1 text-[10px] font-bold text-[var(--ink-muted)]">
                   <div className="flex items-center justify-between gap-1.5">
                     <span>{messages.lobby.weightStat}</span>
-                    <div className="h-1.5 w-14 overflow-hidden rounded-full bg-[var(--surface-panel)]">
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${weightPct}%`,
-                          backgroundColor: fighter.color,
-                        }}
-                      />
+                    <div className="h-2 w-14 overflow-hidden rounded-[3px] border-[1.5px] border-[#181412] bg-[var(--surface-panel)]">
+                      <div className="h-full bg-[#e68a2e]" style={{ width: `${weightPct}%` }}>
+                        <div className="h-[2px] w-full bg-[#ffd28a]/85" />
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-1.5">
                     <span>{messages.lobby.speedStat}</span>
-                    <div className="h-1.5 w-14 overflow-hidden rounded-full bg-[var(--surface-panel)]">
-                      <div
-                        className="h-full rounded-full bg-[var(--tone-info)]"
-                        style={{ width: `${speedPct}%` }}
-                      />
+                    <div className="h-2 w-14 overflow-hidden rounded-[3px] border-[1.5px] border-[#181412] bg-[var(--surface-panel)]">
+                      <div className="h-full bg-[#38c7a3]" style={{ width: `${speedPct}%` }}>
+                        <div className="h-[2px] w-full bg-[#a7f3e0]/85" />
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-1.5">
@@ -139,44 +138,44 @@ export function LobbyFighterPickerTray({
           })}
         </div>
 
-        <div className="mt-3 grid grid-cols-1 gap-2 border-t border-[var(--border-hairline)] pt-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] p-2.5">
-            <div className="text-[11px] font-bold text-[var(--tone-info)]">
+        <div className="mt-3 grid grid-cols-1 gap-2 border-t-2 border-[#181412]/70 pt-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-2.5 shadow-[0_2.5px_0_#12100e]">
+            <div className="text-[11px] font-extrabold text-[var(--tone-info)]">
               {messages.lobby.specialStatLabel}
             </div>
             <div className="va-text-sm mt-0.5 font-extrabold text-[var(--ink-primary)]">
               {activeFighterText.specialName}
             </div>
-            <p className="mt-0.5 text-[11px] leading-snug text-[var(--ink-muted)]">
+            <p className="mt-1 text-[11px] leading-snug text-[var(--ink-muted)]">
               {activeFighterText.specialDesc}
             </p>
           </div>
 
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] p-2.5">
-            <div className="text-[11px] font-bold text-[var(--tone-success)]">
+          <div className="rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-2.5 shadow-[0_2.5px_0_#12100e]">
+            <div className="text-[11px] font-extrabold text-[var(--tone-success)]">
               {messages.lobby.recoveryStatLabel}
             </div>
             <div className="va-text-sm mt-0.5 font-extrabold text-[var(--ink-primary)]">
               {activeFighterText.upSpecialName}
             </div>
-            <p className="mt-0.5 text-[11px] leading-snug text-[var(--ink-muted)]">
-              {activeFighterText.title}
+            <p className="mt-1 text-[11px] leading-snug text-[var(--ink-muted)]">
+              {activeFighterText.upSpecialDesc}
             </p>
           </div>
 
-          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] p-2.5">
-            <div className="text-[11px] font-bold text-[var(--cat-chaos)]">
+          <div className="rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-2.5 shadow-[0_2.5px_0_#12100e]">
+            <div className="text-[11px] font-extrabold text-[var(--cat-chaos)]">
               {messages.lobby.downSpecialStatLabel}
             </div>
             <div className="va-text-sm mt-0.5 font-extrabold text-[var(--ink-primary)]">
               {activeFighterText.downSpecialName}
             </div>
-            <p className="mt-0.5 text-[11px] leading-snug text-[var(--ink-muted)]">
+            <p className="mt-1 text-[11px] leading-snug text-[var(--ink-muted)]">
               {activeFighterText.downSpecialDesc}
             </p>
           </div>
 
-          <div className="rounded-xl border border-[#f4c430]/55 bg-[#2a210c]/75 p-2.5">
+          <div className="rounded-xl border-2 border-[#f4c430]/75 bg-[#2a210c]/92 p-2.5 shadow-[0_2.5px_0_#12100e] ring-1 ring-[#181412]">
             <div className="flex items-center gap-1 text-[11px] font-extrabold text-[#f4c430]">
               <ArenaIcon name="spark" size={12} className="shrink-0" />
               <span>{messages.lobby.ultimateStatLabel}</span>
@@ -184,7 +183,7 @@ export function LobbyFighterPickerTray({
             <div className="va-text-sm mt-0.5 font-extrabold text-[var(--ink-primary)]">
               {activeFighterText.ultimateName}
             </div>
-            <p className="mt-0.5 text-[11px] leading-snug text-[#f5e7b8]/90">
+            <p className="mt-1 text-[11px] leading-snug text-[#f5e7b8]/92">
               {activeFighterText.ultimateDesc}
             </p>
           </div>

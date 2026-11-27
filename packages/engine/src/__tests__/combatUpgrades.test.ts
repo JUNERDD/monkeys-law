@@ -492,7 +492,7 @@ describe('All 6 Fighters — Skill 3 (down_special) & Unique Ultimates (ultimate
     }
   });
 
-  it('executes all 6 fighters Unique Ultimates (100 meter required, 14-tick startup invuln, announce_ultimate voice + bilingual announce)', () => {
+  it('executes all 6 fighters Unique Ultimates (100 meter required, 14-tick startup invuln, announce_ultimate voice + char_effort SFX without skill-name shoutout)', () => {
     // Verify < 100 meter cannot cast ultimate
     {
       const { world, p1, qt, cb } = makeArenaDuel('bramble', 'voltbean');
@@ -523,9 +523,13 @@ describe('All 6 Fighters — Skill 3 (down_special) & Unique Ultimates (ultimate
         `${fighterId} announce_ultimate voice`,
       ).toBe(true);
       expect(
-        events.some((e) => e.k === 'announce' && Boolean(e.textZh)),
-        `${fighterId} bilingual announce`,
+        events.some((e) => e.k === 'sfx' && e.id === 'char_effort'),
+        `${fighterId} char_effort SFX`,
       ).toBe(true);
+      expect(
+        events.some((e) => e.k === 'announce'),
+        `${fighterId} should not emit skill-name announce shoutout`,
+      ).toBe(false);
 
       if (fighterId === 'peachy') {
         // Blossom Tempest heals caster -18% and spawns blossom_vortex

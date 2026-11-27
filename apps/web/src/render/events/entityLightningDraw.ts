@@ -1,4 +1,9 @@
 import { CEL_INK } from '../arenaTheme.js';
+import {
+  BEAM_TOP_FADE_SPAN,
+  BEAM_VIEWPORT_PAD,
+  createTopEdgeTaperStyle,
+} from './entitySilhouettesBeams.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
 
 const BOLT_MAX_NODES = 16;
@@ -89,6 +94,9 @@ function traceForkedLightningBolt(
   coreWidth: number,
   baseAlpha: number,
   branchCount: number,
+  inkStroke: string | CanvasGradient = CEL_INK,
+  glowStroke: string | CanvasGradient = '#38BDF8',
+  coreStroke: string | CanvasGradient = '#FFFDF5',
 ): void {
   const count = Math.min(BOLT_MAX_NODES - 1, Math.max(6, segments));
   scratchBoltX[0] = startX;
@@ -113,17 +121,17 @@ function traceForkedLightningBolt(
   }
   // Bold #181412 outer cel ink silhouette around bright cyan-white core
   ctx.globalAlpha = baseAlpha * 0.94;
-  ctx.strokeStyle = CEL_INK;
+  ctx.strokeStyle = inkStroke;
   ctx.lineWidth = glowWidth + 3.4;
   ctx.stroke();
 
   ctx.globalAlpha = baseAlpha * 0.96;
-  ctx.strokeStyle = '#38BDF8';
+  ctx.strokeStyle = glowStroke;
   ctx.lineWidth = glowWidth * 0.72;
   ctx.stroke();
 
   ctx.globalAlpha = baseAlpha * 0.98;
-  ctx.strokeStyle = '#FFFDF5';
+  ctx.strokeStyle = coreStroke;
   ctx.lineWidth = coreWidth;
   ctx.stroke();
 
@@ -146,17 +154,17 @@ function traceForkedLightningBolt(
     ctx.lineTo(ox + reachX, oy + reachY);
 
     ctx.globalAlpha = baseAlpha * 0.92;
-    ctx.strokeStyle = CEL_INK;
+    ctx.strokeStyle = inkStroke;
     ctx.lineWidth = Math.max(5.0, glowWidth * 0.62);
     ctx.stroke();
 
     ctx.globalAlpha = baseAlpha * 0.95;
-    ctx.strokeStyle = '#38BDF8';
+    ctx.strokeStyle = glowStroke;
     ctx.lineWidth = Math.max(2.8, glowWidth * 0.36);
     ctx.stroke();
 
     ctx.globalAlpha = baseAlpha * 0.98;
-    ctx.strokeStyle = '#FFFDF5';
+    ctx.strokeStyle = coreStroke;
     ctx.lineWidth = Math.max(1.4, coreWidth * 0.58);
     ctx.stroke();
   }
@@ -168,21 +176,58 @@ export const drawLightningBoltSilhouette: EntitySilhouetteDrawer = (
   r,
   time,
   baseAlpha,
+  _maxSpriteScale,
+  viewport,
+  renderY,
 ) => {
   const w = ent.w ?? Math.max(48, r * 2.2);
   const h = ent.h ?? Math.max(240, r * 8);
   const hw = w * 0.5;
   const hh = h * 0.5;
   const seed = Math.floor(time * 20) + Math.round(ent.x * 0.13);
+  const visibleTopLocal =
+    viewport !== undefined && renderY !== undefined
+      ? viewport.top + BEAM_VIEWPORT_PAD - renderY
+      : -Infinity;
+  const taperTop = -hh < visibleTopLocal + BEAM_TOP_FADE_SPAN;
+  const fadeStartY = taperTop ? Math.max(-hh, visibleTopLocal) : -hh;
+  const fadeEndY = Math.min(hh, fadeStartY + BEAM_TOP_FADE_SPAN);
+  const boltStartY = taperTop ? Math.max(-hh + 12, fadeStartY + 12) : -hh + 12;
 
   ctx.save();
   try {
     const spread = Math.max(18, hw * 0.65);
-    traceForkedLightningBolt(ctx, 0, -hh + 12, 0, hh - 4, spread, 13, seed, 8.8, 2.8, baseAlpha, 3);
+    const inkStroke = taperTop
+      ? createTopEdgeTaperStyle(ctx, fadeStartY, fadeEndY, CEL_INK)
+      : CEL_INK;
+    const glowStroke = taperTop
+      ? createTopEdgeTaperStyle(ctx, fadeStartY, fadeEndY, '#38BDF8')
+      : '#38BDF8';
+    const coreStroke = taperTop
+      ? createTopEdgeTaperStyle(ctx, fadeStartY, fadeEndY, '#FFFDF5')
+      : '#FFFDF5';
+
+    traceForkedLightningBolt(
+      ctx,
+      0,
+      boltStartY,
+      0,
+      hh - 4,
+      spread,
+      13,
+      seed,
+      8.8,
+      2.8,
+      baseAlpha,
+      3,
+      inkStroke,
+      glowStroke,
+      coreStroke,
+    );
     traceForkedLightningBolt(
       ctx,
       boltHashSigned(seed, 91) * hw * 0.24,
-      -hh + 16,
+      boltStartY + 4,
       boltHashSigned(seed, 92) * hw * 0.18,
       hh - 6,
       spread * 0.82,
@@ -192,9 +237,21 @@ export const drawLightningBoltSilhouette: EntitySilhouetteDrawer = (
       1.6,
       baseAlpha * 0.84,
       0,
+      inkStroke,
+      glowStroke,
+      coreStroke,
     );
 
-    drawVectorStormCloud(ctx, hw, -hh + 4, baseAlpha);
+    if (taperTop) {
+      // Soft storm-cloud haze emerging gently below the top HUD rail
+      ctx.globalAlpha = baseAlpha * 0.38;
+      ctx.fillStyle = createTopEdgeTaperStyle(ctx, fadeStartY, fadeEndY, '#334155');
+      ctx.beginPath();
+      ctx.ellipse(0, fadeEndY - 22, Math.max(hw * 1.15, 42), 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      drawVectorStormCloud(ctx, hw, -hh + 4, baseAlpha);
+    }
 
     // Crisp cel ground scorch ring at impact point
     const flarePulse = 0.86 + Math.sin(time * 42) * 0.14;

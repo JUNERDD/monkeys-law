@@ -15,6 +15,7 @@ import {
   type PlayerState,
   type WorldState,
 } from '../world.js';
+import { emitCharacterVocalSfx } from './characterAudio.js';
 import {
   isReflectableProjectileEntity,
   pushCoalescedShake,
@@ -285,6 +286,8 @@ export function startPlayerSpecial(
       break;
     }
   }
+
+  emitCharacterVocalSfx(world, player, 'char_effort');
 
   if (world.pve && isPveSquadHero(player)) {
     triggerPveHeroMagic(world, player, player.grounded ? 'special' : 'air_special', events);
