@@ -1,5 +1,4 @@
 import {
-  ANNOUNCE_MAX_LEN,
   DAMAGE_PCT_MIN,
   DT,
   HITSTOP_ULTIMATE_MS,
@@ -8,7 +7,6 @@ import {
   ULTIMATE_STARTUP_INVULN_TICKS,
   clamp,
   getFighterDef,
-  sanitizeText,
 } from '@monkeys-law/shared';
 import {
   ENGINE_OWNER_MOD_ID,
@@ -17,6 +15,7 @@ import {
   type PlayerState,
   type WorldState,
 } from '../world.js';
+import { emitCharacterVocalSfx } from './characterAudio.js';
 import {
   pushCoalescedShake,
   spawnEngineProjectile,
@@ -191,15 +190,8 @@ export function startPlayerUltimate(
     { k: 'voice', id: 'announce_ultimate' },
     { k: 'fx', preset: 'ultimate_aura', x: player.x, y: player.y, color: def.color, count: 7 },
     { k: 'hitstop', ms: HITSTOP_ULTIMATE_MS },
-    {
-      k: 'announce',
-      text: sanitizeText(`${player.name} unleashed ${def.ultimateName}!`, ANNOUNCE_MAX_LEN),
-      textZh: sanitizeText(`${player.name} 释放了 ${def.ultimateNameZh}！`, ANNOUNCE_MAX_LEN),
-      tone: 'hype',
-      icon: '🌟',
-      voiceId: 'announce_ultimate',
-    },
   );
+  emitCharacterVocalSfx(world, player, 'char_effort', { pitchScale: 0.96, volScale: 1.0 });
   pushCoalescedShake(world, 0.5, 220);
 
   events.abilityEvents.push({

@@ -6,6 +6,7 @@ import {
   getWeaponDef,
 } from '@monkeys-law/shared';
 import type { PlayerState, WorldState } from '../world.js';
+import { emitCharacterVocalSfx } from './characterAudio.js';
 import { specTotalTicks, type HitCancelTarget } from './combatTypes.js';
 import { triggerHeldItem } from './weapons.js';
 
@@ -321,4 +322,5 @@ export function releaseChargedSmash(world: WorldState, player: PlayerState): voi
         ]
       : []),
   );
+  emitCharacterVocalSfx(world, player, 'char_effort', { pitchScale: 0.98 + ratio * 0.06 });
 }

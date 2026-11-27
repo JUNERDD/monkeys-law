@@ -5,6 +5,7 @@ import {
   synthesizeArcadeExtendedSfx,
   type ArcadeExtendedSfxId,
 } from './synthArcadeExtended.js';
+import { isCharacterVocalSfxId, synthesizeCharacterVocalSfx } from './synthCharacterVocals.js';
 import { isCombatSfxId, synthesizeCombatSfx } from './synthCombat.js';
 import { isCoreSfxId, synthesizeCoreSfx } from './synthCore.js';
 import type { SynthContext } from './synthPrimitives.js';
@@ -56,6 +57,10 @@ export function synthesizeSfx(
   pitch: number,
   gainScale: number,
 ): void {
+  if (isCharacterVocalSfxId(id)) {
+    synthesizeCharacterVocalSfx(synth, id, t, pitch, gainScale);
+    return;
+  }
   if (isArcadeExtendedSfxId(id)) {
     synthesizeArcadeExtendedSfx(synth, id, t, pitch, gainScale);
     return;

@@ -20,6 +20,7 @@ import {
   resetPlayerTransientCombatState,
   type WorldState,
 } from '../world.js';
+import { emitCharacterVocalSfx } from './characterAudio.js';
 import {
   createEmptyTickPhysicsEvents,
   pushCoalescedShake,
@@ -158,6 +159,7 @@ export function stepBlastZonesAndStocks(world: WorldState, events: TickPhysicsEv
             },
             { k: 'voice', id: 'announce_star_ko' },
           );
+          emitCharacterVocalSfx(world, p, 'char_ko', { x: p.x, y: bz.top, pitchScale: 1.06 });
           pushCoalescedShake(world, 0.38, 165);
         } else {
           finalizeStockLoss(world, p, koType, events);

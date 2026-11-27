@@ -14,6 +14,11 @@ import {
   type PlayableSfxId,
 } from './sfxSynthesizer.js';
 import {
+  CHAR_VOCAL_GLOBAL_COOLDOWN_MS,
+  CHAR_VOCAL_PITCH_JITTER_RANGE,
+  isCharacterVocalSfxId,
+} from './synthCharacterVocals.js';
+import {
   PER_SFX_COOLDOWN_MS,
   defaultAudioContextFactory,
   defaultMediaAudioFactory,
@@ -70,6 +75,7 @@ export class SfxEngine {
   private listenerX: number | null = null;
   private listenerY: number | null = null;
   private readonly lastPlayedAt = new Map<PlayableSfxId, number>();
+  private lastCharVocalAt: number | null = null;
   private readonly voiceBudget = new VoiceBudget(MAX_ACTIVE_VOICES);
 
   constructor(options: SfxEngineOptions = {}) {
@@ -99,15 +105,12 @@ export class SfxEngine {
   static getSupportedSfxIds(): readonly SfxId[] {
     return SFX_IDS;
   }
-
   static getSupportedAnnouncerIds(): readonly AnnouncerVoiceId[] {
     return ANNOUNCER_VOICE_IDS;
   }
-
   static getSupportedBgmTrackIds(): readonly BgmTrackId[] {
     return BGM_TRACK_IDS;
   }
-
   isMuted(): boolean {
     return this.muted;
   }
@@ -164,19 +167,15 @@ export class SfxEngine {
   getActiveBgmTrack(): BgmTrackId | null {
     return this.bgm.getActiveTrack();
   }
-
   isBgmDucked(): boolean {
     return this.bgm.isDucked();
   }
-
   getLocale(): AudioLocale {
     return this.locale;
   }
 
   setLocale(locale: AudioLocale): void {
-    if (this.locale === locale) {
-      return;
-    }
+    if (this.locale === locale) return;
     this.locale = locale;
     this.voice.clearCooldowns();
     this.voice.evictOtherLocales(locale);
@@ -222,10 +221,7 @@ export class SfxEngine {
     this.bgm.setTrack(resolveBgmTrackForPhase(phase, hasActiveBoss, missionId));
   }
 
-  /**
-   * Lazily loads and plays a Chapter Story Narration voiceover clip (`ch1-intro`..`ch8-intro`)
-   * with duration-driven BGM ducking (`15000ms` fallback timeout). Never eagerly preloaded.
-   */
+  /** Lazily plays a chapter narration clip (`ch1-intro`..`ch8-intro`) with BGM ducking. */
   playStoryNarration(clipId: string, locale: AudioLocale = this.locale): void {
     this.voice.playStoryNarration(clipId, locale);
   }
@@ -234,9 +230,7 @@ export class SfxEngine {
     this.voice.stopStoryNarration();
   }
 
-  /**
-   * Plays one of the 19 bilingual Referee Announcer MP3 clips with automatic BGM ducking.
-   */
+  /** Plays a bilingual Referee Announcer MP3 clip with automatic BGM ducking. */
   playAnnouncer(id: AnnouncerVoiceId, opts: { readonly vol?: number } = {}): boolean {
     return this.voice.playAnnouncer(id, opts.vol ?? 1);
   }
@@ -245,7 +239,6 @@ export class SfxEngine {
     this.unlocked = false;
     this.voice.dispose();
     this.bgm.dispose();
-
     const ctx = this.ctx;
     this.ctx = null;
     this.masterGain = null;
@@ -253,44 +246,45 @@ export class SfxEngine {
     this.listenerX = null;
     this.listenerY = null;
     this.lastPlayedAt.clear();
+    this.lastCharVocalAt = null;
     this.voiceBudget.clear();
-    if (ctx?.close) {
-      void ctx.close().catch(() => {});
-    }
+    if (ctx?.close) void ctx.close().catch(() => {});
   }
 
   getActiveVoiceCount(): number {
     return this.voiceBudget.getActiveCount(this.nowMs());
   }
 
-  /**
-   * Plays a layered procedural Web Audio sound for any `SfxId` (including extended arcade KO,
-   * loot, chest, and fanfare IDs), bounded by per-SFX cooldown and global `MAX_ACTIVE_VOICES`.
-   */
+  /** Plays a layered procedural Web Audio SFX bounded by per-SFX cooldown and `MAX_ACTIVE_VOICES`. */
   play(id: PlayableSfxId, opts: SfxPlayOptions = {}): boolean {
     if (this.muted || this.volume <= 0) return false;
-
     const now = this.nowMs();
-    const cooldown = PER_SFX_COOLDOWN_MS[id] ?? 60;
+    const isCharVocal = isCharacterVocalSfxId(id);
+    if (
+      isCharVocal &&
+      id !== 'char_ko' &&
+      this.lastCharVocalAt !== null &&
+      now - this.lastCharVocalAt < CHAR_VOCAL_GLOBAL_COOLDOWN_MS
+    ) {
+      return false;
+    }
     const prev = this.lastPlayedAt.get(id);
-    if (prev !== undefined && now - prev < cooldown) return false;
+    if (prev !== undefined && now - prev < (PER_SFX_COOLDOWN_MS[id] ?? 60)) return false;
     if (!this.voiceBudget.hasCapacity(now)) return false;
 
     try {
       const ctx = this.ensureContext();
       const master = this.masterGain;
       if (!ctx || !master || ctx.state === 'closed') return false;
-
       if (ctx.state === 'suspended') {
-        if (this.unlocked) {
-          void ctx.resume?.()?.catch(() => {});
-        }
+        if (this.unlocked) void ctx.resume?.()?.catch(() => {});
         return false;
       }
 
       this.lastPlayedAt.set(id, now);
-      const pitch =
-        clamp(opts.pitch ?? 1.0, 0.5, 2.0) * (1 + (this.rng() * 2 - 1) * PITCH_JITTER_RANGE);
+      if (isCharVocal) this.lastCharVocalAt = now;
+      const jitterRange = isCharVocal ? CHAR_VOCAL_PITCH_JITTER_RANGE : PITCH_JITTER_RANGE;
+      const pitch = clamp(opts.pitch ?? 1.0, 0.5, 2.0) * (1 + (this.rng() * 2 - 1) * jitterRange);
       const gainScale =
         clamp(opts.vol ?? 1.0, 0, 1) *
         computeSpatialAttenuation(id, this.listenerX, this.listenerY, opts.x, opts.y);
@@ -300,10 +294,7 @@ export class SfxEngine {
         {
           ctx,
           dest: master,
-          getNoiseBuffer: () => {
-            this.noiseBuffer ??= createNoiseBuffer(ctx, this.rng);
-            return this.noiseBuffer;
-          },
+          getNoiseBuffer: () => (this.noiseBuffer ??= createNoiseBuffer(ctx, this.rng)),
           tryAcquireVoice: (stopAtSec: number) =>
             this.voiceBudget.tryAcquire(now, baseAudioTime, stopAtSec),
         },
@@ -331,12 +322,10 @@ export class SfxEngine {
       this.syncMasterGain();
       return created;
     } catch {
-      if (created) {
-        try {
-          void created.close?.()?.catch(() => {});
-        } catch {
-          // Ignore close errors on partially initialized AudioContext
-        }
+      try {
+        void created?.close?.()?.catch(() => {});
+      } catch {
+        // Ignore close errors on partially initialized AudioContext
       }
       return null;
     }

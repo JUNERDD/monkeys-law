@@ -33,6 +33,7 @@ import {
   type PlayerState,
   type WorldState,
 } from '../world.js';
+import { emitCharacterVocalSfx } from './characterAudio.js';
 import type { TickPhysicsEvents } from './combatTypes.js';
 
 export function computeArenaKnockback(params: {
@@ -271,6 +272,7 @@ export function startAirDodge(
     { k: 'sfx', id: 'dash_whoosh', x: player.x, y: player.y },
     { k: 'fx', preset: 'ring', x: player.x, y: player.y, color: '#E2E8F0', count: 1 },
   );
+  emitCharacterVocalSfx(world, player, 'char_focus', { volScale: 0.85 });
   events.dashEvents.push({
     playerId: player.id,
     x: player.x,

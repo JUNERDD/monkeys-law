@@ -607,8 +607,8 @@ describe('Arena 2D side-view platform fighter constants & contracts', () => {
 
     expect(MAP_PICKUP_KINDS).toHaveLength(13);
     expect(MOD_SFX_IDS).toHaveLength(12);
-    expect(ENGINE_SFX_IDS).toHaveLength(49);
-    expect(SFX_IDS).toHaveLength(61);
+    expect(ENGINE_SFX_IDS).toHaveLength(54);
+    expect(SFX_IDS).toHaveLength(66);
     expect(ENGINE_SFX_IDS).toEqual(
       expect.arrayContaining([
         'wood_crack',
@@ -638,6 +638,11 @@ describe('Arena 2D side-view platform fighter constants & contracts', () => {
         'level_up_fanfare',
         'bargain_seal',
         'titan_transform',
+        'char_effort',
+        'char_hop',
+        'char_hurt',
+        'char_focus',
+        'char_ko',
       ]),
     );
     expect(ANNOUNCER_VOICE_IDS).toHaveLength(23);

@@ -25,6 +25,7 @@ import {
   type PlayerState,
   type WorldState,
 } from '../world.js';
+import { emitCharacterVocalSfx } from './characterAudio.js';
 import {
   DOUBLE_KO_WINDOW_TICKS,
   addPlayerUltimateCharge,
@@ -55,6 +56,9 @@ export function finalizeStockLoss(
         count: koType === 'star' ? 5 : 1,
       },
     );
+    if (koType !== 'star') {
+      emitCharacterVocalSfx(world, player, 'char_ko', { x: player.x, y: player.y });
+    }
     return;
   }
 
@@ -116,6 +120,7 @@ export function finalizeStockLoss(
       },
       { k: 'hitstop', ms: HITSTOP_HEAVY_MS },
     );
+    emitCharacterVocalSfx(world, player, 'char_ko', { x: clampedKoX, y: clampedKoY });
     pushCoalescedShake(world, 0.46, 200);
   }
 
