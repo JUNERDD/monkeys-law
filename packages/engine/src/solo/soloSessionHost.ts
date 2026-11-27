@@ -26,6 +26,7 @@ export interface SoloSessionHostOptions {
   readonly roomCode?: string;
   readonly matchSeed?: number;
   readonly initialConfig?: RoomConfigPatch;
+  readonly tickMs?: number;
   readonly onServerMessage: (msg: ServerMessage) => void;
   readonly nowMs?: () => number;
 }
@@ -66,6 +67,7 @@ export class SoloSessionHost {
   private readonly roomId: string;
   private readonly roomCode: string;
   private readonly matchSeed: number;
+  private readonly defaultTickMs: number | undefined;
   private readonly onServerMessage: (msg: ServerMessage) => void;
   private readonly nowMs: () => number;
   private readonly modRuntime: CuratedSoloModRuntime;
@@ -85,6 +87,10 @@ export class SoloSessionHost {
     this.roomId = options.roomId ?? 'room_solo';
     this.roomCode = options.roomCode ?? 'SOLO';
     this.matchSeed = options.matchSeed ?? 1337;
+    this.defaultTickMs =
+      options.tickMs !== undefined && Number.isFinite(options.tickMs) && options.tickMs > 0
+        ? options.tickMs
+        : undefined;
     this.onServerMessage = options.onServerMessage;
     this.nowMs = options.nowMs ?? (() => Date.now());
     this.modRuntime = new CuratedSoloModRuntime();
@@ -191,7 +197,7 @@ export class SoloSessionHost {
   }
 
   startLoop(tickMs?: number): void {
-    this.scheduler.start(tickMs);
+    this.scheduler.start(tickMs ?? this.defaultTickMs);
   }
 
   stopLoop(): void {

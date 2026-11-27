@@ -25,12 +25,14 @@ import {
 function createTestSoloHost(options?: {
   initialConfig?: ConstructorParameters<typeof SoloSessionHost>[0]['initialConfig'];
   matchSeed?: number;
+  tickMs?: number;
   nowMs?: () => number;
 }) {
   const messages: ServerMessage[] = [];
   const host = new SoloSessionHost({
     matchSeed: options?.matchSeed ?? 4242,
     ...(options?.initialConfig ? { initialConfig: options.initialConfig } : {}),
+    ...(options?.tickMs !== undefined ? { tickMs: options.tickMs } : {}),
     ...(options?.nowMs ? { nowMs: options.nowMs } : {}),
     onServerMessage: (msg) => {
       // Every emitted ServerMessage must strictly satisfy the shared protocol schema!
@@ -332,6 +334,55 @@ describe('SoloSessionHost — Protocol, Loopback & Phase-Adaptive Snapshots', ()
     host.handleClientMessage({ type: 'VIBE_REACT', emoji: '🎉' });
     host.stepTick();
     expect(messages.filter((m) => m.type === 'SNAPSHOT').length).toBe(1);
+
+    host.dispose();
+  });
+
+  it('honors configured tickMs on initial JOIN_ROOM and after LEAVE_ROOM -> JOIN_ROOM without emitting pre-JOIN snapshots', () => {
+    vi.useFakeTimers();
+    let clockMs = 10_000;
+    const { host, messages } = createTestSoloHost({
+      tickMs: 80,
+      nowMs: () => clockMs,
+    });
+
+    // Zero snapshots or ticks before JOIN_ROOM
+    clockMs += 400;
+    vi.advanceTimersByTime(400);
+    expect(messages).toHaveLength(0);
+    expect(host.getMachine().world.matchTick).toBe(0);
+
+    // JOIN_ROOM starts loop at configured 80ms cadence
+    host.handleClientMessage({ type: 'JOIN_ROOM', playerName: 'CustomTickHero' });
+    expect(messages[0]?.type).toBe('WELCOME');
+    messages.length = 0;
+
+    clockMs += 79;
+    vi.advanceTimersByTime(79);
+    expect(messages.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(0);
+
+    clockMs += 1;
+    vi.advanceTimersByTime(1);
+    expect(messages.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(1);
+
+    // LEAVE_ROOM stops the loop; re-joining restarts strictly at 80ms
+    host.handleClientMessage({ type: 'LEAVE_ROOM' });
+    messages.length = 0;
+    clockMs += 240;
+    vi.advanceTimersByTime(240);
+    expect(messages.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(0);
+
+    host.handleClientMessage({ type: 'JOIN_ROOM', playerName: 'CustomTickHero2' });
+    expect(messages[0]?.type).toBe('WELCOME');
+    messages.length = 0;
+
+    clockMs += 79;
+    vi.advanceTimersByTime(79);
+    expect(messages.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(0);
+
+    clockMs += 1;
+    vi.advanceTimersByTime(1);
+    expect(messages.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(1);
 
     host.dispose();
   });

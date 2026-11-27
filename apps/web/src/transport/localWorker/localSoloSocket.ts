@@ -149,9 +149,6 @@ function createInThreadSoloSocket(options: LocalSoloSocketOptions): WebSocketLik
       if (!clientMsg) return;
       queueMicrotask(() => {
         if (closed) return;
-        if (clientMsg.type === 'JOIN_ROOM') {
-          activeHost.startLoop(tickMs);
-        }
         activeHost.handleClientMessage(clientMsg);
       });
     },
@@ -176,6 +173,7 @@ function createInThreadSoloSocket(options: LocalSoloSocketOptions): WebSocketLik
       ...(options.roomCode !== undefined ? { roomCode: options.roomCode } : {}),
       matchSeed: deriveSoloSeed(options),
       ...(options.initialConfig !== undefined ? { initialConfig: options.initialConfig } : {}),
+      tickMs,
       ...(options.nowMs !== undefined ? { nowMs: options.nowMs } : {}),
       onServerMessage: (msg: ServerMessage) => {
         queueMicrotask(() => {

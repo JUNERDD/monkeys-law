@@ -59,6 +59,8 @@ export interface RoomClientRecord {
   pendingDroppedSnapshots: number;
   readonly pendingSensoryEvents: SensoryEvent[];
   isHidden: boolean;
+  hiddenSinceMs: number | null;
+  lastVisibilityWakeMs: number;
   forceNextKeyframe: boolean;
   lastVibeReactMs: number;
   lastVoteEvictMs: number;

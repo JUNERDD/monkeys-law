@@ -7,10 +7,13 @@ import {
 } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
 import {
+  CLIENT_VISIBILITY_SUSTAINED_HIDDEN_MS,
+  CLIENT_VISIBILITY_WAKE_COOLDOWN_MS,
   MAX_PENDING_SENSORY_EVENTS,
   SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES,
   SNAPSHOT_PACING_TIER1_BYTES,
   SNAPSHOT_PACING_TIER2_BYTES,
+  applyClientVisibilityTransition,
   broadcastSnapshotFrames,
   sendSnapshotToClient,
 } from './clientStreamPacer.js';
@@ -23,6 +26,8 @@ import {
 } from './types.js';
 
 export {
+  CLIENT_VISIBILITY_SUSTAINED_HIDDEN_MS,
+  CLIENT_VISIBILITY_WAKE_COOLDOWN_MS,
   MAX_PENDING_SENSORY_EVENTS,
   SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES,
   SNAPSHOT_PACING_TIER1_BYTES,
@@ -129,6 +134,8 @@ export class RoomClientRegistry {
       pendingDroppedSnapshots: 0,
       pendingSensoryEvents: [],
       isHidden: false,
+      hiddenSinceMs: null,
+      lastVisibilityWakeMs: Number.NEGATIVE_INFINITY,
       forceNextKeyframe: true,
       lastVibeReactMs: 0,
       lastVoteEvictMs: 0,
@@ -167,33 +174,24 @@ export class RoomClientRegistry {
     record.pendingDroppedSnapshots = 0;
     record.pendingSensoryEvents.length = 0;
     record.isHidden = false;
+    record.hiddenSinceMs = null;
+    record.lastVisibilityWakeMs = Number.NEGATIVE_INFINITY;
     record.forceNextKeyframe = true;
     this.hasEverHadHuman = true;
     this.socketToPlayerId.set(socket, record.playerId);
   }
 
   /**
-   * Updates client tab visibility state. Returns `true` when the client transitioned
-   * from hidden (`true`) back to foreground (`false`), resetting pending drops and
-   * arming an immediate keyframe flush.
+   * Updates client tab visibility state with wake cooldown and hard-backpressure
+   * safety. Returns `true` when the caller should flush an immediate recovery
+   * snapshot.
    */
-  setClientVisibility(playerId: string, hidden: boolean): boolean {
+  setClientVisibility(playerId: string, hidden: boolean, nowMs = Date.now()): boolean {
     const client = this.clients.get(playerId);
     if (!client) {
       return false;
     }
-    const wasHidden = client.isHidden;
-    client.isHidden = hidden;
-    if (wasHidden !== hidden) {
-      client.pacingCounter = 0;
-    }
-    if (wasHidden && !hidden) {
-      client.pendingDroppedSnapshots = 0;
-      client.pendingSensoryEvents.length = 0;
-      client.forceNextKeyframe = true;
-      return true;
-    }
-    return false;
+    return applyClientVisibilityTransition(client, hidden, nowMs, this.snapshotHighWaterBytes);
   }
 
   detachSocket(socket: WebSocket): void {
@@ -286,7 +284,17 @@ export class RoomClientRegistry {
         const playerId = this.socketToPlayerId.get(socket);
         const client = playerId !== undefined ? this.clients.get(playerId) : undefined;
         if (client) {
-          sendSnapshotToClient(client, socket, message);
+          if (
+            sendSnapshotToClient(client, socket, message, this.snapshotHighWaterBytes) === 'dropped'
+          ) {
+            this.droppedSnapshotFrames += 1;
+          }
+          return;
+        }
+        const bufferedAmount =
+          typeof socket.bufferedAmount === 'number' ? socket.bufferedAmount : 0;
+        if (bufferedAmount >= this.snapshotHighWaterBytes) {
+          this.droppedSnapshotFrames += 1;
           return;
         }
       }

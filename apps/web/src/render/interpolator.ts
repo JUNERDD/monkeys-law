@@ -106,7 +106,7 @@ export class SnapshotInterpolator {
     const latest = this.getLatest();
     const monotonicTime =
       latest !== null && receivedAtMs < latest.receivedAtMs ? latest.receivedAtMs : receivedAtMs;
-    this.jitterEstimator?.record(snapshot.tick, monotonicTime);
+    this.jitterEstimator?.record(snapshot.tick, monotonicTime, snapshot.phase);
     const entry: TimestampedSnapshot = { receivedAtMs: monotonicTime, snapshot };
     if (this.count < this.capacity) {
       this.ring[(this.head + this.count) % this.capacity] = entry;

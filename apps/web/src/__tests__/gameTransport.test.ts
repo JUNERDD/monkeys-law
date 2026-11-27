@@ -23,8 +23,14 @@ import type {
   WebSocketCloseEventLike,
   WebSocketLike,
 } from '../transport/GameTransport.js';
+import { createLocalSoloSocket } from '../transport/localWorker/localSoloSocket.js';
 import { bindSoloWorkerScope } from '../transport/localWorker/soloEngine.worker.js';
 import { PacketLossMonitor } from '../transport/packetLossMonitor.js';
+import {
+  VisibilityController,
+  attachDocumentVisibilityListener,
+  getVisibilityDocument,
+} from '../transport/visibilityMonitor.js';
 import { parseServerFrame } from '../transport/wsProtocol.js';
 import { makePlayer, makePveState, makeSnapshot } from './helpers/snapshotFixtures.js';
 
@@ -1135,22 +1141,226 @@ describe('GameTransport & REST BYOK/Deck helpers', () => {
     pveTransport.leaveRoom();
     expect(pveTransport.isLocalSolo()).toBe(false);
 
-    // 3. Verify soloEngine.worker.ts scope binding directly
-    const workerOut: unknown[] = [];
+    // 3. Verify soloEngine.worker.ts scope binding directly (Finding 3: zero pre-JOIN_ROOM ticks + configuredTickMs preserved across LEAVE_ROOM -> JOIN_ROOM)
+    const workerOut: Array<{ type?: string }> = [];
     const mockScope = {
       onmessage: null as ((ev: { readonly data: unknown }) => void) | null,
       postMessage: (msg: unknown) => {
-        workerOut.push(msg);
+        workerOut.push(msg as { type?: string });
       },
     };
     const binding = bindSoloWorkerScope(mockScope);
-    mockScope.onmessage?.({ data: { kind: 'init', matchSeed: 9001 } });
+    mockScope.onmessage?.({ data: { kind: 'init', matchSeed: 9001, tickMs: 80 } });
+
+    // Advancing 500ms after init BEFORE JOIN_ROOM MUST emit 0 messages (no pre-WELCOME SNAPSHOT!)
+    vi.advanceTimersByTime(500);
+    expect(workerOut).toHaveLength(0);
+
     mockScope.onmessage?.({
       data: { type: 'JOIN_ROOM', playerName: 'WorkerHero', fighterId: 'bramble' },
     });
-    expect(workerOut.some((m) => (m as { type?: string }).type === 'WELCOME')).toBe(true);
-    expect(workerOut.some((m) => (m as { type?: string }).type === 'SNAPSHOT')).toBe(true);
+    expect(workerOut[0]?.type).toBe('WELCOME');
+    expect(workerOut.some((m) => m.type === 'SNAPSHOT')).toBe(true);
+
+    // Custom configuredTickMs (80ms) governs the loop (0 ticks at 79ms, 1 tick at 80ms)
+    workerOut.length = 0;
+    vi.advanceTimersByTime(79);
+    expect(workerOut.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(workerOut.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(1);
+
+    // LEAVE_ROOM stops the loop; re-joining on the same worker scope MUST still use configuredTickMs (80ms)!
+    mockScope.onmessage?.({ data: { type: 'LEAVE_ROOM' } });
+    workerOut.length = 0;
+    vi.advanceTimersByTime(300);
+    expect(workerOut.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(0);
+
+    mockScope.onmessage?.({
+      data: { type: 'JOIN_ROOM', playerName: 'WorkerHero2', fighterId: 'peachy' },
+    });
+    expect(workerOut[0]?.type).toBe('WELCOME');
+    workerOut.length = 0;
+    vi.advanceTimersByTime(79);
+    expect(workerOut.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(workerOut.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(1);
+
     mockScope.onmessage?.({ data: { kind: 'dispose' } });
     binding.dispose();
+  });
+
+  it('directly exercises createLocalSoloSocket (in-thread & worker-backed) and visibilityMonitor helpers', async () => {
+    const flushMicrotasks = async (rounds = 6): Promise<void> => {
+      for (let i = 0; i < rounds; i++) {
+        await Promise.resolve();
+      }
+    };
+
+    // 1. Direct createLocalSoloSocket in-thread path: zero pre-JOIN_ROOM snapshots, custom tickMs, clean close
+    let now = 50_000;
+    const inThreadSock = createLocalSoloSocket({
+      forceInThread: true,
+      roomId: 'room_direct',
+      roomCode: 'DIR1',
+      matchSeed: 1234,
+      tickMs: 80,
+      nowMs: () => now,
+    });
+    const received: Array<{ type?: string }> = [];
+    let opened = false;
+    let closedEvent: WebSocketCloseEventLike | null = null;
+    inThreadSock.onopen = () => {
+      opened = true;
+    };
+    inThreadSock.onmessage = (ev) => {
+      received.push(ev.data as { type?: string });
+    };
+    inThreadSock.onclose = (ev) => {
+      closedEvent = ev;
+    };
+
+    await flushMicrotasks();
+    expect(opened).toBe(true);
+    expect(inThreadSock.readyState).toBe(1);
+
+    // Advancing timers before JOIN_ROOM emits 0 snapshots
+    now += 400;
+    vi.advanceTimersByTime(400);
+    await flushMicrotasks();
+    expect(received).toHaveLength(0);
+
+    // Invalid payloads are ignored safely
+    inThreadSock.send('{not-json');
+    inThreadSock.send(new Uint8Array([1, 2, 3]));
+    await flushMicrotasks();
+    expect(received).toHaveLength(0);
+
+    // JOIN_ROOM emits WELCOME first and runs at custom 80ms cadence
+    inThreadSock.send(JSON.stringify({ type: 'JOIN_ROOM', playerName: 'DirectHero' }));
+    await flushMicrotasks();
+    expect(received[0]?.type).toBe('WELCOME');
+    received.length = 0;
+
+    now += 79;
+    vi.advanceTimersByTime(79);
+    await flushMicrotasks();
+    expect(received.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(0);
+
+    now += 1;
+    vi.advanceTimersByTime(1);
+    await flushMicrotasks();
+    expect(received.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(1);
+
+    inThreadSock.close(1000, 'done');
+    expect(inThreadSock.readyState).toBe(3);
+    expect(closedEvent).toEqual({ code: 1000, reason: 'done' });
+
+    // 2. Direct createLocalSoloSocket worker-backed path with stubbed Worker
+    const postedToWorker: unknown[] = [];
+    let workerTerminated = false;
+    const workerHooks: {
+      onmessage: ((ev: MessageEvent<unknown>) => void) | null;
+      onerror: ((ev: ErrorEvent) => void) | null;
+    } = {
+      onmessage: null,
+      onerror: null,
+    };
+
+    class StubWorker {
+      get onmessage(): ((ev: MessageEvent<unknown>) => void) | null {
+        return workerHooks.onmessage;
+      }
+      set onmessage(fn: ((ev: MessageEvent<unknown>) => void) | null) {
+        workerHooks.onmessage = fn;
+      }
+      get onerror(): ((ev: ErrorEvent) => void) | null {
+        return workerHooks.onerror;
+      }
+      set onerror(fn: ((ev: ErrorEvent) => void) | null) {
+        workerHooks.onerror = fn;
+      }
+      postMessage(msg: unknown): void {
+        postedToWorker.push(msg);
+      }
+      terminate(): void {
+        workerTerminated = true;
+      }
+    }
+    vi.stubGlobal('Worker', StubWorker);
+
+    const workerSock = createLocalSoloSocket({
+      roomId: 'room_w',
+      roomCode: 'WRK1',
+      matchSeed: 77,
+      tickMs: 50,
+    });
+    const workerMsgs: unknown[] = [];
+    const workerErrs: unknown[] = [];
+    workerSock.onmessage = (ev) => workerMsgs.push(ev.data);
+    workerSock.onerror = (ev) => workerErrs.push(ev);
+
+    expect(postedToWorker[0]).toMatchObject({
+      kind: 'init',
+      roomId: 'room_w',
+      roomCode: 'WRK1',
+      matchSeed: 77,
+      tickMs: 50,
+    });
+    await flushMicrotasks();
+    expect(workerSock.readyState).toBe(1);
+
+    workerSock.send(JSON.stringify({ type: 'PING', clientTimeMs: 42 }));
+    expect(postedToWorker[1]).toEqual({ type: 'PING', clientTimeMs: 42 });
+
+    workerHooks.onmessage?.({
+      data: { type: 'PONG', clientTimeMs: 42, serverTimeMs: 50 },
+    } as MessageEvent<unknown>);
+    expect(workerMsgs).toEqual([{ type: 'PONG', clientTimeMs: 42, serverTimeMs: 50 }]);
+
+    workerHooks.onerror?.({ message: 'boom' } as ErrorEvent);
+    expect(workerErrs).toHaveLength(1);
+
+    workerSock.close(1000, 'bye');
+    expect(postedToWorker.at(-1)).toEqual({ kind: 'dispose' });
+    expect(workerTerminated).toBe(true);
+
+    // 3. Direct visibilityMonitor unit tests
+    vi.stubGlobal('document', undefined);
+    expect(getVisibilityDocument()).toBeNull();
+    const noopDetach = attachDocumentVisibilityListener(() => {});
+    expect(() => noopDetach()).not.toThrow();
+
+    const visListeners = new Set<() => void>();
+    const fakeDoc = {
+      hidden: false,
+      addEventListener: vi.fn((type: string, fn: () => void) => {
+        if (type === 'visibilitychange') visListeners.add(fn);
+      }),
+      removeEventListener: vi.fn((type: string, fn: () => void) => {
+        if (type === 'visibilitychange') visListeners.delete(fn);
+      }),
+    };
+    vi.stubGlobal('document', fakeDoc);
+    expect(getVisibilityDocument()).toBe(fakeDoc);
+
+    const transitions: Array<[boolean, boolean]> = [];
+    const controller = new VisibilityController();
+    controller.attach((hidden, wasHidden) => transitions.push([hidden, wasHidden]));
+    // Re-attaching detaches the previous listener so handlers never duplicate
+    controller.attach((hidden, wasHidden) => transitions.push([hidden, wasHidden]));
+    expect(visListeners.size).toBe(1);
+
+    fakeDoc.hidden = true;
+    for (const fn of visListeners) fn();
+    fakeDoc.hidden = false;
+    for (const fn of visListeners) fn();
+    expect(transitions).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+
+    controller.detach();
+    controller.detach(); // idempotent
+    expect(visListeners.size).toBe(0);
   });
 });

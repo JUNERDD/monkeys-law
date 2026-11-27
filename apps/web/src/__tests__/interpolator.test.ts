@@ -4,9 +4,13 @@ import {
   CLIENT_SNAPSHOT_BUFFER_SIZE,
   GRAVITY_Y,
 } from '@monkeys-law/shared';
-import type { PackedPlayer, ServerSnapshot } from '@monkeys-law/shared';
+import type { GamePhase, PackedPlayer, ServerSnapshot } from '@monkeys-law/shared';
 import { describe, expect, it } from 'vitest';
 import { SnapshotInterpolator, TELEPORT_SNAP_THRESHOLD } from '../render/interpolator.js';
+import {
+  JitterEstimator,
+  isFullRateSnapshotPhase,
+} from '../render/interpolator/jitterEstimator.js';
 import {
   makePlayer as makeBasePlayer,
   makeTickSnapshot as makeBaseTickSnapshot,
@@ -787,6 +791,130 @@ describe('SnapshotInterpolator (Arena Side-View)', () => {
       expect(interp.size).toBe(0);
       expect(interp.getEffectiveDelayMs()).toBe(75);
       expect(interp.getJitterMs()).toBe(4);
+    });
+
+    it('ignores 5Hz modal/intermission snapshots (STORY_BRIEFING, PVE_TOWN, WISH_PHASE) so returning to 30Hz combat stays at 45-55ms with zero phantom jitter spike', () => {
+      const interp = new SnapshotInterpolator(20, 75, { adaptiveDelay: true });
+
+      // 1. Settle steady 30Hz Local Solo / clean server combat into 45-55ms
+      let t = 1_000;
+      let tick = 1;
+      for (let i = 0; i < 60; i++) {
+        t += 1000 / 30;
+        interp.push(
+          makeSnapshot(tick++, [makePlayer({ x: tick * 4 })], { phase: 'LOBBY_WARMUP' }),
+          t,
+        );
+      }
+      const settledDelay = interp.getEffectiveDelayMs();
+      expect(settledDelay).toBeGreaterThanOrEqual(45);
+      expect(settledDelay).toBeLessThanOrEqual(55);
+      expect(interp.getJitterMs()).toBeLessThan(2);
+
+      // 2. Spend 15 seconds across 5Hz (200ms) modal phases: STORY_BRIEFING, PVE_TOWN, WISH_PHASE
+      const modalPhases: readonly GamePhase[] = ['STORY_BRIEFING', 'PVE_TOWN', 'WISH_PHASE'];
+      for (const modalPhase of modalPhases) {
+        for (let i = 0; i < 25; i++) {
+          t += 200;
+          tick += 6;
+          interp.push(makeSnapshot(tick, [makePlayer({ x: 0 })], { phase: modalPhase }), t);
+        }
+        // Delay must NEVER creep up toward 115ms during 5Hz modal sync
+        expect(interp.getEffectiveDelayMs()).toBeCloseTo(settledDelay, 5);
+        expect(interp.getJitterMs()).toBeLessThan(2);
+      }
+
+      // 3. Return directly to 30Hz combat (LOBBY_WARMUP -> ROUND_INTRO -> ROUND_ACTIVE)
+      const combatPhases: readonly GamePhase[] = [
+        'LOBBY_WARMUP',
+        'ROUND_INTRO',
+        'ROUND_ACTIVE',
+        'WAVE_CLEAR',
+      ];
+      for (const combatPhase of combatPhases) {
+        for (let i = 0; i < 15; i++) {
+          t += 1000 / 30;
+          tick += 1;
+          interp.push(makeSnapshot(tick, [makePlayer({ x: tick * 4 })], { phase: combatPhase }), t);
+          expect(interp.getEffectiveDelayMs()).toBeGreaterThanOrEqual(45);
+          expect(interp.getEffectiveDelayMs()).toBeLessThanOrEqual(55);
+          expect(interp.getJitterMs()).toBeLessThan(3);
+        }
+      }
+
+      // 4. Genuine 15Hz network pacing during ROUND_ACTIVE still ramps up cleanly
+      for (let i = 0; i < 45; i++) {
+        t += 66.67;
+        tick += 2;
+        interp.push(
+          makeSnapshot(tick, [makePlayer({ x: tick * 4 })], { phase: 'ROUND_ACTIVE' }),
+          t,
+        );
+      }
+      expect(interp.getEffectiveDelayMs()).toBeGreaterThanOrEqual(90);
+      expect(interp.getEffectiveDelayMs()).toBeLessThanOrEqual(115);
+    });
+
+    it('directly validates JitterEstimator and isFullRateSnapshotPhase across all phases, match tick resets, and clearAnchor()', () => {
+      const fullRate: readonly GamePhase[] = [
+        'LOBBY_WARMUP',
+        'ROUND_INTRO',
+        'ROUND_ACTIVE',
+        'WAVE_CLEAR',
+      ];
+      const modal: readonly GamePhase[] = [
+        'ROUND_END',
+        'WISH_PHASE',
+        'COMPILING',
+        'CARD_REVEAL',
+        'MATCH_AWARDS',
+        'WORLD_MAP',
+        'PVE_TOWN',
+        'PVE_CROSSROADS',
+        'STORY_BRIEFING',
+        'CHAPTER_COMPLETE',
+        'CAMPAIGN_VICTORY',
+        'CAMPAIGN_DEFEAT',
+      ];
+      for (const p of fullRate) expect(isFullRateSnapshotPhase(p)).toBe(true);
+      for (const p of modal) expect(isFullRateSnapshotPhase(p)).toBe(false);
+
+      const est = new JitterEstimator(200, { minDelayMs: 45, maxDelayMs: 115 });
+      // Initial delay clamped to maxDelayMs
+      expect(est.getEffectiveDelayMs()).toBe(115);
+      // Non-finite inputs safely ignored
+      est.record(Number.NaN, 100, 'ROUND_ACTIVE');
+      est.record(1, Number.POSITIVE_INFINITY, 'ROUND_ACTIVE');
+      expect(est.getEffectiveDelayMs()).toBe(115);
+
+      let t = 5_000;
+      for (let i = 1; i <= 70; i++) {
+        t += 1000 / 30;
+        est.record(i, t, 'ROUND_ACTIVE');
+      }
+      expect(est.getEffectiveDelayMs()).toBeLessThan(55);
+
+      // Backward tick jump (e.g., PLAY_AGAIN / ABORT_MATCH matchTick reset to 1) re-anchors cleanly without freezing
+      t += 33.33;
+      est.record(1, t, 'LOBBY_WARMUP');
+      const delayOnReset = est.getEffectiveDelayMs();
+      expect(delayOnReset).toBeLessThan(55);
+      for (let i = 2; i <= 40; i++) {
+        t += 66.67;
+        est.record(i, t, 'ROUND_ACTIVE');
+      }
+      expect(est.getEffectiveDelayMs()).toBeGreaterThan(85);
+
+      // clearAnchor() drops timing anchor without wiping converged delay/jitter
+      const beforeClear = est.getEffectiveDelayMs();
+      est.clearAnchor();
+      t += 250;
+      est.record(100, t, 'ROUND_ACTIVE');
+      expect(est.getEffectiveDelayMs()).toBe(beforeClear);
+
+      est.reset();
+      expect(est.getEffectiveDelayMs()).toBe(115);
+      expect(est.getJitterMs()).toBe(4);
     });
   });
 });

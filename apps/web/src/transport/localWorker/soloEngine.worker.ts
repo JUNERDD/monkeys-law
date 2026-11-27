@@ -35,25 +35,23 @@ export function bindSoloWorkerScope(scope: DedicatedWorkerScopeLike): {
   readonly dispose: () => void;
 } {
   let host: SoloSessionHost | null = null;
-  let configuredTickMs = TICK_MS;
 
   const createHost = (init?: SoloWorkerInitEnvelope): SoloSessionHost => {
     host?.dispose();
-    configuredTickMs =
+    const tickMs =
       init?.tickMs !== undefined && Number.isFinite(init.tickMs) && init.tickMs > 0
         ? init.tickMs
         : TICK_MS;
-    const nextHost = new SoloSessionHost({
+    return new SoloSessionHost({
       ...(init?.roomId !== undefined ? { roomId: init.roomId } : {}),
       ...(init?.roomCode !== undefined ? { roomCode: init.roomCode } : {}),
       ...(init?.matchSeed !== undefined ? { matchSeed: init.matchSeed } : {}),
       ...(init?.initialConfig !== undefined ? { initialConfig: init.initialConfig } : {}),
+      tickMs,
       onServerMessage: (msg: ServerMessage) => {
         scope.postMessage(msg);
       },
     });
-    nextHost.startLoop(configuredTickMs);
-    return nextHost;
   };
 
   scope.onmessage = (ev) => {
@@ -73,9 +71,6 @@ export function bindSoloWorkerScope(scope: DedicatedWorkerScopeLike): {
       host = createHost();
     }
     host.handleClientMessage(clientMsg);
-    if (clientMsg.type === 'JOIN_ROOM') {
-      host.startLoop(configuredTickMs);
-    }
   };
 
   return {

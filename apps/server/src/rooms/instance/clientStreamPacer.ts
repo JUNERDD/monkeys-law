@@ -29,6 +29,14 @@ export const HIDDEN_CLIENT_PACING_STRIDE = 30;
 /** Steady UI/timer sync stride during non-combat modal/intermission phases (`30Hz / 6 = 5Hz`). */
 export const MODAL_PHASE_SNAPSHOT_STRIDE = 6;
 
+/** Per-client cooldown (ms) between foreground visibility wake keyframe flushes. */
+export const CLIENT_VISIBILITY_WAKE_COOLDOWN_MS = 1_000;
+
+/** Minimum sustained hidden duration (ms) before a healthy foreground wake clears stale drops. */
+export const CLIENT_VISIBILITY_SUSTAINED_HIDDEN_MS = 1_000;
+
+export type SnapshotSendOutcome = 'sent' | 'dropped' | 'closed';
+
 const FULL_RATE_SNAPSHOT_PHASES: ReadonlySet<GamePhase> = new Set<GamePhase>([
   'LOBBY_WARMUP',
   'ROUND_INTRO',
@@ -105,15 +113,72 @@ export function buildEffectiveSnapshotMessage(
 }
 
 /**
+ * Updates client tab visibility state with a per-client foreground wake cooldown.
+ * Returns `true` only when transitioning `hidden: true -> false` outside the wake
+ * cooldown so rapid toggle floods cannot force keyframe storms. Preserves
+ * `pendingSensoryEvents` across visibility transitions, and only clears
+ * `pendingDroppedSnapshots` after a genuinely sustained hidden period on a
+ * non-backpressured socket.
+ */
+export function applyClientVisibilityTransition(
+  client: RoomClientRecord,
+  hidden: boolean,
+  nowMs: number,
+  snapshotHighWaterBytes = SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES,
+): boolean {
+  const wasHidden = client.isHidden;
+  client.isHidden = hidden;
+  if (wasHidden === hidden) {
+    return false;
+  }
+  client.pacingCounter = 0;
+  if (hidden) {
+    client.hiddenSinceMs = nowMs;
+    return false;
+  }
+  const hiddenDurationMs =
+    client.hiddenSinceMs !== null ? Math.max(0, nowMs - client.hiddenSinceMs) : 0;
+  client.hiddenSinceMs = null;
+  if (nowMs - client.lastVisibilityWakeMs < CLIENT_VISIBILITY_WAKE_COOLDOWN_MS) {
+    return false;
+  }
+  client.lastVisibilityWakeMs = nowMs;
+  client.forceNextKeyframe = true;
+  const bufferedAmount =
+    client.socket && typeof client.socket.bufferedAmount === 'number'
+      ? client.socket.bufferedAmount
+      : 0;
+  if (
+    hiddenDurationMs >= CLIENT_VISIBILITY_SUSTAINED_HIDDEN_MS &&
+    bufferedAmount < snapshotHighWaterBytes
+  ) {
+    client.pendingDroppedSnapshots = 0;
+  }
+  return true;
+}
+
+/**
  * Sends a single `SNAPSHOT` frame directly to a registered client (join, reconnect,
- * or foreground visibility recovery), using per-client stateful delta encoding for
- * `bin_v1` sockets and resetting pending drop/keyframe flags upon encoding.
+ * or foreground visibility recovery), enforcing `snapshotHighWaterBytes`, using
+ * per-client stateful delta encoding for `bin_v1` sockets, and resetting pending
+ * drop/keyframe flags only upon actual send.
  */
 export function sendSnapshotToClient(
   client: RoomClientRecord,
   socket: WebSocket,
   message: SnapshotMessage,
-): void {
+  snapshotHighWaterBytes = SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES,
+): SnapshotSendOutcome {
+  if (socket.readyState !== WS_OPEN) {
+    return 'closed';
+  }
+  const bufferedAmount = typeof socket.bufferedAmount === 'number' ? socket.bufferedAmount : 0;
+  if (bufferedAmount >= snapshotHighWaterBytes) {
+    client.pendingDroppedSnapshots += 1;
+    client.forceNextKeyframe = true;
+    return 'dropped';
+  }
+
   const hadPending = client.pendingSensoryEvents.length > 0;
   const effectiveMsg = hadPending
     ? buildEffectiveSnapshotMessage(message, client.pendingSensoryEvents)
@@ -130,7 +195,7 @@ export function sendSnapshotToClient(
     client.pendingDroppedSnapshots = 0;
     client.forceNextKeyframe = false;
     socket.send(encoded);
-    return;
+    return 'sent';
   }
 
   const serialized = JSON.stringify(effectiveMsg);
@@ -140,6 +205,7 @@ export function sendSnapshotToClient(
   client.pendingDroppedSnapshots = 0;
   client.forceNextKeyframe = false;
   socket.send(serialized);
+  return 'sent';
 }
 
 /**

@@ -1,4 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createActionLatchState, latchActionPress, latchMoveAxis } from '../input/actionLatch.js';
+import { createGamepadState } from '../input/gamepad.js';
+import {
+  AIM_CHANGE_EPSILON,
+  DEFAULT_IDLE_KEEPALIVE_MS,
+  IdleInputGate,
+  hasActiveGamepadInput,
+} from '../input/idleThrottle.js';
 import { InputController, isEditableElement } from '../input/inputController.js';
 import type { InputFramePayload } from '../input/inputController.js';
 
@@ -941,5 +949,147 @@ describe('InputController (Arena Platform Fighter)', () => {
     expect(pvpFrame.moveY).toBe(-1);
     expect(pvpFrame.jump).toBe(true);
     expect(onLocalJump).toHaveBeenCalledTimes(2);
+  });
+
+  describe('IdleInputGate & hasActiveGamepadInput direct unit tests', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('suppresses only genuinely idle ticks within keepaliveMs and wakes on keys, mouse, latches, aim delta, or gamepad activity', () => {
+      expect(new IdleInputGate().keepaliveMs).toBe(DEFAULT_IDLE_KEEPALIVE_MS);
+      expect(new IdleInputGate(Number.NaN).keepaliveMs).toBe(DEFAULT_IDLE_KEEPALIVE_MS);
+      expect(new IdleInputGate(-50).keepaliveMs).toBe(0);
+
+      const gate = new IdleInputGate(250);
+      const idleFrame: InputFramePayload = {
+        seq: 1,
+        moveX: 0,
+        moveY: 0,
+        jump: false,
+        attack: false,
+        special: false,
+        shield: false,
+        aimX: 1,
+        aimY: 0,
+      };
+      const pressedKeys = new Set<string>();
+      const latches = createActionLatchState();
+      const padState = createGamepadState();
+      const aim = {
+        pointerX: null as number | null,
+        pointerY: null as number | null,
+        aimX: 1,
+        aimY: 0,
+        hasAim: false,
+      };
+      const opts = {
+        onInputFrame: vi.fn(),
+        getLocalPlayerScreenPos: () => ({ x: 500, y: 300 }),
+      };
+
+      // Before first emit, elapsed is Infinity >= keepaliveMs -> do not suppress
+      expect(
+        gate.shouldSuppress(100, pressedKeys, false, latches, padState, aim, opts, false),
+      ).toBe(false);
+
+      // Record idle emit at t=100 -> suppressed until t=350
+      gate.recordEmitted(idleFrame, 100);
+      expect(
+        gate.shouldSuppress(200, pressedKeys, false, latches, padState, aim, opts, false),
+      ).toBe(true);
+      expect(
+        gate.shouldSuppress(350, pressedKeys, false, latches, padState, aim, opts, false),
+      ).toBe(false);
+
+      // keepaliveMs=0 disables suppression
+      const zeroGate = new IdleInputGate(0);
+      zeroGate.recordEmitted(idleFrame, 100);
+      expect(
+        zeroGate.shouldSuppress(110, pressedKeys, false, latches, padState, aim, opts, false),
+      ).toBe(false);
+
+      // Active last emit or deferred flush never suppresses
+      gate.recordEmitted({ ...idleFrame, moveX: 1 }, 100);
+      expect(
+        gate.shouldSuppress(120, pressedKeys, false, latches, padState, aim, opts, false),
+      ).toBe(false);
+      gate.recordEmitted(idleFrame, 100);
+      expect(gate.shouldSuppress(120, pressedKeys, false, latches, padState, aim, opts, true)).toBe(
+        false,
+      );
+
+      // Held keys or LMB never suppress
+      pressedKeys.add('KeyD');
+      expect(
+        gate.shouldSuppress(120, pressedKeys, false, latches, padState, aim, opts, false),
+      ).toBe(false);
+      pressedKeys.clear();
+      expect(gate.shouldSuppress(120, pressedKeys, true, latches, padState, aim, opts, false)).toBe(
+        false,
+      );
+
+      // Latched move axis or rising-edge action never suppresses
+      latchMoveAxis(latches, 'x', 1);
+      expect(
+        gate.shouldSuppress(120, pressedKeys, false, latches, padState, aim, opts, false),
+      ).toBe(false);
+      latches.hasLatchedMoveX = false;
+      latchActionPress(latches, 'jump', 0, 0);
+      expect(
+        gate.shouldSuppress(120, pressedKeys, false, latches, padState, aim, opts, false),
+      ).toBe(false);
+      latches.pendingCount.jump = 0;
+      latches.hasActionDir = false;
+
+      // Aim delta > AIM_CHANGE_EPSILON wakes gate
+      aim.pointerX = 500;
+      aim.pointerY = 200;
+      expect(AIM_CHANGE_EPSILON).toBe(1e-3);
+      expect(
+        gate.shouldSuppress(120, pressedKeys, false, latches, padState, aim, opts, false),
+      ).toBe(false);
+      gate.recordEmitted({ ...idleFrame, aimX: aim.aimX, aimY: aim.aimY }, 120);
+      expect(
+        gate.shouldSuppress(150, pressedKeys, false, latches, padState, aim, opts, false),
+      ).toBe(true);
+
+      // reset() restores initial state
+      gate.reset();
+      expect(gate.lastEmitMs).toBe(Number.NEGATIVE_INFINITY);
+      expect(gate.lastEmittedActive).toBe(false);
+    });
+
+    it('detects active gamepad state flags, axes above deadzone, and pressed buttons while safely ignoring deadzone drift or throwing navigator', () => {
+      const state = createGamepadState();
+      expect(hasActiveGamepadInput(state)).toBe(false);
+
+      state.ultChordLatched = true;
+      expect(hasActiveGamepadInput(state)).toBe(true);
+      state.ultChordLatched = false;
+
+      const buttons = Array.from({ length: 16 }, () => ({ pressed: false }));
+      const axes: [number, number] = [0.1, -0.1];
+      vi.stubGlobal('navigator', {
+        getGamepads: () => [{ connected: true, axes, buttons }],
+      });
+      expect(hasActiveGamepadInput(state)).toBe(false);
+
+      axes[0] = 0.3;
+      expect(hasActiveGamepadInput(state)).toBe(true);
+      axes[0] = 0;
+
+      buttons[5]!.pressed = true;
+      expect(hasActiveGamepadInput(state)).toBe(true);
+      buttons[5]!.pressed = false;
+      expect(hasActiveGamepadInput(state)).toBe(false);
+
+      vi.stubGlobal('navigator', {
+        getGamepads: () => {
+          throw new Error('blocked');
+        },
+      });
+      expect(hasActiveGamepadInput(state)).toBe(false);
+    });
   });
 });

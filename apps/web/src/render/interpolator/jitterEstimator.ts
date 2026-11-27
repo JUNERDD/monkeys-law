@@ -1,4 +1,4 @@
-import { clamp } from '@monkeys-law/shared';
+import { clamp, type GamePhase } from '@monkeys-law/shared';
 
 export interface SnapshotInterpolatorOptions {
   readonly adaptiveDelay?: boolean;
@@ -17,6 +17,19 @@ const JITTER_DELAY_MULTIPLIER = 2.2;
 const RAMP_UP_ALPHA = 0.35;
 const DECAY_ALPHA = 0.08;
 const MAX_VALID_DT_MS = 400;
+
+/**
+ * Returns `true` for interactive/combat phases that broadcast snapshots at full `30Hz`,
+ * and `false` for modal/intermission phases broadcast at `5Hz` (`200ms`).
+ */
+export function isFullRateSnapshotPhase(phase: GamePhase): boolean {
+  return (
+    phase === 'LOBBY_WARMUP' ||
+    phase === 'ROUND_INTRO' ||
+    phase === 'ROUND_ACTIVE' ||
+    phase === 'WAVE_CLEAR'
+  );
+}
 
 /**
  * Zero-allocation EWMA arrival-interval and jitter estimator for adaptive
@@ -49,24 +62,37 @@ export class JitterEstimator {
     return this.jitterMs;
   }
 
-  reset(): void {
-    this.meanIntervalMs = INITIAL_MEAN_INTERVAL_MS;
-    this.jitterMs = INITIAL_JITTER_MS;
-    this.effectiveDelayMs = this.initialDelayMs;
+  clearAnchor(): void {
     this.lastTick = 0;
     this.lastReceivedAtMs = 0;
     this.hasSample = false;
   }
 
-  record(tick: number, receivedAtMs: number): void {
+  reset(): void {
+    this.meanIntervalMs = INITIAL_MEAN_INTERVAL_MS;
+    this.jitterMs = INITIAL_JITTER_MS;
+    this.effectiveDelayMs = this.initialDelayMs;
+    this.clearAnchor();
+  }
+
+  record(tick: number, receivedAtMs: number, phase?: GamePhase): void {
     if (!Number.isFinite(tick) || !Number.isFinite(receivedAtMs)) return;
+    if (phase !== undefined && !isFullRateSnapshotPhase(phase)) {
+      this.clearAnchor();
+      return;
+    }
     if (!this.hasSample) {
       this.lastTick = tick;
       this.lastReceivedAtMs = receivedAtMs;
       this.hasSample = true;
       return;
     }
-    if (tick <= this.lastTick) return;
+    if (tick < this.lastTick) {
+      this.lastTick = tick;
+      this.lastReceivedAtMs = receivedAtMs;
+      return;
+    }
+    if (tick === this.lastTick) return;
 
     const dtMs = receivedAtMs - this.lastReceivedAtMs;
     this.lastTick = tick;
