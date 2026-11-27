@@ -239,6 +239,9 @@ export function useArenaCanvasLoop({
           onAutoTierChanged?.(govSnap.effectiveTier);
         }
         renderer.setCurrentFps?.(resolvedGraphicsProfileRef.current.showFps ? govSnap.fps : null);
+        renderer.setPacketLossPct?.(
+          resolvedGraphicsProfileRef.current.showPacketLoss ? transport.getPacketLossPct() : null,
+        );
       }
 
       const aim = input.getLocalAim();

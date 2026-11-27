@@ -15,6 +15,7 @@ import type {
   WebSocketCloseEventLike,
   WebSocketLike,
 } from '../transport/GameTransport.js';
+import { PacketLossMonitor } from '../transport/packetLossMonitor.js';
 import { parseServerFrame } from '../transport/wsProtocol.js';
 import { makePlayer, makePveState, makeSnapshot } from './helpers/snapshotFixtures.js';
 
@@ -728,5 +729,83 @@ describe('GameTransport & REST BYOK/Deck helpers', () => {
       expect(parseServerFrame(JSON.stringify(payload), onProtocolError)).toBeNull();
     }
     expect(onProtocolError).toHaveBeenCalledTimes(malformedCases.length);
+  });
+
+  it('tracks rolling snapshot packet loss rate accurately and resets cleanly across reconnects/disconnects', () => {
+    const monitor = new PacketLossMonitor(10);
+    expect(monitor.getLossPct()).toBeNull();
+    monitor.markConnected();
+    expect(monitor.getLossPct()).toBe(0);
+
+    // Consecutive ticks + duplicate control-sync tick (delta === 0) stay at 0.0%
+    monitor.recordSnapshotTick(100);
+    monitor.recordSnapshotTick(100);
+    monitor.recordSnapshotTick(101);
+    monitor.recordSnapshotTick(102);
+    monitor.recordSnapshotTick(102);
+    expect(monitor.getLossPct()).toBe(0);
+
+    // Skip 2 ticks (102 -> 105: delta=3, lost=2; total expected = 1 + 1 + 3 = 5, lost = 2 -> 40.0%)
+    monitor.recordSnapshotTick(105);
+    expect(monitor.getLossPct()).toBe(40);
+
+    // Backward tick jump resets baseline cleanly without bogus loss
+    monitor.recordSnapshotTick(10);
+    expect(monitor.getLossPct()).toBe(0);
+
+    // Rolling window slides back to 0.0% after 10 healthy ticks following a drop
+    monitor.recordSnapshotTick(12); // delta=2, lost=1 -> 50%
+    expect(monitor.getLossPct()).toBe(50);
+    for (let t = 13; t <= 22; t++) {
+      monitor.recordSnapshotTick(t);
+    }
+    expect(monitor.getLossPct()).toBe(0);
+
+    // Integrated GameTransport lifecycle: null before join -> 0.0% on WELCOME/snapshots -> loss % on gap -> null on disconnect
+    const sockets: FakeWebSocket[] = [];
+    const transport = new GameTransport(
+      {},
+      {
+        wsUrl: 'ws://localhost:3001/ws',
+        storage: new MemoryStorage(),
+        createWebSocket: () => {
+          const ws = new FakeWebSocket();
+          sockets.push(ws);
+          return ws;
+        },
+      },
+    );
+
+    expect(transport.getPacketLossPct()).toBeNull();
+    transport.connect({ playerName: 'Tester', roomCode: 'NET01' });
+    sockets[0]!.open();
+    sockets[0]!.receive({
+      type: 'WELCOME',
+      playerId: 'p1',
+      reconnectToken: 'tok_net',
+      roomCode: 'NET01',
+      roomId: 'r_net',
+      isHost: true,
+      serverTimeMs: 1000,
+    });
+    expect(transport.getPacketLossPct()).toBe(0);
+
+    const makeSnap = (tick: number) => ({
+      type: 'SNAPSHOT',
+      snapshot: makeSnapshot({ tick, roundTick: tick }),
+    });
+
+    sockets[0]!.receive(makeSnap(1));
+    sockets[0]!.receive(makeSnap(1)); // duplicate control-sync snapshot ignored
+    sockets[0]!.receive(makeSnap(2));
+    expect(transport.getPacketLossPct()).toBe(0);
+
+    // Drop ticks 3 & 4 (2 -> 5 => expected=1+3=4, lost=2 => 50.0%)
+    sockets[0]!.receive(makeSnap(5));
+    expect(transport.getPacketLossPct()).toBe(50);
+
+    // Disconnect clears telemetry back to null
+    transport.disconnect();
+    expect(transport.getPacketLossPct()).toBeNull();
   });
 });

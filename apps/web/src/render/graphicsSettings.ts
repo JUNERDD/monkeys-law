@@ -14,6 +14,7 @@ export interface GraphicsSettings {
   screenShake: boolean;
   showMinimap: boolean;
   showFps: boolean;
+  showPacketLoss: boolean;
 }
 
 export interface HardwareCapabilitySample {
@@ -36,10 +37,12 @@ export interface ResolvedGraphicsProfile {
   enableScreenShake: boolean;
   showMinimap: boolean;
   showFps: boolean;
+  showPacketLoss: boolean;
   spriteCacheMaxScale: number;
 }
 
-export const GRAPHICS_SETTINGS_STORAGE_KEY = 'monkeys-law:graphics-settings:v1';
+const LEGACY_GRAPHICS_SETTINGS_STORAGE_KEY_V1 = 'monkeys-law:graphics-settings:v1';
+export const GRAPHICS_SETTINGS_STORAGE_KEY = 'monkeys-law:graphics-settings:v2';
 
 export const DEFAULT_GRAPHICS_SETTINGS: Readonly<GraphicsSettings> = Object.freeze({
   preset: 'auto',
@@ -47,7 +50,8 @@ export const DEFAULT_GRAPHICS_SETTINGS: Readonly<GraphicsSettings> = Object.free
   backdropEffects: true,
   screenShake: true,
   showMinimap: true,
-  showFps: false,
+  showFps: true,
+  showPacketLoss: true,
 });
 
 const TIER_BASE: Record<GraphicsQualityTier, readonly [number, number, number, number, number]> = {
@@ -178,6 +182,7 @@ export function resolveGraphicsProfile(
     enableScreenShake: settings.screenShake,
     showMinimap: settings.showMinimap,
     showFps: settings.showFps,
+    showPacketLoss: settings.showPacketLoss,
     spriteCacheMaxScale,
   };
 }
@@ -195,6 +200,7 @@ export function normalizeGraphicsSettings(raw: unknown): GraphicsSettings {
     screenShake: readBool(obj, 'screenShake', DEFAULT_GRAPHICS_SETTINGS.screenShake),
     showMinimap: readBool(obj, 'showMinimap', DEFAULT_GRAPHICS_SETTINGS.showMinimap),
     showFps: readBool(obj, 'showFps', DEFAULT_GRAPHICS_SETTINGS.showFps),
+    showPacketLoss: readBool(obj, 'showPacketLoss', DEFAULT_GRAPHICS_SETTINGS.showPacketLoss),
   };
 }
 
@@ -202,8 +208,20 @@ export function readStoredGraphicsSettings(storage?: StorageLike | null): Graphi
   const target = getSafeLocalStorage(storage);
   if (!target) return { ...DEFAULT_GRAPHICS_SETTINGS };
   try {
-    const raw = target.getItem(GRAPHICS_SETTINGS_STORAGE_KEY);
-    return raw ? normalizeGraphicsSettings(JSON.parse(raw)) : { ...DEFAULT_GRAPHICS_SETTINGS };
+    const rawV2 = target.getItem(GRAPHICS_SETTINGS_STORAGE_KEY);
+    if (rawV2) {
+      return normalizeGraphicsSettings(JSON.parse(rawV2));
+    }
+    const rawV1 = target.getItem(LEGACY_GRAPHICS_SETTINGS_STORAGE_KEY_V1);
+    if (rawV1) {
+      const migrated = normalizeGraphicsSettings(JSON.parse(rawV1));
+      return {
+        ...migrated,
+        showFps: DEFAULT_GRAPHICS_SETTINGS.showFps,
+        showPacketLoss: DEFAULT_GRAPHICS_SETTINGS.showPacketLoss,
+      };
+    }
+    return { ...DEFAULT_GRAPHICS_SETTINGS };
   } catch {
     return { ...DEFAULT_GRAPHICS_SETTINGS };
   }
@@ -241,6 +259,7 @@ export function areResolvedGraphicsProfilesEqual(
     a.enableScreenShake === b.enableScreenShake &&
     a.showMinimap === b.showMinimap &&
     a.showFps === b.showFps &&
+    a.showPacketLoss === b.showPacketLoss &&
     a.spriteCacheMaxScale === b.spriteCacheMaxScale
   );
 }

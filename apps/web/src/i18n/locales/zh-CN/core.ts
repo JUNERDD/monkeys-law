@@ -131,6 +131,8 @@ export const ZH_CN_CORE_MESSAGES: CoreMessages = {
     minimapDesc: '角落小地图实时显示全场斗士位置',
     showFpsLabel: '显示帧率 (FPS)',
     showFpsDesc: '在画布角落实时显示当前帧率',
+    showPacketLossLabel: '显示丢包率',
+    showPacketLossDesc: '在画布角落实时显示网络丢包率',
   },
   matchMenu: {
     buttonLabel: '菜单',
