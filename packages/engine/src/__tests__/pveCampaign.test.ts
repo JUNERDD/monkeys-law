@@ -1451,13 +1451,24 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
   });
 
   it('enforces PvE ally auto-fill vs zero PvP bot leakage, canonical PvE config sync, strict nextChapter/retryChapter rules, and playAgain remix Ch 1 reset', () => {
-    // 1. Canonical PvE config sync in constructor & updateConfig
+    // 1. Canonical PvE config sync in constructor & updateConfig (autoFillBots defaults to false in PvE!)
     const sqDefault = new MatchMachine({
       roomId: 'cfg_sq',
       config: { matchMode: 'pve_side_quest' },
     });
     expect(sqDefault.getConfig().campaignMissionId).toBe('sq_monkey_archive');
     expect(sqDefault.getConfig().mapId).toBe('neon_arcade');
+    expect(sqDefault.getConfig().autoFillBots).toBe(false);
+
+    const pveDefaultSolo = new MatchMachine({
+      roomId: 'cfg_pve_solo',
+      config: { matchMode: 'pve_campaign' },
+    });
+    expect(pveDefaultSolo.getConfig().autoFillBots).toBe(false);
+    pveDefaultSolo.addPlayer({ id: 'h1', name: 'SoloHero', isBot: false });
+    expect(pveDefaultSolo.startMatch().ok).toBe(true);
+    expect(pveDefaultSolo.world.players.filter((p) => p.isBot).length).toBe(0);
+    expect(pveDefaultSolo.getRoomStatePayload(TEST_LLM_STATUS).players.length).toBe(1);
 
     const mismatch = new MatchMachine({
       roomId: 'cfg_mis',
@@ -1470,6 +1481,7 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     expect(mismatch.getConfig().matchMode).toBe('pve_side_quest');
     expect(mismatch.getConfig().campaignMissionId).toBe('sq_forge_trials');
     expect(mismatch.getConfig().mapId).toBe('magma_foundry');
+    expect(mismatch.getConfig().autoFillBots).toBe(false);
 
     // Trying to override mapId in PvE lobby keeps mission's canonical map
     mismatch.updateConfig({
@@ -1480,7 +1492,8 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     expect(mismatch.getConfig().mapId).toBe('emerald_canopy');
     expect(mismatch.world.arena.mapId).toBe('emerald_canopy');
 
-    // 2. PvP bots do NOT leak into PvE when autoFillBots=false; autoFillBots=true fills AI allies up to botFillCount
+    // 2. Switching PvP -> PvE automatically disables autoFillBots and strips leftover PvP bots in lobby;
+    // explicit host opt-in (autoFillBots: true) persists across subsequent PvE mission/difficulty patches!
     const leakTest = new MatchMachine({
       roomId: 'pvp_to_pve',
       matchSeed: 7777,
@@ -1490,20 +1503,24 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     expect(leakTest.startMatch().ok).toBe(true);
     expect(leakTest.world.players.filter((p) => p.isBot).length).toBe(3);
 
-    // Return to lobby -> switch to PvE with autoFillBots: false -> leftover PvP bots MUST be stripped!
+    // Return to lobby -> switch to PvE WITHOUT specifying autoFillBots -> defaults to false & strips lobby bots!
     leakTest.playAgain('replay');
+    expect(leakTest.world.players.filter((p) => p.isBot).length).toBe(3);
     leakTest.updateConfig({
       matchMode: 'pve_campaign',
       campaignMissionId: 'ch1_crownhold_keep',
-      autoFillBots: false,
     });
+    expect(leakTest.getConfig().autoFillBots).toBe(false);
+    expect(leakTest.world.players.filter((p) => p.isBot).length).toBe(0);
     expect(leakTest.startMatch().ok).toBe(true);
     expect(leakTest.world.players.filter((p) => p.isBot).length).toBe(0);
     expect(leakTest.getRoomStatePayload(TEST_LLM_STATUS).players.length).toBe(1);
 
-    // Now test autoFillBots: true with botFillCount: 4 -> spawns 3 AI allies (team='heroes', role='ally')!
+    // Now test explicit host opt-in: autoFillBots: true with botFillCount: 4 persists across chapter/difficulty updates!
     leakTest.playAgain('replay');
     leakTest.updateConfig({ autoFillBots: true, botFillCount: 4 });
+    leakTest.updateConfig({ difficulty: 'hard', campaignMissionId: 'ch2_emerald_canopy' });
+    expect(leakTest.getConfig().autoFillBots).toBe(true);
     expect(leakTest.startMatch().ok).toBe(true);
     const allyBots = leakTest.world.players.filter((p) => p.isBot);
     expect(allyBots.length).toBe(3);

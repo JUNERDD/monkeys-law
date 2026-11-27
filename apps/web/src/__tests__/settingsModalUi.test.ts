@@ -521,6 +521,7 @@ describe('Spacious Settings Dialog, Modal Layering & Lifecycle Guards', () => {
     expect(zhModalHtml).toContain(zhMsg.graphics.modalTitle);
     expect(zhModalHtml).toContain(zhMsg.graphics.autoBadge(zhMsg.graphics.tiers.medium));
     expect(zhModalHtml).toContain(zhMsg.graphics.showFpsLabel);
+    expect(zhModalHtml).toContain(zhMsg.graphics.showPacketLossLabel);
 
     const enModalHtml = renderWithLocale(
       'en',
@@ -533,5 +534,6 @@ describe('Spacious Settings Dialog, Modal Layering & Lifecycle Guards', () => {
       }),
     );
     expect(enModalHtml).toContain(enMsg.graphics.autoBadge(enMsg.graphics.tiers.medium));
+    expect(enModalHtml).toContain(enMsg.graphics.showPacketLossLabel);
   });
 });

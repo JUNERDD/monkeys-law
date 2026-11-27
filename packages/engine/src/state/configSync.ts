@@ -24,7 +24,7 @@ import {
   resetArenaAndWorldTransientState,
   type WorldState,
 } from '../sim/world.js';
-import { getRoomMembers } from './roomRoster.js';
+import { getRoomMembers, isRoomMember } from './roomRoster.js';
 
 export interface SyncWorldConfigOptions {
   readonly patch?: Partial<RoomConfig> | RoomConfigPatch;
@@ -61,7 +61,11 @@ export function buildInitialRoomConfig(rawConfig: Partial<RoomConfig> = {}): Roo
     mapId: normalizeMapId(rawConfig.mapId ?? DEFAULT_ROOM_CONFIG.mapId),
   };
 
-  return canonicalizePveRoomConfig(baseConfig, rawConfig);
+  const canonical = canonicalizePveRoomConfig(baseConfig, rawConfig);
+  if (rawConfig.autoFillBots === undefined && isPveMatchMode(canonical.matchMode)) {
+    return { ...canonical, autoFillBots: false };
+  }
+  return canonical;
 }
 
 export function buildUpdatedRoomConfig(
@@ -102,7 +106,15 @@ export function buildUpdatedRoomConfig(
     }
   }
 
-  return canonicalizePveRoomConfig(next, patch);
+  const canonical = canonicalizePveRoomConfig(next, patch);
+  if (
+    !isPveMatchMode(current.matchMode) &&
+    isPveMatchMode(canonical.matchMode) &&
+    patch.autoFillBots === undefined
+  ) {
+    return { ...canonical, autoFillBots: false };
+  }
+  return canonical;
 }
 
 /**
@@ -127,6 +139,15 @@ export function syncWorldToConfig(
   }
 
   if (options.syncLobbyMembers && world.phase === 'LOBBY_WARMUP') {
+    if (isPve && !config.autoFillBots) {
+      for (let i = world.players.length - 1; i >= 0; i--) {
+        const p = world.players[i];
+        if (p && isRoomMember(p) && p.isBot) {
+          world.players.splice(i, 1);
+          world.telemetry.byPlayer.delete(p.id);
+        }
+      }
+    }
     const targetTeam = isPve ? 'heroes' : 'ffa';
     for (const p of getRoomMembers(world)) {
       p.stocks = config.stocks;

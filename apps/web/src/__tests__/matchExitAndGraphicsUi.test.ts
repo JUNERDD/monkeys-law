@@ -533,14 +533,23 @@ describe('Match exit menu, Escape coordination, graphics settings UI, and HUD me
     expect(current.preset).toBe('medium');
 
     const switches = findElements(panelTree, (el) => el.props['role'] === 'switch');
-    expect(switches).toHaveLength(5);
+    expect(switches).toHaveLength(6);
     const fpsSwitch = switches[4];
     (
       fpsSwitch?.props['onClick'] as ((ev: { currentTarget: { blur(): void } }) => void) | undefined
     )?.({ currentTarget: { blur: () => {} } });
     expect(storage.getItem(GRAPHICS_SETTINGS_STORAGE_KEY)).toBeTruthy();
     const reloaded = readStoredGraphicsSettings(storage);
-    expect(reloaded.showFps).toBe(true);
+    expect(reloaded.showFps).toBe(false);
+    expect(reloaded.showPacketLoss).toBe(true);
+
+    const lossSwitch = switches[5];
+    (
+      lossSwitch?.props['onClick'] as
+        | ((ev: { currentTarget: { blur(): void } }) => void)
+        | undefined
+    )?.({ currentTarget: { blur: () => {} } });
+    expect(readStoredGraphicsSettings(storage).showPacketLoss).toBe(false);
 
     const startHtml = renderWithLocale(
       'en',
@@ -845,8 +854,9 @@ describe('Match exit menu, Escape coordination, graphics settings UI, and HUD me
 
     const setGraphicsProfile = vi.fn();
     const setCurrentFps = vi.fn();
+    const setPacketLossPct = vi.fn();
     const rendererRef = {
-      current: { setGraphicsProfile, setCurrentFps } as unknown as ArenaRenderer,
+      current: { setGraphicsProfile, setCurrentFps, setPacketLossPct } as unknown as ArenaRenderer,
     };
 
     let graphicsHook!: ReturnType<typeof useGraphicsSettings>;
@@ -860,31 +870,36 @@ describe('Match exit menu, Escape coordination, graphics settings UI, and HUD me
     effectHarness.flushCommit();
 
     expect(setGraphicsProfile).toHaveBeenCalledTimes(1);
-    expect(setCurrentFps).toHaveBeenCalledWith(null);
+    expect(setCurrentFps).not.toHaveBeenCalled();
+    expect(setPacketLossPct).not.toHaveBeenCalled();
 
     const resetGovernorSpy = vi.spyOn(graphicsHook.fpsGovernor, 'reset');
     graphicsHook.handleChangeGraphicsSettings({
       ...DEFAULT_GRAPHICS_SETTINGS,
       preset: 'low',
       showFps: true,
+      showPacketLoss: true,
     });
     expect(readStoredGraphicsSettings(storage)).toEqual({
       ...DEFAULT_GRAPHICS_SETTINGS,
       preset: 'low',
       showFps: true,
+      showPacketLoss: true,
     });
     expect(graphicsHook.resolvedGraphicsProfileRef.current.tier).toBe('low');
     expect(setGraphicsProfile).toHaveBeenLastCalledWith(
-      expect.objectContaining({ tier: 'low', showFps: true }),
+      expect.objectContaining({ tier: 'low', showFps: true, showPacketLoss: true }),
     );
 
     graphicsHook.handleChangeGraphicsSettings({
       ...DEFAULT_GRAPHICS_SETTINGS,
       preset: 'auto',
       showFps: false,
+      showPacketLoss: false,
     });
     expect(resetGovernorSpy).toHaveBeenCalledTimes(1);
     expect(setCurrentFps).toHaveBeenLastCalledWith(null);
+    expect(setPacketLossPct).toHaveBeenLastCalledWith(null);
 
     graphicsHook.handleAutoTierChanged('medium');
     graphicsHook.handleChangeGraphicsSettings({

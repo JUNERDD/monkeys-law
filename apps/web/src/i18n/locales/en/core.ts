@@ -133,6 +133,8 @@ export const EN_CORE_MESSAGES: CoreMessages = {
     minimapDesc: 'Corner radar showing fighter positions',
     showFpsLabel: 'Show FPS',
     showFpsDesc: 'Display live frame rate counter on the canvas',
+    showPacketLossLabel: 'Show packet loss',
+    showPacketLossDesc: 'Display live network packet loss rate on the canvas',
   },
   matchMenu: {
     buttonLabel: 'Menu',

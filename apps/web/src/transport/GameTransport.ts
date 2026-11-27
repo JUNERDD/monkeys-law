@@ -11,6 +11,7 @@ import {
   type RoomConfigPatch,
   type WireEncoding,
 } from '@monkeys-law/shared';
+import { PacketLossMonitor } from './packetLossMonitor.js';
 import {
   clearStoredReconnectToken,
   getStoredReconnectToken,
@@ -73,6 +74,7 @@ export class GameTransport extends RoomRestClient {
   private readonly nowMs: () => number;
   private readonly preferredWireEncoding: WireEncoding | undefined;
   private readonly reconnect: ReconnectScheduler;
+  private readonly packetLoss = new PacketLossMonitor();
   private callbacks: GameTransportCallbacks;
   private ws: WebSocketLike | null = null;
   private state: ConnectionState = 'idle';
@@ -102,30 +104,24 @@ export class GameTransport extends RoomRestClient {
     );
   }
 
-  setCallbacks(callbacks: GameTransportCallbacks): void {
+  setCallbacks = (callbacks: GameTransportCallbacks): void => {
     this.callbacks = callbacks;
-  }
-  getConnectionState(): ConnectionState {
-    return this.state;
-  }
-  getWireEncoding(): WireEncoding {
-    return this.wireEncoding;
-  }
-  isJoined(): boolean {
-    return this.state === 'connected' && this.hasJoinedRoom;
-  }
-  getSessionInfo() {
-    return {
-      playerId: this.playerId,
-      roomCode: this.roomCode,
-      roomId: this.roomId,
-      reconnectToken: this.reconnectToken,
-    };
-  }
+  };
+  getConnectionState = (): ConnectionState => this.state;
+  getWireEncoding = (): WireEncoding => this.wireEncoding;
+  getPacketLossPct = (): number | null => this.packetLoss.getLossPct();
+  isJoined = (): boolean => this.state === 'connected' && this.hasJoinedRoom;
+  getSessionInfo = () => ({
+    playerId: this.playerId,
+    roomCode: this.roomCode,
+    roomId: this.roomId,
+    reconnectToken: this.reconnectToken,
+  });
 
   connect(params: ConnectParams): void {
     this.reconnect.clear();
     this.closeCurrentSocket();
+    this.packetLoss.reset();
     this.intentionalDisconnect = false;
     this.hasJoinedRoom = false;
     this.reconnect.reset();
@@ -143,6 +139,7 @@ export class GameTransport extends RoomRestClient {
   disconnect(): void {
     this.intentionalDisconnect = true;
     this.hasJoinedRoom = false;
+    this.packetLoss.reset();
     this.reconnect.clear();
     this.closeCurrentSocket();
     this.setState('disconnected');
@@ -272,9 +269,11 @@ export class GameTransport extends RoomRestClient {
       if (this.ws !== socket) return;
       const msg = parseServerFrame(ev.data, this.callbacks.onProtocolError);
       if (!msg) return;
+      if (msg.type === 'SNAPSHOT') this.packetLoss.recordSnapshotTick(msg.snapshot.tick);
       dispatchParsedServerMessage(msg, this.callbacks, {
         onWelcomeAccepted: (welcome) => {
           this.reconnect.reset();
+          this.packetLoss.markConnected();
           this.hasJoinedRoom = true;
           this.wireEncoding = welcome.wireEncoding === 'bin_v1' ? 'bin_v1' : 'json';
           this.playerId = welcome.playerId;
@@ -293,6 +292,7 @@ export class GameTransport extends RoomRestClient {
       if (this.ws !== socket) return;
       this.ws = null;
       this.hasJoinedRoom = false;
+      this.packetLoss.reset();
       this.wireEncoding = 'json';
       if (this.intentionalDisconnect) {
         this.setState('disconnected');

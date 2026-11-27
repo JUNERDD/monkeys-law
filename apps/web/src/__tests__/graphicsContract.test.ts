@@ -60,14 +60,15 @@ describe('graphicsSettings contract', () => {
   it('exports frozen preset/tier constants and expected default settings', () => {
     expect(GRAPHICS_PRESETS).toEqual(['auto', 'high', 'medium', 'low']);
     expect(GRAPHICS_QUALITY_TIERS).toEqual(['high', 'medium', 'low']);
-    expect(GRAPHICS_SETTINGS_STORAGE_KEY).toBe('monkeys-law:graphics-settings:v1');
+    expect(GRAPHICS_SETTINGS_STORAGE_KEY).toBe('monkeys-law:graphics-settings:v2');
     expect(DEFAULT_GRAPHICS_SETTINGS).toEqual({
       preset: 'auto',
       particles: true,
       backdropEffects: true,
       screenShake: true,
       showMinimap: true,
-      showFps: false,
+      showFps: true,
+      showPacketLoss: true,
     });
   });
 
@@ -148,7 +149,8 @@ describe('graphicsSettings contract', () => {
       enablePlatformShadows: true,
       enableScreenShake: true,
       showMinimap: true,
-      showFps: false,
+      showFps: true,
+      showPacketLoss: true,
       spriteCacheMaxScale: 2,
     });
 
@@ -163,7 +165,8 @@ describe('graphicsSettings contract', () => {
       enablePlatformShadows: true,
       enableScreenShake: true,
       showMinimap: true,
-      showFps: false,
+      showFps: true,
+      showPacketLoss: true,
       spriteCacheMaxScale: 1.35,
     });
 
@@ -178,7 +181,8 @@ describe('graphicsSettings contract', () => {
       enablePlatformShadows: false,
       enableScreenShake: true,
       showMinimap: true,
-      showFps: false,
+      showFps: true,
+      showPacketLoss: true,
       spriteCacheMaxScale: 1,
     });
 
@@ -188,7 +192,8 @@ describe('graphicsSettings contract', () => {
       backdropEffects: false,
       screenShake: false,
       showMinimap: false,
-      showFps: true,
+      showFps: false,
+      showPacketLoss: false,
     };
     const resolved = resolveGraphicsProfile(customized, 'high');
     expect(resolved).toEqual({
@@ -202,12 +207,13 @@ describe('graphicsSettings contract', () => {
       enablePlatformShadows: true,
       enableScreenShake: false,
       showMinimap: false,
-      showFps: true,
+      showFps: false,
+      showPacketLoss: false,
       spriteCacheMaxScale: 1.35,
     });
   });
 
-  it('normalizes malformed settings and persists cleanly via StorageLike', () => {
+  it('normalizes malformed settings, migrates legacy v1 storage, and persists cleanly via StorageLike', () => {
     expect(normalizeGraphicsSettings(null)).toEqual(DEFAULT_GRAPHICS_SETTINGS);
     expect(normalizeGraphicsSettings('bad')).toEqual(DEFAULT_GRAPHICS_SETTINGS);
     expect(normalizeGraphicsSettings(['high'])).toEqual(DEFAULT_GRAPHICS_SETTINGS);
@@ -216,12 +222,36 @@ describe('graphicsSettings contract', () => {
         preset: 'ULTRA',
         particles: 'yes',
         backdropEffects: false,
-        showFps: true,
+        showFps: false,
+        showPacketLoss: false,
       }),
     ).toEqual({
       ...DEFAULT_GRAPHICS_SETTINGS,
       backdropEffects: false,
+      showFps: false,
+      showPacketLoss: false,
+    });
+
+    const migratedStorage = createMemoryStorage();
+    migratedStorage.setItem(
+      'monkeys-law:graphics-settings:v1',
+      JSON.stringify({
+        preset: 'medium',
+        particles: false,
+        backdropEffects: false,
+        screenShake: true,
+        showMinimap: false,
+        showFps: false,
+      }),
+    );
+    expect(readStoredGraphicsSettings(migratedStorage)).toEqual({
+      preset: 'medium',
+      particles: false,
+      backdropEffects: false,
+      screenShake: true,
+      showMinimap: false,
       showFps: true,
+      showPacketLoss: true,
     });
 
     const storage = createMemoryStorage();
@@ -231,7 +261,8 @@ describe('graphicsSettings contract', () => {
       backdropEffects: true,
       screenShake: false,
       showMinimap: false,
-      showFps: true,
+      showFps: false,
+      showPacketLoss: false,
     };
     writeStoredGraphicsSettings(custom, storage);
     expect(readStoredGraphicsSettings(storage)).toEqual(custom);
@@ -259,7 +290,8 @@ describe('graphicsSettings contract', () => {
     const a = resolveGraphicsProfile(DEFAULT_GRAPHICS_SETTINGS, 'high');
     const b: ResolvedGraphicsProfile = { ...a };
     expect(areResolvedGraphicsProfilesEqual(a, b)).toBe(true);
-    expect(areResolvedGraphicsProfilesEqual(a, { ...b, showFps: true })).toBe(false);
+    expect(areResolvedGraphicsProfilesEqual(a, { ...b, showFps: false })).toBe(false);
+    expect(areResolvedGraphicsProfilesEqual(a, { ...b, showPacketLoss: false })).toBe(false);
     expect(areResolvedGraphicsProfilesEqual(a, { ...b, maxDpr: 1.5 })).toBe(false);
     expect(areResolvedGraphicsProfilesEqual(a, { ...b, spriteCacheMaxScale: 1.35 })).toBe(false);
   });
@@ -386,14 +418,16 @@ describe('FpsGovernor hysteresis contract', () => {
     const profile = resolveGraphicsProfile(DEFAULT_GRAPHICS_SETTINGS, 'medium');
     const partialRenderer: Pick<
       ArenaRenderer,
-      'setGraphicsProfile' | 'getGraphicsProfile' | 'setCurrentFps'
+      'setGraphicsProfile' | 'getGraphicsProfile' | 'setCurrentFps' | 'setPacketLossPct'
     > = {
       setGraphicsProfile: () => {},
       getGraphicsProfile: () => profile,
       setCurrentFps: () => {},
+      setPacketLossPct: () => {},
     };
     partialRenderer.setGraphicsProfile?.(profile);
     partialRenderer.setCurrentFps?.(60);
+    partialRenderer.setPacketLossPct?.(0.5);
     expect(partialRenderer.getGraphicsProfile?.()).toEqual(profile);
   });
 });

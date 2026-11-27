@@ -24,11 +24,7 @@ export interface HybridWebGL2RendererOptions {
 
 const EXTERNAL_INGEST_RING_SIZE = 8;
 
-/**
- * Zero-dependency high-tier Hybrid WebGL2 Arena Compositor: delegates cel-vector 2D rendering
- * to an offscreen `CanvasArenaRenderer`, uploads via `texSubImage2D`, and adds instanced lights/sparks,
- * Dual-Kawase bloom, radial shockwaves, and KO chromatic punch.
- */
+/** Hybrid WebGL2 compositor: 2D cel-vector scene upload + instanced sparks/lights + bloom/shockwaves. */
 export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
   readonly backend = 'webgl2' as const;
 
@@ -186,6 +182,7 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
   setLocale = (locale: 'en' | 'zh-CN'): void => this.sceneRenderer.setLocale(locale);
   getGraphicsProfile = (): ResolvedGraphicsProfile => this.sceneRenderer.getGraphicsProfile();
   setCurrentFps = (fps: number | null): void => this.sceneRenderer.setCurrentFps(fps);
+  setPacketLossPct = (lossPct: number | null): void => this.sceneRenderer.setPacketLossPct(lossPct);
   setCameraMode = (mode: CameraMode): void => this.sceneRenderer.setCameraMode(mode);
   getCameraMode = (): CameraMode => this.sceneRenderer.getCameraMode();
   getCameraWorldPosition = (): { x: number; y: number } =>

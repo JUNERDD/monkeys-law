@@ -188,6 +188,8 @@ export interface CoreMessages {
     readonly minimapDesc: string;
     readonly showFpsLabel: string;
     readonly showFpsDesc: string;
+    readonly showPacketLossLabel: string;
+    readonly showPacketLossDesc: string;
   };
   readonly matchMenu: {
     readonly buttonLabel: string;

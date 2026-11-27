@@ -49,6 +49,9 @@ export function useGraphicsSettings(rendererRef: MutableRefObject<ArenaRenderer 
       if (!resolvedGraphicsProfile.showFps) {
         renderer.setCurrentFps?.(null);
       }
+      if (!resolvedGraphicsProfile.showPacketLoss) {
+        renderer.setPacketLossPct?.(null);
+      }
     }
   }, [autoEffectiveTier, graphicsSettings, rendererRef, resolvedGraphicsProfile]);
 
@@ -74,6 +77,9 @@ export function useGraphicsSettings(rendererRef: MutableRefObject<ArenaRenderer 
         renderer.setGraphicsProfile?.(nextProfile);
         if (!nextProfile.showFps) {
           renderer.setCurrentFps?.(null);
+        }
+        if (!nextProfile.showPacketLoss) {
+          renderer.setPacketLossPct?.(null);
         }
       }
     },

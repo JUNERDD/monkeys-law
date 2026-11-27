@@ -154,6 +154,7 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     room.stopLoop();
 
     expect(room.machine.getConfig().matchMode).toBe('pve_campaign');
+    expect(room.machine.getConfig().autoFillBots).toBe(false);
     expect(room.machine.getConfig().difficulty).toBe('hard');
     expect(room.machine.getConfig().campaignMissionId).toBe('ch2_emerald_canopy');
     expect(room.machine.getConfig().mapId).toBe('emerald_canopy');
@@ -327,10 +328,11 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     );
     expect(guestBriefing.state.pveState?.completedChapters).toContain('ch1_crownhold_keep');
     expect(guestBriefing.state.pveState?.discoveredSecrets).toContain('easter_golden_paw');
-    // Default autoFillBots=true fills to 4 squad heroes (2 humans + 2 ally bots, always <= MAX_PLAYERS)
+    // Default PvE autoFillBots=false keeps the exact 2 human heroes with zero unsolicited bot allies
+    expect(guestBriefing.state.config.autoFillBots).toBe(false);
     const squadHeroCount = guestBriefing.state.players.length;
-    expect(squadHeroCount).toBeGreaterThanOrEqual(2);
-    expect(squadHeroCount).toBeLessThanOrEqual(MAX_PLAYERS);
+    expect(squadHeroCount).toBe(2);
+    expect(guestBriefing.state.players.every((p) => !p.isBot)).toBe(true);
     await room.waitForInFlightCompiles();
 
     // Host skips story -> enters Wave 1 combat
