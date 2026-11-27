@@ -3,6 +3,7 @@ import {
   ClientMessageSchema,
   decodeBinaryClientFrame,
   encodeBinaryPong,
+  isFastValidClientVisibilityMessage,
   isFastValidInputMessage,
   type ClientMessage,
   type ServerErrorCode,
@@ -220,7 +221,7 @@ export function attachWsConnection(
     }
 
     let msg: ClientMessage;
-    if (isFastValidInputMessage(parsedJson)) {
+    if (isFastValidInputMessage(parsedJson) || isFastValidClientVisibilityMessage(parsedJson)) {
       msg = parsedJson;
     } else {
       const parsedMsg = ClientMessageSchema.safeParse(parsedJson);
