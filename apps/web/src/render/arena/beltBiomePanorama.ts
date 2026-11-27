@@ -44,12 +44,24 @@ export function drawBeltPanoramaBackdrop(
   );
   // 24px overlap behind the world-locked horizon wall prevents any gap during screen shake
   const skyH = Math.max(128, Math.min(height, Math.ceil(wallBaseY + 24)));
+  const roadBottomY = clamp(
+    activeCenterY + (beltPlane.groundY + beltPlane.maxZ + 16 - camWorldY) * activeScale,
+    wallBaseY,
+    height,
+  );
 
-  // Safety matte ground fill below horizon
+  // Safety matte ground fill below horizon + darker foreground backing below road curb
   if (wallBaseY - 16 < height) {
     const gy = Math.max(0, Math.floor(wallBaseY - 16));
-    ctx.fillStyle = biome.ground[0];
-    ctx.fillRect(0, gy, width, height - gy);
+    const fgY = Math.max(gy, Math.floor(roadBottomY));
+    if (fgY > gy) {
+      ctx.fillStyle = biome.ground[0];
+      ctx.fillRect(0, gy, width, fgY - gy);
+    }
+    if (fgY < height) {
+      ctx.fillStyle = biome.fg[0];
+      ctx.fillRect(0, fgY, width, height - fgY);
+    }
   }
 
   const bakeScale = quantizeBeltBakeScale(dpr, profile);
@@ -116,7 +128,8 @@ export function drawBeltWorldMidWall(
     const endIdx = Math.ceil(right / pair.width);
     for (let idx = startIdx; idx < endIdx; idx++) {
       const surface = (idx & 1) === 0 ? pair.chunkA : pair.chunkB;
-      ctx.drawImage(surface, idx * pair.width, wallTop, pair.width, pair.height);
+      // 1px draw-width overlap seals bilinear subpixel seams under fractional world scale
+      ctx.drawImage(surface, idx * pair.width, wallTop, pair.width + 1, pair.height);
     }
     return;
   }

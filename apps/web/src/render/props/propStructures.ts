@@ -132,13 +132,14 @@ export function drawTreasureChestProp(
   prop: PackedProp,
   damageRatio: number,
   time: number,
+  maxScale?: number,
 ): void {
   const isPopped = damageRatio >= 0.65;
   const damageBucket = isPopped ? 2 : 0;
   const cached = drawOrCachePropSprite(
     ctx,
     prop,
-    { themeId: 'chest', variant: isPopped ? 'open' : 'shut', damageBucket, padTop: 26 },
+    { themeId: 'chest', variant: isPopped ? 'open' : 'shut', damageBucket, padTop: 26, maxScale },
     (targetCtx) => bakeTreasureChestBody(targetCtx, prop, isPopped),
   );
   if (!cached) {
@@ -243,10 +244,14 @@ export function drawCastleGateProp(
   ctx: CanvasRenderingContext2D,
   prop: PackedProp,
   damageRatio: number,
+  maxScale?: number,
 ): void {
   const damageBucket = quantizePropDamageBucket(prop, damageRatio);
-  const cached = drawOrCachePropSprite(ctx, prop, { themeId: 'gate', damageBucket }, (targetCtx) =>
-    bakeCastleGateBody(targetCtx, prop, damageBucket),
+  const cached = drawOrCachePropSprite(
+    ctx,
+    prop,
+    { themeId: 'gate', damageBucket, maxScale },
+    (targetCtx) => bakeCastleGateBody(targetCtx, prop, damageBucket),
   );
   if (!cached) {
     ctx.save();

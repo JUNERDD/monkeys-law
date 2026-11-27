@@ -156,7 +156,11 @@ export function getParticleSpriteAtlas(): ParticleAtlasSurface | null {
           height: PARTICLE_ATLAS_SIZE,
         });
     const ctx = surface.getContext('2d');
-    if (!isCapableBakingCtx(ctx)) return (cachedAtlas = null);
+    if (!isCapableBakingCtx(ctx)) {
+      surface.width = 0;
+      surface.height = 0;
+      return (cachedAtlas = null);
+    }
     bakeParticleAtlasCells(ctx, PARTICLE_ATLAS_REGIONS);
     return (cachedAtlas = surface);
   } catch {

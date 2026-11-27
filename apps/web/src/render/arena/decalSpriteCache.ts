@@ -1,6 +1,6 @@
 import { CEL_INK } from '../mascot/celArtStyle.js';
 import type { GroundDecalKind } from './groundDecalPool.js';
-import { clearParticleSpriteAtlas } from './particleSpriteAtlas.js';
+import { clearParticleSpriteAtlas, getParticleSpriteAtlas } from './particleSpriteAtlas.js';
 
 export const DECAL_SHEET_WIDTH = 512;
 export const DECAL_SHEET_HEIGHT = 256;
@@ -221,7 +221,11 @@ export function getDecalSpriteSheet(): DecalSpriteSurface | null {
           height: DECAL_SHEET_HEIGHT,
         });
     const ctx = surface.getContext('2d');
-    if (!isCapableDecalCtx(ctx)) return (cachedDecalSheet = null);
+    if (!isCapableDecalCtx(ctx)) {
+      surface.width = 0;
+      surface.height = 0;
+      return (cachedDecalSheet = null);
+    }
     bakeDecalSheet(ctx);
     return (cachedDecalSheet = surface);
   } catch {
@@ -268,6 +272,13 @@ export function clearDecalSpriteCache(): void {
     cachedDecalSheet = null;
   }
   cachedEnvToken = undefined;
+}
+
+/** Pre-warms VFX offscreen sprite caches on renderer init to prevent mid-match combat bake spikes. */
+export function warmVfxSpriteCaches(): void {
+  if (typeof OffscreenCanvas === 'undefined') return;
+  getParticleSpriteAtlas();
+  getDecalSpriteSheet();
 }
 
 /** Releases all VFX offscreen sprite caches (decal sheet + particle atlas) cleanly for VRAM hygiene. */

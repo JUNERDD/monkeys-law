@@ -507,4 +507,100 @@ describe('cel-vector entity craft, HiDPI sprite caching & VRAM release', () => {
     expect(rigHammer.front).toBe(rigBomb.front);
     expect(rigHammer.back).toBe(rigBomb.back);
   });
+
+  it('enforces spriteCacheMaxScale=1 across dynamic platforms, scaffolds, props, pickups, and PvE loot even under 2x transform', () => {
+    vi.stubGlobal('OffscreenCanvas', TrackingOffscreenCanvas);
+    const ctx = createRichMockCtx(2);
+    const typedCtx = ctx as unknown as CanvasRenderingContext2D;
+    const theme = resolveMapTheme('crownhold_keep');
+
+    // Dynamic platform + belt-scroll scaffold capped at 1x
+    const dynPlatforms: PackedPlatform[] = [
+      {
+        id: 'p:pass',
+        x: 0,
+        y: -120,
+        w: 160,
+        h: 18,
+        kind: 'passthrough',
+        passThrough: true,
+        vx: 0,
+        vy: 0,
+        state: 'intact',
+        material: 'wood',
+      },
+      {
+        id: 'd:mov',
+        x: 200,
+        y: -60,
+        w: 100,
+        h: 20,
+        kind: 'moving',
+        passThrough: false,
+        vx: 10,
+        vy: 0,
+        state: 'intact',
+      },
+    ];
+    const beltPlane = { minZ: -80, maxZ: 80, groundY: 220, biomeTheme: 'keep' as const };
+    drawPlatformsLayer(typedCtx, dynPlatforms, theme, 1000, undefined, 2, 1, true, beltPlane);
+
+    // Destructible prop capped at 1x
+    const crateProp: PackedProp = {
+      id: 'c-low',
+      kind: 'crate',
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      w: 48,
+      h: 48,
+      hp: 30,
+      maxHp: 30,
+      state: 'intact',
+    };
+    drawPropsLayer(typedCtx, [crateProp], theme, 1000, undefined, false, 1);
+
+    // Stage pickup + PvE loot capped at 1x
+    const pickupEnt: PackedEntity = {
+      id: 'pk-low',
+      ownerModId: '__engine__',
+      kind: 'pickup',
+      pickupKind: 'hammer',
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      radius: 18,
+      solid: false,
+      color: '#FFE14D',
+      emoji: null,
+      ttl: 12,
+    };
+    const lootEnt: PackedEntity = {
+      id: 'lt-low',
+      ownerModId: 'pve',
+      kind: 'pve_loot',
+      lootKind: 'gold_coin',
+      x: 40,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      radius: 16,
+      solid: false,
+      color: '#FACC15',
+      emoji: null,
+      ttl: 12,
+    };
+    drawPropOrEntity(typedCtx, pickupEnt, 1000, 'en', undefined, false, 1);
+    drawPropOrEntity(typedCtx, lootEnt, 1000, 'en', undefined, false, 1);
+
+    expect(TrackingOffscreenCanvas.instances.length).toBeGreaterThanOrEqual(5);
+    // Zero baked surfaces should have been scaled by 1.5x or 2x (ctx.scale is only called when rasterScale !== 1)
+    expect(
+      TrackingOffscreenCanvas.instances.every(
+        (surface) => surface.ctx.scale.mock.calls.length === 0,
+      ),
+    ).toBe(true);
+  });
 });

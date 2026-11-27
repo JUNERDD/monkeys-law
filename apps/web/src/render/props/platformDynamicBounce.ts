@@ -27,6 +27,8 @@ export function drawSpringPlatform(
   plat: PackedPlatform,
   theme: MapVisualTheme,
   time: number,
+  pixelScale?: number,
+  maxSpriteScale?: number,
 ): void {
   const hw = plat.w * 0.5;
   const hh = Math.max(9, plat.h * 0.5);
@@ -83,6 +85,8 @@ export function drawSpringPlatform(
     w * 0.5 + pad,
     hh + pad,
     (targetCtx) => bakeSpringBasePlate(targetCtx, w, hh),
+    pixelScale,
+    maxSpriteScale,
   );
   if (!cachedBase) bakeSpringBasePlate(ctx, plat.w, hh);
 
@@ -161,6 +165,8 @@ export function drawBumperPlatform(
   plat: PackedPlatform,
   theme: MapVisualTheme,
   time: number,
+  pixelScale?: number,
+  maxSpriteScale?: number,
 ): void {
   const r = Math.max(14, Math.min(plat.w, plat.h) * 0.5);
   const qr = Math.round(r);
@@ -172,8 +178,16 @@ export function drawBumperPlatform(
 
   ctx.save();
   ctx.scale(pulse, pulse);
-  const cached = drawOrCacheDynamicPlatformSprite(ctx, key, size, size, half, half, (targetCtx) =>
-    bakeBumperChassis(targetCtx, qr, theme, isActive),
+  const cached = drawOrCacheDynamicPlatformSprite(
+    ctx,
+    key,
+    size,
+    size,
+    half,
+    half,
+    (targetCtx) => bakeBumperChassis(targetCtx, qr, theme, isActive),
+    pixelScale,
+    maxSpriteScale,
   );
   if (!cached) bakeBumperChassis(ctx, r, theme, isActive);
   ctx.restore();

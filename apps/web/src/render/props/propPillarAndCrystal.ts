@@ -172,12 +172,13 @@ export function drawPillarProp(
   theme: MapVisualTheme,
   damageRatio: number,
   _time: number,
+  maxScale?: number,
 ): void {
   const damageBucket = quantizePropDamageBucket(prop, damageRatio);
   const cached = drawOrCachePropSprite(
     ctx,
     prop,
-    { themeId: resolvePropThemeKey(theme), damageBucket },
+    { themeId: resolvePropThemeKey(theme), damageBucket, maxScale },
     (targetCtx) => bakePillarBody(targetCtx, prop, theme, damageBucket),
   );
   if (!cached) {
@@ -315,16 +316,16 @@ export function drawCrystalProp(
   prop: PackedProp,
   damageRatio: number,
   time: number,
+  maxScale?: number,
 ): void {
   const isCorrupted = prop.corrupted === true;
   const isGoldenPaw = prop.anchorId === 'egg_golden_paw';
   const variant = isCorrupted ? 'corrupt' : isGoldenPaw ? 'gold' : 'base';
   const damageBucket = quantizePropDamageBucket(prop, damageRatio);
-
   const cached = drawOrCachePropSprite(
     ctx,
     prop,
-    { themeId: 'crystal', variant, damageBucket, padTop: 28 },
+    { themeId: 'crystal', variant, damageBucket, padTop: 28, maxScale },
     (targetCtx) => bakeCrystalBody(targetCtx, prop, damageBucket),
   );
   if (!cached) {
@@ -332,7 +333,6 @@ export function drawCrystalProp(
     bakeCrystalBody(ctx, prop, damageBucket);
     ctx.restore();
   }
-
   const twinkle = 0.5 + Math.sin(time * (isCorrupted ? 9 : 6) + prop.x * 0.05) * 0.5;
   if (twinkle > 0.35) {
     drawCelFourPointStar(

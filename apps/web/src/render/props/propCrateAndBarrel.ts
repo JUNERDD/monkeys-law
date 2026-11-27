@@ -114,10 +114,14 @@ export function drawCrateProp(
   prop: PackedProp,
   damageRatio: number,
   _time: number,
+  maxSpriteScale?: number,
 ): void {
   const damageBucket = quantizePropDamageBucket(prop, damageRatio);
-  const cached = drawOrCachePropSprite(ctx, prop, { themeId: 'wood', damageBucket }, (targetCtx) =>
-    bakeCrateBody(targetCtx, prop, damageBucket),
+  const cached = drawOrCachePropSprite(
+    ctx,
+    prop,
+    { themeId: 'wood', damageBucket, maxScale: maxSpriteScale },
+    (targetCtx) => bakeCrateBody(targetCtx, prop, damageBucket),
   );
   if (!cached) {
     ctx.save();
@@ -238,6 +242,7 @@ export function drawBarrelProp(
   prop: PackedProp,
   damageRatio: number,
   time: number,
+  maxSpriteScale?: number,
 ): void {
   const isIgnited = prop.state === 'ignited';
   const flash = isIgnited ? 0.5 + Math.sin(time * 28) * 0.5 : 0;
@@ -248,7 +253,7 @@ export function drawBarrelProp(
   const cached = drawOrCachePropSprite(
     ctx,
     prop,
-    { themeId: 'barrel', variant, damageBucket },
+    { themeId: 'barrel', variant, damageBucket, maxScale: maxSpriteScale },
     (targetCtx) => bakeBarrelBody(targetCtx, prop, damageBucket, flashHot),
   );
   if (!cached) {

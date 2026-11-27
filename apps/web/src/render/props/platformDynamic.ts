@@ -78,6 +78,8 @@ export function drawMovingPlatform(
   plat: PackedPlatform,
   theme: MapVisualTheme,
   time: number,
+  pixelScale?: number,
+  maxSpriteScale?: number,
 ): void {
   const hw = plat.w * 0.5;
   const hh = Math.max(8, plat.h * 0.5);
@@ -119,6 +121,8 @@ export function drawMovingPlatform(
     w * 0.5 + padX,
     hh + padTop,
     (targetCtx) => bakeMovingPlatformChassis(targetCtx, w, hh, theme),
+    pixelScale,
+    maxSpriteScale,
   );
   if (!cached) {
     ctx.save();
@@ -190,6 +194,8 @@ export function drawConveyorPlatform(
   plat: PackedPlatform,
   theme: MapVisualTheme,
   time: number,
+  pixelScale?: number,
+  maxSpriteScale?: number,
 ): void {
   const hw = plat.w * 0.5;
   const hh = Math.max(9, plat.h * 0.5);
@@ -207,6 +213,8 @@ export function drawConveyorPlatform(
     w * 0.5 + pad,
     hh + pad,
     (targetCtx) => bakeConveyorChassis(targetCtx, w, hh, theme),
+    pixelScale,
+    maxSpriteScale,
   );
   if (!cached) {
     ctx.save();
@@ -290,6 +298,8 @@ export function drawCrumblingPlatform(
   material: PlatformMaterial,
   theme: MapVisualTheme,
   damageRatio: number,
+  pixelScale?: number,
+  maxSpriteScale?: number,
 ): void {
   const hh = Math.max(8, plat.h * 0.5);
   const w = Math.round(plat.w);
@@ -306,6 +316,8 @@ export function drawCrumblingPlatform(
     w * 0.5 + pad,
     hh + pad,
     (targetCtx) => bakeCrumblingDeck(targetCtx, w, hh, material, theme, damageBucket, isCracked),
+    pixelScale,
+    maxSpriteScale,
   );
   if (!cached) {
     ctx.save();

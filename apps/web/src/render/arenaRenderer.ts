@@ -37,7 +37,7 @@ import {
 } from './graphicsSettings.js';
 import { MascotSpringStore } from './mascotDraw.js';
 import { clearBeltScrollRoadCache } from './arena/beltScrollBackdrop.js';
-import { clearVfxSpriteCaches } from './arena/decalSpriteCache.js';
+import { clearVfxSpriteCaches, warmVfxSpriteCaches } from './arena/decalSpriteCache.js';
 import { clearStaticPlatformCache } from './props/platformSpriteCache.js';
 
 export { CAMERA_MODES, DEFAULT_CAMERA_MODE };
@@ -86,6 +86,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     this.ctx = context;
     this.rectCache = new CanvasRectCache(canvas);
     arenaAssets.preloadAll();
+    warmVfxSpriteCaches();
     this.particleSystem.setQualityProfile(
       this.graphicsProfile.particleCap,
       this.graphicsProfile.particleDensity,

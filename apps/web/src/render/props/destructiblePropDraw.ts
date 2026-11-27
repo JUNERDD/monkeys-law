@@ -41,6 +41,7 @@ export function drawPropsLayer(
   nowMs: number,
   viewport?: WorldBounds,
   hasBeltPlane = false,
+  maxSpriteScale?: number,
 ): void {
   if (props.length === 0) return;
   const time = nowMs * 0.001;
@@ -76,25 +77,25 @@ export function drawPropsLayer(
 
     switch (prop.kind) {
       case 'crate':
-        drawCrateProp(ctx, prop, damageRatio, time);
+        drawCrateProp(ctx, prop, damageRatio, time, maxSpriteScale);
         break;
       case 'barrel':
-        drawBarrelProp(ctx, prop, damageRatio, time);
+        drawBarrelProp(ctx, prop, damageRatio, time, maxSpriteScale);
         break;
       case 'pillar':
-        drawPillarProp(ctx, prop, theme, damageRatio, time);
+        drawPillarProp(ctx, prop, theme, damageRatio, time, maxSpriteScale);
         break;
       case 'crystal':
-        drawCrystalProp(ctx, prop, damageRatio, time);
+        drawCrystalProp(ctx, prop, damageRatio, time, maxSpriteScale);
         break;
       case 'treasure_chest':
-        drawTreasureChestProp(ctx, prop, damageRatio, time);
+        drawTreasureChestProp(ctx, prop, damageRatio, time, maxSpriteScale);
         break;
       case 'castle_gate':
-        drawCastleGateProp(ctx, prop, damageRatio);
+        drawCastleGateProp(ctx, prop, damageRatio, maxSpriteScale);
         break;
       case 'catapult':
-        drawCatapultProp(ctx, prop, damageRatio, time);
+        drawCatapultProp(ctx, prop, damageRatio, time, maxSpriteScale);
         break;
     }
 

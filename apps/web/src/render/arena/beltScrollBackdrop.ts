@@ -272,11 +272,17 @@ export function drawBeltScrollRoad(
     const endIdx = Math.ceil(right / bakedPair.width);
     for (let idx = startIdx; idx < endIdx; idx++) {
       const surface = (idx & 1) === 0 ? bakedPair.chunkA : bakedPair.chunkB;
-      ctx.drawImage(surface, idx * bakedPair.width, roadTop, bakedPair.width, bakedPair.height);
+      // 1px draw-width overlap seals bilinear subpixel seams under fractional world scale
+      ctx.drawImage(surface, idx * bakedPair.width, roadTop, bakedPair.width + 1, bakedPair.height);
     }
     if (totalH > bakedPair.height) {
       ctx.fillStyle = biome.fg[0];
-      ctx.fillRect(left, roadTop + bakedPair.height, right - left, totalH - bakedPair.height);
+      ctx.fillRect(
+        left,
+        roadTop + bakedPair.height - 1,
+        right - left,
+        totalH - bakedPair.height + 1,
+      );
     }
   } else {
     drawDirectMatteGroundFallback(ctx, left, right, roadTop, totalH, biome);

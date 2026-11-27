@@ -91,45 +91,41 @@ function inferSpecialHazardVectorKind(ent: PackedEntity): SpecialHazardVectorKin
   const hay = `${ent.kind} ${ent.tag ?? ''}`.toLowerCase();
   if (hay.includes('turret') || hay.includes('cannon_auto')) return 'turret';
   if (hay.includes('portal') || hay.includes('warp_rift')) return 'portal';
-  if (hay.includes('black_hole') || hay.includes('blackhole') || hay.includes('singularity')) {
+  if (hay.includes('black_hole') || hay.includes('blackhole') || hay.includes('singularity'))
     return 'black_hole';
-  }
-  if (hay.includes('tornado') || hay.includes('twister') || hay.includes('cyclone')) {
+  if (hay.includes('tornado') || hay.includes('twister') || hay.includes('cyclone'))
     return 'tornado';
-  }
   if (hay.includes('boulder')) return 'boulder';
   return null;
 }
 
+const SUPPRESSED_CAPTION_KINDS: ReadonlySet<EntityVisualKind> = new Set<EntityVisualKind>([
+  'tesla_pylon',
+  'lightning_bolt',
+  'meteor',
+  'hazard_saw',
+  'magma_geyser',
+  'supply_crate',
+  'anvil',
+  'rail_beam',
+  'solar_beam',
+  'petal_bomb',
+  'vault_trap',
+  'citrus_mortar',
+  'frost_lance',
+  'boomerang',
+  'acid_flask',
+  'thrown_weapon',
+  'pinball_bumper',
+]);
+
 function shouldSuppressEntityCaption(ent: PackedEntity, visualKind: EntityVisualKind): boolean {
-  if (ent.ownerModId === '__engine__' || ent.ownerModId === '__map__') {
-    return true;
-  }
-  if (
-    visualKind === 'tesla_pylon' ||
-    visualKind === 'lightning_bolt' ||
-    visualKind === 'meteor' ||
-    visualKind === 'hazard_saw' ||
-    visualKind === 'magma_geyser' ||
-    visualKind === 'supply_crate' ||
-    visualKind === 'anvil' ||
-    visualKind === 'rail_beam' ||
-    visualKind === 'solar_beam' ||
-    visualKind === 'petal_bomb' ||
-    visualKind === 'vault_trap' ||
-    visualKind === 'citrus_mortar' ||
-    visualKind === 'frost_lance' ||
-    visualKind === 'boomerang' ||
-    visualKind === 'acid_flask' ||
-    visualKind === 'thrown_weapon' ||
-    visualKind === 'pinball_bumper'
-  ) {
-    return true;
-  }
-  if (inferSpecialHazardVectorKind(ent) !== null) {
-    return true;
-  }
-  return false;
+  return (
+    ent.ownerModId === '__engine__' ||
+    ent.ownerModId === '__map__' ||
+    SUPPRESSED_CAPTION_KINDS.has(visualKind) ||
+    inferSpecialHazardVectorKind(ent) !== null
+  );
 }
 
 function drawEntitySilhouette(
@@ -139,6 +135,9 @@ function drawEntitySilhouette(
   rawR: number,
   time: number,
   baseAlpha: number,
+  maxSpriteScale?: number,
+  viewport?: WorldBounds,
+  renderY?: number,
 ): void {
   const r = safePositiveDim(rawR, 20, ENTITY_RADIUS_MIN, ENTITY_RADIUS_MAX);
   const specialKind = inferSpecialHazardVectorKind(ent);
@@ -146,7 +145,16 @@ function drawEntitySilhouette(
     drawSpecialHazardVector(ctx, specialKind, r, time, baseAlpha);
     return;
   }
-  ENTITY_SILHOUETTE_DRAWERS[visualKind](ctx, ent, r, time, baseAlpha);
+  ENTITY_SILHOUETTE_DRAWERS[visualKind](
+    ctx,
+    ent,
+    r,
+    time,
+    baseAlpha,
+    maxSpriteScale,
+    viewport,
+    renderY,
+  );
 }
 
 function getDefaultBeamHalfWidth(visualKind: EntityVisualKind, r: number): number {
@@ -177,20 +185,9 @@ function populateSafeEntityScratch(
   safeTelegraph: number | undefined,
 ): PackedEntity {
   const dst = scratchSafeEnt;
-  dst.w = undefined;
-  dst.h = undefined;
-  dst.rotation = undefined;
-  dst.dirX = undefined;
-  dst.dirY = undefined;
-  dst.telegraphProgress = undefined;
-  dst.tag = undefined;
-  dst.label = undefined;
-  dst.labelZh = undefined;
-  dst.visualKind = undefined;
-  dst.shape = undefined;
-  dst.phase = undefined;
-  dst.lootKind = undefined;
-  dst.z = undefined;
+  dst.w = dst.h = dst.rotation = dst.dirX = dst.dirY = dst.telegraphProgress = undefined;
+  dst.tag = dst.label = dst.labelZh = dst.visualKind = dst.shape = dst.phase = undefined;
+  dst.lootKind = dst.z = undefined;
   Object.assign(dst, ent);
   dst.x = safeX;
   dst.y = safeY;
@@ -218,6 +215,7 @@ export function drawEventOrModEntity(
   locale: 'en' | 'zh-CN' = 'en',
   viewport?: WorldBounds,
   hasBeltPlane = false,
+  maxSpriteScale?: number,
 ): void {
   const r = safePositiveDim(ent.radius, 20, ENTITY_RADIUS_MIN, ENTITY_RADIUS_MAX);
   const safeZ = hasBeltPlane ? safeFinite(ent.z, 0) : 0;
@@ -227,7 +225,7 @@ export function drawEventOrModEntity(
     ) {
       return;
     }
-    drawPveLootEntity(ctx, ent, r, safeFinite(nowMs, 0) * 0.001, safeZ);
+    drawPveLootEntity(ctx, ent, r, safeFinite(nowMs, 0) * 0.001, safeZ, maxSpriteScale);
     return;
   }
   const safeX = safeFinite(ent.x, 0);
@@ -286,26 +284,20 @@ export function drawEventOrModEntity(
         safeTelegraph,
       )
     : ent;
-
   const time = safeFinite(nowMs, 0) * 0.001;
   const phase = safeEnt.phase ?? 'active';
 
   ctx.save();
   try {
     ctx.translate(safeX, renderY);
-
     let baseAlpha = ctx.globalAlpha;
     if (phase === 'decay') {
       baseAlpha *= clamp(safeTtl * 0.9, 0.18, 0.85);
       ctx.globalAlpha = baseAlpha;
     }
-
-    if (Math.abs(safeRotation) > 0.0005) {
-      ctx.rotate(safeRotation);
-    }
-
+    if (Math.abs(safeRotation) > 0.0005) ctx.rotate(safeRotation);
     if (phase === 'telegraph') {
-      drawEntityTelegraphOverlay(ctx, safeEnt, r, time);
+      drawEntityTelegraphOverlay(ctx, safeEnt, r, time, viewport, renderY);
       ctx.save();
       try {
         const ghostAlpha = baseAlpha * 0.42;
@@ -317,21 +309,31 @@ export function drawEventOrModEntity(
           Math.max(ENTITY_RADIUS_MIN, r * 0.85),
           time,
           ghostAlpha,
+          maxSpriteScale,
+          viewport,
+          renderY,
         );
       } finally {
         ctx.restore();
       }
     } else {
-      drawEntitySilhouette(ctx, visualKind, safeEnt, r, time, baseAlpha);
+      drawEntitySilhouette(
+        ctx,
+        visualKind,
+        safeEnt,
+        r,
+        time,
+        baseAlpha,
+        maxSpriteScale,
+        viewport,
+        renderY,
+      );
     }
-
     const caption = shouldSuppressEntityCaption(safeEnt, visualKind)
       ? null
       : resolveCaption(safeEnt.label, safeEnt.labelZh, locale);
     if (caption) {
-      if (Math.abs(safeRotation) > 0.0005) {
-        ctx.rotate(-safeRotation);
-      }
+      if (Math.abs(safeRotation) > 0.0005) ctx.rotate(-safeRotation);
       const yOff = -(safeH !== undefined ? Math.min(safeH * 0.5, 96) : r) - 16;
       drawCaptionPill(ctx, caption, yOff, safeEnt.color || CANVAS_GOLD);
     }

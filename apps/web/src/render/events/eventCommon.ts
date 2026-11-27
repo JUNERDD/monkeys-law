@@ -1,8 +1,14 @@
 import { clamp } from '@monkeys-law/shared';
 import type { PackedEntity, PackedZone } from '@monkeys-law/shared';
+import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_FONT_BADGE, CANVAS_VERMILION } from '../arenaTheme.js';
 import { measureCachedTextWidth } from '../canvasRenderUtils.js';
 import { traceRegularPolygon } from '../canvasShapes.js';
+import {
+  BEAM_TOP_FADE_SPAN,
+  BEAM_VIEWPORT_PAD,
+  createTopEdgeTaperStyle,
+} from './entitySilhouettesBeams.js';
 
 export const EMPTY_LINE_DASH: number[] = [];
 const TELEGRAPH_BEAM_DASH: number[] = [12, 8];
@@ -15,6 +21,9 @@ export type EntitySilhouetteDrawer = (
   r: number,
   time: number,
   baseAlpha: number,
+  maxSpriteScale?: number,
+  viewport?: WorldBounds,
+  renderY?: number,
 ) => void;
 
 export interface ZoneSilhouetteContext {
@@ -98,6 +107,8 @@ export function drawEntityTelegraphOverlay(
   ent: PackedEntity,
   r: number,
   time: number,
+  viewport?: WorldBounds,
+  renderY?: number,
 ): void {
   const progress = clamp(safeFinite(ent.telegraphProgress, 0.5), 0, 1);
   const pulse = 0.55 + Math.sin(time * 22) * 0.35;
@@ -112,9 +123,20 @@ export function drawEntityTelegraphOverlay(
     if (shape === 'beam' || shape === 'column' || shape === 'rect') {
       const hw = w * 0.5;
       const hh = h * 0.5;
+      const visibleTopLocal =
+        shape === 'column' && viewport !== undefined && renderY !== undefined
+          ? viewport.top + BEAM_VIEWPORT_PAD - renderY
+          : -Infinity;
+      const taperColumnTop = shape === 'column' && -hh < visibleTopLocal + BEAM_TOP_FADE_SPAN;
+      const colTop = taperColumnTop ? Math.max(-hh, visibleTopLocal) : -hh;
+      const colH = Math.max(8, hh - colTop);
+      const colFadeEnd = Math.min(hh, colTop + BEAM_TOP_FADE_SPAN);
+
       ctx.globalAlpha = baseAlpha * (0.14 + progress * 0.2);
-      ctx.fillStyle = accent;
-      ctx.fillRect(-hw, -hh, w, h);
+      ctx.fillStyle = taperColumnTop
+        ? createTopEdgeTaperStyle(ctx, colTop, colFadeEnd, accent)
+        : accent;
+      ctx.fillRect(-hw, colTop, w, colH);
 
       ctx.globalAlpha = baseAlpha * (0.28 + progress * 0.28);
       if (shape === 'beam') {
@@ -123,8 +145,10 @@ export function drawEntityTelegraphOverlay(
         ctx.fillRect(-hw, -innerH * 0.5, w, innerH);
       } else if (shape === 'column') {
         const innerW = w * Math.max(0.08, progress);
-        ctx.fillStyle = '#FEF08A';
-        ctx.fillRect(-innerW * 0.5, -hh, innerW, h);
+        ctx.fillStyle = taperColumnTop
+          ? createTopEdgeTaperStyle(ctx, colTop, colFadeEnd, '#FEF08A')
+          : '#FEF08A';
+        ctx.fillRect(-innerW * 0.5, colTop, innerW, colH);
       } else {
         ctx.fillStyle = '#FEF08A';
         ctx.fillRect(-hw, hh - h * progress, w, h * progress);
@@ -151,7 +175,8 @@ export function drawEntityTelegraphOverlay(
       } else if (shape === 'column') {
         const step = Math.max(44, Math.min(84, h / 5));
         const shift = (time * 110) % step;
-        for (let cy = -hh + 18 + shift; cy < hh - 18; cy += step) {
+        const chevronStart = taperColumnTop ? Math.max(-hh + 18, colFadeEnd - 16) : -hh + 18;
+        for (let cy = chevronStart + shift; cy < hh - 18; cy += step) {
           const cw = Math.min(12, hw * 0.55);
           ctx.beginPath();
           ctx.moveTo(-cw, cy - 7);
@@ -162,11 +187,13 @@ export function drawEntityTelegraphOverlay(
       }
 
       ctx.globalAlpha = baseAlpha * clamp(pulse, 0.45, 0.95);
-      ctx.strokeStyle = accent;
+      ctx.strokeStyle = taperColumnTop
+        ? createTopEdgeTaperStyle(ctx, colTop, colFadeEnd, accent)
+        : accent;
       ctx.lineWidth = 3;
       ctx.setLineDash(TELEGRAPH_BEAM_DASH);
       ctx.lineDashOffset = -time * 48;
-      ctx.strokeRect(-hw, -hh, w, h);
+      ctx.strokeRect(-hw, colTop, w, colH);
       ctx.setLineDash(EMPTY_LINE_DASH);
 
       const b = Math.min(14, hw * 0.4, hh * 0.4);
@@ -176,6 +203,7 @@ export function drawEntityTelegraphOverlay(
         const sx = CORNER_SIGNS[ix]!;
         for (let iy = 0; iy < CORNER_SIGNS.length; iy++) {
           const sy = CORNER_SIGNS[iy]!;
+          if (taperColumnTop && sy < 0) continue;
           ctx.beginPath();
           ctx.moveTo(sx * hw, sy * (hh - b));
           ctx.lineTo(sx * hw, sy * hh);

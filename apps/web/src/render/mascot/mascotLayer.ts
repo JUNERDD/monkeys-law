@@ -53,6 +53,7 @@ export function drawPlayersLayer(
   localActionOverride?: PackedPlayer | null,
   viewport?: WorldBounds,
   theme?: MapVisualTheme,
+  maxSpriteScale?: number,
 ): void {
   const time = nowMs * 0.001;
   let highestScore = 0;
@@ -211,7 +212,7 @@ export function drawPlayersLayer(
         drawVectorCelRimAccent(ctx, visualR, theme);
 
         if (p.lifecycle === 'ALIVE' && visibleWeapon) {
-          drawHeldWeaponInHand(ctx, visualR, visibleWeapon, handRig, time);
+          drawHeldWeaponInHand(ctx, visualR, visibleWeapon, handRig, time, maxSpriteScale);
         } else if (p.lifecycle === 'ALIVE') {
           drawDefaultFighterAccessory(ctx, p, visualR, handRig, time);
         }

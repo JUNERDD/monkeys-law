@@ -826,6 +826,47 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
       () => new HybridWebGL2ArenaRenderer(target.canvas, { sceneCanvas: scene.canvas }),
     ).toThrow(/framebuffer incomplete/i);
     expect(target.glTracker.handles.every((h) => h.deleted)).toBe(true);
+    // Caller-owned sceneCanvas is not mutated when ownsSceneCanvas is not set
+    expect(scene.canvas.width).toBeGreaterThan(0);
+
+    // Owned sceneCanvas (created via createScratchCanvas or ownsSceneCanvas: true) IS zeroed on ctor error and dispose()
+    const ownedOnFail = createSpecMockCanvas();
+    const targetFail = createSpecMockCanvas({ failFramebuffer: true });
+    expect(
+      () =>
+        new HybridWebGL2ArenaRenderer(targetFail.canvas, {
+          createScratchCanvas: () => ownedOnFail.canvas,
+        }),
+    ).toThrow(/framebuffer incomplete/i);
+    expect(ownedOnFail.canvas.width).toBe(0);
+    expect(ownedOnFail.canvas.height).toBe(0);
+
+    const ownedOnDispose = createSpecMockCanvas();
+    const targetOk = createSpecMockCanvas();
+    const renderer = new HybridWebGL2ArenaRenderer(targetOk.canvas, {
+      createScratchCanvas: () => ownedOnDispose.canvas,
+    });
+    expect(ownedOnDispose.canvas.width).toBeGreaterThan(0);
+    renderer.dispose();
+    expect(ownedOnDispose.canvas.width).toBe(0);
+    expect(ownedOnDispose.canvas.height).toBe(0);
+
+    // Production createArenaRenderer transfers sceneCanvas ownership so dispose() frees its backing store
+    const prodTarget = createSpecMockCanvas();
+    const scratches: ReturnType<typeof createSpecMockCanvas>[] = [];
+    const prodRenderer = createArenaRenderer(prodTarget.canvas, {
+      initialTier: 'high',
+      createScratchCanvas: () => {
+        const s = createSpecMockCanvas();
+        scratches.push(s);
+        return s.canvas;
+      },
+    });
+    expect(prodRenderer).toBeInstanceOf(HybridWebGL2ArenaRenderer);
+    expect(scratches[0]!.canvas.width).toBeGreaterThan(0);
+    prodRenderer.dispose();
+    expect(scratches[0]!.canvas.width).toBe(0);
+    expect(scratches[0]!.canvas.height).toBe(0);
   });
 
   it('honors forceBackend="webgl2" on lower tiers, renders attract mode (null frame), and emits local ultimate bursts', () => {

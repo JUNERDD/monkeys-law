@@ -173,16 +173,42 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   }
 
   const orderedProps = depthSortIfNeeded(props, scratchSortedProps, hasBeltPlane);
-  drawPropsLayer(ctx, orderedProps, theme, nowMs, viewport, hasBeltPlane);
+  drawPropsLayer(
+    ctx,
+    orderedProps,
+    theme,
+    nowMs,
+    viewport,
+    hasBeltPlane,
+    profile.spriteCacheMaxScale,
+  );
   scratchSortedProps.length = 0;
 
   const orderedEntities = depthSortIfNeeded(entities, scratchSortedEntities, hasBeltPlane);
   for (let i = 0; i < orderedEntities.length; i++) {
-    drawPropOrEntity(ctx, orderedEntities[i]!, nowMs, locale, viewport, hasBeltPlane);
+    drawPropOrEntity(
+      ctx,
+      orderedEntities[i]!,
+      nowMs,
+      locale,
+      viewport,
+      hasBeltPlane,
+      profile.spriteCacheMaxScale,
+    );
   }
   scratchSortedEntities.length = 0;
 
-  drawPlayersLayer(ctx, players, arena, mascotSprings, nowMs, localActionOverride, viewport, theme);
+  drawPlayersLayer(
+    ctx,
+    players,
+    arena,
+    mascotSprings,
+    nowMs,
+    localActionOverride,
+    viewport,
+    theme,
+    profile.spriteCacheMaxScale,
+  );
   koDirector.draw(ctx, nowMs, viewport);
   if (!isAttractMode && (hasBeltPlane || isPve)) {
     drawAirWallBarriers(

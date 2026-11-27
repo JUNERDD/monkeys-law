@@ -19,21 +19,22 @@ import { hashSensoryEvents } from './glSensoryEvents.js';
 export interface HybridWebGL2RendererOptions {
   readonly sceneCanvas?: HTMLCanvasElement;
   readonly createScratchCanvas?: () => HTMLCanvasElement;
+  readonly ownsSceneCanvas?: boolean;
 }
 
 const EXTERNAL_INGEST_RING_SIZE = 8;
 
 /**
- * Zero-dependency high-tier Hybrid WebGL2 Arena Compositor:
- * delegates hand-inked vector-cel 2D rendering to an offscreen `CanvasArenaRenderer`,
- * uploads via `texSubImage2D`, adds GPU instanced lights & sparks + restrained cel-safe
- * Dual-Kawase Emissive Bloom + radial shockwave refraction + KO chromatic punch.
+ * Zero-dependency high-tier Hybrid WebGL2 Arena Compositor: delegates cel-vector 2D rendering
+ * to an offscreen `CanvasArenaRenderer`, uploads via `texSubImage2D`, and adds instanced lights/sparks,
+ * Dual-Kawase bloom, radial shockwaves, and KO chromatic punch.
  */
 export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
   readonly backend = 'webgl2' as const;
 
   private readonly canvas: HTMLCanvasElement;
   private readonly sceneCanvas: HTMLCanvasElement;
+  private readonly ownsSceneCanvas: boolean;
   private readonly sceneRenderer: CanvasArenaRenderer;
   private readonly gl: WebGL2RenderingContext;
   private readonly rectCache: CanvasRectCache;
@@ -64,10 +65,8 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
     cssWidth: 1280,
     cssHeight: 720,
   };
-  private readonly scratchCompositeOpts: {
+  private readonly scratchCompositeOpts: Parameters<GlPostProcessPipeline['renderHighTier']>[1] & {
     sceneTexture: WebGLTexture;
-    instancedBatch: GlInstancedBatch;
-    transform: WorldToUvTransform;
     backingWidth: number;
     backingHeight: number;
     enableVignette: boolean;
@@ -77,17 +76,25 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
 
   constructor(canvas: HTMLCanvasElement, options?: HybridWebGL2RendererOptions) {
     this.canvas = canvas;
+    const ownsSceneCanvas = options?.ownsSceneCanvas ?? options?.sceneCanvas === undefined;
     const offscreen =
       options?.sceneCanvas ??
       options?.createScratchCanvas?.() ??
       (typeof document !== 'undefined' ? document.createElement?.('canvas') : null);
     if (!offscreen) throw new Error('Cannot create offscreen 2D scene canvas');
+    this.ownsSceneCanvas = ownsSceneCanvas;
     this.sceneCanvas = offscreen;
-    this.sceneRenderer = new CanvasArenaRenderer(this.sceneCanvas);
+    try {
+      this.sceneRenderer = new CanvasArenaRenderer(this.sceneCanvas);
+    } catch (err) {
+      this.releaseOwnedSceneCanvas();
+      throw err;
+    }
 
     const gl = acquireWebGL2Context(canvas);
     if (!gl) {
       this.sceneRenderer.dispose();
+      this.releaseOwnedSceneCanvas();
       throw new Error('Failed to acquire WebGL2 context');
     }
     this.gl = gl;
@@ -111,6 +118,7 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
       uploader?.dispose(gl);
       this.rectCache.dispose();
       this.sceneRenderer.dispose();
+      this.releaseOwnedSceneCanvas();
       throw err;
     }
 
@@ -146,21 +154,26 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
     this.scratchRectOffset.top = r ? r.top : 0;
     return this.scratchRectOffset;
   }
-
   private syncBackingDimensions(): void {
     const w = Math.max(1, this.sceneCanvas.width);
     const h = Math.max(1, this.sceneCanvas.height);
     if (this.canvas.width !== w) this.canvas.width = w;
     if (this.canvas.height !== h) this.canvas.height = h;
   }
-
   private resolveLocalAnchor(): { readonly x: number; readonly y: number } {
-    if (this.hasLocalPos) {
-      this.scratchAnchor.x = this.lastLocalX;
-      this.scratchAnchor.y = this.lastLocalY;
-      return this.scratchAnchor;
-    }
-    return this.sceneRenderer.getCameraWorldPosition();
+    if (!this.hasLocalPos) return this.sceneRenderer.getCameraWorldPosition();
+    this.scratchAnchor.x = this.lastLocalX;
+    this.scratchAnchor.y = this.lastLocalY;
+    return this.scratchAnchor;
+  }
+  private releaseOwnedSceneCanvas(): void {
+    if (this.ownsSceneCanvas) this.sceneCanvas.width = this.sceneCanvas.height = 0;
+  }
+  private resetTransientGpuEffects(): void {
+    this.instancedBatch.clear();
+    this.postProcess.clearEffects();
+    this.externalIngestHashes.fill(0);
+    this.externalIngestCursor = 0;
   }
 
   isContextLost = (): boolean => this.contextLost;
@@ -191,13 +204,6 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
     if (!this.contextLost && !this.disposed) {
       this.postProcess.resize(this.gl, this.canvas.width, this.canvas.height);
     }
-  }
-
-  private resetTransientGpuEffects(): void {
-    this.instancedBatch.clear();
-    this.postProcess.clearEffects();
-    this.externalIngestHashes.fill(0);
-    this.externalIngestCursor = 0;
   }
 
   setGraphicsProfile(profile: ResolvedGraphicsProfile): void {
@@ -292,9 +298,8 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
       this.lastProcessedSnapshotTick = frame.tick;
       if (frame.events.length > 0) {
         const hitIdx = this.externalIngestHashes.indexOf(hashSensoryEvents(frame.events));
-        if (hitIdx >= 0) {
-          this.externalIngestHashes[hitIdx] = 0;
-        } else {
+        if (hitIdx >= 0) this.externalIngestHashes[hitIdx] = 0;
+        else {
           this.instancedBatch.ingestSensoryEvents(frame.events);
           this.postProcess.ingestSensoryEvents(frame.events);
         }
@@ -340,5 +345,6 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
     this.sceneUploader.dispose(this.gl);
     this.rectCache.dispose();
     this.sceneRenderer.dispose();
+    this.releaseOwnedSceneCanvas();
   }
 }

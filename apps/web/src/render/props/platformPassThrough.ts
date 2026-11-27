@@ -247,6 +247,8 @@ export function drawBeltScrollScaffoldSupports(
   plat: PackedPlatform,
   theme: MapVisualTheme,
   beltPlane: BeltPlaneSpec,
+  pixelScale?: number,
+  maxSpriteScale?: number,
 ): void {
   const horizonY = beltPlane.groundY + beltPlane.minZ - 12;
   const legBottomLocalY = horizonY - plat.y + 8;
@@ -268,6 +270,8 @@ export function drawBeltScrollScaffoldSupports(
     w * 0.5 + padX,
     6,
     (targetCtx) => bakeBeltScrollScaffoldSupports(targetCtx, w, hh, legH, theme.themeStyle),
+    pixelScale,
+    maxSpriteScale,
   );
   if (!cached) {
     ctx.save();

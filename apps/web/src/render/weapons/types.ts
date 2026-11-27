@@ -12,6 +12,8 @@ export interface WeaponDrawOptions {
   readonly swingFade: number;
   /** Animation clock in seconds. */
   readonly time: number;
+  /** Optional graphics-tier upper cap for entity sprite cache raster scale. */
+  readonly maxScale?: number;
 }
 
 export type WeaponVectorDrawer = (ctx: CanvasRenderingContext2D, opts: WeaponDrawOptions) => void;

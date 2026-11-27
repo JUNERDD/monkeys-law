@@ -36,6 +36,7 @@ export function drawPropOrEntity(
   locale: 'en' | 'zh-CN' = 'en',
   viewport?: WorldBounds,
   hasBeltPlane = false,
+  maxSpriteScale?: number,
 ): void {
   const r = clamp(ent.radius, ENTITY_RADIUS_MIN, ENTITY_RADIUS_MAX);
   const time = nowMs * 0.001;
@@ -49,7 +50,7 @@ export function drawPropOrEntity(
     }
     ctx.save();
     ctx.translate(ent.x, renderY);
-    drawStageItemPickup(ctx, r, ent.pickupKind, time, ent.x);
+    drawStageItemPickup(ctx, r, ent.pickupKind, time, ent.x, maxSpriteScale);
     ctx.restore();
     return;
   }
@@ -58,11 +59,11 @@ export function drawPropOrEntity(
     if (isOutsideViewport(viewport, ent.x, renderY, r * 1.8 + 32)) {
       return;
     }
-    drawPveLootEntity(ctx, ent, r, time, zOff);
+    drawPveLootEntity(ctx, ent, r, time, zOff, maxSpriteScale);
     return;
   }
 
-  drawEventOrModEntity(ctx, ent, nowMs, locale, viewport, hasBeltPlane);
+  drawEventOrModEntity(ctx, ent, nowMs, locale, viewport, hasBeltPlane, maxSpriteScale);
 }
 
 function drawBeveledPickupPlinth(
@@ -124,6 +125,7 @@ function drawStageItemPickup(
   pickupKind: MapPickupKind,
   time: number,
   xSeed: number,
+  maxSpriteScale?: number,
 ): void {
   const hoverY = Math.sin(time * 5.2 + xSeed * 0.03) * 4.5;
   const pulse = 0.5 + Math.sin(time * 6.8 + xSeed * 0.02) * 0.5;
@@ -195,7 +197,7 @@ function drawStageItemPickup(
   // 3) Pure 2D vector-cel weapon art (cached via OffscreenCanvas sprite cache)
   ctx.save();
   ctx.rotate(tilt);
-  drawStageItemIcon(ctx, pickupKind, auraR * 0.88, time);
+  drawStageItemIcon(ctx, pickupKind, auraR * 0.88, time, maxSpriteScale);
   ctx.restore();
 
   // 4) Floating 4-point diamond star glints (sharp cel stars, zero circles!)

@@ -71,16 +71,24 @@ export function createArenaRenderer(
 
   const sceneCanvas = createScratchOffscreenCanvas(options?.createScratchCanvas);
   if (!sceneCanvas || !canAcquire2dSceneContext(sceneCanvas)) {
+    if (sceneCanvas) {
+      sceneCanvas.width = 0;
+      sceneCanvas.height = 0;
+    }
     return new CanvasArenaRenderer(canvas);
   }
 
   if (!probeWebGL2Support(options?.createScratchCanvas)) {
+    sceneCanvas.width = 0;
+    sceneCanvas.height = 0;
     return new CanvasArenaRenderer(canvas);
   }
 
   try {
-    return new HybridWebGL2ArenaRenderer(canvas, { sceneCanvas });
+    return new HybridWebGL2ArenaRenderer(canvas, { sceneCanvas, ownsSceneCanvas: true });
   } catch {
+    sceneCanvas.width = 0;
+    sceneCanvas.height = 0;
     return new CanvasArenaRenderer(canvas);
   }
 }

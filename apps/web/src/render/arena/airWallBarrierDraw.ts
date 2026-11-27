@@ -97,7 +97,8 @@ export function drawAirWallBarriers(
     const p = players[i]!;
     if (p.lifecycle !== 'ALIVE' || p.team === 'enemies' || p.team === 'neutral') continue;
     const py = belt ? p.y + (typeof p.z === 'number' && Number.isFinite(p.z) ? p.z : 0) : p.y;
-    const dLeft = Math.abs(p.x - p.radius - leftWallX);
+    const contactRadius = scrollBounds ? p.radius : 0;
+    const dLeft = Math.abs(p.x - contactRadius - leftWallX);
     if (dLeft <= xThresh) {
       const prox = clamp(1 - dLeft / xThresh, 0, 1);
       if (prox > leftProx) {
@@ -105,7 +106,7 @@ export function drawAirWallBarriers(
         leftProxY = clamp(py, topY - 40, botY);
       }
     }
-    const dRight = Math.abs(rightWallX - (p.x + p.radius));
+    const dRight = Math.abs(rightWallX - (p.x + contactRadius));
     if (dRight <= xThresh) {
       const prox = clamp(1 - dRight / xThresh, 0, 1);
       if (prox > rightProx) {

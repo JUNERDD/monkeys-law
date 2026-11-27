@@ -1,5 +1,6 @@
 import type { PackedEntity, PackedZone } from '@monkeys-law/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CanvasArenaRenderer } from '../render/arenaRenderer.js';
 import { drawDeathEchoSlots } from '../render/arena/deathEchoDraw.js';
 import type { DeathEchoSlot } from '../render/arena/deathEchoPool.js';
 import {
@@ -505,5 +506,50 @@ describe('High-Precision Cel-Vector Combat VFX, 1024 Atlas, Decal Cache, Namepla
     extractSnapshotLights(snap, transform, 1000, new Float32Array(3), collector);
     expect(lights).toHaveLength(4);
     expect(lights.every((l) => l.inten > 0.3 && l.inten < 0.6)).toBe(true);
+  });
+
+  it('pre-warms particle atlas and decal sheet on CanvasArenaRenderer init and softens top-edge lightning columns', () => {
+    const surfaces = stubOffscreenCanvas();
+    const { ctx } = createMockCtx();
+    const canvas = {
+      width: 1280,
+      height: 720,
+      clientWidth: 1280,
+      clientHeight: 720,
+      getContext: vi.fn(() => ctx),
+      getBoundingClientRect: vi.fn(() => ({ left: 0, top: 0, width: 1280, height: 720 })),
+    } as unknown as HTMLCanvasElement;
+
+    const renderer = new CanvasArenaRenderer(canvas);
+    // Both 1024x1024 particle atlas and 512x256 decal sheet are pre-baked during init
+    expect(surfaces.some((s) => s.width === 1024 && s.height === 1024)).toBe(true);
+    expect(surfaces.some((s) => s.width === 512 && s.height === 256)).toBe(true);
+    renderer.dispose();
+
+    // Sky lightning column extending into the top HUD band applies vertical top-edge taper gradients
+    const beamMock = createMockCtx();
+    const lightningCol: PackedEntity = {
+      id: 'boss-col-1',
+      ownerModId: '__engine__',
+      kind: 'lightning_strike',
+      visualKind: 'lightning_bolt',
+      shape: 'column',
+      x: 400,
+      y: -20,
+      w: 72,
+      h: 640,
+      vx: 0,
+      vy: 0,
+      radius: 36,
+      solid: false,
+      color: '#38BDF8',
+      emoji: '⚡',
+      ttl: 0.9,
+      phase: 'telegraph',
+      telegraphProgress: 0.5,
+    };
+    const viewport = { left: -400, right: 1200, top: -356, bottom: 720 };
+    drawEventOrModEntity(beamMock.typedCtx, lightningCol, 1500, 'en', viewport, true);
+    expect(beamMock.ctx.createLinearGradient).toHaveBeenCalled();
   });
 });

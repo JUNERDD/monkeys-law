@@ -220,12 +220,37 @@ export const drawFrostLanceSilhouette: EntitySilhouetteDrawer = (ctx, ent, r) =>
   ctx.restore();
 };
 
+export const BEAM_TOP_FADE_SPAN = 84;
+export const BEAM_VIEWPORT_PAD = 140;
+
+/**
+ * Returns a vertical linear gradient that gently fades a top-edge sky strike/column from
+ * transparent at `fadeStartY` to full `solidColor` at `fadeEndY` so beams emerge organically
+ * beneath the top HUD rail rather than slamming as a flat hard-edged bar.
+ */
+export function createTopEdgeTaperStyle(
+  ctx: CanvasRenderingContext2D,
+  fadeStartY: number,
+  fadeEndY: number,
+  solidColor: string,
+): string | CanvasGradient {
+  if (fadeEndY <= fadeStartY + 1 || typeof ctx.createLinearGradient !== 'function') {
+    return solidColor;
+  }
+  const grad = ctx.createLinearGradient(0, fadeStartY, 0, fadeEndY);
+  grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  grad.addColorStop(0.24, 'rgba(0, 0, 0, 0)');
+  grad.addColorStop(1, solidColor);
+  return grad;
+}
+
 export const drawThrownWeaponSilhouette: EntitySilhouetteDrawer = (
   ctx,
   ent,
   r,
   time,
   baseAlpha,
+  maxSpriteScale,
 ) => {
   const spin = time * (ent.vx >= 0 ? 16 : -16);
   const weaponKind = isPickupKind(ent.tag) ? ent.tag : null;
@@ -247,7 +272,7 @@ export const drawThrownWeaponSilhouette: EntitySilhouetteDrawer = (
   ctx.globalAlpha = baseAlpha;
 
   if (weaponKind) {
-    drawStageItemIcon(ctx, weaponKind, r * 0.92, time);
+    drawStageItemIcon(ctx, weaponKind, r * 0.92, time, maxSpriteScale);
   } else {
     ctx.fillStyle = accent;
     ctx.strokeStyle = CEL_INK;

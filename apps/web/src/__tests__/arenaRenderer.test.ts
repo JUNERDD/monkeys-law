@@ -4471,6 +4471,47 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     // 8 tumbling diamond shards apply distinct rotations during unlock shatter
     expect(ctx.rotate.mock.calls.length).toBeGreaterThanOrEqual(8);
     expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length);
+
+    // 4) When scrollBounds === null on a beltPlane stage, proximity distance uses center p.x (zero radius subtraction)
+    //    matching playerLocomotion.ts: at p.x = wb.left + 120 (radius = 22), center distance is 120 > 110 -> NO flare,
+    //    whereas at p.x = wb.left + 100 (center distance 100 <= 110) -> flare activates!
+    const freeBeltArena: ServerSnapshot['arena'] = {
+      ...beltArena,
+      worldBounds: { left: 0, right: 2400, top: -1100, bottom: 1000 },
+      blastZone: { left: 0, right: 2400, top: -1020, bottom: 920 },
+    };
+    ctx.stroke.mockClear();
+    renderer.render(
+      makeSnapshot({
+        pveState: { ...unlockedPve, scrollBounds: undefined },
+        arena: freeBeltArena,
+        players: [makePlayer({ id: 'h1', team: 'heroes', x: 120, y: 198, z: 0, radius: 22 })],
+        entities: [],
+        zones: [],
+      }),
+      2000,
+      1 / 60,
+      'h1',
+    );
+    const strokesJustOutsideCenterThresh = ctx.stroke.mock.calls.length;
+
+    ctx.stroke.mockClear();
+    renderer.render(
+      makeSnapshot({
+        pveState: { ...unlockedPve, scrollBounds: undefined },
+        arena: freeBeltArena,
+        players: [makePlayer({ id: 'h1', team: 'heroes', x: 100, y: 198, z: 0, radius: 22 })],
+        entities: [],
+        zones: [],
+      }),
+      2032,
+      1 / 60,
+      'h1',
+    );
+    // Proximity flare adds 2 diamond rings + 3 double-stroked chevrons + 4 sparks = 12 extra strokes
+    expect(ctx.stroke.mock.calls.length).toBeGreaterThanOrEqual(
+      strokesJustOutsideCenterThresh + 10,
+    );
     renderer.dispose();
   });
 });

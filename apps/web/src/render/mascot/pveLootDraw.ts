@@ -205,10 +205,7 @@ function drawLootCelIcon(ctx: CanvasRenderingContext2D, kind: PveLootKind, s: nu
     return;
   }
 
-  if (kind === 'food_roast_feast') {
-    drawRoastFeastPlatter(ctx, s);
-    return;
-  }
+  if (kind === 'food_roast_feast') return drawRoastFeastPlatter(ctx, s);
 
   if (kind === 'food_drumstick') {
     ctx.fillStyle = '#FFFDF5';
@@ -250,12 +247,7 @@ function drawLootCelIcon(ctx: CanvasRenderingContext2D, kind: PveLootKind, s: nu
     drawCelLiquidBottle(ctx, 0, 0, s * 0.78, '#E11D48', '#9F1239', '#FDA4AF', '#B45309', 2.4);
     return;
   }
-
-  if (kind === 'titan_tonic') {
-    drawTitanTonicFlask(ctx, s);
-    return;
-  }
-
+  if (kind === 'titan_tonic') return drawTitanTonicFlask(ctx, s);
   if (kind === 'food_apple') {
     const traceApple = (): void => {
       ctx.beginPath();
@@ -278,14 +270,12 @@ function drawLootCelIcon(ctx: CanvasRenderingContext2D, kind: PveLootKind, s: nu
     ctx.fill();
     traceApple();
     strokeCelContour(ctx, 2.4);
-
     ctx.strokeStyle = CEL_INK;
     ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.moveTo(0, -s * 0.42);
     ctx.quadraticCurveTo(-s * 0.04, -s * 0.68, -s * 0.14, -s * 0.78);
     ctx.stroke();
-
     ctx.fillStyle = '#4ADE80';
     ctx.beginPath();
     ctx.moveTo(0, -s * 0.46);
@@ -297,7 +287,6 @@ function drawLootCelIcon(ctx: CanvasRenderingContext2D, kind: PveLootKind, s: nu
     drawCelSpecularDot(ctx, -s * 0.28, -s * 0.12, s * 0.16, s * 0.1);
     return;
   }
-
   const def = PVE_LOOT_BY_ID[kind];
   drawCelGemFacets(ctx, 0, 0, s * 0.64, s * 0.78, def.color, '#1E293B', '#FFFDF5', 2.4);
 }
@@ -312,25 +301,28 @@ export function drawPveLootEntity(
   r: number,
   time: number,
   zOff = 0,
+  maxSpriteScale?: number,
 ): void {
   const lootKind = ent.lootKind;
   if (!lootKind) return;
   const hoverY = Math.sin(time * 6.4 + ent.x * 0.04) * 3.5;
   const s = Math.max(12, r * 0.88);
-
   ctx.save();
   ctx.translate(ent.x, ent.y + zOff);
   ctx.fillStyle = CEL_GROUND_SHADOW;
   ctx.beginPath();
   ctx.ellipse(0, r * 0.85, r * 0.72, 4.2, 0, 0, Math.PI * 2);
   ctx.fill();
-
   ctx.translate(0, hoverY);
-  const drewCached = drawOrCachePveLootSprite(ctx, lootKind, s, (targetCtx, qS) => {
-    drawLootCelIcon(targetCtx, lootKind, qS);
-  });
+  const drewCached = drawOrCachePveLootSprite(
+    ctx,
+    lootKind,
+    s,
+    (targetCtx, qS) => drawLootCelIcon(targetCtx, lootKind, qS),
+    undefined,
+    maxSpriteScale,
+  );
   if (!drewCached) drawLootCelIcon(ctx, lootKind, s);
-
   if (lootKind === 'titan_tonic' || lootKind === 'gold_sack' || lootKind === 'food_roast_feast') {
     const twinkle = 0.55 + Math.sin(time * 8 + ent.x * 0.1) * 0.45;
     if (twinkle > 0.35) {

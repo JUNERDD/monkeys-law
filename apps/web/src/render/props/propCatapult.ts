@@ -106,6 +106,7 @@ export function drawCatapultProp(
   prop: PackedProp,
   damageRatio: number,
   time: number,
+  maxScale?: number,
 ): void {
   const hw = prop.w * 0.5;
   const hh = prop.h * 0.5;
@@ -154,7 +155,7 @@ export function drawCatapultProp(
   const cached = drawOrCachePropSprite(
     ctx,
     prop,
-    { themeId: 'catapult', damageBucket, padBottom: 22 },
+    { themeId: 'catapult', damageBucket, padBottom: 22, maxScale },
     (targetCtx) => bakeCatapultChassis(targetCtx, prop, damageBucket),
   );
   if (!cached) {

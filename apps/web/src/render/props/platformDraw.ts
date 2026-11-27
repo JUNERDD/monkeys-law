@@ -92,7 +92,7 @@ export function drawPlatformsLayer(
         break;
       case 'passthrough':
         if (beltPlane) {
-          drawBeltScrollScaffoldSupports(ctx, plat, theme, beltPlane);
+          drawBeltScrollScaffoldSupports(ctx, plat, theme, beltPlane, pixelScale, maxSpriteScale);
         }
         drawPassthroughArchitecturalPlatform(
           ctx,
@@ -106,19 +106,19 @@ export function drawPlatformsLayer(
         );
         break;
       case 'moving':
-        drawMovingPlatform(ctx, plat, theme, time);
+        drawMovingPlatform(ctx, plat, theme, time, pixelScale, maxSpriteScale);
         break;
       case 'conveyor':
-        drawConveyorPlatform(ctx, plat, theme, time);
+        drawConveyorPlatform(ctx, plat, theme, time, pixelScale, maxSpriteScale);
         break;
       case 'crumbling':
-        drawCrumblingPlatform(ctx, plat, material, theme, damageRatio);
+        drawCrumblingPlatform(ctx, plat, material, theme, damageRatio, pixelScale, maxSpriteScale);
         break;
       case 'spring':
-        drawSpringPlatform(ctx, plat, theme, time);
+        drawSpringPlatform(ctx, plat, theme, time, pixelScale, maxSpriteScale);
         break;
       case 'bumper':
-        drawBumperPlatform(ctx, plat, theme, time);
+        drawBumperPlatform(ctx, plat, theme, time, pixelScale, maxSpriteScale);
         break;
       case 'breakable_floor':
         drawBreakableFloorPlatform(

@@ -92,9 +92,17 @@ export function drawWeaponVector(
 
     // 3) Single drawImage blit from HiDPI OffscreenCanvas sprite cache (or direct fallback)
     const baseDrawer = WEAPON_BASE_DRAWERS[kind];
-    const cached = drawOrCacheWeaponSprite(ctx, kind, mode, scale, (targetCtx, qScale) => {
-      baseDrawer(targetCtx, mode, qScale);
-    });
+    const cached = drawOrCacheWeaponSprite(
+      ctx,
+      kind,
+      mode,
+      scale,
+      (targetCtx, qScale) => {
+        baseDrawer(targetCtx, mode, qScale);
+      },
+      undefined,
+      opts.maxScale,
+    );
     if (!cached) {
       baseDrawer(ctx, mode, scale);
     }
@@ -122,6 +130,7 @@ export function drawStageItemIcon(
   kind: MapPickupKind,
   scaleR: number,
   time: number,
+  maxScale?: number,
 ): void {
   drawWeaponVector(ctx, kind, {
     mode: 'icon',
@@ -130,6 +139,7 @@ export function drawStageItemIcon(
     swinging: false,
     swingFade: 0,
     time,
+    maxScale,
   });
 }
 
@@ -145,6 +155,7 @@ export function drawHeldWeaponVector(
   swinging: boolean,
   swingFade: number,
   time: number,
+  maxScale?: number,
 ): void {
   drawWeaponVector(ctx, kind, {
     mode: 'held',
@@ -153,5 +164,6 @@ export function drawHeldWeaponVector(
     swinging,
     swingFade,
     time,
+    maxScale,
   });
 }
