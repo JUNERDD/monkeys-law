@@ -170,7 +170,10 @@ export function buyShopItemAction(
     return { ok: false, reason: 'INVALID_PHASE' };
   }
   const player = findPlayer(world, playerId);
-  if (!player) {
+  if (
+    !player ||
+    (player.lifecycle === 'SPECTATOR_QUEUED' && playerId !== ctx.roster.getHostPlayerId())
+  ) {
     return { ok: false, reason: 'UNAUTHORIZED' };
   }
   const pve: PveWorldRuntimeState | null = world.pve;

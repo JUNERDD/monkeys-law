@@ -10,6 +10,7 @@ import {
 } from '@monkeys-law/shared';
 import type {
   ForgedPveGear,
+  GamePhase,
   HeroPveProgress,
   PackedPveBountyProgress,
   PackedPveState,
@@ -141,6 +142,7 @@ function mergeActiveBounties(
 export function extractIncomingFromPveState(
   pveState: PackedPveState,
   localPlayerId?: string | null,
+  phase?: GamePhase,
 ): IncomingCampaignProgress {
   const localHero =
     localPlayerId && pveState.heroProgress ? pveState.heroProgress[localPlayerId] : undefined;
@@ -160,9 +162,11 @@ export function extractIncomingFromPveState(
     ...(pveState.talkedNpcIds !== undefined ? { talkedNpcIds: pveState.talkedNpcIds } : {}),
     ...(pveState.activeTownBuff !== undefined
       ? { activeTownBuff: pveState.activeTownBuff }
-      : pveState.talkedNpcIds !== undefined || pveState.completedBountyIds !== undefined
-        ? { activeTownBuff: null }
-        : {}),
+      : phase !== undefined && phase !== 'LOBBY_WARMUP'
+        ? { activeTownBuff: null, authoritativeTownBuffClear: true }
+        : phase === undefined
+          ? { activeTownBuff: null }
+          : {}),
     ...(pveState.activeBounties !== undefined ? { activeBounties: pveState.activeBounties } : {}),
     ...(pveState.completedBountyIds !== undefined
       ? { completedBountyIds: pveState.completedBountyIds }
@@ -273,7 +277,11 @@ export function mergeCampaignProgress(
 
   let activeTownBuff = base.activeTownBuff;
   let buffChanged = false;
-  if (incoming.activeTownBuff === null && !fresh && activeTownBuff !== undefined) {
+  if (
+    incoming.activeTownBuff === null &&
+    (!fresh || incoming.authoritativeTownBuffClear) &&
+    activeTownBuff !== undefined
+  ) {
     activeTownBuff = undefined;
     buffChanged = true;
   } else if (
@@ -286,19 +294,11 @@ export function mergeCampaignProgress(
   }
 
   const changed =
-    ch.changed ||
-    sq.changed ||
-    sec.changed ||
     goldChanged ||
     buffChanged ||
-    unlocked.changed ||
-    completed.changed ||
-    hero.changed ||
-    gear.changed ||
-    npcs.changed ||
-    doneBounties.changed ||
-    curios.changed ||
-    activeBounties.changed;
+    [ch, sq, sec, unlocked, completed, hero, gear, npcs, doneBounties, curios, activeBounties].some(
+      (r) => r.changed,
+    );
   if (!changed) return { progress: base, changed: false };
 
   const hasV3 =

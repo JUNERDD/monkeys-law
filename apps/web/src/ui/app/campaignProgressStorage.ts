@@ -67,6 +67,7 @@ export interface IncomingCampaignProgress {
   readonly forgedGear?: readonly ForgedPveGear[];
   readonly talkedNpcIds?: readonly string[];
   readonly activeTownBuff?: PveTownBuffId | null;
+  readonly authoritativeTownBuffClear?: boolean;
   readonly activeBounties?: readonly PackedPveBountyProgress[];
   readonly completedBountyIds?: readonly string[];
   readonly purchasedCurioIds?: readonly string[];
@@ -272,7 +273,10 @@ export function mergeAndPersistCampaignProgress(
   const withIncoming = mergeCampaignProgress(withStored.progress, incoming);
   const finalProgress = withIncoming.progress;
 
-  if (mergeCampaignProgress(freshStored, finalProgress).changed) {
+  if (
+    freshStored.activeTownBuff !== finalProgress.activeTownBuff ||
+    mergeCampaignProgress(freshStored, finalProgress).changed
+  ) {
     saveLocalCampaignProgress(finalProgress, storage);
   }
 

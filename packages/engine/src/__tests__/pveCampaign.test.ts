@@ -2760,4 +2760,45 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
       false,
     );
   });
+
+  it('guards CHAPTER_COMPLETE BUY_SHOP_ITEM against queued spectators and lets a grace-expired migrated SPECTATOR_QUEUED host navigate PVE_TOWN and launch missions', () => {
+    const m = createPveMachine({
+      missionId: 'ch1_crownhold_keep',
+      playerCount: 1,
+      seed: 9504,
+    });
+    enterWaveActive(m);
+    clearAllBeltZones(m);
+    expect(m.getPhase()).toBe('CHAPTER_COMPLETE');
+    m.world.pve!.partyGold = 250;
+
+    // Mid-run joiner in CHAPTER_COMPLETE enters as SPECTATOR_QUEUED and cannot drain partyGold
+    expect(m.addPlayer({ id: 'spec', name: 'LateSpec', fighterId: 'peachy' }).ok).toBe(true);
+    expect(findPlayer(m.world, 'spec')?.lifecycle).toBe('SPECTATOR_QUEUED');
+    expect(m.buyShopItem('spec', 'spirit_companion', 'pippin_jay')).toEqual({
+      ok: false,
+      reason: 'UNAUTHORIZED',
+    });
+    expect(m.buyShopItem('spec', 'potion_heal')).toEqual({ ok: false, reason: 'UNAUTHORIZED' });
+    expect(m.world.pve!.partyGold).toBe(250);
+
+    // Host enters town then disconnects and expires reconnect grace -> spec becomes migrated host
+    expect(m.enterMapNode('h1', 'node_town_oakhaven').ok).toBe(true);
+    expect(m.getPhase()).toBe('PVE_TOWN');
+    expect(m.disconnectPlayer('h1')).toBe(true);
+    // During grace window (h1 still hostPlayerId), spec remains blocked from shop and town exit
+    expect(m.buyShopItem('spec', 'potion_heal')).toEqual({ ok: false, reason: 'UNAUTHORIZED' });
+    expect(m.leaveTown('spec')).toEqual({ ok: false, reason: 'UNAUTHORIZED' });
+
+    // Expire grace window -> removePlayer('h1', 'disconnect_grace_expired') migrates host to spec
+    expect(m.removePlayer('h1', 'disconnect_grace_expired')).toBe(true);
+    expect(m.getHostPlayerId()).toBe('spec');
+    expect(findPlayer(m.world, 'spec')?.lifecycle).toBe('SPECTATOR_QUEUED');
+    expect(m.leaveTown('spec').ok).toBe(true);
+    expect(m.getPhase()).toBe('WORLD_MAP');
+    // Launching next chapter promotes migrated host spec from SPECTATOR_QUEUED to ALIVE
+    expect(m.enterMapNode('spec', 'node_ch1_keep').ok).toBe(true);
+    expect(m.getPhase()).toBe('STORY_BRIEFING');
+    expect(findPlayer(m.world, 'spec')?.lifecycle).toBe('ALIVE');
+  });
 });

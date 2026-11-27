@@ -1718,4 +1718,123 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
     expect(m.startMatch().ok).toBe(true);
     expect(m.world.pve?.activeTownBuff).toBeNull();
   });
+
+  it('blocks non-host queued spectators from draining partyGold via BUY_SHOP_ITEM while unblocking migrated-host SPECTATOR_QUEUED in PVE_TOWN', () => {
+    const m = new MatchMachine({
+      roomId: 'town_spec_shop_and_host_migration',
+      roomCode: 'TWN4',
+      matchSeed: 7270,
+      config: {
+        matchMode: 'pve_campaign',
+        campaignMissionId: 'ch1_crownhold_keep',
+        difficulty: 'normal',
+        autoFillBots: false,
+      },
+    });
+    m.addPlayer({ id: 'h1', name: 'Host', fighterId: 'bramble' });
+    m.addPlayer({ id: 'h2', name: 'Ally', fighterId: 'voltbean' });
+    expect(
+      m.syncCampaignProgress('h1', {
+        schemaVersion: 3,
+        completedChapters: ['ch1_crownhold_keep', 'ch_1b_river_rapids', 'ch2_emerald_canopy'],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        partyGold: 300,
+      }).ok,
+    ).toBe(true);
+
+    // Enter PVE_TOWN and join a mid-run queued spectator
+    expect(m.enterMapNode('h1', 'node_town_oakhaven').ok).toBe(true);
+    expect(m.getPhase()).toBe('PVE_TOWN');
+    expect(m.addPlayer({ id: 'spec', name: 'QueuedSpec', fighterId: 'peachy' }).ok).toBe(true);
+    expect(findPlayer(m.world, 'spec')?.lifecycle).toBe('SPECTATOR_QUEUED');
+
+    // Counterexample 1: Non-host SPECTATOR_QUEUED MUST be rejected on BUY_SHOP_ITEM in PVE_TOWN
+    expect(m.buyShopItem('spec', 'spirit_companion', 'pippin_jay')).toEqual({
+      ok: false,
+      reason: 'UNAUTHORIZED',
+    });
+    expect(m.buyShopItem('spec', 'potion_heal')).toEqual({ ok: false, reason: 'UNAUTHORIZED' });
+    expect(m.buyShopItem('spec', 'titan_tonic')).toEqual({ ok: false, reason: 'UNAUTHORIZED' });
+    expect(m.buyShopItem('spec', 'armory_weapon', 'iron_broadsword')).toEqual({
+      ok: false,
+      reason: 'UNAUTHORIZED',
+    });
+    expect(m.world.pve!.partyGold).toBe(300);
+
+    // Also blocked in WORLD_MAP and PVE_CROSSROADS while host is connected (and while host is disconnected in grace)
+    expect(m.leaveTown('h1').ok).toBe(true);
+    expect(m.getPhase()).toBe('WORLD_MAP');
+    expect(m.buyShopItem('spec', 'potion_heal')).toEqual({ ok: false, reason: 'UNAUTHORIZED' });
+    expect(m.enterMapNode('h1', 'node_crossroads_1').ok).toBe(true);
+    expect(m.getPhase()).toBe('PVE_CROSSROADS');
+    expect(m.buyShopItem('spec', 'titan_tonic')).toEqual({ ok: false, reason: 'UNAUTHORIZED' });
+    expect(m.world.pve!.partyGold).toBe(300);
+
+    // Active squad teammate h2 CAN still buy consumables, and spec CAN still manage personal stats/loadout
+    m.world.pve!.heroProgress['spec'] = {
+      level: 2,
+      xp: 0,
+      xpToNext: 145,
+      statPoints: 1,
+      stats: { str: 2, mag: 2, def: 2, agi: 2 },
+      equippedWeaponId: 'rusty_cleaver',
+      equippedCompanionId: null,
+      unlockedWeaponIds: ['rusty_cleaver'],
+      unlockedCompanionIds: [],
+      potions: 1,
+      tonics: 0,
+    };
+    expect(m.allocateStatPoint('spec', 'str').ok).toBe(true);
+    expect(m.equipPveLoadout('spec', { weaponId: 'rusty_cleaver' }).ok).toBe(true);
+    expect(m.buyShopItem('h2', 'potion_heal').ok).toBe(true);
+    expect(m.world.pve!.partyGold).toBeLessThan(300);
+
+    // Counterexample 2 (Path A): Host enters PVE_TOWN -> h1 & h2 leave -> migrateHost promotes spec (still SPECTATOR_QUEUED)
+    const m2 = new MatchMachine({
+      roomId: 'town_migrated_host_spec',
+      roomCode: 'TWN5',
+      matchSeed: 7271,
+      config: {
+        matchMode: 'pve_campaign',
+        campaignMissionId: 'ch1_crownhold_keep',
+        difficulty: 'normal',
+        autoFillBots: false,
+      },
+    });
+    m2.addPlayer({ id: 'h1', name: 'Host', fighterId: 'bramble' });
+    expect(
+      m2.syncCampaignProgress('h1', {
+        schemaVersion: 3,
+        completedChapters: ['ch1_crownhold_keep'],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        partyGold: 300,
+      }).ok,
+    ).toBe(true);
+    expect(m2.enterMapNode('h1', 'node_town_oakhaven').ok).toBe(true);
+    expect(m2.addPlayer({ id: 'spec', name: 'QueuedSpec', fighterId: 'peachy' }).ok).toBe(true);
+    expect(findPlayer(m2.world, 'spec')?.lifecycle).toBe('SPECTATOR_QUEUED');
+
+    // Original host leaves -> spec becomes migrated host while remaining SPECTATOR_QUEUED
+    expect(m2.removePlayer('h1', 'left')).toBe(true);
+    expect(m2.getHostPlayerId()).toBe('spec');
+    expect(findPlayer(m2.world, 'spec')?.isHost).toBe(true);
+    expect(findPlayer(m2.world, 'spec')?.lifecycle).toBe('SPECTATOR_QUEUED');
+
+    // Migrated host spec can operate all town actions, buy shop items, and LEAVE_TOWN without soft-lock!
+    expect(m2.townTalkNpc('spec', 'elder_rowan').ok).toBe(true);
+    expect(m2.townAcceptBounty('spec', 'bounty_ironpaw_sweep').ok).toBe(true);
+    expect(m2.townOrderMeal('spec', 'hearth_stew').ok).toBe(true);
+    expect(m2.townBuyCurio('spec', 'curio_training_tome').ok).toBe(true);
+    expect(m2.buyShopItem('spec', 'potion_heal').ok).toBe(true);
+    expect(m2.leaveTown('spec').ok).toBe(true);
+    expect(m2.getPhase()).toBe('WORLD_MAP');
+
+    // Counterexample 2 (Path B): From WORLD_MAP, migrated host spec re-enters PVE_TOWN and leaves cleanly!
+    expect(m2.enterMapNode('spec', 'node_town_oakhaven').ok).toBe(true);
+    expect(m2.getPhase()).toBe('PVE_TOWN');
+    expect(m2.leaveTown('spec').ok).toBe(true);
+    expect(m2.getPhase()).toBe('WORLD_MAP');
+  });
 });
