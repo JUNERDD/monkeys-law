@@ -19,6 +19,7 @@ const REVEAL_BUFFER_PHASES: ReadonlySet<GamePhase> = new Set([
 const REVEAL_RESET_PHASES: ReadonlySet<GamePhase> = new Set([
   'LOBBY_WARMUP',
   'WORLD_MAP',
+  'PVE_TOWN',
   'PVE_CROSSROADS',
   'STORY_BRIEFING',
   'CHAPTER_COMPLETE',
@@ -47,7 +48,10 @@ export function shouldSyncCampaignProgressInPhase(
 ): boolean {
   if (!isInRoom || phase !== 'LOBBY_WARMUP') return false;
   if (isHost) return hasAnyCampaignProgress(progress);
-  return progress.schemaVersion === 2 && progress.heroProgress !== undefined;
+  return (
+    (progress.schemaVersion === 2 || progress.schemaVersion === 3) &&
+    progress.heroProgress !== undefined
+  );
 }
 
 /**

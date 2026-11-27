@@ -2,6 +2,11 @@ import {
   EASTER_EGG_IDS,
   ForgedPveGearSchema,
   HeroPveProgressSchema,
+  PVE_BOUNTY_IDS,
+  PVE_CURIO_OFFER_IDS,
+  PVE_NPC_IDS,
+  PVE_TOWN_BUFF_IDS,
+  PackedPveBountyProgressSchema,
   isMainChapterId,
   isSideQuestId,
 } from '@monkeys-law/shared';
@@ -10,6 +15,11 @@ import type {
   ForgedPveGear,
   HeroPveProgress,
   MainChapterId,
+  PackedPveBountyProgress,
+  PveBountyId,
+  PveCurioOfferId,
+  PveNpcId,
+  PveTownBuffId,
   PveWorldMapNodeId,
   SideQuestId,
 } from '@monkeys-law/shared';
@@ -32,27 +42,41 @@ export interface LocalCampaignProgress {
   readonly completedChapters: readonly MainChapterId[];
   readonly completedSideQuests: readonly SideQuestId[];
   readonly discoveredSecrets: readonly EasterEggId[];
-  readonly schemaVersion?: 1 | 2;
+  readonly schemaVersion?: 1 | 2 | 3;
   readonly partyGold?: number;
   readonly unlockedNodeIds?: readonly PveWorldMapNodeId[];
   readonly completedNodeIds?: readonly PveWorldMapNodeId[];
   readonly heroProgress?: HeroPveProgress;
   readonly forgedGear?: readonly ForgedPveGear[];
+  readonly talkedNpcIds?: readonly PveNpcId[];
+  readonly activeTownBuff?: PveTownBuffId;
+  readonly activeBounties?: readonly PackedPveBountyProgress[];
+  readonly completedBountyIds?: readonly PveBountyId[];
+  readonly purchasedCurioIds?: readonly PveCurioOfferId[];
 }
 
 export interface IncomingCampaignProgress {
   readonly completedChapters: readonly MainChapterId[];
   readonly completedSideQuests: readonly SideQuestId[];
   readonly discoveredSecrets: readonly EasterEggId[];
-  readonly schemaVersion?: 1 | 2;
+  readonly schemaVersion?: 1 | 2 | 3;
   readonly partyGold?: number;
   readonly unlockedNodeIds?: readonly string[];
   readonly completedNodeIds?: readonly string[];
   readonly heroProgress?: HeroPveProgress;
   readonly forgedGear?: readonly ForgedPveGear[];
+  readonly talkedNpcIds?: readonly string[];
+  readonly activeTownBuff?: PveTownBuffId | null;
+  readonly activeBounties?: readonly PackedPveBountyProgress[];
+  readonly completedBountyIds?: readonly string[];
+  readonly purchasedCurioIds?: readonly string[];
 }
 
 const EASTER_EGG_ID_SET: ReadonlySet<string> = new Set<string>(EASTER_EGG_IDS);
+const NPC_ID_SET: ReadonlySet<string> = new Set<string>(PVE_NPC_IDS);
+const TOWN_BUFF_ID_SET: ReadonlySet<string> = new Set<string>(PVE_TOWN_BUFF_IDS);
+const BOUNTY_ID_SET: ReadonlySet<string> = new Set<string>(PVE_BOUNTY_IDS);
+const CURIO_ID_SET: ReadonlySet<string> = new Set<string>(PVE_CURIO_OFFER_IDS);
 
 const EMPTY_PROGRESS: LocalCampaignProgress = {
   completedChapters: [],
@@ -69,7 +93,12 @@ export function hasAnyCampaignProgress(progress: LocalCampaignProgress): boolean
     (progress.unlockedNodeIds?.length ?? 0) > 0 ||
     (progress.completedNodeIds?.length ?? 0) > 0 ||
     progress.heroProgress !== undefined ||
-    (progress.forgedGear?.length ?? 0) > 0
+    (progress.forgedGear?.length ?? 0) > 0 ||
+    (progress.talkedNpcIds?.length ?? 0) > 0 ||
+    progress.activeTownBuff !== undefined ||
+    (progress.activeBounties?.length ?? 0) > 0 ||
+    (progress.completedBountyIds?.length ?? 0) > 0 ||
+    (progress.purchasedCurioIds?.length ?? 0) > 0
   );
 }
 
@@ -82,10 +111,36 @@ function parseForgedGearArray(raw: unknown): ForgedPveGear[] | undefined {
     if (parsed.success && !seen.has(parsed.data.id)) {
       seen.add(parsed.data.id);
       out.push(parsed.data);
-      if (out.length >= 16) break;
+      if (out.length >= 24) break;
     }
   }
   return out;
+}
+
+function parseActiveBountiesArray(raw: unknown): PackedPveBountyProgress[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: PackedPveBountyProgress[] = [];
+  const seen = new Set<PveBountyId>();
+  for (const item of raw) {
+    const parsed = PackedPveBountyProgressSchema.safeParse(item);
+    if (parsed.success && !seen.has(parsed.data.bountyId)) {
+      seen.add(parsed.data.bountyId);
+      out.push(parsed.data);
+      if (out.length >= 4) break;
+    }
+  }
+  return out;
+}
+
+function parseUniqueStringSet<T extends string>(
+  raw: unknown,
+  allowed: ReadonlySet<string>,
+  cap: number,
+): T[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  return Array.from(
+    new Set(raw.filter((v): v is T => typeof v === 'string' && allowed.has(v))),
+  ).slice(0, cap);
 }
 
 export function parseCampaignProgressJson(raw: string | null): LocalCampaignProgress {
@@ -95,10 +150,10 @@ export function parseCampaignProgressJson(raw: string | null): LocalCampaignProg
     if (!parsed || typeof parsed !== 'object') return { ...EMPTY_PROGRESS };
     const rec = parsed as Record<string, unknown>;
     const completedChapters = Array.isArray(rec['completedChapters'])
-      ? Array.from(new Set(rec['completedChapters'].filter(isMainChapterId))).slice(0, 12)
+      ? Array.from(new Set(rec['completedChapters'].filter(isMainChapterId))).slice(0, 24)
       : [];
     const completedSideQuests = Array.isArray(rec['completedSideQuests'])
-      ? Array.from(new Set(rec['completedSideQuests'].filter(isSideQuestId))).slice(0, 4)
+      ? Array.from(new Set(rec['completedSideQuests'].filter(isSideQuestId))).slice(0, 12)
       : [];
     const discoveredSecrets = Array.isArray(rec['discoveredSecrets'])
       ? Array.from(
@@ -107,7 +162,7 @@ export function parseCampaignProgressJson(raw: string | null): LocalCampaignProg
               (v): v is EasterEggId => typeof v === 'string' && EASTER_EGG_ID_SET.has(v),
             ),
           ),
-        ).slice(0, 6)
+        ).slice(0, 12)
       : [];
 
     const rawGold = rec['partyGold'];
@@ -116,10 +171,10 @@ export function parseCampaignProgressJson(raw: string | null): LocalCampaignProg
         ? Math.min(999999, Math.floor(rawGold))
         : undefined;
     const unlockedNodeIds = Array.isArray(rec['unlockedNodeIds'])
-      ? Array.from(new Set(rec['unlockedNodeIds'].filter(isWorldMapNodeId))).slice(0, 32)
+      ? Array.from(new Set(rec['unlockedNodeIds'].filter(isWorldMapNodeId))).slice(0, 48)
       : undefined;
     const completedNodeIds = Array.isArray(rec['completedNodeIds'])
-      ? Array.from(new Set(rec['completedNodeIds'].filter(isWorldMapNodeId))).slice(0, 32)
+      ? Array.from(new Set(rec['completedNodeIds'].filter(isWorldMapNodeId))).slice(0, 48)
       : undefined;
     const parsedHero =
       rec['heroProgress'] !== undefined
@@ -127,12 +182,30 @@ export function parseCampaignProgressJson(raw: string | null): LocalCampaignProg
         : null;
     const heroProgress = parsedHero?.success ? parsedHero.data : undefined;
     const forgedGear = parseForgedGearArray(rec['forgedGear']);
+    const talkedNpcIds = parseUniqueStringSet<PveNpcId>(rec['talkedNpcIds'], NPC_ID_SET, 24);
+    const activeTownBuff =
+      typeof rec['activeTownBuff'] === 'string' && TOWN_BUFF_ID_SET.has(rec['activeTownBuff'])
+        ? (rec['activeTownBuff'] as PveTownBuffId)
+        : undefined;
+    const activeBounties = parseActiveBountiesArray(rec['activeBounties']);
+    const completedBountyIds = parseUniqueStringSet<PveBountyId>(
+      rec['completedBountyIds'],
+      BOUNTY_ID_SET,
+      24,
+    );
+    const purchasedCurioIds = parseUniqueStringSet<PveCurioOfferId>(
+      rec['purchasedCurioIds'],
+      CURIO_ID_SET,
+      16,
+    );
     const schemaVersion =
-      rec['schemaVersion'] === 2
-        ? (2 as const)
-        : rec['schemaVersion'] === 1
-          ? (1 as const)
-          : undefined;
+      rec['schemaVersion'] === 3
+        ? (3 as const)
+        : rec['schemaVersion'] === 2
+          ? (2 as const)
+          : rec['schemaVersion'] === 1
+            ? (1 as const)
+            : undefined;
 
     return {
       completedChapters,
@@ -144,6 +217,11 @@ export function parseCampaignProgressJson(raw: string | null): LocalCampaignProg
       ...(completedNodeIds !== undefined ? { completedNodeIds } : {}),
       ...(heroProgress !== undefined ? { heroProgress } : {}),
       ...(forgedGear !== undefined ? { forgedGear } : {}),
+      ...(talkedNpcIds !== undefined ? { talkedNpcIds } : {}),
+      ...(activeTownBuff !== undefined ? { activeTownBuff } : {}),
+      ...(activeBounties !== undefined ? { activeBounties } : {}),
+      ...(completedBountyIds !== undefined ? { completedBountyIds } : {}),
+      ...(purchasedCurioIds !== undefined ? { purchasedCurioIds } : {}),
     };
   } catch {
     return { ...EMPTY_PROGRESS };

@@ -6,6 +6,7 @@ import { pickBilingualText } from '../../i18n/serverText.js';
 import { RelicCrestGlyph } from '../icons/hudEmblems.js';
 import { CampaignMissionCard } from '../shared/CampaignMissionCard.js';
 import { RelicRarityPill } from '../shared/RelicBadge.js';
+import { CodexTownsBountiesSection } from './CodexTownsBountiesSection.js';
 
 export interface CodexQuestsRelicsTabProps {
   readonly clearedQuestsSet: ReadonlySet<SideQuestId>;
@@ -84,6 +85,8 @@ export function CodexQuestsRelicsTab({
           })}
         </div>
       </section>
+
+      <CodexTownsBountiesSection />
     </div>
   );
 }

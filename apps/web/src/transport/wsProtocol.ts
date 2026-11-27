@@ -14,6 +14,11 @@ import type {
   ForgedPveGear,
   HeroPveProgress,
   MainChapterId,
+  PackedPveBountyProgress,
+  PveBountyId,
+  PveCurioOfferId,
+  PveNpcId,
+  PveTownBuffId,
   ServerMessage,
   SideQuestId,
   SyncCampaignProgressMessage,
@@ -34,18 +39,31 @@ export interface SyncCampaignProgressPayload {
   readonly completedChapters: readonly MainChapterId[];
   readonly completedSideQuests: readonly SideQuestId[];
   readonly discoveredSecrets: readonly EasterEggId[];
-  readonly schemaVersion?: 1 | 2;
+  readonly schemaVersion?: 1 | 2 | 3;
   readonly partyGold?: number;
   readonly unlockedNodeIds?: readonly string[];
   readonly completedNodeIds?: readonly string[];
   readonly heroProgress?: HeroPveProgress;
   readonly forgedGear?: readonly ForgedPveGear[];
+  readonly talkedNpcIds?: readonly PveNpcId[];
+  readonly activeTownBuff?: PveTownBuffId;
+  readonly activeBounties?: readonly PackedPveBountyProgress[];
+  readonly completedBountyIds?: readonly PveBountyId[];
+  readonly purchasedCurioIds?: readonly PveCurioOfferId[];
 }
 
 export function buildSyncCampaignProgressMessage(
   progress: SyncCampaignProgressPayload,
 ): SyncCampaignProgressMessage {
+  const hasV3 =
+    progress.schemaVersion === 3 ||
+    progress.talkedNpcIds !== undefined ||
+    progress.activeTownBuff !== undefined ||
+    progress.activeBounties !== undefined ||
+    progress.completedBountyIds !== undefined ||
+    progress.purchasedCurioIds !== undefined;
   const hasV2 =
+    hasV3 ||
     progress.schemaVersion === 2 ||
     progress.partyGold !== undefined ||
     progress.unlockedNodeIds !== undefined ||
@@ -57,7 +75,7 @@ export function buildSyncCampaignProgressMessage(
     completedChapters: [...progress.completedChapters],
     completedSideQuests: [...progress.completedSideQuests],
     discoveredSecrets: [...progress.discoveredSecrets],
-    ...(hasV2 ? { schemaVersion: 2 as const } : {}),
+    ...(hasV3 ? { schemaVersion: 3 as const } : hasV2 ? { schemaVersion: 2 as const } : {}),
     ...(progress.partyGold !== undefined ? { partyGold: progress.partyGold } : {}),
     ...(progress.unlockedNodeIds !== undefined
       ? { unlockedNodeIds: [...progress.unlockedNodeIds] }
@@ -67,6 +85,17 @@ export function buildSyncCampaignProgressMessage(
       : {}),
     ...(progress.heroProgress !== undefined ? { heroProgress: progress.heroProgress } : {}),
     ...(progress.forgedGear !== undefined ? { forgedGear: [...progress.forgedGear] } : {}),
+    ...(progress.talkedNpcIds !== undefined ? { talkedNpcIds: [...progress.talkedNpcIds] } : {}),
+    ...(progress.activeTownBuff !== undefined ? { activeTownBuff: progress.activeTownBuff } : {}),
+    ...(progress.activeBounties !== undefined
+      ? { activeBounties: progress.activeBounties.map((b) => ({ ...b })) }
+      : {}),
+    ...(progress.completedBountyIds !== undefined
+      ? { completedBountyIds: [...progress.completedBountyIds] }
+      : {}),
+    ...(progress.purchasedCurioIds !== undefined
+      ? { purchasedCurioIds: [...progress.purchasedCurioIds] }
+      : {}),
   };
 }
 

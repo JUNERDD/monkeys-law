@@ -1,10 +1,11 @@
-import { PVE_KINGDOMS } from '@monkeys-law/shared';
+import { PVE_KINGDOMS, getPveTownDef } from '@monkeys-law/shared';
 import type { PveWorldMapNodeDef, PveWorldMapNodeKind } from '@monkeys-law/shared';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
 import { PlaqueCornerRivets } from '../banners/HeroDockArtwork.js';
 import { ArenaIcon } from '../icons.js';
+import { TownBastionGlyph } from '../icons/townEmblems.js';
 import {
   OverworldCompassMedallion,
   OverworldWaxSealPip,
@@ -28,6 +29,7 @@ const NODE_KIND_SEAL_STYLE: Readonly<
   Record<PveWorldMapNodeKind, { readonly seal: string; readonly bg: string; readonly text: string }>
 > = {
   stage: { seal: '#DC2626', bg: '#381512', text: '#FDE68A' },
+  town: { seal: '#F59E0B', bg: '#2F220A', text: '#FEF08A' },
   shop: { seal: '#D97706', bg: '#34220B', text: '#FEF08A' },
   crossroads: { seal: '#9333EA', bg: '#2B153A', text: '#E9D5FF' },
   shrine: { seal: '#059669', bg: '#0E2E21', text: '#A7F3D0' },
@@ -178,6 +180,8 @@ export function WorldMapNodeDetailCard({
   const { locale, messages } = useI18n();
   const sealStyle = NODE_KIND_SEAL_STYLE[selectedNode.kind];
   const kingdomAccent = KINGDOM_ACCENT[selectedNode.kingdom] ?? '#F4C430';
+  const townPreview =
+    selectedNode.kind === 'town' && selectedNode.townId ? getPveTownDef(selectedNode.townId) : null;
 
   return (
     <section
@@ -219,7 +223,7 @@ export function WorldMapNodeDetailCard({
         </div>
       </div>
 
-      {/* Row 2: Cel-Inked Stage Title + Concise 1-Line Subtitle */}
+      {/* Row 2: Cel-Inked Stage Title + Concise 1-Line Subtitle (+ Town Service Preview) */}
       <div className="relative z-10 mt-0.5 min-w-0">
         <h3
           className="va-cel-ink-text-sm truncate text-[15px] font-black leading-[1.15] text-[#FFFDF5]"
@@ -230,6 +234,21 @@ export function WorldMapNodeDetailCard({
         <p className="truncate text-[11px] font-semibold leading-[1.2] text-[#D7CAB4]">
           {pickBilingualText(selectedNode.subtitle, selectedNode.subtitleZh, locale)}
         </p>
+        {townPreview && (
+          <div
+            data-testid="world-map-town-services-preview"
+            className="mt-1 inline-flex items-center gap-1.5 rounded-[6px] border border-[#181412] bg-[#16120c] px-2 py-[2px] text-[10px] font-extrabold text-[#FDE68A]"
+          >
+            <TownBastionGlyph size={12} className="shrink-0" />
+            <span className="truncate">
+              {messages.town.servicesSummary(
+                townPreview.npcIds.length,
+                townPreview.availableBuffIds.length,
+                townPreview.availableBountyIds.length,
+              )}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Row 3: Studded Gilded-Vermilion Game CTA Banner */}

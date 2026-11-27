@@ -1,5 +1,10 @@
-import { ENEMY_ARCHETYPES, FIGHTER_BY_ID, PVE_WORLD_MAP_NODES } from '@monkeys-law/shared';
-import type { EnemyArchetypeId, FighterId } from '@monkeys-law/shared';
+import {
+  ENEMY_ARCHETYPES,
+  FIGHTER_BY_ID,
+  PVE_NPC_BY_ID,
+  PVE_WORLD_MAP_NODES,
+} from '@monkeys-law/shared';
+import type { EnemyArchetypeId, FighterId, PveNpcId } from '@monkeys-law/shared';
 
 export interface ResolvedStoryPortrait {
   readonly src: string;
@@ -14,24 +19,32 @@ const MISSION_CG_MAP: Readonly<Record<string, string>> = {
   ch_1b_river_rapids: '/art/story/cg-crownlands.jpg',
   ch2_emerald_canopy: '/art/story/cg-high-peaks.jpg',
   sq_sprite_sanctuary: '/art/story/cg-high-peaks.jpg',
+  ch3_sky_citadel: '/art/story/cg-astral-realm.jpg',
   ch_2b_goblin_siege: '/art/story/cg-high-peaks.jpg',
   ch4_frostpeak_glacier: '/art/story/cg-high-peaks.jpg',
+  ch_2c_sunspire_caravan: '/art/stages/stage-sunspire-bazaar.jpg',
+  sq_caravan_escort: '/art/stages/stage-sunspire-bazaar.jpg',
+  ch_2d_mirage_citadel: '/art/stages/stage-whispering-bamboo.jpg',
   ch5_magma_foundry: '/art/story/cg-iron-crypt.jpg',
   sq_forge_trials: '/art/story/cg-iron-crypt.jpg',
   ch6_neon_arcade: '/art/story/cg-iron-crypt.jpg',
   sq_monkey_archive: '/art/story/cg-iron-crypt.jpg',
+  ch_3c_clockwork_docks: '/art/stages/stage-clockwork-harbor.jpg',
+  sq_harbor_automaton: '/art/stages/stage-clockwork-harbor.jpg',
   ch_3b_necromancer_crypt: '/art/story/cg-iron-crypt.jpg',
-  ch3_sky_citadel: '/art/story/cg-astral-realm.jpg',
   ch7_sunken_abyss: '/art/story/cg-astral-realm.jpg',
   sq_shadow_mirror: '/art/story/cg-astral-realm.jpg',
   ch_4a_astral_gauntlet: '/art/story/cg-astral-realm.jpg',
+  ch_4b_obsidian_tribunal: '/art/stages/stage-obsidian-throne.jpg',
   ch8_astral_colosseum: '/art/story/cg-astral-realm.jpg',
 };
 
 const KINGDOM_CG_MAP: Readonly<Record<string, string>> = {
   crownlands: '/art/story/cg-crownlands.jpg',
   highpeaks: '/art/story/cg-high-peaks.jpg',
+  sunspire: '/art/story/town-sunspire-oasis.jpg',
   ironcrypt: '/art/story/cg-iron-crypt.jpg',
+  brassharbor: '/art/story/town-brass-anchorage.jpg',
   astralrealm: '/art/story/cg-astral-realm.jpg',
 };
 
@@ -63,6 +76,14 @@ export function resolveStoryPortrait(portraitId: string, lineIndex = 0): Resolve
       src: fighter.portraitPath,
       accentColor: fighter.color,
       kind: 'fighter',
+    };
+  }
+  if (Object.prototype.hasOwnProperty.call(PVE_NPC_BY_ID, portraitId)) {
+    const npc = PVE_NPC_BY_ID[portraitId as PveNpcId];
+    return {
+      src: npc.portraitPath,
+      accentColor: npc.accentHex,
+      kind: 'referee',
     };
   }
   if (portraitId === 'oracle') {

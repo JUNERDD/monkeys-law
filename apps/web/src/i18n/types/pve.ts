@@ -114,12 +114,14 @@ export interface PveMessages {
     readonly openWorldMap: string;
     readonly marchHere: string;
     readonly enterStage: string;
+    readonly enterTown: string;
     readonly enterShop: string;
     readonly enterCrossroads: string;
     readonly enterShrine: string;
     readonly nodeLocked: string;
     readonly nodeCompleted: string;
     readonly nodeKindStage: string;
+    readonly nodeKindTown: string;
     readonly nodeKindShop: string;
     readonly nodeKindCrossroads: string;
     readonly nodeKindShrine: string;
@@ -171,6 +173,10 @@ export interface PveMessages {
     readonly goArrowBanner: string;
     readonly goArrowSub: string;
     readonly zoneCounter: (zone: number, total: number) => string;
+    readonly zoneOutpostDefense: string;
+    readonly zoneWayfarerCamp: string;
+    readonly activeBuffHudLabel: string;
+    readonly activeBountiesHudLabel: string;
     readonly titanActiveBadge: string;
     readonly hpLabel: string;
     readonly manaLabel: string;

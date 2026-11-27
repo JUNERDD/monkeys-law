@@ -1,10 +1,17 @@
-import { getDifficultyPreset } from '@monkeys-law/shared';
+import {
+  getDifficultyPreset,
+  getPveBountyDef,
+  getPveScrollStage,
+  getPveTownBuffDef,
+  isMainChapterId,
+} from '@monkeys-law/shared';
 import type { PackedPveState } from '@monkeys-law/shared';
 import { memo } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
 import { ArenaIcon } from '../icons.js';
+import { BountySealGlyph, TownMealGlyph, ZoneKindGlyph } from '../icons/townEmblems.js';
 import { RelicIconTile } from '../shared/RelicBadge.js';
 
 export interface PveObjectiveHudProps {
@@ -14,6 +21,12 @@ export interface PveObjectiveHudProps {
 function PveObjectiveHudInner({ pveState }: PveObjectiveHudProps): JSX.Element {
   const { locale, messages } = useI18n();
   const diffPreset = getDifficultyPreset(pveState.difficulty);
+  const currentZoneKind =
+    pveState.scrollBounds && isMainChapterId(pveState.missionId)
+      ? getPveScrollStage(pveState.missionId)?.zones[pveState.scrollBounds.zoneIndex]?.kind
+      : undefined;
+  const activeBuff = pveState.activeTownBuff ? getPveTownBuffDef(pveState.activeTownBuff) : null;
+  const activeBounties = pveState.activeBounties ?? [];
 
   return (
     <aside
@@ -37,13 +50,28 @@ function PveObjectiveHudInner({ pveState }: PveObjectiveHudProps): JSX.Element {
       </div>
 
       <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-        <span className="tabular-nums text-[var(--ink-primary)]">
-          {pveState.scrollBounds
-            ? messages.pve.zoneCounter(
-                Math.min(pveState.scrollBounds.totalZones, pveState.scrollBounds.zoneIndex + 1),
-                pveState.scrollBounds.totalZones,
-              )
-            : messages.pve.waveCounter(Math.max(1, pveState.waveIndex), pveState.totalWaves)}
+        <span className="inline-flex items-center gap-1.5 tabular-nums text-[var(--ink-primary)]">
+          <span>
+            {pveState.scrollBounds
+              ? messages.pve.zoneCounter(
+                  Math.min(pveState.scrollBounds.totalZones, pveState.scrollBounds.zoneIndex + 1),
+                  pveState.scrollBounds.totalZones,
+                )
+              : messages.pve.waveCounter(Math.max(1, pveState.waveIndex), pveState.totalWaves)}
+          </span>
+          {(currentZoneKind === 'outpost_defense' || currentZoneKind === 'wayfarer_camp') && (
+            <span
+              data-testid={`pve-zone-badge-${currentZoneKind}`}
+              className="inline-flex items-center gap-1 rounded-[5px] border border-[#181412] bg-[#1a160e] px-1.5 py-[1px] text-[9.5px] font-black text-[#FDE68A]"
+            >
+              <ZoneKindGlyph kind={currentZoneKind} size={12} />
+              <span>
+                {currentZoneKind === 'outpost_defense'
+                  ? messages.pve.zoneOutpostDefense
+                  : messages.pve.zoneWayfarerCamp}
+              </span>
+            </span>
+          )}
         </span>
         <span className="tabular-nums font-extrabold text-[var(--tone-warning)]">
           {messages.pve.enemiesRemaining(pveState.enemiesRemaining)}
@@ -111,6 +139,55 @@ function PveObjectiveHudInner({ pveState }: PveObjectiveHudProps): JSX.Element {
               `${Math.round(pveState.sideObjective.progress)}/${Math.round(pveState.sideObjective.target)}`
             )}
           </span>
+        </div>
+      )}
+
+      {activeBuff && (
+        <div
+          data-testid="pve-hud-town-buff"
+          className="flex items-center gap-1.5 rounded-lg border-2 border-[#181412] bg-[#241b0c] px-2 py-1 text-[10px] font-extrabold text-[#FEF08A] shadow-[0_1.5px_0_#12100e]"
+        >
+          <TownMealGlyph buffId={activeBuff.id} size={15} className="shrink-0" />
+          <span className="truncate">
+            {messages.pve.activeBuffHudLabel}:{' '}
+            {pickBilingualText(activeBuff.name, activeBuff.nameZh, locale)}
+          </span>
+        </div>
+      )}
+
+      {activeBounties.length > 0 && (
+        <div
+          data-testid="pve-hud-bounties"
+          aria-label={messages.pve.activeBountiesHudLabel}
+          className="flex flex-col gap-1 rounded-lg border-2 border-[#181412] bg-[#121814] px-2 py-1.5 shadow-[inset_0_2px_3px_rgba(0,0,0,0.45)]"
+        >
+          {activeBounties.slice(0, 4).map((entry) => {
+            const def = getPveBountyDef(entry.bountyId);
+            return (
+              <div
+                key={entry.bountyId}
+                className="flex items-center justify-between gap-1.5 text-[10px] font-bold"
+              >
+                <span className="inline-flex min-w-0 items-center gap-1 text-[#E6F0EA]">
+                  <BountySealGlyph kind={def.objectiveKind} size={12} className="shrink-0" />
+                  <span className="truncate">
+                    {pickBilingualText(def.title, def.titleZh, locale)}
+                  </span>
+                </span>
+                <span
+                  className={`shrink-0 tabular-nums font-black ${
+                    entry.completed ? 'text-[#5ee08d]' : 'text-[#F4C430]'
+                  }`}
+                >
+                  {entry.completed ? (
+                    <ArenaIcon name="check" size={11} />
+                  ) : (
+                    `${Math.min(entry.progress, def.targetCount)}/${def.targetCount}`
+                  )}
+                </span>
+              </div>
+            );
+          })}
         </div>
       )}
 

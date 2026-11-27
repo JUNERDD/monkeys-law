@@ -50,6 +50,30 @@ export const EN_CATALOG_MESSAGES: CatalogMessages = {
       featureSummary:
         'Colossal celestial arena with orbiting starlight bridges, bumper conduits & observatory wings',
     },
+    sunspire_bazaar: {
+      name: 'Sunspire Bazaar',
+      shortName: 'Bazaar',
+      featureSummary:
+        'Sandstone bazaar rooftops, silk canopy awnings, caravan lifts & brass bounce drums',
+    },
+    clockwork_harbor: {
+      name: 'Clockwork Harbor',
+      shortName: 'Harbor',
+      featureSummary:
+        'Grand coastal brass port with giant bronze gearwheels, steamship cranes & cargo conveyors',
+    },
+    whispering_bamboo: {
+      name: 'Whispering Bamboo',
+      shortName: 'Bamboo',
+      featureSummary:
+        'Misty jade mountain sanctum with swaying bamboo bridges, stone lantern shrines & spring-reed canopies',
+    },
+    obsidian_throne: {
+      name: 'Obsidian Throne',
+      shortName: 'Throne',
+      featureSummary:
+        'Colossal shattered basalt tribunal suspended by gilded decree chains, obelisk bumpers & astral vaults',
+    },
   },
   mapSizeTiers: {
     standard: 'Standard',

@@ -2,6 +2,7 @@ import type { CatalogMessages, CoreMessages } from './types/core.js';
 import type { GameplayMessages } from './types/gameplay.js';
 import type { ProviderMessages } from './types/providers.js';
 import type { PveMessages } from './types/pve.js';
+import type { TownMessages } from './types/town.js';
 
 export { DEFAULT_LOCALE, LOCALE_CATALOG, SUPPORTED_LOCALES } from './types/core.js';
 export type {
@@ -19,6 +20,13 @@ export type {
 export type { GameplayMessages } from './types/gameplay.js';
 export type { ProviderMessages } from './types/providers.js';
 export type { PveMessages } from './types/pve.js';
+export type { TownMessages } from './types/town.js';
 
 export interface TranslationMessages
-  extends CoreMessages, CatalogMessages, GameplayMessages, ProviderMessages, PveMessages {}
+  extends
+    CoreMessages,
+    CatalogMessages,
+    GameplayMessages,
+    ProviderMessages,
+    PveMessages,
+    TownMessages {}

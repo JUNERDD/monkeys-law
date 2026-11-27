@@ -119,6 +119,7 @@ function ArenaApp(): JSX.Element {
     s.activePhase === 'CARD_REVEAL' ||
     s.activePhase === 'MATCH_AWARDS' ||
     s.activePhase === 'WORLD_MAP' ||
+    s.activePhase === 'PVE_TOWN' ||
     s.activePhase === 'PVE_CROSSROADS' ||
     s.activePhase === 'STORY_BRIEFING' ||
     s.activePhase === 'CHAPTER_COMPLETE' ||
