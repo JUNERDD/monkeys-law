@@ -291,4 +291,151 @@ describe('roomSnapshotReconciler & reliable ROOM_STATE HUD reconciliation', () =
     expect(reconciledPve?.players.some((p) => p.id === 'boss1')).toBe(true);
     expect(hasPackedPveStateChanged(pveSnap.pveState, hardState.pveState)).toBe(true);
   });
+
+  it('reconciles all 6 Sanctuary Town fields in idle LOBBY_WARMUP v3 sync and backpressured PVE_TOWN ROOM_STATE updates', () => {
+    const p1 = makePlayer({ id: 'p1', name: 'Host', isHost: true });
+    const basePve = makePveState({
+      partyGold: 0,
+      talkedNpcIds: [],
+      activeBounties: [],
+      completedBountyIds: [],
+      purchasedCurioIds: [],
+    });
+
+    // Individual field change detection across all 6 Sanctuary Town fields
+    expect(hasPackedPveStateChanged(basePve, { ...basePve })).toBe(false);
+    expect(hasPackedPveStateChanged(basePve, { ...basePve, currentTownId: 'town_oakhaven' })).toBe(
+      true,
+    );
+    expect(hasPackedPveStateChanged({ ...basePve, currentTownId: 'town_oakhaven' }, basePve)).toBe(
+      true,
+    );
+    expect(hasPackedPveStateChanged(basePve, { ...basePve, talkedNpcIds: ['elder_rowan'] })).toBe(
+      true,
+    );
+    expect(hasPackedPveStateChanged(basePve, { ...basePve, activeTownBuff: 'ember_roast' })).toBe(
+      true,
+    );
+    expect(hasPackedPveStateChanged({ ...basePve, activeTownBuff: 'ember_roast' }, basePve)).toBe(
+      true,
+    );
+    expect(
+      hasPackedPveStateChanged(basePve, {
+        ...basePve,
+        activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 0, completed: false }],
+      }),
+    ).toBe(true);
+    expect(
+      hasPackedPveStateChanged(
+        {
+          ...basePve,
+          activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 1, completed: false }],
+        },
+        {
+          ...basePve,
+          activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 2, completed: false }],
+        },
+      ),
+    ).toBe(true);
+    expect(
+      hasPackedPveStateChanged(
+        {
+          ...basePve,
+          activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 20, completed: false }],
+        },
+        {
+          ...basePve,
+          activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 20, completed: true }],
+        },
+      ),
+    ).toBe(true);
+    expect(
+      hasPackedPveStateChanged(basePve, {
+        ...basePve,
+        completedBountyIds: ['bounty_canopy_culling'],
+      }),
+    ).toBe(true);
+    expect(
+      hasPackedPveStateChanged(basePve, {
+        ...basePve,
+        purchasedCurioIds: ['curio_training_tome'],
+      }),
+    ).toBe(true);
+
+    // Counterexample (a): Idle LOBBY_WARMUP v3 SYNC_CAMPAIGN_PROGRESS with partyGold unchanged (0)
+    const lobbySnap = makeSnapshot({
+      phase: 'LOBBY_WARMUP',
+      players: [p1],
+      pveState: basePve,
+    });
+    const syncedLobbyRoom = makeRoomState({
+      phase: 'LOBBY_WARMUP',
+      players: [
+        {
+          id: 'p1',
+          name: 'Host',
+          color: p1.color,
+          fighterId: p1.fighterId,
+          isBot: false,
+          isHost: true,
+          connected: true,
+          score: p1.score,
+          lifecycle: 'ALIVE',
+        },
+      ],
+      pveState: {
+        ...basePve,
+        talkedNpcIds: ['elder_rowan'],
+        activeTownBuff: 'ember_roast',
+        activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 5, completed: false }],
+        completedBountyIds: ['bounty_canopy_culling'],
+        purchasedCurioIds: ['curio_training_tome'],
+      },
+    });
+    const reconciledLobby = reconcileHudSnapshotWithRoomState(lobbySnap, syncedLobbyRoom);
+    expect(reconciledLobby).not.toBe(lobbySnap);
+    const activeLobbyPve = resolveActivePveState(reconciledLobby, syncedLobbyRoom);
+    expect(activeLobbyPve?.activeTownBuff).toBe('ember_roast');
+    expect(activeLobbyPve?.talkedNpcIds).toEqual(['elder_rowan']);
+    expect(activeLobbyPve?.activeBounties).toEqual([
+      { bountyId: 'bounty_ironpaw_sweep', progress: 5, completed: false },
+    ]);
+    expect(activeLobbyPve?.completedBountyIds).toEqual(['bounty_canopy_culling']);
+    expect(activeLobbyPve?.purchasedCurioIds).toEqual(['curio_training_tome']);
+
+    // Counterexample (b): Backpressured PVE_TOWN ROOM_STATE where TOWN_ACCEPT_BOUNTY only mutates activeBounties + timer sync
+    const townSnap = makeSnapshot({
+      phase: 'PVE_TOWN',
+      phaseTimeLeftSec: 45,
+      players: [p1],
+      pveState: {
+        ...basePve,
+        currentTownId: 'town_oakhaven',
+      },
+    });
+    const townAcceptedRoom = makeRoomState({
+      phase: 'PVE_TOWN',
+      phaseTimeLeftSec: 45,
+      players: syncedLobbyRoom.players,
+      pveState: {
+        ...basePve,
+        currentTownId: 'town_oakhaven',
+        activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 0, completed: false }],
+      },
+    });
+    const reconciledTown = reconcileHudSnapshotWithRoomState(townSnap, townAcceptedRoom);
+    expect(reconciledTown).not.toBe(townSnap);
+    expect(reconciledTown?.pveState?.activeBounties).toEqual([
+      { bountyId: 'bounty_ironpaw_sweep', progress: 0, completed: false },
+    ]);
+
+    // PVE_TOWN is included in INTERMISSION_PHASES so phaseTimeLeftSec drift reconciles even with identical pveState
+    const townTimerDrift = makeRoomState({
+      ...townAcceptedRoom,
+      phaseTimeLeftSec: 40,
+    });
+    const reconciledTimer = reconcileHudSnapshotWithRoomState(reconciledTown, townTimerDrift);
+    expect(reconciledTimer).not.toBe(reconciledTown);
+    expect(reconciledTimer?.phaseTimeLeftSec).toBe(40);
+  });
 });

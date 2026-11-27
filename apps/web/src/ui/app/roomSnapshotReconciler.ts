@@ -9,6 +9,7 @@ import type {
 
 const INTERMISSION_PHASES = new Set<GamePhase>([
   'WORLD_MAP',
+  'PVE_TOWN',
   'PVE_CROSSROADS',
   'STORY_BRIEFING',
   'WISH_PHASE',
@@ -48,6 +49,8 @@ const PVE_C = [
   'stageStyle',
   'currentNodeId',
   'partyGold',
+  'currentTownId',
+  'activeTownBuff',
 ] as const;
 const SCROLL_KEYS = ['minX', 'maxX', 'locked', 'goArrow', 'zoneIndex', 'totalZones'] as const;
 const CROSSROADS_KEYS = [
@@ -71,7 +74,32 @@ const PVE_ARRAY_KEYS = [
   'discoveredSecrets',
   'unlockedNodeIds',
   'completedNodeIds',
+  'talkedNpcIds',
+  'completedBountyIds',
+  'purchasedCurioIds',
 ] as const;
+
+function sameActiveBounties(
+  a: PackedPveState['activeBounties'],
+  b: PackedPveState['activeBounties'],
+): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const av = a[i];
+    const bv = b[i];
+    if (
+      !av ||
+      !bv ||
+      av.bountyId !== bv.bountyId ||
+      av.progress !== bv.progress ||
+      av.completed !== bv.completed
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 function sameCrossroads(a: PackedPveState['crossroads'], b: PackedPveState['crossroads']): boolean {
   if (a === b) return true;
@@ -139,6 +167,7 @@ export function hasPackedPveStateChanged(
     !sameFields(prev.oracleProphecy, next.oracleProphecy, ORACLE_KEYS) ||
     !sameFields(prev.scrollBounds, next.scrollBounds, SCROLL_KEYS) ||
     !sameCrossroads(prev.crossroads, next.crossroads) ||
+    !sameActiveBounties(prev.activeBounties, next.activeBounties) ||
     !sameHeroProgressMap(prev.heroProgress, next.heroProgress) ||
     (prev.forgedGear?.length ?? 0) !== (next.forgedGear?.length ?? 0)
   ) {

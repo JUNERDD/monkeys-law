@@ -1130,4 +1130,56 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
     expect(postCalls.punches.length).toBeGreaterThanOrEqual(6);
     expect(Math.max(...postCalls.punches)).toBeCloseTo(0.012, 5);
   });
+
+  it('forwards setPacketLossPct, setCurrentFps, and setLocale through HybridWebGL2ArenaRenderer to the 2D scene HUD', () => {
+    const target = createSpecMockCanvas();
+    const scene = createSpecMockCanvas();
+    const renderer = new HybridWebGL2ArenaRenderer(target.canvas, { sceneCanvas: scene.canvas });
+    const snap = makeSnapshot({ tick: 90, players: [makePlayer({ id: 'p1', x: 0, y: 0 })] });
+
+    const telemetryProfile = resolveGraphicsProfile(
+      { ...DEFAULT_GRAPHICS_SETTINGS, showFps: true, showPacketLoss: true },
+      'high',
+    );
+    renderer.setGraphicsProfile(telemetryProfile);
+    renderer.setLocale('en');
+    renderer.setCurrentFps(59.8);
+    renderer.setPacketLossPct(3.7);
+    (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mockClear();
+
+    renderer.render(snap, 6000, 1 / 60, 'p1');
+    const enTexts = (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) =>
+      String(c[0]),
+    );
+    expect(enTexts).toContain('60 FPS · HIGH');
+    expect(enTexts).toContain('LOSS 3.7%');
+
+    // Out-of-range values clamp cleanly into [0, 100] and zh-CN localization forwards
+    renderer.setLocale('zh-CN');
+    renderer.setPacketLossPct(142);
+    (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mockClear();
+    renderer.render(snap, 6016, 1 / 60, 'p1');
+    const clampedTexts = (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) =>
+      String(c[0]),
+    );
+    expect(clampedTexts).toContain('丢包 100.0%');
+
+    // Clearing live packet loss falls back to 0.0% while showPacketLoss is enabled, and hides when disabled
+    renderer.setPacketLossPct(null);
+    (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mockClear();
+    renderer.render(snap, 6032, 1 / 60, 'p1');
+    const nullLossTexts = (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) =>
+      String(c[0]),
+    );
+    expect(nullLossTexts).toContain('丢包 0.0%');
+
+    renderer.setGraphicsProfile({ ...telemetryProfile, showPacketLoss: false });
+    (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mockClear();
+    renderer.render(snap, 6048, 1 / 60, 'p1');
+    const hiddenTexts = (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) =>
+      String(c[0]),
+    );
+    expect(hiddenTexts.some((t) => t.includes('丢包') || t.includes('LOSS'))).toBe(false);
+    renderer.dispose();
+  });
 });

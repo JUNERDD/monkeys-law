@@ -69,7 +69,7 @@ export function executeStartMatch(ctx: MatchLifecycleContext): {
     }
 
     ctx.rules.unloadAllActiveRules();
-    ctx.pve.resetRunState();
+    ctx.pve.resetRunState({ preserveActiveTownBuff: true });
     ctx.wishFlow.resetForNewMatch(false);
     ctx.setAwards(undefined);
     world.round = 0;

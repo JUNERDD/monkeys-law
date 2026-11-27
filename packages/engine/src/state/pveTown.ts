@@ -47,7 +47,11 @@ export function guardTownAction(
     return { ok: false, result: { ok: false, reason: 'INVALID_PHASE' } };
   }
   const player = findPlayer(world, playerId);
-  if (!player) {
+  if (
+    !player ||
+    player.lifecycle === 'SPECTATOR_QUEUED' ||
+    !ctx.roster.isAuthorizedPveActor(playerId)
+  ) {
     return { ok: false, result: { ok: false, reason: 'UNAUTHORIZED' } };
   }
   return { ok: true, player, townId: pve.currentTownId };
@@ -196,7 +200,12 @@ export function leaveTownAction(
   if (world.phase !== 'PVE_TOWN' || !world.pve) {
     return { ok: false, reason: 'INVALID_PHASE' };
   }
-  if (!ctx.roster.isAuthorizedPveActor(playerId)) {
+  const player = findPlayer(world, playerId);
+  if (
+    !player ||
+    player.lifecycle === 'SPECTATOR_QUEUED' ||
+    !ctx.roster.isAuthorizedPveActor(playerId)
+  ) {
     return { ok: false, reason: 'UNAUTHORIZED' };
   }
 
