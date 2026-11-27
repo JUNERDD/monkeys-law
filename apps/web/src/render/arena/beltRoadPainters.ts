@@ -54,13 +54,13 @@ function drawHorizonCurbBorder(
   }
   ctx.stroke();
 
-  if (b.id === 'arcade' || b.id === 'citadel') {
+  if (b.id === 'arcade' || b.id === 'citadel' || b.id === 'sunspire' || b.id === 'obsidian') {
     ctx.fillStyle = b.accent[0];
     ctx.globalAlpha = b.id === 'arcade' ? 0.52 : 0.65;
     ctx.fillRect(0, b.id === 'arcade' ? 11 : 9, w, 3);
     ctx.globalAlpha = 1;
-  } else if (b.id === 'foundry') {
-    ctx.fillStyle = '#2B2D36';
+  } else if (b.id === 'foundry' || b.id === 'harbor') {
+    ctx.fillStyle = b.id === 'harbor' ? '#2E3842' : '#2B2D36';
     for (let rx = 20; rx < w; rx += 64) {
       ctx.beginPath();
       ctx.arc(rx, 7, 2.1, 0, Math.PI * 2);
@@ -108,14 +108,14 @@ function drawLowerWalkableCurb(
   }
   ctx.stroke();
 
-  if (b.id === 'arcade' || b.id === 'citadel') {
+  if (b.id === 'arcade' || b.id === 'citadel' || b.id === 'sunspire' || b.id === 'obsidian') {
     ctx.fillStyle = b.id === 'arcade' ? b.accent[1] : b.accent[0];
     ctx.globalAlpha = 0.58;
     ctx.fillRect(0, curbY + 3, w, 3);
     ctx.globalAlpha = 1;
   }
 
-  const isTimber = b.id === 'river' || b.id === 'canopy';
+  const isTimber = b.id === 'river' || b.id === 'canopy' || b.id === 'bamboo';
   for (let i = 0; i < 4; i++) {
     const bx = i * 256 + (variant === 0 ? 96 : 156);
     ctx.fillStyle = isTimber ? b.wood[0] : b.curb[0];
@@ -164,7 +164,7 @@ function drawBiomeRoadSurfaceDetails(
   }
   ctx.globalAlpha = 1;
 
-  if (b.id === 'foundry' || b.id === 'glacier') {
+  if (b.id === 'foundry' || b.id === 'glacier' || b.id === 'obsidian') {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (let i = 0; i < 9; i++) {
@@ -174,7 +174,7 @@ function drawBiomeRoadSurfaceDetails(
       for (const off of [-w, 0, w]) {
         const cx = baseX + off;
         if (cx + len < -8 || cx > w + 8) continue;
-        ctx.strokeStyle = b.accent[0];
+        ctx.strokeStyle = b.id === 'obsidian' ? b.accent[1] : b.accent[0];
         ctx.globalAlpha = b.id === 'foundry' ? 0.48 : 0.42;
         ctx.lineWidth = 4.2;
         ctx.beginPath();
@@ -206,12 +206,13 @@ function drawBiomeRoadSurfaceDetails(
     ctx.fillStyle = b.accent[0];
     for (let x = 32; x < w; x += 128) ctx.fillRect(x, 22 + span * 0.5 - 2, 40, 4);
     ctx.globalAlpha = 1;
-  } else if (b.id === 'river') {
+  } else if (b.id === 'river' || b.id === 'harbor') {
     ctx.strokeStyle = CEL_INK;
     ctx.globalAlpha = 0.24;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    for (let x = 32; x < w; x += 48) {
+    const plankStep = b.id === 'harbor' ? 64 : 48;
+    for (let x = 32; x < w; x += plankStep) {
       ctx.moveTo(x, 20);
       ctx.lineTo(x, playableBottom - 4);
     }
@@ -236,7 +237,7 @@ function drawBiomeRoadSurfaceDetails(
     ctx.globalAlpha = 1;
   }
 
-  if (b.id !== 'foundry' && b.id !== 'arcade') {
+  if (b.id !== 'foundry' && b.id !== 'arcade' && b.id !== 'harbor' && b.id !== 'obsidian') {
     for (let i = 0; i < 12; i++) {
       const tx = ((i + 0.3 + hashUnit(i * 7.1 + seedOff) * 0.4) / 12) * w;
       drawThreeBladeGrassTuft(ctx, tx, 20 + (i % 3) * 2, 0.88 + (i % 2) * 0.14, b);

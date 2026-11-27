@@ -1,5 +1,9 @@
 import { CEL_INK, CEL_SHADOW_COLOR } from '../arenaTheme.js';
 import {
+  drawExpansionLandmarkGlow,
+  paintExpansionLandmarkBody,
+} from './beltBiomeLandmarksExpansion.js';
+import {
   createOffscreen2d,
   fillStrokeClosed,
   quantizeBeltBakeScale,
@@ -55,6 +59,11 @@ function paintLandmarkStaticBody(ctx: CanvasRenderingContext2D, b: BeltBiomeSpec
   ctx.beginPath();
   ctx.ellipse(0, 3, 18, 5.5, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  if (paintExpansionLandmarkBody(ctx, b)) {
+    ctx.restore();
+    return;
+  }
 
   switch (b.landmarkKind) {
     case 'lantern_post':
@@ -210,6 +219,11 @@ function drawLiveLandmarkFlameOrPulse(
   ctx.translate(bx, baseY);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
+
+  if (drawExpansionLandmarkGlow(ctx, b, flicker, sway)) {
+    ctx.restore();
+    return;
+  }
 
   if (b.landmarkKind === 'holo_pylon' || b.landmarkKind === 'frost_obelisk') {
     const cy = b.landmarkKind === 'frost_obelisk' ? -70 : -54;

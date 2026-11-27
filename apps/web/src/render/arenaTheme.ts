@@ -1,5 +1,6 @@
 import { DEFAULT_MAP_ID, getMapCatalogEntry, normalizeMapId } from '@monkeys-law/shared';
 import type { BlastZone, MapId, MapThemeStyle } from '@monkeys-law/shared';
+import { EXPANSION_MAP_VISUAL_THEMES } from './arenaThemeExpansion.js';
 
 export { ArenaAssetCache, arenaAssets, getImageDimensions } from './arenaAssets.js';
 export type {
@@ -237,6 +238,7 @@ export const MAP_VISUAL_THEMES: Readonly<Record<MapId, MapVisualTheme>> = {
     bumperRing: '#9A78BA',
     isDarkBackdrop: true,
   }),
+  ...EXPANSION_MAP_VISUAL_THEMES,
 };
 
 export function resolveMapTheme(mapId?: MapId | string): MapVisualTheme {

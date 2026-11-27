@@ -239,25 +239,39 @@ export function resolveBgmTrackForPhase(
   hasActiveBoss = false,
   missionId?: CampaignMissionId | null,
 ): BgmTrackId {
-  if (phase === 'WORLD_MAP') {
-    return 'overworld';
+  if (phase === null) {
+    return 'lobby';
   }
-  if (phase === 'PVE_CROSSROADS') {
-    return 'crossroads';
+  switch (phase) {
+    case 'WORLD_MAP':
+    case 'PVE_TOWN':
+      return 'overworld';
+    case 'PVE_CROSSROADS':
+      return 'crossroads';
+    case 'STORY_BRIEFING':
+    case 'CHAPTER_COMPLETE':
+    case 'CAMPAIGN_VICTORY':
+      return 'story';
+    case 'ROUND_ACTIVE':
+    case 'WAVE_CLEAR':
+      if (hasActiveBoss) {
+        return missionId === 'ch8_astral_colosseum' ? 'boss_final' : 'boss';
+      }
+      return 'battle';
+    case 'ROUND_INTRO':
+    case 'ROUND_END':
+      return 'battle';
+    case 'LOBBY_WARMUP':
+    case 'WISH_PHASE':
+    case 'COMPILING':
+    case 'CARD_REVEAL':
+    case 'MATCH_AWARDS':
+    case 'CAMPAIGN_DEFEAT':
+      return 'lobby';
+    default: {
+      const exhaustiveCheck: never = phase;
+      void exhaustiveCheck;
+      return 'lobby';
+    }
   }
-  if (phase === 'STORY_BRIEFING' || phase === 'CHAPTER_COMPLETE' || phase === 'CAMPAIGN_VICTORY') {
-    return 'story';
-  }
-  if ((phase === 'ROUND_ACTIVE' || phase === 'WAVE_CLEAR') && hasActiveBoss) {
-    return missionId === 'ch8_astral_colosseum' ? 'boss_final' : 'boss';
-  }
-  if (
-    phase === 'ROUND_INTRO' ||
-    phase === 'ROUND_ACTIVE' ||
-    phase === 'ROUND_END' ||
-    phase === 'WAVE_CLEAR'
-  ) {
-    return 'battle';
-  }
-  return 'lobby';
 }

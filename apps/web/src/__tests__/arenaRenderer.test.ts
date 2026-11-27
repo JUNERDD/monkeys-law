@@ -6,6 +6,7 @@ import {
   ENEMY_ARCHETYPE_IDS,
   ENTITY_VISUAL_KINDS,
   FIGHTER_IDS,
+  GAME_PHASES,
   GRAVITY_Y,
   MAP_IDS,
   MAP_PICKUP_KINDS,
@@ -17,6 +18,7 @@ import {
   PLATFORM_STYLE_TAGS,
   PLAYER_ACTION_STATES,
   PROP_STATS,
+  PVE_SCROLL_BIOMES,
   R_BASE,
   ZONE_MAX_ALPHA,
   ZONE_VISUAL_KINDS,
@@ -34,11 +36,13 @@ import type {
   ServerSnapshot,
 } from '@monkeys-law/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { resolveBgmTrackForPhase } from '../audio/types.js';
 import { computeBlastZoneInwardNormal } from '../render/arena/particlePresetsKo.js';
 import { ArenaCamera } from '../render/arena/arenaCamera.js';
 import { ArenaSensoryState } from '../render/arena/arenaSensoryState.js';
 import { resolveBeltBiome } from '../render/arena/beltBiomePalettes.js';
 import { drawStageMidgroundParallax } from '../render/arena/beltScrollBackdrop.js';
+import { STAGE_PARALLAX_BY_ID } from '../render/assetCatalogPaths.js';
 import { DEFAULT_GRAPHICS_SETTINGS, resolveGraphicsProfile } from '../render/graphicsSettings.js';
 import { CAMERA_MODES, CanvasArenaRenderer } from '../render/arenaRenderer.js';
 import type { CameraMode } from '../render/arenaRenderer.js';
@@ -1158,18 +1162,29 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     }
   });
 
-  it('defines bespoke themes for all 8 maps, supports getBossPortrait, and renders PvE bosses, minions, revive rings, and Easter egg props cleanly', () => {
-    expect(MAP_IDS).toHaveLength(8);
+  it('defines bespoke themes for all 12 maps, supports getBossPortrait, and renders PvE bosses, minions, revive rings, and Easter egg props cleanly', () => {
+    expect(MAP_IDS).toHaveLength(12);
     const seenStyles = new Set<string>();
+    const seenSkyPalettes = new Set<string>();
     for (const mapId of MAP_IDS) {
       const theme = MAP_VISUAL_THEMES[mapId];
       expect(theme).toBeDefined();
       expect(theme.id).toBe(mapId);
       expect(theme.themeStyle).toBe(getMapCatalogEntry(mapId).themeStyle);
       expect(theme.artPath).toBe(getMapCatalogEntry(mapId).artPath);
+      expect(STAGE_PARALLAX_BY_ID[mapId]).toMatch(/^\/art\/stages\/parallax-[a-z]+\.png$/);
       seenStyles.add(theme.themeStyle);
+      seenSkyPalettes.add(theme.skyStops.join(','));
     }
     expect(seenStyles.size).toBe(8);
+    expect(seenSkyPalettes.size).toBe(12);
+
+    // Exhaustive GamePhase -> BGM resolution including PVE_TOWN sanctuary track
+    expect(resolveBgmTrackForPhase('PVE_TOWN')).toBe('overworld');
+    for (const phase of GAME_PHASES) {
+      expect(typeof resolveBgmTrackForPhase(phase)).toBe('string');
+      expect(resolveBgmTrackForPhase(phase).length).toBeGreaterThan(0);
+    }
 
     // Gracefully returns null for all 15 enemy/boss archetypes in headless Node/SSR
     for (const enemyKind of ENEMY_ARCHETYPE_IDS) {
@@ -4221,8 +4236,9 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     }
   });
 
-  it('resolves all 8 distinct cel-vector biomes, bakes HiDPI OffscreenCanvas caches with VRAM cleanup, feathers PvP parallax seams, and avoids hot-path allocations', () => {
-    // 1) All 12 campaign biome themes map to 8 distinct cel-vector biome geometries (ch6 arcade != foundry!)
+  it('resolves all 12 distinct cel-vector biomes across all 16 PVE_SCROLL_BIOMES, bakes HiDPI OffscreenCanvas caches with VRAM cleanup, feathers PvP parallax seams, and avoids hot-path allocations', () => {
+    // 1) All 16 campaign biome themes map to 12 distinct cel-vector biome geometries
+    expect(PVE_SCROLL_BIOMES).toHaveLength(16);
     expect(resolveBeltBiome('arcade', 'arcade').id).toBe('arcade');
     expect(resolveBeltBiome('foundry', 'foundry').id).toBe('foundry');
     expect(resolveBeltBiome('keep', 'keep').id).toBe('ramparts');
@@ -4235,6 +4251,14 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(resolveBeltBiome('citadel', 'citadel').id).toBe('citadel');
     expect(resolveBeltBiome('astral', 'astral').variant).toBe('astral');
     expect(resolveBeltBiome('astral', 'gauntlet').variant).toBe('gauntlet');
+    expect(resolveBeltBiome('keep', 'sunspire').id).toBe('sunspire');
+    expect(resolveBeltBiome('canopy', 'bamboo').id).toBe('bamboo');
+    expect(resolveBeltBiome('foundry', 'harbor').id).toBe('harbor');
+    expect(resolveBeltBiome('astral', 'obsidian').id).toBe('obsidian');
+    expect(new Set(PVE_SCROLL_BIOMES.map((b) => resolveBeltBiome('keep', b).id)).size).toBe(12);
+    expect(new Set(PVE_SCROLL_BIOMES.map((b) => resolveBeltBiome('keep', b).variant)).size).toBe(
+      16,
+    );
 
     // 2) Zero per-frame object allocations in ArenaCamera.getImpulseOffset() & ArenaSensoryState
     const cam = new ArenaCamera();
@@ -4297,23 +4321,12 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       midSpy.mockRestore();
       expect(createdSurfaces.some((s) => s.compositeOps.includes('destination-in'))).toBe(true);
 
-      // Render all 8 belt biomes cleanly on high tier (dpr=2 -> 2.0x HiDPI), then switch to medium (1.0x) and dispose
+      // Render all 16 belt biomes cleanly on high tier (dpr=2 -> 2.0x HiDPI), then switch to medium (1.0x) and dispose
       const { canvas, ctx } = createMockCanvas();
       const renderer = new CanvasArenaRenderer(canvas);
       renderer.resize(1280, 720, 2);
 
-      const biomeThemes = [
-        'keep',
-        'river',
-        'canopy',
-        'glacier',
-        'foundry',
-        'arcade',
-        'abyss',
-        'citadel',
-      ] as const;
-
-      for (const biomeTheme of biomeThemes) {
+      for (const biomeTheme of PVE_SCROLL_BIOMES) {
         const snap = makeSnapshot({
           arena: {
             ...makeSnapshot().arena,

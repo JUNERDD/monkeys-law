@@ -5,6 +5,8 @@ import {
   type BeltBiomeSpec,
 } from './beltBiomePalettes.js';
 import { paintAbyssMidWall, paintCitadelMidWall } from './beltMidWallsArcane.js';
+import { paintBambooMidWall, paintSunspireMidWall } from './beltMidWallsExpansion.js';
+import { paintHarborMidWall, paintObsidianMidWall } from './beltMidWallsExpansionDark.js';
 import { paintArcadeMidWall, paintFoundryMidWall } from './beltMidWallsIndustrial.js';
 import {
   BELT_WALL_H,
@@ -62,6 +64,18 @@ export function paintBeltBiomeMidWall(
       return;
     case 'citadel':
       paintCitadelMidWall(ctx, b, variant);
+      return;
+    case 'sunspire':
+      paintSunspireMidWall(ctx, b, variant);
+      return;
+    case 'bamboo':
+      paintBambooMidWall(ctx, b, variant);
+      return;
+    case 'harbor':
+      paintHarborMidWall(ctx, b, variant);
+      return;
+    case 'obsidian':
+      paintObsidianMidWall(ctx, b, variant);
       return;
     default:
       paintRampartsMidWall(ctx, b, variant);
