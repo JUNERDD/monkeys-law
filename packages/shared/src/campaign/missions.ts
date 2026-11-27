@@ -4,8 +4,11 @@ import { ACT2_CAMPAIGN_CHAPTERS } from './chaptersAct2.js';
 import { ACT3_CAMPAIGN_CHAPTERS } from './chaptersAct3.js';
 import { ACT4_CAMPAIGN_CHAPTERS } from './chaptersAct4.js';
 import { EXPANSION_EARLY_CHAPTERS } from './chaptersExpansionEarly.js';
+import { EXPANSION_HARBOR_CHAPTERS } from './chaptersExpansionHarbor.js';
 import { EXPANSION_LATE_CHAPTERS } from './chaptersExpansionLate.js';
+import { EXPANSION_SUNSPIRE_CHAPTERS } from './chaptersExpansionSunspire.js';
 import { EARLY_SIDE_QUEST_MISSIONS } from './sideQuestsEarly.js';
+import { EXPANSION_SIDE_QUEST_MISSIONS } from './sideQuestsExpansion.js';
 import { LATE_SIDE_QUEST_MISSIONS } from './sideQuestsLate.js';
 import {
   CAMPAIGN_MISSION_IDS,
@@ -19,7 +22,7 @@ import {
 } from './types.js';
 
 // ---------------------------------------------------------------------------
-// Unified Campaign & Side-Quest Mission Registry (12 Main + 4 Side Quests)
+// Unified Campaign & Side-Quest Mission Registry (16 Main + 6 Side Quests)
 // ---------------------------------------------------------------------------
 
 export const MAIN_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
@@ -29,17 +32,22 @@ export const MAIN_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
   ACT2_CAMPAIGN_CHAPTERS[0]!, // 4: ch3_sky_citadel
   EXPANSION_EARLY_CHAPTERS[1]!, // 5: ch_2b_goblin_siege
   ACT2_CAMPAIGN_CHAPTERS[1]!, // 6: ch4_frostpeak_glacier
-  ACT3_CAMPAIGN_CHAPTERS[0]!, // 7: ch5_magma_foundry
-  ACT3_CAMPAIGN_CHAPTERS[1]!, // 8: ch6_neon_arcade
-  EXPANSION_LATE_CHAPTERS[0]!, // 9: ch_3b_necromancer_crypt
-  ACT4_CAMPAIGN_CHAPTERS[0]!, // 10: ch7_sunken_abyss
-  EXPANSION_LATE_CHAPTERS[1]!, // 11: ch_4a_astral_gauntlet
-  FINALE_CAMPAIGN_CHAPTER, // 12: ch8_astral_colosseum
+  EXPANSION_SUNSPIRE_CHAPTERS[0]!, // 7: ch_2c_sunspire_caravan
+  EXPANSION_SUNSPIRE_CHAPTERS[1]!, // 8: ch_2d_mirage_citadel
+  ACT3_CAMPAIGN_CHAPTERS[0]!, // 9: ch5_magma_foundry
+  ACT3_CAMPAIGN_CHAPTERS[1]!, // 10: ch6_neon_arcade
+  EXPANSION_HARBOR_CHAPTERS[0]!, // 11: ch_3c_clockwork_docks
+  EXPANSION_LATE_CHAPTERS[0]!, // 12: ch_3b_necromancer_crypt
+  ACT4_CAMPAIGN_CHAPTERS[0]!, // 13: ch7_sunken_abyss
+  EXPANSION_LATE_CHAPTERS[1]!, // 14: ch_4a_astral_gauntlet
+  EXPANSION_HARBOR_CHAPTERS[1]!, // 15: ch_4b_obsidian_tribunal
+  FINALE_CAMPAIGN_CHAPTER, // 16: ch8_astral_colosseum
 ];
 
 export const SIDE_QUEST_MISSIONS: readonly CampaignMissionDef[] = [
   ...EARLY_SIDE_QUEST_MISSIONS,
   ...LATE_SIDE_QUEST_MISSIONS,
+  ...EXPANSION_SIDE_QUEST_MISSIONS,
 ];
 
 export const CAMPAIGN_MISSIONS: readonly CampaignMissionDef[] = [

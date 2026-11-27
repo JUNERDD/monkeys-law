@@ -36,7 +36,7 @@ export const BLAST_ZONE_DEFAULT = {
 } as const;
 
 export const WORLD_COORD_MIN = -12000;
-export const WORLD_COORD_MAX = 12000;
+export const WORLD_COORD_MAX = 18000;
 export const TERMINAL_SPEED = 1600;
 
 /** Dynamic platform-fighter camera zoom bounds tuned for sprawling Standard to Colossal stages. */
@@ -127,6 +127,7 @@ export const PHASE_DURATIONS = {
 
 export const PVE_PHASE_DURATIONS = {
   WORLD_MAP: 0,
+  PVE_TOWN: 0,
   PVE_CROSSROADS: 45,
   STORY_BRIEFING: 35,
   WAVE_CLEAR: 4,

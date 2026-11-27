@@ -80,23 +80,29 @@ function makeBasePlayer(overrides: Partial<PackedPlayer> = {}): PackedPlayer {
 
 function makeRichPveState(): PackedPveState {
   return {
-    missionId: 'ch1_crownhold_keep',
+    missionId: 'ch_2c_sunspire_caravan',
     isSideQuest: false,
-    chapterNumber: 1,
-    chapterTitle: 'Crownhold Keep',
-    chapterTitleZh: '王冠堡垒',
+    chapterNumber: 7,
+    chapterTitle: 'Sunspire Caravan Raid',
+    chapterTitleZh: '第七章：日尖商队突围',
     difficulty: 'hard',
-    waveIndex: 2,
-    totalWaves: 3,
+    waveIndex: 5,
+    totalWaves: 6,
     enemiesRemaining: 5,
-    enemiesDefeatedTotal: 11,
-    activeRelicIds: ['relic_titan_heart', 'relic_paw_blessing'],
-    completedChapters: ['ch1_crownhold_keep'],
-    completedSideQuests: [],
+    enemiesDefeatedTotal: 21,
+    activeRelicIds: ['relic_titan_heart', 'relic_sunspire_compass'],
+    completedChapters: ['ch1_crownhold_keep', 'ch_2c_sunspire_caravan'],
+    completedSideQuests: ['sq_caravan_escort'],
     discoveredSecrets: ['easter_golden_paw'],
     trueEndingUnlocked: false,
     campaignElapsedSec: 128.4,
     partyGold: 240,
+    currentTownId: 'town_sunspire_oasis',
+    talkedNpcIds: ['elder_rowan', 'peddler_pip'],
+    activeTownBuff: 'fortune_dumplings',
+    activeBounties: [{ bountyId: 'bounty_sunspire_caravan', progress: 1, completed: true }],
+    completedBountyIds: ['bounty_ironpaw_sweep'],
+    purchasedCurioIds: ['curio_training_tome'],
   };
 }
 
@@ -553,6 +559,16 @@ describe('bin_v1 Zero-Dependency Binary Wire Codec', () => {
     expect(minDecoded).toEqual(minimalMsg);
     expect(SnapshotMessageSchema.safeParse(minDecoded).success).toBe(true);
     expect(isFastValidSnapshotMessage(minDecoded)).toBe(true);
+
+    // Also verify PVE_TOWN phase + new expansion mapId round-trip cleanly in binary codec
+    const townMsg = makeFullSnapshot(true);
+    townMsg.snapshot.phase = 'PVE_TOWN';
+    townMsg.snapshot.arena.mapId = 'sunspire_bazaar';
+    const townBytes = encodeBinarySnapshot(townMsg);
+    const townDecoded = decodeBinaryServerFrame(townBytes);
+    expect(townDecoded).toEqual(townMsg);
+    expect(SnapshotMessageSchema.safeParse(townDecoded).success).toBe(true);
+    expect(isFastValidSnapshotMessage(townDecoded)).toBe(true);
   });
 
   it('achieves >=74% SNAPSHOT bandwidth reduction on realistic multi-platform arenas', () => {

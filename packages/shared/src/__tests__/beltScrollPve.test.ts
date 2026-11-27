@@ -11,13 +11,23 @@ import {
   MAP_PROP_KINDS,
   PVE_ARMORY_WEAPONS,
   PVE_ARMORY_WEAPON_IDS,
+  PVE_BOUNTY_CATALOG,
+  PVE_BOUNTY_IDS,
   PVE_CROSSROADS_ENCOUNTERS,
+  PVE_CURIO_CATALOG,
+  PVE_CURIO_OFFER_IDS,
   PVE_KINGDOMS,
   PVE_LOOT_CATALOG,
   PVE_LOOT_KINDS,
   PVE_MOUNT_CATALOG,
   PVE_MOUNT_KINDS,
+  PVE_NPC_CATALOG,
+  PVE_NPC_IDS,
   PVE_SCROLL_STAGES,
+  PVE_TOWN_BUFF_CATALOG,
+  PVE_TOWN_BUFF_IDS,
+  PVE_TOWN_CATALOG,
+  PVE_TOWN_IDS,
   PVE_WORLD_MAP_NODES,
   PVE_WORLD_MAP_NODE_IDS,
   SensoryEventSchema,
@@ -29,9 +39,14 @@ import {
   getEnemyArchetype,
   getInitialUnlockedMapNodeIds,
   getPveArmoryWeapon,
+  getPveBountyDef,
+  getPveCurioOfferDef,
   getPveLootDef,
   getPveMountDef,
+  getPveNpcDef,
   getPveScrollStage,
+  getPveTownBuffDef,
+  getPveTownDef,
   getWorldMapNode,
   isCampaignMissionId,
   isMainChapterId,
@@ -40,7 +55,7 @@ import {
   type WorldView,
 } from '../index.js';
 
-describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll Stages, World Map, Crossroads)', () => {
+describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll Stages, World Map, Towns/NPCs, Crossroads)', () => {
   it('validates all 8 Spirit Companions, 18 Persistent Armory Weapons, 9 Loot Drops, and 4 Battle Mounts', () => {
     expect(COMPANION_IDS).toHaveLength(8);
     expect(COMPANION_CATALOG).toHaveLength(8);
@@ -85,23 +100,27 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
     }
   });
 
-  it('validates all 12 Belt-Scroll Stages with monotonic zones, valid bounds, props, mounts, and spawns', () => {
-    expect(PVE_SCROLL_STAGES).toHaveLength(12);
+  it('validates all 16 expanded Belt-Scroll Stages (8800..13600px, 5..7 zones) with camps, defense waves & elevated platforms', () => {
+    expect(PVE_SCROLL_STAGES).toHaveLength(16);
     const propKindSet = new Set<string>(MAP_PROP_KINDS);
     const mountKindSet = new Set<string>(PVE_MOUNT_KINDS);
+    const npcIdSet = new Set<string>(PVE_NPC_IDS);
+    const buffIdSet = new Set<string>(PVE_TOWN_BUFF_IDS);
 
     for (const chapterId of MAIN_CHAPTER_IDS) {
       const stage = getPveScrollStage(chapterId);
       expect(stage.missionId).toBe(chapterId);
-      expect(stage.stageWidth).toBeGreaterThanOrEqual(5400);
-      expect(stage.stageWidth).toBeLessThanOrEqual(7800);
+      expect(stage.stageWidth).toBeGreaterThanOrEqual(8800);
+      expect(stage.stageWidth).toBeLessThanOrEqual(13600);
       expect(stage.stageWidth).toBeLessThanOrEqual(WORLD_COORD_MAX);
       expect(stage.beltPlane.minZ).toBe(-140);
       expect(stage.beltPlane.maxZ).toBe(140);
       expect(stage.beltPlane.groundY).toBe(220);
-      expect(stage.zones.length).toBeGreaterThanOrEqual(3);
-      expect(stage.zones.length).toBeLessThanOrEqual(4);
+      expect(stage.zones.length).toBeGreaterThanOrEqual(5);
+      expect(stage.zones.length).toBeLessThanOrEqual(7);
 
+      let hasWayfarerCamp = false;
+      let hasElevatedPlatforms = false;
       let prevTrigger = -1;
       for (let i = 0; i < stage.zones.length; i++) {
         const z = stage.zones[i]!;
@@ -127,19 +146,54 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
         for (const s of z.spawns) {
           expect(getEnemyArchetype(s.archetypeId)).toBeDefined();
         }
+        if (z.reinforcementWaves) {
+          for (const rw of z.reinforcementWaves) {
+            expect(rw.delaySeconds).toBeGreaterThan(0);
+            expect(rw.spawns.length).toBeGreaterThanOrEqual(1);
+            for (const rs of rw.spawns) {
+              expect(getEnemyArchetype(rs.archetypeId)).toBeDefined();
+            }
+          }
+        }
+        if (z.elevatedPlatforms && z.elevatedPlatforms.length > 0) {
+          hasElevatedPlatforms = true;
+          for (const ep of z.elevatedPlatforms) {
+            expect(ep.x).toBeGreaterThanOrEqual(z.lockMinX);
+            expect(ep.x).toBeLessThanOrEqual(z.lockMaxX);
+            expect(ep.width).toBeGreaterThanOrEqual(120);
+            expect(ep.y).toBeLessThan(stage.beltPlane.groundY);
+          }
+        }
+        if (z.kind === 'wayfarer_camp') {
+          hasWayfarerCamp = true;
+          expect(z.campEncounter).toBeDefined();
+          expect(npcIdSet.has(z.campEncounter!.npcId)).toBe(true);
+          expect(z.campEncounter!.healPct).toBeGreaterThan(0);
+          expect(z.campEncounter!.bonusGold).toBeGreaterThan(0);
+          if (z.campEncounter!.grantBuffId) {
+            expect(buffIdSet.has(z.campEncounter!.grantBuffId)).toBe(true);
+          }
+        }
+        if (z.kind === 'outpost_defense') {
+          expect(z.holdoutSeconds).toBeGreaterThanOrEqual(15);
+          expect((z.reinforcementWaves ?? []).length).toBeGreaterThanOrEqual(2);
+        }
       }
+      expect(hasWayfarerCamp).toBe(true);
+      expect(hasElevatedPlatforms).toBe(true);
       expect(stage.zones[stage.zones.length - 1]?.kind).toBe('boss_arena');
     }
   });
 
-  it('validates the Kingdom Overworld Map DAG (12 stages, 3 shops, 3 crossroads, 4 shrines) and 12 Crossroads Encounters', () => {
-    expect(PVE_KINGDOMS).toHaveLength(4);
-    expect(PVE_WORLD_MAP_NODE_IDS).toHaveLength(22);
-    expect(PVE_WORLD_MAP_NODES).toHaveLength(22);
-    expect(getInitialUnlockedMapNodeIds()).toEqual(['node_ch1_keep']);
+  it('validates the 6-Kingdom Overworld Map DAG (32 nodes), 4 Sanctuary Towns, 6 NPCs, 4 Buffs, 6 Curios, 10 Bounties & 12 Crossroads', () => {
+    expect(PVE_KINGDOMS).toHaveLength(6);
+    expect(PVE_WORLD_MAP_NODE_IDS).toHaveLength(32);
+    expect(PVE_WORLD_MAP_NODES).toHaveLength(32);
+    expect(getInitialUnlockedMapNodeIds()).toEqual(['node_ch1_keep', 'node_town_oakhaven']);
 
-    const counts = { stage: 0, shop: 0, crossroads: 0, shrine: 0 };
+    const counts = { stage: 0, town: 0, shop: 0, crossroads: 0, shrine: 0 };
     const nodeIds = new Set<string>(PVE_WORLD_MAP_NODE_IDS);
+    const townIdsSeen = new Set<string>();
     for (const node of PVE_WORLD_MAP_NODES) {
       expect(getWorldMapNode(node.id)).toBe(node);
       counts[node.kind]++;
@@ -157,8 +211,70 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
       if (node.kind === 'stage' || node.kind === 'shrine') {
         expect(isCampaignMissionId(node.missionId)).toBe(true);
       }
+      if (node.kind === 'town') {
+        expect(node.townId).toBeDefined();
+        expect(getPveTownDef(node.townId!)).toBeDefined();
+        townIdsSeen.add(node.townId!);
+      }
     }
-    expect(counts).toEqual({ stage: 12, shop: 3, crossroads: 3, shrine: 4 });
+    expect(counts).toEqual({ stage: 16, town: 4, shop: 3, crossroads: 3, shrine: 6 });
+    expect(townIdsSeen.size).toBe(4);
+
+    // 4 Sanctuary Towns, 6 NPCs, 4 Inn Buffs, 6 Curios, 10 Bounties
+    expect(PVE_TOWN_IDS).toHaveLength(4);
+    expect(PVE_TOWN_CATALOG).toHaveLength(4);
+    for (const town of PVE_TOWN_CATALOG) {
+      expect(getPveTownDef(town.id)).toBe(town);
+      expect(town.nameZh.trim().length).toBeGreaterThan(0);
+      expect(town.descriptionZh.trim().length).toBeGreaterThan(0);
+      expect(town.artPath).toMatch(/^\/art\/story\/town-[a-z-]+\.jpg$/);
+      expect(town.npcIds.length).toBeGreaterThanOrEqual(5);
+      for (const npcId of town.npcIds) expect(getPveNpcDef(npcId)).toBeDefined();
+      for (const buffId of town.availableBuffIds) expect(getPveTownBuffDef(buffId)).toBeDefined();
+      for (const curioId of town.availableCurioIds)
+        expect(getPveCurioOfferDef(curioId)).toBeDefined();
+      for (const bountyId of town.availableBountyIds)
+        expect(getPveBountyDef(bountyId)).toBeDefined();
+    }
+
+    expect(PVE_NPC_IDS).toHaveLength(6);
+    expect(PVE_NPC_CATALOG).toHaveLength(6);
+    for (const npc of PVE_NPC_CATALOG) {
+      expect(getPveNpcDef(npc.id)).toBe(npc);
+      expect(npc.nameZh.trim().length).toBeGreaterThan(0);
+      expect(npc.portraitPath).toMatch(/^\/art\/story\/npc-[a-z-]+\.png$/);
+      expect(npc.firstTalkGift.amount).toBeGreaterThan(0);
+      expect(npc.dialogue.greetingZh.trim().length).toBeGreaterThan(0);
+      expect(npc.dialogue.rumorZh.trim().length).toBeGreaterThan(0);
+      expect(npc.dialogue.loreZh.trim().length).toBeGreaterThan(0);
+    }
+
+    expect(PVE_TOWN_BUFF_IDS).toHaveLength(4);
+    expect(PVE_TOWN_BUFF_CATALOG).toHaveLength(4);
+    for (const buff of PVE_TOWN_BUFF_CATALOG) {
+      expect(getPveTownBuffDef(buff.id)).toBe(buff);
+      expect(buff.goldCost).toBeGreaterThan(0);
+      expect(buff.descriptionZh.trim().length).toBeGreaterThan(0);
+    }
+
+    expect(PVE_CURIO_OFFER_IDS).toHaveLength(6);
+    expect(PVE_CURIO_CATALOG).toHaveLength(6);
+    for (const offer of PVE_CURIO_CATALOG) {
+      expect(getPveCurioOfferDef(offer.id)).toBe(offer);
+      expect(offer.goldCost).toBeGreaterThan(0);
+      expect(offer.descriptionZh.trim().length).toBeGreaterThan(0);
+    }
+
+    expect(PVE_BOUNTY_IDS).toHaveLength(10);
+    expect(PVE_BOUNTY_CATALOG).toHaveLength(10);
+    for (const bounty of PVE_BOUNTY_CATALOG) {
+      expect(getPveBountyDef(bounty.id)).toBe(bounty);
+      expect(bounty.targetCount).toBeGreaterThan(0);
+      expect(bounty.rewardGold).toBeGreaterThan(0);
+      expect(bounty.rewardXp).toBeGreaterThan(0);
+      expect(bounty.titleZh.trim().length).toBeGreaterThan(0);
+      expect(getPveNpcDef(bounty.issuerNpcId)).toBeDefined();
+    }
 
     expect(CROSSROADS_ENCOUNTER_IDS).toHaveLength(12);
     expect(PVE_CROSSROADS_ENCOUNTERS).toHaveLength(12);
@@ -183,10 +299,10 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
     }
   });
 
-  it('validates new PvE ClientMessages, v2 SYNC_CAMPAIGN_PROGRESS, SensoryEvents, and PvE Mod API contracts', () => {
+  it('validates all PvE & Town ClientMessages, v3 SYNC_CAMPAIGN_PROGRESS, SensoryEvents, and PvE Mod API contracts', () => {
     const validMessages = [
-      { type: 'SELECT_MAP_NODE', nodeId: 'node_ch1_keep' },
-      { type: 'ENTER_MAP_NODE', nodeId: 'node_crossroads_1' },
+      { type: 'SELECT_MAP_NODE', nodeId: 'node_town_oakhaven' },
+      { type: 'ENTER_MAP_NODE', nodeId: 'node_town_sunspire' },
       { type: 'ALLOCATE_STAT_POINT', stat: 'str' },
       { type: 'EQUIP_PVE_LOADOUT', weaponId: 'molten_greatsword', companionId: 'pippin_jay' },
       { type: 'EQUIP_PVE_LOADOUT', companionId: null },
@@ -194,15 +310,26 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
       { type: 'BUY_SHOP_ITEM', itemKind: 'armory_weapon', itemId: 'goblin_boomhammer' },
       { type: 'SUBMIT_CROSSROADS_BARGAIN', choiceId: 'buy_spicy_cleaver' },
       { type: 'SUBMIT_CROSSROADS_BARGAIN', customWishText: 'Make a blazing giant fork!' },
+      { type: 'TOWN_TALK_NPC', npcId: 'elder_rowan' },
+      { type: 'TOWN_ORDER_MEAL', buffId: 'hearth_stew' },
+      { type: 'TOWN_ACCEPT_BOUNTY', bountyId: 'bounty_ironpaw_sweep' },
+      { type: 'TOWN_CLAIM_BOUNTY', bountyId: 'bounty_ironpaw_sweep' },
+      { type: 'TOWN_BUY_CURIO', offerId: 'curio_training_tome' },
+      { type: 'LEAVE_TOWN' },
       {
         type: 'SYNC_CAMPAIGN_PROGRESS',
-        completedChapters: ['ch1_crownhold_keep', 'ch_1b_river_rapids'],
-        completedSideQuests: [],
+        completedChapters: ['ch1_crownhold_keep', 'ch_2c_sunspire_caravan'],
+        completedSideQuests: ['sq_caravan_escort'],
         discoveredSecrets: ['easter_golden_paw'],
-        schemaVersion: 2,
-        partyGold: 320,
-        unlockedNodeIds: ['node_ch1_keep', 'node_shop_keep', 'node_ch1b_rapids'],
+        schemaVersion: 3,
+        partyGold: 420,
+        unlockedNodeIds: ['node_ch1_keep', 'node_town_oakhaven', 'node_town_sunspire'],
         completedNodeIds: ['node_ch1_keep'],
+        talkedNpcIds: ['elder_rowan', 'innkeeper_mira'],
+        activeTownBuff: 'hearth_stew',
+        activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 12, completed: false }],
+        completedBountyIds: ['bounty_canopy_culling'],
+        purchasedCurioIds: ['curio_training_tome'],
       },
     ] as const;
 
@@ -210,7 +337,14 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
       expect(ClientMessageSchema.safeParse(msg).success).toBe(true);
     }
 
-    // Empty bargain without choiceId or customWishText is rejected
+    // Strict rejection on invalid Town / Crossroads message payloads
+    expect(
+      ClientMessageSchema.safeParse({ type: 'TOWN_TALK_NPC', npcId: 'bogus_npc' }).success,
+    ).toBe(false);
+    expect(
+      ClientMessageSchema.safeParse({ type: 'TOWN_ORDER_MEAL', buffId: 'mystery_soup' }).success,
+    ).toBe(false);
+    expect(ClientMessageSchema.safeParse({ type: 'LEAVE_TOWN', extra: 1 }).success).toBe(false);
     expect(ClientMessageSchema.safeParse({ type: 'SUBMIT_CROSSROADS_BARGAIN' }).success).toBe(
       false,
     );

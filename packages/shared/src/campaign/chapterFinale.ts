@@ -7,9 +7,9 @@ import type { CampaignMissionDef } from './types.js';
 export const FINALE_CAMPAIGN_CHAPTER: CampaignMissionDef = {
   id: 'ch8_astral_colosseum',
   isSideQuest: false,
-  chapterNumber: 12,
+  chapterNumber: 16,
   title: 'Coronation at Astral Colosseum',
-  titleZh: '第十二章：星穹圣殿的加冕',
+  titleZh: '第十六章：星穹圣殿的加冕',
   subtitle: 'Grand Finale — Reforging the Crown',
   subtitleZh: '终章 · 重铸星穹之冠',
   estimatedMinutes: 12,

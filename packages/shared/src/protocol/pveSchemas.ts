@@ -5,6 +5,13 @@ import {
   CrossroadsWaveTwistSchema,
 } from '../campaign/crossroadsTypes.js';
 import {
+  PveBountyIdSchema,
+  PveCurioOfferIdSchema,
+  PveNpcIdSchema,
+  PveTownBuffIdSchema,
+  PveTownIdSchema,
+} from '../campaign/townTypes.js';
+import {
   CampaignMissionIdSchema,
   CampaignRelicIdSchema,
   EasterEggIdSchema,
@@ -19,7 +26,7 @@ import { DifficultyLevelSchema } from '../difficulty.js';
 export { StoryDialogueLineSchema, type StoryDialogueLine };
 
 // ---------------------------------------------------------------------------
-// PvE Campaign, Belt-Scroll, RPG Progression & Crossroads Snapshot Schemas
+// PvE Campaign, Belt-Scroll, Town/NPC, Bounty & Crossroads Snapshot Schemas
 // ---------------------------------------------------------------------------
 
 export const PveObjectiveSnapshotSchema = z
@@ -96,6 +103,16 @@ export const HeroPveProgressSchema = z
 
 export type HeroPveProgress = z.infer<typeof HeroPveProgressSchema>;
 
+export const PackedPveBountyProgressSchema = z
+  .object({
+    bountyId: PveBountyIdSchema,
+    progress: z.number().int().nonnegative(),
+    completed: z.boolean(),
+  })
+  .strict();
+
+export type PackedPveBountyProgress = z.infer<typeof PackedPveBountyProgressSchema>;
+
 export const PackedCrossroadsChoiceSchema = z
   .object({
     id: z.string().min(1).max(48),
@@ -146,12 +163,12 @@ export const PackedPveStateSchema = z
   .object({
     missionId: CampaignMissionIdSchema,
     isSideQuest: z.boolean(),
-    chapterNumber: z.number().int().min(0).max(12),
+    chapterNumber: z.number().int().min(0).max(24),
     chapterTitle: z.string().min(1).max(64),
     chapterTitleZh: z.string().min(1).max(64),
     difficulty: DifficultyLevelSchema,
-    waveIndex: z.number().int().min(0).max(8),
-    totalWaves: z.number().int().min(1).max(8),
+    waveIndex: z.number().int().min(0).max(12),
+    totalWaves: z.number().int().min(1).max(12),
     enemiesRemaining: z.number().int().nonnegative(),
     enemiesDefeatedTotal: z.number().int().nonnegative(),
     objective: PveObjectiveSnapshotSchema.optional(),
@@ -164,10 +181,10 @@ export const PackedPveStateSchema = z
     activeRelicIds: z.array(CampaignRelicIdSchema).max(16),
     relicChoices: z.array(CampaignRelicIdSchema).max(3).optional(),
     relicPickedId: CampaignRelicIdSchema.nullable().optional(),
-    completedChapters: z.array(MainChapterIdSchema).max(12),
-    completedSideQuests: z.array(SideQuestIdSchema).max(4),
+    completedChapters: z.array(MainChapterIdSchema).max(24),
+    completedSideQuests: z.array(SideQuestIdSchema).max(12),
     unlockedSideQuestId: SideQuestIdSchema.nullable().optional(),
-    discoveredSecrets: z.array(EasterEggIdSchema).max(6),
+    discoveredSecrets: z.array(EasterEggIdSchema).max(12),
     trueEndingUnlocked: z.boolean(),
     campaignElapsedSec: z.number().finite().nonnegative(),
     nextMissionId: CampaignMissionIdSchema.nullable().optional(),
@@ -177,12 +194,19 @@ export const PackedPveStateSchema = z
     stageStyle: z.enum(['arena', 'belt_scroll']).optional(),
     scrollBounds: PveScrollBoundsSchema.optional(),
     currentNodeId: z.string().min(1).max(64).optional(),
-    unlockedNodeIds: z.array(z.string().min(1).max(64)).max(32).optional(),
-    completedNodeIds: z.array(z.string().min(1).max(64)).max(32).optional(),
+    unlockedNodeIds: z.array(z.string().min(1).max(64)).max(48).optional(),
+    completedNodeIds: z.array(z.string().min(1).max(64)).max(48).optional(),
     partyGold: z.number().int().nonnegative().optional(),
     heroProgress: z.record(z.string().min(1).max(64), HeroPveProgressSchema).optional(),
-    forgedGear: z.array(ForgedPveGearSchema).max(16).optional(),
+    forgedGear: z.array(ForgedPveGearSchema).max(24).optional(),
     crossroads: PackedCrossroadsStateSchema.optional(),
+    // Sanctuary Town Hubs, Interactive NPCs, Inn Buffs & Guild Bounties (Optional)
+    currentTownId: PveTownIdSchema.optional(),
+    talkedNpcIds: z.array(PveNpcIdSchema).max(24).optional(),
+    activeTownBuff: PveTownBuffIdSchema.optional(),
+    activeBounties: z.array(PackedPveBountyProgressSchema).max(4).optional(),
+    completedBountyIds: z.array(PveBountyIdSchema).max(24).optional(),
+    purchasedCurioIds: z.array(PveCurioOfferIdSchema).max(16).optional(),
   })
   .strict();
 

@@ -9,6 +9,7 @@ import {
   BuyShopItemMessageSchema,
   EnterMapNodeMessageSchema,
   EquipPveLoadoutMessageSchema,
+  LeaveTownMessageSchema,
   NextChapterMessageSchema,
   PickRelicMessageSchema,
   RetryChapterMessageSchema,
@@ -16,6 +17,11 @@ import {
   SkipStoryMessageSchema,
   SubmitCrossroadsBargainMessageSchema,
   SyncCampaignProgressMessageSchema,
+  TownAcceptBountyMessageSchema,
+  TownBuyCurioMessageSchema,
+  TownClaimBountyMessageSchema,
+  TownOrderMealMessageSchema,
+  TownTalkNpcMessageSchema,
 } from './pve.js';
 
 // ---------------------------------------------------------------------------
@@ -148,6 +154,12 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   EquipPveLoadoutMessageSchema,
   BuyShopItemMessageSchema,
   SubmitCrossroadsBargainMessageSchema,
+  TownTalkNpcMessageSchema,
+  TownOrderMealMessageSchema,
+  TownAcceptBountyMessageSchema,
+  TownClaimBountyMessageSchema,
+  TownBuyCurioMessageSchema,
+  LeaveTownMessageSchema,
   SyncCampaignProgressMessageSchema,
 ]);
 
