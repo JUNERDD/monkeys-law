@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: monkeys-law
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    domains:
+      - monkeyslaw.cc
+    envVars:
+      - key: HOST
+        value: '0.0.0.0'
+      - key: PORT
+        value: '3001'
+      - key: TRUST_PROXY
+        value: '1'
+      - key: COMPILE_WORKER_COUNT
+        value: '1'
+      - key: MONKEYS_LAW_CREDENTIAL_BACKEND
+        value: memory
+      - key: ALLOW_LOCAL_OLLAMA
+        value: 'false'
+      - key: ALLOW_LOCAL_LLM_PROVIDERS
+        value: 'false'
+      - key: ALLOW_CUSTOM_LLM_BASE_URL
+        value: 'false'

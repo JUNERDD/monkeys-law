@@ -1,0 +1,349 @@
+import { clamp } from '@monkeys-law/shared';
+import type { CameraMode, SensoryEvent, ServerSnapshot } from '@monkeys-law/shared';
+import { CanvasRectCache } from '../arena/canvasRectCache.js';
+import type { ArenaRenderer, ResolvedGraphicsProfile, ViewportSafeInsets } from '../arena/types.js';
+import { CanvasArenaRenderer } from '../arenaRenderer.js';
+import { resolveMapTheme } from '../arenaTheme.js';
+import {
+  DEFAULT_GRAPHICS_SETTINGS,
+  areResolvedGraphicsProfilesEqual,
+  resolveGraphicsProfile,
+} from '../graphicsSettings.js';
+import { SceneTextureUploader, acquireWebGL2Context, bindWebGLContextEvents } from './glContext.js';
+import { GlInstancedBatch } from './glInstancedBatch.js';
+import { GlPostProcessPipeline } from './glPostProcess.js';
+import type { WorldToUvTransform } from './glSceneExtract.js';
+import { hashSensoryEvents } from './glSensoryEvents.js';
+
+export interface HybridWebGL2RendererOptions {
+  readonly sceneCanvas?: HTMLCanvasElement;
+  readonly createScratchCanvas?: () => HTMLCanvasElement;
+}
+
+const EXTERNAL_INGEST_RING_SIZE = 8;
+
+/**
+ * Zero-dependency high-tier Hybrid WebGL2 Arena Compositor:
+ * delegates hand-inked vector-cel 2D rendering to an offscreen `CanvasArenaRenderer`,
+ * uploads via `texSubImage2D`, adds GPU instanced lights & sparks + Dual-Kawase Emissive Bloom
+ * + radial shockwave refraction + KO chromatic punch, and steps down to fast blit below `'high'`.
+ */
+export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
+  readonly backend = 'webgl2' as const;
+
+  private readonly canvas: HTMLCanvasElement;
+  private readonly sceneCanvas: HTMLCanvasElement;
+  private readonly sceneRenderer: CanvasArenaRenderer;
+  private readonly gl: WebGL2RenderingContext;
+  private readonly rectCache: CanvasRectCache;
+  private readonly sceneUploader: SceneTextureUploader;
+  private readonly instancedBatch: GlInstancedBatch;
+  private readonly postProcess: GlPostProcessPipeline;
+  private readonly unbindContextEvents: () => void;
+
+  private graphicsProfile = resolveGraphicsProfile(DEFAULT_GRAPHICS_SETTINGS, 'high');
+  private cssWidth = 1280;
+  private cssHeight = 720;
+  private contextLost = false;
+  private disposed = false;
+
+  private lastProcessedSnapshotTick: number | null = null;
+  private readonly externalIngestHashes = new Uint32Array(EXTERNAL_INGEST_RING_SIZE);
+  private externalIngestCursor = 0;
+
+  private lastLocalX = 0;
+  private lastLocalY = 0;
+  private hasLocalPos = false;
+  private readonly transform: WorldToUvTransform = {
+    originX: 640,
+    originY: 360,
+    scale: 1,
+    cssWidth: 1280,
+    cssHeight: 720,
+  };
+
+  constructor(canvas: HTMLCanvasElement, options?: HybridWebGL2RendererOptions) {
+    this.canvas = canvas;
+    const offscreen =
+      options?.sceneCanvas ??
+      options?.createScratchCanvas?.() ??
+      (typeof document !== 'undefined' ? document.createElement?.('canvas') : null);
+    if (!offscreen) throw new Error('Cannot create offscreen 2D scene canvas');
+    this.sceneCanvas = offscreen;
+    this.sceneRenderer = new CanvasArenaRenderer(this.sceneCanvas);
+
+    const gl = acquireWebGL2Context(canvas);
+    if (!gl) {
+      this.sceneRenderer.dispose();
+      throw new Error('Failed to acquire WebGL2 context');
+    }
+    this.gl = gl;
+    this.rectCache = new CanvasRectCache(canvas);
+
+    const initW = Math.max(1, canvas.clientWidth || 1280);
+    const initH = Math.max(1, canvas.clientHeight || 720);
+    this.cssWidth = Math.max(320, Math.floor(initW));
+    this.cssHeight = Math.max(240, Math.floor(initH));
+    this.sceneRenderer.resize(initW, initH);
+    this.syncBackingDimensions();
+
+    let uploader: SceneTextureUploader | null = null;
+    let batch: GlInstancedBatch | null = null;
+    try {
+      this.sceneUploader = uploader = new SceneTextureUploader(gl);
+      this.instancedBatch = batch = new GlInstancedBatch(gl);
+      this.postProcess = new GlPostProcessPipeline(gl, this.canvas.width, this.canvas.height);
+    } catch (err) {
+      batch?.dispose(gl);
+      uploader?.dispose(gl);
+      this.rectCache.dispose();
+      this.sceneRenderer.dispose();
+      throw err;
+    }
+
+    this.unbindContextEvents = bindWebGLContextEvents(
+      canvas,
+      () => {
+        this.contextLost = true;
+      },
+      () => {
+        if (this.disposed) return;
+        this.sceneUploader.rebuild(this.gl);
+        this.instancedBatch.rebuild(this.gl);
+        this.postProcess.rebuild(this.gl, this.canvas.width, this.canvas.height);
+        this.contextLost = false;
+      },
+    );
+  }
+
+  private getSceneRectOffset(): { readonly left: number; readonly top: number } {
+    const r = this.sceneCanvas.getBoundingClientRect?.();
+    return r ? { left: r.left, top: r.top } : { left: 0, top: 0 };
+  }
+
+  private syncBackingDimensions(): void {
+    const w = Math.max(1, this.sceneCanvas.width);
+    const h = Math.max(1, this.sceneCanvas.height);
+    if (this.canvas.width !== w) this.canvas.width = w;
+    if (this.canvas.height !== h) this.canvas.height = h;
+  }
+
+  private resolveLocalAnchor(): { readonly x: number; readonly y: number } {
+    return this.hasLocalPos
+      ? { x: this.lastLocalX, y: this.lastLocalY }
+      : this.sceneRenderer.getCameraWorldPosition();
+  }
+
+  isContextLost(): boolean {
+    return this.contextLost;
+  }
+  isFastBlitMode(): boolean {
+    return this.graphicsProfile.tier !== 'high';
+  }
+  getActiveLightCount(): number {
+    return this.instancedBatch.getActiveLightCount();
+  }
+  getActiveSparkCount(): number {
+    return this.instancedBatch.getActiveSparkCount();
+  }
+  getActiveShockwaveCount(): number {
+    return this.postProcess.getActiveShockwaveCount();
+  }
+  getChromaStrength(): number {
+    return this.postProcess.getChromaStrength();
+  }
+
+  resize(width: number, height: number, dpr?: number): void {
+    this.cssWidth = Math.max(320, Math.floor(width));
+    this.cssHeight = Math.max(240, Math.floor(height));
+    this.sceneRenderer.resize(width, height, dpr);
+    this.syncBackingDimensions();
+    this.rectCache.invalidate();
+    if (!this.contextLost && !this.disposed) {
+      this.postProcess.resize(this.gl, this.canvas.width, this.canvas.height);
+    }
+  }
+
+  setSafeInsets(insets: ViewportSafeInsets): void {
+    this.sceneRenderer.setSafeInsets(insets);
+  }
+  setLocale(locale: 'en' | 'zh-CN'): void {
+    this.sceneRenderer.setLocale(locale);
+  }
+  getGraphicsProfile(): ResolvedGraphicsProfile {
+    return this.sceneRenderer.getGraphicsProfile();
+  }
+  setCurrentFps(fps: number | null): void {
+    this.sceneRenderer.setCurrentFps(fps);
+  }
+  setCameraMode(mode: CameraMode): void {
+    this.sceneRenderer.setCameraMode(mode);
+  }
+  getCameraMode(): CameraMode {
+    return this.sceneRenderer.getCameraMode();
+  }
+  getCameraWorldPosition(): { x: number; y: number } {
+    return this.sceneRenderer.getCameraWorldPosition();
+  }
+
+  private resetTransientGpuEffects(): void {
+    this.instancedBatch.clear();
+    this.postProcess.clearEffects();
+    this.externalIngestHashes.fill(0);
+    this.externalIngestCursor = 0;
+  }
+
+  setGraphicsProfile(profile: ResolvedGraphicsProfile): void {
+    if (areResolvedGraphicsProfilesEqual(this.graphicsProfile, profile)) return;
+    const prevTier = this.graphicsProfile.tier;
+    this.graphicsProfile = { ...profile };
+    if (prevTier !== profile.tier) this.resetTransientGpuEffects();
+    this.sceneRenderer.setGraphicsProfile(profile);
+    this.syncBackingDimensions();
+    this.rectCache.invalidate();
+    if (!this.contextLost && !this.disposed && profile.tier === 'high') {
+      this.postProcess.resize(this.gl, this.canvas.width, this.canvas.height);
+    }
+  }
+
+  screenToWorld(screenX: number, screenY: number): { x: number; y: number } {
+    const dr = this.rectCache.get(this.cssWidth, this.cssHeight);
+    const sr = this.getSceneRectOffset();
+    return this.sceneRenderer.screenToWorld(screenX - dr.left + sr.left, screenY - dr.top + sr.top);
+  }
+
+  worldToScreen(worldX: number, worldY: number): { x: number; y: number } {
+    const dr = this.rectCache.get(this.cssWidth, this.cssHeight);
+    const sr = this.getSceneRectOffset();
+    const pt = this.sceneRenderer.worldToScreen(worldX, worldY);
+    return { x: dr.left + (pt.x - sr.left), y: dr.top + (pt.y - sr.top) };
+  }
+
+  ingestSensoryEvents(events: readonly SensoryEvent[], nowMs?: number): void {
+    this.sceneRenderer.ingestSensoryEvents(events, nowMs);
+    if (events.length === 0) return;
+    this.externalIngestHashes[this.externalIngestCursor] = hashSensoryEvents(events);
+    this.externalIngestCursor = (this.externalIngestCursor + 1) % EXTERNAL_INGEST_RING_SIZE;
+    if (this.graphicsProfile.tier === 'high') {
+      this.instancedBatch.ingestSensoryEvents(events);
+      this.postProcess.ingestSensoryEvents(events);
+    }
+  }
+
+  triggerLocalJumpFeedback(x: number, y: number, color: string): void {
+    this.sceneRenderer.triggerLocalJumpFeedback(x, y, color);
+  }
+  triggerLocalAttackFeedback(facing: 1 | -1, color: string): void {
+    this.sceneRenderer.triggerLocalAttackFeedback(facing, color);
+  }
+
+  triggerLocalSpecialFeedback(facing: 1 | -1, color: string): void {
+    this.sceneRenderer.triggerLocalSpecialFeedback(facing, color);
+    if (this.graphicsProfile.tier !== 'high') return;
+    const a = this.resolveLocalAnchor();
+    this.instancedBatch.triggerLocalBurst(a.x + facing * 18, a.y, color, false);
+  }
+
+  triggerLocalUltimateFeedback(facing: 1 | -1, color: string): void {
+    this.sceneRenderer.triggerLocalUltimateFeedback(facing, color);
+    if (this.graphicsProfile.tier !== 'high') return;
+    const a = this.resolveLocalAnchor();
+    this.instancedBatch.triggerLocalBurst(a.x + facing * 22, a.y, color, true);
+    this.postProcess.spawnShockwave(a.x, a.y, 0.4, 0.36, 0.03, 0.05, 0.7);
+    this.postProcess.triggerChromaticPunch(0.008);
+  }
+
+  render(
+    frame: ServerSnapshot | null,
+    nowMs: number,
+    dtSec: number,
+    localPlayerId: string | null,
+  ): void {
+    if (this.disposed) return;
+    const safeDt = clamp(dtSec, 0, 0.05);
+    this.sceneRenderer.render(frame, nowMs, dtSec, localPlayerId);
+
+    const local =
+      frame && localPlayerId
+        ? frame.players.find((p) => p.id === localPlayerId && p.lifecycle === 'ALIVE')
+        : undefined;
+    if (local) {
+      this.lastLocalX = local.x;
+      this.lastLocalY =
+        local.y + (typeof local.z === 'number' && Number.isFinite(local.z) ? local.z : 0);
+      this.hasLocalPos = true;
+    }
+    if (this.contextLost || this.gl.isContextLost?.()) return;
+
+    this.syncBackingDimensions();
+    this.sceneUploader.upload(this.gl, this.sceneCanvas);
+
+    if (this.graphicsProfile.tier !== 'high') {
+      if (frame !== null) this.lastProcessedSnapshotTick = frame.tick;
+      this.instancedBatch.step(safeDt);
+      this.postProcess.step(safeDt);
+      this.postProcess.renderFastBlit(
+        this.gl,
+        this.sceneUploader.texture,
+        this.canvas.width,
+        this.canvas.height,
+      );
+      return;
+    }
+
+    if (frame !== null && frame.tick !== this.lastProcessedSnapshotTick) {
+      this.lastProcessedSnapshotTick = frame.tick;
+      if (frame.events.length > 0) {
+        const hitIdx = this.externalIngestHashes.indexOf(hashSensoryEvents(frame.events));
+        if (hitIdx >= 0) {
+          this.externalIngestHashes[hitIdx] = 0;
+        } else {
+          this.instancedBatch.ingestSensoryEvents(frame.events);
+          this.postProcess.ingestSensoryEvents(frame.events);
+        }
+      }
+    }
+
+    const sr = this.getSceneRectOffset();
+    const p0 = this.sceneRenderer.worldToScreen(0, 0);
+    const p1 = this.sceneRenderer.worldToScreen(1, 0);
+    this.transform.originX = p0.x - sr.left;
+    this.transform.originY = p0.y - sr.top;
+    this.transform.scale = Math.max(0.05, p1.x - p0.x);
+    this.transform.cssWidth = this.cssWidth;
+    this.transform.cssHeight = this.cssHeight;
+
+    this.instancedBatch.step(safeDt);
+    this.instancedBatch.buildInstanceBuffer(frame, this.transform, nowMs);
+    this.postProcess.step(safeDt);
+
+    this.postProcess.renderHighTier(this.gl, {
+      sceneTexture: this.sceneUploader.texture,
+      instancedBatch: this.instancedBatch,
+      transform: this.transform,
+      backingWidth: this.canvas.width,
+      backingHeight: this.canvas.height,
+      enableVignette: this.graphicsProfile.enableBackdropVignette,
+      vignetteColor: resolveMapTheme(frame?.arena.mapId).vignetteEdge,
+      themeTint: frame?.arena.themeTint ?? null,
+    });
+  }
+
+  clearEffects(): void {
+    this.sceneRenderer.clearEffects();
+    this.resetTransientGpuEffects();
+    this.lastProcessedSnapshotTick = null;
+    this.hasLocalPos = false;
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.unbindContextEvents();
+    this.instancedBatch.dispose(this.gl);
+    this.postProcess.dispose(this.gl);
+    this.sceneUploader.dispose(this.gl);
+    this.rectCache.dispose();
+    this.sceneRenderer.dispose();
+  }
+}

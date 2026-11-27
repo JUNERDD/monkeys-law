@@ -1,0 +1,24 @@
+name: Feature Request
+description: Propose a new fighter, stage, weapon, campaign idea, AI provider, or engine improvement
+title: '[Feature]: '
+labels: ['enhancement']
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Motivation / Idea
+      description: What gameplay experience or engineering workflow would this improve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Design
+      description: Outline how it should behave, including PvP/PvE balance or security considerations.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Optional notes on alternative approaches or trade-offs.

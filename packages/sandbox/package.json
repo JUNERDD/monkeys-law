@@ -1,0 +1,33 @@
+{
+  "name": "@monkeys-law/sandbox",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "oxlint -c ../../.oxlintrc.json src",
+    "format": "oxfmt -c ../../.oxfmtrc.json .",
+    "format:check": "oxfmt -c ../../.oxfmtrc.json --check ."
+  },
+  "dependencies": {
+    "@monkeys-law/shared": "workspace:*",
+    "quickjs-emscripten": "^0.32.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  }
+}

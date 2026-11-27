@@ -1,0 +1,24 @@
+import type { CatalogMessages, CoreMessages } from './types/core.js';
+import type { GameplayMessages } from './types/gameplay.js';
+import type { ProviderMessages } from './types/providers.js';
+import type { PveMessages } from './types/pve.js';
+
+export { DEFAULT_LOCALE, LOCALE_CATALOG, SUPPORTED_LOCALES } from './types/core.js';
+export type {
+  ArenaEventTranslation,
+  AwardTranslation,
+  CameraModeTranslation,
+  CatalogMessages,
+  CoreMessages,
+  DifficultyTranslation,
+  FighterTranslation,
+  Locale,
+  LocaleMeta,
+  MapTranslation,
+} from './types/core.js';
+export type { GameplayMessages } from './types/gameplay.js';
+export type { ProviderMessages } from './types/providers.js';
+export type { PveMessages } from './types/pve.js';
+
+export interface TranslationMessages
+  extends CoreMessages, CatalogMessages, GameplayMessages, ProviderMessages, PveMessages {}

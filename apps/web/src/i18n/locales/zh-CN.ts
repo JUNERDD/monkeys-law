@@ -1,0 +1,14 @@
+import type { TranslationMessages } from '../types.js';
+import { ZH_CN_CATALOG_MESSAGES } from './zh-CN/catalogs.js';
+import { ZH_CN_CORE_MESSAGES } from './zh-CN/core.js';
+import { ZH_CN_GAMEPLAY_MESSAGES } from './zh-CN/gameplay.js';
+import { ZH_CN_PROVIDER_MESSAGES } from './zh-CN/providers.js';
+import { ZH_CN_PVE_MESSAGES } from './zh-CN/pve.js';
+
+export const ZH_CN_MESSAGES: TranslationMessages = {
+  ...ZH_CN_CORE_MESSAGES,
+  ...ZH_CN_CATALOG_MESSAGES,
+  ...ZH_CN_GAMEPLAY_MESSAGES,
+  ...ZH_CN_PROVIDER_MESSAGES,
+  ...ZH_CN_PVE_MESSAGES,
+};

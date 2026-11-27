@@ -1,0 +1,159 @@
+import { clamp, getDifficultyPreset } from '@monkeys-law/shared';
+import { ingestPlayerInputForPlayer } from '../physics/inputIngestion.js';
+import type { PlayerInput, PlayerState, WorldState } from '../world.js';
+import {
+  createBotContext,
+  findNearestHostile,
+  findRecoveryPlatform,
+  makeBotInput,
+} from './helpers.js';
+import { applyOffensiveMixups } from './offense.js';
+import { computePveEnemySpecialistInput } from './pveEnemyBrain.js';
+import {
+  tryLedgeRecovery,
+  tryOffStageRecovery,
+  trySmashChargeHold,
+  trySurvivalDi,
+} from './survival.js';
+import { tryBarrelReaction, tryCourierFlee, tryDefensiveGuard, tryMimicFlee } from './tactics.js';
+import { computeNavigationDraft, scanBotTargets } from './targeting.js';
+
+/**
+ * Computes a deterministic platform-fighter AI input for a single bot,
+ * parameterized by all 4 selectable difficulty presets (`casual` | `normal` | `hard` | `nightmare`),
+ * strict hostility filtering (zero friendly-fire), and PvE enemy/boss/mimic/courier AI styles.
+ */
+export function computeBotInput(
+  world: WorldState,
+  bot: PlayerState,
+  rng: () => number,
+): PlayerInput {
+  const ctx = createBotContext(world, bot);
+
+  const survivalDi = trySurvivalDi(bot, ctx);
+  if (survivalDi) return survivalDi;
+
+  const ledgeRecovery = tryLedgeRecovery(bot, rng);
+  if (ledgeRecovery) return ledgeRecovery;
+
+  const smashHold = trySmashChargeHold(bot, rng);
+  if (smashHold) return smashHold;
+
+  const recoveryPlat = findRecoveryPlatform(world, bot.x, bot.y);
+  const recoveryTopY = recoveryPlat ? recoveryPlat.y - recoveryPlat.h * 0.5 : 230;
+  const offStageRecovery = tryOffStageRecovery(world, bot, ctx, recoveryPlat, recoveryTopY, rng);
+  if (offStageRecovery) return offStageRecovery;
+
+  const courierFlee = tryCourierFlee(world, bot, ctx, rng);
+  if (courierFlee) return courierFlee;
+
+  const { nearest, nearestDist } = findNearestHostile(world, bot);
+
+  if (bot.team === 'enemies') {
+    const specialist = computePveEnemySpecialistInput(world, bot, ctx, nearest, nearestDist, rng);
+    if (specialist) return specialist;
+  }
+
+  const mimicFlee = tryMimicFlee(world, bot, ctx, nearest, nearestDist, rng);
+  if (mimicFlee) return mimicFlee;
+
+  const barrelReaction = tryBarrelReaction(world, bot);
+  if (barrelReaction) return barrelReaction;
+
+  const defensiveGuard = tryDefensiveGuard(world, bot, ctx, nearest, nearestDist, rng);
+  if (defensiveGuard) return defensiveGuard;
+
+  const targets = scanBotTargets(world, bot, ctx, nearestDist);
+  const draft = computeNavigationDraft(
+    world,
+    bot,
+    ctx,
+    nearest,
+    nearestDist,
+    targets,
+    recoveryPlat,
+    recoveryTopY,
+    rng,
+  );
+
+  if (
+    nearest &&
+    !targets.downedAlly &&
+    !targets.targetItem &&
+    (!targets.targetProp || nearestDist < 90)
+  ) {
+    applyOffensiveMixups(bot, ctx, nearest, nearestDist, draft, rng);
+  }
+
+  return makeBotInput(bot, {
+    moveX: draft.moveX,
+    moveY: draft.moveY,
+    jump: draft.jump,
+    attack: draft.attack,
+    special: draft.special,
+    shield: false,
+    downSkill: draft.downSkill,
+    ultimate: draft.ultimate,
+    throwItem: draft.throwItem,
+    aimX: nearest ? (nearest.x >= bot.x ? 1 : -1) : bot.facing,
+    aimY: draft.moveY,
+  });
+}
+
+const HELD_BOT_INPUT = {
+  seq: 0,
+  moveX: 0,
+  moveY: 0,
+  jump: false,
+  attack: false,
+  special: false,
+  shield: false,
+  downSkill: false,
+  ultimate: false,
+  throwItem: false,
+  aimX: 1,
+  aimY: 0,
+};
+
+/**
+ * Steps AI controllers for all active alive bots and feeds their inputs into the standard
+ * input ingestion pipeline, honoring `difficulty.bot.decisionIntervalTicks` deterministically.
+ */
+export function stepBots(world: WorldState): void {
+  if (world.phase !== 'LOBBY_WARMUP' && world.phase !== 'ROUND_ACTIVE') {
+    return;
+  }
+  const baseInterval = Math.max(1, getDifficultyPreset(world.difficulty).bot.decisionIntervalTicks);
+  for (let i = 0; i < world.players.length; i++) {
+    const p = world.players[i];
+    if (!p || !p.isBot || p.lifecycle !== 'ALIVE') {
+      continue;
+    }
+    const interval = p.bossEnraged ? Math.max(1, baseInterval - 1) : baseInterval;
+    const mustThinkNow =
+      interval <= 1 ||
+      !p.botLastInput ||
+      p.botDecisionTick < 0 ||
+      world.matchTick - p.botDecisionTick >= interval ||
+      p.actionState === 'ledge_hang' ||
+      p.actionState === 'smash_charge' ||
+      p.hitstunTicks > 0 ||
+      p.canHitCancel;
+
+    if (mustThinkNow) {
+      const botInput = computeBotInput(world, p, world.botRng);
+      p.botLastInput = botInput;
+      p.botDecisionTick = world.matchTick;
+      ingestPlayerInputForPlayer(world, p, botInput);
+    } else {
+      const prev = p.botLastInput!;
+      HELD_BOT_INPUT.seq = p.lastAckSeq + 1;
+      HELD_BOT_INPUT.moveX = clamp(prev.moveX, -1, 1);
+      HELD_BOT_INPUT.moveY = clamp(prev.moveY, -1, 1);
+      HELD_BOT_INPUT.shield = prev.shield;
+      HELD_BOT_INPUT.aimX = prev.aimX ?? p.facing;
+      HELD_BOT_INPUT.aimY = prev.aimY ?? 0;
+      ingestPlayerInputForPlayer(world, p, HELD_BOT_INPUT);
+    }
+  }
+}

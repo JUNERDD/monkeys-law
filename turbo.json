@@ -1,0 +1,55 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "globalDependencies": [
+    ".oxlintrc.json",
+    ".oxfmtrc.json",
+    "tsconfig.base.json",
+    "pnpm-workspace.yaml"
+  ],
+  "globalPassThroughEnv": [
+    "PORT",
+    "HOST",
+    "LLM_PROVIDER",
+    "LLM_MODEL",
+    "LLM_BASE_URL",
+    "LLM_API_KEY",
+    "PLATFORM_DAILY_COMPILES_PER_IP",
+    "PLATFORM_DAILY_COMPILE_CAP",
+    "BYOK_MATCH_COMPILE_CAP",
+    "TRUST_PROXY",
+    "ALLOW_LOCAL_OLLAMA",
+    "ALLOW_LOCAL_LLM_PROVIDERS",
+    "ALLOW_CUSTOM_LLM_BASE_URL",
+    "PROVIDERS_DATA_DIR",
+    "PROVIDER_ADMIN_TOKEN",
+    "MONKEYS_LAW_CREDENTIAL_BACKEND",
+    "VIBE_ARENA_CREDENTIAL_BACKEND",
+    "PROVIDER_MASTER_KEY",
+    "VITE_SERVER_URL"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "lint": {
+      "outputs": []
+    },
+    "format:check": {
+      "outputs": []
+    },
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

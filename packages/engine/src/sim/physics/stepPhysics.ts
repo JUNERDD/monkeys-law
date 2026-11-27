@@ -1,0 +1,85 @@
+import { stepArenaEvents } from '../arenaEvents.js';
+import {
+  createEmptyTickPhysicsEvents,
+  resolveActiveAttackHitboxes,
+  stepBlastZonesAndStocks,
+  stepCombatProjectiles,
+  stepLavaHazard,
+  stepSuddenDeath,
+  type TickPhysicsEvents,
+} from '../combat.js';
+import {
+  flushBlastPulses,
+  resolveMeleeDestruction,
+  stepPropsAndCollisions,
+} from '../destruction.js';
+import { stepDynamicStageMechanics, stepStageItemSpawner } from '../maps.js';
+import type { WorldState } from '../world.js';
+import {
+  stepEntityVsEntityCollisions,
+  stepPlayerVsEntityCollisions,
+  stepPlayerVsPlayerCollisions,
+} from './bodyCollisions.js';
+import { pruneRemovedEntities, stepDynamicEntities } from './entityStepping.js';
+import { stepAlivePlayers } from './playerKinematics.js';
+import { stepSpecialEngineZones, stepZoneTtls } from './zoneStepping.js';
+
+export function stepPhysics(world: WorldState): TickPhysicsEvents {
+  const events = createEmptyTickPhysicsEvents();
+  const removedEntityIds = new Set<string>();
+
+  // 1. Dynamic Stage Platforms, Periodic Stage Items & Deterministic Arena Event Director
+  stepDynamicStageMechanics(world);
+  stepStageItemSpawner(world);
+  stepArenaEvents(world);
+
+  // 2. Tick zone TTLs & remove expired non-persistent zones, then tick special engine zones
+  stepZoneTtls(world);
+  stepSpecialEngineZones(world, events);
+
+  // 3. Step all ALIVE fighters
+  const playerBounceMult = stepAlivePlayers(world, events);
+
+  // 4. Resolve Active Melee & Special Hitboxes (fighters + destructible terrain & props)
+  resolveActiveAttackHitboxes(world, events);
+  resolveMeleeDestruction(world, events);
+
+  // 5. Entity TTL Decay, Gravity, Platform Landing/Bouncing & Zone Forces
+  stepDynamicEntities(world, events, removedEntityIds);
+
+  // 6. Combat Projectile / Bomb / Spring-Mine Resolution + Environmental Destruction & Props
+  stepCombatProjectiles(world, events, removedEntityIds);
+  flushBlastPulses(world, events);
+  stepPropsAndCollisions(world, events, removedEntityIds);
+
+  // 7. Player-vs-Player Soft Separation & Dash/Fast Collision Events
+  stepPlayerVsPlayerCollisions(world, events, playerBounceMult);
+
+  // 8. Player-vs-Entity Collisions (Stage Item Pickups + Solid Mod Entities)
+  stepPlayerVsEntityCollisions(world, events, playerBounceMult, removedEntityIds);
+
+  // 9. Solid Entity-vs-Entity Collisions (overlap separation <= 12 u/tick)
+  stepEntityVsEntityCollisions(world, events, removedEntityIds);
+
+  // 10. Remove consumed pickups / detonated bombs / expired projectiles
+  pruneRemovedEntities(world, removedEntityIds);
+
+  // 11. Magma Foundry Lava Hazard
+  stepLavaHazard(world, events);
+
+  return events;
+}
+
+/**
+ * Delegates to Sudden Death & blast-zone tightening.
+ */
+export function stepEndgameShrink(world: WorldState, events?: TickPhysicsEvents): void {
+  stepSuddenDeath(world, events);
+}
+
+/**
+ * Delegates to 4-way blast-zone, Star-KO, stocks, and respawn resolution.
+ */
+export function stepFallAndKo(world: WorldState, events: TickPhysicsEvents): void {
+  stepBlastZonesAndStocks(world, events);
+}

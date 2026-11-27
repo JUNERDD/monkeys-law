@@ -1,0 +1,173 @@
+import type { FighterId } from '@monkeys-law/shared';
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent, JSX } from 'react';
+import type { GraphicsQualityTier, GraphicsSettings } from '../render/graphicsSettings.js';
+import type { CameraMode } from './cameraMode.js';
+import { useModalEscape } from './shared/modalStack.js';
+import { ChallengerFighterCard } from './start/ChallengerFighterCard.js';
+import { ControlsManualModal } from './start/ControlsManualModal.js';
+import { DisplaySettingsModal } from './start/DisplaySettingsModal.js';
+import { StartMenuColumn } from './start/StartMenuColumn.js';
+import { StartSystemToolbar } from './start/StartSystemToolbar.js';
+
+export interface StartScreenProps {
+  readonly playerName: string;
+  readonly onChangePlayerName: (name: string) => void;
+  readonly onRandomizePlayerName: () => void;
+  readonly selectedFighterId: FighterId;
+  readonly onSelectFighter: (fighterId: FighterId) => void;
+  readonly joinCodeInput: string;
+  readonly onChangeJoinCode: (code: string) => void;
+  readonly onLaunchArena: () => void;
+  readonly onLaunchCoopStory: () => void;
+  readonly onJoinByCode: (ev: FormEvent) => void;
+  readonly onOpenCodex: () => void;
+  readonly connectingAction: boolean;
+  readonly errorBanner: string | null;
+  readonly onDismissError: () => void;
+  readonly completedChaptersCount: number;
+  readonly totalChaptersCount: number;
+  readonly canOpenServerProviders: boolean;
+  readonly onOpenServerProviders: () => void;
+  readonly cameraMode: CameraMode;
+  readonly onCycleCameraMode: () => void;
+  readonly muted: boolean;
+  readonly musicMuted: boolean;
+  readonly onToggleMute: () => void;
+  readonly onToggleMusic: () => void;
+  readonly graphicsSettings?: GraphicsSettings;
+  readonly autoEffectiveTier?: GraphicsQualityTier;
+  readonly detectedHardwareTier?: GraphicsQualityTier;
+  readonly onChangeGraphicsSettings?: (next: GraphicsSettings) => void;
+}
+
+export function StartScreen({
+  playerName,
+  onChangePlayerName,
+  onRandomizePlayerName,
+  selectedFighterId,
+  onSelectFighter,
+  joinCodeInput,
+  onChangeJoinCode,
+  onLaunchArena,
+  onLaunchCoopStory,
+  onJoinByCode,
+  onOpenCodex,
+  connectingAction,
+  errorBanner,
+  onDismissError,
+  completedChaptersCount,
+  totalChaptersCount,
+  canOpenServerProviders,
+  onOpenServerProviders,
+  cameraMode,
+  onCycleCameraMode,
+  muted,
+  musicMuted,
+  onToggleMute,
+  onToggleMusic,
+  graphicsSettings,
+  autoEffectiveTier = 'high',
+  detectedHardwareTier = 'high',
+  onChangeGraphicsSettings,
+}: StartScreenProps): JSX.Element {
+  const [joinExpanded, setJoinExpanded] = useState<boolean>(() => joinCodeInput.trim().length > 0);
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const [displaySettingsOpen, setDisplaySettingsOpen] = useState(false);
+  const [heroArtFailed, setHeroArtFailed] = useState(false);
+  const joinInputRef = useRef<HTMLInputElement | null>(null);
+  const canOpenDisplaySettings = Boolean(graphicsSettings && onChangeGraphicsSettings);
+
+  useEffect(() => {
+    if (joinExpanded) {
+      joinInputRef.current?.focus();
+    }
+  }, [joinExpanded]);
+
+  useModalEscape(joinExpanded, 'modal', () => setJoinExpanded(false));
+
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        data-testid="start-hero-backdrop"
+        className="va-start-hero-backdrop pointer-events-none fixed inset-0 z-10 overflow-hidden"
+      >
+        {!heroArtFailed && (
+          <img
+            src="/art/story/start-hero-keyart.jpg"
+            alt=""
+            onError={() => setHeroArtFailed(true)}
+            className="h-full w-full object-cover object-center opacity-70"
+          />
+        )}
+        <div className="va-start-ember-vignette absolute inset-0" />
+      </div>
+      <div
+        aria-hidden="true"
+        className="va-start-scrim-desktop pointer-events-none fixed inset-0 z-20 hidden lg:block"
+      />
+      <div
+        aria-hidden="true"
+        className="va-start-scrim-mobile pointer-events-none fixed inset-0 z-20 lg:hidden"
+      />
+
+      <main className="va-scrollbar pointer-events-none fixed inset-0 z-30 overflow-x-hidden overflow-y-auto lg:overflow-hidden">
+        <div className="relative mx-auto flex min-h-full w-full max-w-[1600px] flex-col justify-between px-4 pb-6 pt-4 sm:px-6 lg:h-full lg:flex-row lg:items-stretch lg:px-8 lg:py-7">
+          <StartSystemToolbar
+            canOpenServerProviders={canOpenServerProviders}
+            onOpenServerProviders={onOpenServerProviders}
+            {...(canOpenDisplaySettings
+              ? { onOpenDisplaySettings: () => setDisplaySettingsOpen(true) }
+              : {})}
+            cameraMode={cameraMode}
+            onCycleCameraMode={onCycleCameraMode}
+            muted={muted}
+            musicMuted={musicMuted}
+            onToggleMute={onToggleMute}
+            onToggleMusic={onToggleMusic}
+          />
+
+          <StartMenuColumn
+            joinCodeInput={joinCodeInput}
+            onChangeJoinCode={onChangeJoinCode}
+            joinExpanded={joinExpanded}
+            onSetJoinExpanded={setJoinExpanded}
+            joinInputRef={joinInputRef}
+            onLaunchArena={onLaunchArena}
+            onLaunchCoopStory={onLaunchCoopStory}
+            onJoinByCode={onJoinByCode}
+            onOpenCodex={onOpenCodex}
+            onOpenControls={() => setControlsOpen(true)}
+            connectingAction={connectingAction}
+            errorBanner={errorBanner}
+            onDismissError={onDismissError}
+            completedChaptersCount={completedChaptersCount}
+            totalChaptersCount={totalChaptersCount}
+          />
+
+          <div className="hidden flex-1 lg:block" aria-hidden="true" />
+
+          <ChallengerFighterCard
+            playerName={playerName}
+            onChangePlayerName={onChangePlayerName}
+            onRandomizePlayerName={onRandomizePlayerName}
+            selectedFighterId={selectedFighterId}
+            onSelectFighter={onSelectFighter}
+          />
+        </div>
+      </main>
+
+      {controlsOpen && <ControlsManualModal onClose={() => setControlsOpen(false)} />}
+      {displaySettingsOpen && graphicsSettings && onChangeGraphicsSettings && (
+        <DisplaySettingsModal
+          settings={graphicsSettings}
+          autoEffectiveTier={autoEffectiveTier}
+          detectedHardwareTier={detectedHardwareTier}
+          onChangeSettings={onChangeGraphicsSettings}
+          onClose={() => setDisplaySettingsOpen(false)}
+        />
+      )}
+    </>
+  );
+}

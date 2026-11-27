@@ -1,0 +1,274 @@
+import { clamp } from '@monkeys-law/shared';
+import type { PackedArena, PackedPlayer } from '@monkeys-law/shared';
+import type { WorldBounds } from '../arena/types.js';
+import type { MapVisualTheme } from '../arenaTheme.js';
+import { isOutsideViewport } from '../canvasRenderUtils.js';
+import { resolveActorHandPalette } from './celArtStyle.js';
+import { drawAliveActorBackOverlays, drawAliveActorFrontOverlays } from './mascotActorOverlays.js';
+import { drawFighterMascotBody } from './mascotBodiesSpecial.js';
+import { drawSmashChargeAura } from './mascotCombatOverlays.js';
+import { computeHandRig } from './mascotHandRigUnarmed.js';
+import {
+  drawCartoonHand,
+  drawDefaultFighterAccessory,
+  drawHeldWeaponInHand,
+  drawVictimHitFlashOverlay,
+} from './mascotHandsAndAccessory.js';
+import { drawDownedReviveRing, drawTeamUnderRing } from './mascotPveOverlays.js';
+import { getActorVisualOffset, isPlayerInEdgePanic } from './mascotSprings.js';
+import type { MascotSpringStore } from './mascotSprings.js';
+import {
+  drawCombatantSpriteBody,
+  drawVectorCelRimAccent,
+  sortMascotBucketByDepth,
+} from './mascotSpriteDraw.js';
+import { drawStatusRings } from './mascotStatusOverlays.js';
+import { drawHeroCompanion } from './pveCompanionAndLootDraw.js';
+
+function getEffectiveVisualRadius(p: PackedPlayer): number {
+  return Math.max(12, p.radius);
+}
+
+function isPveCombatant(p: PackedPlayer, arena: PackedArena): boolean {
+  return (
+    arena.beltPlane !== undefined ||
+    p.team !== undefined ||
+    p.role !== undefined ||
+    p.maxHp !== undefined
+  );
+}
+
+const scratchFalling: PackedPlayer[] = [];
+const scratchStandard: PackedPlayer[] = [];
+const scratchBosses: PackedPlayer[] = [];
+const scratchPlayerBuckets = [scratchFalling, scratchStandard, scratchBosses] as const;
+
+/**
+ * Draws Layer 5: Unified hand-inked 2D vector-cel puppet rigs for all
+ * 6 Heroes, 11 PvE Enemies, 8 Chapter Bosses, Spirit Companions, and Battle Mounts,
+ * depth-sorted back-to-front by `(z, y)` with clean ground shadows and de-cluttered PvE HUDs.
+ */
+export function drawPlayersLayer(
+  ctx: CanvasRenderingContext2D,
+  players: readonly PackedPlayer[],
+  arena: PackedArena,
+  springs: MascotSpringStore,
+  nowMs: number,
+  localActionOverride?: PackedPlayer | null,
+  viewport?: WorldBounds,
+  theme?: MapVisualTheme,
+): void {
+  const time = nowMs * 0.001;
+  let highestScore = 0;
+  let hasDepthVariance = false;
+  scratchFalling.length = 0;
+  scratchStandard.length = 0;
+  scratchBosses.length = 0;
+
+  try {
+    for (let i = 0; i < players.length; i++) {
+      const raw = players[i]!;
+      const p =
+        localActionOverride && raw.id === localActionOverride.id ? localActionOverride : raw;
+      if (p.team !== 'enemies' && p.team !== 'neutral' && p.score > highestScore) {
+        highestScore = p.score;
+      }
+      const zVal = (p as unknown as { readonly z?: number }).z;
+      if (typeof zVal === 'number' && zVal !== 0) {
+        hasDepthVariance = true;
+      }
+      if (p.lifecycle === 'FALLING') {
+        scratchFalling.push(p);
+      } else if (p.role === 'boss') {
+        scratchBosses.push(p);
+      } else {
+        scratchStandard.push(p);
+      }
+    }
+
+    if (hasDepthVariance || scratchStandard.length > 1) {
+      sortMascotBucketByDepth(scratchStandard);
+    }
+    if (scratchBosses.length > 1) {
+      sortMascotBucketByDepth(scratchBosses);
+    }
+
+    const beltPlane = arena.beltPlane;
+
+    for (let b = 0; b < scratchPlayerBuckets.length; b++) {
+      const bucket = scratchPlayerBuckets[b]!;
+      for (let i = 0; i < bucket.length; i++) {
+        const p = bucket[i]!;
+        if (p.lifecycle === 'SPECTATOR_QUEUED') continue;
+
+        const zOff = beltPlane ? (p.z ?? 0) : 0;
+        const renderY = p.y + zOff;
+
+        if (p.lifecycle === 'ELIMINATED') {
+          if (
+            p.downedReviveProgress !== undefined &&
+            !isOutsideViewport(viewport, p.x, renderY, 120)
+          ) {
+            drawDownedReviveRing(ctx, p, time, zOff);
+          }
+          continue;
+        }
+
+        const visualR = getEffectiveVisualRadius(p);
+        if (isOutsideViewport(viewport, p.x, renderY, visualR * 3 + 96, visualR * 3 + 112)) {
+          continue;
+        }
+        const spring = springs.get(p.id);
+        const edgePanic = p.lifecycle === 'ALIVE' && isPlayerInEdgePanic(p, arena);
+        const { offsetX, offsetY } = getActorVisualOffset(p, spring, nowMs);
+        const pveActor = isPveCombatant(p, arena);
+        const depthScale = beltPlane ? clamp(1 + zOff * 0.00045, 0.88, 1.12) : 1;
+
+        if (p.lifecycle === 'ALIVE') {
+          drawTeamUnderRing(ctx, p, visualR, time, beltPlane);
+        }
+
+        ctx.save();
+        if (offsetX !== 0 || offsetY !== 0) {
+          ctx.translate(offsetX, offsetY);
+        }
+
+        if (p.lifecycle === 'ALIVE') {
+          drawAliveActorBackOverlays(ctx, p, visualR, time, zOff, true);
+        }
+        ctx.save();
+        ctx.translate(p.x, renderY);
+        if (depthScale !== 1) {
+          ctx.scale(depthScale, depthScale);
+        }
+
+        if (p.lifecycle === 'ALIVE' && p.invulnTicks > 0 && Math.floor(nowMs / 65) % 2 === 0) {
+          ctx.globalAlpha = 0.62;
+        }
+
+        if (p.lifecycle === 'ALIVE' && p.actionState === 'smash_charge') {
+          const vib = 1.5 + p.chargeRatio * 3.5;
+          ctx.translate(Math.sin(nowMs * 0.14) * vib, Math.cos(nowMs * 0.17) * vib * 0.6);
+          drawSmashChargeAura(ctx, p, visualR, time);
+        }
+
+        if (p.lifecycle === 'FALLING') {
+          const isStar = p.koType === 'star';
+          const shrink = clamp(
+            1 - p.fallProgress * (isStar ? 0.92 : 0.72),
+            isStar ? 0.08 : 0.22,
+            1,
+          );
+          ctx.globalAlpha = clamp(
+            1 - p.fallProgress * (isStar ? 0.85 : 0.8),
+            isStar ? 0.12 : 0.15,
+            1,
+          );
+          ctx.rotate(p.fallProgress * Math.PI * (isStar ? 8.5 : 4 * p.facing));
+          ctx.scale(shrink, shrink);
+        } else {
+          const launchSpeed = Math.hypot(p.vx, p.vy);
+          if (spring.impactSquashMs > 0 || (p.actionState === 'hitstun' && launchSpeed > 180)) {
+            const dirAngle = launchSpeed > 80 ? Math.atan2(p.vy, p.vx) : spring.impactAngle;
+            const isInitialSquash = spring.impactSquashMs > 48;
+            const deform = isInitialSquash
+              ? 0.16 * clamp((spring.impactSquashMs - 48) / 42, 0.2, 1)
+              : clamp(launchSpeed / 1900, 0, 0.18);
+            const sx = isInitialSquash ? 1 - deform : 1 + deform;
+            const sy = isInitialSquash ? 1 + deform * 0.9 : 1 - deform * 0.65;
+            ctx.rotate(dirAngle);
+            ctx.scale(sx, sy);
+            ctx.rotate(-dirAngle);
+          }
+
+          if (p.actionState === 'hitstun') {
+            ctx.rotate(Math.sin(time * 28) * 0.42 * p.facing);
+          } else if (p.actionState === 'run') {
+            ctx.rotate(p.facing * clamp(Math.abs(p.vx) / 4200 + 0.06, 0.06, 0.14));
+          } else if (p.actionState === 'forward_tilt' || p.actionState === 'forward_air') {
+            ctx.rotate(p.facing * 0.18);
+          } else if (p.actionState === 'up_tilt' || p.actionState === 'up_air') {
+            ctx.rotate(-p.facing * 0.16);
+          } else if (p.actionState === 'neutral_air') {
+            ctx.rotate(time * 16 * p.facing);
+          } else if (p.actionState === 'ultimate') {
+            ctx.rotate(p.facing * 0.12);
+          } else if (p.actionState === 'ledge_hang') {
+            ctx.rotate(-p.facing * 0.14);
+          } else if (p.actionState === 'air_dodge') {
+            ctx.globalAlpha *= 0.52;
+          }
+          ctx.scale(spring.scaleX * p.facing, spring.scaleY);
+        }
+
+        const visibleWeapon =
+          p.lifecycle === 'ALIVE'
+            ? p.actionState === 'item_use'
+              ? (p.activeWeaponKind ?? p.heldItem)
+              : p.heldItem
+            : null;
+        const handPalette = resolveActorHandPalette(p);
+        const handRig = computeHandRig(p, visualR, visibleWeapon, time);
+
+        const renderedSprite = drawCombatantSpriteBody(
+          ctx,
+          p,
+          visualR,
+          time,
+          spring.hitFlashMs,
+          theme,
+        );
+
+        if (!renderedSprite) {
+          drawCartoonHand(ctx, handRig.back, visualR, handPalette, 'back');
+          drawFighterMascotBody(ctx, p, visualR, edgePanic, time);
+          drawVectorCelRimAccent(ctx, visualR, theme);
+        }
+
+        if (p.lifecycle === 'ALIVE' && visibleWeapon) {
+          drawHeldWeaponInHand(ctx, visualR, visibleWeapon, handRig, time);
+        } else if (p.lifecycle === 'ALIVE' && !renderedSprite) {
+          drawDefaultFighterAccessory(ctx, p, visualR, handRig, time);
+        }
+
+        if (!renderedSprite) {
+          drawCartoonHand(ctx, handRig.front, visualR, handPalette, 'front');
+          if (p.lifecycle === 'ALIVE' && spring.hitFlashMs > 0) {
+            drawVictimHitFlashOverlay(
+              ctx,
+              p,
+              visualR,
+              spring.hitFlashMs,
+              time,
+              handRig,
+              handPalette,
+              edgePanic,
+            );
+          }
+        }
+
+        drawStatusRings(ctx, p, visualR, time);
+        ctx.restore();
+        if (p.lifecycle === 'ALIVE' && p.companionId) {
+          if (zOff !== 0) {
+            ctx.save();
+            ctx.translate(0, zOff);
+            drawHeroCompanion(ctx, p, visualR, time);
+            ctx.restore();
+          } else {
+            drawHeroCompanion(ctx, p, visualR, time);
+          }
+        }
+        if (p.lifecycle === 'ALIVE') {
+          drawAliveActorFrontOverlays(ctx, p, visualR, time, highestScore, pveActor, zOff);
+        }
+
+        ctx.restore();
+      }
+    }
+  } finally {
+    scratchFalling.length = 0;
+    scratchStandard.length = 0;
+    scratchBosses.length = 0;
+  }
+}

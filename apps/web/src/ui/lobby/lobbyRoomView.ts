@@ -1,0 +1,105 @@
+import {
+  DEFAULT_CAMPAIGN_MISSION_ID,
+  DEFAULT_DIFFICULTY,
+  DEFAULT_MAP_ID,
+  MIN_COMBATANTS,
+  getCampaignMission,
+  isPveMatchMode,
+  normalizeCampaignMissionId,
+  normalizeDifficultyLevel,
+  normalizeMapId,
+} from '@monkeys-law/shared';
+import type {
+  CampaignMissionDef,
+  CampaignMissionId,
+  DifficultyLevel,
+  MapId,
+  MatchMode,
+  RoomStatePayload,
+} from '@monkeys-law/shared';
+import type { TranslationMessages } from '../../i18n/index.js';
+
+export type LobbyModeGroup = 'pvp' | 'pve_campaign' | 'pve_side_quest';
+export type LobbyActiveDrawer = 'none' | 'setup' | 'fighter' | 'mission';
+
+export interface LobbyModeOption {
+  readonly id: LobbyModeGroup;
+  readonly label: string;
+}
+
+export interface LobbyRoomView {
+  readonly isPve: boolean;
+  readonly hasDeck: boolean;
+  readonly humanCount: number;
+  readonly modeGroup: LobbyModeGroup;
+  readonly modeOptions: readonly LobbyModeOption[];
+  readonly activeModeLabel: string;
+  readonly activeDifficulty: DifficultyLevel;
+  readonly activeMissionId: CampaignMissionId;
+  readonly activeMission: CampaignMissionDef;
+  readonly activeMapId: MapId;
+  readonly canStart: boolean;
+}
+
+export function resolveLobbyModeGroup(matchMode: MatchMode): LobbyModeGroup {
+  if (matchMode === 'pve_campaign') return 'pve_campaign';
+  if (matchMode === 'pve_side_quest') return 'pve_side_quest';
+  return 'pvp';
+}
+
+/**
+ * Computes whether the current lobby configuration satisfies start requirements.
+ * PvE modes (`pve_campaign`, `pve_side_quest`) allow starting with `>= 1` human (1P solo or co-op).
+ * PvP modes require `>= MIN_COMBATANTS` (2) effective combatants.
+ */
+export function canStartLobbyMatch(roomState: RoomStatePayload): boolean {
+  const humanCount = roomState.players.filter((p) => !p.isBot && p.connected).length;
+  if (isPveMatchMode(roomState.config.matchMode)) {
+    return humanCount >= 1;
+  }
+  const effectiveCombatants = roomState.config.autoFillBots
+    ? Math.max(roomState.players.length, roomState.config.botFillCount)
+    : roomState.players.length;
+  return effectiveCombatants >= MIN_COMBATANTS;
+}
+
+export function deriveLobbyRoomView(
+  roomState: RoomStatePayload,
+  messages: TranslationMessages,
+): LobbyRoomView {
+  const isPve = isPveMatchMode(roomState.config.matchMode);
+  const hasDeck = Boolean(roomState.loadedDeck || roomState.config.deckId);
+  const humanCount = roomState.players.filter((p) => !p.isBot && p.connected).length;
+  const modeGroup = resolveLobbyModeGroup(roomState.config.matchMode);
+  const activeMissionId = normalizeCampaignMissionId(
+    roomState.config.campaignMissionId ?? DEFAULT_CAMPAIGN_MISSION_ID,
+  );
+  const activeMission = getCampaignMission(activeMissionId);
+  const activeMapId = normalizeMapId(
+    isPve ? activeMission.mapId : (roomState.config.mapId ?? DEFAULT_MAP_ID),
+  );
+  const activeDifficulty = normalizeDifficultyLevel(
+    roomState.config.difficulty ?? DEFAULT_DIFFICULTY,
+  );
+  const modeOptions: readonly LobbyModeOption[] = [
+    { id: 'pvp', label: messages.pve.modePvp },
+    { id: 'pve_campaign', label: messages.pve.modeCoopStory },
+    { id: 'pve_side_quest', label: messages.pve.modeSideQuests },
+  ];
+  const activeModeLabel =
+    modeOptions.find((opt) => opt.id === modeGroup)?.label ?? messages.pve.modePvp;
+
+  return {
+    isPve,
+    hasDeck,
+    humanCount,
+    modeGroup,
+    modeOptions,
+    activeModeLabel,
+    activeDifficulty,
+    activeMissionId,
+    activeMission,
+    activeMapId,
+    canStart: canStartLobbyMatch(roomState),
+  };
+}

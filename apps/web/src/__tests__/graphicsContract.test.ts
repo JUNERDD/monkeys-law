@@ -1,0 +1,399 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ArenaRenderer } from '../render/arena/types.js';
+import { FpsGovernor } from '../render/fpsMonitor.js';
+import {
+  DEFAULT_GRAPHICS_SETTINGS,
+  GRAPHICS_PRESETS,
+  GRAPHICS_QUALITY_TIERS,
+  GRAPHICS_SETTINGS_STORAGE_KEY,
+  areResolvedGraphicsProfilesEqual,
+  detectHardwareQualityTier,
+  normalizeGraphicsSettings,
+  probeHardwareCapabilities,
+  readStoredGraphicsSettings,
+  resolveGraphicsProfile,
+  writeStoredGraphicsSettings,
+  type GraphicsSettings,
+  type ResolvedGraphicsProfile,
+} from '../render/graphicsSettings.js';
+import type { StorageLike } from '../storage.js';
+
+function createMemoryStorage(): StorageLike & { store: Map<string, string> } {
+  const store = new Map<string, string>();
+  return {
+    store,
+    getItem: (key) => store.get(key) ?? null,
+    setItem: (key, value) => {
+      store.set(key, value);
+    },
+    removeItem: (key) => {
+      store.delete(key);
+    },
+  };
+}
+
+function advanceFrames(
+  gov: FpsGovernor,
+  startMs: number,
+  count: number,
+  dtMs: number,
+  isHidden = false,
+) {
+  let now = startMs;
+  let last = gov.getSnapshot();
+  let changedAt: number | null = null;
+  for (let i = 0; i < count; i++) {
+    now += dtMs;
+    last = gov.recordFrame(dtMs, now, isHidden);
+    if (last.tierChanged && changedAt === null) {
+      changedAt = now;
+    }
+  }
+  return { last, endMs: now, changedAt };
+}
+
+describe('graphicsSettings contract', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('exports frozen preset/tier constants and expected default settings', () => {
+    expect(GRAPHICS_PRESETS).toEqual(['auto', 'high', 'medium', 'low']);
+    expect(GRAPHICS_QUALITY_TIERS).toEqual(['high', 'medium', 'low']);
+    expect(GRAPHICS_SETTINGS_STORAGE_KEY).toBe('monkeys-law:graphics-settings:v1');
+    expect(DEFAULT_GRAPHICS_SETTINGS).toEqual({
+      preset: 'auto',
+      particles: true,
+      backdropEffects: true,
+      screenShake: true,
+      showMinimap: true,
+      showFps: false,
+    });
+  });
+
+  it('classifies hardware capability samples into low / medium / high tiers', () => {
+    // Low tier triggers
+    expect(
+      detectHardwareQualityTier({
+        hardwareConcurrency: 12,
+        deviceMemory: 16,
+        webglRenderer: 'Google SwiftShader',
+      }),
+    ).toBe('low');
+    expect(
+      detectHardwareQualityTier({
+        hardwareConcurrency: 12,
+        deviceMemory: 16,
+        webglRenderer: 'llvmpipe (LLVM 15.0.7)',
+      }),
+    ).toBe('low');
+    expect(
+      detectHardwareQualityTier({
+        hardwareConcurrency: 12,
+        deviceMemory: 16,
+        webglRenderer: 'Microsoft Basic Render Driver',
+      }),
+    ).toBe('low');
+    expect(
+      detectHardwareQualityTier({
+        hardwareConcurrency: 12,
+        deviceMemory: 16,
+        prefersReducedMotion: true,
+      }),
+    ).toBe('low');
+    expect(detectHardwareQualityTier({ hardwareConcurrency: 4, deviceMemory: 16 })).toBe('low');
+    expect(detectHardwareQualityTier({ hardwareConcurrency: 8, deviceMemory: 4 })).toBe('low');
+
+    // Medium tier triggers
+    expect(detectHardwareQualityTier({ hardwareConcurrency: 6, deviceMemory: 8 })).toBe('medium');
+    expect(detectHardwareQualityTier({ hardwareConcurrency: 8, deviceMemory: 6 })).toBe('medium');
+    expect(
+      detectHardwareQualityTier({
+        hardwareConcurrency: 8,
+        deviceMemory: 8,
+        devicePixelRatio: 2,
+        webglRenderer: 'ANGLE (Intel, Intel(R) Iris(TM) Xe Graphics)',
+      }),
+    ).toBe('medium');
+
+    // High tier cases
+    expect(
+      detectHardwareQualityTier({
+        hardwareConcurrency: 8,
+        deviceMemory: 8,
+        devicePixelRatio: 1,
+        webglRenderer: 'Intel(R) UHD Graphics 620',
+      }),
+    ).toBe('high');
+    expect(
+      detectHardwareQualityTier({
+        hardwareConcurrency: 12,
+        deviceMemory: 16,
+        devicePixelRatio: 2,
+        prefersReducedMotion: false,
+        webglRenderer: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4070)',
+      }),
+    ).toBe('high');
+  });
+
+  it('resolves tier profiles accurately and applies user toggle overrides', () => {
+    expect(resolveGraphicsProfile(DEFAULT_GRAPHICS_SETTINGS, 'high')).toEqual({
+      tier: 'high',
+      maxDpr: 2,
+      resolutionScale: 1,
+      particleCap: 120,
+      particleDensity: 1,
+      enableBackdropMotes: true,
+      enableBackdropVignette: true,
+      enablePlatformShadows: true,
+      enableScreenShake: true,
+      showMinimap: true,
+      showFps: false,
+      spriteCacheMaxScale: 2,
+    });
+
+    expect(resolveGraphicsProfile(DEFAULT_GRAPHICS_SETTINGS, 'medium')).toEqual({
+      tier: 'medium',
+      maxDpr: 1.25,
+      resolutionScale: 0.9,
+      particleCap: 56,
+      particleDensity: 0.55,
+      enableBackdropMotes: false,
+      enableBackdropVignette: true,
+      enablePlatformShadows: true,
+      enableScreenShake: true,
+      showMinimap: true,
+      showFps: false,
+      spriteCacheMaxScale: 1.35,
+    });
+
+    expect(resolveGraphicsProfile(DEFAULT_GRAPHICS_SETTINGS, 'low')).toEqual({
+      tier: 'low',
+      maxDpr: 1,
+      resolutionScale: 0.78,
+      particleCap: 20,
+      particleDensity: 0.25,
+      enableBackdropMotes: false,
+      enableBackdropVignette: false,
+      enablePlatformShadows: false,
+      enableScreenShake: true,
+      showMinimap: true,
+      showFps: false,
+      spriteCacheMaxScale: 1,
+    });
+
+    const customized: GraphicsSettings = {
+      preset: 'medium',
+      particles: false,
+      backdropEffects: false,
+      screenShake: false,
+      showMinimap: false,
+      showFps: true,
+    };
+    const resolved = resolveGraphicsProfile(customized, 'high');
+    expect(resolved).toEqual({
+      tier: 'medium',
+      maxDpr: 1.25,
+      resolutionScale: 0.9,
+      particleCap: 0,
+      particleDensity: 0,
+      enableBackdropMotes: false,
+      enableBackdropVignette: false,
+      enablePlatformShadows: true,
+      enableScreenShake: false,
+      showMinimap: false,
+      showFps: true,
+      spriteCacheMaxScale: 1.35,
+    });
+  });
+
+  it('normalizes malformed settings and persists cleanly via StorageLike', () => {
+    expect(normalizeGraphicsSettings(null)).toEqual(DEFAULT_GRAPHICS_SETTINGS);
+    expect(normalizeGraphicsSettings('bad')).toEqual(DEFAULT_GRAPHICS_SETTINGS);
+    expect(normalizeGraphicsSettings(['high'])).toEqual(DEFAULT_GRAPHICS_SETTINGS);
+    expect(
+      normalizeGraphicsSettings({
+        preset: 'ULTRA',
+        particles: 'yes',
+        backdropEffects: false,
+        showFps: true,
+      }),
+    ).toEqual({
+      ...DEFAULT_GRAPHICS_SETTINGS,
+      backdropEffects: false,
+      showFps: true,
+    });
+
+    const storage = createMemoryStorage();
+    const custom: GraphicsSettings = {
+      preset: 'low',
+      particles: false,
+      backdropEffects: true,
+      screenShake: false,
+      showMinimap: false,
+      showFps: true,
+    };
+    writeStoredGraphicsSettings(custom, storage);
+    expect(readStoredGraphicsSettings(storage)).toEqual(custom);
+
+    storage.setItem(GRAPHICS_SETTINGS_STORAGE_KEY, '{corrupt json');
+    expect(readStoredGraphicsSettings(storage)).toEqual(DEFAULT_GRAPHICS_SETTINGS);
+    expect(readStoredGraphicsSettings(null)).toEqual(DEFAULT_GRAPHICS_SETTINGS);
+
+    const throwingStorage: StorageLike = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('quota');
+      },
+      removeItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    expect(() => writeStoredGraphicsSettings(custom, throwingStorage)).not.toThrow();
+    expect(readStoredGraphicsSettings(throwingStorage)).toEqual(DEFAULT_GRAPHICS_SETTINGS);
+  });
+
+  it('compares ResolvedGraphicsProfile instances field by field', () => {
+    const a = resolveGraphicsProfile(DEFAULT_GRAPHICS_SETTINGS, 'high');
+    const b: ResolvedGraphicsProfile = { ...a };
+    expect(areResolvedGraphicsProfilesEqual(a, b)).toBe(true);
+    expect(areResolvedGraphicsProfilesEqual(a, { ...b, showFps: true })).toBe(false);
+    expect(areResolvedGraphicsProfilesEqual(a, { ...b, maxDpr: 1.5 })).toBe(false);
+    expect(areResolvedGraphicsProfilesEqual(a, { ...b, spriteCacheMaxScale: 1.35 })).toBe(false);
+  });
+
+  it('probes WebGL renderer once and immediately calls WEBGL_lose_context.loseContext()', () => {
+    const loseContext = vi.fn();
+    const fakeGl = {
+      RENDERER: 0x1f01,
+      getExtension: vi.fn((name: string) => {
+        if (name === 'WEBGL_debug_renderer_info') {
+          return { UNMASKED_RENDERER_WEBGL: 0x9246 };
+        }
+        if (name === 'WEBGL_lose_context') {
+          return { loseContext };
+        }
+        return null;
+      }),
+      getParameter: vi.fn((param: number) =>
+        param === 0x9246 ? 'ANGLE (Apple, Apple M2)' : 'WebKit WebGL',
+      ),
+    };
+    const getContext = vi.fn(() => fakeGl);
+    const origCreateElement = globalThis.document?.createElement.bind(globalThis.document);
+    if (typeof globalThis.document !== 'undefined') {
+      vi.spyOn(globalThis.document, 'createElement').mockImplementation(((tagName: string) => {
+        if (tagName === 'canvas') {
+          return { getContext } as unknown as HTMLCanvasElement;
+        }
+        return origCreateElement!(tagName);
+      }) as typeof document.createElement);
+    }
+
+    const first = probeHardwareCapabilities();
+    const second = probeHardwareCapabilities();
+
+    if (typeof globalThis.document !== 'undefined') {
+      expect(first.webglRenderer).toBe('ANGLE (Apple, Apple M2)');
+      expect(second.webglRenderer).toBe('ANGLE (Apple, Apple M2)');
+      expect(getContext).toHaveBeenCalledTimes(1);
+      expect(loseContext).toHaveBeenCalledTimes(1);
+    } else {
+      expect(first.webglRenderer).toBeNull();
+      expect(second.webglRenderer).toBeNull();
+    }
+  });
+});
+
+describe('FpsGovernor hysteresis contract', () => {
+  it('ignores hidden-tab frames, non-positive dt, and >200ms hitches', () => {
+    const gov = new FpsGovernor('high');
+    const baseline = gov.recordFrame(16, 100, false);
+    expect(baseline.effectiveTier).toBe('high');
+    expect(baseline.avgFrameMs).toBeCloseTo(16, 5);
+
+    expect(gov.recordFrame(50, 200, true).avgFrameMs).toBeCloseTo(16, 5);
+    expect(gov.recordFrame(0, 250, false).avgFrameMs).toBeCloseTo(16, 5);
+    expect(gov.recordFrame(-5, 300, false).avgFrameMs).toBeCloseTo(16, 5);
+    expect(gov.recordFrame(250, 550, false).avgFrameMs).toBeCloseTo(16, 5);
+    expect(gov.recordFrame(Number.NaN, 600, false).avgFrameMs).toBeCloseTo(16, 5);
+  });
+
+  it('steps down only after sustained >19.5ms EMA for >=2200ms and enforces cooldown', () => {
+    const gov = new FpsGovernor('high');
+
+    // 2000ms of 25ms frames (< 2200ms sustain) must not step down yet
+    const before = advanceFrames(gov, 0, 80, 25);
+    expect(before.last.effectiveTier).toBe('high');
+    expect(before.changedAt).toBeNull();
+
+    // Additional frames cross 2200ms sustain -> step down to medium
+    const down1 = advanceFrames(gov, before.endMs, 20, 25);
+    expect(down1.last.effectiveTier).toBe('medium');
+    expect(down1.changedAt).not.toBeNull();
+
+    // Immediate next 2500ms (< 4000ms cooldown) must not step down to low yet
+    const duringCooldown = advanceFrames(gov, down1.endMs, 100, 25);
+    expect(duringCooldown.last.effectiveTier).toBe('medium');
+
+    // Sustaining past cooldown -> step down to low
+    const down2 = advanceFrames(gov, duringCooldown.endMs, 120, 25);
+    expect(down2.last.effectiveTier).toBe('low');
+    expect(down2.changedAt).not.toBeNull();
+  });
+
+  it('conservatively steps up only after sustained <11.5ms EMA for >=8000ms and respects maxTier', () => {
+    const gov = new FpsGovernor('low', { maxTier: 'medium' });
+
+    // 7000ms of 8ms frames (< 8000ms) -> stays low
+    const shortFast = advanceFrames(gov, 0, 875, 8);
+    expect(shortFast.last.effectiveTier).toBe('low');
+
+    // Additional 1500ms -> crosses 8000ms -> steps up to medium
+    const up1 = advanceFrames(gov, shortFast.endMs, 200, 8);
+    expect(up1.last.effectiveTier).toBe('medium');
+    expect(up1.changedAt).not.toBeNull();
+
+    // Sustained fast frames beyond maxTier='medium' must remain bounded at 'medium'
+    const bounded = advanceFrames(gov, up1.endMs, 2000, 8);
+    expect(bounded.last.effectiveTier).toBe('medium');
+    expect(bounded.changedAt).toBeNull();
+  });
+
+  it('does not oscillate after stepping down and supports reset()', () => {
+    const gov = new FpsGovernor('high');
+    const dropped = advanceFrames(gov, 0, 110, 25);
+    expect(dropped.last.effectiveTier).toBe('medium');
+
+    // Alternating 10ms / 18ms frames stay in neutral deadband (~14ms) -> never oscillates
+    let now = dropped.endMs;
+    for (let i = 0; i < 600; i++) {
+      const dt = i % 2 === 0 ? 10 : 18;
+      now += dt;
+      const snap = gov.recordFrame(dt, now, false);
+      expect(snap.tierChanged).toBe(false);
+      expect(snap.effectiveTier).toBe('medium');
+    }
+
+    gov.reset('high', 'high');
+    expect(gov.getSnapshot().effectiveTier).toBe('high');
+    expect(gov.getSnapshot().fps).toBe(60);
+  });
+
+  it('keeps ArenaRenderer optional graphics methods type-compatible', () => {
+    const profile = resolveGraphicsProfile(DEFAULT_GRAPHICS_SETTINGS, 'medium');
+    const partialRenderer: Pick<
+      ArenaRenderer,
+      'setGraphicsProfile' | 'getGraphicsProfile' | 'setCurrentFps'
+    > = {
+      setGraphicsProfile: () => {},
+      getGraphicsProfile: () => profile,
+      setCurrentFps: () => {},
+    };
+    partialRenderer.setGraphicsProfile?.(profile);
+    partialRenderer.setCurrentFps?.(60);
+    expect(partialRenderer.getGraphicsProfile?.()).toEqual(profile);
+  });
+});

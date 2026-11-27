@@ -1,0 +1,349 @@
+import { ANNOUNCER_VOICE_IDS, BGM_TRACK_IDS, SFX_IDS, clamp } from '@monkeys-law/shared';
+import type {
+  AnnouncerVoiceId,
+  BgmTrackId,
+  CampaignMissionId,
+  GamePhase,
+  SfxId,
+} from '@monkeys-law/shared';
+import { BgmPlayer } from './bgmPlayer.js';
+import {
+  computeSpatialAttenuation,
+  createNoiseBuffer,
+  synthesizeSfx,
+  type PlayableSfxId,
+} from './sfxSynthesizer.js';
+import {
+  PER_SFX_COOLDOWN_MS,
+  defaultAudioContextFactory,
+  defaultMediaAudioFactory,
+  resolveBgmTrackForPhase,
+} from './types.js';
+import type {
+  AudioBufferLike,
+  AudioContextFactory,
+  AudioContextLike,
+  AudioLocale,
+  GainNodeLike,
+  SfxEngineOptions,
+  SfxPlayOptions,
+} from './types.js';
+import { VoiceBudget, MAX_ACTIVE_VOICES } from './voiceBudget.js';
+import { VoicePlayer } from './voicePlayer.js';
+
+export { MAX_ACTIVE_VOICES, resolveBgmTrackForPhase };
+export type { PlayableSfxId };
+export type {
+  AudioBufferLike,
+  AudioBufferSourceNodeLike,
+  AudioContextFactory,
+  AudioContextLike,
+  AudioNodeLike,
+  AudioParamLike,
+  BiquadFilterNodeLike,
+  GainNodeLike,
+  MediaAudioElementLike,
+  MediaAudioFactory,
+  OscillatorNodeLike,
+  SfxEngineOptions,
+  SfxPlayOptions,
+} from './types.js';
+
+const PITCH_JITTER_RANGE = 0.08;
+
+export class SfxEngine {
+  private readonly createAudioContext: AudioContextFactory;
+  private readonly nowMs: () => number;
+  private readonly rng: () => number;
+  private readonly bgm: BgmPlayer;
+  private readonly voice: VoicePlayer;
+
+  private ctx: AudioContextLike | null = null;
+  private masterGain: GainNodeLike | null = null;
+  private noiseBuffer: AudioBufferLike | null = null;
+  private volume: number;
+  private bgmVolume: number;
+  private muted: boolean;
+  private musicMuted: boolean;
+  private unlocked = false;
+  private locale: AudioLocale = 'en';
+  private listenerX: number | null = null;
+  private listenerY: number | null = null;
+  private readonly lastPlayedAt = new Map<PlayableSfxId, number>();
+  private readonly voiceBudget = new VoiceBudget(MAX_ACTIVE_VOICES);
+
+  constructor(options: SfxEngineOptions = {}) {
+    this.createAudioContext = options.createAudioContext ?? defaultAudioContextFactory;
+    const createMediaAudio = options.createMediaAudio ?? defaultMediaAudioFactory;
+    this.nowMs = options.nowMs ?? (() => performance.now());
+    this.rng = options.rng ?? (() => Math.random());
+    this.volume = clamp(options.initialVolume ?? 0.68, 0, 1);
+    this.bgmVolume = clamp(options.initialBgmVolume ?? 0.34, 0, 1);
+    this.muted = options.initialMuted ?? false;
+    this.musicMuted = options.initialMusicMuted ?? false;
+
+    this.bgm = new BgmPlayer(createMediaAudio, () => ({
+      volume: this.volume,
+      bgmVolume: this.bgmVolume,
+      muted: this.muted,
+      musicMuted: this.musicMuted,
+      unlocked: this.unlocked,
+    }));
+    this.voice = new VoicePlayer(createMediaAudio, this.nowMs, this.bgm, () => ({
+      volume: this.volume,
+      muted: this.muted,
+      locale: this.locale,
+    }));
+  }
+
+  static getSupportedSfxIds(): readonly SfxId[] {
+    return SFX_IDS;
+  }
+
+  static getSupportedAnnouncerIds(): readonly AnnouncerVoiceId[] {
+    return ANNOUNCER_VOICE_IDS;
+  }
+
+  static getSupportedBgmTrackIds(): readonly BgmTrackId[] {
+    return BGM_TRACK_IDS;
+  }
+
+  isMuted(): boolean {
+    return this.muted;
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    this.syncMasterGain();
+    if (muted) {
+      this.voice.stopAllAnnouncers(false);
+      this.voice.stopStoryNarration();
+    }
+    this.bgm.syncPlayback();
+  }
+
+  toggleMuted(): boolean {
+    this.setMuted(!this.muted);
+    return this.muted;
+  }
+
+  isMusicMuted(): boolean {
+    return this.musicMuted;
+  }
+
+  setMusicMuted(muted: boolean): void {
+    this.musicMuted = muted;
+    this.bgm.syncPlayback();
+  }
+
+  toggleMusicMuted(): boolean {
+    this.setMusicMuted(!this.musicMuted);
+    return this.musicMuted;
+  }
+
+  getVolume(): number {
+    return this.volume;
+  }
+
+  setVolume(vol: number): void {
+    this.volume = clamp(vol, 0, 1);
+    this.syncMasterGain();
+    this.bgm.syncVolume();
+    this.voice.syncActiveStoryVolume();
+  }
+
+  getBgmVolume(): number {
+    return this.bgmVolume;
+  }
+
+  setBgmVolume(vol: number): void {
+    this.bgmVolume = clamp(vol, 0, 1);
+    this.bgm.syncVolume();
+  }
+
+  getActiveBgmTrack(): BgmTrackId | null {
+    return this.bgm.getActiveTrack();
+  }
+
+  isBgmDucked(): boolean {
+    return this.bgm.isDucked();
+  }
+
+  getLocale(): AudioLocale {
+    return this.locale;
+  }
+
+  setLocale(locale: AudioLocale): void {
+    if (this.locale === locale) {
+      return;
+    }
+    this.locale = locale;
+    this.voice.clearCooldowns();
+    this.voice.evictOtherLocales(locale);
+  }
+
+  setListenerPosition(x: number, y: number): void {
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      this.listenerX = x;
+      this.listenerY = y;
+    }
+  }
+
+  clearListenerPosition(): void {
+    this.listenerX = null;
+    this.listenerY = null;
+  }
+
+  unlock(): boolean {
+    this.unlocked = true;
+    const ctx = this.ensureContext();
+    if (ctx && ctx.state === 'suspended') {
+      try {
+        void ctx.resume?.()?.catch(() => {});
+      } catch {
+        // Ignore synchronous resume errors on unsupported audio contexts
+      }
+    }
+    this.bgm.preload();
+    this.voice.evictOtherLocales(this.locale);
+    this.bgm.syncPlayback();
+    return ctx !== null;
+  }
+
+  setBgmTrack(track: BgmTrackId | null): void {
+    this.bgm.setTrack(track);
+  }
+
+  setBgmForPhase(
+    phase: GamePhase | null,
+    hasActiveBoss = false,
+    missionId?: CampaignMissionId | null,
+  ): void {
+    this.bgm.setTrack(resolveBgmTrackForPhase(phase, hasActiveBoss, missionId));
+  }
+
+  /**
+   * Lazily loads and plays a Chapter Story Narration voiceover clip (`ch1-intro`..`ch8-intro`)
+   * with duration-driven BGM ducking (`15000ms` fallback timeout). Never eagerly preloaded.
+   */
+  playStoryNarration(clipId: string, locale: AudioLocale = this.locale): void {
+    this.voice.playStoryNarration(clipId, locale);
+  }
+
+  stopStoryNarration(): void {
+    this.voice.stopStoryNarration();
+  }
+
+  /**
+   * Plays one of the 19 bilingual Referee Announcer MP3 clips with automatic BGM ducking.
+   */
+  playAnnouncer(id: AnnouncerVoiceId, opts: { readonly vol?: number } = {}): boolean {
+    return this.voice.playAnnouncer(id, opts.vol ?? 1);
+  }
+
+  dispose(): void {
+    this.unlocked = false;
+    this.voice.dispose();
+    this.bgm.dispose();
+
+    const ctx = this.ctx;
+    this.ctx = null;
+    this.masterGain = null;
+    this.noiseBuffer = null;
+    this.listenerX = null;
+    this.listenerY = null;
+    this.lastPlayedAt.clear();
+    this.voiceBudget.clear();
+    if (ctx?.close) {
+      void ctx.close().catch(() => {});
+    }
+  }
+
+  getActiveVoiceCount(): number {
+    return this.voiceBudget.getActiveCount(this.nowMs());
+  }
+
+  /**
+   * Plays a layered procedural Web Audio sound for any `SfxId` (including extended arcade KO,
+   * loot, chest, and fanfare IDs), bounded by per-SFX cooldown and global `MAX_ACTIVE_VOICES`.
+   */
+  play(id: PlayableSfxId, opts: SfxPlayOptions = {}): boolean {
+    if (this.muted || this.volume <= 0) return false;
+
+    const now = this.nowMs();
+    const cooldown = PER_SFX_COOLDOWN_MS[id] ?? 60;
+    const prev = this.lastPlayedAt.get(id);
+    if (prev !== undefined && now - prev < cooldown) return false;
+    if (!this.voiceBudget.hasCapacity(now)) return false;
+
+    try {
+      const ctx = this.ensureContext();
+      const master = this.masterGain;
+      if (!ctx || !master || ctx.state === 'closed') return false;
+
+      if (ctx.state === 'suspended') {
+        if (this.unlocked) {
+          void ctx.resume?.()?.catch(() => {});
+        }
+        return false;
+      }
+
+      this.lastPlayedAt.set(id, now);
+      const pitch =
+        clamp(opts.pitch ?? 1.0, 0.5, 2.0) * (1 + (this.rng() * 2 - 1) * PITCH_JITTER_RANGE);
+      const gainScale =
+        clamp(opts.vol ?? 1.0, 0, 1) *
+        computeSpatialAttenuation(id, this.listenerX, this.listenerY, opts.x, opts.y);
+      const baseAudioTime = ctx.currentTime;
+
+      synthesizeSfx(
+        {
+          ctx,
+          dest: master,
+          getNoiseBuffer: () => {
+            this.noiseBuffer ??= createNoiseBuffer(ctx, this.rng);
+            return this.noiseBuffer;
+          },
+          tryAcquireVoice: (stopAtSec: number) =>
+            this.voiceBudget.tryAcquire(now, baseAudioTime, stopAtSec),
+        },
+        id,
+        baseAudioTime,
+        pitch,
+        gainScale,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private ensureContext(): AudioContextLike | null {
+    if (this.ctx) return this.ctx;
+    let created: AudioContextLike | null = null;
+    try {
+      created = this.createAudioContext();
+      if (!created) return null;
+      const masterGain = created.createGain();
+      masterGain.connect(created.destination);
+      this.ctx = created;
+      this.masterGain = masterGain;
+      this.syncMasterGain();
+      return created;
+    } catch {
+      if (created) {
+        try {
+          void created.close?.()?.catch(() => {});
+        } catch {
+          // Ignore close errors on partially initialized AudioContext
+        }
+      }
+      return null;
+    }
+  }
+
+  private syncMasterGain(): void {
+    if (!this.masterGain) return;
+    this.masterGain.gain.value = this.muted ? 0 : this.volume * 0.55;
+  }
+}

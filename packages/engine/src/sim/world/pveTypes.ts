@@ -1,0 +1,147 @@
+import type {
+  CampaignMissionId,
+  CampaignRelicId,
+  CombatantRole,
+  CrossroadsWaveTwist,
+  EasterEggId,
+  EnemyArchetypeId,
+  FighterId,
+  ForgedPveGear,
+  HeroPveProgress,
+  MainChapterId,
+  OracleProphecySnapshot,
+  PackedCrossroadsState,
+  PveEncounterKind,
+  PveScrollBounds,
+  PveSideObjectiveKind,
+  PveWorldMapNodeId,
+  SideQuestId,
+  SquadRelicBonuses,
+  StoryDialogueLine,
+} from '@monkeys-law/shared';
+
+export interface PvePendingSpawn {
+  readonly archetypeId: EnemyArchetypeId;
+  readonly role: CombatantRole;
+  readonly side: -1 | 0 | 1;
+  delayRemainingSec: number;
+  readonly mirrorFighterId?: FighterId;
+  readonly customName?: string;
+  readonly spawnMinX?: number;
+  readonly spawnMaxX?: number;
+  readonly spawnZ?: number;
+}
+
+export interface PveSideObjectiveRuntime {
+  readonly id: string;
+  readonly kind: PveSideObjectiveKind;
+  readonly waveIndex: number;
+  readonly title: string;
+  readonly titleZh: string;
+  progress: number;
+  readonly target: number;
+  status: 'active' | 'completed' | 'failed';
+  elapsedSec: number;
+  readonly timeLimitSec?: number;
+  readonly bonusUltCharge: number;
+  waveHeroStockLosses: number;
+}
+
+export type PveBossBanterTrigger = 'intro' | 'enrage' | 'high_combo' | 'hero_down';
+
+export interface PveRuntimeSideEffect {
+  readonly type:
+    | 'PVE_ORACLE_TRIGGERED'
+    | 'PVE_BOSS_MUTATOR_REQUESTED'
+    | 'PVE_BOSS_BANTER_REQUESTED';
+  readonly bossId?: EnemyArchetypeId;
+  readonly bossActorId?: string;
+  readonly bossName?: string;
+  readonly trigger?: PveBossBanterTrigger;
+  readonly bossHpPct?: number;
+}
+
+export interface PveWorldRuntimeState {
+  missionId: CampaignMissionId;
+  isSideQuest: boolean;
+  chapterNumber: number;
+  chapterTitle: string;
+  chapterTitleZh: string;
+  waveIndex: number;
+  totalWaves: number;
+  waveElapsedSec: number;
+  waveKind: PveEncounterKind;
+  waveObjectiveLabel: string;
+  waveObjectiveLabelZh: string;
+  waveObjectiveProgress: number;
+  waveObjectiveTarget: number;
+  waveTimeLeftSec: number | null;
+  waveFocusX?: number;
+  waveFocusY?: number;
+  waveWeaponRain: boolean;
+  waveWeaponRainTimer: number;
+  beaconIntegrity: number;
+  beaconX: number;
+  beaconY: number;
+  beaconZoneId: string | null;
+  corruptedCrystalIds: string[];
+  pendingSpawns: PvePendingSpawn[];
+  enemiesDefeatedTotal: number;
+  enemiesDefeatedInWave: number;
+  nextEnemySeq: number;
+  sideObjective: PveSideObjectiveRuntime | null;
+  dialogueLines: StoryDialogueLine[];
+  dialogueIndex: number;
+  storySource: 'gemini' | 'fallback';
+  activeRelicIds: CampaignRelicId[];
+  relicBonuses: SquadRelicBonuses;
+  relicChoices: CampaignRelicId[];
+  relicPickedId: CampaignRelicId | null;
+  completedChapters: MainChapterId[];
+  completedSideQuests: SideQuestId[];
+  unlockedSideQuestId: SideQuestId | null;
+  discoveredSecrets: EasterEggId[];
+  trueEndingUnlocked: boolean;
+  campaignElapsedSec: number;
+  nextMissionId: CampaignMissionId | null;
+  returnChapterAfterSideQuest: MainChapterId | null;
+  oracleProphecy: OracleProphecySnapshot | null;
+  arcadeTriadBroken: string[];
+  goldenPawTriggered: boolean;
+  arcadeGhostTriggered: boolean;
+  tearoomTriggered: boolean;
+  oracleTriggered: boolean;
+  mercyCourierId: string | null;
+  mercyCourierDamaged: boolean;
+  mercyCourierTimerSec: number;
+  mercyCourierAllied: boolean;
+  mercyCourierDropTimerSec: number;
+  bossMutatorRequestedCount: number;
+  awakenedPhase3Triggered: boolean;
+  waveClearedThisTick: boolean;
+  allHeroesWipedThisTick: boolean;
+  // 2.5D Belt-Scroll, World Map, RPG Progression & Crossroads Runtime
+  stageStyle: 'arena' | 'belt_scroll';
+  scrollBounds: PveScrollBounds | null;
+  scrollStageWidth: number;
+  scrollZoneIndex: number;
+  scrollZoneActive: boolean;
+  scrollZoneClearedFlags: boolean[];
+  scrollZoneHazardTimer: number;
+  currentNodeId: PveWorldMapNodeId;
+  unlockedNodeIds: PveWorldMapNodeId[];
+  completedNodeIds: PveWorldMapNodeId[];
+  partyGold: number;
+  heroProgress: Record<string, HeroPveProgress>;
+  forgedGear: ForgedPveGear[];
+  crossroads: PackedCrossroadsState | null;
+  crossroadsForgingTicks: number;
+  pendingWaveTwist: CrossroadsWaveTwist;
+  bossBanterSentKeys: string[];
+  rangedHitsLanded: number;
+  totalHitsLanded: number;
+  maxSquadCombo: number;
+  heroesDownedCount: number;
+  chronicleEvents: string[];
+  readonly pendingEffects: PveRuntimeSideEffect[];
+}

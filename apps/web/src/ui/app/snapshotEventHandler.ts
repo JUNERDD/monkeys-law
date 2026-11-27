@@ -1,0 +1,222 @@
+import type { ServerSnapshot } from '@monkeys-law/shared';
+import { localizeAnnouncementText, localizeFloatText } from '../../i18n/index.js';
+import type { LocalPlayerPredictor } from '../../render/interpolator/localPredictor.js';
+import { findActiveBoss } from '../banners/BossHealthBar.js';
+import { collectDedupedSnapshotVoices, shouldClearRevealCards } from './pveSessionHelpers.js';
+import { hasPackedPveStateChanged } from './roomSnapshotReconciler.js';
+import type { TransportCallbackDeps } from './transportCallbacks.js';
+
+function resolveAttachedPredictor(
+  interpolator: TransportCallbackDeps['interpolator'],
+): LocalPlayerPredictor | null {
+  const maybe = interpolator as { getLocalPredictor?: () => LocalPlayerPredictor | null };
+  return typeof maybe.getLocalPredictor === 'function' ? maybe.getLocalPredictor() : null;
+}
+
+function hasCriticalPlayerHudStateChanged(
+  prevPlayers: ServerSnapshot['players'],
+  nextPlayers: ServerSnapshot['players'],
+): boolean {
+  if (prevPlayers.length !== nextPlayers.length) {
+    return true;
+  }
+  for (let i = 0; i < nextPlayers.length; i++) {
+    const prev = prevPlayers[i];
+    const next = nextPlayers[i];
+    if (
+      !prev ||
+      !next ||
+      prev.id !== next.id ||
+      prev.lifecycle !== next.lifecycle ||
+      prev.stocks !== next.stocks ||
+      prev.score !== next.score ||
+      (prev.ultimateCharge ?? 0) >= 100 !== (next.ultimateCharge ?? 0) >= 100
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasLobbyWarmupCombatHudChanged(
+  prevPlayers: ServerSnapshot['players'],
+  nextPlayers: ServerSnapshot['players'],
+  includeCooldownTicks: boolean,
+): boolean {
+  if (prevPlayers.length !== nextPlayers.length) {
+    return true;
+  }
+  for (let i = 0; i < nextPlayers.length; i++) {
+    const prev = prevPlayers[i];
+    const next = nextPlayers[i];
+    if (
+      !prev ||
+      !next ||
+      prev.id !== next.id ||
+      prev.fighterId !== next.fighterId ||
+      prev.team !== next.team ||
+      prev.role !== next.role ||
+      prev.lifecycle !== next.lifecycle ||
+      prev.stocks !== next.stocks ||
+      prev.score !== next.score ||
+      Math.round(prev.damagePct) !== Math.round(next.damagePct) ||
+      (prev.comboCount ?? 0) !== (next.comboCount ?? 0) ||
+      prev.heldItem !== next.heldItem ||
+      prev.heldItemUses !== next.heldItemUses ||
+      prev.heldItemMaxUses !== next.heldItemMaxUses ||
+      Math.round(prev.ultimateCharge ?? 0) !== Math.round(next.ultimateCharge ?? 0)
+    ) {
+      return true;
+    }
+    const prevCd1 = prev.abilityCooldownRatio;
+    const nextCd1 = next.abilityCooldownRatio;
+    const prevCd2 = prev.upSpecialCooldownRatio ?? 0;
+    const nextCd2 = next.upSpecialCooldownRatio ?? 0;
+    const prevCd3 = prev.downSpecialCooldownRatio ?? 0;
+    const nextCd3 = next.downSpecialCooldownRatio ?? 0;
+    if (
+      prevCd1 <= 0.02 !== nextCd1 <= 0.02 ||
+      prevCd2 <= 0.02 !== nextCd2 <= 0.02 ||
+      prevCd3 <= 0.02 !== nextCd3 <= 0.02
+    ) {
+      return true;
+    }
+    if (
+      includeCooldownTicks &&
+      (Math.round(prevCd1 * 20) !== Math.round(nextCd1 * 20) ||
+        Math.round(prevCd2 * 20) !== Math.round(nextCd2 * 20) ||
+        Math.round(prevCd3 * 20) !== Math.round(nextCd3 * 20))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function handleIncomingSnapshot(deps: TransportCallbackDeps, snap: ServerSnapshot): void {
+  const { refs, sfx, interpolator, mergeServerPveProgress, pushToast } = deps;
+
+  refs.currentPhaseRef.current = snap.phase;
+  if (snap.pveState) {
+    refs.isPveModeRef.current = true;
+  }
+  if (shouldClearRevealCards(snap.phase)) {
+    deps.setRevealCards((prev) => (prev.length > 0 ? [] : prev));
+  }
+  const nowMs = performance.now();
+  interpolator.push(snap, nowMs);
+
+  const pid = refs.localPlayerIdRef.current;
+  if (pid) {
+    refs.latestLocalPlayerRef.current = snap.players.find((p) => p.id === pid) ?? null;
+  }
+  const predictor = resolveAttachedPredictor(interpolator);
+  if (predictor && pid) {
+    predictor.onServerSnapshot(snap, pid, nowMs);
+  }
+  if (snap.pveState) {
+    mergeServerPveProgress(snap.pveState, pid);
+  }
+
+  if (snap.phase === 'ROUND_INTRO') {
+    const sec = Math.ceil(snap.phaseTimeLeftSec);
+    if (sec !== refs.lastCountdownSecRef.current) {
+      refs.lastCountdownSecRef.current = sec;
+      if (sec >= 1 && sec <= 3) {
+        sfx.play('countdown_tick');
+      } else if (sec <= 0) {
+        sfx.play('countdown_go');
+      }
+    }
+  } else if (refs.lastCountdownSecRef.current !== null) {
+    if (snap.phase === 'ROUND_ACTIVE' && refs.lastCountdownSecRef.current > 0) {
+      sfx.play('countdown_go');
+    }
+    refs.lastCountdownSecRef.current = null;
+  }
+
+  if (snap.events.length > 0 && snap.tick !== refs.lastProcessedEventTickRef.current) {
+    refs.lastProcessedEventTickRef.current = snap.tick;
+    const activeLocale = refs.localeRef.current;
+    const localizedEvents =
+      activeLocale === 'en'
+        ? snap.events
+        : snap.events.map((ev) =>
+            ev.k === 'float'
+              ? { ...ev, text: localizeFloatText(ev.text, activeLocale, ev.textZh) }
+              : ev,
+          );
+    refs.rendererRef.current?.ingestSensoryEvents(localizedEvents);
+    for (const ev of snap.events) {
+      if (ev.k === 'sfx') {
+        if (
+          predictor &&
+          (ev.id === 'jump_whoosh' || ev.id === 'double_jump') &&
+          ev.pitch === undefined &&
+          predictor.consumeEchoedLocalJumpSfx(
+            ev.id,
+            ev.x,
+            ev.y,
+            nowMs,
+            refs.latestLocalPlayerRef.current?.lastAckSeq,
+            ev.pitch,
+          )
+        ) {
+          continue;
+        }
+        sfx.play(ev.id, {
+          ...(ev.vol !== undefined ? { vol: ev.vol } : {}),
+          ...(ev.pitch !== undefined ? { pitch: ev.pitch } : {}),
+          ...(ev.x !== undefined ? { x: ev.x } : {}),
+          ...(ev.y !== undefined ? { y: ev.y } : {}),
+        });
+      } else if (ev.k === 'announce') {
+        pushToast(
+          localizeAnnouncementText(ev.text, activeLocale, ev.textZh),
+          ev.tone,
+          ev.icon,
+          ev.ms,
+        );
+      }
+    }
+    for (const voice of collectDedupedSnapshotVoices(snap.events)) {
+      sfx.playAnnouncer(voice.id, voice.vol !== undefined ? { vol: voice.vol } : undefined);
+    }
+  }
+
+  deps.setHudSnapshot((prev) => {
+    // In LOBBY_WARMUP, stay at 0Hz when idle while keeping HeroDockCard live during sparring.
+    if (snap.phase === 'LOBBY_WARMUP') {
+      if (!prev || prev.phase !== 'LOBBY_WARMUP') {
+        return snap;
+      }
+      return hasLobbyWarmupCombatHudChanged(prev.players, snap.players, snap.tick % 3 === 0)
+        ? snap
+        : prev;
+    }
+    // 10Hz steady cadence (every 3rd server tick) + immediate dispatch on phase/PvE/KO/stock/boss milestones.
+    // Smooth boss HP changes ride the 10Hz cadence instead of triggering 30Hz full-tree re-renders.
+    if (!prev || prev.phase !== snap.phase || snap.tick % 3 === 0) {
+      return snap;
+    }
+    if (hasPackedPveStateChanged(prev.pveState, snap.pveState)) {
+      return snap;
+    }
+    if (hasCriticalPlayerHudStateChanged(prev.players, snap.players)) {
+      return snap;
+    }
+    const prevBoss = findActiveBoss(prev.players);
+    const nextBoss = findActiveBoss(snap.players);
+    const bossJustDefeated = (prevBoss?.hp ?? 0) > 0 && (nextBoss?.hp ?? 0) <= 0;
+    if (
+      prevBoss?.id !== nextBoss?.id ||
+      prevBoss?.role !== nextBoss?.role ||
+      prevBoss?.bossPhase !== nextBoss?.bossPhase ||
+      prevBoss?.bossEnraged !== nextBoss?.bossEnraged ||
+      bossJustDefeated
+    ) {
+      return snap;
+    }
+    return prev;
+  });
+}

@@ -1,0 +1,242 @@
+import {
+  PVE_WORLD_MAP_NODES,
+  PVE_WORLD_MAP_NODE_BY_ID,
+  clamp,
+  getInitialUnlockedMapNodeIds,
+  isPveMatchMode,
+  type CampaignMissionId,
+  type ForgedPveGear,
+  type HeroPveProgress,
+  type MainChapterId,
+  type PveWorldMapNodeId,
+  type SideQuestId,
+} from '@monkeys-law/shared';
+import { createMatchTelemetry, type WorldState } from '../sim/world.js';
+import { resetRoomMembersForFreshMatch } from './configSync.js';
+import type { PveTransitionContext } from './pveTransitions.js';
+import { getCombatants, stripNonRoomActors } from './roomRoster.js';
+import type { PveActionResult, PveCombatTelemetry } from './types.js';
+
+export interface PersistentWorldMapStore {
+  currentNodeId: PveWorldMapNodeId;
+  unlockedNodeIds: PveWorldMapNodeId[];
+  completedNodeIds: PveWorldMapNodeId[];
+  partyGold: number;
+  heroProgress: Record<string, HeroPveProgress>;
+  forgedGear: ForgedPveGear[];
+  chronicleEvents: string[];
+}
+
+export function isValidWorldMapNodeId(id: string): id is PveWorldMapNodeId {
+  return Object.prototype.hasOwnProperty.call(PVE_WORLD_MAP_NODE_BY_ID, id);
+}
+
+export function recomputeUnlockedMapNodes(
+  completedNodeIds: readonly PveWorldMapNodeId[],
+  completedChapters: readonly MainChapterId[],
+  completedSideQuests: readonly SideQuestId[],
+  existingUnlocked: readonly PveWorldMapNodeId[],
+): {
+  readonly completedNodeIds: PveWorldMapNodeId[];
+  readonly unlockedNodeIds: PveWorldMapNodeId[];
+} {
+  const completedSet = new Set<PveWorldMapNodeId>(completedNodeIds);
+  for (const node of PVE_WORLD_MAP_NODES) {
+    if (
+      node.missionId &&
+      (completedChapters.includes(node.missionId as MainChapterId) ||
+        completedSideQuests.includes(node.missionId as SideQuestId))
+    ) {
+      completedSet.add(node.id);
+    }
+  }
+
+  const unlockedSet = new Set<PveWorldMapNodeId>([
+    ...getInitialUnlockedMapNodeIds(),
+    ...existingUnlocked,
+    ...completedSet,
+  ]);
+  for (const node of PVE_WORLD_MAP_NODES) {
+    if (
+      node.parentIds.length === 0 ||
+      node.parentIds.some((parentId) => completedSet.has(parentId))
+    ) {
+      unlockedSet.add(node.id);
+    }
+  }
+  return {
+    completedNodeIds: [...completedSet],
+    unlockedNodeIds: [...unlockedSet],
+  };
+}
+
+export function clipTextWithEllipsis(text: string, maxLen: number): string {
+  if (text.length <= maxLen) return text;
+  const raw = text.slice(0, Math.max(1, maxLen - 1)).trimEnd();
+  const nextChar = text[raw.length] ?? '';
+  const trimmed =
+    /[A-Za-z0-9]/.test(nextChar) && raw.lastIndexOf(' ') >= Math.floor(maxLen * 0.45)
+      ? raw.slice(0, raw.lastIndexOf(' ')).trimEnd()
+      : raw;
+  return `${trimmed.replace(/[,;:]+$/, '')}…`;
+}
+
+export function buildChronicleSummary(events: readonly string[]): string | undefined {
+  if (events.length === 0) {
+    return undefined;
+  }
+  return events.slice(-4).join(' | ').slice(0, 240);
+}
+
+export function buildPveCombatTelemetry(world: WorldState): PveCombatTelemetry {
+  const pve = world.pve;
+  const boss = world.players.find(
+    (p) => p.role === 'boss' && (p.lifecycle === 'ALIVE' || p.lifecycle === 'FALLING'),
+  );
+  const bossHpPct =
+    boss && boss.maxHp > 0 ? Math.round(clamp((boss.hp / boss.maxHp) * 100, 0, 100)) : 100;
+  const totalHits = pve?.totalHitsLanded ?? 0;
+  const rangedRatio =
+    totalHits > 0 ? Number(((pve?.rangedHitsLanded ?? 0) / totalHits).toFixed(2)) : 0;
+  return {
+    bossHpPct,
+    maxCombo: pve?.maxSquadCombo ?? 0,
+    rangedHitRatio: clamp(rangedRatio, 0, 1),
+    heroesDownedCount: pve?.heroesDownedCount ?? 0,
+  };
+}
+
+export function selectMapNodeAction(
+  ctx: PveTransitionContext,
+  store: PersistentWorldMapStore,
+  playerId: string,
+  nodeId: string,
+  autoGrantFirstRelic: () => void,
+): PveActionResult {
+  const world = ctx.world;
+  if (!isPveMatchMode(ctx.getConfig().matchMode)) {
+    return { ok: false, reason: 'INVALID_MODE' };
+  }
+  const phase = world.phase;
+  const canLeaveCrossroads =
+    phase === 'PVE_CROSSROADS' && world.pve?.crossroads?.status === 'resolved';
+  if (
+    phase !== 'LOBBY_WARMUP' &&
+    phase !== 'WORLD_MAP' &&
+    phase !== 'CHAPTER_COMPLETE' &&
+    !canLeaveCrossroads
+  ) {
+    return { ok: false, reason: 'INVALID_PHASE' };
+  }
+  if (!ctx.roster.isAuthorizedPveActor(playerId)) {
+    return { ok: false, reason: 'UNAUTHORIZED' };
+  }
+  if (!isValidWorldMapNodeId(nodeId)) {
+    return { ok: false, reason: 'INVALID_NODE' };
+  }
+
+  const unlocked = world.pve ? world.pve.unlockedNodeIds : store.unlockedNodeIds;
+  if (!unlocked.includes(nodeId)) {
+    return { ok: false, reason: 'LOCKED_NODE' };
+  }
+
+  if (phase === 'CHAPTER_COMPLETE') {
+    autoGrantFirstRelic();
+  }
+  store.currentNodeId = nodeId;
+  if (world.pve) {
+    world.pve.currentNodeId = nodeId;
+  }
+
+  if (phase === 'CHAPTER_COMPLETE' || canLeaveCrossroads) {
+    world.phase = 'WORLD_MAP';
+    world.phaseTimeLeftSec = 0;
+    if (world.pve) {
+      world.pve.crossroads = null;
+    }
+    ctx.pendingSideEffects.push({
+      type: 'PHASE_CHANGED',
+      from: phase,
+      to: 'WORLD_MAP',
+      round: world.round,
+    });
+  }
+  ctx.markRoomStateDirty();
+  return { ok: true };
+}
+
+export function enterMapNodeAction(
+  ctx: PveTransitionContext,
+  store: PersistentWorldMapStore,
+  playerId: string,
+  nodeId: string,
+  callbacks: {
+    readonly autoGrantFirstRelic: () => void;
+    readonly enterStoryBriefing: (missionId: CampaignMissionId) => void;
+    readonly enterCrossroads: (nodeId: PveWorldMapNodeId) => void;
+  },
+): PveActionResult {
+  const world = ctx.world;
+  if (!isPveMatchMode(ctx.getConfig().matchMode)) {
+    return { ok: false, reason: 'INVALID_MODE' };
+  }
+  const phase = world.phase;
+  if (phase !== 'LOBBY_WARMUP' && phase !== 'WORLD_MAP' && phase !== 'CHAPTER_COMPLETE') {
+    return { ok: false, reason: 'INVALID_PHASE' };
+  }
+  if (!ctx.roster.isAuthorizedPveActor(playerId)) {
+    return { ok: false, reason: 'UNAUTHORIZED' };
+  }
+  if (!isValidWorldMapNodeId(nodeId)) {
+    return { ok: false, reason: 'INVALID_NODE' };
+  }
+
+  const unlocked = world.pve ? world.pve.unlockedNodeIds : store.unlockedNodeIds;
+  if (!unlocked.includes(nodeId)) {
+    return { ok: false, reason: 'LOCKED_NODE' };
+  }
+  const node = PVE_WORLD_MAP_NODE_BY_ID[nodeId];
+
+  if (phase === 'LOBBY_WARMUP') {
+    stripNonRoomActors(world);
+    ctx.roster.syncPveAllyBots();
+    if (getCombatants(world).length < 1) {
+      return { ok: false, reason: 'INVALID_PHASE' };
+    }
+    ctx.rules.unloadAllActiveRules();
+    ctx.setAwards(undefined);
+    world.round = 0;
+    world.telemetry = createMatchTelemetry();
+    resetRoomMembersForFreshMatch(world, true);
+  } else if (phase === 'CHAPTER_COMPLETE') {
+    callbacks.autoGrantFirstRelic();
+  }
+
+  store.currentNodeId = nodeId;
+  if (world.pve) {
+    world.pve.currentNodeId = nodeId;
+  }
+
+  if ((node.kind === 'stage' || node.kind === 'shrine') && node.missionId) {
+    callbacks.enterStoryBriefing(node.missionId);
+    return { ok: true };
+  }
+  if (node.kind === 'crossroads') {
+    callbacks.enterCrossroads(nodeId);
+    return { ok: true };
+  }
+
+  const from = world.phase;
+  if (from !== 'WORLD_MAP') {
+    world.phase = 'WORLD_MAP';
+    world.phaseTimeLeftSec = 0;
+    ctx.pendingSideEffects.push({
+      type: 'PHASE_CHANGED',
+      from,
+      to: 'WORLD_MAP',
+      round: world.round,
+    });
+  }
+  ctx.markRoomStateDirty();
+  return { ok: true };
+}

@@ -1,0 +1,40 @@
+# Dependencies and caches
+node_modules/
+.pnpm-store/
+
+# Build outputs and tool caches
+dist/
+out/
+.turbo/
+.vite/
+.cache/
+*.tsbuildinfo
+
+# Test coverage
+coverage/
+
+# Local SQLite databases and WAL sidecars
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+apps/server/data/
+
+# Local logs and scratch
+*.log
+/tmp
+tmp/
+
+# macOS metadata
+.DS_Store
+._*
+
+# Local environment secrets (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+!.env.*.example

@@ -1,0 +1,149 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "react", "unicorn", "oxc"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "eslint/max-lines": [
+      "error",
+      {
+        "max": 350,
+        "skipBlankLines": false,
+        "skipComments": false
+      }
+    ],
+    "eslint/no-debugger": "error",
+    "eslint/eqeqeq": ["error", "always", { "null": "ignore" }],
+    "eslint/no-var": "error",
+    "eslint/prefer-const": "error",
+    "eslint/no-eval": "error",
+    "oxc/no-accumulating-spread": "error",
+    "unicorn/no-abusive-eslint-disable": "error",
+    "typescript/no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_"
+      }
+    ],
+    "react/rules-of-hooks": "error"
+  },
+  "env": {
+    "builtin": true,
+    "es2024": true,
+    "node": true,
+    "browser": true
+  },
+  "overrides": [
+    {
+      "files": ["packages/shared/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@monkeys-law/*",
+                  "quickjs-emscripten",
+                  "ws",
+                  "undici",
+                  "acorn",
+                  "react",
+                  "react-dom",
+                  "node:*"
+                ],
+                "message": "@monkeys-law/shared must have zero internal workspace dependencies and zero Node/DOM runtime imports."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/engine/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@monkeys-law/sandbox",
+                  "@monkeys-law/compiler",
+                  "@monkeys-law/server",
+                  "@monkeys-law/web",
+                  "quickjs-emscripten",
+                  "ws",
+                  "undici",
+                  "react",
+                  "react-dom"
+                ],
+                "message": "@monkeys-law/engine may only depend on @monkeys-law/shared (zero quickjs/network/DOM imports)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/sandbox/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@monkeys-law/engine",
+                  "@monkeys-law/compiler",
+                  "@monkeys-law/server",
+                  "@monkeys-law/web",
+                  "ws",
+                  "undici",
+                  "react",
+                  "react-dom"
+                ],
+                "message": "@monkeys-law/sandbox may only depend on @monkeys-law/shared + quickjs-emscripten."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@monkeys-law/engine",
+                  "@monkeys-law/sandbox",
+                  "@monkeys-law/compiler",
+                  "@monkeys-law/server",
+                  "quickjs-emscripten",
+                  "ws",
+                  "undici",
+                  "acorn",
+                  "node:*"
+                ],
+                "message": "@monkeys-law/web may only depend on @monkeys-law/shared (zero server/sandbox/AI execution imports)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/__tests__/**", "**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        "eslint/max-lines": "off"
+      }
+    }
+  ],
+  "ignorePatterns": ["**/dist/**", "**/.turbo/**", "**/node_modules/**", "docs/**", "tmp/**"]
+}

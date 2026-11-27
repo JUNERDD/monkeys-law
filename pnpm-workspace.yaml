@@ -1,0 +1,12 @@
+packages:
+  - apps/*
+  - packages/*
+
+engineStrict: true
+autoInstallPeers: true
+strictPeerDependencies: false
+
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - '@types/react@19.3.1'

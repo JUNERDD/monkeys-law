@@ -1,0 +1,193 @@
+import {
+  clamp,
+  getDifficultyPreset,
+  getEnemyArchetype,
+  getFighterDef,
+  getWeaponDef,
+} from '@monkeys-law/shared';
+import type { MapPickupKind } from '@monkeys-law/shared';
+import { getLandablePlatforms, getPlatformSurfaceYAtX } from '../maps.js';
+import {
+  areHostileCombatants,
+  type PlatformState,
+  type PlayerInput,
+  type PlayerState,
+  type WorldState,
+} from '../world.js';
+
+export type BotDifficultyTuning = ReturnType<typeof getDifficultyPreset>['bot'];
+export type BotFighterDef = ReturnType<typeof getFighterDef>;
+export type BotEnemyDef = ReturnType<typeof getEnemyArchetype>;
+
+export interface BotContext {
+  readonly def: BotFighterDef;
+  readonly tuning: BotDifficultyTuning;
+  readonly bz: WorldState['arena']['blastZone'];
+  readonly pb: WorldState['arena']['playableBounds'];
+  readonly pbHalfW: number;
+  readonly enemyDef: BotEnemyDef | null;
+  readonly aiStyle: BotEnemyDef['aiStyle'] | undefined;
+  readonly isBoss: boolean;
+  readonly enrageMult: number;
+  readonly isBeltPlane: boolean;
+}
+
+export function createBotContext(world: WorldState, bot: PlayerState): BotContext {
+  const pb = world.arena.playableBounds;
+  const enemyDef = bot.enemyKind ? getEnemyArchetype(bot.enemyKind) : null;
+  return {
+    def: getFighterDef(bot.fighterId),
+    tuning: getDifficultyPreset(world.difficulty).bot,
+    bz: world.arena.blastZone,
+    pb,
+    pbHalfW: (pb.right - pb.left) * 0.5,
+    enemyDef,
+    aiStyle: enemyDef?.aiStyle,
+    isBoss: bot.role === 'boss' || bot.role === 'miniboss',
+    enrageMult: bot.bossEnraged ? 1.25 : 1.0,
+    isBeltPlane: world.arena.beltPlane !== undefined,
+  };
+}
+
+/**
+ * Shared neutral `PlayerInput` builder eliminating verbose 12-field input literals across AI paths.
+ */
+export function makeBotInput(
+  bot: PlayerState,
+  patch: Partial<Omit<PlayerInput, 'seq'>> = {},
+): PlayerInput {
+  return {
+    seq: bot.lastAckSeq + 1,
+    moveX: clamp(patch.moveX ?? 0, -1, 1),
+    moveY: clamp(patch.moveY ?? 0, -1, 1),
+    jump: patch.jump ?? false,
+    attack: patch.attack ?? false,
+    special: patch.special ?? false,
+    shield: patch.shield ?? false,
+    downSkill: patch.downSkill ?? false,
+    ultimate: patch.ultimate ?? false,
+    throwItem: patch.throwItem ?? false,
+    aimX: patch.aimX ?? bot.facing,
+    aimY: patch.aimY ?? 0,
+  };
+}
+
+export function weaponRarityScore(kind: MapPickupKind): number {
+  const rarity = getWeaponDef(kind).rarity;
+  if (rarity === 'epic') return 3;
+  if (rarity === 'rare') return 2;
+  return 1;
+}
+
+export function findPlatformBelow(
+  world: WorldState,
+  x: number,
+  y: number,
+  maxDrop: number,
+): PlatformState | null {
+  let best: PlatformState | null = null;
+  let bestTop = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < world.arena.platforms.length; i++) {
+    const plat = world.arena.platforms[i];
+    if (
+      !plat ||
+      plat.state === 'broken' ||
+      plat.kind === 'bumper' ||
+      plat.kind === 'spring' ||
+      plat.kind === 'breakable_wall'
+    ) {
+      continue;
+    }
+    const left = plat.x - plat.w * 0.5;
+    const right = plat.x + plat.w * 0.5;
+    if (x < left + 4 || x > right - 4) {
+      continue;
+    }
+    const surfaceY = getPlatformSurfaceYAtX(plat, x);
+    if (surfaceY >= y - 10 && surfaceY - y <= maxDrop && surfaceY < bestTop) {
+      bestTop = surfaceY;
+      best = plat;
+    }
+  }
+  return best;
+}
+
+export function findNearestSpring(
+  world: WorldState,
+  x: number,
+  y: number,
+  maxRange: number,
+): PlatformState | null {
+  let best: PlatformState | null = null;
+  let bestDist = maxRange;
+  for (let i = 0; i < world.arena.platforms.length; i++) {
+    const plat = world.arena.platforms[i];
+    if (!plat || plat.state === 'broken' || plat.kind !== 'spring') {
+      continue;
+    }
+    const d = Math.hypot(plat.x - x, plat.y - y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = plat;
+    }
+  }
+  return best;
+}
+
+export function findRecoveryPlatform(
+  world: WorldState,
+  x: number,
+  y: number,
+): PlatformState | null {
+  const landable = getLandablePlatforms(world);
+  if (landable.length === 0) {
+    return null;
+  }
+  const pb = world.arena.playableBounds;
+  const minDeckY = Math.min(40, pb.top * 0.2);
+  const maxDeckY = Math.max(420, pb.bottom - 120);
+  // Prefer wide solid main platforms above the deep vault/lava line, otherwise nearest landable deck
+  let preferred = landable.filter((p) => p.kind === 'solid' && p.y > minDeckY && p.y < maxDeckY);
+  if (preferred.length === 0) {
+    preferred = landable.filter((p) => p.kind === 'solid');
+  }
+  if (preferred.length === 0) {
+    preferred = landable;
+  }
+  let best = preferred[0]!;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < preferred.length; i++) {
+    const plat = preferred[i]!;
+    const clampX = clamp(x, plat.x - plat.w * 0.45, plat.x + plat.w * 0.45);
+    const dist = Math.hypot(clampX - x, plat.y - plat.h * 0.5 - y);
+    if (dist < bestScore) {
+      bestScore = dist;
+      best = plat;
+    }
+  }
+  return best;
+}
+
+export function findNearestHostile(
+  world: WorldState,
+  bot: PlayerState,
+): { readonly nearest: PlayerState | null; readonly nearestDist: number } {
+  let nearest: PlayerState | null = null;
+  let nearestDist = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < world.players.length; i++) {
+    const other = world.players[i];
+    if (!other || other.lifecycle !== 'ALIVE' || !areHostileCombatants(bot, other)) {
+      continue;
+    }
+    // Heroes should not auto-target neutral Peach Courier unless explicitly struck
+    if (bot.team === 'heroes' && other.team === 'neutral') {
+      continue;
+    }
+    const d = Math.hypot(other.x - bot.x, other.y - bot.y);
+    if (d < nearestDist) {
+      nearestDist = d;
+      nearest = other;
+    }
+  }
+  return { nearest, nearestDist };
+}

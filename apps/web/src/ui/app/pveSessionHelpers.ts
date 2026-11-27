@@ -1,0 +1,151 @@
+import type {
+  AnnouncerVoiceId,
+  GamePhase,
+  PackedPlayer,
+  PackedPveState,
+  RoomStatePayload,
+  SensoryEvent,
+} from '@monkeys-law/shared';
+import { hasAnyCampaignProgress } from './campaignProgressStorage.js';
+import type { LocalCampaignProgress } from './campaignProgressStorage.js';
+import { hasPackedPveStateChanged } from './roomSnapshotReconciler.js';
+
+const REVEAL_BUFFER_PHASES: ReadonlySet<GamePhase> = new Set([
+  'WISH_PHASE',
+  'COMPILING',
+  'CARD_REVEAL',
+]);
+
+const REVEAL_RESET_PHASES: ReadonlySet<GamePhase> = new Set([
+  'LOBBY_WARMUP',
+  'WORLD_MAP',
+  'PVE_CROSSROADS',
+  'STORY_BRIEFING',
+  'CHAPTER_COMPLETE',
+  'CAMPAIGN_VICTORY',
+  'CAMPAIGN_DEFEAT',
+]);
+
+export function shouldBufferRevealCards(phase: GamePhase, isPve: boolean): boolean {
+  return !isPve && REVEAL_BUFFER_PHASES.has(phase);
+}
+
+export function shouldClearRevealCards(phase: GamePhase): boolean {
+  return REVEAL_RESET_PHASES.has(phase);
+}
+
+/**
+ * Hosts in `LOBBY_WARMUP` with non-empty saved progress sync full campaign state;
+ * non-hosts with v2 `heroProgress` sync only their personal hero RPG progression.
+ * Prevents mid-match reconnects from triggering `INVALID_PHASE` server errors.
+ */
+export function shouldSyncCampaignProgressInPhase(
+  isInRoom: boolean,
+  isHost: boolean,
+  phase: GamePhase,
+  progress: LocalCampaignProgress,
+): boolean {
+  if (!isInRoom || phase !== 'LOBBY_WARMUP') return false;
+  if (isHost) return hasAnyCampaignProgress(progress);
+  return progress.schemaVersion === 2 && progress.heroProgress !== undefined;
+}
+
+/**
+ * Mirrors engine `isAuthorizedPveActor` / `migrateHost` disconnected-host grace delegation:
+ * returns `true` for the room host, or for the first connected non-bot human
+ * (including late-joining `SPECTATOR_QUEUED` humans) when the host is disconnected
+ * (or absent) during the reconnect grace window.
+ */
+export function canControlPveIntermission(
+  roomState: RoomStatePayload | null,
+  localPlayerId: string | null,
+): boolean {
+  if (localPlayerId === null || roomState === null) {
+    return false;
+  }
+  if (roomState.hostPlayerId === localPlayerId) {
+    return true;
+  }
+  const hostPlayer = roomState.hostPlayerId
+    ? roomState.players.find((p) => p.id === roomState.hostPlayerId)
+    : undefined;
+  if (hostPlayer && hostPlayer.connected) {
+    return false;
+  }
+  const actingLeader = roomState.players.find((p) => !p.isBot && p.connected);
+  return actingLeader?.id === localPlayerId;
+}
+
+export function hasPveStateChanged(
+  prev: PackedPveState | undefined,
+  next: PackedPveState | undefined,
+): boolean {
+  return hasPackedPveStateChanged(prev, next);
+}
+
+export interface ParsedRoute {
+  readonly roomCode: string | null;
+  readonly deckId: string | null;
+}
+
+export function parseCurrentRoute(): ParsedRoute {
+  if (typeof window === 'undefined') {
+    return { roomCode: null, deckId: null };
+  }
+  const url = new URL(window.location.href);
+  const roomMatch = /^\/room\/([A-Za-z0-9_-]{1,16})\/?$/.exec(url.pathname);
+  const roomCode = roomMatch?.[1] ? roomMatch[1].toUpperCase() : null;
+  const rawDeck = url.searchParams.get('deck');
+  const deckId = rawDeck && rawDeck.trim().length > 0 ? rawDeck.trim() : null;
+  return { roomCode, deckId };
+}
+
+export function pickDefaultNicknameIndices(
+  adjCount: number,
+  nounCount: number,
+): {
+  readonly adjIdx: number;
+  readonly nounIdx: number;
+} {
+  return {
+    adjIdx: Math.floor(Math.random() * Math.max(1, adjCount)),
+    nounIdx: Math.floor(Math.random() * Math.max(1, nounCount)),
+  };
+}
+
+export interface DedupedVoiceDispatch {
+  readonly id: AnnouncerVoiceId;
+  readonly vol?: number;
+}
+
+/**
+ * Deduplicates announcer voice dispatches within a single snapshot event batch so
+ * paired `{ k: 'voice', id, vol }` and `{ k: 'announce', voiceId }` events never double-fire
+ * and explicit `voice.vol` always takes precedence regardless of event order.
+ */
+export function collectDedupedSnapshotVoices(
+  events: readonly SensoryEvent[],
+): readonly DedupedVoiceDispatch[] {
+  const voices = new Map<AnnouncerVoiceId, DedupedVoiceDispatch>();
+  for (const ev of events) {
+    if (ev.k === 'voice') {
+      const existing = voices.get(ev.id);
+      if (!existing || (existing.vol === undefined && ev.vol !== undefined)) {
+        voices.set(ev.id, ev.vol !== undefined ? { id: ev.id, vol: ev.vol } : { id: ev.id });
+      }
+    }
+  }
+  for (const ev of events) {
+    if (ev.k === 'announce' && ev.voiceId && !voices.has(ev.voiceId)) {
+      voices.set(ev.voiceId, { id: ev.voiceId });
+    }
+  }
+  return Array.from(voices.values());
+}
+
+export function resolveAimOriginPlayer(
+  sampledLocal: PackedPlayer | null,
+  latestLocal: PackedPlayer | null,
+): PackedPlayer | null {
+  return sampledLocal ?? latestLocal;
+}

@@ -1,0 +1,50 @@
+name: Bug Report
+description: Report a gameplay bug, desync, sandbox issue, or UI defect
+title: '[Bug]: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting a bug in Monkey's Law! Please include enough detail to reproduce it.
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Game Mode / Area
+      options:
+        - Arena Brawl (PvP)
+        - Co-op Story Campaign (PvE)
+        - Monkey's Paw AI Referee / Compiler
+        - QuickJS Sandbox / Rule Card
+        - AI Providers / BYOK Settings
+        - Server / WebSocket / Deployment
+        - UI / Localization / Audio
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behavior and what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Start an Arena Brawl on Neon Arcade
+        2. Submit wish "..."
+        3. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser, OS, Node.js version (if self-hosted), and locale (`en` / `zh-CN`).
+      placeholder: Chrome 131 on macOS, Node 24.x, en
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, Screenshots, or Deck Link
+      description: Include console errors, server logs (redact API keys!), or a `/?deck=...` link if relevant.

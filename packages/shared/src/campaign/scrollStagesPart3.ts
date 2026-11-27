@@ -1,0 +1,301 @@
+import type { PveScrollStageSpec } from './scrollStageTypes.js';
+
+// ---------------------------------------------------------------------------
+// 2.5D Belt-Scroll Stage Specs — Part 3 (Chapters 9–12)
+// ---------------------------------------------------------------------------
+
+export const PVE_SCROLL_STAGES_PART3: readonly PveScrollStageSpec[] = [
+  {
+    missionId: 'ch_3b_necromancer_crypt',
+    stageWidth: 7200,
+    biomeTheme: 'crypt',
+    beltPlane: { minZ: -140, maxZ: 140, groundY: 220, biomeTheme: 'crypt' },
+    zones: [
+      {
+        zoneIndex: 0,
+        triggerX: 1100,
+        lockMinX: 580,
+        lockMaxX: 1940,
+        kind: 'ambush',
+        props: [
+          { kind: 'pillar', x: 1420, z: -70 },
+          { kind: 'treasure_chest', x: 1740, z: 80 },
+        ],
+        mounts: [{ kind: 'ram_beetle', x: 860, z: 40 }],
+        spawns: [
+          { archetypeId: 'bastion_knight', role: 'elite', count: 2, side: 1 },
+          { archetypeId: 'necromancer_adept', role: 'elite', count: 1, side: 1, delaySec: 3 },
+          { archetypeId: 'ironpaw_raider', role: 'minion', count: 3, side: -1 },
+        ],
+      },
+      {
+        zoneIndex: 1,
+        triggerX: 2950,
+        lockMinX: 2450,
+        lockMaxX: 3820,
+        kind: 'gate_breach',
+        gateX: 3700,
+        props: [
+          { kind: 'castle_gate', x: 3700, z: 0 },
+          { kind: 'barrel', x: 3100, z: -55 },
+          { kind: 'treasure_chest', x: 2740, z: 85 },
+        ],
+        mounts: [],
+        spawns: [
+          { archetypeId: 'necromancer_adept', role: 'elite', count: 2, side: 1 },
+          { archetypeId: 'bomb_goblin', role: 'minion', count: 3, side: -1 },
+          { archetypeId: 'abyss_shade', role: 'elite', count: 1, side: 1, delaySec: 5 },
+        ],
+      },
+      {
+        zoneIndex: 2,
+        triggerX: 4650,
+        lockMinX: 4160,
+        lockMaxX: 5480,
+        kind: 'miniboss_lock',
+        props: [{ kind: 'crate', x: 4920, z: -60 }],
+        mounts: [],
+        spawns: [
+          { archetypeId: 'siege_brute', role: 'miniboss', count: 1, side: 1 },
+          { archetypeId: 'bastion_knight', role: 'elite', count: 2, side: -1 },
+          { archetypeId: 'necromancer_adept', role: 'elite', count: 1, side: 1, delaySec: 5 },
+        ],
+      },
+      {
+        zoneIndex: 3,
+        triggerX: 6120,
+        lockMinX: 5650,
+        lockMaxX: 7100,
+        kind: 'boss_arena',
+        props: [
+          { kind: 'treasure_chest', x: 5900, z: -85 },
+          { kind: 'pillar', x: 6620, z: 70 },
+        ],
+        mounts: [],
+        spawns: [
+          { archetypeId: 'necromancer_adept', role: 'boss', count: 1, side: 1 },
+          { archetypeId: 'bastion_knight', role: 'elite', count: 2, side: -1, delaySec: 6 },
+        ],
+      },
+    ],
+  },
+  {
+    missionId: 'ch7_sunken_abyss',
+    stageWidth: 7200,
+    biomeTheme: 'abyss',
+    beltPlane: { minZ: -140, maxZ: 140, groundY: 220, biomeTheme: 'abyss' },
+    zones: [
+      {
+        zoneIndex: 0,
+        triggerX: 1120,
+        lockMinX: 600,
+        lockMaxX: 1960,
+        kind: 'ambush',
+        props: [
+          { kind: 'pillar', x: 1460, z: -65 },
+          { kind: 'crystal', x: 1760, z: 75 },
+        ],
+        mounts: [{ kind: 'frost_yak', x: 880, z: 50 }],
+        spawns: [
+          { archetypeId: 'abyss_shade', role: 'minion', count: 4, side: 1 },
+          { archetypeId: 'abyss_shade', role: 'elite', count: 2, side: -1, delaySec: 4 },
+        ],
+      },
+      {
+        zoneIndex: 1,
+        triggerX: 3000,
+        lockMinX: 2500,
+        lockMaxX: 3860,
+        kind: 'siege_gauntlet',
+        props: [
+          { kind: 'crystal', x: 2980, z: -60, corrupted: true },
+          { kind: 'crystal', x: 3480, z: 60, corrupted: true },
+          { kind: 'treasure_chest', x: 2740, z: 85 },
+        ],
+        mounts: [],
+        spawns: [
+          { archetypeId: 'frost_sentinel', role: 'elite', count: 2, side: 1 },
+          { archetypeId: 'necromancer_adept', role: 'elite', count: 2, side: -1 },
+        ],
+      },
+      {
+        zoneIndex: 2,
+        triggerX: 4680,
+        lockMinX: 4200,
+        lockMaxX: 5520,
+        kind: 'miniboss_lock',
+        props: [{ kind: 'treasure_chest', x: 5140, z: -80 }],
+        mounts: [],
+        spawns: [
+          { archetypeId: 'dark_clone', role: 'miniboss', count: 2, side: 1 },
+          { archetypeId: 'abyss_shade', role: 'elite', count: 1, side: -1 },
+        ],
+      },
+      {
+        zoneIndex: 3,
+        triggerX: 6120,
+        lockMinX: 5650,
+        lockMaxX: 7100,
+        kind: 'boss_arena',
+        props: [
+          { kind: 'crystal', x: 5920, z: 85 },
+          { kind: 'pillar', x: 6620, z: -75 },
+        ],
+        mounts: [],
+        spawns: [{ archetypeId: 'maelstrom', role: 'boss', count: 1, side: 1 }],
+      },
+    ],
+  },
+  {
+    missionId: 'ch_4a_astral_gauntlet',
+    stageWidth: 7500,
+    biomeTheme: 'gauntlet',
+    beltPlane: { minZ: -140, maxZ: 140, groundY: 220, biomeTheme: 'gauntlet' },
+    zones: [
+      {
+        zoneIndex: 0,
+        triggerX: 1150,
+        lockMinX: 600,
+        lockMaxX: 2000,
+        kind: 'gate_breach',
+        gateX: 1920,
+        hazard: 'catapult_barrage',
+        props: [
+          { kind: 'castle_gate', x: 1920, z: 0 },
+          { kind: 'catapult', x: 1520, z: -75 },
+          { kind: 'treasure_chest', x: 960, z: 85 },
+        ],
+        mounts: [{ kind: 'ram_beetle', x: 820, z: -50 }],
+        spawns: [
+          { archetypeId: 'bastion_knight', role: 'elite', count: 2, side: 1 },
+          { archetypeId: 'necromancer_adept', role: 'elite', count: 2, side: 1 },
+          { archetypeId: 'bomb_goblin', role: 'minion', count: 2, side: -1 },
+        ],
+      },
+      {
+        zoneIndex: 1,
+        triggerX: 3100,
+        lockMinX: 2600,
+        lockMaxX: 4000,
+        kind: 'siege_gauntlet',
+        hazard: 'void_beams',
+        props: [
+          { kind: 'crystal', x: 3180, z: -60, corrupted: true },
+          { kind: 'crystal', x: 3680, z: 60, corrupted: true },
+        ],
+        mounts: [{ kind: 'flame_ostrich', x: 2820, z: 75 }],
+        spawns: [
+          { archetypeId: 'abyss_shade', role: 'elite', count: 3, side: 1 },
+          { archetypeId: 'frost_sentinel', role: 'elite', count: 2, side: -1 },
+        ],
+      },
+      {
+        zoneIndex: 2,
+        triggerX: 4900,
+        lockMinX: 4400,
+        lockMaxX: 5750,
+        kind: 'miniboss_lock',
+        props: [{ kind: 'treasure_chest', x: 5280, z: -85 }],
+        mounts: [],
+        spawns: [
+          { archetypeId: 'siege_brute', role: 'miniboss', count: 1, side: 1 },
+          { archetypeId: 'thornveil', role: 'miniboss', count: 1, side: -1 },
+          { archetypeId: 'necromancer_adept', role: 'elite', count: 2, side: 1, delaySec: 5 },
+        ],
+      },
+      {
+        zoneIndex: 3,
+        triggerX: 6420,
+        lockMinX: 5950,
+        lockMaxX: 7400,
+        kind: 'boss_arena',
+        hazard: 'void_beams',
+        props: [
+          { kind: 'treasure_chest', x: 6180, z: 85 },
+          { kind: 'crystal', x: 6940, z: -80 },
+        ],
+        mounts: [],
+        spawns: [
+          { archetypeId: 'dark_clone', role: 'boss', count: 1, side: 1 },
+          { archetypeId: 'abyss_shade', role: 'elite', count: 2, side: -1, delaySec: 6 },
+        ],
+      },
+    ],
+  },
+  {
+    missionId: 'ch8_astral_colosseum',
+    stageWidth: 7800,
+    biomeTheme: 'astral',
+    beltPlane: { minZ: -140, maxZ: 140, groundY: 220, biomeTheme: 'astral' },
+    zones: [
+      {
+        zoneIndex: 0,
+        triggerX: 1200,
+        lockMinX: 640,
+        lockMaxX: 2060,
+        kind: 'ambush',
+        hazard: 'void_beams',
+        props: [
+          { kind: 'pillar', x: 1520, z: -70 },
+          { kind: 'treasure_chest', x: 1840, z: 85 },
+        ],
+        mounts: [{ kind: 'ram_beetle', x: 860, z: 40 }],
+        spawns: [
+          { archetypeId: 'bastion_knight', role: 'elite', count: 2, side: 1 },
+          { archetypeId: 'abyss_shade', role: 'elite', count: 2, side: 1 },
+          { archetypeId: 'necromancer_adept', role: 'elite', count: 2, side: -1, delaySec: 4 },
+        ],
+      },
+      {
+        zoneIndex: 1,
+        triggerX: 3200,
+        lockMinX: 2680,
+        lockMaxX: 4100,
+        kind: 'gate_breach',
+        gateX: 3980,
+        hazard: 'void_beams',
+        props: [
+          { kind: 'castle_gate', x: 3980, z: 0 },
+          { kind: 'crystal', x: 3240, z: -65, corrupted: true },
+          { kind: 'treasure_chest', x: 2940, z: 85 },
+        ],
+        mounts: [],
+        spawns: [
+          { archetypeId: 'warden_crag', role: 'miniboss', count: 1, side: 1 },
+          { archetypeId: 'zephyr_aeris', role: 'miniboss', count: 1, side: -1 },
+        ],
+      },
+      {
+        zoneIndex: 2,
+        triggerX: 5050,
+        lockMinX: 4550,
+        lockMaxX: 5900,
+        kind: 'siege_gauntlet',
+        hazard: 'void_beams',
+        props: [
+          { kind: 'crystal', x: 5180, z: 65, corrupted: true },
+          { kind: 'treasure_chest', x: 5560, z: -85 },
+        ],
+        mounts: [{ kind: 'flame_ostrich', x: 4780, z: -60 }],
+        spawns: [
+          { archetypeId: 'dark_clone', role: 'elite', count: 2, side: 1 },
+          { archetypeId: 'necromancer_adept', role: 'elite', count: 2, side: -1 },
+        ],
+      },
+      {
+        zoneIndex: 3,
+        triggerX: 6680,
+        lockMinX: 6200,
+        lockMaxX: 7700,
+        kind: 'boss_arena',
+        hazard: 'void_beams',
+        props: [
+          { kind: 'treasure_chest', x: 6420, z: -90 },
+          { kind: 'crystal', x: 7280, z: 90 },
+        ],
+        mounts: [],
+        spawns: [{ archetypeId: 'archon_null', role: 'boss', count: 1, side: 1 }],
+      },
+    ],
+  },
+] as const;
