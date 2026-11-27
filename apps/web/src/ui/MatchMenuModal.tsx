@@ -83,7 +83,7 @@ export function MatchMenuModal({
           type="button"
           onClick={onClose}
           aria-label={messages.common.close}
-          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+          className="va-hardware-switch inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
         >
           <ArenaIcon name="close" size={16} />
         </button>
@@ -95,13 +95,13 @@ export function MatchMenuModal({
             type="button"
             data-testid="match-menu-resume"
             onClick={onClose}
-            className="va-text-body flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl bg-[var(--accent-primary)] px-4 py-3 font-extrabold text-[var(--accent-ink)] shadow-[var(--shadow-cta)] transition-[background-color,transform] duration-150 hover:bg-[var(--accent-hover)] active:translate-y-0.5"
+            className="va-btn-brawler-primary va-text-body flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-4 py-3 font-extrabold"
           >
             <span className="inline-flex items-center gap-2">
               <ArenaIcon name="play" size={16} />
               <span>{messages.matchMenu.resume}</span>
             </span>
-            <Keycap className="border-black/25 bg-black/15 text-[var(--accent-ink)]">Esc</Keycap>
+            <Keycap className="border-[#181412] bg-[#5c1607]/85 text-[#fffdf5]">Esc</Keycap>
           </button>
 
           {canAbortToLobby && (
@@ -109,7 +109,7 @@ export function MatchMenuModal({
               type="button"
               data-testid="match-menu-return-lobby"
               onClick={onAbortMatch}
-              className="flex w-full cursor-pointer items-start gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-4 py-3 text-left transition-[border-color,background-color] duration-150 hover:border-[var(--accent-bright)]"
+              className="va-btn-brawler-slate flex w-full cursor-pointer items-start gap-3 rounded-xl px-4 py-3 text-left"
             >
               <ArenaIcon
                 name="arrowLeft"
@@ -117,7 +117,7 @@ export function MatchMenuModal({
                 className="mt-0.5 shrink-0 text-[var(--tone-warning)]"
               />
               <div className="min-w-0">
-                <div className="va-text-body font-bold text-[var(--ink-primary)]">
+                <div className="va-text-body font-extrabold text-[var(--ink-primary)]">
                   {messages.matchMenu.returnToLobby}
                 </div>
                 <p className="va-text-sm mt-0.5 text-[var(--ink-muted)]">
@@ -130,10 +130,10 @@ export function MatchMenuModal({
           {confirmingLeave ? (
             <div
               data-testid="match-menu-leave-confirm-bar"
-              className="rounded-xl border border-[var(--tone-danger)]/75 bg-[var(--surface-danger-bg)] p-3.5"
+              className="va-crest-plaque-danger rounded-xl p-3.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <span className="va-text-sm font-bold text-[var(--ink-primary)]">
+                <span className="va-text-sm font-extrabold text-[var(--ink-primary)]">
                   {messages.matchMenu.confirmLeaveTitle}
                 </span>
                 <div className="flex items-center gap-2">
@@ -141,7 +141,7 @@ export function MatchMenuModal({
                     type="button"
                     data-testid="match-menu-cancel-leave"
                     onClick={() => setConfirmingLeave(false)}
-                    className="va-text-sm cursor-pointer rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 py-1.5 font-bold text-[var(--ink-primary)] hover:border-[var(--accent-bright)]"
+                    className="va-hardware-switch va-text-sm cursor-pointer rounded-lg px-3 py-1.5 font-bold"
                   >
                     {messages.matchMenu.cancel}
                   </button>
@@ -149,7 +149,7 @@ export function MatchMenuModal({
                     type="button"
                     data-testid="match-menu-confirm-leave"
                     onClick={onLeaveRoom}
-                    className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--tone-danger)] px-3.5 py-1.5 font-extrabold text-white hover:opacity-90"
+                    className="va-btn-brawler-primary va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-extrabold"
                   >
                     <ArenaIcon name="leave" size={14} />
                     <span>{messages.matchMenu.confirmLeaveButton}</span>
@@ -162,7 +162,7 @@ export function MatchMenuModal({
               type="button"
               data-testid="match-menu-leave"
               onClick={handleLeaveClick}
-              className="flex w-full cursor-pointer items-start gap-3 rounded-xl border border-[var(--tone-danger)]/45 bg-[var(--surface-input)] px-4 py-3 text-left transition-[border-color,background-color] duration-150 hover:border-[var(--tone-danger)] hover:bg-[var(--surface-danger-bg)]"
+              className="flex w-full cursor-pointer items-start gap-3 rounded-xl border-2 border-[#181412] bg-[#241313] px-4 py-3 text-left shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[var(--tone-danger)]/45 transition-[background-color,transform] duration-150 hover:bg-[#331817] active:translate-y-0.5"
             >
               <ArenaIcon
                 name="leave"
@@ -170,7 +170,7 @@ export function MatchMenuModal({
                 className="mt-0.5 shrink-0 text-[var(--tone-danger)]"
               />
               <div className="min-w-0">
-                <div className="va-text-body font-bold text-[var(--ink-primary)]">
+                <div className="va-text-body font-extrabold text-[var(--ink-primary)]">
                   {messages.matchMenu.leaveMatch}
                 </div>
                 <p className="va-text-sm mt-0.5 text-[var(--ink-muted)]">
@@ -181,15 +181,15 @@ export function MatchMenuModal({
           )}
         </div>
 
-        <section className="space-y-3 border-t border-[var(--border-hairline)] pt-4">
-          <h3 className="va-text-sm font-extrabold text-[var(--ink-muted)]">
+        <section className="space-y-3 border-t-2 border-[#181412] pt-4">
+          <h3 className="va-text-sm font-extrabold text-[#e2d4b7]">
             {messages.matchMenu.quickAudioHeading}
           </h3>
 
           <div
             role="radiogroup"
             aria-label={messages.camera.ariaLabel}
-            className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] p-1"
+            className="grid grid-cols-3 gap-1.5 rounded-xl border-2 border-[#181412] bg-[#0d1611] p-1 shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)]"
           >
             {CAMERA_MODES.map((mode) => {
               const selected = cameraMode === mode;
@@ -204,10 +204,10 @@ export function MatchMenuModal({
                     onChangeCameraMode(mode);
                     ev.currentTarget.blur();
                   }}
-                  className={`cursor-pointer rounded-lg px-2 py-1.5 text-[12px] font-extrabold transition-[background-color,color] duration-150 ${
+                  className={`cursor-pointer rounded-lg px-2 py-1.5 text-[12px] font-extrabold transition-[background-color,color,border-color] duration-150 ${
                     selected
-                      ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-sm'
-                      : 'text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink-primary)]'
+                      ? 'border-[1.5px] border-[#181412] bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-[0_2px_0_#12100e,inset_0_1px_0_rgba(255,253,244,0.28)]'
+                      : 'border-[1.5px] border-transparent text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
                   {modeText.label}
@@ -232,8 +232,8 @@ export function MatchMenuModal({
           </div>
         </section>
 
-        <section className="space-y-3 border-t border-[var(--border-hairline)] pt-4">
-          <h3 className="va-text-sm font-extrabold text-[var(--ink-muted)]">
+        <section className="space-y-3 border-t-2 border-[#181412] pt-4">
+          <h3 className="va-text-sm font-extrabold text-[#e2d4b7]">
             {messages.graphics.sectionTitle}
           </h3>
           <GraphicsSettingsPanel

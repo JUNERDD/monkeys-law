@@ -18,6 +18,7 @@ export const SLOT_ACCENT_FALLBACKS: readonly string[] = [
 export interface ResolvedHeroMedallion {
   readonly kind: HeroMedallionKind;
   readonly count: number;
+  readonly companionId: CompanionId | null;
   readonly companionEmoji: string | null;
   readonly summaryLabel: string;
 }
@@ -57,6 +58,8 @@ export function resolveHeroMedallion(
     : forgedCompanion
       ? pickBilingualText(forgedCompanion.name, forgedCompanion.nameZh, locale)
       : null;
+  const resolvedCompanionId: CompanionId | null = companionDef ? companionDef.id : null;
+  const hasCompanion = Boolean(companionDef || forgedCompanion);
   const companionEmoji = companionDef ? companionDef.emoji : forgedCompanion ? '🐾' : null;
 
   const detailParts: string[] = [];
@@ -70,21 +73,51 @@ export function resolveHeroMedallion(
       : pickBilingualText('Empty Slot', '空槽位', locale);
 
   if (isTitan) {
-    return { kind: 'titan', count: tonics, companionEmoji, summaryLabel };
+    return {
+      kind: 'titan',
+      count: tonics,
+      companionId: resolvedCompanionId,
+      companionEmoji,
+      summaryLabel,
+    };
   }
   if (tonics > 0) {
-    return { kind: 'tonic', count: tonics, companionEmoji, summaryLabel };
+    return {
+      kind: 'tonic',
+      count: tonics,
+      companionId: resolvedCompanionId,
+      companionEmoji,
+      summaryLabel,
+    };
   }
   if (potions > 0) {
-    return { kind: 'potion', count: potions, companionEmoji, summaryLabel };
+    return {
+      kind: 'potion',
+      count: potions,
+      companionId: resolvedCompanionId,
+      companionEmoji,
+      summaryLabel,
+    };
   }
-  if (companionEmoji) {
-    return { kind: 'companion', count: 0, companionEmoji, summaryLabel };
+  if (hasCompanion) {
+    return {
+      kind: 'companion',
+      count: 0,
+      companionId: resolvedCompanionId,
+      companionEmoji,
+      summaryLabel,
+    };
   }
   if (weaponName) {
-    return { kind: 'weapon', count: 0, companionEmoji: null, summaryLabel };
+    return {
+      kind: 'weapon',
+      count: 0,
+      companionId: null,
+      companionEmoji: null,
+      summaryLabel,
+    };
   }
-  return { kind: 'empty', count: 0, companionEmoji: null, summaryLabel };
+  return { kind: 'empty', count: 0, companionId: null, companionEmoji: null, summaryLabel };
 }
 
 export function pveHeroCardSignature(p: PackedPlayer, pveState: PackedPveState | null): string {

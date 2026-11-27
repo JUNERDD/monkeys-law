@@ -36,7 +36,7 @@ export function LobbyModeDifficultyCard({
             {messages.pve.modeLabel}
           </h3>
           {!isHost && (
-            <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-input)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ink-muted)]">
+            <span className="rounded-[6px] border-[1.5px] border-[#181412] bg-[#121a15] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--ink-muted)] shadow-[0_1.5px_0_#12100e]">
               {messages.lobby.hostPicks}
             </span>
           )}
@@ -45,7 +45,7 @@ export function LobbyModeDifficultyCard({
         <div
           role="radiogroup"
           aria-label={messages.pve.modeAria}
-          className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] p-1.5"
+          className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-xl border-2 border-[#181412] bg-[#0d1611] p-1.5 shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)]"
         >
           {modeOptions.map((opt) => {
             const selected = modeGroup === opt.id;
@@ -60,10 +60,10 @@ export function LobbyModeDifficultyCard({
                   onSelectModeGroup(opt.id);
                   ev.currentTarget.blur();
                 }}
-                className={`va-text-sm rounded-lg px-3 py-2 font-extrabold transition-[background-color,color] duration-150 disabled:cursor-default ${
+                className={`va-text-sm rounded-lg px-3 py-2 font-extrabold transition-[background-color,color,border-color] duration-150 disabled:cursor-default ${
                   selected
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-sm'
-                    : 'text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink-primary)]'
+                    ? 'border-[1.5px] border-[#181412] bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-[0_2px_0_#12100e,inset_0_1px_0_rgba(255,253,244,0.28)]'
+                    : 'border-[1.5px] border-transparent text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink-primary)]'
                 } ${isHost ? 'cursor-pointer' : ''}`}
               >
                 {opt.label}
@@ -81,12 +81,15 @@ export function LobbyModeDifficultyCard({
         </p>
       </div>
 
-      <div className="border-t border-[var(--border-hairline)] pt-5">
+      <div className="border-t-2 border-[#181412] pt-5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="va-text-body font-bold text-[var(--ink-primary)]">
             {messages.pve.difficultyLabel}
           </h3>
-          <span style={{ color: previewPreset.badgeColor }} className="va-text-sm font-extrabold">
+          <span
+            style={{ color: previewPreset.badgeColor }}
+            className="rounded-[6px] border-[1.5px] border-[#181412] bg-[#121a15] px-2 py-0.5 text-[12px] font-extrabold shadow-[0_1.5px_0_#12100e]"
+          >
             {previewDiffText.name}
           </span>
         </div>
@@ -116,14 +119,13 @@ export function LobbyModeDifficultyCard({
                 }}
                 title={messages.pve.difficultyTooltip(dText.botSummary, dText.pveSummary)}
                 style={{
-                  borderColor: selected ? preset.badgeColor : undefined,
-                  backgroundColor: selected ? `${preset.badgeColor}24` : undefined,
+                  backgroundColor: selected ? `${preset.badgeColor}28` : undefined,
                   color: selected ? preset.badgeColor : undefined,
                 }}
-                className={`va-text-sm rounded-xl border px-3 py-2 font-extrabold transition-[border-color,background-color,color] duration-150 disabled:cursor-default ${
+                className={`va-text-sm rounded-xl border-2 border-[#181412] px-3 py-2 font-extrabold shadow-[0_2.5px_0_#12100e] transition-[background-color,color,transform] duration-150 disabled:cursor-default ${
                   selected
-                    ? 'ring-1 ring-current'
-                    : 'border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                    ? 'ring-2 ring-inset ring-current'
+                    : 'bg-[#121c16] text-[var(--ink-muted)] hover:-translate-y-0.5 hover:bg-[#19281f] hover:text-[var(--ink-primary)]'
                 } ${isHost ? 'cursor-pointer' : ''}`}
               >
                 {dText.name}
@@ -134,7 +136,7 @@ export function LobbyModeDifficultyCard({
 
         <div
           style={{ borderLeftColor: previewPreset.badgeColor }}
-          className="mt-2.5 rounded-xl border border-[var(--border-hairline)] border-l-[3px] bg-[var(--surface-input)]/85 px-3 py-2"
+          className="mt-2.5 rounded-xl border-2 border-[#181412] border-l-4 bg-[#101813] px-3 py-2 shadow-[inset_0_2px_3px_rgba(0,0,0,0.45)]"
         >
           <p className="va-text-sm font-medium text-[var(--ink-primary)]/90">
             {messages.pve.difficultyTooltip(previewDiffText.botSummary, previewDiffText.pveSummary)}

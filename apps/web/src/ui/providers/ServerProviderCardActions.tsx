@@ -52,7 +52,7 @@ export function ServerProviderCardActions({
           type="button"
           disabled={anyCardBusy}
           onClick={onClearDefault}
-          className="va-text-sm cursor-pointer rounded-lg border border-[var(--border-strong)] bg-[var(--surface-panel)] px-2.5 py-1 font-semibold text-[var(--ink-primary)] hover:border-[var(--accent-bright)] disabled:opacity-45"
+          className="va-hardware-switch va-text-sm cursor-pointer rounded-lg px-2.5 py-1 font-bold disabled:opacity-45"
         >
           {messages.providers.clearDefault}
         </button>
@@ -62,7 +62,7 @@ export function ServerProviderCardActions({
           disabled={isBusy || !canSetDefault}
           title={!canSetDefault ? messages.providers.defaultModelRequired : undefined}
           onClick={() => onSetDefault(conn)}
-          className="va-text-sm inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 py-1 font-semibold text-[var(--ink-primary)] hover:border-[var(--accent-bright)] disabled:cursor-not-allowed disabled:opacity-45"
+          className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-bold disabled:cursor-not-allowed disabled:opacity-45"
         >
           <ArenaIcon name="star" size={13} className="text-[var(--tone-warning)]" />
           <span>{messages.providers.setDefault}</span>
@@ -75,7 +75,7 @@ export function ServerProviderCardActions({
             type="button"
             disabled={isBusy || isVerifying}
             onClick={() => onVerify(conn)}
-            className="va-text-sm inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1 font-semibold text-[var(--ink-primary)] hover:border-[var(--tone-success)] disabled:opacity-45"
+            className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-bold disabled:opacity-45"
           >
             <ArenaIcon
               name={isVerifying ? 'refresh' : 'bolt'}
@@ -95,7 +95,7 @@ export function ServerProviderCardActions({
             onClick={() => onRefresh(conn)}
             title={messages.providers.refreshModels}
             aria-label={messages.providers.refreshModels}
-            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--tone-info)] hover:border-[var(--border-strong)] disabled:opacity-45"
+            className="va-hardware-switch inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[var(--tone-info)] disabled:opacity-45"
           >
             <ArenaIcon
               name="refresh"
@@ -110,7 +110,7 @@ export function ServerProviderCardActions({
         type="button"
         disabled={isBusy}
         onClick={() => onEdit(conn)}
-        className="va-text-sm inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1 font-semibold text-[var(--ink-primary)] hover:border-[var(--border-strong)] disabled:opacity-45"
+        className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-bold disabled:opacity-45"
       >
         <ArenaIcon name="edit" size={13} />
         <span>{messages.providers.edit}</span>
@@ -121,7 +121,7 @@ export function ServerProviderCardActions({
           type="button"
           disabled={isBusy}
           onClick={() => onDisconnect(conn)}
-          className="va-text-sm inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1 font-semibold text-[var(--ink-muted)] hover:border-[var(--tone-warning)] hover:text-[var(--tone-warning)] disabled:opacity-45"
+          className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-bold text-[var(--ink-muted)] hover:text-[var(--tone-warning)] disabled:opacity-45"
         >
           <ArenaIcon name="plug" size={13} />
           <span>{messages.providers.disconnect}</span>
@@ -131,7 +131,7 @@ export function ServerProviderCardActions({
           type="button"
           disabled={isBusy}
           onClick={() => onStartReconnect(conn)}
-          className="va-text-sm inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--tone-success)]/50 bg-[var(--surface-panel)] px-2.5 py-1 font-semibold text-[var(--tone-success)] hover:border-[var(--tone-success)] disabled:opacity-45"
+          className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-bold text-[var(--tone-success)] disabled:opacity-45"
         >
           <ArenaIcon name="plug" size={13} />
           <span>{messages.providers.connect}</span>
@@ -144,14 +144,14 @@ export function ServerProviderCardActions({
             type="button"
             disabled={isBusy}
             onClick={() => onConfirmDelete(conn)}
-            className="va-text-sm cursor-pointer rounded-lg border border-[var(--tone-danger)] bg-[var(--surface-danger-bg)] px-2.5 py-1 font-bold text-[var(--tone-danger)] disabled:opacity-45"
+            className="va-text-sm cursor-pointer rounded-lg border-2 border-[#181412] bg-[#451614] px-2.5 py-1 font-extrabold text-[var(--tone-danger)] shadow-[0_2px_0_#12100e] disabled:opacity-45"
           >
             {messages.providers.confirmDelete}
           </button>
           <button
             type="button"
             onClick={onCancelDelete}
-            className="va-text-sm cursor-pointer rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2 py-1 font-semibold text-[var(--ink-muted)]"
+            className="va-hardware-switch va-text-sm cursor-pointer rounded-lg px-2 py-1 font-bold text-[var(--ink-muted)]"
           >
             {messages.providers.cancel}
           </button>
@@ -163,7 +163,7 @@ export function ServerProviderCardActions({
           onClick={() => onRequestDelete(conn.connectionId)}
           aria-label={messages.providers.delete}
           title={messages.providers.delete}
-          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-muted)] hover:border-[var(--tone-danger)] hover:text-[var(--tone-danger)] disabled:opacity-45"
+          className="va-hardware-switch inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--tone-danger)] disabled:opacity-45"
         >
           <ArenaIcon name="trash" size={13} />
         </button>

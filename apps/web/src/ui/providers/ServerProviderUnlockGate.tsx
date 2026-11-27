@@ -34,7 +34,7 @@ export function ServerProviderUnlockGate({
 
   if (!requiresToken) {
     return (
-      <div className="va-text-sm border-l-2 border-[var(--tone-danger)] bg-[var(--surface-tint)] px-3.5 py-3 font-semibold text-[var(--tone-danger)]">
+      <div className="va-text-sm rounded-xl border-2 border-[#181412] border-l-4 border-l-[var(--tone-danger)] bg-[#2b1313] px-3.5 py-3 font-bold text-[var(--tone-danger)] shadow-[0_2px_0_#12100e]">
         {messages.providers.accessDenied}
       </div>
     );
@@ -75,8 +75,8 @@ export function ServerProviderUnlockGate({
 
   return (
     <form onSubmit={handleUnlockSubmit} className="space-y-4" autoComplete="off">
-      <div className="border-l-2 border-[var(--tone-info)] bg-[var(--surface-tint)] py-2.5 pl-3.5 pr-3">
-        <div className="va-text-sm flex items-center gap-1.5 font-bold text-[var(--tone-info)]">
+      <div className="rounded-xl border-2 border-[#181412] border-l-4 border-l-[var(--tone-info)] bg-[#0f2622] py-2.5 pl-3.5 pr-3 shadow-[0_2.5px_0_#12100e]">
+        <div className="va-text-sm flex items-center gap-1.5 font-extrabold text-[var(--tone-info)]">
           <ArenaIcon name="shield" size={15} />
           <span>{messages.providers.ramOnlyTokenNote}</span>
         </div>
@@ -98,21 +98,21 @@ export function ServerProviderUnlockGate({
           autoComplete="off"
           spellCheck={false}
           required
-          className="va-text-body mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-input)] px-3.5 py-2.5 text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]/60 focus:border-[var(--accent-bright)] focus:outline-none"
+          className="va-text-body mt-1.5 w-full rounded-xl border-2 border-[#181412] bg-[#0c1510] px-3.5 py-2.5 text-[var(--ink-primary)] shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-[#d4a44a]/22 placeholder:text-[var(--ink-muted)]/60 focus:border-[#f4c430] focus:outline-none focus:ring-[#f4c430]/55"
         />
       </div>
 
       {displayedError && (
-        <div className="va-text-sm border-l-2 border-[var(--tone-danger)] bg-[var(--surface-tint)] px-3 py-2 font-semibold text-[var(--tone-danger)]">
+        <div className="va-text-sm rounded-xl border-2 border-[#181412] border-l-4 border-l-[var(--tone-danger)] bg-[#2b1313] px-3 py-2 font-bold text-[var(--tone-danger)] shadow-[0_2px_0_#12100e]">
           {displayedError}
         </div>
       )}
 
-      <div className="flex justify-end border-t border-[var(--border-hairline)] pt-4">
+      <div className="flex justify-end border-t-2 border-[#181412] pt-4">
         <button
           type="submit"
           disabled={unlocking || tokenDraft.trim().length === 0}
-          className="va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 font-bold text-[var(--accent-ink)] shadow-[var(--shadow-cta)] transition-[background-color,opacity] duration-150 hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+          className="va-btn-brawler-primary va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 font-extrabold disabled:cursor-not-allowed disabled:opacity-45"
         >
           <ArenaIcon name="lock" size={15} />
           <span>

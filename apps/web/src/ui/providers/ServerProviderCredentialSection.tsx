@@ -54,9 +54,9 @@ export function ServerProviderCredentialSection({
     ]);
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-tint)] p-3.5">
+    <div className="space-y-2.5 rounded-xl border-2 border-[#181412] bg-[#121c16] p-3.5 shadow-[0_2.5px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/20">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="va-text-sm font-bold text-[var(--ink-primary)]">
+        <span className="va-text-sm font-extrabold text-[var(--ink-primary)]">
           {messages.providers.credentialSectionLabel}
         </span>
         {isEditMode && (
@@ -98,7 +98,7 @@ export function ServerProviderCredentialSection({
             placeholder={selectedPreset?.apiKeyPlaceholder ?? 'sk-...'}
             autoComplete="off"
             spellCheck={false}
-            className="va-text-body mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-input)] px-3.5 py-2.5 text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]/60 focus:border-[var(--accent-bright)] focus:outline-none"
+            className="va-text-body mt-1.5 w-full rounded-xl border-2 border-[#181412] bg-[#0c1510] px-3.5 py-2.5 text-[var(--ink-primary)] shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-[#d4a44a]/22 placeholder:text-[var(--ink-muted)]/60 focus:border-[#f4c430] focus:outline-none focus:ring-[#f4c430]/55"
           />
           {activeProtocol === 'anthropic' && isAnthropicOAuthToken(apiKey) && (
             <p className="va-text-sm mt-1.5 font-semibold text-[var(--tone-danger)]">

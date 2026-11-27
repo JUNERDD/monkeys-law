@@ -69,27 +69,29 @@ export function ServerProviderCard({
 
   return (
     <div
-      className={`rounded-xl border p-3.5 transition-[border-color] duration-150 ${
+      className={`rounded-xl border-2 border-[#181412] p-3.5 shadow-[0_3px_0_#12100e] transition-[background-color] duration-150 ${
         isDefault
-          ? 'border-[var(--accent-bright)] bg-[var(--surface-elevated)] ring-1 ring-[var(--accent-bright)]'
-          : 'border-[var(--border-hairline)] bg-[var(--surface-input)]'
+          ? 'bg-[#213328] ring-2 ring-inset ring-[#f4c430]/75'
+          : 'bg-[#121c16] ring-1 ring-inset ring-[#d4a44a]/22'
       }`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="va-text-body font-bold text-[var(--ink-primary)]">{conn.name}</span>
+            <span className="va-text-body font-extrabold text-[var(--ink-primary)]">
+              {conn.name}
+            </span>
             {isDefault && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-primary)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-ink)]">
+              <span className="inline-flex items-center gap-1 rounded-[6px] border-[1.5px] border-[#181412] bg-[var(--accent-primary)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--accent-ink)] shadow-[0_1.5px_0_#12100e]">
                 <ArenaIcon name="star" size={11} />
                 <span>{messages.providers.activeDefaultBadge}</span>
               </span>
             )}
             <span
-              className={`rounded-md border px-1.5 py-0.5 text-[11px] font-bold ${
+              className={`rounded-[6px] border-[1.5px] border-[#181412] px-1.5 py-0.5 text-[11px] font-extrabold shadow-[0_1.5px_0_#12100e] ${
                 conn.connected
-                  ? 'border-[var(--tone-success)]/45 text-[var(--tone-success)]'
-                  : 'border-[var(--border-strong)] text-[var(--ink-muted)]'
+                  ? 'bg-[#10261a] text-[var(--tone-success)]'
+                  : 'bg-[#19241e] text-[var(--ink-muted)]'
               }`}
             >
               {conn.connected
@@ -97,17 +99,17 @@ export function ServerProviderCard({
                 : messages.providers.disconnectedBadge}
             </span>
             {conn.authType === 'none' && (
-              <span className="rounded-md border border-[var(--tone-info)]/45 px-1.5 py-0.5 text-[11px] font-bold text-[var(--tone-info)]">
+              <span className="rounded-[6px] border-[1.5px] border-[#181412] bg-[#0f2924] px-1.5 py-0.5 text-[11px] font-extrabold text-[var(--tone-info)] shadow-[0_1.5px_0_#12100e]">
                 {messages.providers.keylessBadge}
               </span>
             )}
             {effectiveCredentialIssue === 'missing' && (
-              <span className="rounded-md border border-[var(--tone-warning)]/60 px-1.5 py-0.5 text-[11px] font-bold text-[var(--tone-warning)]">
+              <span className="rounded-[6px] border-[1.5px] border-[#181412] bg-[#2c210b] px-1.5 py-0.5 text-[11px] font-extrabold text-[var(--tone-warning)] shadow-[0_1.5px_0_#12100e]">
                 {messages.providers.credentialMissingBadge}
               </span>
             )}
             {effectiveCredentialIssue === 'unreadable' && (
-              <span className="rounded-md border border-[var(--tone-danger)]/60 px-1.5 py-0.5 text-[11px] font-bold text-[var(--tone-danger)]">
+              <span className="rounded-[6px] border-[1.5px] border-[#181412] bg-[#341614] px-1.5 py-0.5 text-[11px] font-extrabold text-[var(--tone-danger)] shadow-[0_1.5px_0_#12100e]">
                 {messages.providers.credentialUnreadableBadge}
               </span>
             )}
@@ -169,7 +171,7 @@ export function ServerProviderCard({
       </div>
 
       {isReconnecting && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3">
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t-2 border-[#181412] pt-3">
           <input
             type="password"
             value={reconnectKey}
@@ -177,20 +179,20 @@ export function ServerProviderCard({
             placeholder={messages.providers.reconnectKeyPlaceholder}
             autoComplete="off"
             spellCheck={false}
-            className="va-text-sm min-w-0 flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 py-1.5 text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]/60 focus:border-[var(--accent-bright)] focus:outline-none"
+            className="va-text-sm min-w-0 flex-1 rounded-xl border-2 border-[#181412] bg-[#0c1510] px-3 py-1.5 text-[var(--ink-primary)] shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-[#d4a44a]/22 placeholder:text-[var(--ink-muted)]/60 focus:border-[#f4c430] focus:outline-none"
           />
           <button
             type="button"
             disabled={isBusy || reconnectKey.trim().length === 0}
             onClick={() => onSubmitReconnect(conn)}
-            className="va-text-sm cursor-pointer rounded-xl bg-[var(--accent-primary)] px-3 py-1.5 font-bold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] disabled:opacity-45"
+            className="va-btn-brawler-primary va-text-sm cursor-pointer rounded-xl px-3 py-1.5 font-extrabold disabled:opacity-45"
           >
             {messages.providers.reconnectSubmit}
           </button>
           <button
             type="button"
             onClick={onCancelReconnect}
-            className="va-text-sm cursor-pointer rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1.5 font-semibold text-[var(--ink-muted)]"
+            className="va-hardware-switch va-text-sm cursor-pointer rounded-xl px-2.5 py-1.5 font-bold text-[var(--ink-muted)]"
           >
             {messages.providers.cancel}
           </button>
@@ -199,10 +201,10 @@ export function ServerProviderCard({
 
       {verifyResult && (
         <div
-          className={`va-text-sm mt-2.5 flex items-center gap-1.5 border-l-2 bg-[var(--surface-tint)] px-2.5 py-1.5 font-semibold ${
+          className={`va-text-sm mt-2.5 flex items-center gap-1.5 rounded-xl border-2 border-[#181412] border-l-4 px-2.5 py-1.5 font-bold shadow-[0_2px_0_#12100e] ${
             verifyResult.ok
-              ? 'border-[var(--tone-success)] text-[var(--tone-success)]'
-              : 'border-[var(--tone-danger)] text-[var(--tone-danger)]'
+              ? 'border-l-[var(--tone-success)] bg-[#10261a] text-[var(--tone-success)]'
+              : 'border-l-[var(--tone-danger)] bg-[#2b1313] text-[var(--tone-danger)]'
           }`}
         >
           <ArenaIcon name={verifyResult.ok ? 'check' : 'alert'} size={14} />
@@ -219,7 +221,7 @@ export function ServerProviderCard({
       )}
 
       {verifyError && (
-        <div className="va-text-sm mt-2.5 border-l-2 border-[var(--tone-danger)] bg-[var(--surface-tint)] px-2.5 py-1.5 font-semibold text-[var(--tone-danger)]">
+        <div className="va-text-sm mt-2.5 rounded-xl border-2 border-[#181412] border-l-4 border-l-[var(--tone-danger)] bg-[#2b1313] px-2.5 py-1.5 font-bold text-[var(--tone-danger)] shadow-[0_2px_0_#12100e]">
           {verifyError}
         </div>
       )}

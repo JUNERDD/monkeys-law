@@ -53,7 +53,7 @@ export function LobbyClientPrefsCard({
         <div
           role="radiogroup"
           aria-label={messages.camera.ariaLabel}
-          className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] p-1"
+          className="grid grid-cols-3 gap-1.5 rounded-xl border-2 border-[#181412] bg-[#0d1611] p-1 shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)]"
         >
           {CAMERA_MODES.map((mode) => {
             const selected = cameraMode === mode;
@@ -69,10 +69,10 @@ export function LobbyClientPrefsCard({
                   onChangeCameraMode?.(mode);
                   ev.currentTarget.blur();
                 }}
-                className={`cursor-pointer rounded-lg px-2 py-1.5 text-[12px] font-extrabold transition-[background-color,color] duration-150 ${
+                className={`cursor-pointer rounded-lg px-2 py-1.5 text-[12px] font-extrabold transition-[background-color,color,border-color] duration-150 ${
                   selected
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-sm'
-                    : 'text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink-primary)]'
+                    ? 'border-[1.5px] border-[#181412] bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-[0_2px_0_#12100e,inset_0_1px_0_rgba(255,253,244,0.28)]'
+                    : 'border-[1.5px] border-transparent text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink-primary)]'
                 }`}
               >
                 {modeText.label}
@@ -87,8 +87,8 @@ export function LobbyClientPrefsCard({
       </div>
 
       {graphicsSettings && onChangeGraphicsSettings && (
-        <div className="space-y-3 border-t border-[var(--border-hairline)] pt-5">
-          <h3 className="va-text-sm font-extrabold text-[var(--ink-muted)]">
+        <div className="space-y-3 border-t-2 border-[#181412] pt-5">
+          <h3 className="va-text-sm font-extrabold text-[#e2d4b7]">
             {messages.graphics.sectionTitle}
           </h3>
           <GraphicsSettingsPanel
@@ -101,7 +101,7 @@ export function LobbyClientPrefsCard({
       )}
 
       {(onToggleMute || onToggleMusic) && (
-        <div className="space-y-3.5 border-t border-[var(--border-hairline)] pt-5">
+        <div className="space-y-3.5 border-t-2 border-[#181412] pt-5">
           {onToggleMute && (
             <ToggleSwitch
               label={messages.settings.soundEffectsLabel}
@@ -125,7 +125,7 @@ export function LobbyClientPrefsCard({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-5">
+      <div className="flex items-center justify-between gap-3 border-t-2 border-[#181412] pt-5">
         <span className="va-text-sm inline-flex items-center gap-1.5 font-semibold text-[var(--ink-primary)]">
           <ArenaIcon name="globe" size={15} className="shrink-0 text-[var(--tone-info)]" />
           <span>{messages.common.languageLabel}</span>

@@ -18,7 +18,7 @@ export function LobbyPlayersRosterCard({
   const { messages } = useI18n();
 
   return (
-    <section className="border-t border-[var(--border-hairline)] pt-5">
+    <section className="border-t-2 border-[#181412] pt-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="va-text-body font-bold text-[var(--ink-primary)]">
           {messages.lobby.players}
@@ -35,29 +35,25 @@ export function LobbyPlayersRosterCard({
           if (p.isHost) {
             badges.push({
               label: messages.lobby.roleHost,
-              toneClass:
-                'border-[var(--tone-warning)]/50 bg-[var(--tone-warning)]/15 text-[var(--tone-warning)]',
+              toneClass: 'bg-[#2c210b] text-[#ffd15c]',
             });
           }
           if (isLocal) {
             badges.push({
               label: messages.lobby.roleYou,
-              toneClass:
-                'border-[var(--tone-info)]/50 bg-[var(--tone-info)]/15 text-[var(--tone-info)]',
+              toneClass: 'bg-[#0f2c24] text-[#54d6b4]',
             });
           }
           if (p.isBot) {
             badges.push({
               label: messages.lobby.roleBot,
-              toneClass:
-                'border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-muted)]',
+              toneClass: 'bg-[#1a2820] text-[var(--ink-muted)]',
             });
           }
           if (!p.connected) {
             badges.push({
               label: messages.lobby.roleOffline,
-              toneClass:
-                'border-[var(--tone-danger)]/50 bg-[var(--tone-danger)]/15 text-[var(--tone-danger)]',
+              toneClass: 'bg-[#341614] text-[#ff8c8c]',
             });
           }
           const fName = messages.fighters[p.fighterId]?.name;
@@ -66,10 +62,10 @@ export function LobbyPlayersRosterCard({
             <li
               key={p.id}
               style={{ borderLeftColor: p.color }}
-              className={`flex items-center justify-between gap-2.5 rounded-xl border border-l-4 px-3 py-2.5 shadow-[0_2px_0_#09120c] ${
+              className={`flex items-center justify-between gap-2.5 rounded-xl border-2 border-[#181412] border-l-4 px-3 py-2.5 shadow-[0_2.5px_0_#12100e] ${
                 isLocal
-                  ? 'border-[#d4a44a]/70 bg-[var(--surface-elevated)]/85'
-                  : 'border-[#5ee08d]/25 bg-[var(--surface-input)]/85'
+                  ? 'bg-[#213328] ring-1 ring-inset ring-[#f4c430]/55'
+                  : 'bg-[#121c16] ring-1 ring-inset ring-[#d4a44a]/18'
               }`}
             >
               <div className="flex min-w-0 items-center gap-2.5">
@@ -105,7 +101,7 @@ export function LobbyPlayersRosterCard({
                   {badges.map((badge) => (
                     <span
                       key={badge.label}
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${badge.toneClass}`}
+                      className={`rounded-[6px] border-[1.5px] border-[#181412] px-2 py-0.5 text-[10px] font-extrabold shadow-[0_1.5px_0_#12100e] ${badge.toneClass}`}
                     >
                       {badge.label}
                     </span>

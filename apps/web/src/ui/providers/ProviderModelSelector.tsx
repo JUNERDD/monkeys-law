@@ -121,7 +121,7 @@ export function ProviderModelSelector({
               ev.currentTarget.blur();
               void onRefresh();
             }}
-            className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 py-1 font-semibold text-[var(--ink-primary)] transition-[border-color,background-color,opacity] duration-150 hover:border-[var(--accent-bright)] hover:bg-[var(--surface-panel)] disabled:cursor-not-allowed disabled:opacity-45"
+            className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 font-bold disabled:cursor-not-allowed disabled:opacity-45"
           >
             <ArenaIcon
               name="refresh"
@@ -147,10 +147,10 @@ export function ProviderModelSelector({
         autoComplete="off"
         spellCheck={false}
         aria-invalid={isInvalid}
-        className={`va-text-body w-full rounded-xl border bg-[var(--surface-input)] px-3.5 py-2.5 font-mono text-[var(--ink-primary)] placeholder:font-sans placeholder:text-[var(--ink-muted)]/60 transition-[border-color] duration-150 focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 ${
+        className={`va-text-body w-full rounded-xl border-2 bg-[#0c1510] px-3.5 py-2.5 font-mono text-[var(--ink-primary)] shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)] ring-1 ring-inset placeholder:font-sans placeholder:text-[var(--ink-muted)]/60 transition-[border-color] duration-150 focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 ${
           isInvalid
-            ? 'border-[var(--tone-danger)] focus:border-[var(--tone-danger)]'
-            : 'border-[var(--border-strong)] focus:border-[var(--accent-bright)]'
+            ? 'border-[var(--tone-danger)] ring-[var(--tone-danger)]/50 focus:border-[var(--tone-danger)]'
+            : 'border-[#181412] ring-[#d4a44a]/22 focus:border-[#f4c430] focus:ring-[#f4c430]/55'
         }`}
       />
 
@@ -163,7 +163,7 @@ export function ProviderModelSelector({
       {refreshNotice && <p className="va-text-sm text-[var(--tone-info)]">{refreshNotice}</p>}
 
       {refreshError && (
-        <div className="va-text-sm border-l-2 border-[var(--tone-danger)] bg-[var(--surface-tint)] px-3 py-1.5 font-semibold text-[var(--tone-danger)]">
+        <div className="va-text-sm rounded-xl border-2 border-[#181412] border-l-4 border-l-[var(--tone-danger)] bg-[#2b1313] px-3 py-1.5 font-bold text-[var(--tone-danger)] shadow-[0_2px_0_#12100e]">
           {refreshError}
         </div>
       )}
@@ -185,10 +185,10 @@ export function ProviderModelSelector({
                     onChange(model.id);
                     ev.currentTarget.blur();
                   }}
-                  className={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-[12px] font-semibold transition-[border-color,background-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`cursor-pointer rounded-lg border-[1.5px] border-[#181412] px-2.5 py-1 font-mono text-[12px] font-bold shadow-[0_2px_0_#12100e] transition-[background-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
                     selected
-                      ? 'border-[var(--accent-bright)] bg-[var(--accent-primary)] text-[var(--accent-ink)]'
-                      : 'border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--ink-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)]'
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] ring-1 ring-inset ring-[#f4c430]/55'
+                      : 'bg-[#121c16] text-[var(--ink-primary)] hover:bg-[#1b2b21]'
                   }`}
                 >
                   {model.label}
@@ -200,9 +200,9 @@ export function ProviderModelSelector({
       )}
 
       {extraDiscovered.length > 0 && (
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-tint)] p-2.5">
+        <div className="rounded-xl border-2 border-[#181412] bg-[#101813] p-2.5 shadow-[inset_0_2px_3px_rgba(0,0,0,0.45)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[12px] font-semibold text-[var(--tone-info)]">
+            <span className="text-[12px] font-bold text-[var(--tone-info)]">
               {messages.providers.discoveredModels(extraDiscovered.length)}
             </span>
             {extraDiscovered.length > 10 && (
@@ -213,7 +213,7 @@ export function ProviderModelSelector({
                 placeholder={messages.providers.filterModelsPlaceholder}
                 autoComplete="off"
                 spellCheck={false}
-                className="w-44 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-input)] px-2.5 py-1 text-[12px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]/60 focus:border-[var(--accent-bright)] focus:outline-none"
+                className="w-44 rounded-lg border-2 border-[#181412] bg-[#0a120d] px-2.5 py-1 text-[12px] text-[var(--ink-primary)] shadow-[inset_0_1.5px_2px_rgba(0,0,0,0.55)] placeholder:text-[var(--ink-muted)]/60 focus:border-[#f4c430] focus:outline-none"
               />
             )}
           </div>
@@ -229,10 +229,10 @@ export function ProviderModelSelector({
                     onChange(model.id);
                     ev.currentTarget.blur();
                   }}
-                  className={`cursor-pointer rounded-lg border px-2 py-0.5 font-mono text-[11px] font-semibold transition-[border-color,background-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`cursor-pointer rounded-lg border-[1.5px] border-[#181412] px-2 py-0.5 font-mono text-[11px] font-bold shadow-[0_1.5px_0_#12100e] transition-[background-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
                     selected
-                      ? 'border-[var(--accent-bright)] bg-[var(--accent-primary)] text-[var(--accent-ink)]'
-                      : 'border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)]'
+                      : 'bg-[#15221a] text-[var(--ink-muted)] hover:bg-[#1e3125] hover:text-[var(--ink-primary)]'
                   }`}
                 >
                   {model.label ?? model.id}
@@ -263,7 +263,7 @@ export function ProviderModelSelector({
               placeholder={messages.providers.customModelPlaceholder}
               autoComplete="off"
               spellCheck={false}
-              className="va-text-sm min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] px-3 py-1.5 font-mono text-[var(--ink-primary)] placeholder:font-sans placeholder:text-[var(--ink-muted)]/60 focus:border-[var(--accent-bright)] focus:outline-none"
+              className="va-text-sm min-w-0 flex-1 rounded-xl border-2 border-[#181412] bg-[#0c1510] px-3 py-1.5 font-mono text-[var(--ink-primary)] shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-[#d4a44a]/22 placeholder:font-sans placeholder:text-[var(--ink-muted)]/60 focus:border-[#f4c430] focus:outline-none"
             />
             <button
               type="button"
@@ -273,7 +273,7 @@ export function ProviderModelSelector({
                 !isValidModelId(customDraft.trim(), protocol)
               }
               onClick={handleAddCustomModel}
-              className="va-text-sm inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 py-1.5 font-semibold text-[var(--ink-primary)] transition-[border-color,opacity] duration-150 hover:border-[var(--accent-bright)] disabled:cursor-not-allowed disabled:opacity-45"
+              className="va-hardware-switch va-text-sm inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 font-extrabold disabled:cursor-not-allowed disabled:opacity-45"
             >
               <ArenaIcon name="plus" size={13} />
               <span>{messages.providers.addCustomModel}</span>
@@ -284,7 +284,7 @@ export function ProviderModelSelector({
               {customModels.map((modelId) => (
                 <span
                   key={modelId}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 py-0.5 font-mono text-[12px] text-[var(--ink-primary)]"
+                  className="inline-flex items-center gap-1 rounded-[6px] border-[1.5px] border-[#181412] bg-[#1a2920] px-2 py-0.5 font-mono text-[12px] text-[var(--ink-primary)] shadow-[0_1.5px_0_#12100e]"
                 >
                   <button
                     type="button"
