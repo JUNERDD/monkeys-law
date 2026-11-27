@@ -15,6 +15,7 @@
     "format:check": "oxfmt -c ../../.oxfmtrc.json --check ."
   },
   "dependencies": {
+    "@monkeys-law/engine": "workspace:*",
     "@monkeys-law/shared": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -1,42 +1,40 @@
 import {
+  BinarySnapshotDecoder,
   RECONNECT_GRACE_SEC,
-  type CampaignMissionId,
-  type CampaignRelicId,
   type ClientMessage,
   type FighterId,
   type InputFrameMessage,
-  type PveShopItemKind,
-  type PveStatKey,
-  type PveWorldMapNodeId,
-  type RoomConfigPatch,
   type WireEncoding,
 } from '@monkeys-law/shared';
+import { createLocalSoloSocket } from './localWorker/localSoloSocket.js';
 import { PacketLossMonitor } from './packetLossMonitor.js';
 import {
   clearStoredReconnectToken,
   getStoredReconnectToken,
   setStoredReconnectToken,
 } from './reconnectStorage.js';
-import { RoomRestClient } from './roomRestApi.js';
+import { RoomClientCommands } from './roomClientCommands.js';
+import { VisibilityController, getVisibilityDocument } from './visibilityMonitor.js';
 import {
   ReconnectScheduler,
   buildJoinRoomMessage,
-  buildSyncCampaignProgressMessage,
   buildTerminalDisconnectInfo,
   dispatchParsedServerMessage,
   normalizeConnectParams,
-  parseServerFrame,
+  parseServerFrameWithMeta,
   resolveRequestedWireEncoding,
   serializeClientFrame,
-  type SyncCampaignProgressPayload,
 } from './wsProtocol.js';
 import {
+  closeSocketQuietly,
   deriveDefaultWsUrl,
   wrapBrowserWebSocket,
   type ConnectParams,
   type ConnectionState,
   type GameTransportCallbacks,
   type GameTransportOptions,
+  type LocalSoloConnectParams,
+  type WebSocketCloseEventLike,
   type WebSocketFactory,
   type WebSocketLike,
 } from './wsTypes.js';
@@ -59,6 +57,7 @@ export type {
   ConnectionState,
   GameTransportCallbacks,
   GameTransportOptions,
+  LocalSoloConnectParams,
   TerminalDisconnectInfo,
   WebSocketCloseEventLike,
   WebSocketFactory,
@@ -67,7 +66,7 @@ export type {
 
 const WS_OPEN = 1;
 
-export class GameTransport extends RoomRestClient {
+export class GameTransport extends RoomClientCommands {
   private readonly wsUrl: string;
   private readonly storage: Storage | null | undefined;
   private readonly createWebSocket: WebSocketFactory;
@@ -75,10 +74,13 @@ export class GameTransport extends RoomRestClient {
   private readonly preferredWireEncoding: WireEncoding | undefined;
   private readonly reconnect: ReconnectScheduler;
   private readonly packetLoss = new PacketLossMonitor();
+  private readonly binaryDecoder = new BinarySnapshotDecoder();
+  private readonly visibility = new VisibilityController();
   private callbacks: GameTransportCallbacks;
   private ws: WebSocketLike | null = null;
   private state: ConnectionState = 'idle';
   private wireEncoding: WireEncoding = 'json';
+  private localSoloMode = false;
   private hasJoinedRoom = false;
   private intentionalDisconnect = false;
   private lastConnectParams: ConnectParams | null = null;
@@ -110,6 +112,8 @@ export class GameTransport extends RoomRestClient {
   getConnectionState = (): ConnectionState => this.state;
   getWireEncoding = (): WireEncoding => this.wireEncoding;
   getPacketLossPct = (): number | null => this.packetLoss.getLossPct();
+  getProtocolErrorCount = (): number => this.packetLoss.getProtocolErrorCount();
+  isLocalSolo = (): boolean => this.localSoloMode;
   isJoined = (): boolean => this.state === 'connected' && this.hasJoinedRoom;
   getSessionInfo = () => ({
     playerId: this.playerId,
@@ -119,13 +123,7 @@ export class GameTransport extends RoomRestClient {
   });
 
   connect(params: ConnectParams): void {
-    this.reconnect.clear();
-    this.closeCurrentSocket();
-    this.packetLoss.reset();
-    this.intentionalDisconnect = false;
-    this.hasJoinedRoom = false;
-    this.reconnect.reset();
-
+    this.resetTransportBeforeConnect(false);
     this.lastConnectParams = normalizeConnectParams(params, (code) =>
       getStoredReconnectToken(code, this.storage),
     );
@@ -133,12 +131,39 @@ export class GameTransport extends RoomRestClient {
     if (this.lastConnectParams.reconnectToken) {
       this.reconnectToken = this.lastConnectParams.reconnectToken;
     }
+    this.visibility.attach((hidden) => {
+      if (!hidden) this.packetLoss.resetWindow();
+      if (this.isJoined() && !this.localSoloMode) {
+        this.send({ type: 'CLIENT_VISIBILITY', hidden });
+      }
+    });
     this.openSocket(false);
+  }
+
+  connectLocalSolo(params: LocalSoloConnectParams): void {
+    this.resetTransportBeforeConnect(true);
+    this.visibility.detach();
+    this.playerId = this.roomCode = this.roomId = this.reconnectToken = null;
+    this.lastConnectParams = {
+      playerName: params.playerName,
+      ...(params.fighterId ? { fighterId: params.fighterId } : {}),
+    };
+    this.setState('connecting');
+    const socket = createLocalSoloSocket({
+      ...(params.initialConfig !== undefined ? { initialConfig: params.initialConfig } : {}),
+      ...(params.matchSeed !== undefined ? { matchSeed: params.matchSeed } : {}),
+      ...(params.tickMs !== undefined ? { tickMs: params.tickMs } : {}),
+      nowMs: this.nowMs,
+    });
+    this.attachSocketHandlers(socket, true);
   }
 
   disconnect(): void {
     this.intentionalDisconnect = true;
+    this.localSoloMode = false;
     this.hasJoinedRoom = false;
+    this.visibility.detach();
+    this.binaryDecoder.reset();
     this.packetLoss.reset();
     this.reconnect.clear();
     this.closeCurrentSocket();
@@ -147,16 +172,15 @@ export class GameTransport extends RoomRestClient {
 
   leaveRoom(): void {
     this.send({ type: 'LEAVE_ROOM' });
-    if (this.roomCode) clearStoredReconnectToken(this.roomCode, this.storage);
-    this.reconnectToken = null;
-    this.playerId = null;
-    this.roomCode = null;
-    this.roomId = null;
+    if (!this.localSoloMode && this.roomCode) {
+      clearStoredReconnectToken(this.roomCode, this.storage);
+    }
+    this.reconnectToken = this.playerId = this.roomCode = this.roomId = null;
     this.lastConnectParams = null;
     this.disconnect();
   }
 
-  send(msg: ClientMessage): boolean {
+  override send(msg: ClientMessage): boolean {
     if (!this.ws || this.ws.readyState !== WS_OPEN) return false;
     this.ws.send(serializeClientFrame(msg, this.wireEncoding));
     return true;
@@ -169,171 +193,139 @@ export class GameTransport extends RoomRestClient {
     if (this.lastConnectParams) this.lastConnectParams = { ...this.lastConnectParams, fighterId };
     return this.send({ type: 'SELECT_FIGHTER', fighterId });
   }
-  updateRoomConfig(patch: RoomConfigPatch): boolean {
-    return this.send({ type: 'UPDATE_ROOM_CONFIG', patch });
-  }
-  startMatch(): boolean {
-    return this.send({ type: 'START_MATCH' });
-  }
-  submitWish(text: string, wishEpoch?: string): boolean {
-    return this.send({ type: 'SUBMIT_WISH', text, ...(wishEpoch ? { wishEpoch } : {}) });
-  }
-  voteEvict(ruleId: string): boolean {
-    return this.send({ type: 'VOTE_EVICT', ruleId });
-  }
-  sendVibeReact(emoji: string): boolean {
-    return this.send({ type: 'VIBE_REACT', emoji });
-  }
-  playAgain(mode?: 'replay' | 'remix'): boolean {
-    return this.send({ type: 'PLAY_AGAIN', ...(mode ? { mode } : {}) });
-  }
-  abortMatch(): boolean {
-    return this.send({ type: 'ABORT_MATCH' });
-  }
-  advanceStory(): boolean {
-    return this.send({ type: 'ADVANCE_STORY' });
-  }
-  skipStory(): boolean {
-    return this.send({ type: 'SKIP_STORY' });
-  }
-  pickRelic(relicId: CampaignRelicId): boolean {
-    return this.send({ type: 'PICK_RELIC', relicId });
-  }
-  nextChapter(missionId?: CampaignMissionId): boolean {
-    return this.send({ type: 'NEXT_CHAPTER', ...(missionId ? { missionId } : {}) });
-  }
-  retryChapter(): boolean {
-    return this.send({ type: 'RETRY_CHAPTER' });
-  }
-  selectMapNode(nodeId: PveWorldMapNodeId): boolean {
-    return this.send({ type: 'SELECT_MAP_NODE', nodeId });
-  }
-  enterMapNode(nodeId: PveWorldMapNodeId): boolean {
-    return this.send({ type: 'ENTER_MAP_NODE', nodeId });
-  }
-  allocateStatPoint(stat: PveStatKey): boolean {
-    return this.send({ type: 'ALLOCATE_STAT_POINT', stat });
-  }
-  equipPveLoadout(p: {
-    readonly weaponId?: string;
-    readonly companionId?: string | null;
-  }): boolean {
-    return this.send({
-      type: 'EQUIP_PVE_LOADOUT',
-      ...(p.weaponId !== undefined ? { weaponId: p.weaponId } : {}),
-      ...(p.companionId !== undefined ? { companionId: p.companionId } : {}),
-    });
-  }
-  buyShopItem(itemKind: PveShopItemKind, itemId?: string): boolean {
-    return this.send({
-      type: 'BUY_SHOP_ITEM',
-      itemKind,
-      ...(itemId !== undefined ? { itemId } : {}),
-    });
-  }
-  submitCrossroadsBargain(p: {
-    readonly choiceId?: string;
-    readonly customWishText?: string;
-  }): boolean {
-    return this.send({
-      type: 'SUBMIT_CROSSROADS_BARGAIN',
-      ...(p.choiceId !== undefined ? { choiceId: p.choiceId } : {}),
-      ...(p.customWishText !== undefined ? { customWishText: p.customWishText } : {}),
-    });
-  }
-  syncCampaignProgress(progress: SyncCampaignProgressPayload): boolean {
-    return this.send(buildSyncCampaignProgressMessage(progress));
-  }
   sendPing(): boolean {
     return this.send({ type: 'PING', clientTimeMs: this.nowMs() });
+  }
+
+  private resetTransportBeforeConnect(localSolo: boolean): void {
+    this.reconnect.clear();
+    this.closeCurrentSocket();
+    this.binaryDecoder.reset();
+    this.packetLoss.reset();
+    this.intentionalDisconnect = false;
+    this.localSoloMode = localSolo;
+    this.hasJoinedRoom = false;
+    this.wireEncoding = 'json';
+    this.reconnect.reset();
   }
 
   private openSocket(isReconnect: boolean): void {
     this.hasJoinedRoom = false;
     this.wireEncoding = 'json';
+    this.binaryDecoder.reset();
     this.setState(isReconnect ? 'reconnecting' : 'connecting');
-    const socket = this.createWebSocket(this.wsUrl);
-    this.ws = socket;
+    this.attachSocketHandlers(this.createWebSocket(this.wsUrl), false);
+  }
 
+  private attachSocketHandlers(socket: WebSocketLike, isLocalSolo: boolean): void {
+    this.ws = socket;
     socket.onopen = () => {
       if (this.ws !== socket) return;
       this.setState('connected');
-      if (this.lastConnectParams) {
-        const reqEnc = resolveRequestedWireEncoding(socket, this.preferredWireEncoding);
-        this.send(
-          buildJoinRoomMessage(this.lastConnectParams, this.roomCode, this.reconnectToken, reqEnc),
-        );
-      }
+      if (!this.lastConnectParams) return;
+      const reqEnc: WireEncoding = isLocalSolo
+        ? 'json'
+        : resolveRequestedWireEncoding(socket, this.preferredWireEncoding);
+      this.send(
+        buildJoinRoomMessage(
+          this.lastConnectParams,
+          isLocalSolo ? null : this.roomCode,
+          isLocalSolo ? null : this.reconnectToken,
+          reqEnc,
+        ),
+      );
     };
     socket.onmessage = (ev) => {
       if (this.ws !== socket) return;
-      const msg = parseServerFrame(ev.data, this.callbacks.onProtocolError);
-      if (!msg) return;
-      if (msg.type === 'SNAPSHOT') this.packetLoss.recordSnapshotTick(msg.snapshot.tick);
+      const parsed = parseServerFrameWithMeta(
+        ev.data,
+        this.callbacks.onProtocolError,
+        this.binaryDecoder,
+      );
+      if (!parsed) {
+        this.packetLoss.recordProtocolError();
+        return;
+      }
+      const { message: msg, wireMeta } = parsed;
+      if (msg.type === 'SNAPSHOT') {
+        this.packetLoss.recordSnapshotTick(msg.snapshot.tick, wireMeta, msg.snapshot.phase);
+      }
       dispatchParsedServerMessage(msg, this.callbacks, {
         onWelcomeAccepted: (welcome) => {
           this.reconnect.reset();
+          this.binaryDecoder.reset();
           this.packetLoss.markConnected();
           this.hasJoinedRoom = true;
-          this.wireEncoding = welcome.wireEncoding === 'bin_v1' ? 'bin_v1' : 'json';
+          this.wireEncoding = !isLocalSolo && welcome.wireEncoding === 'bin_v1' ? 'bin_v1' : 'json';
           this.playerId = welcome.playerId;
           this.roomCode = welcome.roomCode;
           this.roomId = welcome.roomId;
           this.reconnectToken = welcome.reconnectToken;
-          setStoredReconnectToken(welcome.roomCode, welcome.reconnectToken, this.storage);
+          if (!isLocalSolo) {
+            setStoredReconnectToken(welcome.roomCode, welcome.reconnectToken, this.storage);
+            if (getVisibilityDocument()?.hidden) {
+              this.send({ type: 'CLIENT_VISIBILITY', hidden: true });
+            }
+          }
         },
         onRoomNotFound: () => {
-          if (this.roomCode) clearStoredReconnectToken(this.roomCode, this.storage);
+          if (!isLocalSolo && this.roomCode) {
+            clearStoredReconnectToken(this.roomCode, this.storage);
+          }
         },
       });
     };
     socket.onerror = () => {};
-    socket.onclose = (ev) => {
-      if (this.ws !== socket) return;
-      this.ws = null;
-      this.hasJoinedRoom = false;
-      this.packetLoss.reset();
-      this.wireEncoding = 'json';
-      if (this.intentionalDisconnect) {
+    socket.onclose = (ev) => this.handleSocketClose(socket, ev, isLocalSolo);
+  }
+
+  private handleSocketClose(
+    socket: WebSocketLike,
+    ev: WebSocketCloseEventLike | undefined,
+    isLocalSolo: boolean,
+  ): void {
+    if (this.ws !== socket) return;
+    this.ws = null;
+    this.hasJoinedRoom = false;
+    this.binaryDecoder.reset();
+    this.packetLoss.reset();
+    this.wireEncoding = 'json';
+    if (isLocalSolo || this.intentionalDisconnect) {
+      this.localSoloMode = false;
+      this.visibility.detach();
+      this.setState('disconnected');
+      return;
+    }
+    const terminal = buildTerminalDisconnectInfo(
+      typeof ev?.code === 'number' ? ev.code : undefined,
+      typeof ev?.reason === 'string' ? ev.reason : undefined,
+    );
+    if (terminal) {
+      if (this.roomCode) clearStoredReconnectToken(this.roomCode, this.storage);
+      this.reconnectToken = null;
+      this.reconnect.clear();
+      this.visibility.detach();
+      this.setState('disconnected');
+      this.callbacks.onTerminalDisconnect?.(terminal);
+      return;
+    }
+    this.reconnect.schedule(
+      () => this.intentionalDisconnect,
+      () => this.setState('reconnecting'),
+      () => this.openSocket(true),
+      () => {
+        this.visibility.detach();
         this.setState('disconnected');
-        return;
-      }
-      const terminal = buildTerminalDisconnectInfo(
-        typeof ev?.code === 'number' ? ev.code : undefined,
-        typeof ev?.reason === 'string' ? ev.reason : undefined,
-      );
-      if (terminal) {
-        if (this.roomCode) clearStoredReconnectToken(this.roomCode, this.storage);
-        this.reconnectToken = null;
-        this.reconnect.clear();
-        this.setState('disconnected');
-        this.callbacks.onTerminalDisconnect?.(terminal);
-        return;
-      }
-      this.reconnect.schedule(
-        () => this.intentionalDisconnect,
-        () => this.setState('reconnecting'),
-        () => this.openSocket(true),
-        () => this.setState('disconnected'),
-      );
-    };
+      },
+    );
   }
 
   private closeCurrentSocket(): void {
     this.hasJoinedRoom = false;
     this.wireEncoding = 'json';
-    if (!this.ws) return;
     const sock = this.ws;
     this.ws = null;
-    sock.onopen = null;
-    sock.onmessage = null;
-    sock.onclose = null;
-    sock.onerror = null;
-    try {
-      sock.close(1000, 'client_close');
-    } catch {
-      // Ignore close errors
-    }
+    closeSocketQuietly(sock);
   }
 
   private setState(next: ConnectionState): void {

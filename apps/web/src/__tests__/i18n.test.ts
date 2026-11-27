@@ -777,6 +777,11 @@ describe('i18n server/engine dynamic text localization', () => {
 
       // Start screen arcade copy completeness
       expect(msg.startScreen.tagline.length).toBeGreaterThan(0);
+      expect(msg.startScreen.networkModeAria.length).toBeGreaterThan(0);
+      expect(msg.startScreen.networkModeOnlineTitle.length).toBeGreaterThan(0);
+      expect(msg.startScreen.networkModeOnlineBadge.length).toBeGreaterThan(0);
+      expect(msg.startScreen.networkModeLocalSoloTitle.length).toBeGreaterThan(0);
+      expect(msg.startScreen.networkModeLocalSoloBadge.length).toBeGreaterThan(0);
       expect(msg.startScreen.arenaModeTitle.length).toBeGreaterThan(0);
       expect(msg.startScreen.storyModeTitle.length).toBeGreaterThan(0);
       expect(msg.startScreen.storyModeProgress(2, 8).length).toBeGreaterThan(0);

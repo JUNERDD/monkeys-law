@@ -23,6 +23,7 @@ import type { GameTransport } from '../../transport/GameTransport.js';
 import type { AnnouncementToast } from '../banners/CombatAlertOverlays.js';
 import { writeStoredCameraMode } from '../cameraMode.js';
 import type { CameraMode } from '../cameraMode.js';
+import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { pickDefaultNicknameIndices } from './pveSessionHelpers.js';
 import type { ParsedRoute } from './pveSessionHelpers.js';
 import type { PendingDeckConfig } from './transportCallbacks.js';
@@ -36,6 +37,7 @@ export interface UseRoomActionsParams {
   readonly playerName: string;
   readonly selectedFighterId: FighterId;
   readonly joinCodeInput: string;
+  readonly playNetworkMode?: PlayNetworkMode;
   readonly transport: GameTransport;
   readonly sfx: SfxEngine;
   readonly interpolator: SnapshotInterpolator;
@@ -116,6 +118,20 @@ export function useRoomActions(params: UseRoomActionsParams) {
       p.setConnectingAction(true);
       try {
         const name = cleanPlayerName();
+        if ((p.playNetworkMode ?? 'online') === 'local_solo') {
+          p.interpolator.reset();
+          p.transport.connectLocalSolo({
+            playerName: name,
+            fighterId: paramsRef.current.selectedFighterId,
+            initialConfig: launchPveCampaign
+              ? {
+                  matchMode: 'pve_campaign',
+                  campaignMissionId: DEFAULT_CAMPAIGN_MISSION_ID,
+                }
+              : {},
+          });
+          return;
+        }
         const created = await p.transport.createRoom(
           launchPveCampaign
             ? {

@@ -105,7 +105,9 @@ export function resetRoomSessionState(
 }
 
 export interface TransportCallbackDeps extends RoomSessionResetDeps {
-  readonly transport: Pick<GameTransport, 'updateRoomConfig'>;
+  readonly transport: Pick<GameTransport, 'updateRoomConfig'> & {
+    readonly isLocalSolo?: () => boolean;
+  };
   readonly sfx: Pick<
     SfxEngine,
     'play' | 'playAnnouncer' | 'stopStoryNarration' | 'setBgmForPhase' | 'clearListenerPosition'
@@ -151,7 +153,7 @@ export function createTransportCallbacks(deps: TransportCallbackDeps): GameTrans
       deps.setLocalPlayerId(msg.playerId);
       deps.setErrorBanner(null);
       deps.setConnectingAction(false);
-      if (typeof window !== 'undefined') {
+      if (typeof window !== 'undefined' && !transport.isLocalSolo?.()) {
         window.history.replaceState(null, '', `/room/${encodeURIComponent(msg.roomCode)}`);
       }
       if (refs.pendingDeckConfigRef.current) {

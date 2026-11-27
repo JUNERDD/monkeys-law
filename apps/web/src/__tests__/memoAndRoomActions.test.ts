@@ -1,4 +1,4 @@
-import type { CampaignRelicId } from '@monkeys-law/shared';
+import { DEFAULT_CAMPAIGN_MISSION_ID, type CampaignRelicId } from '@monkeys-law/shared';
 import { createElement, useMemo, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -309,5 +309,90 @@ describe('useRoomActions callback stability & standard React.memo boundaries (F1
     );
     expect(aliveHtml).not.toContain(getMessages('en').phaseBanners.spectatingNotice);
     expect(spectatorHtml).toContain(getMessages('en').phaseBanners.spectatingNotice);
+  });
+
+  it('routes handleQuickPlayOrCreate directly to connectLocalSolo when playNetworkMode is local_solo without calling createRoom', async () => {
+    const createRoom = vi.fn();
+    const connect = vi.fn();
+    const connectLocalSolo = vi.fn();
+    const reset = vi.fn();
+
+    const transport = {
+      connect,
+      connectLocalSolo,
+      createRoom,
+      selectFighter: vi.fn(),
+      updateRoomConfig: vi.fn(),
+      leaveRoom: vi.fn(),
+      isJoined: () => false,
+      getSessionInfo: () => ({ roomCode: null, reconnectToken: null }),
+    } as unknown as UseRoomActionsParams['transport'];
+    const sfx = {
+      unlock: vi.fn(),
+      play: vi.fn(),
+      clearListenerPosition: vi.fn(),
+    } as unknown as UseRoomActionsParams['sfx'];
+    const interpolator = { reset } as unknown as UseRoomActionsParams['interpolator'];
+
+    let captured: ReturnType<typeof useRoomActions> | null = null;
+    effectHarness.beginSession();
+    try {
+      function SoloHarness() {
+        effectHarness.beginRender();
+        captured = useRoomActions({
+          initialRoute: { roomCode: null, deckId: null },
+          locale: 'en',
+          messages: getMessages('en'),
+          messagesRef: { current: getMessages('en') },
+          rendererRef: { current: null },
+          playerName: 'OfflineHero',
+          selectedFighterId: 'voltbean',
+          joinCodeInput: '',
+          playNetworkMode: 'local_solo',
+          transport,
+          sfx,
+          interpolator,
+          setPendingDeckConfig: vi.fn(),
+          onResetSession: vi.fn(),
+          onSyncCameraMode: vi.fn(),
+          setCustomPlayerName: vi.fn(),
+          setDefaultNickIndices: vi.fn(),
+          setSelectedFighterId: vi.fn(),
+          setPreviewDeckId: vi.fn(),
+          setErrorBanner: vi.fn(),
+          setConnectingAction: vi.fn(),
+          setRoomState: vi.fn(),
+          pushToast: vi.fn(),
+        });
+        effectHarness.flushCommit();
+        return null;
+      }
+
+      renderToStaticMarkup(createElement(SoloHarness));
+      expect(captured).not.toBeNull();
+
+      await captured!.handleQuickPlayOrCreate(false);
+      expect(createRoom).not.toHaveBeenCalled();
+      expect(connect).not.toHaveBeenCalled();
+      expect(reset).toHaveBeenCalledTimes(1);
+      expect(connectLocalSolo).toHaveBeenCalledWith({
+        playerName: 'OfflineHero',
+        fighterId: 'voltbean',
+        initialConfig: {},
+      });
+
+      await captured!.handleQuickPlayOrCreate(true);
+      expect(createRoom).not.toHaveBeenCalled();
+      expect(connectLocalSolo).toHaveBeenLastCalledWith({
+        playerName: 'OfflineHero',
+        fighterId: 'voltbean',
+        initialConfig: {
+          matchMode: 'pve_campaign',
+          campaignMissionId: DEFAULT_CAMPAIGN_MISSION_ID,
+        },
+      });
+    } finally {
+      effectHarness.endSession();
+    }
   });
 });

@@ -139,6 +139,31 @@
       }
     },
     {
+      "files": ["apps/web/src/transport/localWorker/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@monkeys-law/sandbox",
+                  "@monkeys-law/compiler",
+                  "@monkeys-law/server",
+                  "quickjs-emscripten",
+                  "ws",
+                  "undici",
+                  "acorn",
+                  "node:*"
+                ],
+                "message": "apps/web/src/transport/localWorker/** may only depend on @monkeys-law/shared and @monkeys-law/engine (zero server/sandbox/compiler/Node imports)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["**/__tests__/**", "**/*.test.ts", "**/*.test.tsx"],
       "rules": {
         "eslint/max-lines": "off"
