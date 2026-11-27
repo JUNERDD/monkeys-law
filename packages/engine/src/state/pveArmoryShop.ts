@@ -104,6 +104,7 @@ export function equipPveLoadoutAction(
   if (
     world.phase !== 'LOBBY_WARMUP' &&
     world.phase !== 'WORLD_MAP' &&
+    world.phase !== 'PVE_TOWN' &&
     world.phase !== 'CHAPTER_COMPLETE' &&
     world.phase !== 'STORY_BRIEFING' &&
     world.phase !== 'PVE_CROSSROADS'
@@ -162,6 +163,7 @@ export function buyShopItemAction(
   if (
     world.phase !== 'LOBBY_WARMUP' &&
     world.phase !== 'WORLD_MAP' &&
+    world.phase !== 'PVE_TOWN' &&
     world.phase !== 'CHAPTER_COMPLETE' &&
     world.phase !== 'PVE_CROSSROADS'
   ) {

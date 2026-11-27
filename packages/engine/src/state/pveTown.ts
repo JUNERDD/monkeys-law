@@ -1,0 +1,216 @@
+import {
+  DEFAULT_CAMPAIGN_MISSION_ID,
+  PVE_NPC_BY_ID,
+  PVE_PHASE_DURATIONS,
+  PVE_TOWN_BUFF_BY_ID,
+  PVE_TOWN_BY_ID,
+  clamp,
+  isPveMatchMode,
+  normalizeCampaignMissionId,
+  type PveNpcId,
+  type PveTownBuffId,
+  type PveTownId,
+  type PveWorldMapNodeId,
+} from '@monkeys-law/shared';
+import { createPveRuntimeState } from '../sim/pve/campaignState.js';
+import { ensureHeroProgress, grantHeroXp, syncHeroCombatStats } from '../sim/pve/rpgStats.js';
+import { findPlayer, isPveSquadHero, type PlayerState, type WorldState } from '../sim/world.js';
+import type { PveTransitionContext } from './pveTransitions.js';
+import { recomputeUnlockedMapNodes, type PersistentWorldMapStore } from './pveWorldMap.js';
+import type { PveActionResult } from './types.js';
+
+export {
+  townAcceptBountyAction,
+  townBuyCurioAction,
+  townClaimBountyAction,
+} from './pveTownBountiesAndCurios.js';
+
+export const MAX_TOWN_GIFT_CONSUMABLES = 9;
+
+export function getTownTargetHeroes(world: WorldState, fallbackPlayer: PlayerState): PlayerState[] {
+  const squad = world.players.filter((p) => isPveSquadHero(p));
+  return squad.length > 0 ? squad : [fallbackPlayer];
+}
+
+export function guardTownAction(
+  ctx: PveTransitionContext,
+  playerId: string,
+):
+  | { readonly ok: true; readonly player: PlayerState; readonly townId: PveTownId }
+  | { readonly ok: false; readonly result: PveActionResult } {
+  const world = ctx.world;
+  if (!isPveMatchMode(ctx.getConfig().matchMode)) {
+    return { ok: false, result: { ok: false, reason: 'INVALID_MODE' } };
+  }
+  const pve = world.pve;
+  if (world.phase !== 'PVE_TOWN' || !pve || !pve.currentTownId) {
+    return { ok: false, result: { ok: false, reason: 'INVALID_PHASE' } };
+  }
+  const player = findPlayer(world, playerId);
+  if (!player) {
+    return { ok: false, result: { ok: false, reason: 'UNAUTHORIZED' } };
+  }
+  return { ok: true, player, townId: pve.currentTownId };
+}
+
+export function enterPveTownAction(
+  ctx: PveTransitionContext,
+  store: PersistentWorldMapStore,
+  nodeId: PveWorldMapNodeId,
+  townId: PveTownId,
+): void {
+  const world = ctx.world;
+  const from = world.phase;
+  ctx.clearPveAsyncEpochs();
+
+  if (!world.pve) {
+    const missionId = normalizeCampaignMissionId(
+      ctx.getConfig().campaignMissionId ?? DEFAULT_CAMPAIGN_MISSION_ID,
+    );
+    world.pve = createPveRuntimeState(missionId, ctx.getPersistentProgress());
+  }
+  const pve = world.pve;
+  pve.currentNodeId = nodeId;
+  pve.currentTownId = townId;
+  pve.crossroads = null;
+  store.currentNodeId = nodeId;
+  store.currentTownId = townId;
+
+  if (!pve.completedNodeIds.includes(nodeId)) {
+    pve.completedNodeIds.push(nodeId);
+  }
+  const graph = recomputeUnlockedMapNodes(
+    pve.completedNodeIds,
+    pve.completedChapters,
+    pve.completedSideQuests,
+    pve.unlockedNodeIds,
+  );
+  pve.completedNodeIds = graph.completedNodeIds;
+  pve.unlockedNodeIds = graph.unlockedNodeIds;
+
+  world.phase = 'PVE_TOWN';
+  world.phaseTimeLeftSec = PVE_PHASE_DURATIONS.PVE_TOWN;
+  ctx.syncPersistentFromWorld();
+  ctx.pendingSensoryEvents.push({ k: 'sfx', id: 'fanfare' });
+  ctx.pendingSideEffects.push({
+    type: 'PHASE_CHANGED',
+    from,
+    to: 'PVE_TOWN',
+    round: world.round,
+  });
+  ctx.markRoomStateDirty();
+}
+
+export function townTalkNpcAction(
+  ctx: PveTransitionContext,
+  store: PersistentWorldMapStore,
+  playerId: string,
+  npcId: PveNpcId,
+): PveActionResult {
+  const guard = guardTownAction(ctx, playerId);
+  if (!guard.ok) return guard.result;
+
+  const town = PVE_TOWN_BY_ID[guard.townId];
+  const npcDef = PVE_NPC_BY_ID[npcId];
+  if (!npcDef || !town.npcIds.includes(npcId)) {
+    return { ok: false, reason: 'INVALID_ITEM' };
+  }
+
+  const world = ctx.world;
+  const pve = world.pve!;
+  if (!pve.talkedNpcIds.includes(npcId)) {
+    pve.talkedNpcIds.push(npcId);
+    const gift = npcDef.firstTalkGift;
+    if (gift.kind === 'gold') {
+      pve.partyGold = Math.min(999999, pve.partyGold + gift.amount);
+    } else {
+      for (const hero of getTownTargetHeroes(world, guard.player)) {
+        const prog = ensureHeroProgress(pve, hero.id);
+        if (gift.kind === 'potion') {
+          prog.potions = clamp(prog.potions + gift.amount, 0, MAX_TOWN_GIFT_CONSUMABLES);
+          syncHeroCombatStats(world, hero);
+        } else if (gift.kind === 'tonic') {
+          prog.tonics = clamp(prog.tonics + gift.amount, 0, MAX_TOWN_GIFT_CONSUMABLES);
+          syncHeroCombatStats(world, hero);
+        } else if (gift.kind === 'xp') {
+          grantHeroXp(world, hero, gift.amount);
+        }
+      }
+    }
+    ctx.pendingSensoryEvents.push({ k: 'sfx', id: 'fanfare' });
+  } else {
+    ctx.pendingSensoryEvents.push({ k: 'sfx', id: 'pop', pitch: 1.1 });
+  }
+
+  store.partyGold = pve.partyGold;
+  ctx.syncPersistentFromWorld();
+  ctx.markRoomStateDirty();
+  return { ok: true };
+}
+
+export function townOrderMealAction(
+  ctx: PveTransitionContext,
+  store: PersistentWorldMapStore,
+  playerId: string,
+  buffId: PveTownBuffId,
+): PveActionResult {
+  const guard = guardTownAction(ctx, playerId);
+  if (!guard.ok) return guard.result;
+
+  const town = PVE_TOWN_BY_ID[guard.townId];
+  const buffDef = PVE_TOWN_BUFF_BY_ID[buffId];
+  if (!buffDef || !town.availableBuffIds.includes(buffId)) {
+    return { ok: false, reason: 'INVALID_ITEM' };
+  }
+
+  const world = ctx.world;
+  const pve = world.pve!;
+  if (pve.partyGold < buffDef.goldCost) {
+    return { ok: false, reason: 'INSUFFICIENT_GOLD' };
+  }
+  pve.partyGold -= buffDef.goldCost;
+  pve.activeTownBuff = buffId;
+
+  for (const hero of getTownTargetHeroes(world, guard.player)) {
+    hero.damagePct = 0;
+    syncHeroCombatStats(world, hero, { refillHp: true, refillMana: true });
+  }
+
+  store.partyGold = pve.partyGold;
+  store.activeTownBuff = buffId;
+  ctx.syncPersistentFromWorld();
+  ctx.pendingSensoryEvents.push({ k: 'sfx', id: 'food_chomp' });
+  ctx.markRoomStateDirty();
+  return { ok: true };
+}
+
+export function leaveTownAction(
+  ctx: PveTransitionContext,
+  store: PersistentWorldMapStore,
+  playerId: string,
+): PveActionResult {
+  const world = ctx.world;
+  if (!isPveMatchMode(ctx.getConfig().matchMode)) {
+    return { ok: false, reason: 'INVALID_MODE' };
+  }
+  if (world.phase !== 'PVE_TOWN' || !world.pve) {
+    return { ok: false, reason: 'INVALID_PHASE' };
+  }
+  if (!ctx.roster.isAuthorizedPveActor(playerId)) {
+    return { ok: false, reason: 'UNAUTHORIZED' };
+  }
+
+  world.pve.currentTownId = null;
+  store.currentTownId = null;
+  world.phase = 'WORLD_MAP';
+  world.phaseTimeLeftSec = 0;
+  ctx.syncPersistentFromWorld();
+  ctx.pendingSideEffects.push({
+    type: 'PHASE_CHANGED',
+    from: 'PVE_TOWN',
+    to: 'WORLD_MAP',
+    round: world.round,
+  });
+  ctx.markRoomStateDirty();
+  return { ok: true };
+}

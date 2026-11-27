@@ -15,6 +15,7 @@ import {
   type WorldState,
 } from '../world.js';
 import { BELT_AOE_Z_TOLERANCE, isWithinZLane } from './beltScroll.js';
+import { getTownBuffManaRegenMult } from './pveTownBuffsAndBounties.js';
 import {
   computeHeroMagDamageMult,
   computeHeroManaRegenPerSec,
@@ -41,8 +42,11 @@ export function stepHeroManaAndTitan(world: WorldState): void {
     }
     const build = getHeroEffectiveBuild(world, p);
     if (p.maxMana > 0 && p.mana < p.maxMana) {
-      const regen = computeHeroManaRegenPerSec(build.stats, build.companionId);
-      p.mana = Math.min(p.maxMana, p.mana + regen * DT);
+      const baseRegen = computeHeroManaRegenPerSec(build.stats, build.companionId);
+      p.mana = Math.min(
+        p.maxMana,
+        p.mana + baseRegen * getTownBuffManaRegenMult(pve.activeTownBuff) * DT,
+      );
     }
     if (p.titanTicks > 0) {
       p.titanTicks -= 1;

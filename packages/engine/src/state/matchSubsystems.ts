@@ -1,10 +1,18 @@
-import { DEFAULT_DIFFICULTY, isPveMatchMode, quantize, toDeckPreview } from '@monkeys-law/shared';
+import {
+  DEFAULT_DIFFICULTY,
+  canonicalizePveRoomConfig,
+  isPveMatchMode,
+  quantize,
+  toDeckPreview,
+} from '@monkeys-law/shared';
 import type {
   LlmStatusSummary,
   MatchAward,
   ModRuntimePort,
   RoomConfig,
+  RoomConfigPatch,
   RoomStatePayload,
+  RuleDeckSnapshot,
   SensoryEvent,
 } from '@monkeys-law/shared';
 import type { CircuitBreaker } from '../sim/circuitBreaker.js';
@@ -13,7 +21,11 @@ import type { ResourceQuotaTracker } from '../sim/quotaTracker.js';
 import { buildPackedPveState } from '../sim/snapshot.js';
 import { stepSimulationCore } from '../sim/step.js';
 import { createWorld, type WorldState } from '../sim/world.js';
-import type { SyncWorldConfigOptions } from './configSync.js';
+import {
+  buildUpdatedRoomConfig,
+  syncWorldToConfig,
+  type SyncWorldConfigOptions,
+} from './configSync.js';
 import {
   advanceMatchPhase,
   assemblePostTickSnapshot,
@@ -126,6 +138,30 @@ export function createMatchSubsystems(opts: CreateMatchSubsystemsOptions): Match
   return { rules, roster, wishFlow, pve };
 }
 
+export interface CreateMatchLifecycleOptions extends CreateMatchSubsystemsOptions {
+  readonly loadDeck: MatchLifecycleContext['loadDeck'];
+  readonly nextMatchSequence: MatchLifecycleContext['nextMatchSequence'];
+}
+
+export function createMatchWiring(opts: CreateMatchLifecycleOptions): {
+  readonly subsystems: MatchSubsystems;
+  readonly lifecycleCtx: MatchLifecycleContext;
+} {
+  const subsystems = createMatchSubsystems(opts);
+  const lifecycleCtx: MatchLifecycleContext = {
+    world: opts.world,
+    getConfig: opts.getConfig,
+    applyConfigAndSyncWorld: opts.applyConfigAndSyncWorld,
+    loadDeck: opts.loadDeck,
+    nextMatchSequence: opts.nextMatchSequence,
+    ...subsystems,
+    pendingSideEffects: opts.pendingSideEffects,
+    markRoomStateDirty: opts.markRoomStateDirty,
+    setAwards: opts.setAwards,
+  };
+  return { subsystems, lifecycleCtx };
+}
+
 export function buildMatchRoomStatePayload(
   roomId: string,
   roomCode: string,
@@ -223,4 +259,57 @@ export function runMatchMachineTick(ctx: RunMatchTickContext): MatchTickResult {
     roomStateChanged: dirty || phaseChanged,
     sideEffects: ctx.drainSideEffects(),
   };
+}
+
+export function applyMatchConfigSync(
+  world: WorldState,
+  currentConfig: RoomConfig,
+  nextConfig: RoomConfig,
+  options: SyncWorldConfigOptions = {},
+): RoomConfig {
+  const prevMapId = options.prevMapId ?? currentConfig.mapId;
+  const canonical = canonicalizePveRoomConfig(nextConfig, options.patch);
+  syncWorldToConfig(world, canonical, { ...options, prevMapId });
+  return canonical;
+}
+
+export function applyMatchLobbyConfigPatch(
+  world: WorldState,
+  currentConfig: RoomConfig,
+  rules: RuleSlotManager,
+  patch: RoomConfigPatch,
+): { readonly config: RoomConfig; readonly changed: boolean } {
+  if (world.phase !== 'LOBBY_WARMUP') {
+    return { config: currentConfig, changed: false };
+  }
+  const prevMapId = currentConfig.mapId;
+  const next = buildUpdatedRoomConfig(currentConfig, patch, rules.getOriginalDeck() !== null);
+  const canonical = applyMatchConfigSync(world, currentConfig, next, {
+    patch,
+    prevMapId,
+    rebuildLobbyMap: true,
+    syncLobbyMembers: true,
+  });
+  return { config: canonical, changed: true };
+}
+
+export function applyMatchDeckSnapshot(
+  world: WorldState,
+  currentConfig: RoomConfig,
+  rules: RuleSlotManager,
+  snapshot: RuleDeckSnapshot,
+  options?: { readonly pureDeckReplay?: boolean },
+): RoomConfig {
+  const pureReplay = options?.pureDeckReplay ?? currentConfig.pureDeckReplay;
+  const nextMode = pureReplay ? 'pure_deck_replay' : 'deck';
+  rules.loadDeckRules(snapshot);
+  return applyMatchConfigSync(
+    world,
+    currentConfig,
+    { ...currentConfig, deckId: snapshot.deckId, pureDeckReplay: pureReplay, matchMode: nextMode },
+    {
+      patch: { matchMode: nextMode, deckId: snapshot.deckId, pureDeckReplay: pureReplay },
+      syncLobbyMembers: world.phase === 'LOBBY_WARMUP',
+    },
+  );
 }

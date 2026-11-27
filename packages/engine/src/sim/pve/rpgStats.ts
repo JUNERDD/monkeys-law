@@ -17,6 +17,7 @@ import {
   type PveWorldRuntimeState,
   type WorldState,
 } from '../world.js';
+import { getTownBuffMaxHpMult } from './pveTownBuffsAndBounties.js';
 
 export const HERO_BASE_MAX_HP = 220;
 export const HERO_HP_PER_DEF = 22;
@@ -218,7 +219,9 @@ export function syncHeroCombatStats(
 
   if (pve.stageStyle === 'belt_scroll') {
     const prevMax = hero.maxHp;
-    const nextMax = computeHeroMaxHp(build.stats);
+    const nextMax = Math.round(
+      computeHeroMaxHp(build.stats) * getTownBuffMaxHpMult(pve.activeTownBuff),
+    );
     hero.maxHp = nextMax;
     if (opts.refillHp || prevMax <= 0) {
       hero.hp = nextMax;

@@ -15,6 +15,12 @@ import {
   type ForgedPveGear,
   type HeroPveProgress,
   type MainChapterId,
+  type PackedPveBountyProgress,
+  type PveBountyId,
+  type PveCurioOfferId,
+  type PveNpcId,
+  type PveTownBuffId,
+  type PveTownId,
   type PveWorldMapNodeId,
   type SideQuestId,
 } from '@monkeys-law/shared';
@@ -28,6 +34,7 @@ import {
   type WorldState,
 } from '../world.js';
 import { placeHeroesOnBeltScrollRoad } from './beltScroll.js';
+import { cloneBountyProgress } from './pveTownBuffsAndBounties.js';
 import { cloneHeroProgress, ensureHeroProgress, syncHeroCombatStats } from './rpgStats.js';
 
 export const REVIVE_RING_RADIUS = 96;
@@ -50,6 +57,12 @@ export interface PersistentCampaignProgress {
   readonly forgedGear?: readonly ForgedPveGear[];
   readonly pendingWaveTwist?: CrossroadsWaveTwist;
   readonly chronicleEvents?: readonly string[];
+  readonly currentTownId?: PveTownId | null;
+  readonly talkedNpcIds?: readonly PveNpcId[];
+  readonly activeTownBuff?: PveTownBuffId | null;
+  readonly activeBounties?: readonly PackedPveBountyProgress[];
+  readonly completedBountyIds?: readonly PveBountyId[];
+  readonly purchasedCurioIds?: readonly PveCurioOfferId[];
 }
 
 export function getActiveHeroPlayers(world: WorldState): PlayerState[] {
@@ -193,6 +206,13 @@ export function createPveRuntimeState(
     scrollZoneIndex: 0,
     scrollZoneActive: false,
     scrollZoneClearedFlags: scrollSpec ? scrollSpec.zones.map(() => false) : [],
+    scrollZonePropsSpawnedFlags: scrollSpec ? scrollSpec.zones.map((_, idx) => idx < 2) : [],
+    scrollPropSeq:
+      (scrollSpec?.zones[0]?.props.length ?? 0) + (scrollSpec?.zones[1]?.props.length ?? 0) + 1,
+    scrollZoneElapsedSec: 0,
+    scrollZoneTriggeredReinforcements: [],
+    scrollZoneHoldoutRemainingSec: 0,
+    scrollZoneCampCompleted: false,
     scrollZoneHazardTimer: 3.5,
     currentNodeId: persistent.currentNodeId ?? findWorldMapNodeForMission(mission.id),
     unlockedNodeIds:
@@ -206,6 +226,14 @@ export function createPveRuntimeState(
     crossroads: null,
     crossroadsForgingTicks: 0,
     pendingWaveTwist: persistent.pendingWaveTwist ?? 'none',
+    currentTownId: persistent.currentTownId ?? null,
+    talkedNpcIds: persistent.talkedNpcIds ? [...persistent.talkedNpcIds] : [],
+    activeTownBuff: persistent.activeTownBuff ?? null,
+    activeBounties: persistent.activeBounties
+      ? persistent.activeBounties.slice(0, 4).map(cloneBountyProgress)
+      : [],
+    completedBountyIds: persistent.completedBountyIds ? [...persistent.completedBountyIds] : [],
+    purchasedCurioIds: persistent.purchasedCurioIds ? [...persistent.purchasedCurioIds] : [],
     bossBanterSentKeys: [],
     rangedHitsLanded: 0,
     totalHitsLanded: 0,
