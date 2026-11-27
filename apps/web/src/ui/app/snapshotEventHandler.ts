@@ -96,6 +96,7 @@ function hasLobbyWarmupCombatHudChanged(
 export function handleIncomingSnapshot(deps: TransportCallbackDeps, snap: ServerSnapshot): void {
   const { refs, sfx, interpolator, mergeServerPveProgress, pushToast } = deps;
 
+  const prevPhase = refs.currentPhaseRef.current;
   refs.currentPhaseRef.current = snap.phase;
   if (snap.pveState) {
     refs.isPveModeRef.current = true;
@@ -115,7 +116,13 @@ export function handleIncomingSnapshot(deps: TransportCallbackDeps, snap: Server
     predictor.onServerSnapshot(snap, pid, nowMs);
   }
   if (snap.pveState) {
-    mergeServerPveProgress(snap.pveState, pid);
+    mergeServerPveProgress(snap.pveState, pid, snap.phase);
+  } else if (
+    refs.isPveModeRef.current &&
+    prevPhase !== 'LOBBY_WARMUP' &&
+    snap.phase === 'LOBBY_WARMUP'
+  ) {
+    mergeServerPveProgress(undefined, pid, 'LOBBY_WARMUP', true);
   }
 
   if (snap.phase === 'ROUND_INTRO') {

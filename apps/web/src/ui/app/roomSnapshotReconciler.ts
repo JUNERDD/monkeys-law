@@ -34,8 +34,10 @@ export function sameStringArray(
   b: readonly string[] | undefined,
 ): boolean {
   if (a === b) return true;
-  if (!a || !b || a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  const aLen = a?.length ?? 0;
+  if (aLen !== (b?.length ?? 0)) return false;
+  if (aLen === 0 || !a || !b) return aLen === 0;
+  for (let i = 0; i < aLen; i++) if (a[i] !== b[i]) return false;
   return true;
 }
 
@@ -84,8 +86,10 @@ function sameActiveBounties(
   b: PackedPveState['activeBounties'],
 ): boolean {
   if (a === b) return true;
-  if (!a || !b || a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
+  const aLen = a?.length ?? 0;
+  if (aLen !== (b?.length ?? 0)) return false;
+  if (aLen === 0 || !a || !b) return aLen === 0;
+  for (let i = 0; i < aLen; i++) {
     const av = a[i];
     const bv = b[i];
     if (

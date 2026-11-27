@@ -32,6 +32,18 @@ export function getTownTargetHeroes(world: WorldState, fallbackPlayer: PlayerSta
   return squad.length > 0 ? squad : [fallbackPlayer];
 }
 
+function findAuthorizedTownActor(ctx: PveTransitionContext, playerId: string): PlayerState | null {
+  const player = findPlayer(ctx.world, playerId);
+  if (
+    !player ||
+    (player.lifecycle === 'SPECTATOR_QUEUED' && playerId !== ctx.roster.getHostPlayerId()) ||
+    !ctx.roster.isAuthorizedPveActor(playerId)
+  ) {
+    return null;
+  }
+  return player;
+}
+
 export function guardTownAction(
   ctx: PveTransitionContext,
   playerId: string,
@@ -46,12 +58,8 @@ export function guardTownAction(
   if (world.phase !== 'PVE_TOWN' || !pve || !pve.currentTownId) {
     return { ok: false, result: { ok: false, reason: 'INVALID_PHASE' } };
   }
-  const player = findPlayer(world, playerId);
-  if (
-    !player ||
-    player.lifecycle === 'SPECTATOR_QUEUED' ||
-    !ctx.roster.isAuthorizedPveActor(playerId)
-  ) {
+  const player = findAuthorizedTownActor(ctx, playerId);
+  if (!player) {
     return { ok: false, result: { ok: false, reason: 'UNAUTHORIZED' } };
   }
   return { ok: true, player, townId: pve.currentTownId };
@@ -200,12 +208,7 @@ export function leaveTownAction(
   if (world.phase !== 'PVE_TOWN' || !world.pve) {
     return { ok: false, reason: 'INVALID_PHASE' };
   }
-  const player = findPlayer(world, playerId);
-  if (
-    !player ||
-    player.lifecycle === 'SPECTATOR_QUEUED' ||
-    !ctx.roster.isAuthorizedPveActor(playerId)
-  ) {
+  if (!findAuthorizedTownActor(ctx, playerId)) {
     return { ok: false, reason: 'UNAUTHORIZED' };
   }
 

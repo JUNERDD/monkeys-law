@@ -69,6 +69,7 @@ import { CrossroadsBargainModal } from '../ui/worldMap/CrossroadsBargainModal.js
 import { HeroStatsPanel } from '../ui/worldMap/HeroStatsPanel.js';
 import { WorldMapOverlay, useSyncedWorldMapSelection } from '../ui/worldMap/WorldMapOverlay.js';
 import { buildSyncCampaignProgressMessage } from '../transport/wsProtocol.js';
+import { extractIncomingFromPveState } from '../ui/app/campaignProgressStorage.js';
 import { shouldSyncCampaignProgressInPhase } from '../ui/app/pveSessionHelpers.js';
 import {
   MemoryStorage,
@@ -2314,5 +2315,132 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
     expect(syncMsg.activeBounties).toHaveLength(1);
     expect(syncMsg.completedBountyIds).toEqual(['bounty_canopy_culling']);
     expect(syncMsg.purchasedCurioIds).toEqual(['curio_training_tome']);
+  });
+
+  it('clears persisted activeTownBuff in authoritative non-lobby PvE phases even when talkedNpcIds & completedBountyIds are empty, while preserving unsynced LOBBY_WARMUP buffs', () => {
+    const storage = new MemoryStorage();
+
+    // 1. Reproduce counterexample #3: host orders hearth_stew in town with empty talkedNpcIds & completedBountyIds
+    const townOrderPve = makePveState({
+      completedChapters: ['ch1_crownhold_keep'],
+      completedNodeIds: ['node_ch1_keep', 'node_town_oakhaven'],
+      partyGold: 155,
+      currentTownId: 'town_oakhaven',
+      activeTownBuff: 'hearth_stew',
+    });
+    const afterOrder = mergeAndPersistCampaignProgress(
+      loadLocalCampaignProgress(storage),
+      extractIncomingFromPveState(townOrderPve, 'h1', 'PVE_TOWN'),
+      storage,
+    );
+    expect(afterOrder.progress.activeTownBuff).toBe('hearth_stew');
+    expect(loadLocalCampaignProgress(storage).activeTownBuff).toBe('hearth_stew');
+
+    // 2. Host wipes in chapter (CAMPAIGN_DEFEAT) -> server omits activeTownBuff, talkedNpcIds, completedBountyIds
+    const defeatPve = makePveState({
+      completedChapters: ['ch1_crownhold_keep'],
+      completedNodeIds: ['node_ch1_keep', 'node_town_oakhaven'],
+      partyGold: 155,
+    });
+    const defeatIncoming = extractIncomingFromPveState(defeatPve, 'h1', 'CAMPAIGN_DEFEAT');
+    expect(defeatIncoming.activeTownBuff).toBeNull();
+    const afterDefeat = mergeAndPersistCampaignProgress(
+      afterOrder.progress,
+      defeatIncoming,
+      storage,
+    );
+    expect(afterDefeat.changed).toBe(true);
+    expect(afterDefeat.progress.activeTownBuff).toBeUndefined();
+    // Crucial: localStorage itself MUST persist the cleared buff so LOBBY_WARMUP never re-syncs it!
+    expect(loadLocalCampaignProgress(storage).activeTownBuff).toBeUndefined();
+    expect(
+      buildSyncCampaignProgressMessage(loadLocalCampaignProgress(storage)).activeTownBuff,
+    ).toBe(undefined);
+
+    // 3. Also clears on CHAPTER_COMPLETE, CAMPAIGN_VICTORY, WORLD_MAP, and PVE_TOWN even for a fresh zero-gold / zero-chapter hero!
+    for (const phase of [
+      'CHAPTER_COMPLETE',
+      'CAMPAIGN_VICTORY',
+      'CAMPAIGN_DEFEAT',
+      'WORLD_MAP',
+      'PVE_TOWN',
+    ] as const) {
+      const freshStorage = new MemoryStorage();
+      saveLocalCampaignProgress(
+        {
+          schemaVersion: 3,
+          completedChapters: [],
+          completedSideQuests: [],
+          discoveredSecrets: [],
+          activeTownBuff: 'ember_roast',
+        },
+        freshStorage,
+      );
+      const wireEmptyNonLobby = makePveState({
+        completedChapters: [],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        partyGold: 0,
+      });
+      const cleared = mergeAndPersistCampaignProgress(
+        loadLocalCampaignProgress(freshStorage),
+        extractIncomingFromPveState(wireEmptyNonLobby, 'h1', phase),
+        freshStorage,
+      );
+      expect(cleared.progress.activeTownBuff).toBeUndefined();
+      expect(loadLocalCampaignProgress(freshStorage).activeTownBuff).toBeUndefined();
+    }
+
+    // 4. Unsynced local activeTownBuff MUST NOT be wiped in LOBBY_WARMUP before SYNC_CAMPAIGN_PROGRESS runs
+    const lobbyStorage = new MemoryStorage();
+    saveLocalCampaignProgress(
+      {
+        schemaVersion: 3,
+        completedChapters: ['ch1_crownhold_keep'],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        partyGold: 200,
+        activeTownBuff: 'hearth_stew',
+      },
+      lobbyStorage,
+    );
+    const freshLobbyWire = makePveState({
+      completedChapters: [],
+      completedSideQuests: [],
+      discoveredSecrets: [],
+      partyGold: 0,
+    });
+    const afterFreshLobby = mergeAndPersistCampaignProgress(
+      loadLocalCampaignProgress(lobbyStorage),
+      extractIncomingFromPveState(freshLobbyWire, 'h1', 'LOBBY_WARMUP'),
+      lobbyStorage,
+    );
+    expect(afterFreshLobby.progress.activeTownBuff).toBe('hearth_stew');
+    expect(loadLocalCampaignProgress(lobbyStorage).activeTownBuff).toBe('hearth_stew');
+
+    // Even when a LOBBY_WARMUP room has existing non-empty progress before host sync runs, LOBBY_WARMUP preserves local activeTownBuff
+    const populatedLobbyWire = makePveState({
+      completedChapters: ['ch1_crownhold_keep'],
+      partyGold: 120,
+    });
+    const afterPopulatedLobby = mergeAndPersistCampaignProgress(
+      loadLocalCampaignProgress(lobbyStorage),
+      extractIncomingFromPveState(populatedLobbyWire, 'h1', 'LOBBY_WARMUP'),
+      lobbyStorage,
+    );
+    expect(afterPopulatedLobby.progress.activeTownBuff).toBe('hearth_stew');
+    expect(loadLocalCampaignProgress(lobbyStorage).activeTownBuff).toBe('hearth_stew');
+
+    // 5. Direct 2-arg extractIncomingFromPveState (without phase) preserves fresh-room buff while clearing non-fresh rooms
+    const after2ArgFresh = mergeCampaignProgress(
+      loadLocalCampaignProgress(lobbyStorage),
+      extractIncomingFromPveState(freshLobbyWire, 'h1'),
+    );
+    expect(after2ArgFresh.progress.activeTownBuff).toBe('hearth_stew');
+    const after2ArgDefeat = mergeCampaignProgress(
+      loadLocalCampaignProgress(lobbyStorage),
+      extractIncomingFromPveState(defeatPve, 'h1'),
+    );
+    expect(after2ArgDefeat.progress.activeTownBuff).toBeUndefined();
   });
 });
