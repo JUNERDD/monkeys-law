@@ -6,12 +6,14 @@ import {
   clamp,
   getMapCatalogEntry,
 } from '@monkeys-law/shared';
-import type { CameraMode, PackedArena, PackedPlayer } from '@monkeys-law/shared';
+import type { CameraMode, PackedArena, PackedPlayer, PveScrollBounds } from '@monkeys-law/shared';
 import {
+  computeAutoCameraFrame,
   computeGlobalCameraFrame,
   playerRenderY,
   resolvePersonalFocusTarget,
 } from './arenaCameraFraming.js';
+import { computePveBeltCameraFrame } from './pveBeltCamera.js';
 import type { ViewportSafeInsets, WorldBounds } from './types.js';
 
 const PERSONAL_CAMERA_ZOOM = 0.92;
@@ -42,9 +44,7 @@ export class ArenaCamera {
     top: -600,
     bottom: 600,
   };
-  private readonly scratchPriorityTargets: PackedPlayer[] = [];
-  private readonly scratchFallbackTargets: PackedPlayer[] = [];
-  private readonly scratchAutoFrame = { x: 0, y: -14, zoom: CAMERA_DEFAULT_ZOOM };
+  private readonly cachedImpulseOffset = { x: 0, y: 0 };
 
   getWorldViewportBounds(padding = DEFAULT_VIEWPORT_PADDING): WorldBounds {
     const invScale = 1 / Math.max(0.001, this.activeScale);
@@ -90,7 +90,9 @@ export class ArenaCamera {
   }
 
   getImpulseOffset(): { readonly x: number; readonly y: number } {
-    return { x: this.impulseKickX, y: this.impulseKickY };
+    this.cachedImpulseOffset.x = this.impulseKickX;
+    this.cachedImpulseOffset.y = this.impulseKickY;
+    return this.cachedImpulseOffset;
   }
 
   screenToWorld(
@@ -120,87 +122,6 @@ export class ArenaCamera {
     return Math.min(safeW / 980, safeH / 540);
   }
 
-  private computeAutoFrame(
-    players: readonly PackedPlayer[],
-    bz: PackedArena['blastZone'],
-    isPve: boolean,
-    isLargeMap: boolean,
-    hasBeltPlane: boolean,
-    safeW: number,
-    safeH: number,
-    baseScale: number,
-    minZoom: number,
-    maxZoom: number,
-  ): { x: number; y: number; zoom: number } {
-    const useSquadPriority = isPve || isLargeMap;
-    const priorityTargets = this.scratchPriorityTargets;
-    const fallbackTargets = this.scratchFallbackTargets;
-    priorityTargets.length = 0;
-    fallbackTargets.length = 0;
-
-    try {
-      for (let i = 0; i < players.length; i++) {
-        const p = players[i]!;
-        if (p.lifecycle !== 'ALIVE') continue;
-        fallbackTargets.push(p);
-        if (
-          !useSquadPriority ||
-          (p.team !== 'enemies' && p.team !== 'neutral') ||
-          p.role === 'boss' ||
-          p.role === 'miniboss'
-        ) {
-          priorityTargets.push(p);
-        }
-      }
-
-      const tracked = priorityTargets.length > 0 ? priorityTargets : fallbackTargets;
-      let minX = Infinity;
-      let maxX = -Infinity;
-      let minY = Infinity;
-      let maxY = -Infinity;
-
-      for (let i = 0; i < tracked.length; i++) {
-        const p = tracked[i]!;
-        const px = clamp(p.x + p.vx * 0.1, bz.left + 120, bz.right - 120);
-        const py = clamp(
-          playerRenderY(p, hasBeltPlane) + p.vy * 0.07,
-          bz.top + 100,
-          bz.bottom - 80,
-        );
-        if (px < minX) minX = px;
-        if (px > maxX) maxX = px;
-        if (py < minY) minY = py;
-        if (py > maxY) maxY = py;
-      }
-
-      let x = 0;
-      let y = -14;
-      let zoom = clamp(CAMERA_DEFAULT_ZOOM, minZoom, maxZoom);
-
-      if (tracked.length > 0) {
-        const fighterMidX = (minX + maxX) * 0.5;
-        const fighterMidY = (minY + maxY) * 0.5;
-        const centerBiasX = isLargeMap ? 1.0 : 0.92;
-        const centerBiasY = isLargeMap ? 1.0 : 0.86;
-        x = fighterMidX * centerBiasX;
-        y = fighterMidY * centerBiasY - 10;
-
-        const spanX = Math.max(460, maxX - minX + 380);
-        const spanY = Math.max(280, maxY - minY + 280);
-        const desiredScale = Math.min(safeW / spanX, safeH / spanY);
-        zoom = clamp(desiredScale / Math.max(0.001, baseScale), minZoom, maxZoom);
-      }
-
-      this.scratchAutoFrame.x = x;
-      this.scratchAutoFrame.y = y;
-      this.scratchAutoFrame.zoom = zoom;
-      return this.scratchAutoFrame;
-    } finally {
-      priorityTargets.length = 0;
-      fallbackTargets.length = 0;
-    }
-  }
-
   update(
     arena: PackedArena,
     players: readonly PackedPlayer[],
@@ -208,6 +129,7 @@ export class ArenaCamera {
     isPve: boolean,
     localPlayerId: string | null,
     safeDt: number,
+    scrollBounds: PveScrollBounds | null = null,
   ): void {
     const insetLeft = isAttractMode ? 0 : this.safeInsets.left;
     const insetRight = isAttractMode ? 0 : this.safeInsets.right;
@@ -240,62 +162,88 @@ export class ArenaCamera {
     let zoomRate = 4.8;
 
     const hasBeltPlane = arena.beltPlane !== undefined;
-    let useAutoFrame = this.cameraMode === 'auto';
-    if (this.cameraMode === 'global') {
-      const gf = computeGlobalCameraFrame(
+    const useGroundedBeltCamera = hasBeltPlane && (isPve || scrollBounds !== null);
+
+    if (useGroundedBeltCamera) {
+      const beltFrame = computePveBeltCameraFrame(
         arena,
-        mapEntry,
-        safeW,
-        safeH,
-        baseScale,
-        minZoom,
-        maxZoom,
-      );
-      targetX = gf.x;
-      targetY = gf.y;
-      targetZoom = gf.zoom;
-      posRate = 10.0;
-      zoomRate = 8.0;
-    } else if (this.cameraMode === 'personal') {
-      const focusTarget = resolvePersonalFocusTarget(
         players,
+        this.cameraMode,
         localPlayerId,
-        isPve,
-        hasBeltPlane,
+        scrollBounds,
         this.camWorldX,
         this.camWorldY,
-      );
-      if (focusTarget !== null) {
-        targetX = clamp(focusTarget.x + focusTarget.vx * 0.08, bz.left + 120, bz.right - 120);
-        targetY = clamp(
-          playerRenderY(focusTarget, hasBeltPlane) + focusTarget.vy * 0.05,
-          bz.top + 100,
-          bz.bottom - 80,
-        );
-        targetZoom = clamp(PERSONAL_CAMERA_ZOOM, minZoom, maxZoom);
-        posRate = 9.5;
-        zoomRate = 6.5;
-      } else {
-        useAutoFrame = true;
-      }
-    }
-
-    if (useAutoFrame) {
-      const auto = this.computeAutoFrame(
-        players,
-        bz,
-        isPve,
-        isLargeMap,
-        hasBeltPlane,
+        this.camInitialized,
         safeW,
         safeH,
         baseScale,
         minZoom,
         maxZoom,
       );
-      targetX = auto.x;
-      targetY = auto.y;
-      targetZoom = auto.zoom;
+      targetX = beltFrame.x;
+      targetY = beltFrame.y;
+      targetZoom = beltFrame.zoom;
+      posRate = beltFrame.posRate;
+      zoomRate = beltFrame.zoomRate;
+    } else {
+      let useAutoFrame = this.cameraMode === 'auto';
+      if (this.cameraMode === 'global') {
+        const gf = computeGlobalCameraFrame(
+          arena,
+          mapEntry,
+          safeW,
+          safeH,
+          baseScale,
+          minZoom,
+          maxZoom,
+          scrollBounds,
+        );
+        targetX = gf.x;
+        targetY = gf.y;
+        targetZoom = gf.zoom;
+        posRate = 10.0;
+        zoomRate = 8.0;
+      } else if (this.cameraMode === 'personal') {
+        const focusTarget = resolvePersonalFocusTarget(
+          players,
+          localPlayerId,
+          isPve,
+          hasBeltPlane,
+          this.camWorldX,
+          this.camWorldY,
+        );
+        if (focusTarget !== null) {
+          targetX = clamp(focusTarget.x + focusTarget.vx * 0.08, bz.left + 120, bz.right - 120);
+          targetY = clamp(
+            playerRenderY(focusTarget, hasBeltPlane) + focusTarget.vy * 0.05,
+            bz.top + 100,
+            bz.bottom - 80,
+          );
+          targetZoom = clamp(PERSONAL_CAMERA_ZOOM, minZoom, maxZoom);
+          posRate = 9.5;
+          zoomRate = 6.5;
+        } else {
+          useAutoFrame = true;
+        }
+      }
+
+      if (useAutoFrame) {
+        const auto = computeAutoCameraFrame(
+          players,
+          bz,
+          isPve,
+          isLargeMap,
+          hasBeltPlane,
+          safeW,
+          safeH,
+          baseScale,
+          minZoom,
+          maxZoom,
+        );
+        targetX = auto.x;
+        targetY = auto.y;
+        targetZoom = auto.zoom;
+      }
     }
 
     const targetScale = baseScale * targetZoom;
@@ -307,7 +255,9 @@ export class ArenaCamera {
     const bzMidY = (bz.top + bz.bottom) * 0.5;
 
     targetX = clamp(targetX, bzMidX - maxCamX, bzMidX + maxCamX);
-    targetY = clamp(targetY, bzMidY - maxCamY, bzMidY + maxCamY);
+    if (!useGroundedBeltCamera) {
+      targetY = clamp(targetY, bzMidY - maxCamY, bzMidY + maxCamY);
+    }
 
     if (!this.camInitialized || safeDt <= 0) {
       this.camWorldX = targetX;
@@ -334,7 +284,9 @@ export class ArenaCamera {
         Math.abs(this.impulseKickY * decay) < 0.15 ? 0 : this.impulseKickY * decay;
     }
     const effectiveZoom =
-      this.cameraMode === 'global' ? this.camZoom : this.camZoom + this.impulseZoom;
+      this.cameraMode === 'global' || useGroundedBeltCamera
+        ? this.camZoom
+        : this.camZoom + this.impulseZoom;
     this.activeScale = baseScale * Math.max(0.1, effectiveZoom);
   }
 }

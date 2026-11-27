@@ -6,6 +6,7 @@ import type {
   SensoryEvent,
   ServerSnapshot,
 } from '@monkeys-law/shared';
+import { clearAirWallBarrierState } from './arena/airWallBarrierDraw.js';
 import { ArenaCamera } from './arena/arenaCamera.js';
 import { renderArenaPasses } from './arena/arenaRenderPasses.js';
 import { ArenaSensoryState } from './arena/arenaSensoryState.js';
@@ -49,12 +50,7 @@ function acquireOpaque2dContext(canvas: HTMLCanvasElement): CanvasRenderingConte
   }
 }
 
-/**
- * Monkey's Law 60fps 2.5D Arcade Canvas Renderer:
- * - Adaptive quality scaling, multi-plane parallax, belt-scroll roads, cached platforms & decals.
- * - Zero-GC pooled particles (with reserved KO slots), Death Echo & Boss Cataclysm director,
- *   articulated RGBA + cel-vector puppet rig, and comic speech bubbles.
- */
+/** 60fps 2.5D Arcade Canvas Renderer with adaptive scaling, cached cel-vector scenes & zero-GC FX. */
 export class CanvasArenaRenderer implements ArenaRenderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -123,8 +119,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
 
   resize(width: number, height: number, dpr?: number): void {
     this.camera.resize(width, height);
-    const fallbackDpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1;
-    const resolvedRaw = dpr ?? fallbackDpr;
+    const resolvedRaw = dpr ?? (typeof window !== 'undefined' ? window.devicePixelRatio : 1);
     this.rawDpr = Number.isFinite(resolvedRaw) && resolvedRaw > 0 ? resolvedRaw : 1;
     this.applyCanvasResolution();
   }
@@ -143,6 +138,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     }
     if (prev.spriteCacheMaxScale !== profile.spriteCacheMaxScale || prev.tier !== profile.tier) {
       clearStaticPlatformCache(this.ctx);
+      clearBeltScrollRoadCache(this.ctx);
     }
   }
 
@@ -172,19 +168,13 @@ export class CanvasArenaRenderer implements ArenaRenderer {
   }
 
   screenToWorld(screenX: number, screenY: number): { x: number; y: number } {
-    return this.camera.screenToWorld(
-      screenX,
-      screenY,
-      this.rectCache.get(this.camera.width, this.camera.height),
-    );
+    const rect = this.rectCache.get(this.camera.width, this.camera.height);
+    return this.camera.screenToWorld(screenX, screenY, rect);
   }
 
   worldToScreen(worldX: number, worldY: number): { x: number; y: number } {
-    return this.camera.worldToScreen(
-      worldX,
-      worldY,
-      this.rectCache.get(this.camera.width, this.camera.height),
-    );
+    const rect = this.rectCache.get(this.camera.width, this.camera.height);
+    return this.camera.worldToScreen(worldX, worldY, rect);
   }
 
   ingestSensoryEvents(events: readonly SensoryEvent[], nowMs?: number): void {
@@ -229,6 +219,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     this.lastArena = null;
     this.prevAttractTimeSec = null;
     this.camera.reset();
+    clearAirWallBarrierState(this.ctx);
   }
 
   dispose(): void {
@@ -256,7 +247,6 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     const { arena, players } = effectiveFrame;
     this.lastArena = arena;
     this.particleSystem.setBlastZone(arena.blastZone);
-
     const theme = resolveMapTheme(arena.mapId);
     const localPlayer =
       !isAttractMode && localPlayerId !== null
@@ -270,9 +260,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
         if (bursts.length > 0) this.ingestSensoryEvents(bursts);
       }
       this.prevAttractTimeSec = nowSec;
-    } else {
-      this.prevAttractTimeSec = null;
-    }
+    } else this.prevAttractTimeSec = null;
 
     this.mascotSprings.step(players, safeDt, localPlayerId, hitstopActive);
     const localActionOverride = isAttractMode
@@ -294,7 +282,6 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     this.particleSystem.stepFloatingTexts(safeDt);
     this.groundDecals.step(safeDt);
     this.speechBubbles.step(safeDt, players, arena.beltPlane !== undefined);
-
     this.camera.update(
       arena,
       players,
@@ -302,6 +289,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
       effectiveFrame.pveState !== undefined,
       localPlayerId,
       safeDt,
+      effectiveFrame.pveState?.scrollBounds ?? null,
     );
     renderArenaPasses({
       ctx: this.ctx,
@@ -335,13 +323,14 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     nowMs: number,
     isPve = false,
   ): void {
+    const low = this.graphicsProfile.tier === 'low';
     drawOffScreenMagnifiers(
       ctx,
       this.camera,
       players,
       nowMs,
       isPve,
-      this.graphicsProfile.tier === 'low',
+      low,
       this.lastArena?.beltPlane !== undefined,
     );
   }
