@@ -54,6 +54,7 @@ Monkey's Law is a 6-package `pnpm` + `turbo` TypeScript monorepo (`Node >= 24`, 
 - **Core cel-vector invariants:** Use canonical warm-ink rounded contours (`CEL_INK = '#181412'`, ~`2.6–3.6px` outer outline), flat 2-tone cel shading, strict orthographic 2D side-view geometry (no mixed 3D isometric projections), soft dark oval ground contact shadows (no harsh neon ground rings or debug text boxes), and clear value/saturation separation (low-saturation matte backgrounds supporting high-contrast vivid actors and VFX).
 - **60fps rendering budget:** Pre-bake multi-layer static backdrops, belt-scroll road chunks, and static platforms into `OffscreenCanvas` caches with zero hot-path per-frame allocations.
 - **Visual parity verification:** Changes touching Canvas rendering, stage art, props, VFX, or in-match HUD must be verified with live rendered screenshots for cross-layer style cohesion in addition to `pnpm check` and `pnpm build`.
+- **Asset lifecycle hygiene (no orphaned static files):** Whenever a static asset under `apps/web/public/` (`art/` or `audio/`) is replaced, renamed, or retired, delete the superseded files along with their dead loader paths, preloads, and obsolete tests in the same change so unused binaries never accumulate in `dist/` or mislead future contributors (enforced by `apps/web/tests/publicAssets.test.ts`).
 
 ---
 
