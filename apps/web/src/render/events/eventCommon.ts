@@ -4,6 +4,11 @@ import { CANVAS_FONT_BADGE, CANVAS_VERMILION } from '../arenaTheme.js';
 import { measureCachedTextWidth } from '../canvasRenderUtils.js';
 import { traceRegularPolygon } from '../canvasShapes.js';
 
+export const EMPTY_LINE_DASH: number[] = [];
+const TELEGRAPH_BEAM_DASH: number[] = [12, 8];
+const TELEGRAPH_HEX_DASH: number[] = [8, 6];
+const CORNER_SIGNS = [-1, 1] as const;
+
 export type EntitySilhouetteDrawer = (
   ctx: CanvasRenderingContext2D,
   ent: PackedEntity,
@@ -107,12 +112,10 @@ export function drawEntityTelegraphOverlay(
     if (shape === 'beam' || shape === 'column' || shape === 'rect') {
       const hw = w * 0.5;
       const hh = h * 0.5;
-      // Translucent danger corridor
       ctx.globalAlpha = baseAlpha * (0.14 + progress * 0.2);
       ctx.fillStyle = accent;
       ctx.fillRect(-hw, -hh, w, h);
 
-      // Growing countdown lock-on fill
       ctx.globalAlpha = baseAlpha * (0.28 + progress * 0.28);
       if (shape === 'beam') {
         const innerH = h * Math.max(0.08, progress);
@@ -127,21 +130,52 @@ export function drawEntityTelegraphOverlay(
         ctx.fillRect(-hw, hh - h * progress, w, h * progress);
       }
 
-      // Pulsing dashed warning frame
+      // Scrolling directional hazard chevrons inside beam/column danger corridor
+      ctx.globalAlpha = baseAlpha * 0.65;
+      ctx.strokeStyle = '#FFFDF5';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (shape === 'beam') {
+        const dir = (ent.dirX ?? 1) >= 0 ? 1 : -1;
+        const step = Math.max(48, Math.min(96, w / 5));
+        const shift = ((time * 120) % step) * dir;
+        for (let cx = -hw + 20 + shift; cx < hw - 20; cx += step) {
+          const ch = Math.min(12, hh * 0.55);
+          ctx.beginPath();
+          ctx.moveTo(cx - dir * 8, -ch);
+          ctx.lineTo(cx + dir * 6, 0);
+          ctx.lineTo(cx - dir * 8, ch);
+          ctx.stroke();
+        }
+      } else if (shape === 'column') {
+        const step = Math.max(44, Math.min(84, h / 5));
+        const shift = (time * 110) % step;
+        for (let cy = -hh + 18 + shift; cy < hh - 18; cy += step) {
+          const cw = Math.min(12, hw * 0.55);
+          ctx.beginPath();
+          ctx.moveTo(-cw, cy - 7);
+          ctx.lineTo(0, cy + 5);
+          ctx.lineTo(cw, cy - 7);
+          ctx.stroke();
+        }
+      }
+
       ctx.globalAlpha = baseAlpha * clamp(pulse, 0.45, 0.95);
       ctx.strokeStyle = accent;
       ctx.lineWidth = 3;
-      ctx.setLineDash([12, 8]);
+      ctx.setLineDash(TELEGRAPH_BEAM_DASH);
       ctx.lineDashOffset = -time * 48;
       ctx.strokeRect(-hw, -hh, w, h);
-      ctx.setLineDash([]);
+      ctx.setLineDash(EMPTY_LINE_DASH);
 
-      // Corner target brackets
       const b = Math.min(14, hw * 0.4, hh * 0.4);
       ctx.strokeStyle = '#FFFFFF';
       ctx.lineWidth = 2.6;
-      for (const sx of [-1, 1] as const) {
-        for (const sy of [-1, 1] as const) {
+      for (let ix = 0; ix < CORNER_SIGNS.length; ix++) {
+        const sx = CORNER_SIGNS[ix]!;
+        for (let iy = 0; iy < CORNER_SIGNS.length; iy++) {
+          const sy = CORNER_SIGNS[iy]!;
           ctx.beginPath();
           ctx.moveTo(sx * hw, sy * (hh - b));
           ctx.lineTo(sx * hw, sy * hh);
@@ -150,7 +184,7 @@ export function drawEntityTelegraphOverlay(
         }
       }
     } else {
-      // Hexagonal target reticle + shrinking lock-on diamond
+      // Hexagonal target reticle + shrinking lock-on diamond + corner brackets (zero circles)
       const reticleR = Math.max(r * 1.25, 24);
       ctx.globalAlpha = baseAlpha * (0.22 + progress * 0.22);
       ctx.fillStyle = accent;
@@ -160,13 +194,12 @@ export function drawEntityTelegraphOverlay(
       ctx.globalAlpha = baseAlpha * clamp(pulse, 0.5, 0.95);
       ctx.strokeStyle = accent;
       ctx.lineWidth = 3;
-      ctx.setLineDash([8, 6]);
+      ctx.setLineDash(TELEGRAPH_HEX_DASH);
       ctx.lineDashOffset = -time * 36;
       traceRegularPolygon(ctx, 6, reticleR, 0);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(EMPTY_LINE_DASH);
 
-      // Crosshair ticks
       ctx.strokeStyle = '#FEF08A';
       ctx.lineWidth = 2.4;
       const tick = reticleR * 0.45;

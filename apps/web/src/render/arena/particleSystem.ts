@@ -1,7 +1,8 @@
 import { clamp } from '@monkeys-law/shared';
 import type { BlastZone } from '@monkeys-law/shared';
 import type { GraphicsQualityTier } from '../graphicsSettings.js';
-import { drawParticlesAndFloats } from './particleDraw.js';
+import { classifyFloatTextStyle, drawParticlesAndFloats } from './particleDraw.js';
+import type { PooledFloatingText } from './particleDraw.js';
 import { createBlankParticle } from './particlePresets.js';
 import {
   ACTIVE_PARTICLE_CAP,
@@ -14,8 +15,26 @@ import {
 } from './particleSpawner.js';
 import type { ExtendedParticlePreset, FloatingText, Particle, WorldBounds } from './types.js';
 
-function createBlankFloat(): FloatingText {
-  return { text: '', x: 0, y: 0, color: '#FEF08A', age: 0, life: FLOAT_TEXT_LIFE_SEC };
+interface MutableSpawnOpts {
+  maxCap: number;
+  density: number;
+  ringCursor: { value: number };
+  blastZone: BlastZone | null;
+  dirAngle: number | undefined;
+  maxPerCall: number | undefined;
+}
+
+function createBlankFloat(): PooledFloatingText {
+  return {
+    text: '',
+    x: 0,
+    y: 0,
+    color: '#FEF08A',
+    age: 0,
+    life: FLOAT_TEXT_LIFE_SEC,
+    floatStyle: 'callout',
+    classifiedText: '',
+  };
 }
 
 function stepParticleArray(list: Particle[], freeList: Particle[], dtSec: number): void {
@@ -74,7 +93,7 @@ function stepParticleArray(list: Particle[], freeList: Particle[], dtSec: number
 }
 
 /**
- * Zero-GC pre-allocated mutable particle pool (`ACTIVE_PARTICLE_CAP = 120`) paired with a
+ * Zero-GC pre-allocated mutable particle pool (`ACTIVE_PARTICLE_CAP = 240`) paired with a
  * dedicated KO-priority reserve pool (`36` high / `18` medium / `10` low) so lethal explosions
  * and blast cannons never starve under heavy ambient combat, plus pooled floating callouts.
  */
@@ -85,7 +104,7 @@ export class ParticleSystem {
 
   private readonly normalFreeList: Particle[] = [];
   private readonly koFreeList: Particle[] = [];
-  private readonly floatFreeList: FloatingText[] = [];
+  private readonly floatFreeList: PooledFloatingText[] = [];
 
   private particleCap = ACTIVE_PARTICLE_CAP;
   private koReserveCap = KO_RESERVE_HIGH;
@@ -93,6 +112,22 @@ export class ParticleSystem {
   private readonly ringCursor = { value: 0 };
   private readonly koRingCursor = { value: 0 };
   private blastZone: BlastZone | null = null;
+  private readonly scratchNormalOpts: MutableSpawnOpts = {
+    maxCap: ACTIVE_PARTICLE_CAP,
+    density: 1,
+    ringCursor: this.ringCursor,
+    blastZone: null,
+    dirAngle: undefined,
+    maxPerCall: undefined,
+  };
+  private readonly scratchKoOpts: MutableSpawnOpts = {
+    maxCap: KO_RESERVE_HIGH,
+    density: 1,
+    ringCursor: this.koRingCursor,
+    blastZone: null,
+    dirAngle: undefined,
+    maxPerCall: 18,
+  };
 
   constructor() {
     for (let i = 0; i < ACTIVE_PARTICLE_CAP; i++) {
@@ -168,6 +203,12 @@ export class ParticleSystem {
     if (this.particleCap <= 0 || this.particleDensity <= 0) {
       return;
     }
+    const opts = this.scratchNormalOpts;
+    opts.maxCap = this.particleCap;
+    opts.density = this.particleDensity;
+    opts.blastZone = this.blastZone;
+    opts.dirAngle = dirAngle;
+    opts.maxPerCall = undefined;
     spawnParticlesIntoPool(
       this.particles,
       this.normalFreeList,
@@ -177,13 +218,7 @@ export class ParticleSystem {
       requestedCount,
       color,
       emoji,
-      {
-        maxCap: this.particleCap,
-        density: this.particleDensity,
-        ringCursor: this.ringCursor,
-        blastZone: this.blastZone,
-        ...(dirAngle !== undefined ? { dirAngle } : {}),
-      },
+      opts,
     );
   }
 
@@ -209,6 +244,12 @@ export class ParticleSystem {
         : this.koReserveCap >= KO_RESERVE_MEDIUM
           ? 0.65
           : 0.4;
+    const opts = this.scratchKoOpts;
+    opts.maxCap = this.koReserveCap;
+    opts.density = koDensity;
+    opts.blastZone = this.blastZone;
+    opts.dirAngle = dirAngle;
+    opts.maxPerCall = maxPerCall;
     spawnParticlesIntoPool(
       this.koParticles,
       this.koFreeList,
@@ -218,21 +259,14 @@ export class ParticleSystem {
       requestedCount,
       color,
       undefined,
-      {
-        maxCap: this.koReserveCap,
-        density: koDensity,
-        ringCursor: this.koRingCursor,
-        blastZone: this.blastZone,
-        maxPerCall,
-        ...(dirAngle !== undefined ? { dirAngle } : {}),
-      },
+      opts,
     );
   }
 
   pushFloat(text: string, x: number, y: number, color?: string): void {
-    let slot: FloatingText;
+    let slot: PooledFloatingText;
     if (this.floatingTexts.length >= MAX_FLOATING_TEXTS) {
-      slot = this.floatingTexts.shift()!;
+      slot = this.floatingTexts.shift()! as PooledFloatingText;
     } else {
       slot = this.floatFreeList.pop() ?? createBlankFloat();
     }
@@ -242,6 +276,8 @@ export class ParticleSystem {
     slot.color = color ?? '#FEF08A';
     slot.age = 0;
     slot.life = FLOAT_TEXT_LIFE_SEC;
+    slot.floatStyle = classifyFloatTextStyle(text);
+    slot.classifiedText = text;
     this.floatingTexts.push(slot);
   }
 
@@ -264,7 +300,7 @@ export class ParticleSystem {
           this.floatingTexts[i] = this.floatingTexts[lastIdx]!;
         }
         this.floatingTexts.pop();
-        this.floatFreeList.push(f);
+        this.floatFreeList.push(f as PooledFloatingText);
       }
     }
   }
@@ -281,7 +317,7 @@ export class ParticleSystem {
       this.koFreeList.push(this.koParticles.pop()!);
     }
     while (this.floatingTexts.length > 0) {
-      this.floatFreeList.push(this.floatingTexts.pop()!);
+      this.floatFreeList.push(this.floatingTexts.pop()! as PooledFloatingText);
     }
     this.ringCursor.value = 0;
     this.koRingCursor.value = 0;

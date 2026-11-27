@@ -71,6 +71,22 @@ const ENTITY_SILHOUETTE_DRAWERS: Readonly<Record<EntityVisualKind, EntitySilhoue
   generic: drawGenericEntitySilhouette,
 };
 
+/** Pre-allocated scratch entity used only when sanitizing non-finite/clamped fields (zero heap allocs). */
+const scratchSafeEnt: PackedEntity = {
+  id: '',
+  ownerModId: '',
+  kind: 'generic',
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  radius: 20,
+  solid: false,
+  color: '#F4C430',
+  emoji: null,
+  ttl: 1,
+};
+
 function inferSpecialHazardVectorKind(ent: PackedEntity): SpecialHazardVectorKind | null {
   const hay = `${ent.kind} ${ent.tag ?? ''}`.toLowerCase();
   if (hay.includes('turret') || hay.includes('cannon_auto')) return 'turret';
@@ -86,7 +102,6 @@ function inferSpecialHazardVectorKind(ent: PackedEntity): SpecialHazardVectorKin
 }
 
 function shouldSuppressEntityCaption(ent: PackedEntity, visualKind: EntityVisualKind): boolean {
-  // Never draw floating debug text boxes like "TESLA COIL" on built-in engine/map entities or hazards
   if (ent.ownerModId === '__engine__' || ent.ownerModId === '__map__') {
     return true;
   }
@@ -146,9 +161,55 @@ function getDefaultColumnHalfHeight(visualKind: EntityVisualKind, r: number): nu
   return 0;
 }
 
+function populateSafeEntityScratch(
+  ent: PackedEntity,
+  safeX: number,
+  safeY: number,
+  safeVx: number,
+  safeVy: number,
+  r: number,
+  safeTtl: number,
+  safeW: number | undefined,
+  safeH: number | undefined,
+  safeRotation: number,
+  safeDirX: number | undefined,
+  safeDirY: number | undefined,
+  safeTelegraph: number | undefined,
+): PackedEntity {
+  const dst = scratchSafeEnt;
+  dst.w = undefined;
+  dst.h = undefined;
+  dst.rotation = undefined;
+  dst.dirX = undefined;
+  dst.dirY = undefined;
+  dst.telegraphProgress = undefined;
+  dst.tag = undefined;
+  dst.label = undefined;
+  dst.labelZh = undefined;
+  dst.visualKind = undefined;
+  dst.shape = undefined;
+  dst.phase = undefined;
+  dst.lootKind = undefined;
+  dst.z = undefined;
+  Object.assign(dst, ent);
+  dst.x = safeX;
+  dst.y = safeY;
+  dst.vx = safeVx;
+  dst.vy = safeVy;
+  dst.radius = r;
+  dst.ttl = safeTtl;
+  if (safeW !== undefined) dst.w = safeW;
+  if (safeH !== undefined) dst.h = safeH;
+  if (ent.rotation !== undefined) dst.rotation = safeRotation;
+  if (safeDirX !== undefined) dst.dirX = safeDirX;
+  if (safeDirY !== undefined) dst.dirY = safeDirY;
+  if (safeTelegraph !== undefined) dst.telegraphProgress = safeTelegraph;
+  return dst;
+}
+
 /**
  * Draws any non-pickup Arena Event, Skill Projectile, or Mod Entity using bespoke
- * Hand-inked 2D vector-cel silhouettes with `#181412` dark ink outlines — NEVER a plain circle!
+ * hand-inked 2D vector-cel silhouettes with `#181412` dark ink outlines and zero per-frame cloning.
  */
 export function drawEventOrModEntity(
   ctx: CanvasRenderingContext2D,
@@ -194,7 +255,7 @@ export function drawEventOrModEntity(
       ? clamp(safeFinite(ent.telegraphProgress, 0.5), 0, 1)
       : undefined;
 
-  const needsClone =
+  const needsSanitize =
     safeX !== ent.x ||
     safeY !== ent.y ||
     safeVx !== ent.vx ||
@@ -208,22 +269,22 @@ export function drawEventOrModEntity(
     safeDirY !== ent.dirY ||
     safeTelegraph !== ent.telegraphProgress;
 
-  const safeEnt: PackedEntity = needsClone
-    ? {
-        ...ent,
-        x: safeX,
-        y: safeY,
-        vx: safeVx,
-        vy: safeVy,
-        radius: r,
-        ttl: safeTtl,
-        ...(safeW !== undefined ? { w: safeW } : {}),
-        ...(safeH !== undefined ? { h: safeH } : {}),
-        ...(ent.rotation !== undefined ? { rotation: safeRotation } : {}),
-        ...(safeDirX !== undefined ? { dirX: safeDirX } : {}),
-        ...(safeDirY !== undefined ? { dirY: safeDirY } : {}),
-        ...(safeTelegraph !== undefined ? { telegraphProgress: safeTelegraph } : {}),
-      }
+  const safeEnt: PackedEntity = needsSanitize
+    ? populateSafeEntityScratch(
+        ent,
+        safeX,
+        safeY,
+        safeVx,
+        safeVy,
+        r,
+        safeTtl,
+        safeW,
+        safeH,
+        safeRotation,
+        safeDirX,
+        safeDirY,
+        safeTelegraph,
+      )
     : ent;
 
   const time = safeFinite(nowMs, 0) * 0.001;

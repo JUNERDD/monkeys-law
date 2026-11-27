@@ -51,14 +51,15 @@ const scratchCorpseActor: PackedPlayer = {
   koType: null,
 };
 
-function drawImpactSixPointSpark(ctx: CanvasRenderingContext2D, r: number): void {
+function drawAsymImpactSpark(ctx: CanvasRenderingContext2D, r: number): void {
   ctx.fillStyle = '#FFFFFF';
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 2.0;
+  ctx.lineJoin = 'round';
   ctx.beginPath();
   for (let k = 0; k < 12; k++) {
-    const a = (k * Math.PI) / 6;
-    const rad = k % 2 === 0 ? r * 1.45 : r * 0.42;
+    const a = (k * Math.PI) / 6 - 0.14;
+    const rad = k % 2 === 0 ? r * (k % 4 === 0 ? 1.52 : 1.12) : r * 0.34;
     const px = Math.cos(a) * rad;
     const py = Math.sin(a) * rad;
     if (k === 0) ctx.moveTo(px, py);
@@ -67,12 +68,21 @@ function drawImpactSixPointSpark(ctx: CanvasRenderingContext2D, r: number): void
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+
+  ctx.fillStyle = '#FFE14D';
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 0.42);
+  ctx.lineTo(r * 0.34, 0);
+  ctx.lineTo(0, r * 0.42);
+  ctx.lineTo(-r * 0.34, 0);
+  ctx.closePath();
+  ctx.fill();
 }
 
 /**
  * Renders active death-echo slots as chunky hand-inked X-eyed vector-cel
- * tumbling & flat-resting corpses, strobe-flashing boss cataclysms, and Star-KO twinkle flares
- * (zero raster sprites or `vfx-atlas` stamps).
+ * tumbling & flat-resting corpses, single-pass strobe-flashing boss cataclysms (zero double
+ * `drawFighterMascotBody` on strobe frames), and Star-KO twinkle flares.
  */
 export function drawDeathEchoSlots(
   ctx: CanvasRenderingContext2D,
@@ -100,7 +110,7 @@ export function drawDeathEchoSlots(
       ctx.beginPath();
       for (let k = 0; k < 8; k++) {
         const a = (k * Math.PI) / 4;
-        const rad = k % 2 === 0 ? r : r * 0.24;
+        const rad = k % 2 === 0 ? r * (k % 4 === 0 ? 1.15 : 0.85) : r * 0.22;
         if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
         else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
       }
@@ -120,12 +130,10 @@ export function drawDeathEchoSlots(
     const jx = jitterAmp > 0 ? Math.sin(nowMs * 0.55 + i * 2.1) * jitterAmp : 0;
     const jy = jitterAmp > 0 ? Math.cos(nowMs * 0.63 + i * 1.7) * jitterAmp * 0.75 : 0;
 
-    // Gentle fade-flicker only in final 0.18s of ground rest before angel-soul puff
     if (s.resting && s.restDuration - s.restTimer < 0.18) {
       ctx.globalAlpha = Math.floor(nowMs / 45) % 2 === 0 ? 0.52 : 0.92;
     }
 
-    // Soft dark ground oval shadow directly beneath flat resting corpses
     if (s.resting) {
       ctx.fillStyle = CEL_GROUND_SHADOW;
       ctx.beginPath();
@@ -154,13 +162,19 @@ export function drawDeathEchoSlots(
     scratchCorpseActor.facing = s.facing;
     scratchCorpseActor.role = isBoss ? 'boss' : 'minion';
 
-    drawFighterMascotBody(ctx, scratchCorpseActor, s.radius, false, time, true);
-
+    // Single-pass strobe flash: render mascot body directly into silhouette scratch canvas once
+    // instead of drawing drawFighterMascotBody twice per strobe frame.
     if (strobeFlash) {
-      const flashed = drawExactSilhouetteHitFlash(ctx, s.radius, 0.85, (scratchCtx) => {
-        drawFighterMascotBody(scratchCtx, scratchCorpseActor, s.radius, false, time, true);
-      });
+      const flashed = drawExactSilhouetteHitFlash(
+        ctx,
+        s.radius,
+        isBoss ? 0.96 : 0.92,
+        (scratchCtx) => {
+          drawFighterMascotBody(scratchCtx, scratchCorpseActor, s.radius, false, time, true);
+        },
+      );
       if (!flashed) {
+        drawFighterMascotBody(ctx, scratchCorpseActor, s.radius, false, time, true);
         ctx.globalAlpha = 0.85;
         ctx.fillStyle = '#FFFDF5';
         ctx.strokeStyle = '#FFFFFF';
@@ -170,11 +184,13 @@ export function drawDeathEchoSlots(
         ctx.fill();
         ctx.stroke();
       }
+    } else {
+      drawFighterMascotBody(ctx, scratchCorpseActor, s.radius, false, time, true);
     }
 
     if (inFreeze) {
       ctx.globalAlpha = 0.94;
-      drawImpactSixPointSpark(ctx, s.radius * 0.92);
+      drawAsymImpactSpark(ctx, s.radius * 0.92);
     }
     ctx.restore();
   }

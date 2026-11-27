@@ -74,9 +74,9 @@ export function dispatchSparkSensoryEvents(
         p === 'boss_explosion_chain' ||
         p === 'enemy_death_burst'
       ) {
-        target.spawnSparks(ev.x, ev.y, 24, ev.color ?? '#FF9B3D', 220, 620, 0.44, 13, 0.4);
+        target.spawnSparks(ev.x, ev.y, 14, ev.color ?? '#FF9B3D', 220, 580, 0.36, 10.5, 0.4);
       } else if (p === 'ultimate_aura' || p === 'magic_cast_burst' || p === 'level_up_pillar') {
-        target.spawnSparks(ev.x, ev.y, 20, ev.color ?? '#F4C430', 170, 520, 0.46, 12, 0.5);
+        target.spawnSparks(ev.x, ev.y, 12, ev.color ?? '#F4C430', 170, 480, 0.38, 9.5, 0.5);
       } else if (
         p === 'sparks' ||
         p === 'slash' ||
@@ -89,28 +89,28 @@ export function dispatchSparkSensoryEvents(
         target.spawnSparks(
           ev.x,
           ev.y,
-          Math.min(18, (ev.count ?? 8) + 4),
+          Math.min(10, (ev.count ?? 6) + 2),
           ev.color,
           150,
-          440,
-          0.32,
-          9.5,
+          420,
+          0.26,
+          8.0,
           0.3,
         );
       }
     } else if (ev.k === 'sfx' && ev.x !== undefined && ev.y !== undefined) {
       const id = ev.id;
       if (id === 'parry_clang' || id === 'shield_break') {
-        target.spawnSparks(ev.x, ev.y, 18, '#7DF9FF', 200, 540, 0.34, 11, 0.55);
+        target.spawnSparks(ev.x, ev.y, 12, '#7DF9FF', 200, 520, 0.28, 9.5, 0.55);
       } else if (
         id === 'bomb_explode' ||
         id === 'boss_explode_chain' ||
         id === 'ko_cannon_blast' ||
         id === 'boom'
       ) {
-        target.spawnSparks(ev.x, ev.y, 22, '#FF7A29', 230, 620, 0.44, 13, 0.35);
+        target.spawnSparks(ev.x, ev.y, 16, '#FF7A29', 230, 580, 0.36, 10.5, 0.35);
       } else if (id === 'ultimate_burst') {
-        target.spawnSparks(ev.x, ev.y, 24, '#F4C430', 210, 580, 0.46, 12.5, 0.5);
+        target.spawnSparks(ev.x, ev.y, 16, '#F4C430', 210, 540, 0.38, 10.5, 0.5);
       } else if (
         id === 'hit_heavy' ||
         id === 'hit_smash' ||
@@ -122,12 +122,12 @@ export function dispatchSparkSensoryEvents(
         target.spawnSparks(
           ev.x,
           ev.y,
-          heavy ? 12 : 7,
+          heavy ? 8 : 4,
           heavy ? '#FFE066' : '#FFF3B0',
           140,
-          heavy ? 460 : 300,
-          heavy ? 0.32 : 0.22,
-          heavy ? 10 : 7.5,
+          heavy ? 440 : 280,
+          heavy ? 0.26 : 0.18,
+          heavy ? 8.5 : 6.5,
           0.25,
         );
       }

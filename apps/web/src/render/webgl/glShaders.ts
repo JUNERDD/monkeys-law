@@ -95,12 +95,12 @@ void main() {
   vec3 col = vec3(0.0);
 
   if (vKind < 0.5) {
-    // Soft 2D radial point light / glow splat
+    // Tight, crisp 2D point light accent that avoids hazy radial fog washes
     float d2 = dot(vLocal, vLocal);
     if (d2 >= 1.0) discard;
     float falloff = 1.0 - d2;
-    float halo = falloff * falloff;
-    float core = exp(-d2 * 5.2) * 0.42;
+    float halo = falloff * falloff * sqrt(falloff);
+    float core = exp(-d2 * 6.4) * 0.32;
     col = vColor.rgb * (halo + core) * vColor.a;
   } else if (vKind < 1.5) {
     // High-energy elongated cel spark streak
@@ -241,9 +241,11 @@ void main() {
   }
 
   vec3 bloom = texture(uBloom, sampleUv).rgb;
-  vec3 bloomContrib = (bloom * uBloomIntensity) / (vec3(1.0) + bloom * 0.45);
+  float luma = dot(sceneColor, vec3(0.299, 0.587, 0.114));
+  float inkProtect = smoothstep(0.06, 0.24, luma);
+  vec3 bloomContrib = ((bloom * uBloomIntensity) / (vec3(1.0) + bloom * 0.65)) * mix(0.36, 1.0, inkProtect);
   vec3 color = sceneColor + bloomContrib;
-  color += vec3(0.95, 0.98, 1.0) * min(shockHighlight, 1.0) * 0.14;
+  color += vec3(0.95, 0.98, 1.0) * min(shockHighlight, 1.0) * 0.075;
 
   if (uLightTint.a > 0.001) {
     vec3 tinted = color * mix(vec3(1.0), uLightTint.rgb, 0.55) + uLightTint.rgb * 0.035;

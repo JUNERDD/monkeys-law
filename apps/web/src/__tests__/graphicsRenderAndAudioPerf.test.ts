@@ -598,7 +598,9 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
     );
     expect(pCanvas.ctx.save).toHaveBeenCalledTimes(1);
     expect(pCanvas.ctx.restore).toHaveBeenCalledTimes(1);
-    expect(pCanvas.ctx.arc).toHaveBeenCalledTimes(5);
+    expect(pCanvas.ctx.beginPath).toHaveBeenCalledTimes(5);
+    expect(pCanvas.ctx.fill).toHaveBeenCalledTimes(5);
+    expect(pCanvas.ctx.arc).not.toHaveBeenCalled();
 
     // O(1) swap-pop expiry cleans all expired particles cleanly
     ps.stepParticles(1.0);
@@ -1020,11 +1022,13 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
 
     const lowCanvas = createMockCanvas2d();
     decals.draw(lowCanvas.ctx as unknown as CanvasRenderingContext2D, undefined, false);
-    expect(lowCanvas.ctx.ellipse).not.toHaveBeenCalled();
+    expect(lowCanvas.ctx.fill).not.toHaveBeenCalled();
+    expect(lowCanvas.ctx.drawImage).not.toHaveBeenCalled();
 
     const highCanvas = createMockCanvas2d();
     decals.draw(highCanvas.ctx as unknown as CanvasRenderingContext2D, undefined, true);
-    expect(highCanvas.ctx.ellipse).toHaveBeenCalledTimes(MAX_GROUND_DECALS);
+    expect(highCanvas.ctx.fill).toHaveBeenCalledTimes(MAX_GROUND_DECALS);
+    expect(highCanvas.ctx.ellipse).not.toHaveBeenCalled();
 
     decals.step(6.0);
     expect(decals.getActiveCount()).toBe(0);

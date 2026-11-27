@@ -149,27 +149,33 @@ describe('LocalInputFeedbackTracker & LocalFeedbackController (B2/B12)', () => {
     expect(triggerImpulseSpy).toHaveBeenCalledTimes(1);
     expect(triggerImpulseSpy).toHaveBeenCalledWith('p1', 'attack', -1);
 
-    const arcCalls: Array<[number, number, number, number, number]> = [];
+    const quadCalls: Array<[number, number, number, number]> = [];
     const mockCtx = {
       save: vi.fn(),
       restore: vi.fn(),
       translate: vi.fn(),
+      rotate: vi.fn(),
       beginPath: vi.fn(),
-      arc: vi.fn((x: number, y: number, r: number, s: number, e: number) => {
-        arcCalls.push([x, y, r, s, e]);
+      closePath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      quadraticCurveTo: vi.fn((cx: number, cy: number, ex: number, ey: number) => {
+        quadCalls.push([cx, cy, ex, ey]);
       }),
+      fill: vi.fn(),
       stroke: vi.fn(),
       globalAlpha: 1,
+      fillStyle: '',
       strokeStyle: '',
       lineWidth: 1,
       lineCap: 'butt',
+      lineJoin: 'miter',
     } as unknown as CanvasRenderingContext2D;
     feedback.drawOverlay(mockCtx, stationaryInverted);
-    expect(arcCalls).toHaveLength(2);
-    // Left-facing (-1) slash arc is offset to negative x and uses [PI - 0.95, PI + 0.65]
-    expect(arcCalls[0]![0]).toBeLessThan(0);
-    expect(arcCalls[0]![3]).toBeCloseTo(Math.PI - 0.95, 5);
-    expect(arcCalls[0]![4]).toBeCloseTo(Math.PI + 0.65, 5);
+    expect(quadCalls.length).toBeGreaterThanOrEqual(4);
+    // Left-facing (-1) tapered cel slash ribbon sweeps into negative X (not stale +1!)
+    expect(quadCalls[0]![0]).toBeLessThan(0);
+    expect(quadCalls[0]![2]).toBeLessThan(0);
 
     // 3) Gamepad trigger order: onLocalAttack fires inside buildSampledInputFrame BEFORE onInputFrame,
     //    yet receives press-time stick axis (moveX = +1 -> inverted facing -1) immediately!

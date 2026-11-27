@@ -3,6 +3,61 @@ import type { BlastZone } from '@monkeys-law/shared';
 import { createBlankParticle, initPresetParticle } from './particlePresets.js';
 import type { ExtendedParticlePreset, Particle } from './types.js';
 
+export type FloatTextStyleKind = 'gold' | 'heal' | 'damage' | 'callout';
+
+/**
+ * Zero-RegExp classifier invoked once at `pushFloat()` spawn time to categorize arcade numerals.
+ */
+export function classifyFloatTextStyle(text: string): FloatTextStyleKind {
+  const len = text.length;
+  if (len === 0) return 'callout';
+  let pos = 0;
+  const first = text.charCodeAt(0);
+  const isPlus = first === 43;
+  const isMinus = first === 45;
+  if (isPlus || isMinus) pos = 1;
+  const numStart = pos;
+  while (pos < len) {
+    const ch = text.charCodeAt(pos);
+    if (ch >= 48 && ch <= 57) pos += 1;
+    else break;
+  }
+  if (pos === numStart) return 'callout';
+  let unitStart = pos;
+  while (unitStart < len && text.charCodeAt(unitStart) === 32) unitStart += 1;
+  let unitEnd = len;
+  if (unitEnd > unitStart && text.charCodeAt(unitEnd - 1) === 33) unitEnd -= 1;
+  if (unitStart >= unitEnd) return 'damage';
+  const unit = text.slice(unitStart, unitEnd);
+  if (isPlus && (unit === 'G' || unit === 'g' || unit === '金币')) return 'gold';
+  if (isPlus && (unit === 'HP' || unit === 'hp' || unit === 'Hp')) return 'heal';
+  if (
+    isMinus &&
+    unit.charCodeAt(0) === 37 &&
+    (unit.includes('HEAL') ||
+      unit.includes('heal') ||
+      unit.includes('CRYSTAL') ||
+      unit.includes('crystal') ||
+      unit.includes('回复') ||
+      unit.includes('水晶'))
+  ) {
+    return 'heal';
+  }
+  if (
+    unit === '%' ||
+    unit === 'G' ||
+    unit === 'g' ||
+    unit === '金币' ||
+    unit === 'HP' ||
+    unit === 'hp' ||
+    unit === 'DMG' ||
+    unit === 'dmg'
+  ) {
+    return 'damage';
+  }
+  return 'callout';
+}
+
 export const ACTIVE_PARTICLE_CAP = Math.min(MAX_VISIBLE_PARTICLES, 240);
 export const PER_CALL_PARTICLE_CAP = 10;
 export const MAX_FLOATING_TEXTS = 5;
@@ -40,7 +95,7 @@ function isCriticalHitPreset(preset: ExtendedParticlePreset): boolean {
 
 /**
  * Spawns particles into a pre-allocated mutable object pool (`active` + `freeList`)
- * with zero per-spawn allocations, O(1) ring overwrite, and fixed `ko_beam` fan & aiming.
+ * with zero per-spawn allocations, O(1) ring overwrite, and pre-resolved atlas metadata.
  */
 export function spawnParticlesIntoPool(
   active: Particle[],

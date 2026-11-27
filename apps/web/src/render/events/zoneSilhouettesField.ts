@@ -1,9 +1,12 @@
 import { ZONE_MAX_ALPHA, clamp } from '@monkeys-law/shared';
 import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
+import { traceRegularPolygon } from '../canvasShapes.js';
+import { EMPTY_LINE_DASH } from './eventCommon.js';
 import type { ZoneSilhouetteDrawer } from './eventCommon.js';
 
 const MAX_ZONE_GRADIENT_CACHE = 24;
-const VORTEX_RING_MULTS = [0.96, 0.68, 0.4] as const;
+const WIND_TUNNEL_DASH: number[] = [14, 10];
+const VORTEX_RING_MULTS = [0.94, 0.66] as const;
 const iceGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<number, CanvasGradient>>();
 const vortexGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<number, CanvasGradient>>();
 const acidGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<number, CanvasGradient>>();
@@ -136,7 +139,6 @@ export const drawWindTunnelZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   const boxH = isRectShape ? h : r * 1.4;
   const bhw = boxW * 0.5;
   const bhh = boxH * 0.5;
-  // Preserve dirX === 0 for pure vertical updrafts / downdrafts (no `|| 1` 45° coercion!)
   const dirX = zone.dirX ?? (zone.strength >= 0 ? 1 : -1);
   const dirY = zone.dirY ?? 0;
   const angle = dirX === 0 && dirY === 0 ? 0 : Math.atan2(dirY, dirX);
@@ -153,12 +155,12 @@ export const drawWindTunnelZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   ctx.globalAlpha = maxStrokeAlpha;
   ctx.strokeStyle = '#A5F3FC';
   ctx.lineWidth = 2.4;
-  ctx.setLineDash([14, 10]);
+  ctx.setLineDash(WIND_TUNNEL_DASH);
   ctx.lineDashOffset = -time * 120;
   ctx.beginPath();
   ctx.roundRect(-bhw, -bhh, boxW, boxH, 14);
   ctx.stroke();
-  ctx.setLineDash([]);
+  ctx.setLineDash(EMPTY_LINE_DASH);
 
   ctx.strokeStyle = '#E0F2FE';
   ctx.lineWidth = 2.4;
@@ -233,28 +235,27 @@ export const drawGravityVortexZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   const { r, maxFillAlpha, maxStrokeAlpha, time } = zctx;
   ctx.globalAlpha = maxFillAlpha;
   ctx.fillStyle = getCachedVortexGradient(ctx, r);
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  traceRegularPolygon(ctx, 8, r, time * 0.45);
   ctx.fill();
 
+  // Faceted octagonal singularity core (no plain circle)
   ctx.save();
   ctx.globalAlpha = Math.min(ZONE_MAX_ALPHA, maxFillAlpha);
   ctx.fillStyle = '#1C142B';
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+  traceRegularPolygon(ctx, 8, r * 0.34, -time * 1.1);
   ctx.fill();
   ctx.stroke();
   ctx.restore();
 
+  // Rotating faceted rune octagons & inward-pulling gravity spiral blades
   ctx.globalAlpha = maxStrokeAlpha;
   ctx.strokeStyle = '#D8B4FE';
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.2;
   for (let i = 0; i < VORTEX_RING_MULTS.length; i++) {
     const mult = VORTEX_RING_MULTS[i]!;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * mult, time * 2.5 * mult, time * 2.5 * mult + Math.PI * 1.45);
+    traceRegularPolygon(ctx, 8, r * mult, time * (i === 0 ? 1.4 : -2.1));
     ctx.stroke();
   }
 
@@ -301,13 +302,18 @@ export const drawAcidPoolZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   ctx.lineWidth = 2.6;
   ctx.stroke();
 
+  // Rising asymmetric acid splash droplets
   ctx.fillStyle = '#ECFCCB';
   for (let i = 0; i < 3; i++) {
     const phase = (time * 1.4 + i * 0.33) % 1;
     const bx = -phw * 0.65 + (i * poolW * 0.65) / 2;
     const by = phh * 0.3 - phase * (poolH + 12);
+    const sz = 2.8 + Math.sin(phase * Math.PI) * 2.4;
     ctx.beginPath();
-    ctx.arc(bx, by, 2.6 + Math.sin(phase * Math.PI) * 2.4, 0, Math.PI * 2);
+    ctx.moveTo(bx, by - sz * 1.35);
+    ctx.quadraticCurveTo(bx + sz, by, bx, by + sz);
+    ctx.quadraticCurveTo(bx - sz, by, bx, by - sz * 1.35);
+    ctx.closePath();
     ctx.fill();
   }
 };

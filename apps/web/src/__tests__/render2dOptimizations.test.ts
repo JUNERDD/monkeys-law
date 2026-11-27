@@ -129,7 +129,7 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
     vi.unstubAllGlobals();
   });
 
-  it('pre-bakes a 512x512 cel particle sprite atlas once, exposes valid UVs, blits atlas sprites, and falls back to vectors cleanly', () => {
+  it('pre-bakes a 1024x1024 cel particle sprite atlas once, exposes valid UVs, blits atlas sprites, and falls back to vectors cleanly', () => {
     // 1) Without OffscreenCanvas or document, returns null cleanly
     expect(getParticleSpriteAtlas()).toBeNull();
 
@@ -148,7 +148,7 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
     vi.stubGlobal('OffscreenCanvas', MinimalOffscreenCanvas);
     expect(getParticleSpriteAtlas()).toBeNull();
 
-    // 3) Capable OffscreenCanvas bakes once and exposes 16 non-overlapping 128x128 UV regions
+    // 3) Capable OffscreenCanvas bakes once and exposes 64 non-overlapping 128x128 UV regions
     const createdSurfaces: Array<{
       width: number;
       height: number;
@@ -178,7 +178,7 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
     expect(createdSurfaces[0]!.height).toBe(PARTICLE_ATLAS_SIZE);
 
     const regions = Object.values(PARTICLE_ATLAS_REGIONS);
-    expect(regions).toHaveLength(16);
+    expect(regions).toHaveLength(64);
     const seenCells = new Set<string>();
     for (const reg of regions) {
       expect(reg.w).toBe(PARTICLE_ATLAS_CELL_SIZE);
@@ -189,7 +189,7 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
       expect(reg.v1).toBeCloseTo((reg.y + reg.h) / PARTICLE_ATLAS_SIZE, 6);
       seenCells.add(`${reg.x},${reg.y}`);
     }
-    expect(seenCells.size).toBe(16);
+    expect(seenCells.size).toBe(64);
 
     // 4) Atlas-backed particle presets blit via drawImage without per-puff vector arcs
     const particles: Particle[] = [

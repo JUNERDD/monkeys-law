@@ -124,24 +124,17 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
 
   it('renders 0ms local action feedback differentially without particles and clears pulse on jab_1, KO, and hitstun', () => {
     const snap = makeSnapshot(1, [makePlayer({ id: 'local', x: 0, y: 0, actionState: 'idle' })]);
-    const countSlashArcs = (arcCalls: unknown[][]): number =>
-      arcCalls.filter((call) => {
-        const startA = Number(call[3]);
-        const endA = Number(call[4]);
-        return Math.abs(startA - -0.95) < 0.01 && Math.abs(endA - 0.65) < 0.01;
-      }).length;
 
-    // 1) Baseline un-triggered render at identical timestamp to measure exact overlay delta
+    // 1) Baseline un-triggered render at identical timestamp to measure exact tapered-slash delta
     const baselineCanvas = createMockCanvas();
     const baselineRenderer = new CanvasArenaRenderer(baselineCanvas.canvas);
     baselineRenderer.render(snap, 1000, 1 / 60, 'local');
-    baselineCanvas.ctx.arc.mockClear();
+    baselineCanvas.ctx.quadraticCurveTo.mockClear();
     baselineRenderer.render(snap, 1016, 1 / 60, 'local');
-    const baselineArcCount = baselineCanvas.ctx.arc.mock.calls.length;
-    expect(countSlashArcs(baselineCanvas.ctx.arc.mock.calls)).toBe(0);
+    const baselineQuadCount = baselineCanvas.ctx.quadraticCurveTo.mock.calls.length;
     baselineRenderer.dispose();
 
-    // 2) Triggered attack feedback draws exact +2 slash arcs with zero particle spam
+    // 2) Triggered attack feedback draws tapered cel slash smear curves with zero particle spam
     const { canvas, ctx } = createMockCanvas();
     const renderer = new CanvasArenaRenderer(canvas);
     renderer.render(snap, 1000, 1 / 60, 'local');
@@ -150,31 +143,37 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
     const internal = renderer as unknown as { particles: unknown[] };
     expect(internal.particles.length).toBe(0);
 
-    ctx.arc.mockClear();
+    ctx.quadraticCurveTo.mockClear();
     renderer.render(snap, 1016, 1 / 60, 'local');
-    expect(ctx.arc.mock.calls.length).toBe(baselineArcCount + 2);
-    expect(countSlashArcs(ctx.arc.mock.calls)).toBe(1);
+    expect(ctx.quadraticCurveTo.mock.calls.length).toBeGreaterThan(baselineQuadCount + 4);
 
-    // 3) Authoritative jab_1 permanently cancels the pulse so returning to idle within 115ms draws 0 slash arcs
+    // 3) Authoritative jab_1 permanently cancels the pulse so returning to idle within 115ms draws 0 extra curves
     const authAttack = makeSnapshot(2, [
       makePlayer({ id: 'local', x: 0, y: 0, actionState: 'jab_1', actionTick: 1 }),
     ]);
     renderer.render(authAttack, 1033, 1 / 60, 'local');
 
-    ctx.arc.mockClear();
+    ctx.quadraticCurveTo.mockClear();
     renderer.render(snap, 1049, 1 / 60, 'local');
-    expect(countSlashArcs(ctx.arc.mock.calls)).toBe(0);
+    expect(ctx.quadraticCurveTo.mock.calls.length).toBe(baselineQuadCount);
 
     // 4) B12: KO (ELIMINATED) and locked states (hitstun) permanently clear active pulses
+    const localFeedback = (
+      renderer as unknown as {
+        localFeedback: {
+          drawOverlay: (c: CanvasRenderingContext2D, p: unknown) => void;
+        };
+      }
+    ).localFeedback;
     for (const lockedSnap of [
       makeSnapshot(3, [makePlayer({ id: 'local', x: 0, y: 0, lifecycle: 'ELIMINATED' })]),
       makeSnapshot(4, [makePlayer({ id: 'local', x: 0, y: 0, actionState: 'hitstun' })]),
     ]) {
       renderer.triggerLocalAttackFeedback(1, '#FF595E');
       renderer.render(lockedSnap, 1100, 1 / 60, 'local');
-      ctx.arc.mockClear();
-      renderer.render(snap, 1116, 1 / 60, 'local');
-      expect(countSlashArcs(ctx.arc.mock.calls)).toBe(0);
+      const probe = createMockCanvas();
+      localFeedback.drawOverlay(probe.ctx as unknown as CanvasRenderingContext2D, snap.players[0]!);
+      expect(probe.ctx.quadraticCurveTo).not.toHaveBeenCalled();
     }
 
     renderer.dispose();
