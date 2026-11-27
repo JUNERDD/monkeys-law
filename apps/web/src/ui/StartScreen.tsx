@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, JSX } from 'react';
 import type { GraphicsQualityTier, GraphicsSettings } from '../render/graphicsSettings.js';
 import type { CameraMode } from './cameraMode.js';
+import type { PlayNetworkMode } from './playNetworkMode.js';
 import { useModalEscape } from './shared/modalStack.js';
 import { ChallengerFighterCard } from './start/ChallengerFighterCard.js';
 import { ControlsManualModal } from './start/ControlsManualModal.js';
@@ -40,6 +41,8 @@ export interface StartScreenProps {
   readonly detectedHardwareTier?: GraphicsQualityTier;
   readonly onChangeGraphicsSettings?: (next: GraphicsSettings) => void;
   readonly onOpaqueBackdropChange?: (opaque: boolean) => void;
+  readonly playNetworkMode?: PlayNetworkMode;
+  readonly onChangePlayNetworkMode?: (mode: PlayNetworkMode) => void;
 }
 
 export function StartScreen({
@@ -72,6 +75,8 @@ export function StartScreen({
   detectedHardwareTier = 'high',
   onChangeGraphicsSettings,
   onOpaqueBackdropChange,
+  playNetworkMode = 'online',
+  onChangePlayNetworkMode,
 }: StartScreenProps): JSX.Element {
   const [joinExpanded, setJoinExpanded] = useState<boolean>(() => joinCodeInput.trim().length > 0);
   const [controlsOpen, setControlsOpen] = useState(false);
@@ -154,6 +159,8 @@ export function StartScreen({
             onDismissError={onDismissError}
             completedChaptersCount={completedChaptersCount}
             totalChaptersCount={totalChaptersCount}
+            playNetworkMode={playNetworkMode}
+            {...(onChangePlayNetworkMode ? { onChangePlayNetworkMode } : {})}
           />
 
           <div className="hidden flex-1 lg:block" aria-hidden="true" />

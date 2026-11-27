@@ -2,7 +2,9 @@ import type { FormEvent, JSX, RefObject } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
 import { ArenaIcon } from '../icons.js';
+import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { ArtImage } from '../primitives.js';
+import { StartNetworkModeSwitch } from './StartNetworkModeSwitch.js';
 
 export interface StartMenuColumnProps {
   readonly joinCodeInput: string;
@@ -20,6 +22,8 @@ export interface StartMenuColumnProps {
   readonly onDismissError: () => void;
   readonly completedChaptersCount: number;
   readonly totalChaptersCount: number;
+  readonly playNetworkMode?: PlayNetworkMode;
+  readonly onChangePlayNetworkMode?: (mode: PlayNetworkMode) => void;
 }
 
 export function StartMenuColumn({
@@ -38,6 +42,8 @@ export function StartMenuColumn({
   onDismissError,
   completedChaptersCount,
   totalChaptersCount,
+  playNetworkMode = 'online',
+  onChangePlayNetworkMode,
 }: StartMenuColumnProps): JSX.Element {
   const { locale, messages } = useI18n();
   const storySubline =
@@ -103,6 +109,12 @@ export function StartMenuColumn({
             </button>
           </div>
         )}
+
+        <StartNetworkModeSwitch
+          mode={playNetworkMode}
+          onChangeMode={(next) => onChangePlayNetworkMode?.(next)}
+          disabled={connectingAction}
+        />
 
         <div className="px-1">
           <button

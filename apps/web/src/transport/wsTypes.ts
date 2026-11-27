@@ -2,6 +2,7 @@ import type {
   FighterId,
   LlmStatusMessage,
   PongMessage,
+  RoomConfigPatch,
   RoomStateMessage,
   RuleEvictedMessage,
   RuleRevealMessage,
@@ -63,6 +64,14 @@ export interface ConnectParams {
   fighterId?: FighterId;
 }
 
+export interface LocalSoloConnectParams {
+  playerName: string;
+  fighterId?: FighterId;
+  initialConfig?: RoomConfigPatch;
+  matchSeed?: number;
+  tickMs?: number;
+}
+
 export interface GameTransportOptions {
   wsUrl?: string;
   apiBaseUrl?: string;
@@ -93,6 +102,19 @@ export function isTerminalCloseCode(code?: number, reason?: string): boolean {
     return true;
   }
   return typeof code === 'number' && code >= 4001 && code <= 4099;
+}
+
+export function closeSocketQuietly(sock: WebSocketLike | null): void {
+  if (!sock) return;
+  sock.onopen = null;
+  sock.onmessage = null;
+  sock.onclose = null;
+  sock.onerror = null;
+  try {
+    sock.close(1000, 'client_close');
+  } catch {
+    // Ignore close errors
+  }
 }
 
 export function wrapBrowserWebSocket(ws: WebSocket): WebSocketLike {

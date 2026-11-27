@@ -118,6 +118,11 @@ export interface CoreMessages {
     readonly mainMenuAria: string;
     readonly systemBarAria: string;
     readonly refereeMedallionAlt: string;
+    readonly networkModeAria: string;
+    readonly networkModeOnlineTitle: string;
+    readonly networkModeOnlineBadge: string;
+    readonly networkModeLocalSoloTitle: string;
+    readonly networkModeLocalSoloBadge: string;
     readonly arenaModeTitle: string;
     readonly arenaModeDesc: string;
     readonly storyModeTitle: string;
