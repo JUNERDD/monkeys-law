@@ -71,7 +71,7 @@ export function LobbyDesktopBar({
   const setupOpen = effectiveDrawer === 'setup';
 
   return (
-    <div className="va-medieval-panel pointer-events-auto fixed inset-x-3 bottom-2.5 z-30 mx-auto hidden h-14 max-w-[1440px] items-center justify-between gap-2 rounded-2xl border border-[#d4a44a]/60 bg-[var(--surface-panel-glass)] px-3 shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] md:flex">
+    <div className="va-medieval-panel pointer-events-auto fixed inset-x-3 bottom-2.5 z-30 mx-auto hidden h-14 max-w-[1440px] items-center justify-between gap-2 rounded-2xl border-[2.5px] border-[#181412] bg-[var(--surface-panel-glass)] px-3 ring-1 ring-inset ring-[#d4a44a]/45 md:flex">
       <div className="flex shrink-0 items-center gap-1.5">
         <h2 className="va-text-heading tabular-nums tracking-wide text-[var(--ink-primary)]">
           {roomState.roomCode}
@@ -82,7 +82,7 @@ export function LobbyDesktopBar({
             ev.currentTarget.blur();
             onCopyInvite();
           }}
-          className="va-text-sm inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-2.5 font-bold text-[var(--ink-primary)] transition-[border-color,background-color,color] duration-150 hover:border-[var(--tone-info)] hover:text-[var(--tone-info)]"
+          className="va-btn-brawler-slate va-text-sm inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 font-bold hover:text-[var(--tone-info)]"
         >
           <ArenaIcon name={copied ? 'check' : 'copy'} size={15} />
           <span>{copied ? messages.common.copied : messages.common.copy}</span>
@@ -95,7 +95,7 @@ export function LobbyDesktopBar({
           }}
           aria-label={messages.lobby.leaveRoom}
           title={messages.lobby.leaveRoom}
-          className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--tone-danger)] hover:text-[var(--tone-danger)]"
+          className="va-btn-brawler-utility inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl hover:border-[var(--tone-danger)] hover:text-[var(--tone-danger)]"
         >
           <ArenaIcon name="leave" size={16} />
         </button>
@@ -229,7 +229,7 @@ export function LobbyDesktopBar({
               ev.currentTarget.blur();
               onStartMatch();
             }}
-            className="va-text-body inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--accent-primary)] px-4 font-bold text-[var(--accent-ink)] shadow-[var(--shadow-cta)] transition-[transform,background-color,opacity] duration-200 hover:bg-[var(--accent-hover)] active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45"
+            className="va-btn-brawler-primary va-text-body inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 font-extrabold disabled:cursor-not-allowed disabled:opacity-45"
           >
             <ArenaIcon name="play" size={15} />
             <span>{startButtonLabel}</span>

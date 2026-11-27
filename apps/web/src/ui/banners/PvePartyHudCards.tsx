@@ -2,6 +2,7 @@ import type { PackedPlayer, PackedPveState } from '@monkeys-law/shared';
 import { memo } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
+import { ArenaIcon } from '../icons.js';
 import {
   ActiveItemMedallion,
   GoldCoinPouchIcon,
@@ -64,6 +65,8 @@ function PvePartyHeroCardInner({
       ? messages.phaseBanners.ultimateReady
       : messages.phaseBanners.ultimateCharging(ultPct);
 
+  const isLowHp = hp > 0 && hp / maxHp <= 0.25 && !isDownedPve && !isEliminated;
+
   return (
     <div
       data-testid={`pve-hero-card-${p.id}`}
@@ -80,8 +83,9 @@ function PvePartyHeroCardInner({
           {p.name} &lt;{slotNumber}&gt;
         </span>
         {isTitan && (
-          <span className="shrink-0 animate-pulse rounded border-[1.5px] border-[#181412] bg-[#EA580C] px-1 py-0.5 text-[8.5px] font-black leading-none text-[#FFFDF5] shadow-[0_1.5px_0_#141110]">
-            ⚗️ {messages.pve.titanActiveBadge}
+          <span className="inline-flex shrink-0 animate-pulse items-center gap-0.5 rounded border-[1.5px] border-[#181412] bg-[#EA580C] px-1 py-0.5 text-[8.5px] font-black leading-none text-[#FFFDF5] shadow-[0_1.5px_0_#141110]">
+            <ArenaIcon name="tonic" size={9} />
+            <span>{messages.pve.titanActiveBadge}</span>
           </span>
         )}
       </div>
@@ -164,7 +168,9 @@ function PvePartyHeroCardInner({
                 aria-valuemax={maxHp}
                 aria-label={`${messages.pve.hpLabel} ${hp}/${maxHp}`}
                 title={`${messages.pve.hpLabel}: ${hp}/${maxHp}`}
-                className="relative h-[11px] w-full overflow-hidden rounded-[3px] border-[2.5px] border-[#181412] bg-[#1b1412]/78 shadow-[0_2px_0_rgba(20,17,16,0.72)]"
+                className={`relative h-[11px] w-full overflow-hidden rounded-[3px] border-[2.5px] border-[#181412] bg-[#1b1412]/82 shadow-[0_2px_0_rgba(20,17,16,0.72)] ${
+                  isLowHp ? 'animate-pulse ring-1 ring-[#FF4D4F]' : ''
+                }`}
               >
                 <div
                   className="relative h-full w-full origin-left bg-[#E53935] transition-transform duration-150"
@@ -172,6 +178,18 @@ function PvePartyHeroCardInner({
                 >
                   <div className="h-[3px] w-full bg-[#FF8A80]/92" />
                 </div>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-[#181412]/45"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#181412]/55"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-3/4 w-px bg-[#181412]/45"
+                />
               </div>
 
               <div
@@ -181,7 +199,7 @@ function PvePartyHeroCardInner({
                 aria-valuemax={maxMana}
                 aria-label={`${messages.pve.manaLabel} ${mana}/${maxMana}`}
                 title={`${messages.pve.manaLabel}: ${mana}/${maxMana}`}
-                className="relative h-[9px] w-[90%] overflow-hidden rounded-[3px] border-[2.5px] border-[#181412] bg-[#14191e]/78 shadow-[0_2px_0_rgba(20,17,16,0.72)]"
+                className="relative h-[9px] w-[90%] overflow-hidden rounded-[3px] border-[2.5px] border-[#181412] bg-[#14191e]/82 shadow-[0_2px_0_rgba(20,17,16,0.72)]"
               >
                 <div
                   className="relative h-full w-full origin-left bg-[#29B6F6] transition-transform duration-150"
@@ -189,6 +207,14 @@ function PvePartyHeroCardInner({
                 >
                   <div className="h-[2.5px] w-full bg-[#81D4FA]/95" />
                 </div>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-1/3 w-px bg-[#181412]/45"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-2/3 w-px bg-[#181412]/45"
+                />
               </div>
             </>
           )}

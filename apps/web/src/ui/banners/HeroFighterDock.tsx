@@ -61,7 +61,7 @@ function HeroFighterDockInner({
         <section
           aria-label={messages.phaseBanners.fighterDockAria}
           data-testid="pve-party-top-hud"
-          className="pointer-events-none fixed left-3 right-3 top-2.5 z-30 sm:left-6 sm:right-6"
+          className="va-hud-contain pointer-events-none fixed left-3 right-3 top-2.5 z-30 sm:left-6 sm:right-6"
         >
           <PvePartyHudCards
             heroDockPlayers={heroDockPlayers}
@@ -72,7 +72,7 @@ function HeroFighterDockInner({
       ) : (
         <section
           aria-label={messages.phaseBanners.fighterDockAria}
-          className={`pointer-events-none fixed inset-x-0 z-25 flex justify-center px-3 ${
+          className={`va-hud-contain pointer-events-none fixed inset-x-0 z-25 flex justify-center px-3 ${
             isLobbyPhase ? 'bottom-[70px] hidden md:flex' : 'bottom-2.5'
           }`}
         >

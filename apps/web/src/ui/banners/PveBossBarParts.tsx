@@ -1,16 +1,76 @@
 import type { JSX } from 'react';
+import { ArtImage } from '../primitives.js';
 
-export function AngryBossMedallion({ enraged }: { readonly enraged: boolean }): JSX.Element {
+export interface AngryBossMedallionProps {
+  readonly enraged: boolean;
+  readonly portraitSrc?: string;
+  readonly bossName?: string;
+  readonly accentColor?: string;
+}
+
+function FallbackAngryBossFace({ enraged }: { readonly enraged: boolean }): JSX.Element {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 44 44" className="h-[40px] w-[40px]">
+      <circle cx="22" cy="22" r="17" fill="#FBBF24" stroke="#181412" strokeWidth="2.6" />
+      <path d="M9 17 A15 15 0 0 1 35 17" fill="#FEF08A" fillOpacity="0.45" />
+      <path
+        d="M10.5 14 L20 19.2 M33.5 14 L24 19.2"
+        stroke="#181412"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+      />
+      <ellipse
+        cx="15.5"
+        cy="21"
+        rx="3.1"
+        ry="2.4"
+        fill="#FFFDF5"
+        stroke="#181412"
+        strokeWidth="1.8"
+      />
+      <ellipse
+        cx="28.5"
+        cy="21"
+        rx="3.1"
+        ry="2.4"
+        fill="#FFFDF5"
+        stroke="#181412"
+        strokeWidth="1.8"
+      />
+      <circle cx="16.2" cy="21.2" r="1.4" fill={enraged ? '#DC2626' : '#181412'} />
+      <circle cx="27.8" cy="21.2" r="1.4" fill={enraged ? '#DC2626' : '#181412'} />
+      <path
+        d="M13 30.5 Q22 25.5 31 30.5 Q22 34.5 13 30.5 Z"
+        fill="#FFFDF5"
+        stroke="#181412"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M17.5 28.5 L17.5 32.1 M22 27.9 L22 32.5 M26.5 28.5 L26.5 32.1"
+        stroke="#181412"
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+}
+
+export function AngryBossMedallion({
+  enraged,
+  portraitSrc,
+  bossName = '',
+  accentColor = '#D97706',
+}: AngryBossMedallionProps): JSX.Element {
   return (
     <div
       data-testid="pve-boss-medallion"
       className={`relative z-20 flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full border-[3px] border-[#181412] shadow-[0_4px_0_#141110,0_8px_18px_rgba(0,0,0,0.55)] ${
-        enraged ? 'animate-pulse' : ''
+        enraged ? 'animate-pulse ring-2 ring-[#FB923C]' : 'ring-1 ring-[#D4A44A]/70'
       }`}
       style={{
         background: enraged
-          ? 'radial-gradient(circle at 35% 30%, #FDE047 0%, #EA580C 58%, #7C2D12 100%)'
-          : 'radial-gradient(circle at 35% 30%, #FDE68A 0%, #D97706 62%, #78350F 100%)',
+          ? 'radial-gradient(circle at 38% 30%, #FDE04755 0%, #7C2D12 62%, #1C0A09 100%)'
+          : `radial-gradient(circle at 38% 30%, ${accentColor}66 0%, #241914 64%, #140D0B 100%)`,
       }}
     >
       {/* Ornate dark wrought-iron filigree scrolls around the medallion */}
@@ -49,49 +109,25 @@ export function AngryBossMedallion({ enraged }: { readonly enraged: boolean }): 
         />
       </svg>
 
-      {/* Hand-inked Angry Boss Face Emblem */}
-      <svg aria-hidden="true" viewBox="0 0 44 44" className="relative z-10 h-[40px] w-[40px]">
-        <circle cx="22" cy="22" r="17" fill="#FBBF24" stroke="#181412" strokeWidth="2.6" />
-        <path d="M9 17 A15 15 0 0 1 35 17" fill="#FEF08A" fillOpacity="0.45" />
-        <path
-          d="M10.5 14 L20 19.2 M33.5 14 L24 19.2"
-          stroke="#181412"
-          strokeWidth="3.4"
-          strokeLinecap="round"
-        />
-        <ellipse
-          cx="15.5"
-          cy="21"
-          rx="3.1"
-          ry="2.4"
-          fill="#FFFDF5"
-          stroke="#181412"
-          strokeWidth="1.8"
-        />
-        <ellipse
-          cx="28.5"
-          cy="21"
-          rx="3.1"
-          ry="2.4"
-          fill="#FFFDF5"
-          stroke="#181412"
-          strokeWidth="1.8"
-        />
-        <circle cx="16.2" cy="21.2" r="1.4" fill={enraged ? '#DC2626' : '#181412'} />
-        <circle cx="27.8" cy="21.2" r="1.4" fill={enraged ? '#DC2626' : '#181412'} />
-        <path
-          d="M13 30.5 Q22 25.5 31 30.5 Q22 34.5 13 30.5 Z"
-          fill="#FFFDF5"
-          stroke="#181412"
-          strokeWidth="2.2"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M17.5 28.5 L17.5 32.1 M22 27.9 L22 32.5 M26.5 28.5 L26.5 32.1"
-          stroke="#181412"
-          strokeWidth="1.5"
-        />
-      </svg>
+      {/* Actual Boss Portrait framed inside the wrought-iron cel medallion */}
+      <div className="relative z-10 h-[44px] w-[44px] overflow-hidden rounded-full border-2 border-[#181412]">
+        {portraitSrc ? (
+          <ArtImage
+            src={portraitSrc}
+            alt={bossName}
+            aspectClassName="h-full w-full"
+            fallback={
+              <div className="flex h-full w-full items-center justify-center">
+                <FallbackAngryBossFace enraged={enraged} />
+              </div>
+            }
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center">
+            <FallbackAngryBossFace enraged={enraged} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -89,7 +89,10 @@ export const EN_CATALOG_MESSAGES: CatalogMessages = {
       title: 'Crimson Berry Knight',
       specialName: 'Thornblade Dash Slash',
       upSpecialName: 'Rising Thorn Uppercut',
-      specialDesc: 'Balanced all-rounder with a lunging thornblade dash and crisp recovery slash.',
+      upSpecialDesc:
+        'Launches skyward with a spiraling thornblade slash that slices foes and recovers high.',
+      specialDesc:
+        'Lunges forward in a swift thornblade cleave that pierces guards and closes gaps.',
       downSpecialName: 'Thorn Parry Stance',
       downSpecialDesc:
         'Counter stance that negates incoming hits and unleashes a 360° thorny counter-slash.',
@@ -102,7 +105,10 @@ export const EN_CATALOG_MESSAGES: CatalogMessages = {
       title: 'Espresso Spark',
       specialName: 'Jitter Bolt',
       upSpecialName: 'Spark Blink',
-      specialDesc: 'Blazing triple-jump speedster that fires crackling electric bolts.',
+      upSpecialDesc:
+        'Teleports upward in a crackling arc of lightning, shocking nearby rivals on re-entry.',
+      specialDesc:
+        'Fires crackling high-velocity electric bolts that chain pressure across platforms.',
       downSpecialName: 'Overclock Tesla Coil',
       downSpecialDesc:
         'Deploys a shock pylon that pulses electric arcs and supercharges Volt Bean nearby.',
@@ -115,7 +121,10 @@ export const EN_CATALOG_MESSAGES: CatalogMessages = {
       title: 'Eggplant Heavy',
       specialName: 'Quake Slam',
       upSpecialName: 'Meteor Vault',
-      specialDesc: 'Super-heavyweight grappler with devastating smash armor and meteor spikes.',
+      upSpecialDesc:
+        'Vaults upward with heavy armor before slamming back down with a meteor-spike shockwave.',
+      specialDesc:
+        'Armored ground-crushing slam that launches nearby fighters and shatters weak props.',
       downSpecialName: 'Iron Bulwark Roar',
       downSpecialDesc:
         'Activates 2.5s Super-Armor and erupts a radial shockwave that shatters props and shields.',
@@ -128,7 +137,10 @@ export const EN_CATALOG_MESSAGES: CatalogMessages = {
       title: 'Peach Acrobat',
       specialName: 'Spinning Cyclone',
       upSpecialName: 'Peach Parasol Lift',
-      specialDesc: 'Floaty triple-jump aerialist with ribbon cyclone combos and elite recovery.',
+      upSpecialDesc:
+        'Floats upward on an ornate parasol updraft, sweeping airborne foes with gentle drift control.',
+      specialDesc:
+        'Whirling ribbon cyclone that juggles rivals horizontally with crisp multi-hit combo lift.',
       downSpecialName: 'Petal Illusion Dash',
       downSpecialDesc: 'Invulnerable evasive hop that leaves behind an explosive petal decoy bomb.',
       ultimateName: 'Grand Blossom Typhoon',
@@ -140,7 +152,10 @@ export const EN_CATALOG_MESSAGES: CatalogMessages = {
       title: 'Citrus Bomber',
       specialName: 'Bouncy Acid Lob',
       upSpecialName: 'Citrus Jet',
-      specialDesc: 'Tricky midweight zoner lobbing bouncing neon potion flasks across platforms.',
+      upSpecialDesc:
+        'Blasts skyward on a pressurized citrus fizz plume that scorches rivals directly below.',
+      specialDesc:
+        'Lobs bouncing alchemical citrus flasks across tiers to zone ledges and crowd clusters.',
       downSpecialName: 'Alchemical Acid Pool',
       downSpecialDesc:
         'Shatters a flask underfoot creating a sticky acid pool that slows and corrodes rivals.',
@@ -152,7 +167,10 @@ export const EN_CATALOG_MESSAGES: CatalogMessages = {
       title: 'Gilded Vault Trickster',
       specialName: 'Vault Reflect Burst',
       upSpecialName: 'Golden Warp',
-      specialDesc: 'Dapper counter specialist with a golden projectile-reflecting burst.',
+      upSpecialDesc:
+        'Steps through a gilded vault sigil to warp skyward and reappear in a dazzling flash.',
+      specialDesc:
+        'Unleashes a golden ward burst that reflects incoming projectiles back with extra punch.',
       downSpecialName: 'Gilded Time-Seal',
       downSpecialDesc:
         'Places a floating golden snare that freezes the first rival touching it in place.',

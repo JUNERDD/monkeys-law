@@ -136,7 +136,7 @@ function MedallionInnerArt({
 
   if (kind === 'companion' && companionEmoji) {
     return (
-      <span aria-hidden="true" className="text-[14px] leading-none drop-shadow-[0_1.5px_0_#141110]">
+      <span aria-hidden="true" className="text-[13px] leading-none [text-shadow:0_1.5px_0_#141110]">
         {companionEmoji}
       </span>
     );
@@ -166,12 +166,23 @@ function MedallionInnerArt({
   }
 
   return (
-    <span
+    <svg
       aria-hidden="true"
-      className="text-[8px] font-black tracking-tighter text-[#FFFDF5] [text-shadow:0_1px_0_#141110]"
+      data-testid="pve-empty-medallion-slot"
+      viewBox="0 0 20 20"
+      className="h-[14px] w-[14px]"
     >
-      NADA
-    </span>
+      <polygon
+        points="10,2.5 17.5,10 10,17.5 2.5,10"
+        fill="none"
+        stroke="#BFA88B"
+        strokeWidth="1.8"
+        strokeDasharray="2.5 2"
+        strokeLinejoin="round"
+        strokeOpacity="0.72"
+      />
+      <circle cx="10" cy="10" r="1.6" fill="#BFA88B" fillOpacity="0.65" />
+    </svg>
   );
 }
 
@@ -226,11 +237,11 @@ export function ActiveItemMedallion({
 
 export function GoldCoinPouchIcon(): JSX.Element {
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 20 20"
-      className="h-[15px] w-[15px] shrink-0 drop-shadow-[0_1.5px_0_#141110]"
-    >
+    <svg aria-hidden="true" viewBox="0 0 20 21" className="h-[15px] w-[15px] shrink-0">
+      <path
+        d="M6.5 8.1 C3.5 10.5, 3.2 17.1, 7.2 18.8 L12.8 18.8 C16.8 17.1, 16.5 10.5, 13.5 8.1 Z"
+        fill="#141110"
+      />
       <path
         d="M7 3.5 L8.8 6 L11.2 6 L13 3.5 L11.5 2.5 L8.5 2.5 Z"
         fill="#E5A024"

@@ -118,10 +118,10 @@ export function LobbyStageSection({
                 onSelectMap(map.id);
                 ev.currentTarget.blur();
               }}
-              className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border-2 text-left transition-[border-color,background-color,transform,box-shadow] duration-150 disabled:cursor-default ${
+              className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border-[2.5px] text-left transition-[border-color,background-color,transform] duration-150 disabled:cursor-default ${
                 selected
-                  ? 'border-[#f4c430] bg-[var(--surface-elevated)] text-[var(--ink-primary)] shadow-[0_3px_0_#09120c] ring-1 ring-[#f4c430]/75'
-                  : 'border-[#09120c] bg-[var(--surface-input)] text-[var(--ink-muted)] hover:border-[#5ee08d]/60 hover:text-[var(--ink-primary)]'
+                  ? 'border-[#f4c430] bg-[var(--surface-elevated)] text-[var(--ink-primary)] shadow-[0_3px_0_#12100e] ring-1 ring-[#181412]'
+                  : 'border-[#181412] bg-[var(--surface-input)] text-[var(--ink-muted)] shadow-[0_2.5px_0_#12100e] hover:border-[#d4a44a]/70 hover:text-[var(--ink-primary)]'
               }`}
             >
               <div className="relative w-full">

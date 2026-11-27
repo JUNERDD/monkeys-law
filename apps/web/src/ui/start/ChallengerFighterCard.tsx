@@ -39,10 +39,10 @@ export function ChallengerFighterCard({
       aria-label={messages.startScreen.fighterCardAria}
       className="pointer-events-auto mt-1 flex w-full flex-col justify-end lg:mt-0 lg:w-[348px] lg:shrink-0 xl:w-[372px]"
     >
-      <div className="va-challenger-card va-pop-in overflow-hidden rounded-2xl border-[2.5px] border-[#09120c]">
+      <div className="va-challenger-card va-pop-in overflow-hidden rounded-2xl border-[2.5px] border-[#181412] ring-1 ring-inset ring-[#d4a44a]/35">
         <div
           aria-hidden="true"
-          className="h-2 w-full border-b-2 border-[#09120c] transition-[background-color] duration-200"
+          className="h-2 w-full border-b-2 border-[#181412] transition-[background-color] duration-200"
           style={{ backgroundColor: activeFighterDef.color }}
         />
 
@@ -106,27 +106,28 @@ export function ChallengerFighterCard({
                 {activeFighterText.title}
               </p>
 
-              <div className="mt-1.5 space-y-1">
+              <div className="mt-1.5 space-y-1.5">
                 <div className="va-text-sm flex items-center gap-2 font-semibold text-[var(--ink-muted)]">
                   <span className="w-11 shrink-0">{messages.lobby.weightStat}</span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full border border-[#09120c] bg-[var(--surface-input)]">
+                  <div className="relative h-2.5 flex-1 overflow-hidden rounded-[4px] border-2 border-[#181412] bg-[var(--surface-input)]">
                     <div
-                      className="h-full rounded-full transition-[width,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                      style={{
-                        width: `${weightPct}%`,
-                        backgroundColor: activeFighterDef.color,
-                      }}
-                    />
+                      className="h-full bg-[#e68a2e] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      style={{ width: `${weightPct}%` }}
+                    >
+                      <div className="h-[2.5px] w-full bg-[#ffd28a]/85" />
+                    </div>
                   </div>
                 </div>
 
                 <div className="va-text-sm flex items-center gap-2 font-semibold text-[var(--ink-muted)]">
                   <span className="w-11 shrink-0">{messages.lobby.speedStat}</span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full border border-[#09120c] bg-[var(--surface-input)]">
+                  <div className="relative h-2.5 flex-1 overflow-hidden rounded-[4px] border-2 border-[#181412] bg-[var(--surface-input)]">
                     <div
-                      className="h-full rounded-full bg-[var(--tone-info)] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      className="h-full bg-[#38c7a3] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       style={{ width: `${speedPct}%` }}
-                    />
+                    >
+                      <div className="h-[2.5px] w-full bg-[#a7f3e0]/85" />
+                    </div>
                   </div>
                 </div>
 
@@ -137,8 +138,10 @@ export function ChallengerFighterCard({
                       <span
                         key={idx}
                         aria-hidden="true"
-                        className="inline-block h-2 w-3.5 rounded-xs border border-[#09120c] bg-[#f4c430]"
-                      />
+                        className="inline-block h-2.5 w-4 overflow-hidden rounded-[3px] border-[1.5px] border-[#181412] bg-[#f4c430]"
+                      >
+                        <span className="block h-[2px] w-full bg-[#fff7c2]/85" />
+                      </span>
                     ))}
                     <span className="ml-1">×{totalJumps}</span>
                   </span>
@@ -202,17 +205,18 @@ export function ChallengerFighterCard({
                     style={
                       selected
                         ? {
-                            background: `radial-gradient(circle at 40% 30%, ${fighter.color}66 0%, #1a2e22 65%, #0c1710 100%)`,
-                            boxShadow: `0 0 0 2px #f5f7f0, 0 0 0 4px ${fighter.color}, 0 4px 0 #09120c`,
+                            background: `radial-gradient(circle at 46% 32%, ${fighter.color}48 0%, #203326 62%, #0e1812 100%)`,
+                            boxShadow: `0 0 0 2px #f4c430, 0 4px 0 #12100e, inset 0 1px 0 rgba(255,253,244,0.32)`,
                           }
                         : {
-                            background: `radial-gradient(circle at 40% 30%, ${fighter.color}38 0%, #15251c 68%, #0b150f 100%)`,
+                            background: `radial-gradient(circle at 46% 32%, ${fighter.color}26 0%, #17271e 66%, #0c1610 100%)`,
+                            boxShadow: '0 2.5px 0 #12100e, inset 0 1px 0 rgba(255,253,244,0.12)',
                           }
                     }
-                    className={`group relative aspect-square cursor-pointer overflow-hidden rounded-xl border-2 border-[#09120c] transition-[transform,opacity,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4c430] ${
+                    className={`group relative aspect-square cursor-pointer overflow-hidden rounded-xl border-[2.5px] border-[#181412] transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4c430] ${
                       selected
                         ? '-translate-y-1 opacity-100'
-                        : 'opacity-80 shadow-[0_2px_0_#09120c] hover:-translate-y-0.5 hover:opacity-100'
+                        : 'opacity-85 hover:-translate-y-0.5 hover:opacity-100'
                     }`}
                   >
                     <ArtImage

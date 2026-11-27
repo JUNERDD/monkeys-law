@@ -177,12 +177,10 @@ export function CardReveal({
                   </div>
                 </div>
 
-                {/* Card Front: Porcelain Print Stock */}
+                {/* Card Front: Porcelain Print Stock with Engraved Hairline & Wax-Seal Badge */}
                 <div
-                  className={`va-card-face va-card-front absolute inset-0 flex flex-col overflow-hidden rounded-[22px] border-2 bg-[var(--card-surface)] text-[var(--card-ink)] shadow-[var(--shadow-card-tactile)] ${
-                    legendary
-                      ? 'border-[#f4c430] ring-2 ring-[#f4c430]/45'
-                      : 'border-[var(--card-border)]'
+                  className={`va-card-face va-card-front absolute inset-0 flex flex-col overflow-hidden rounded-[22px] border-[2.5px] bg-[var(--card-surface)] text-[var(--card-ink)] shadow-[var(--shadow-card-tactile)] ${
+                    legendary ? 'border-[#181412] ring-2 ring-[#f4c430]' : 'border-[#181412]'
                   }`}
                 >
                   {legendary && (
@@ -194,53 +192,56 @@ export function CardReveal({
 
                   {/* Full-width solid chromatic category top band */}
                   <div
-                    className="flex items-center justify-between gap-2 px-4 py-2.5 text-white"
+                    className="flex items-center justify-between gap-2 border-b-2 border-[#181412] px-4 py-2.5 text-white"
                     style={{ backgroundColor: categoryMeta.bandHex }}
                   >
-                    <span className="va-text-sm inline-flex items-center gap-1.5 font-bold">
+                    <span className="va-text-sm inline-flex items-center gap-1.5 font-extrabold">
                       <CategoryGlyph category={localizedRule.category} size={15} />
                       <span>{getCategoryLabel(localizedRule.category, locale)}</span>
                     </span>
-                    <span className="va-text-sm tabular-nums font-bold opacity-95">
+                    <span className="inline-flex items-center rounded-full border-[1.5px] border-[#181412] bg-[#181412]/35 px-2 py-0.5 text-[11px] tabular-nums font-extrabold text-[#fef08a]">
                       {messages.topRuleBar.slotLabel(slot.slotIndex + 1)}
                     </span>
                   </div>
 
-                  {/* Card interior */}
-                  <div className="flex flex-1 flex-col justify-between px-5 py-4">
-                    <div className="flex flex-col items-center text-center">
-                      <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--card-hairline)] bg-[var(--card-subtle)]">
-                        <span aria-hidden="true" style={{ fontSize: '2.1rem', lineHeight: 1 }}>
-                          {localizedRule.iconEmoji}
+                  {/* Engraved Inner Porcelain Frame */}
+                  <div className="flex flex-1 flex-col p-3">
+                    <div className="flex flex-1 flex-col justify-between rounded-[14px] border border-[#181412]/20 px-4 py-3.5">
+                      <div className="flex flex-col items-center text-center">
+                        <div
+                          className="flex h-16 w-16 items-center justify-center rounded-2xl border-[2.5px] border-[#181412] text-white shadow-[0_3px_0_#12100e]"
+                          style={{ backgroundColor: categoryMeta.bandHex }}
+                        >
+                          <CategoryGlyph category={localizedRule.category} size={32} />
+                        </div>
+                        <h3 className="va-text-heading mt-3 text-[var(--card-ink)]">
+                          {localizedRule.title}
+                        </h3>
+                        <p
+                          className={`va-text-sm mt-1 font-bold ${
+                            legendary ? 'text-[var(--accent-on-card)]' : 'text-[var(--card-muted)]'
+                          }`}
+                        >
+                          {formatFairnessLabel(localizedRule.fairnessMode, locale)}
+                        </p>
+                      </div>
+
+                      <div className="my-2.5 border-t border-[var(--card-hairline)] pt-2.5">
+                        <p className="va-text-body line-clamp-4 text-center text-[var(--card-ink)]">
+                          &ldquo;{localizedRule.monkeyPawNote}&rdquo;
+                        </p>
+                      </div>
+
+                      <div className="va-text-sm flex items-center justify-between gap-2 border-t border-[var(--card-hairline)] pt-2 text-[var(--card-muted)]">
+                        <span className="truncate font-semibold">
+                          {localizedRule.authorName
+                            ? messages.topRuleBar.wishedBy(localizedRule.authorName)
+                            : messages.cardReveal.arenaReferee}
+                        </span>
+                        <span className="shrink-0 font-semibold">
+                          {formatRuleOrigin(localizedRule.origin, locale)}
                         </span>
                       </div>
-                      <h3 className="va-text-heading mt-3 text-[var(--card-ink)]">
-                        {localizedRule.title}
-                      </h3>
-                      <p
-                        className={`va-text-sm mt-1 font-bold ${
-                          legendary ? 'text-[var(--accent-on-card)]' : 'text-[var(--card-muted)]'
-                        }`}
-                      >
-                        {formatFairnessLabel(localizedRule.fairnessMode, locale)}
-                      </p>
-                    </div>
-
-                    <div className="my-3 border-t border-[var(--card-hairline)] pt-3">
-                      <p className="va-text-body line-clamp-4 text-center text-[var(--card-ink)]">
-                        &ldquo;{localizedRule.monkeyPawNote}&rdquo;
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 border-t border-[var(--card-hairline)] pt-2.5 va-text-sm text-[var(--card-muted)]">
-                      <span className="truncate font-semibold">
-                        {localizedRule.authorName
-                          ? messages.topRuleBar.wishedBy(localizedRule.authorName)
-                          : messages.cardReveal.arenaReferee}
-                      </span>
-                      <span className="shrink-0 font-semibold">
-                        {formatRuleOrigin(localizedRule.origin, locale)}
-                      </span>
                     </div>
                   </div>
                 </div>

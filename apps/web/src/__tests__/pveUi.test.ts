@@ -45,7 +45,12 @@ import {
   formatCampaignElapsed as reexportedFormatCampaignElapsed,
 } from '../ui/MatchAwardsModal.js';
 import { RelicDraftModal } from '../ui/RelicDraftModal.js';
-import { StoryBriefingModal, resolveStoryPortrait } from '../ui/StoryBriefingModal.js';
+import {
+  StoryBriefingModal,
+  resolveStoryCgBackdrop,
+  resolveStoryPortrait,
+} from '../ui/StoryBriefingModal.js';
+import { LobbyFighterPickerTray } from '../ui/lobby/LobbyFighterPickerTray.js';
 import { BossHealthBar } from '../ui/banners/BossHealthBar.js';
 import { CombatAlertOverlays } from '../ui/banners/CombatAlertOverlays.js';
 import { GoArrowBanner } from '../ui/banners/GoArrowBanner.js';
@@ -171,6 +176,13 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
         onPlayNarration: () => {},
       }),
     );
+    expect(resolveStoryCgBackdrop('ch1_crownhold_keep')).toBe('/art/story/cg-crownlands.jpg');
+    expect(resolveStoryCgBackdrop('ch2_emerald_canopy')).toBe('/art/story/cg-high-peaks.jpg');
+    expect(resolveStoryCgBackdrop('ch5_magma_foundry')).toBe('/art/story/cg-iron-crypt.jpg');
+    expect(resolveStoryCgBackdrop('ch8_astral_colosseum')).toBe('/art/story/cg-astral-realm.jpg');
+    expect(hostEnHtml).toContain('data-testid="story-cg-stage"');
+    expect(hostEnHtml).toContain('data-testid="story-cg-portrait"');
+    expect(hostEnHtml).toContain('/art/story/cg-high-peaks.jpg');
     expect(hostEnHtml).toContain('CHAPTER 2');
     expect(hostEnHtml).toContain('The Tangled Crown');
     expect(hostEnHtml).toContain('Gemini Story Director');
@@ -1797,7 +1809,8 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
     expect(partyHtml).toContain('PeachyBot &lt;4&gt;');
     expect(partyHtml).toContain('Lv.21');
     expect(partyHtml).toContain('Lv.36');
-    expect(partyHtml).toContain('NADA');
+    expect(partyHtml).toContain('data-testid="pve-empty-medallion-slot"');
+    expect(partyHtml).not.toContain('NADA');
     expect(partyHtml).toContain('270');
     expect(partyHtml).not.toContain('va-pve-hero-card');
     expect(partyHtml).toContain('data-testid="pve-hero-cel-portrait"');
@@ -1870,7 +1883,30 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
     );
     expect(beltBossHtml).toContain('data-testid="boss-health-bar-belt"');
     expect(beltBossHtml).toContain('data-testid="pve-boss-medallion"');
+    expect(beltBossHtml).toContain('/art/bosses/boss-archon-null.png');
     expect(beltBossHtml).toContain('bottom-3');
     expect(beltBossHtml).toContain('510 / 780');
+
+    // LobbyFighterPickerTray renders distinct Skill 2 recovery description instead of fighter title
+    const pickerEnHtml = renderWithLocale(
+      'en',
+      createElement(LobbyFighterPickerTray, {
+        activeFighterId: 'bramble',
+        onSelectFighter: () => {},
+        onClose: () => {},
+      }),
+    );
+    expect(pickerEnHtml).toContain('Rising Thorn Uppercut');
+    expect(pickerEnHtml).toContain('spiraling thornblade slash');
+    const pickerZhHtml = renderWithLocale(
+      'zh-CN',
+      createElement(LobbyFighterPickerTray, {
+        activeFighterId: 'bramble',
+        onSelectFighter: () => {},
+        onClose: () => {},
+      }),
+    );
+    expect(pickerZhHtml).toContain('升空荆棘斩');
+    expect(pickerZhHtml).toContain('挥舞荆棘长剑螺旋升空斩击敌人');
   });
 });

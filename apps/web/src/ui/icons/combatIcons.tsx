@@ -22,7 +22,16 @@ export type CombatIconName =
   | 'remix'
   | 'play'
   | 'vote'
-  | 'map';
+  | 'map'
+  | 'sword'
+  | 'anvil'
+  | 'flag'
+  | 'flame'
+  | 'coin'
+  | 'potion'
+  | 'tonic'
+  | 'scales'
+  | 'dice';
 
 export const COMBAT_ICON_PATHS: Readonly<Record<CombatIconName, () => JSX.Element>> = {
   paw: () => (
@@ -181,6 +190,77 @@ export const COMBAT_ICON_PATHS: Readonly<Record<CombatIconName, () => JSX.Elemen
       <path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2V6Z" />
       <path d="M9 4v14" />
       <path d="M15 6v14" />
+    </>
+  ),
+  sword: () => (
+    <>
+      <path d="M14.5 17.5 3 6V3h3l11.5 11.5" />
+      <path d="m13 19 6-6" />
+      <path d="m16 16 4 4" />
+      <path d="m19 21 2-2" />
+      <path d="M14.5 6.5 18 3h3v3l-3.5 3.5" />
+      <path d="M5 14 9 18" />
+      <path d="m7 17-3 3" />
+    </>
+  ),
+  anvil: () => (
+    <>
+      <path d="M4 9h16l-2 5H8L4 9Z" />
+      <path d="M4 9c-1.2 0-2-.8-2-2h6" />
+      <path d="M9 14v4" />
+      <path d="M15 14v4" />
+      <path d="M6 18h12l1 3H5l1-3Z" />
+    </>
+  ),
+  flag: () => (
+    <>
+      <path d="M5 3v18" />
+      <path d="M5 4h12l-2.5 4.5L17 13H5" />
+    </>
+  ),
+  flame: () => (
+    <>
+      <path d="M12 2.5c2.2 3.1 6 5.4 6 10a6 6 0 1 1-12 0c0-2.5 1.3-4.6 3-6.4.2 1.8 1.2 2.9 2.4 3.4-.5-2.4-.3-4.9.6-7Z" />
+    </>
+  ),
+  coin: () => (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="5" />
+      <path d="M12 9v6" />
+    </>
+  ),
+  potion: () => (
+    <>
+      <path d="M9.5 3h5" />
+      <path d="M10.5 3v4.2L6.2 14a4.5 4.5 0 0 0 3.8 7h4a4.5 4.5 0 0 0 3.8-7l-4.3-6.8V3" />
+      <path d="M7.5 15h9" />
+    </>
+  ),
+  tonic: () => (
+    <>
+      <path d="M9 3h6" />
+      <path d="M10 3v5l-4.8 7.6A3.2 3.2 0 0 0 7.9 21h8.2a3.2 3.2 0 0 0 2.7-5.4L14 8V3" />
+      <path d="m11.5 13.5 1.8 1.5-1.2 2" />
+    </>
+  ),
+  scales: () => (
+    <>
+      <path d="M12 3v18" />
+      <path d="M7 21h10" />
+      <path d="M4 7h16" />
+      <path d="m4 7-2.5 6h5L4 7Z" />
+      <path d="m20 7-2.5 6h5L20 7Z" />
+    </>
+  ),
+  dice: () => (
+    <>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
+      <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
+      <circle cx="15.5" cy="8.5" r="1" fill="currentColor" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+      <circle cx="8.5" cy="15.5" r="1" fill="currentColor" />
+      <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
     </>
   ),
 };

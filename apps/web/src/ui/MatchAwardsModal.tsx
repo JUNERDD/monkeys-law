@@ -119,22 +119,36 @@ export function MatchAwardsModal({
                     : 'sm:order-3'
                 : '';
             const pedestalStyle = isChampion
-              ? 'border-t-4 border-[#f4c430] bg-[var(--surface-elevated)] sm:min-h-[196px]'
+              ? 'border-[2.5px] border-[#181412] bg-[var(--surface-elevated)] shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#f4c430]/55 sm:min-h-[196px]'
               : idx === 1
-                ? 'border-t-4 border-[#c8d4cc] bg-[var(--surface-tint)] sm:min-h-[168px]'
-                : 'border-t-4 border-[#e88342] bg-[var(--surface-tint)] sm:min-h-[148px]';
+                ? 'border-[2.5px] border-[#181412] bg-[var(--surface-input)]/95 shadow-[0_3px_0_#12100e] sm:min-h-[168px]'
+                : 'border-[2.5px] border-[#181412] bg-[var(--surface-input)]/95 shadow-[0_3px_0_#12100e] sm:min-h-[148px]';
+            const bevelGradient = isChampion
+              ? 'from-[#fde68a] via-[#f4c430] to-[#b45309]'
+              : idx === 1
+                ? 'from-[#f1f5f9] via-[#cbd5e1] to-[#64748b]'
+                : 'from-[#fdba74] via-[#e88342] to-[#9a3412]';
+            const medallionStyle = isChampion
+              ? 'bg-[#f4c430] text-[#181412]'
+              : idx === 1
+                ? 'bg-[#cbd5e1] text-[#181412]'
+                : 'bg-[#e88342] text-[#181412]';
 
             return (
               <div
                 key={player.id}
-                className={`flex flex-col items-center justify-center rounded-t-xl px-4 py-4 text-center ${orderClass} ${pedestalStyle}`}
+                className={`relative flex flex-col items-center justify-center overflow-hidden rounded-2xl px-4 pb-4 pt-5 text-center ${orderClass} ${pedestalStyle}`}
               >
                 <span
-                  className={`va-text-sm font-bold ${
-                    isChampion ? 'text-[var(--tone-warning)]' : 'text-[var(--ink-muted)]'
-                  }`}
+                  aria-hidden="true"
+                  className={`absolute inset-x-0 top-0 h-2 border-b-[1.5px] border-[#181412] bg-gradient-to-r ${bevelGradient}`}
+                />
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border-2 border-[#181412] px-2.5 py-0.5 text-[11px] font-black shadow-[0_2px_0_#12100e] ${medallionStyle}`}
                 >
-                  {messages.matchAwards.rankLabel(idx)}
+                  <span>#{idx + 1}</span>
+                  <span>·</span>
+                  <span>{messages.matchAwards.rankLabel(idx)}</span>
                 </span>
                 <div className="mt-2">
                   <FighterAvatar

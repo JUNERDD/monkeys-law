@@ -1,10 +1,19 @@
-import { ENEMY_ARCHETYPES, FIGHTER_BY_ID, getDifficultyPreset } from '@monkeys-law/shared';
-import type { EnemyArchetypeId, FighterId, PackedPveState } from '@monkeys-law/shared';
-import { useEffect } from 'react';
+import { getDifficultyPreset } from '@monkeys-law/shared';
+import type { PackedPveState } from '@monkeys-law/shared';
+import { useEffect, useState } from 'react';
+import type { JSX } from 'react';
 import { useI18n } from '../i18n/index.js';
 import { pickBilingualText } from '../i18n/serverText.js';
 import { ArenaIcon } from './icons.js';
-import { ArtImage } from './primitives.js';
+import {
+  STORY_CG_FALLBACK_PATH,
+  resolveStoryCgBackdrop,
+  resolveStoryPortrait,
+} from './story/storyCgCatalog.js';
+import type { ResolvedStoryPortrait } from './story/storyCgCatalog.js';
+
+export { resolveStoryCgBackdrop, resolveStoryPortrait };
+export type { ResolvedStoryPortrait };
 
 export interface StoryBriefingModalProps {
   readonly pveState: PackedPveState;
@@ -16,63 +25,6 @@ export interface StoryBriefingModalProps {
   readonly onStopNarration?: () => void;
 }
 
-export interface ResolvedStoryPortrait {
-  readonly src: string;
-  readonly accentColor: string;
-  readonly kind: 'boss' | 'fighter' | 'oracle' | 'referee';
-}
-
-export function resolveStoryPortrait(portraitId: string, lineIndex = 0): ResolvedStoryPortrait {
-  if (Object.prototype.hasOwnProperty.call(ENEMY_ARCHETYPES, portraitId)) {
-    const enemy = ENEMY_ARCHETYPES[portraitId as EnemyArchetypeId];
-    return {
-      src: enemy.portraitPath,
-      accentColor: enemy.accentColor,
-      kind: 'boss',
-    };
-  }
-  if (Object.prototype.hasOwnProperty.call(FIGHTER_BY_ID, portraitId)) {
-    const fighter = FIGHTER_BY_ID[portraitId as FighterId];
-    return {
-      src: fighter.portraitPath,
-      accentColor: fighter.color,
-      kind: 'fighter',
-    };
-  }
-  if (portraitId === 'oracle') {
-    return {
-      src: '/art/story/chronicler-shocked.png',
-      accentColor: '#38BDF8',
-      kind: 'oracle',
-    };
-  }
-  const lower = portraitId.toLowerCase();
-  if (lower === 'chronicler_shocked') {
-    return {
-      src: '/art/story/chronicler-shocked.png',
-      accentColor: '#A855F7',
-      kind: 'referee',
-    };
-  }
-  if (lower === 'chronicler_cackle') {
-    return {
-      src: '/art/story/chronicler-cackle.png',
-      accentColor: '#F4C430',
-      kind: 'referee',
-    };
-  }
-  const chroniclerVariants = [
-    '/art/story/chronicler-smug.png',
-    '/art/story/chronicler-shocked.png',
-    '/art/story/chronicler-cackle.png',
-  ] as const;
-  return {
-    src: chroniclerVariants[Math.abs(lineIndex) % chroniclerVariants.length]!,
-    accentColor: '#F4C430',
-    kind: 'referee',
-  };
-}
-
 export function StoryBriefingModal({
   pveState,
   timeLeftSec,
@@ -81,8 +33,11 @@ export function StoryBriefingModal({
   onSkipStory,
   onPlayNarration,
   onStopNarration,
-}: StoryBriefingModalProps) {
+}: StoryBriefingModalProps): JSX.Element {
   const { locale, messages } = useI18n();
+  const [failedCgSrc, setFailedCgSrc] = useState<string | null>(null);
+  const [failedPortraitSrc, setFailedPortraitSrc] = useState<string | null>(null);
+
   const lines = pveState.dialogueLines ?? [];
   const totalLines = Math.max(1, lines.length);
   const clampedIdx = Math.min(Math.max(0, pveState.dialogueIndex ?? 0), totalLines - 1);
@@ -102,7 +57,11 @@ export function StoryBriefingModal({
     : chapterTitle;
 
   const portrait = resolveStoryPortrait(currentLine?.portraitId ?? 'chronicler', clampedIdx);
+  const isRightStage = portrait.kind === 'boss';
   const activeClipId = currentLine?.audioClipId ?? lines[0]?.audioClipId ?? null;
+  const primaryCgSrc = resolveStoryCgBackdrop(pveState.missionId);
+  const resolvedCgSrc = failedCgSrc === primaryCgSrc ? STORY_CG_FALLBACK_PATH : primaryCgSrc;
+  const portraitBroken = failedPortraitSrc === portrait.src;
 
   useEffect(() => {
     return () => {
@@ -127,153 +86,189 @@ export function StoryBriefingModal({
       role="dialog"
       aria-modal="true"
       aria-label={messages.pve.storyBriefingAria}
-      className="fixed inset-0 z-45 flex items-center justify-center bg-[#07100a]/80 p-4 backdrop-blur-xs"
+      data-testid="story-cg-stage"
+      className="fixed inset-0 z-50 overflow-hidden bg-[#070a08]"
     >
-      <div className="va-medieval-panel va-pop-in relative w-full max-w-3xl overflow-hidden rounded-3xl border-2 border-[#d4a44a]/70 bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-[var(--border-ink)]">
-        {/* Top Cinematic Header Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--surface-elevated)]/90 px-6 py-4">
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#f4c430]/55 bg-[#2b210a] px-2.5 py-1 text-[11px] font-extrabold tracking-wider text-[#f4c430]">
-              <ArenaIcon name="star" size={12} />
-              <span>
-                {pveState.isSideQuest
-                  ? messages.pve.sideQuestBannerLabel
-                  : messages.pve.chapterBannerLabel(Math.max(1, pveState.chapterNumber))}
-              </span>
+      {/* Full-Bleed 16:9 Game Story CG Plate with gentle compositor-only Ken Burns drift */}
+      <img
+        src={resolvedCgSrc}
+        alt={chapterTitle}
+        onError={() => {
+          if (resolvedCgSrc !== STORY_CG_FALLBACK_PATH) {
+            setFailedCgSrc(primaryCgSrc);
+          }
+        }}
+        className="va-cg-ken-burns pointer-events-none absolute inset-0 h-full w-full object-cover object-center select-none"
+      />
+
+      {/* Widescreen Cinema Vignette Framing (zero backdrop-blur) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(7,10,8,0.68) 0%, rgba(7,10,8,0.08) 18%, rgba(7,10,8,0.12) 56%, rgba(7,10,8,0.88) 84%, rgba(7,10,8,0.96) 100%)',
+        }}
+      />
+
+      {/* Top Cinematic Letterbox HUD Strip */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-7 sm:py-4">
+        <div className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border-[2.5px] border-[#181412] bg-[#0d1711]/92 px-3.5 py-1.5 shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/45">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border-[1.5px] border-[#181412] bg-[#2b210a] px-2 py-0.5 text-[11px] font-extrabold tracking-wider text-[#f4c430]">
+            <ArenaIcon name="star" size={11} />
+            <span>
+              {pveState.isSideQuest
+                ? messages.pve.sideQuestBannerLabel
+                : messages.pve.chapterBannerLabel(Math.max(1, pveState.chapterNumber))}
             </span>
-            <h2 className="va-text-heading truncate text-[var(--ink-primary)]">{chapterTitle}</h2>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            {pveState.storySource === 'gemini' && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#38BDF8]/55 bg-[#0c2738] px-2.5 py-1 text-[11px] font-bold text-[#7dd3fc]">
-                <ArenaIcon name="spark" size={12} />
-                <span>{messages.pve.geminiDirectorBadge}</span>
-              </span>
-            )}
-            <span
-              style={{
-                borderColor: difficultyPreset.badgeColor,
-                color: difficultyPreset.badgeColor,
-              }}
-              className="rounded-full border bg-[var(--surface-input)] px-2.5 py-0.5 text-[11px] font-extrabold"
-            >
-              {difficultyName}
+          </span>
+          <h2 className="va-text-body truncate font-extrabold text-[#fffdf5] sm:text-[17px]">
+            {chapterTitle}
+          </h2>
+          {pveState.storySource === 'gemini' && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#181412] bg-[#0c2738] px-2 py-0.5 text-[10px] font-extrabold text-[#7dd3fc]">
+              <ArenaIcon name="spark" size={11} />
+              <span>{messages.pve.geminiDirectorBadge}</span>
             </span>
-          </div>
-        </div>
-
-        {/* Illustrated Speaker Portrait + Dialogue Stage */}
-        <div className="grid grid-cols-1 gap-5 px-6 py-6 sm:grid-cols-[156px_1fr] sm:items-center">
-          <div className="mx-auto flex flex-col items-center sm:mx-0">
-            <div
-              style={{
-                borderColor: portrait.accentColor,
-                background: `radial-gradient(circle at 50% 34%, ${portrait.accentColor}4d 0%, #1b2f23 62%, #0c1710 100%)`,
-                boxShadow: `0 0 28px ${portrait.accentColor}38, inset 0 1px 0 rgba(255,253,244,0.24)`,
-              }}
-              className="relative h-36 w-36 overflow-hidden rounded-2xl border-2 ring-2 ring-[var(--border-ink)]"
-            >
-              <ArtImage
-                src={portrait.src}
-                alt={speakerName}
-                aspectClassName="h-full w-full aspect-square"
-                fallback={
-                  <div
-                    className="flex h-full w-full items-center justify-center bg-[var(--surface-elevated)]"
-                    style={{ color: portrait.accentColor }}
-                  >
-                    <ArenaIcon name={portrait.kind === 'oracle' ? 'spark' : 'paw'} size={44} />
-                  </div>
-                }
-              />
-            </div>
-
-            {activeClipId && onPlayNarration && (
-              <button
-                type="button"
-                onClick={() => onPlayNarration(activeClipId)}
-                className="va-text-sm mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-input)] px-3 py-1.5 font-bold text-[var(--ink-primary)] transition-[border-color,background-color] duration-150 hover:border-[var(--tone-info)] hover:bg-[var(--surface-elevated)]"
-              >
-                <ArenaIcon name="soundOn" size={14} className="text-[var(--tone-info)]" />
-                <span>
-                  {clampedIdx === 0 ? messages.pve.playNarration : messages.pve.replayNarration}
-                </span>
-              </button>
-            )}
-          </div>
-
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div
-                style={{ color: portrait.accentColor }}
-                className="va-text-body font-extrabold tracking-wide"
-              >
-                {speakerName}
-              </div>
-              <span className="va-text-sm tabular-nums font-bold text-[var(--ink-muted)]">
-                {messages.pve.lineCounter(clampedIdx + 1, totalLines)}
-              </span>
-            </div>
-
-            <blockquote
-              key={`${pveState.missionId}:${clampedIdx}`}
-              className="va-pop-in mt-2.5 min-h-[96px] rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-input)]/90 px-4 py-3.5 text-[15px] leading-relaxed font-medium text-[var(--ink-primary)] shadow-inner sm:text-[16px]"
-            >
-              {dialogueBody}
-            </blockquote>
-
-            {/* Progress Dots */}
-            <div className="mt-4 flex items-center gap-1.5" aria-hidden="true">
-              {Array.from({ length: totalLines }, (_, idx) => (
-                <span
-                  key={idx}
-                  className={`h-2 rounded-full transition-all duration-200 ${
-                    idx === clampedIdx
-                      ? 'w-7 bg-[var(--accent-bright)]'
-                      : idx < clampedIdx
-                        ? 'w-2.5 bg-[var(--tone-success)]/80'
-                        : 'w-2.5 bg-[var(--border-strong)]'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Footer Host / Guest Pacing Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--surface-elevated)]/60 px-6 py-4">
-          <div className="va-text-sm flex items-center gap-2 font-semibold text-[var(--ink-muted)]">
-            <span className="tabular-nums text-[var(--tone-warning)]">
-              {messages.pve.autoStartIn(clampedTime)}
-            </span>
-            {!isHost && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{messages.pve.hostControlsStory}</span>
-              </>
-            )}
-          </div>
-
-          {isHost && (
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={handleSkip}
-                className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-input)] px-4 py-2 font-bold text-[var(--ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)]"
-              >
-                <span>{messages.pve.skipStory}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleNext}
-                className="va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2 font-bold text-[var(--accent-ink)] shadow-[var(--shadow-cta)] transition-[background-color,transform] duration-150 hover:bg-[var(--accent-hover)] active:translate-y-0.5"
-              >
-                <span>{isFinalLine ? messages.pve.beginBattle : messages.pve.nextLine}</span>
-                <ArenaIcon name={isFinalLine ? 'play' : 'chevronRight'} size={15} />
-              </button>
-            </div>
           )}
+          <span
+            style={{
+              borderColor: difficultyPreset.badgeColor,
+              color: difficultyPreset.badgeColor,
+            }}
+            className="rounded-full border bg-[#0c1610] px-2 py-0.5 text-[10px] font-extrabold"
+          >
+            {difficultyName}
+          </span>
+        </div>
+
+        <div className="pointer-events-auto flex items-center gap-2 rounded-xl border-2 border-[#181412] bg-[#0d1711]/92 px-3 py-1.5 text-[12px] font-extrabold tabular-nums shadow-[0_3px_0_#12100e]">
+          <span className="text-[#f4d474]">
+            {messages.pve.lineCounter(clampedIdx + 1, totalLines)}
+          </span>
+          <span aria-hidden="true" className="text-[var(--border-strong)]">
+            ·
+          </span>
+          <span className="text-[var(--tone-warning)]">
+            {messages.pve.autoStartIn(clampedTime)}
+          </span>
+        </div>
+      </div>
+
+      {/* Break-the-Frame Large Character Portrait Cutout rising above the Dialogue Bar */}
+      <div
+        key={`${pveState.missionId}:${portrait.src}:${clampedIdx}`}
+        data-testid="story-cg-portrait"
+        className={`va-cg-portrait-enter pointer-events-none absolute bottom-[152px] z-20 flex items-end sm:bottom-[158px] ${
+          isRightStage ? 'right-4 sm:right-12 md:right-16' : 'left-4 sm:left-12 md:left-16'
+        }`}
+      >
+        {!portraitBroken ? (
+          <img
+            src={portrait.src}
+            alt={speakerName}
+            onError={() => setFailedPortraitSrc(portrait.src)}
+            className="h-52 w-auto max-w-[44vw] object-contain object-bottom select-none sm:h-64 md:h-72"
+          />
+        ) : (
+          <div
+            className="flex h-44 w-44 items-center justify-center rounded-3xl border-[3px] border-[#181412] bg-[#132219] shadow-[0_6px_0_#12100e]"
+            style={{ color: portrait.accentColor }}
+          >
+            <ArenaIcon name={portrait.kind === 'oracle' ? 'spark' : 'paw'} size={56} />
+          </div>
+        )}
+      </div>
+
+      {/* Classic Bottom Full-Width Cinematic Dialogue / Subtitle Bar */}
+      <div className="absolute inset-x-0 bottom-0 z-30 border-t-[3px] border-[#181412] bg-[#0a130d]/96 shadow-[0_-10px_30px_rgba(4,8,6,0.72)] ring-1 ring-inset ring-[#d4a44a]/40">
+        <div className="relative mx-auto w-full max-w-6xl px-5 pb-4 pt-5 sm:px-8 sm:pb-5">
+          {/* Perched Gilded Warm-Ink Speaker Nameplate Tab */}
+          <div
+            className={`absolute -top-5 flex items-center gap-2 rounded-xl border-[2.5px] border-[#181412] bg-[#15241b] px-4 py-1 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/50 ${
+              isRightStage ? 'right-5 sm:right-8' : 'left-5 sm:left-8'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 rounded-full border border-[#181412]"
+              style={{ backgroundColor: portrait.accentColor }}
+            />
+            <span
+              style={{ color: portrait.accentColor }}
+              className="va-text-body font-extrabold tracking-wide"
+            >
+              {speakerName}
+            </span>
+          </div>
+
+          {/* Crisp Cinematic Subtitle Text (zero wasted dead whitespace) */}
+          <blockquote
+            key={`${pveState.missionId}:line:${clampedIdx}`}
+            className="va-pop-in max-w-[78ch] text-[17px] leading-snug font-semibold text-[#fffdf5] sm:text-[19px]"
+          >
+            {dialogueBody}
+          </blockquote>
+
+          {/* Bottom Controls Row: Beat Progress Pips + VO / Skip / Next */}
+          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-[#d4a44a]/20 pt-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1.5" aria-hidden="true">
+                {Array.from({ length: totalLines }, (_, idx) => (
+                  <span
+                    key={idx}
+                    className={`h-2 rounded-full border border-[#181412] transition-[width,background-color] duration-200 ${
+                      idx === clampedIdx
+                        ? 'w-7 bg-[#f4c430]'
+                        : idx < clampedIdx
+                          ? 'w-2.5 bg-[#5ee08d]'
+                          : 'w-2.5 bg-[#294032]'
+                    }`}
+                  />
+                ))}
+              </div>
+              {!isHost && (
+                <span className="va-text-sm font-semibold text-[var(--ink-muted)]">
+                  {messages.pve.hostControlsStory}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {activeClipId && onPlayNarration && (
+                <button
+                  type="button"
+                  onClick={() => onPlayNarration(activeClipId)}
+                  className="va-btn-brawler-slate va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 font-bold"
+                >
+                  <ArenaIcon name="soundOn" size={14} className="text-[var(--tone-info)]" />
+                  <span>
+                    {clampedIdx === 0 ? messages.pve.playNarration : messages.pve.replayNarration}
+                  </span>
+                </button>
+              )}
+
+              {isHost && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleSkip}
+                    className="va-btn-brawler-utility va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 font-bold"
+                  >
+                    <span>{messages.pve.skipStory}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    className="va-btn-brawler-gold va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl px-5 py-1.5 font-extrabold"
+                  >
+                    <span>{isFinalLine ? messages.pve.beginBattle : messages.pve.nextLine}</span>
+                    <ArenaIcon name={isFinalLine ? 'play' : 'chevronRight'} size={15} />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>

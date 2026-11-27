@@ -39,6 +39,7 @@ export interface StartScreenProps {
   readonly autoEffectiveTier?: GraphicsQualityTier;
   readonly detectedHardwareTier?: GraphicsQualityTier;
   readonly onChangeGraphicsSettings?: (next: GraphicsSettings) => void;
+  readonly onOpaqueBackdropChange?: (opaque: boolean) => void;
 }
 
 export function StartScreen({
@@ -70,6 +71,7 @@ export function StartScreen({
   autoEffectiveTier = 'high',
   detectedHardwareTier = 'high',
   onChangeGraphicsSettings,
+  onOpaqueBackdropChange,
 }: StartScreenProps): JSX.Element {
   const [joinExpanded, setJoinExpanded] = useState<boolean>(() => joinCodeInput.trim().length > 0);
   const [controlsOpen, setControlsOpen] = useState(false);
@@ -77,6 +79,13 @@ export function StartScreen({
   const [heroArtFailed, setHeroArtFailed] = useState(false);
   const joinInputRef = useRef<HTMLInputElement | null>(null);
   const canOpenDisplaySettings = Boolean(graphicsSettings && onChangeGraphicsSettings);
+
+  useEffect(() => {
+    onOpaqueBackdropChange?.(!heroArtFailed);
+    return () => {
+      onOpaqueBackdropChange?.(false);
+    };
+  }, [heroArtFailed, onOpaqueBackdropChange]);
 
   useEffect(() => {
     if (joinExpanded) {
@@ -91,17 +100,18 @@ export function StartScreen({
       <div
         aria-hidden="true"
         data-testid="start-hero-backdrop"
-        className="va-start-hero-backdrop pointer-events-none fixed inset-0 z-10 overflow-hidden"
+        className={`pointer-events-none fixed inset-0 z-10 overflow-hidden ${
+          heroArtFailed ? 'va-start-hero-backdrop' : 'bg-[#0b150f]'
+        }`}
       >
         {!heroArtFailed && (
           <img
             src="/art/story/start-hero-keyart.jpg"
             alt=""
             onError={() => setHeroArtFailed(true)}
-            className="h-full w-full object-cover object-center opacity-70"
+            className="h-full w-full object-cover object-center opacity-100"
           />
         )}
-        <div className="va-start-ember-vignette absolute inset-0" />
       </div>
       <div
         aria-hidden="true"

@@ -99,52 +99,54 @@ export function LobbyDesktopMapStrip({
   }
 
   return (
-    <div
-      role="radiogroup"
-      aria-label={messages.lobby.arenaMap}
-      className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-    >
-      {MAP_CATALOG.map((map) => {
-        const selected = map.id === activeMapId;
-        const mapText = messages.maps[map.id];
-        const sizeLabel = messages.mapSizeTiers[map.sizeTier];
-        return (
-          <button
-            key={map.id}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            aria-label={`${mapText.name} (${sizeLabel})`}
-            title={`${mapText.name} [${sizeLabel}]: ${mapText.featureSummary}`}
-            disabled={!isHost}
-            onClick={(ev) => {
-              onSelectMap(map.id);
-              ev.currentTarget.blur();
-            }}
-            className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-2 transition-[transform,border-color,background-color,color] duration-150 disabled:cursor-default ${
-              selected
-                ? 'border-[var(--accent-bright)] bg-[var(--surface-elevated)] text-[var(--ink-primary)] ring-1 ring-[var(--accent-bright)]'
-                : 'border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            <ArtImage
-              src={map.artPath}
-              alt={mapText.name}
-              aspectClassName="h-5 w-8 shrink-0 rounded-[4px]"
-              className="ring-1 ring-[var(--border-ink)]"
-              fallback={
-                <span className="block h-full w-full" style={{ backgroundColor: map.deckHex }} />
-              }
-            />
-            <span className="text-[12px] font-bold">{mapText.shortName}</span>
-            {map.sizeTier !== 'standard' && (
-              <span className="rounded bg-[var(--surface-panel)] px-1 py-0.5 text-[9px] font-extrabold text-[var(--tone-warning)]">
-                {sizeLabel}
-              </span>
-            )}
-          </button>
-        );
-      })}
+    <div className="relative flex min-w-0 flex-1 items-center overflow-hidden">
+      <div
+        role="radiogroup"
+        aria-label={messages.lobby.arenaMap}
+        className="va-stage-strip-mask flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {MAP_CATALOG.map((map) => {
+          const selected = map.id === activeMapId;
+          const mapText = messages.maps[map.id];
+          const sizeLabel = messages.mapSizeTiers[map.sizeTier];
+          return (
+            <button
+              key={map.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-label={`${mapText.name} (${sizeLabel})`}
+              title={`${mapText.name} [${sizeLabel}]: ${mapText.featureSummary}`}
+              disabled={!isHost}
+              onClick={(ev) => {
+                onSelectMap(map.id);
+                ev.currentTarget.blur();
+              }}
+              className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl border-2 px-2 transition-[transform,border-color,background-color,color] duration-150 disabled:cursor-default ${
+                selected
+                  ? 'border-[#f4c430] bg-[var(--surface-elevated)] text-[var(--ink-primary)] shadow-[0_2.5px_0_#12100e] ring-1 ring-[#181412]'
+                  : 'border-[#181412] bg-[var(--surface-input)] text-[var(--ink-muted)] shadow-[0_2px_0_#12100e] hover:border-[#d4a44a]/70 hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <ArtImage
+                src={map.artPath}
+                alt={mapText.name}
+                aspectClassName="h-6 w-11 shrink-0 rounded-[5px]"
+                className="border-[1.5px] border-[#181412]"
+                fallback={
+                  <span className="block h-full w-full" style={{ backgroundColor: map.deckHex }} />
+                }
+              />
+              <span className="text-[12px] font-extrabold">{mapText.shortName}</span>
+              {map.sizeTier !== 'standard' && (
+                <span className="rounded border border-[#181412] bg-[var(--surface-panel)] px-1 py-0.5 text-[9px] font-extrabold text-[var(--tone-warning)]">
+                  {sizeLabel}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

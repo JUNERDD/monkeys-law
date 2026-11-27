@@ -1,31 +1,16 @@
 import { WEAPON_BY_ID } from '@monkeys-law/shared';
-import type { PackedPlayer, WeaponRarity } from '@monkeys-law/shared';
-import { memo } from 'react';
+import type { PackedPlayer } from '@monkeys-law/shared';
+import { memo, useEffect, useRef } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { FighterAvatar } from '../icons.js';
-import { ArtImage } from '../primitives.js';
-
-const WEAPON_RARITY_STYLE: Readonly<
-  Record<WeaponRarity, { readonly borderClass: string; readonly pipBg: string }>
-> = {
-  common: { borderClass: 'border-[#94A3B8]/85', pipBg: '#94A3B8' },
-  rare: {
-    borderClass: 'border-[#38BDF8] shadow-[0_0_8px_rgba(56,189,248,0.35)]',
-    pipBg: '#38BDF8',
-  },
-  epic: {
-    borderClass:
-      'border-[#F4C430] ring-1 ring-[#A855F7]/70 shadow-[0_0_10px_rgba(244,196,48,0.45)]',
-    pipBg: '#F4C430',
-  },
-};
+import { HeroDockSkillStrip, HeroDockWeaponBadge } from './HeroDockSubparts.js';
 
 function getDamageColorClass(damagePct: number): string {
   if (damagePct >= 150) return 'text-[#FF4D4F] animate-pulse';
   if (damagePct >= 100) return 'text-[#FF7A2F]';
   if (damagePct >= 50) return 'text-[#FFD15C]';
-  return 'text-[#F5F7F0]';
+  return 'text-[#FFFDF5]';
 }
 
 export interface HeroDockCardProps {
@@ -52,10 +37,22 @@ function HeroDockCardInner({
   const isEliminated = p.lifecycle === 'ELIMINATED' || p.lifecycle === 'SPECTATOR_QUEUED';
   const displayStocks = Math.max(maxStocks, p.stocks);
   const dmgRounded = Math.round(p.damagePct);
+  const dmgRef = useRef<HTMLDivElement | null>(null);
+  const prevDmgRef = useRef(dmgRounded);
+  const shakeToggleRef = useRef(false);
+
+  useEffect(() => {
+    const prev = prevDmgRef.current;
+    prevDmgRef.current = dmgRounded;
+    if (dmgRounded > prev && dmgRef.current) {
+      shakeToggleRef.current = !shakeToggleRef.current;
+      dmgRef.current.classList.remove('va-dmg-shake', 'va-dmg-shake-b');
+      dmgRef.current.classList.add(shakeToggleRef.current ? 'va-dmg-shake-b' : 'va-dmg-shake');
+    }
+  }, [dmgRounded]);
 
   const heldWeapon = p.heldItem ? WEAPON_BY_ID[p.heldItem] : null;
   const weaponName = p.heldItem ? messages.items[p.heldItem] : '';
-  const weaponRarityStyle = heldWeapon ? WEAPON_RARITY_STYLE[heldWeapon.rarity] : null;
   const weaponMaxUses = heldWeapon
     ? Math.max(p.heldItemMaxUses ?? heldWeapon.uses, p.heldItemUses, 1)
     : 0;
@@ -89,20 +86,20 @@ function HeroDockCardInner({
   return (
     <div
       style={{ borderBottomColor: ultReady ? '#F4C430' : p.color }}
-      className={`relative flex min-w-[162px] max-w-[218px] shrink-0 flex-col gap-1.5 rounded-2xl border border-b-4 bg-[var(--surface-panel-glass)] px-2.5 py-2 shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] transition-opacity duration-200 ${
+      className={`relative flex min-w-[162px] max-w-[218px] shrink-0 flex-col gap-1.5 rounded-2xl border-[2.5px] border-b-[4.5px] border-[#181412] bg-[var(--surface-panel-glass)] px-2.5 py-2 shadow-[0_4px_0_#12100e] ring-1 ring-inset transition-opacity duration-200 ${
         ultReady && isLocal
-          ? 'va-ult-ready-pulse border-[#F4C430]'
+          ? 'va-ult-ready-pulse ring-[#F4C430]'
           : isDownedPve
-            ? 'border-[#34D399]/80'
+            ? 'ring-[#34D399]/70'
             : isLocal
-              ? 'border-[var(--ink-primary)]/75'
-              : 'border-[var(--border-strong)]'
+              ? 'ring-[#f4c430]/55'
+              : 'ring-[#d4a44a]/25'
       } ${isEliminated && !isDownedPve ? 'opacity-45 grayscale' : isDownedPve ? 'opacity-85' : ''}`}
     >
       {comboCount >= 2 && !isEliminated && (
         <div
           key={`${p.id}:combo:${comboCount}`}
-          className="va-pop-in absolute -top-3 right-2 z-10 rounded-full border border-[#09120c] bg-[#D43B18] px-2 py-0.5 text-[10px] font-extrabold leading-none tracking-wide text-[#F4C430] shadow-[0_2px_0_#09120c]"
+          className="va-pop-in absolute -top-3 right-2 z-10 rounded-full border-2 border-[#181412] bg-[#D43B18] px-2 py-0.5 text-[10px] font-extrabold leading-none tracking-wide text-[#F4C430] shadow-[0_2px_0_#12100e]"
         >
           {messages.phaseBanners.comboLabel(comboCount)}
         </div>
@@ -122,15 +119,15 @@ function HeroDockCardInner({
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-[12px] font-bold text-[var(--ink-primary)]">
+            <span className="truncate text-[12px] font-extrabold text-[var(--ink-primary)]">
               {p.name}
             </span>
             {isLocal ? (
-              <span className="shrink-0 rounded bg-[var(--accent-primary)] px-1 py-0.5 text-[9px] font-extrabold leading-none text-white">
+              <span className="shrink-0 rounded border border-[#181412] bg-[var(--accent-primary)] px-1 py-0.5 text-[9px] font-extrabold leading-none text-white">
                 {messages.phaseBanners.youBadge}
               </span>
             ) : isAlly ? (
-              <span className="shrink-0 rounded bg-[#047857] px-1 py-0.5 text-[9px] font-extrabold leading-none text-[#d1fae5]">
+              <span className="shrink-0 rounded border border-[#181412] bg-[#047857] px-1 py-0.5 text-[9px] font-extrabold leading-none text-[#d1fae5]">
                 {messages.pve.allyBadge}
               </span>
             ) : null}
@@ -138,57 +135,24 @@ function HeroDockCardInner({
 
           <div className="mt-0.5 flex items-end justify-between gap-1.5">
             <div
+              ref={dmgRef}
               key={p.id}
-              className={`tabular-nums font-extrabold leading-none tracking-tight ${
+              className={`va-cel-ink-text tabular-nums font-black leading-none tracking-tight ${
                 dmgRounded > 0 ? 'va-dmg-shake' : ''
               } ${getDamageColorClass(dmgRounded)}`}
               style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem' }}
             >
               {dmgRounded}
-              <span className="text-[0.8rem] font-bold opacity-85">%</span>
+              <span className="text-[0.8rem] font-bold opacity-90">%</span>
             </div>
 
-            {heldWeapon && weaponRarityStyle && !isEliminated && (
-              <div
-                title={weaponName}
-                aria-label={messages.phaseBanners.weaponAmmoAria(
-                  weaponName,
-                  p.heldItemUses,
-                  weaponMaxUses,
-                )}
-                className="flex shrink-0 flex-col items-center gap-0.5"
-              >
-                <ArtImage
-                  src={heldWeapon.iconPath}
-                  alt={weaponName}
-                  aspectClassName="h-7 w-7 aspect-square rounded-lg"
-                  className={`border-2 bg-[#101d15] ${weaponRarityStyle.borderClass}`}
-                  fallback={
-                    <span
-                      aria-hidden="true"
-                      className="flex h-full w-full items-center justify-center bg-[#101d15] text-[14px] leading-none"
-                    >
-                      {heldWeapon.emoji}
-                    </span>
-                  }
-                />
-                <div className="flex items-center gap-0.5">
-                  {Array.from({ length: Math.min(weaponMaxUses, 6) }, (_, idx) => {
-                    const filled = idx < p.heldItemUses;
-                    return (
-                      <span
-                        key={idx}
-                        className="h-1 w-1.5 rounded-full"
-                        style={{
-                          backgroundColor: filled
-                            ? weaponRarityStyle.pipBg
-                            : 'rgba(255,255,255,0.18)',
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
+            {heldWeapon && !isEliminated && (
+              <HeroDockWeaponBadge
+                weapon={heldWeapon}
+                weaponName={weaponName}
+                uses={p.heldItemUses}
+                maxUses={weaponMaxUses}
+              />
             )}
           </div>
 
@@ -201,7 +165,7 @@ function HeroDockCardInner({
                     : messages.pve.downedBadge}
                 </span>
               </div>
-              <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-[#09120c]">
+              <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-[3px] border border-[#181412] bg-[#09120c]">
                 <div
                   className="h-full origin-left bg-[#34D399] transition-transform duration-150"
                   style={{
@@ -221,69 +185,24 @@ function HeroDockCardInner({
                   return (
                     <span
                       key={idx}
-                      className="h-2.5 w-2.5 rounded-full border border-[#09120c] transition-colors duration-200"
+                      className="h-2.5 w-2.5 rounded-full border-[1.5px] border-[#181412] transition-colors duration-200"
                       style={{
                         backgroundColor: alivePip ? p.color : 'rgba(255, 255, 255, 0.14)',
-                        boxShadow: alivePip ? `0 0 6px ${p.color}` : 'none',
+                        boxShadow: alivePip ? '0 1px 0 #12100e' : 'none',
                       }}
                     />
                   );
                 })}
               </div>
 
-              {!isEliminated && (
-                <div className="flex items-center gap-1">
-                  {skillSlots.map((skill) => {
-                    const ready = skill.cdRatio <= 0.02;
-                    const fillRatio = 1 - Math.min(1, Math.max(0, skill.cdRatio));
-                    const fillPct = Math.round(fillRatio * 100);
-                    return (
-                      <div
-                        key={skill.keyLabel}
-                        title={`${skill.name} — ${
-                          ready ? messages.phaseBanners.skillCooldownReady : `${fillPct}%`
-                        }`}
-                        className={`relative flex h-4 items-center justify-center overflow-hidden rounded border border-[#09120c] bg-[#0e1a13] ${
-                          isLocal ? 'min-w-[18px] px-1' : 'w-3'
-                        }`}
-                      >
-                        <div
-                          className="absolute inset-0 origin-bottom transition-transform duration-150 will-change-transform"
-                          style={{
-                            transform: `scaleY(${fillRatio})`,
-                            backgroundColor: skill.accent,
-                            opacity: ready ? 0.34 : 0.18,
-                          }}
-                        />
-                        {isLocal ? (
-                          <span
-                            className="relative z-10 text-[9px] font-extrabold leading-none"
-                            style={{
-                              color: ready ? skill.accent : 'rgba(169,194,177,0.55)',
-                            }}
-                          >
-                            {skill.keyLabel}
-                          </span>
-                        ) : (
-                          <span
-                            className="relative z-10 h-1.5 w-1.5 rounded-full"
-                            style={{
-                              backgroundColor: ready ? skill.accent : 'rgba(169,194,177,0.3)',
-                            }}
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              {!isEliminated && <HeroDockSkillStrip skillSlots={skillSlots} isLocal={isLocal} />}
             </div>
           )}
         </div>
       </div>
 
       <div className="w-full">
-        <div className="relative h-3.5 w-full overflow-hidden rounded-md border border-[#09120c] bg-[#0e1a13]">
+        <div className="relative h-3.5 w-full overflow-hidden rounded-md border-[1.5px] border-[#181412] bg-[#0e1a13]">
           <div
             className="h-full origin-left transition-transform duration-150 ease-out"
             style={{
@@ -295,7 +214,7 @@ function HeroDockCardInner({
           />
           <div className="absolute inset-0 flex items-center justify-between px-1.5 text-[9px] font-extrabold leading-none tracking-wide">
             {ultReady && isLocal ? (
-              <span className="w-full text-center text-[#111c15] drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]">
+              <span className="w-full text-center text-[#111c15] [text-shadow:0_1px_0_rgba(255,255,255,0.45)]">
                 {messages.phaseBanners.ultimateReady}
               </span>
             ) : (

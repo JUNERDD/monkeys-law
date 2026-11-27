@@ -40,10 +40,10 @@ function TopRuleBarInner({
 
   if (isPve && activeRules.length === 0) {
     return (
-      <div className="pointer-events-none fixed inset-x-0 top-2 z-30 flex flex-col items-center px-2 sm:px-3">
+      <div className="va-hud-contain pointer-events-none fixed inset-x-0 top-2 z-30 flex flex-col items-center px-2 sm:px-3">
         <div
           data-testid="top-rule-bar-pve-clear"
-          className="pointer-events-auto inline-flex h-8 items-center gap-2 rounded-full border border-[#d4a44a]/55 bg-[var(--surface-panel-glass)] px-3.5 text-[12px] font-extrabold text-[#f4d474] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)]"
+          className="pointer-events-auto inline-flex h-8 items-center gap-2 rounded-full border-[2.5px] border-[#181412] bg-[var(--surface-panel-glass)] px-3.5 text-[12px] font-extrabold text-[#f4d474] shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/45"
         >
           <ArenaIcon name="paw" size={14} className="shrink-0 text-[#f4c430]" />
           <span>{pickBilingualText("Monkey's Paw Laws: Clear", '猴爪法则：平静', locale)}</span>
@@ -56,10 +56,11 @@ function TopRuleBarInner({
     isPve || isBeltScrollCombat
       ? activeRules.map((s) => s.slotIndex)
       : Array.from({ length: MAX_ACTIVE_RULES }, (_, idx) => idx);
+  const allPvpSlotsEmpty = !isPve && !isBeltScrollCombat && activeRules.length === 0;
 
   return (
     <div
-      className={`pointer-events-none fixed inset-x-0 z-30 flex flex-col items-center px-2 sm:px-3 ${
+      className={`va-hud-contain pointer-events-none fixed inset-x-0 z-30 flex flex-col items-center px-2 sm:px-3 ${
         isBeltScrollCombat ? 'top-[88px]' : 'top-2'
       }`}
     >
@@ -68,10 +69,14 @@ function TopRuleBarInner({
         className={
           isBeltScrollCombat
             ? 'pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
-            : `pointer-events-auto flex h-11 max-w-full items-center gap-1.5 overflow-x-auto rounded-xl border px-1.5 shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+            : `pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border-[2.5px] border-[#181412] px-1.5 shadow-[0_3px_0_#12100e] ring-1 ring-inset [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+                allPvpSlotsEmpty ? 'h-9 bg-[#122017]/92 ring-[#d4a44a]/30' : 'h-11'
+              } ${
                 isPve
-                  ? 'border-[#d4a44a]/75 bg-[#201627]/95'
-                  : 'border-[var(--border-strong)] bg-[var(--surface-panel-glass)]'
+                  ? 'bg-[#201627]/95 ring-[#d4a44a]/55'
+                  : allPvpSlotsEmpty
+                    ? ''
+                    : 'bg-[var(--surface-panel-glass)] ring-[#d4a44a]/38'
               }`
         }
       >
@@ -81,7 +86,11 @@ function TopRuleBarInner({
             return (
               <div
                 key={idx}
-                className="va-text-sm flex h-8 w-[84px] shrink-0 items-center justify-center rounded-lg border border-dashed border-[var(--border-hairline)] bg-[var(--surface-tint)] font-semibold text-[var(--ink-muted)]/75 sm:w-[96px] xl:w-[104px]"
+                className={`flex shrink-0 items-center justify-center rounded-lg border border-[#181412] bg-[#0d1811]/90 font-bold text-[var(--ink-muted)]/65 ${
+                  allPvpSlotsEmpty
+                    ? 'h-6 w-[56px] text-[10px] sm:w-[64px]'
+                    : 'h-8 w-[64px] text-[11px] sm:w-[76px]'
+                }`}
               >
                 {messages.topRuleBar.slotLabel(idx + 1)}
               </div>
@@ -164,15 +173,15 @@ function TopRuleBarInner({
 
       {inspectedSlot && inspectedRule && inspectedMeta && (
         <div
-          className="pointer-events-auto va-pop-in mt-2 w-full max-w-md overflow-hidden rounded-2xl border-2 border-[var(--card-border)] bg-[var(--card-surface)] text-[var(--card-ink)] shadow-[var(--shadow-card-tactile)]"
+          className="pointer-events-auto va-pop-in mt-2 w-full max-w-md overflow-hidden rounded-2xl border-[2.5px] border-[#181412] bg-[var(--card-surface)] text-[var(--card-ink)] shadow-[var(--shadow-card-tactile)]"
           onMouseEnter={() => setHoveredSlot(inspectedSlot.slotIndex)}
           onMouseLeave={() => setHoveredSlot(null)}
         >
           <div
-            className="flex items-center justify-between gap-2 px-4 py-2 text-white"
+            className="flex items-center justify-between gap-2 border-b-2 border-[#181412] px-4 py-2 text-white"
             style={{ backgroundColor: inspectedMeta.bandHex }}
           >
-            <div className="va-text-sm flex items-center gap-1.5 font-bold">
+            <div className="va-text-sm flex items-center gap-1.5 font-extrabold">
               <CategoryGlyph
                 category={inspectedRule.category}
                 size={15}
@@ -182,7 +191,7 @@ function TopRuleBarInner({
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="va-text-sm tabular-nums font-semibold text-white/90">
+              <span className="inline-flex items-center rounded-full border-[1.5px] border-[#181412] bg-[#181412]/35 px-2 py-0.5 text-[11px] tabular-nums font-extrabold text-[#fef08a]">
                 {messages.topRuleBar.slotLabel(inspectedSlot.slotIndex + 1)}
               </span>
               {selectedSlot !== null && (
@@ -190,7 +199,7 @@ function TopRuleBarInner({
                   type="button"
                   onClick={() => setSelectedSlot(null)}
                   aria-label={messages.topRuleBar.closeRuleCardAria}
-                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg bg-black/20 text-white transition-[background-color] duration-150 hover:bg-black/35"
+                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border border-[#181412]/50 bg-black/25 text-white transition-[background-color] duration-150 hover:bg-black/40"
                 >
                   <ArenaIcon name="close" size={14} />
                 </button>
@@ -198,49 +207,52 @@ function TopRuleBarInner({
             </div>
           </div>
 
-          <div className="p-4">
-            <div className="flex items-start gap-3">
-              <div
-                aria-hidden="true"
-                className="va-text-heading flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--card-hairline)] bg-[var(--card-subtle)]"
-              >
-                {inspectedRule.iconEmoji}
+          <div className="p-3.5">
+            <div className="rounded-xl border border-[#181412]/18 p-3">
+              <div className="flex items-start gap-3">
+                <div
+                  aria-hidden="true"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#181412] text-white shadow-[0_2px_0_#12100e]"
+                  style={{ backgroundColor: inspectedMeta.bandHex }}
+                >
+                  <CategoryGlyph category={inspectedRule.category} size={22} />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="va-text-heading text-[var(--card-ink)]">{inspectedRule.title}</h3>
+                  <p className="va-text-sm mt-0.5 tabular-nums font-semibold text-[var(--card-muted)]">
+                    {formatFairnessLabel(inspectedRule.fairnessMode, locale)} ·{' '}
+                    {messages.topRuleBar.roundLabel(inspectedSlot.activatedAtRound)}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <h3 className="va-text-heading text-[var(--card-ink)]">{inspectedRule.title}</h3>
-                <p className="va-text-sm mt-0.5 tabular-nums font-semibold text-[var(--card-muted)]">
-                  {formatFairnessLabel(inspectedRule.fairnessMode, locale)} ·{' '}
-                  {messages.topRuleBar.roundLabel(inspectedSlot.activatedAtRound)}
-                </p>
+
+              <div className="my-3 border-t border-[var(--card-hairline)]" />
+
+              <p className="va-text-body max-w-[65ch] font-medium text-[var(--card-ink)]">
+                &ldquo;{inspectedRule.monkeyPawNote}&rdquo;
+              </p>
+
+              <div className="va-text-sm mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--card-hairline)] pt-2.5 text-[var(--card-muted)]">
+                <span className="font-semibold">
+                  {inspectedRule.authorName
+                    ? messages.topRuleBar.wishedBy(inspectedRule.authorName)
+                    : messages.topRuleBar.refereeChaosRule}
+                </span>
+
+                {inspectedSlot.status === 'DISABLED_BY_BREAKER' && (
+                  <span className="inline-flex items-center gap-1 font-bold text-[var(--accent-on-card)]">
+                    <ArenaIcon name="bolt" size={14} />
+                    <span>{messages.topRuleBar.circuitBreakerTripped}</span>
+                  </span>
+                )}
+
+                {inspectedSlot.status === 'DEGRADED' && (
+                  <span className="inline-flex items-center gap-1 font-bold text-[#a64b00]">
+                    <ArenaIcon name="alert" size={14} />
+                    <span>{messages.topRuleBar.performanceDegraded}</span>
+                  </span>
+                )}
               </div>
-            </div>
-
-            <div className="my-3 border-t border-[var(--card-hairline)]" />
-
-            <p className="va-text-body max-w-[65ch] font-medium text-[var(--card-ink)]">
-              &ldquo;{inspectedRule.monkeyPawNote}&rdquo;
-            </p>
-
-            <div className="va-text-sm mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--card-hairline)] pt-2.5 text-[var(--card-muted)]">
-              <span className="font-semibold">
-                {inspectedRule.authorName
-                  ? messages.topRuleBar.wishedBy(inspectedRule.authorName)
-                  : messages.topRuleBar.refereeChaosRule}
-              </span>
-
-              {inspectedSlot.status === 'DISABLED_BY_BREAKER' && (
-                <span className="inline-flex items-center gap-1 font-bold text-[var(--accent-on-card)]">
-                  <ArenaIcon name="bolt" size={14} />
-                  <span>{messages.topRuleBar.circuitBreakerTripped}</span>
-                </span>
-              )}
-
-              {inspectedSlot.status === 'DEGRADED' && (
-                <span className="inline-flex items-center gap-1 font-bold text-[#a64b00]">
-                  <ArenaIcon name="alert" size={14} />
-                  <span>{messages.topRuleBar.performanceDegraded}</span>
-                </span>
-              )}
             </div>
           </div>
         </div>

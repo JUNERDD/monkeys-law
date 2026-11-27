@@ -60,15 +60,15 @@ function BlacksmithArmoryModalInner({
       subtitle={`${messages.pve.levelShort(heroProgress.level)} · ${messages.pve.partyGoldLabel}: ${partyGold}G`}
       headerRight={
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-xl border border-[#f4c430]/60 bg-[#2a210a] px-3 py-1 text-[13px] font-extrabold tabular-nums text-[#f4c430]">
-            <span aria-hidden="true">🪙</span>
+          <span className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#181412] bg-[#2a210a] px-3 py-1 text-[13px] font-extrabold tabular-nums text-[#f4c430] shadow-[0_2px_0_#12100e]">
+            <ArenaIcon name="coin" size={14} className="shrink-0 text-[#f4c430]" />
             <span>{partyGold}G</span>
           </span>
           <button
             type="button"
             aria-label={messages.common.close}
             onClick={onClose}
-            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+            className="va-btn-brawler-utility inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl"
           >
             <ArenaIcon name="close" size={16} />
           </button>

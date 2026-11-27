@@ -69,7 +69,7 @@ function TopBroadcastRailsInner({
       {!isPveActive && isMatchActivePhase && sortedPlayers.length > 0 && (
         <aside
           aria-label={messages.phaseBanners.matchStandingsAria}
-          className="fixed left-3 top-2 z-30 hidden h-11 items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] px-3 shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] xl:flex"
+          className="va-hud-contain fixed left-3 top-2 z-30 hidden h-11 items-center gap-2 rounded-xl border-[2.5px] border-[#181412] bg-[var(--surface-panel-glass)] px-3 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/35 xl:flex"
         >
           <span className="va-text-sm shrink-0 tabular-nums font-bold text-[var(--tone-success)]">
             {messages.phaseBanners.aliveCount(aliveCount)}
@@ -149,7 +149,7 @@ function TopBroadcastRailsInner({
       )}
 
       {isMatchActivePhase && !isBeltScrollHud && (
-        <div className="pointer-events-none fixed right-2 top-[58px] z-30 flex h-10 items-center gap-1.5 xl:right-3 xl:top-2 xl:h-11">
+        <div className="va-hud-contain pointer-events-none fixed right-2 top-[58px] z-30 flex h-10 items-center gap-1.5 xl:right-3 xl:top-2 xl:h-11">
           {isPveActive && onOpenCodex && (
             <button
               type="button"
@@ -157,17 +157,17 @@ function TopBroadcastRailsInner({
                 onOpenCodex();
                 ev.currentTarget.blur();
               }}
-              className="pointer-events-auto va-text-sm inline-flex h-full cursor-pointer items-center gap-1.5 rounded-xl border border-[#f4c430]/55 bg-[#2a210c]/90 px-2.5 font-bold text-[#f4c430] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] hover:bg-[#3a2d10]"
+              className="va-btn-brawler-slate pointer-events-auto va-text-sm inline-flex h-full cursor-pointer items-center gap-1.5 rounded-xl px-2.5 font-bold text-[#f4c430]"
             >
               <ArenaIcon name="star" size={14} />
               <span className="hidden lg:inline">{messages.pve.codexShort}</span>
             </button>
           )}
           <div
-            className={`va-text-sm flex h-full items-center gap-2 rounded-xl border px-3 font-bold tabular-nums shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] ${
+            className={`va-text-sm flex h-full items-center gap-2 rounded-xl border-[2.5px] border-[#181412] px-3 font-bold tabular-nums shadow-[0_3px_0_#12100e] ring-1 ring-inset ${
               suddenDeath || shrinkWarning
-                ? 'border-[var(--tone-danger)]/85 bg-[var(--surface-danger-bg)] text-[var(--tone-danger)]'
-                : 'border-[var(--border-strong)] bg-[var(--surface-panel-glass)] text-[var(--ink-primary)]'
+                ? 'bg-[var(--surface-danger-bg)] text-[var(--tone-danger)] ring-[var(--tone-danger)]/65'
+                : 'bg-[var(--surface-panel-glass)] text-[var(--ink-primary)] ring-[#d4a44a]/35'
             }`}
           >
             <span

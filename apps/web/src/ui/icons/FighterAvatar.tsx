@@ -64,9 +64,9 @@ export function FighterAvatar({
         {isLeader && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 text-[#f4c430] drop-shadow-[0_1px_1px_#09120c]"
+            className="pointer-events-none absolute -top-2 left-1/2 flex h-4 w-4 -translate-x-1/2 items-center justify-center rounded-full border border-[#181412] bg-[#1a140c] text-[#f4c430]"
           >
-            <ArenaIcon name="crown" size={size === 'sm' ? 12 : 16} />
+            <ArenaIcon name="crown" size={size === 'sm' ? 10 : 12} />
           </span>
         )}
       </div>

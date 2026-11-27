@@ -103,11 +103,15 @@ function PhaseBannersInner({
     setControlsOpen((open) => !open);
   }, []);
 
-  const standingsKey = useMemo(() => {
-    const compact: RoomPlayerSummary[] = [];
+  const { playerMap, sortedPlayers, topScore, aliveCount } = useMemo(() => {
+    const map = new Map<string, RoomPlayerSummary>();
+    const standings: RoomPlayerSummary[] = [];
+    let alive = 0;
+    let maxScore = 0;
+
     for (const p of players) {
       if (!isHeroOrRoomPlayer(p)) continue;
-      compact.push({
+      const summary: RoomPlayerSummary = {
         id: p.id,
         name: p.name,
         color: p.color,
@@ -117,23 +121,16 @@ function PhaseBannersInner({
         connected: 'connected' in p ? Boolean(p.connected) : true,
         score: p.score,
         lifecycle: p.lifecycle,
-      });
+      };
+      map.set(summary.id, summary);
+      standings.push(summary);
+      if (summary.lifecycle === 'ALIVE') alive += 1;
+      if (summary.score > maxScore) maxScore = summary.score;
     }
-    return JSON.stringify(compact);
-  }, [players]);
 
-  const { playerMap, sortedPlayers, topScore, aliveCount } = useMemo(() => {
-    const standings = JSON.parse(standingsKey) as RoomPlayerSummary[];
-    const map = new Map<string, RoomPlayerSummary>();
-    let alive = 0;
-    for (const p of standings) {
-      map.set(p.id, p);
-      if (p.lifecycle === 'ALIVE') alive += 1;
-    }
-    const sorted = [...standings].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-    const maxScore = sorted.reduce((acc, p) => (p.score > acc ? p.score : acc), 0);
-    return { playerMap: map, sortedPlayers: sorted, topScore: maxScore, aliveCount: alive };
-  }, [standingsKey]);
+    standings.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+    return { playerMap: map, sortedPlayers: standings, topScore: maxScore, aliveCount: alive };
+  }, [players]);
 
   const phaseTimeLeftInt = Math.max(0, Math.ceil(phaseTimeLeftSec));
 

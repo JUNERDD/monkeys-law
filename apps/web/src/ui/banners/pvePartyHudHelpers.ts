@@ -60,11 +60,14 @@ export function resolveHeroMedallion(
   const companionEmoji = companionDef ? companionDef.emoji : forgedCompanion ? '🐾' : null;
 
   const detailParts: string[] = [];
-  if (tonics > 0) detailParts.push(`⚗️×${tonics}`);
-  if (potions > 0) detailParts.push(`🧪×${potions}`);
+  if (tonics > 0) detailParts.push(`${pickBilingualText('Tonic', '狂暴饮', locale)} ×${tonics}`);
+  if (potions > 0) detailParts.push(`${pickBilingualText('Potion', '药水', locale)} ×${potions}`);
   if (companionName) detailParts.push(companionName);
   if (weaponName) detailParts.push(weaponName);
-  const summaryLabel = detailParts.length > 0 ? detailParts.join(' · ') : 'NADA';
+  const summaryLabel =
+    detailParts.length > 0
+      ? detailParts.join(' · ')
+      : pickBilingualText('Empty Slot', '空槽位', locale);
 
   if (isTitan) {
     return { kind: 'titan', count: tonics, companionEmoji, summaryLabel };
