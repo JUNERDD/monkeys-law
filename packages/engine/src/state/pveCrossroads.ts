@@ -165,7 +165,7 @@ function applyResolutionPayload(
 
   if (resolution.forgedGear) {
     const gear = { ...resolution.forgedGear };
-    if (!pve.forgedGear.some((g) => g.id === gear.id) && pve.forgedGear.length < 16) {
+    if (!pve.forgedGear.some((g) => g.id === gear.id) && pve.forgedGear.length < 24) {
       pve.forgedGear.push(gear);
     }
     for (const hero of world.players) {

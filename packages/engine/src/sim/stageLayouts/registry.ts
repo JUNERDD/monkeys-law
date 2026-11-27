@@ -1,11 +1,17 @@
 import { PROP_STATS } from '@monkeys-law/shared';
 import type { MapId } from '@monkeys-law/shared';
 import { ASTRAL_COLOSSEUM_PLATFORMS, ASTRAL_COLOSSEUM_PROPS } from './astralColosseum.js';
+import {
+  CLOCKWORK_HARBOR_PLATFORMS,
+  CLOCKWORK_HARBOR_PROPS,
+  CLOCKWORK_HARBOR_SECRET_ALCOVES,
+} from './clockworkHarbor.js';
 import { EMERALD_CANOPY_PLATFORMS, EMERALD_CANOPY_PROPS } from './emeraldCanopy.js';
 import { FROSTPEAK_GLACIER_PLATFORMS, FROSTPEAK_GLACIER_PROPS } from './frostpeakGlacier.js';
 import { CROWNHOLD_KEEP_PLATFORMS, CROWNHOLD_KEEP_PROPS } from './crownholdKeep.js';
 import { MAGMA_FOUNDRY_PLATFORMS, MAGMA_FOUNDRY_PROPS } from './magmaFoundry.js';
 import { NEON_ARCADE_PLATFORMS, NEON_ARCADE_PROPS } from './neonArcade.js';
+import { OBSIDIAN_THRONE_PLATFORMS, OBSIDIAN_THRONE_PROPS } from './obsidianThrone.js';
 import {
   SKY_CITADEL_PLATFORMS,
   SKY_CITADEL_PROPS,
@@ -16,6 +22,8 @@ import {
   SUNKEN_ABYSS_PROPS,
   SUNKEN_ABYSS_SECRET_ALCOVES,
 } from './sunkenAbyss.js';
+import { SUNSPIRE_BAZAAR_PLATFORMS, SUNSPIRE_BAZAAR_PROPS } from './sunspireBazaar.js';
+import { WHISPERING_BAMBOO_PLATFORMS, WHISPERING_BAMBOO_PROPS } from './whisperingBamboo.js';
 import type {
   InstantiatedPlatform,
   InstantiatedProp,
@@ -34,6 +42,10 @@ export const STAGE_PLATFORM_BLUEPRINTS: Readonly<Record<MapId, readonly Platform
   frostpeak_glacier: FROSTPEAK_GLACIER_PLATFORMS,
   sunken_abyss: SUNKEN_ABYSS_PLATFORMS,
   astral_colosseum: ASTRAL_COLOSSEUM_PLATFORMS,
+  sunspire_bazaar: SUNSPIRE_BAZAAR_PLATFORMS,
+  clockwork_harbor: CLOCKWORK_HARBOR_PLATFORMS,
+  whispering_bamboo: WHISPERING_BAMBOO_PLATFORMS,
+  obsidian_throne: OBSIDIAN_THRONE_PLATFORMS,
 };
 
 export const STAGE_PROP_ANCHORS: Readonly<Record<MapId, readonly PropAnchorBlueprint[]>> = {
@@ -45,12 +57,17 @@ export const STAGE_PROP_ANCHORS: Readonly<Record<MapId, readonly PropAnchorBluep
   frostpeak_glacier: FROSTPEAK_GLACIER_PROPS,
   sunken_abyss: SUNKEN_ABYSS_PROPS,
   astral_colosseum: ASTRAL_COLOSSEUM_PROPS,
+  sunspire_bazaar: SUNSPIRE_BAZAAR_PROPS,
+  clockwork_harbor: CLOCKWORK_HARBOR_PROPS,
+  whispering_bamboo: WHISPERING_BAMBOO_PROPS,
+  obsidian_throne: OBSIDIAN_THRONE_PROPS,
 };
 
 export const STAGE_SECRET_ALCOVES: Readonly<Partial<Record<MapId, readonly StageSecretAlcove[]>>> =
   {
     sky_citadel: SKY_CITADEL_SECRET_ALCOVES,
     sunken_abyss: SUNKEN_ABYSS_SECRET_ALCOVES,
+    clockwork_harbor: CLOCKWORK_HARBOR_SECRET_ALCOVES,
   };
 
 export function getStageSecretAlcoves(mapId: MapId): readonly StageSecretAlcove[] {

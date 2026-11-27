@@ -17,6 +17,7 @@ import {
   type SideQuestId,
 } from '@monkeys-law/shared';
 import type { PersistentCampaignProgress } from '../sim/pve.js';
+import { cloneBountyProgress } from '../sim/pve/pveTownBuffsAndBounties.js';
 import { cloneHeroProgress } from '../sim/pve/rpgStats.js';
 import type { LobbyPveStateFallback } from '../sim/snapshot.js';
 import {
@@ -26,6 +27,7 @@ import {
   type WorldState,
 } from '../sim/world.js';
 import type { PveAsyncEpochState } from './pveRuntimeHooks.js';
+import { mergeSyncedTownProgress } from './pveTownSync.js';
 import { enterPveCampaignVictory, type PveTransitionContext } from './pveTransitions.js';
 import {
   isValidWorldMapNodeId,
@@ -68,6 +70,12 @@ export function createInitialPveDirectorState(): {
       heroProgress: {},
       forgedGear: [],
       chronicleEvents: [],
+      currentTownId: null,
+      talkedNpcIds: [],
+      activeTownBuff: null,
+      activeBounties: [],
+      completedBountyIds: [],
+      purchasedCurioIds: [],
     },
     epochs: {
       storyEpoch: null,
@@ -105,6 +113,12 @@ export function snapshotPersistentCampaignProgress(
     forgedGear: store.forgedGear.map((g) => ({ ...g })),
     pendingWaveTwist: trackers.pendingWaveTwist,
     chronicleEvents: [...store.chronicleEvents],
+    currentTownId: store.currentTownId,
+    talkedNpcIds: [...store.talkedNpcIds],
+    activeTownBuff: store.activeTownBuff,
+    activeBounties: store.activeBounties.map(cloneBountyProgress),
+    completedBountyIds: [...store.completedBountyIds],
+    purchasedCurioIds: [...store.purchasedCurioIds],
   };
 }
 
@@ -127,6 +141,12 @@ export function syncTrackersAndStoreFromWorld(
   store.partyGold = pve.partyGold;
   store.forgedGear = pve.forgedGear.map((g) => ({ ...g }));
   store.chronicleEvents = [...pve.chronicleEvents];
+  store.currentTownId = pve.currentTownId;
+  store.talkedNpcIds = [...pve.talkedNpcIds];
+  store.activeTownBuff = pve.activeTownBuff;
+  store.activeBounties = pve.activeBounties.map(cloneBountyProgress);
+  store.completedBountyIds = [...pve.completedBountyIds];
+  store.purchasedCurioIds = [...pve.purchasedCurioIds];
   for (const [id, prog] of Object.entries(pve.heroProgress)) {
     store.heroProgress[id] = cloneHeroProgress(prog);
   }
@@ -150,6 +170,12 @@ export function buildLobbyPveStateFallback(
     partyGold: store.partyGold,
     heroProgress: store.heroProgress,
     forgedGear: store.forgedGear,
+    currentTownId: store.currentTownId,
+    talkedNpcIds: [...store.talkedNpcIds],
+    activeTownBuff: store.activeTownBuff,
+    activeBounties: store.activeBounties.map(cloneBountyProgress),
+    completedBountyIds: [...store.completedBountyIds],
+    purchasedCurioIds: [...store.purchasedCurioIds],
   };
 }
 
@@ -210,11 +236,12 @@ export function mergeSyncedCampaignProgress(
   }
   if (progress.forgedGear) {
     for (const gear of progress.forgedGear) {
-      if (!store.forgedGear.some((g) => g.id === gear.id) && store.forgedGear.length < 16) {
+      if (!store.forgedGear.some((g) => g.id === gear.id) && store.forgedGear.length < 24) {
         store.forgedGear.push({ ...gear });
       }
     }
   }
+  mergeSyncedTownProgress(store, progress);
 }
 
 export function resolveNextChapterMission(
@@ -275,7 +302,7 @@ export function syncCampaignProgressAction(
   if (world.phase !== 'LOBBY_WARMUP') return { ok: false, reason: 'INVALID_PHASE' };
   const isHost = roster.isAuthorizedHost(playerId);
   const isPerPlayerV2HeroSync =
-    progress.schemaVersion === 2 &&
+    (progress.schemaVersion === 2 || progress.schemaVersion === 3) &&
     progress.heroProgress !== undefined &&
     findPlayer(world, playerId) !== undefined;
   if (!isHost && !isPerPlayerV2HeroSync) {

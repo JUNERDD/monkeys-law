@@ -8,6 +8,12 @@ import {
   type ForgedPveGear,
   type HeroPveProgress,
   type MainChapterId,
+  type PackedPveBountyProgress,
+  type PveBountyId,
+  type PveCurioOfferId,
+  type PveNpcId,
+  type PveTownBuffId,
+  type PveTownId,
   type PveWorldMapNodeId,
   type SideQuestId,
 } from '@monkeys-law/shared';
@@ -25,6 +31,12 @@ export interface PersistentWorldMapStore {
   heroProgress: Record<string, HeroPveProgress>;
   forgedGear: ForgedPveGear[];
   chronicleEvents: string[];
+  currentTownId: PveTownId | null;
+  talkedNpcIds: PveNpcId[];
+  activeTownBuff: PveTownBuffId | null;
+  activeBounties: PackedPveBountyProgress[];
+  completedBountyIds: PveBountyId[];
+  purchasedCurioIds: PveCurioOfferId[];
 }
 
 export function isValidWorldMapNodeId(id: string): id is PveWorldMapNodeId {
@@ -174,6 +186,7 @@ export function enterMapNodeAction(
     readonly autoGrantFirstRelic: () => void;
     readonly enterStoryBriefing: (missionId: CampaignMissionId) => void;
     readonly enterCrossroads: (nodeId: PveWorldMapNodeId) => void;
+    readonly enterTown: (nodeId: PveWorldMapNodeId, townId: PveTownId) => void;
   },
 ): PveActionResult {
   const world = ctx.world;
@@ -223,6 +236,10 @@ export function enterMapNodeAction(
   }
   if (node.kind === 'crossroads') {
     callbacks.enterCrossroads(nodeId);
+    return { ok: true };
+  }
+  if (node.kind === 'town' && node.townId) {
+    callbacks.enterTown(nodeId, node.townId);
     return { ok: true };
   }
 

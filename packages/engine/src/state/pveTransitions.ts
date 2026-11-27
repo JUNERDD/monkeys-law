@@ -16,6 +16,7 @@ import type {
 import { populateMapLayout } from '../sim/maps.js';
 import {
   cleanupPveEnemyHazards,
+  clearActiveTownBuff,
   createPveRuntimeState,
   populateBeltScrollStage,
   preparePveWaveIntro,
@@ -214,6 +215,7 @@ export function enterPveChapterCompleteOrVictory(ctx: PveTransitionContext): voi
   cleanupPveEnemyHazards(world);
   reviveDownedHeroesOnWaveClear(world);
   recordPveMissionComplete(world);
+  clearActiveTownBuff(world.pve);
   ctx.syncPersistentFromWorld();
   stripNonRoomActors(world);
   ctx.rules.unloadAllActiveRules();
@@ -246,6 +248,7 @@ export function enterPveCampaignDefeat(ctx: PveTransitionContext): void {
   const from = world.phase;
   ctx.clearPveAsyncEpochs();
   cleanupPveEnemyHazards(world);
+  clearActiveTownBuff(world.pve);
   ctx.syncPersistentFromWorld();
   ctx.rules.unloadAllActiveRules();
   world.phase = 'CAMPAIGN_DEFEAT';

@@ -100,4 +100,81 @@ describe('PvE snapshot dialogueLines pruning', () => {
       expect(packed?.storySource).toBeUndefined();
     }
   });
+
+  it('packs full town hub state in PVE_TOWN/WORLD_MAP and prunes heavy town arrays during hot 30Hz combat ticks', () => {
+    const machine = new MatchMachine({
+      roomId: 'room_pve_town_perf',
+      roomCode: 'TWN99',
+      matchSeed: 7007,
+      config: {
+        matchMode: 'pve_campaign',
+        campaignMissionId: 'ch1_crownhold_keep',
+        difficulty: 'normal',
+      },
+    });
+    expect(machine.addPlayer({ id: 'h1', name: 'Host', fighterId: 'bramble' }).ok).toBe(true);
+    expect(
+      machine.syncCampaignProgress('h1', {
+        schemaVersion: 3,
+        completedChapters: ['ch1_crownhold_keep'],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        partyGold: 500,
+        completedBountyIds: ['bounty_siege_breakers'],
+        purchasedCurioIds: ['curio_training_tome'],
+      }).ok,
+    ).toBe(true);
+
+    // Enter Sanctuary Town -> interact with NPC, inn meal, and bounty board
+    expect(machine.enterMapNode('h1', 'node_town_oakhaven').ok).toBe(true);
+    expect(machine.getPhase()).toBe('PVE_TOWN');
+    expect(machine.townTalkNpc('h1', 'elder_rowan').ok).toBe(true);
+    expect(machine.townOrderMeal('h1', 'hearth_stew').ok).toBe(true);
+    expect(machine.townAcceptBounty('h1', 'bounty_ironpaw_sweep').ok).toBe(true);
+
+    const townSnap = buildServerSnapshot(machine.world);
+    expect(ServerSnapshotSchema.safeParse(townSnap).success).toBe(true);
+    expect(PackedPveStateSchema.safeParse(townSnap.pveState).success).toBe(true);
+    expect(townSnap.pveState?.currentTownId).toBe('town_oakhaven');
+    expect(townSnap.pveState?.talkedNpcIds).toContain('elder_rowan');
+    expect(townSnap.pveState?.activeTownBuff).toBe('hearth_stew');
+    expect(townSnap.pveState?.activeBounties).toHaveLength(1);
+    expect(townSnap.pveState?.completedBountyIds).toContain('bounty_siege_breakers');
+    expect(townSnap.pveState?.purchasedCurioIds).toContain('curio_training_tome');
+
+    const townRoomState = machine.getRoomStatePayload(TEST_LLM_STATUS);
+    expect(RoomStatePayloadSchema.safeParse(townRoomState).success).toBe(true);
+    expect(townRoomState.pveState?.currentTownId).toBe('town_oakhaven');
+
+    // Leave town and enter active combat -> heavy town arrays are pruned during hot ticks!
+    expect(machine.leaveTown('h1').ok).toBe(true);
+    expect(machine.enterMapNode('h1', 'node_ch1_keep').ok).toBe(true);
+    expect(machine.skipStory('h1').ok).toBe(true);
+    expect(machine.getPhase()).toBe('ROUND_INTRO');
+
+    const introSnap = buildServerSnapshot(machine.world);
+    expect(ServerSnapshotSchema.safeParse(introSnap).success).toBe(true);
+    expect(introSnap.pveState?.currentTownId).toBeUndefined();
+    expect(introSnap.pveState?.talkedNpcIds).toBeUndefined();
+    expect(introSnap.pveState?.completedBountyIds).toBeUndefined();
+    expect(introSnap.pveState?.purchasedCurioIds).toBeUndefined();
+    expect(introSnap.pveState?.activeTownBuff).toBe('hearth_stew');
+    expect(introSnap.pveState?.activeBounties).toHaveLength(1);
+
+    for (let i = 0; i < 120 && machine.getPhase() !== 'ROUND_ACTIVE'; i++) {
+      machine.tick();
+    }
+    expect(machine.getPhase()).toBe('ROUND_ACTIVE');
+    const combatSnap = buildServerSnapshot(machine.world);
+    expect(ServerSnapshotSchema.safeParse(combatSnap).success).toBe(true);
+    expect(combatSnap.pveState?.currentTownId).toBeUndefined();
+    expect(combatSnap.pveState?.talkedNpcIds).toBeUndefined();
+    expect(combatSnap.pveState?.completedBountyIds).toBeUndefined();
+    expect(combatSnap.pveState?.purchasedCurioIds).toBeUndefined();
+    expect(combatSnap.pveState?.activeTownBuff).toBe('hearth_stew');
+    expect(combatSnap.pveState?.activeBounties).toHaveLength(1);
+    expect(JSON.stringify(combatSnap.pveState).length).toBeLessThan(
+      JSON.stringify(townSnap.pveState).length,
+    );
+  });
 });

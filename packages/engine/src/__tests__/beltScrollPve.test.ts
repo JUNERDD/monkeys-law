@@ -3,6 +3,7 @@ import {
   COMPANION_IDS,
   FIGHTER_IDS,
   MAIN_CHAPTER_IDS,
+  MAX_STAGE_PROPS,
   PHASE_DURATIONS,
   PVE_LOOT_KINDS,
   SIDE_QUEST_IDS,
@@ -30,6 +31,7 @@ import {
   finalizePveEnemyDefeat,
   findPlayer,
   ingestPlayerInput,
+  recomputePlayerModifiers,
   spawnPveLootEntity,
   spawnPveMountEntity,
   startPlayerDownSpecial,
@@ -117,7 +119,10 @@ function clearActiveZone(m: MatchMachine): {
     }
   }
 
-  for (let guard = 0; guard < 15; guard++) {
+  for (let guard = 0; guard < 35; guard++) {
+    if (m.getPhase() !== 'ROUND_ACTIVE' || (m.world.pve && !m.world.pve.scrollZoneActive)) {
+      break;
+    }
     const enemies = m.world.players.filter((p) => p.team === 'enemies');
     for (const enemy of enemies) {
       enemy.invulnTicks = 0;
@@ -129,18 +134,21 @@ function clearActiveZone(m: MatchMachine): {
     if (m.getPhase() !== 'ROUND_ACTIVE' || (m.world.pve && !m.world.pve.scrollZoneActive)) {
       break;
     }
-    for (let t = 0; t < 45; t++) {
+    for (let t = 0; t < 30; t++) {
       hero.invulnTicks = 60;
       const r = m.tick();
       effects.push(...r.sideEffects);
       events.push(...r.snapshot.events);
+      if (m.getPhase() !== 'ROUND_ACTIVE' || (m.world.pve && !m.world.pve.scrollZoneActive)) {
+        break;
+      }
     }
   }
   return { effects, events };
 }
 
 describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', () => {
-  it('configures all 12 MAIN_CHAPTER_IDS as belt_scroll stages and keeps all 4 SIDE_QUEST_IDS as arena shrines', () => {
+  it('configures all 16 MAIN_CHAPTER_IDS as belt_scroll stages and keeps all 4 SIDE_QUEST_IDS as arena shrines', () => {
     for (const chId of MAIN_CHAPTER_IDS) {
       const m = startBeltChapter(chId);
       const spec = getPveScrollStage(chId);
@@ -284,8 +292,17 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
     expect(m.getPhase()).toBe('ROUND_ACTIVE');
     expect(m.world.pve?.waveIndex).toBe(3);
 
-    // Zone 2 (Boss Arena) -> clearing Warden Crag transitions straight to CHAPTER_COMPLETE!
-    triggerZone(m, 2);
+    // Zone 2 (Wayfarer Camp) & Zone 3 (Outpost Defense) -> Zone 4 (Boss Arena) transitions straight to CHAPTER_COMPLETE!
+    const ch1Spec = getPveScrollStage('ch1_crownhold_keep');
+    for (let zi = 2; zi < ch1Spec.zones.length - 1; zi++) {
+      triggerZone(m, zi);
+      clearActiveZone(m);
+      expect(m.getPhase()).toBe('ROUND_ACTIVE');
+      expect(m.world.pve?.scrollBounds?.goArrow).toBe(true);
+    }
+
+    const bossZoneIdx = ch1Spec.zones.length - 1;
+    triggerZone(m, bossZoneIdx);
     const boss = m.world.players.find((p) => p.role === 'boss')!;
     expect(boss).toBeDefined();
     clearActiveZone(m);
@@ -293,7 +310,7 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
     expect(m.world.pve?.nextMissionId).toBe('ch_1b_river_rapids');
     expect(m.world.pve?.completedNodeIds).toContain('node_ch1_keep');
     expect(m.world.pve?.unlockedNodeIds).toContain('node_ch1b_rapids');
-    expect(m.world.pve?.unlockedNodeIds).toContain('node_shop_keep');
+    expect(m.world.pve?.unlockedNodeIds).toContain('node_town_oakhaven');
   });
 
   it('runs Hero HP, auto-potion save, pocket consumables, mounts, catapults, loot drops, and rapid CPR revive', () => {
@@ -508,7 +525,7 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
     const lobbyRoom = m.getRoomStatePayload(TEST_LLM_STATUS);
     expect(lobbyRoom.pveState?.partyGold).toBe(400);
     expect(lobbyRoom.pveState?.unlockedNodeIds).toContain('node_crossroads_1');
-    expect(lobbyRoom.pveState?.unlockedNodeIds).toContain('node_shop_keep');
+    expect(lobbyRoom.pveState?.unlockedNodeIds).toContain('node_town_oakhaven');
 
     // Allocate stat point & buy weapon + companion + potion in shop; reject level-gated weapon (frost_halberd requires Lv4)
     expect(m.allocateStatPoint('h1', 'str').ok).toBe(true);
@@ -672,10 +689,13 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
     expect(m.world.entities.some((e) => e.lootKind === 'gold_sack')).toBe(true);
 
     // Advance straight to Boss Arena -> intro banter + Casual-difficulty boss enrage mutator + boss_cataclysm ko_burst!
+    const ch1Spec = getPveScrollStage('ch1_crownhold_keep');
     clearActiveZone(m);
-    triggerZone(m, 1);
-    clearActiveZone(m);
-    const introEffs = triggerZone(m, 2);
+    for (let zi = 1; zi < ch1Spec.zones.length - 1; zi++) {
+      triggerZone(m, zi);
+      clearActiveZone(m);
+    }
+    const introEffs = triggerZone(m, ch1Spec.zones.length - 1);
     const banterReq = introEffs.find((e) => e.type === 'PVE_BOSS_BANTER_REQUESTED');
     expect(banterReq).toBeDefined();
     if (banterReq?.type === 'PVE_BOSS_BANTER_REQUESTED') {
@@ -1206,5 +1226,338 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
       h1.y + h1.z,
       1,
     );
+  });
+
+  it('supports elevatedPlatforms, timed reinforcementWaves, outpost_defense holdout, wayfarer_camp encounters, and dynamic prop budgeting', () => {
+    const m = startBeltChapter('ch1_crownhold_keep');
+    const spec = getPveScrollStage('ch1_crownhold_keep');
+    const h1 = findPlayer(m.world, 'h1')!;
+
+    // 1) elevatedPlatforms materialize cleanly as belt_elev_z* one-way/solid platforms
+    const expectedElevCount = spec.zones.reduce(
+      (sum, z) => sum + (z.elevatedPlatforms?.length ?? 0),
+      0,
+    );
+    const elevPlats = m.world.arena.platforms.filter((p) => p.id.startsWith('belt_elev_z'));
+    expect(elevPlats.length).toBeGreaterThan(0);
+    expect(elevPlats.length).toBe(expectedElevCount);
+
+    // 2) Timed reinforcementWaves block zone clear until delaySeconds elapses and reinforcements fall
+    const z0 = spec.zones[0]!;
+    expect((z0.reinforcementWaves?.length ?? 0) > 0).toBe(true);
+    for (const enemy of m.world.players.filter((p) => p.team === 'enemies')) {
+      finalizePveEnemyDefeat(m.world, enemy, h1, 'hp');
+    }
+    m.tick();
+    // Still locked because reinforcement wave has not spawned yet!
+    expect(m.world.pve?.scrollZoneActive).toBe(true);
+    expect(m.world.pve?.scrollBounds?.locked).toBe(true);
+
+    // Clear Zone 0 & Zone 1 through reinforcements
+    clearActiveZone(m);
+    expect(m.world.pve?.scrollZoneActive).toBe(false);
+    triggerZone(m, 1);
+    clearActiveZone(m);
+
+    // 3) Wayfarer Camp (Zone 2): clearing raiders heals hero, awards bonusGold, emits toast, and tracks visit_wayfarer_camp bounty
+    const campIdx = spec.zones.findIndex((z) => z.kind === 'wayfarer_camp');
+    expect(campIdx).toBe(2);
+    const campZone = spec.zones[campIdx]!;
+    expect(campZone.campEncounter).toBeDefined();
+    m.world.pve!.activeBounties.push({
+      bountyId: 'bounty_wayfarer_bond',
+      progress: 0,
+      completed: false,
+    });
+    triggerZone(m, campIdx);
+    h1.hp = Math.round(h1.maxHp * 0.4);
+    const hpBeforeCamp = h1.hp;
+    const goldBeforeCamp = m.world.pve!.partyGold;
+    const campClear = clearActiveZone(m);
+    expect(m.world.pve?.scrollZoneActive).toBe(false);
+    expect(h1.hp).toBeGreaterThan(hpBeforeCamp);
+    expect(m.world.pve!.partyGold).toBeGreaterThanOrEqual(
+      goldBeforeCamp + campZone.campEncounter!.bonusGold,
+    );
+    expect(campClear.events.some((e) => e.k === 'announce' && e.icon === '⛺')).toBe(true);
+    expect(
+      m.world.pve!.activeBounties.find((b) => b.bountyId === 'bounty_wayfarer_bond')?.progress,
+    ).toBe(1);
+
+    // Also verify a wayfarer_camp with grantBuffId applies activeTownBuff!
+    let buffChapterId: MainChapterId | null = null;
+    let buffCampIdx = -1;
+    for (const chId of MAIN_CHAPTER_IDS) {
+      const idx = getPveScrollStage(chId).zones.findIndex(
+        (z) => z.kind === 'wayfarer_camp' && Boolean(z.campEncounter?.grantBuffId),
+      );
+      if (idx !== -1) {
+        buffChapterId = chId;
+        buffCampIdx = idx;
+        break;
+      }
+    }
+    if (buffChapterId && buffCampIdx >= 0) {
+      const bm = startBeltChapter(buffChapterId);
+      const bSpec = getPveScrollStage(buffChapterId);
+      const expectedBuff = bSpec.zones[buffCampIdx]!.campEncounter!.grantBuffId!;
+      bm.world.pve!.scrollZoneIndex = buffCampIdx;
+      bm.world.pve!.scrollZoneActive = false;
+      bm.world.pve!.scrollBounds = null;
+      triggerZone(bm, buffCampIdx);
+      clearActiveZone(bm);
+      expect(bm.world.pve?.activeTownBuff).toBe(expectedBuff);
+    }
+
+    // 4) Outpost Defense (Zone 3): tracks holdoutSeconds timer, spawns staggered waves, awards bonus gold & XP on clear
+    const outpostIdx = spec.zones.findIndex((z) => z.kind === 'outpost_defense');
+    expect(outpostIdx).toBe(3);
+    const outpostZone = spec.zones[outpostIdx]!;
+    triggerZone(m, outpostIdx);
+    expect(m.world.pve?.scrollZoneHoldoutRemainingSec).toBeGreaterThan(0);
+    expect(m.world.pve?.waveTimeLeftSec).toBeGreaterThan(0);
+    // Kill initial wave immediately while holdout > 2.5s -> zone stays locked & spawns flankers!
+    for (const enemy of m.world.players.filter((p) => p.team === 'enemies')) {
+      finalizePveEnemyDefeat(m.world, enemy, h1, 'hp');
+    }
+    m.world.pve!.scrollZoneTriggeredReinforcements.fill(true);
+    m.world.pve!.pendingSpawns.length = 0;
+    m.tick();
+    expect(m.world.pve?.scrollZoneActive).toBe(true);
+    expect(
+      m.world.players.some((p) => p.team === 'enemies') || m.world.pve!.pendingSpawns.length > 0,
+    ).toBe(true);
+
+    const goldBeforeOutpost = m.world.pve!.partyGold;
+    const xpBeforeOutpost = m.world.pve!.heroProgress['h1']!.xp;
+    const lvlBeforeOutpost = m.world.pve!.heroProgress['h1']!.level;
+    const outpostRes = clearActiveZone(m);
+    expect(outpostZone.holdoutSeconds).toBeGreaterThan(0);
+    expect(m.world.pve?.scrollZoneActive).toBe(false);
+    expect(m.world.pve!.partyGold).toBeGreaterThanOrEqual(goldBeforeOutpost + 45);
+    expect(
+      m.world.pve!.heroProgress['h1']!.level > lvlBeforeOutpost ||
+        m.world.pve!.heroProgress['h1']!.xp > xpBeforeOutpost,
+    ).toBe(true);
+    expect(outpostRes.events.some((e) => e.k === 'announce' && e.icon === '🛡️')).toBe(true);
+
+    // 5) Dynamic Prop Budgeting across 7-zone finale (`ch8_astral_colosseum`) never overflows MAX_STAGE_PROPS
+    const ch8 = startBeltChapter('ch8_astral_colosseum');
+    const ch8Spec = getPveScrollStage('ch8_astral_colosseum');
+    expect(ch8Spec.zones.length).toBeGreaterThanOrEqual(6);
+    expect(ch8.world.arena.props.length).toBeLessThanOrEqual(MAX_STAGE_PROPS);
+    // Initially only zones 0 and 1 have spawned props
+    expect(ch8.world.pve?.scrollZonePropsSpawnedFlags[0]).toBe(true);
+    expect(ch8.world.pve?.scrollZonePropsSpawnedFlags[1]).toBe(true);
+    expect(ch8.world.pve?.scrollZonePropsSpawnedFlags[ch8Spec.zones.length - 1]).toBe(false);
+    for (let zi = 0; zi < ch8Spec.zones.length; zi++) {
+      ch8.world.pve!.scrollZoneIndex = zi;
+      ch8.world.pve!.scrollZoneActive = false;
+      ch8.world.pve!.scrollBounds = null;
+      triggerZone(ch8, zi);
+      expect(ch8.world.arena.props.length).toBeLessThanOrEqual(MAX_STAGE_PROPS);
+      expect(ch8.world.pve?.scrollZonePropsSpawnedFlags[zi]).toBe(true);
+    }
+  });
+
+  it('runs full PVE_TOWN hub lifecycle, all 4 town meal buffs, all 5 bounty objective kinds, curios, and town armory/stats', () => {
+    const m = new MatchMachine({
+      roomId: 'town_full_flow',
+      roomCode: 'TWN1',
+      matchSeed: 5150,
+      config: {
+        matchMode: 'pve_campaign',
+        campaignMissionId: 'ch1_crownhold_keep',
+        difficulty: 'normal',
+        autoFillBots: false,
+      },
+    });
+    m.addPlayer({ id: 'h1', name: 'Host', fighterId: 'bramble' });
+    m.addPlayer({ id: 'h2', name: 'Guest', fighterId: 'voltbean' });
+
+    // v3 syncCampaignProgress seeds starting gold & town state
+    expect(
+      m.syncCampaignProgress('h1', {
+        schemaVersion: 3,
+        completedChapters: [],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        partyGold: 600,
+        heroProgress: {
+          level: 2,
+          xp: 0,
+          xpToNext: 150,
+          statPoints: 2,
+          stats: { str: 2, def: 2, mag: 2, agi: 2 },
+          equippedWeaponId: 'rusty_cleaver',
+          equippedCompanionId: null,
+          unlockedWeaponIds: ['rusty_cleaver'],
+          unlockedCompanionIds: [],
+          potions: 1,
+          tonics: 0,
+        },
+      }).ok,
+    ).toBe(true);
+
+    // Enter Oakhaven Frontier town node -> PVE_TOWN, unlocks node_shop_keep
+    expect(m.enterMapNode('h1', 'node_town_oakhaven').ok).toBe(true);
+    expect(m.getPhase()).toBe('PVE_TOWN');
+    expect(m.world.pve?.currentTownId).toBe('town_oakhaven');
+    expect(m.world.pve?.completedNodeIds).toContain('node_town_oakhaven');
+    expect(m.world.pve?.unlockedNodeIds).toContain('node_shop_keep');
+
+    // Talk to NPCs: first talk awards gift, second talk does not double-award
+    const goldBeforeTalk = m.world.pve!.partyGold;
+    expect(m.townTalkNpc('h1', 'elder_rowan').ok).toBe(true);
+    expect(m.world.pve!.partyGold).toBe(goldBeforeTalk + 45);
+    expect(m.world.pve!.talkedNpcIds).toContain('elder_rowan');
+    expect(m.townTalkNpc('h1', 'elder_rowan').ok).toBe(true);
+    expect(m.world.pve!.partyGold).toBe(goldBeforeTalk + 45);
+
+    const potBeforeMira = m.world.pve!.heroProgress['h1']!.potions;
+    expect(m.townTalkNpc('h1', 'innkeeper_mira').ok).toBe(true);
+    expect(m.world.pve!.heroProgress['h1']!.potions).toBe(potBeforeMira + 1);
+
+    // Armory, shop, and stat allocation are allowed inside PVE_TOWN
+    expect(m.allocateStatPoint('h1', 'str').ok).toBe(true);
+    expect(m.buyShopItem('h1', 'armory_weapon', 'iron_broadsword').ok).toBe(true);
+    expect(m.equipPveLoadout('h1', { weaponId: 'iron_broadsword' }).ok).toBe(true);
+
+    // Curios: one-time curio records in purchasedCurioIds & rejects duplicate; repeatable curio allows re-buy
+    const spBeforeTome = m.world.pve!.heroProgress['h1']!.statPoints;
+    expect(m.townBuyCurio('h1', 'curio_training_tome').ok).toBe(true);
+    expect(m.world.pve!.heroProgress['h1']!.statPoints).toBe(spBeforeTome + 1);
+    expect(m.world.pve!.purchasedCurioIds).toContain('curio_training_tome');
+    expect(m.townBuyCurio('h1', 'curio_training_tome')).toEqual({
+      ok: false,
+      reason: 'ALREADY_PICKED',
+    });
+    expect(m.townBuyCurio('h1', 'curio_field_rations').ok).toBe(true);
+
+    // Bounties: accept 3 bounties in Oakhaven (rejects duplicate & rejects claiming incomplete)
+    expect(m.townAcceptBounty('h1', 'bounty_ironpaw_sweep').ok).toBe(true);
+    expect(m.townAcceptBounty('h1', 'bounty_canopy_culling').ok).toBe(true);
+    expect(m.townAcceptBounty('h1', 'bounty_prop_demolition').ok).toBe(true);
+    expect(m.townAcceptBounty('h1', 'bounty_ironpaw_sweep')).toEqual({
+      ok: false,
+      reason: 'ALREADY_PICKED',
+    });
+    expect(m.townClaimBounty('h1', 'bounty_ironpaw_sweep')).toEqual({
+      ok: false,
+      reason: 'INVALID_PHASE',
+    });
+
+    // Order hearth_stew meal (+25% maxHp + HP/MP refill)
+    const h1 = findPlayer(m.world, 'h1')!;
+    const baseMaxHp = h1.maxHp;
+    h1.hp = 50;
+    expect(m.townOrderMeal('h1', 'hearth_stew').ok).toBe(true);
+    expect(m.world.pve!.activeTownBuff).toBe('hearth_stew');
+    expect(h1.maxHp).toBe(Math.round(baseMaxHp * 1.25));
+    expect(h1.hp).toBe(h1.maxHp);
+
+    // Guest cannot force LEAVE_TOWN while host is connected; Host transitions PVE_TOWN -> WORLD_MAP
+    expect(m.leaveTown('h2')).toEqual({ ok: false, reason: 'UNAUTHORIZED' });
+    expect(m.leaveTown('h1').ok).toBe(true);
+    expect(m.getPhase()).toBe('WORLD_MAP');
+    expect(m.world.pve?.currentTownId).toBeNull();
+
+    // Enter Chapter 1 -> verify hearth_stew carries into combat, bounties progress, and buff clears on CHAPTER_COMPLETE!
+    expect(m.enterMapNode('h1', 'node_ch1_keep').ok).toBe(true);
+    expect(m.skipStory('h1').ok).toBe(true);
+    for (let i = 0; i < PHASE_DURATIONS.ROUND_INTRO * TICK_RATE + 3; i++) {
+      m.tick();
+    }
+    expect(m.getPhase()).toBe('ROUND_ACTIVE');
+    expect(m.world.pve?.activeTownBuff).toBe('hearth_stew');
+    expect(findPlayer(m.world, 'h1')!.maxHp).toBe(Math.round(baseMaxHp * 1.25));
+
+    // Add elite bounty to verify slay_elites tracking too
+    m.world.pve!.activeBounties.push({
+      bountyId: 'bounty_siege_breakers',
+      progress: 0,
+      completed: false,
+    });
+
+    // Destroy a prop -> destroy_props bounty increments
+    const prop = m.world.arena.props.find((pr) => pr.kind === 'crate' || pr.kind === 'barrel');
+    expect(prop).toBeDefined();
+    damageProp(m.world, prop!, 500, 0, 0, 'h1', createEmptyTickPhysicsEvents());
+    expect(
+      m.world.pve!.activeBounties.find((b) => b.bountyId === 'bounty_prop_demolition')?.progress,
+    ).toBeGreaterThanOrEqual(1);
+
+    // Clear entire ch1_crownhold_keep -> slay_enemies, slay_elites, clear_kingdom_stage progress + activeTownBuff cleared!
+    const ch1Spec = getPveScrollStage('ch1_crownhold_keep');
+    clearActiveZone(m);
+    for (let zi = 1; zi < ch1Spec.zones.length; zi++) {
+      triggerZone(m, zi);
+      clearActiveZone(m);
+    }
+    expect(m.getPhase()).toBe('CHAPTER_COMPLETE');
+    expect(m.world.pve?.activeTownBuff).toBeNull();
+    expect(
+      m.world.pve!.activeBounties.find((b) => b.bountyId === 'bounty_ironpaw_sweep')?.progress,
+    ).toBeGreaterThan(0);
+    expect(
+      m.world.pve!.activeBounties.find((b) => b.bountyId === 'bounty_siege_breakers')?.progress,
+    ).toBeGreaterThan(0);
+    const crownBounty = m.world.pve!.activeBounties.find(
+      (b) => b.bountyId === 'bounty_canopy_culling',
+    )!;
+    expect(crownBounty.completed).toBe(true);
+
+    // Return to Oakhaven & claim completed Crownlands bounty -> awards gold & XP, moves to completedBountyIds!
+    expect(m.enterMapNode('h1', 'node_town_oakhaven').ok).toBe(true);
+    const goldBeforeClaim = m.world.pve!.partyGold;
+    expect(m.townClaimBounty('h1', 'bounty_canopy_culling').ok).toBe(true);
+    expect(m.world.pve!.partyGold).toBe(goldBeforeClaim + 110);
+    expect(m.world.pve!.completedBountyIds).toContain('bounty_canopy_culling');
+    expect(m.world.pve!.activeBounties.some((b) => b.bountyId === 'bounty_canopy_culling')).toBe(
+      false,
+    );
+
+    // Verify stormbrew_tea (+12% speed, +30% mana regen), ember_roast (+18% attack), fortune_dumplings (+35% gold)
+    const buffRun = startBeltChapter('ch1_crownhold_keep');
+    const bh1 = findPlayer(buffRun.world, 'h1')!;
+    buffRun.tick();
+    const baseSpeed = bh1.mods.speedMult;
+    const baseDmg = bh1.mods.damageDealtMult;
+    bh1.mana = 50;
+    buffRun.tick();
+    const baseManaGain = bh1.mana - 50;
+
+    buffRun.world.pve!.activeTownBuff = 'stormbrew_tea';
+    recomputePlayerModifiers(buffRun.world, bh1);
+    bh1.mana = 50;
+    buffRun.tick();
+    expect(bh1.mods.speedMult).toBeCloseTo(baseSpeed * 1.12, 2);
+    expect(bh1.mana - 50).toBeGreaterThan(baseManaGain * 1.15);
+
+    buffRun.world.pve!.activeTownBuff = 'ember_roast';
+    recomputePlayerModifiers(buffRun.world, bh1);
+    buffRun.tick();
+    expect(bh1.mods.damageDealtMult).toBeCloseTo(baseDmg * 1.18, 2);
+
+    // fortune_dumplings (+35% gold pickup haul) & clears on CAMPAIGN_DEFEAT
+    buffRun.world.pve!.activeTownBuff = 'fortune_dumplings';
+    const goldBeforeCoin = buffRun.world.pve!.partyGold;
+    spawnPveLootEntity(buffRun.world, 'gold_coin', bh1.x, bh1.y, bh1.z);
+    stepPhysics(buffRun.world);
+    const gainWithDumplings = buffRun.world.pve!.partyGold - goldBeforeCoin;
+    buffRun.world.pve!.activeTownBuff = null;
+    const goldBeforePlain = buffRun.world.pve!.partyGold;
+    spawnPveLootEntity(buffRun.world, 'gold_coin', bh1.x, bh1.y, bh1.z);
+    stepPhysics(buffRun.world);
+    const gainPlain = buffRun.world.pve!.partyGold - goldBeforePlain;
+    expect(gainWithDumplings).toBeGreaterThan(gainPlain);
+
+    buffRun.world.pve!.activeTownBuff = 'ember_roast';
+    bh1.stocks = 1;
+    bh1.potions = 0;
+    bh1.y = buffRun.world.arena.blastZone.bottom + 120;
+    for (let i = 0; i < 3; i++) buffRun.tick();
+    expect(buffRun.getPhase()).toBe('CAMPAIGN_DEFEAT');
+    expect(buffRun.world.pve?.activeTownBuff).toBeNull();
   });
 });

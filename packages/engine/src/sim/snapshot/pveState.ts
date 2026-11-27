@@ -3,6 +3,7 @@ import {
   SNAPSHOT_QUANT_SCALE,
   clamp,
   getCampaignMission,
+  getPveScrollStage,
   isMainChapterId,
   normalizeCampaignMissionId,
   quantize,
@@ -14,8 +15,14 @@ import type {
   ForgedPveGear,
   HeroPveProgress,
   MainChapterId,
+  PackedPveBountyProgress,
   PackedPveState,
+  PveBountyId,
+  PveCurioOfferId,
+  PveNpcId,
   PveScrollBounds,
+  PveTownBuffId,
+  PveTownId,
   SideQuestId,
 } from '@monkeys-law/shared';
 import { isTrueEndingEligible } from '../pve.js';
@@ -34,6 +41,12 @@ export interface LobbyPveStateFallback {
   readonly partyGold?: number;
   readonly heroProgress?: Readonly<Record<string, HeroPveProgress>>;
   readonly forgedGear?: readonly ForgedPveGear[];
+  readonly currentTownId?: PveTownId | null;
+  readonly talkedNpcIds?: readonly PveNpcId[];
+  readonly activeTownBuff?: PveTownBuffId | null;
+  readonly activeBounties?: readonly PackedPveBountyProgress[];
+  readonly completedBountyIds?: readonly PveBountyId[];
+  readonly purchasedCurioIds?: readonly PveCurioOfferId[];
 }
 
 export interface BuildPackedPveStateOptions {
@@ -65,10 +78,10 @@ function packHeroProgressMap(
       xpToNext: Math.max(1, Math.trunc(prog.xpToNext)),
       statPoints: clamp(Math.trunc(prog.statPoints), 0, 200),
       stats: {
-        str: clamp(Math.trunc(prog.stats.str), 0, 30),
-        def: clamp(Math.trunc(prog.stats.def), 0, 30),
-        mag: clamp(Math.trunc(prog.stats.mag), 0, 30),
-        agi: clamp(Math.trunc(prog.stats.agi), 0, 30),
+        str: clamp(Math.trunc(prog.stats.str), 0, 50),
+        def: clamp(Math.trunc(prog.stats.def), 0, 50),
+        mag: clamp(Math.trunc(prog.stats.mag), 0, 50),
+        agi: clamp(Math.trunc(prog.stats.agi), 0, 50),
       },
       equippedWeaponId: prog.equippedWeaponId.slice(0, 64) || DEFAULT_PVE_WEAPON_ID,
       equippedCompanionId: prog.equippedCompanionId ? prog.equippedCompanionId.slice(0, 64) : null,
@@ -81,13 +94,23 @@ function packHeroProgressMap(
   return out;
 }
 
+function packActiveBounties(
+  bounties: readonly PackedPveBountyProgress[],
+): PackedPveBountyProgress[] {
+  return bounties.slice(0, 4).map((b) => ({
+    bountyId: b.bountyId,
+    progress: Math.max(0, Math.trunc(b.progress)),
+    completed: Boolean(b.completed),
+  }));
+}
+
 /**
  * Serializes active PvE campaign/side-quest state into a strictly valid `PackedPveState`
  * attached to both `ServerSnapshot` and `RoomStatePayload`.
  *
  * Prunes large static/modal payloads (`dialogueLines`, `crossroads`, `relicChoices`,
- * World Map node arrays, `heroProgress`, `forgedGear`) during `ROUND_ACTIVE`/`ROUND_INTRO`
- * unless `options.includeMapGraph` is explicitly requested (e.g. `RoomStatePayload`).
+ * World Map node arrays, `heroProgress`, `forgedGear`, and town NPC/bounty/curio lists)
+ * during `ROUND_ACTIVE`/`ROUND_INTRO` unless `options.includeMapGraph` is requested.
  */
 export function buildPackedPveState(
   world: WorldState,
@@ -100,20 +123,24 @@ export function buildPackedPveState(
       return undefined;
     }
     const mission = getCampaignMission(normalizeCampaignMissionId(lobbyFallback.missionId));
-    const completedChapters = lobbyFallback.completedChapters.slice(0, 12);
-    const completedSideQuests = lobbyFallback.completedSideQuests.slice(0, 4);
-    const discoveredSecrets = lobbyFallback.discoveredSecrets.slice(0, 6);
+    const completedChapters = lobbyFallback.completedChapters.slice(0, 24);
+    const completedSideQuests = lobbyFallback.completedSideQuests.slice(0, 12);
+    const discoveredSecrets = lobbyFallback.discoveredSecrets.slice(0, 12);
     const hasHeroProg =
       lobbyFallback.heroProgress && Object.keys(lobbyFallback.heroProgress).length > 0;
+    const isBelt = !mission.isSideQuest && isMainChapterId(mission.id);
+    const totalWavesRaw = isBelt
+      ? getPveScrollStage(mission.id).zones.length
+      : mission.waves.length;
     return {
       missionId: mission.id,
       isSideQuest: mission.isSideQuest,
-      chapterNumber: clamp(Math.trunc(mission.chapterNumber), 0, 12),
+      chapterNumber: clamp(Math.trunc(mission.chapterNumber), 0, 24),
       chapterTitle: mission.title.slice(0, 64) || 'Chapter',
       chapterTitleZh: mission.titleZh.slice(0, 64) || '章节',
       difficulty: world.difficulty,
       waveIndex: 0,
-      totalWaves: clamp(Math.trunc(mission.waves.length), 1, 8),
+      totalWaves: clamp(Math.trunc(totalWavesRaw), 1, 12),
       enemiesRemaining: 0,
       enemiesDefeatedTotal: 0,
       activeRelicIds: lobbyFallback.activeRelicIds.slice(0, 16),
@@ -125,20 +152,34 @@ export function buildPackedPveState(
         0,
         quantize(lobbyFallback.campaignElapsedSec ?? 0, SNAPSHOT_QUANT_SCALE),
       ),
-      stageStyle: isMainChapterId(mission.id) ? 'belt_scroll' : 'arena',
+      stageStyle: isBelt ? 'belt_scroll' : 'arena',
       ...(lobbyFallback.currentNodeId ? { currentNodeId: lobbyFallback.currentNodeId } : {}),
       ...(lobbyFallback.unlockedNodeIds
-        ? { unlockedNodeIds: lobbyFallback.unlockedNodeIds.slice(0, 32) }
+        ? { unlockedNodeIds: lobbyFallback.unlockedNodeIds.slice(0, 48) }
         : {}),
       ...(lobbyFallback.completedNodeIds
-        ? { completedNodeIds: lobbyFallback.completedNodeIds.slice(0, 32) }
+        ? { completedNodeIds: lobbyFallback.completedNodeIds.slice(0, 48) }
         : {}),
       ...(lobbyFallback.partyGold !== undefined
         ? { partyGold: Math.max(0, Math.trunc(lobbyFallback.partyGold)) }
         : {}),
       ...(hasHeroProg ? { heroProgress: packHeroProgressMap(lobbyFallback.heroProgress!) } : {}),
       ...(lobbyFallback.forgedGear && lobbyFallback.forgedGear.length > 0
-        ? { forgedGear: lobbyFallback.forgedGear.slice(0, 16) }
+        ? { forgedGear: lobbyFallback.forgedGear.slice(0, 24) }
+        : {}),
+      ...(lobbyFallback.currentTownId ? { currentTownId: lobbyFallback.currentTownId } : {}),
+      ...(lobbyFallback.talkedNpcIds && lobbyFallback.talkedNpcIds.length > 0
+        ? { talkedNpcIds: lobbyFallback.talkedNpcIds.slice(0, 24) }
+        : {}),
+      ...(lobbyFallback.activeTownBuff ? { activeTownBuff: lobbyFallback.activeTownBuff } : {}),
+      ...(lobbyFallback.activeBounties && lobbyFallback.activeBounties.length > 0
+        ? { activeBounties: packActiveBounties(lobbyFallback.activeBounties) }
+        : {}),
+      ...(lobbyFallback.completedBountyIds && lobbyFallback.completedBountyIds.length > 0
+        ? { completedBountyIds: lobbyFallback.completedBountyIds.slice(0, 24) }
+        : {}),
+      ...(lobbyFallback.purchasedCurioIds && lobbyFallback.purchasedCurioIds.length > 0
+        ? { purchasedCurioIds: lobbyFallback.purchasedCurioIds.slice(0, 16) }
         : {}),
     };
   }
@@ -193,12 +234,12 @@ export function buildPackedPveState(
   return {
     missionId: pve.missionId,
     isSideQuest: pve.isSideQuest,
-    chapterNumber: clamp(Math.trunc(pve.chapterNumber), 0, 12),
+    chapterNumber: clamp(Math.trunc(pve.chapterNumber), 0, 24),
     chapterTitle: pve.chapterTitle.slice(0, 64) || 'Chapter',
     chapterTitleZh: pve.chapterTitleZh.slice(0, 64) || '章节',
     difficulty: world.difficulty,
-    waveIndex: clamp(Math.trunc(pve.waveIndex), 0, 8),
-    totalWaves: clamp(Math.trunc(pve.totalWaves), 1, 8),
+    waveIndex: clamp(Math.trunc(pve.waveIndex), 0, 12),
+    totalWaves: clamp(Math.trunc(pve.totalWaves), 1, 12),
     enemiesRemaining: Math.max(0, Math.trunc(activeEnemies)),
     enemiesDefeatedTotal: Math.max(0, Math.trunc(pve.enemiesDefeatedTotal)),
     ...(objective !== undefined ? { objective } : {}),
@@ -219,10 +260,10 @@ export function buildPackedPveState(
       ? { relicChoices: pve.relicChoices.slice(0, 3) }
       : {}),
     ...(includeRelicModal ? { relicPickedId: pve.relicPickedId } : {}),
-    completedChapters: pve.completedChapters.slice(0, 12),
-    completedSideQuests: pve.completedSideQuests.slice(0, 4),
+    completedChapters: pve.completedChapters.slice(0, 24),
+    completedSideQuests: pve.completedSideQuests.slice(0, 12),
     ...(pve.unlockedSideQuestId !== null ? { unlockedSideQuestId: pve.unlockedSideQuestId } : {}),
-    discoveredSecrets: pve.discoveredSecrets.slice(0, 6),
+    discoveredSecrets: pve.discoveredSecrets.slice(0, 12),
     trueEndingUnlocked: pve.trueEndingUnlocked,
     campaignElapsedSec: Math.max(0, quantize(pve.campaignElapsedSec, SNAPSHOT_QUANT_SCALE)),
     ...(pve.nextMissionId !== null ? { nextMissionId: pve.nextMissionId } : {}),
@@ -230,15 +271,27 @@ export function buildPackedPveState(
     stageStyle: pve.stageStyle,
     ...(pve.scrollBounds !== null ? { scrollBounds: packScrollBounds(pve.scrollBounds) } : {}),
     partyGold: Math.max(0, Math.trunc(pve.partyGold)),
+    ...(pve.activeTownBuff !== null ? { activeTownBuff: pve.activeTownBuff } : {}),
+    ...(pve.activeBounties.length > 0
+      ? { activeBounties: packActiveBounties(pve.activeBounties) }
+      : {}),
     ...(!isHotCombatTick
       ? {
           currentNodeId: pve.currentNodeId,
-          unlockedNodeIds: pve.unlockedNodeIds.slice(0, 32),
-          completedNodeIds: pve.completedNodeIds.slice(0, 32),
+          unlockedNodeIds: pve.unlockedNodeIds.slice(0, 48),
+          completedNodeIds: pve.completedNodeIds.slice(0, 48),
           ...(Object.keys(pve.heroProgress).length > 0
             ? { heroProgress: packHeroProgressMap(pve.heroProgress) }
             : {}),
-          ...(pve.forgedGear.length > 0 ? { forgedGear: pve.forgedGear.slice(0, 16) } : {}),
+          ...(pve.forgedGear.length > 0 ? { forgedGear: pve.forgedGear.slice(0, 24) } : {}),
+          ...(pve.currentTownId !== null ? { currentTownId: pve.currentTownId } : {}),
+          ...(pve.talkedNpcIds.length > 0 ? { talkedNpcIds: pve.talkedNpcIds.slice(0, 24) } : {}),
+          ...(pve.completedBountyIds.length > 0
+            ? { completedBountyIds: pve.completedBountyIds.slice(0, 24) }
+            : {}),
+          ...(pve.purchasedCurioIds.length > 0
+            ? { purchasedCurioIds: pve.purchasedCurioIds.slice(0, 16) }
+            : {}),
         }
       : {}),
     ...(includeCrossroads && pve.crossroads ? { crossroads: pve.crossroads } : {}),

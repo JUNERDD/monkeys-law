@@ -24,11 +24,15 @@ import {
 
 const AUBERGOLIATH_RADIUS = FIGHTER_BY_ID.aubergoliath.radius; // 27
 
-const NEW_LARGE_MAP_IDS: readonly MapId[] = [
+const STRICT_LAYOUT_MAP_IDS: readonly MapId[] = [
   'emerald_canopy',
   'frostpeak_glacier',
   'sunken_abyss',
   'astral_colosseum',
+  'sunspire_bazaar',
+  'clockwork_harbor',
+  'whispering_bamboo',
+  'obsidian_throne',
 ];
 
 function getCentralSpawnDecks(
@@ -47,9 +51,9 @@ function getCentralSpawnDecks(
   );
 }
 
-describe('Stage Layouts — All 8 Arenas (4 Standard + 4 Large/Grand/Colossal)', () => {
+describe('Stage Layouts — All 12 Arenas (5 Standard + 7 Large/Grand/Colossal)', () => {
   it('resolves every canonical MapId via getStageLayout with unique IDs and within platform/prop caps', () => {
-    expect(MAP_IDS).toHaveLength(8);
+    expect(MAP_IDS).toHaveLength(12);
 
     for (const mapId of MAP_IDS) {
       const layout = getStageLayout(mapId);
@@ -126,12 +130,12 @@ describe('Stage Layouts — All 8 Arenas (4 Standard + 4 Large/Grand/Colossal)',
     }
   });
 
-  it('keeps all platform centers within playableBounds and all extents strictly inside blastZone across all 8 maps', () => {
+  it('keeps all platform centers within playableBounds and all extents strictly inside blastZone across all 12 maps', () => {
     for (const mapId of MAP_IDS) {
       const catalog = getMapCatalogEntry(mapId);
       const { playableBounds: pb, blastZone: bz } = catalog;
       const { platforms, propAnchors } = getStageLayout(mapId);
-      const isNewLargeMap = NEW_LARGE_MAP_IDS.includes(mapId);
+      const isStrictMap = STRICT_LAYOUT_MAP_IDS.includes(mapId);
 
       for (const plat of platforms) {
         const ampX = plat.moveAmpX ?? 0;
@@ -141,7 +145,7 @@ describe('Stage Layouts — All 8 Arenas (4 Standard + 4 Large/Grand/Colossal)',
         const minY = plat.y - ampY - plat.h * 0.5;
         const maxY = plat.y + ampY + plat.h * 0.5;
 
-        // Centers stay within playableBounds on all 8 maps
+        // Centers stay within playableBounds on all 12 maps
         expect(plat.x, `${mapId}:${plat.id} x >= playableBounds.left`).toBeGreaterThanOrEqual(
           pb.left,
         );
@@ -155,14 +159,14 @@ describe('Stage Layouts — All 8 Arenas (4 Standard + 4 Large/Grand/Colossal)',
           pb.bottom,
         );
 
-        // Full extents (including sinusoidal motion) stay strictly inside blastZone on all 8 maps
+        // Full extents (including sinusoidal motion) stay strictly inside blastZone on all 12 maps
         expect(minX, `${mapId}:${plat.id} minX > bz.left`).toBeGreaterThan(bz.left);
         expect(maxX, `${mapId}:${plat.id} maxX < bz.right`).toBeLessThan(bz.right);
         expect(minY, `${mapId}:${plat.id} minY > bz.top`).toBeGreaterThan(bz.top);
         expect(maxY, `${mapId}:${plat.id} maxY < bz.bottom`).toBeLessThan(bz.bottom);
 
-        // All 4 new Large/Grand/Colossal maps also keep full extents (with travel) inside playableBounds
-        if (isNewLargeMap) {
+        // All 8 expansion maps keep full extents (with travel) inside playableBounds
+        if (isStrictMap) {
           expect(minX, `${mapId}:${plat.id} minX >= pb.left`).toBeGreaterThanOrEqual(pb.left);
           expect(maxX, `${mapId}:${plat.id} maxX <= pb.right`).toBeLessThanOrEqual(pb.right);
           expect(minY, `${mapId}:${plat.id} minY >= pb.top`).toBeGreaterThanOrEqual(pb.top);
@@ -182,7 +186,7 @@ describe('Stage Layouts — All 8 Arenas (4 Standard + 4 Large/Grand/Colossal)',
         expect(minY, `${mapId}:${anchor.anchorId} minY > bz.top`).toBeGreaterThan(bz.top);
         expect(maxY, `${mapId}:${anchor.anchorId} maxY < bz.bottom`).toBeLessThan(bz.bottom);
 
-        if (isNewLargeMap) {
+        if (isStrictMap) {
           expect(minX, `${mapId}:${anchor.anchorId} minX >= pb.left`).toBeGreaterThanOrEqual(
             pb.left,
           );
@@ -198,8 +202,8 @@ describe('Stage Layouts — All 8 Arenas (4 Standard + 4 Large/Grand/Colossal)',
     }
   });
 
-  it('guarantees every prop anchor rests cleanly on a supporting platform with zero prop-vs-prop overlap on the 4 new maps', () => {
-    for (const mapId of NEW_LARGE_MAP_IDS) {
+  it('guarantees every prop anchor rests cleanly on a supporting platform with zero prop-vs-prop overlap on all 8 expansion maps', () => {
+    for (const mapId of STRICT_LAYOUT_MAP_IDS) {
       const { platforms, propAnchors } = getStageLayout(mapId);
 
       for (const anchor of propAnchors) {
@@ -288,8 +292,8 @@ describe('Stage Layouts — All 8 Arenas (4 Standard + 4 Large/Grand/Colossal)',
           ).toBe(false);
         }
 
-        // On all 4 new maps (plus crownhold_keep & sky_citadel), central solid spawn corridors have ZERO prop overlap
-        if (NEW_LARGE_MAP_IDS.includes(mapId)) {
+        // On all 8 expansion maps, central solid spawn corridors have ZERO prop overlap
+        if (STRICT_LAYOUT_MAP_IDS.includes(mapId)) {
           for (const anchor of propAnchors) {
             const stats = PROP_STATS[anchor.kind];
             const propLeft = anchor.x - stats.w * 0.5;
@@ -311,8 +315,8 @@ describe('Stage Layouts — All 8 Arenas (4 Standard + 4 Large/Grand/Colossal)',
     }
   });
 
-  it('gives every lower-chamber vault spring on all 4 new maps an unobstructed vertical return shaft', () => {
-    for (const mapId of NEW_LARGE_MAP_IDS) {
+  it('gives every lower-chamber vault spring on all 8 expansion maps an unobstructed vertical return shaft', () => {
+    for (const mapId of STRICT_LAYOUT_MAP_IDS) {
       const { platforms } = getStageLayout(mapId);
       const vaultSprings = platforms.filter((p) => p.kind === 'spring' && p.styleTag === 'vault');
       expect(
@@ -404,7 +408,7 @@ describe('Stage Layouts — All 8 Arenas (4 Standard + 4 Large/Grand/Colossal)',
     expect(getStageLayout('sunken_abyss').secretAlcoves).toBe(abyssAlcoves);
     expect(getStageSecretAlcoves('crownhold_keep')).toHaveLength(0);
 
-    // 4. Oracle Monolith (`egg_oracle_monolith`) on frostpeak_glacier & astral_colosseum
+    // 4. Oracle Monolith (`egg_oracle_monolith`) on frostpeak_glacier, astral_colosseum & obsidian_throne
     const glacierOracle = findProp('frostpeak_glacier', 'egg_oracle_monolith');
     expect(glacierOracle).toBeDefined();
     expect(glacierOracle!.x).toBe(1680);
@@ -414,9 +418,39 @@ describe('Stage Layouts — All 8 Arenas (4 Standard + 4 Large/Grand/Colossal)',
     expect(astralOracle).toBeDefined();
     expect(astralOracle!.x).toBe(-1980);
     expect(astralOracle!.y).toBe(-540);
+
+    const obsidianOracle = findProp('obsidian_throne', 'egg_oracle_monolith');
+    expect(obsidianOracle).toBeDefined();
+    expect(obsidianOracle!.x).toBe(-1980);
+    expect(obsidianOracle!.y).toBe(-540);
+
+    // 5. Expansion Easter eggs & secret alcoves on sunspire_bazaar & clockwork_harbor
+    const sunspirePaw = findProp('sunspire_bazaar', 'egg_golden_paw');
+    expect(sunspirePaw).toBeDefined();
+    expect(sunspirePaw!.x).toBe(0);
+    expect(sunspirePaw!.y).toBe(-580);
+
+    for (const id of ['egg_arcade_triad_1', 'egg_arcade_triad_2', 'egg_arcade_triad_3'] as const) {
+      const crystal = findProp('clockwork_harbor', id);
+      expect(crystal, `clockwork_harbor missing ${id}`).toBeDefined();
+      expect(crystal!.kind).toBe('crystal');
+    }
+    const harborWall = findPlat('clockwork_harbor', 'secret_tearoom_wall');
+    expect(harborWall).toBeDefined();
+    expect(harborWall!.kind).toBe('breakable_wall');
+    expect(harborWall!.x).toBe(1920);
+    const harborAlcoves = getStageSecretAlcoves('clockwork_harbor');
+    expect(harborAlcoves).toHaveLength(1);
+    expect(harborAlcoves[0]).toMatchObject({
+      id: 'referee_tearoom',
+      wallPlatformId: 'secret_tearoom_wall',
+      minX: 1930,
+      stashX: 2010,
+      stashY: 436,
+    });
   });
 
-  it('implements signature stage mechanics and exact layout budgets for all 4 new Large/Grand/Colossal maps', () => {
+  it('implements signature stage mechanics and exact layout budgets for all 8 expansion maps', () => {
     // Emerald Canopy (34 platforms, 22 props)
     const canopy = getStageLayout('emerald_canopy');
     expect(canopy.platforms).toHaveLength(34);
@@ -475,5 +509,45 @@ describe('Stage Layouts — All 8 Arenas (4 Standard + 4 Large/Grand/Colossal)',
     ).toBe(2);
     expect(astral.platforms.filter((p) => p.kind === 'bumper').length).toBeGreaterThanOrEqual(4);
     expect(astral.platforms.some((p) => p.id === 'astral_void_catwalk' && p.y === 720)).toBe(true);
+
+    // Sunspire Bazaar (large: 34 platforms, 23 props)
+    const sunspire = getStageLayout('sunspire_bazaar');
+    expect(sunspire.platforms).toHaveLength(34);
+    expect(sunspire.propAnchors).toHaveLength(23);
+    expect(sunspire.platforms.some((p) => p.kind === 'breakable_floor')).toBe(true);
+    expect(
+      sunspire.platforms.filter((p) => p.kind === 'breakable_wall').length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(sunspire.platforms.filter((p) => p.kind === 'moving' && p.moveAmpY === 200).length).toBe(
+      2,
+    );
+    expect(sunspire.platforms.some((p) => p.kind === 'crumbling')).toBe(true);
+
+    // Clockwork Harbor (grand: 36 platforms, 25 props)
+    const harbor = getStageLayout('clockwork_harbor');
+    expect(harbor.platforms).toHaveLength(36);
+    expect(harbor.propAnchors).toHaveLength(25);
+    expect(harbor.platforms.filter((p) => p.kind === 'conveyor').length).toBe(2);
+    expect(harbor.platforms.filter((p) => p.kind === 'breakable_floor').length).toBe(2);
+    expect(harbor.platforms.filter((p) => p.kind === 'breakable_wall').length).toBe(3);
+
+    // Whispering Bamboo (standard: 26 platforms, 16 props)
+    const bamboo = getStageLayout('whispering_bamboo');
+    expect(bamboo.platforms).toHaveLength(26);
+    expect(bamboo.propAnchors).toHaveLength(16);
+    expect(bamboo.platforms.some((p) => p.kind === 'breakable_floor')).toBe(true);
+    expect(bamboo.platforms.filter((p) => p.kind === 'breakable_wall').length).toBe(2);
+    expect(bamboo.platforms.some((p) => p.kind === 'crumbling')).toBe(true);
+
+    // Obsidian Throne (colossal: 40 platforms, 28 props)
+    const obsidian = getStageLayout('obsidian_throne');
+    expect(obsidian.platforms).toHaveLength(40);
+    expect(obsidian.propAnchors).toHaveLength(28);
+    expect(
+      obsidian.platforms.find((p) => p.id === 'obsidian_tribunal_dais')?.w,
+    ).toBeGreaterThanOrEqual(1400);
+    expect(obsidian.platforms.filter((p) => p.kind === 'bumper').length).toBeGreaterThanOrEqual(4);
+    expect(obsidian.platforms.filter((p) => p.kind === 'breakable_floor').length).toBe(4);
+    expect(obsidian.platforms.filter((p) => p.kind === 'breakable_wall').length).toBe(2);
   });
 });

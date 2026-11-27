@@ -11,9 +11,15 @@ import type {
   MainChapterId,
   OracleProphecySnapshot,
   PackedCrossroadsState,
+  PackedPveBountyProgress,
+  PveBountyId,
+  PveCurioOfferId,
   PveEncounterKind,
+  PveNpcId,
   PveScrollBounds,
   PveSideObjectiveKind,
+  PveTownBuffId,
+  PveTownId,
   PveWorldMapNodeId,
   SideQuestId,
   SquadRelicBonuses,
@@ -127,6 +133,12 @@ export interface PveWorldRuntimeState {
   scrollZoneIndex: number;
   scrollZoneActive: boolean;
   scrollZoneClearedFlags: boolean[];
+  scrollZonePropsSpawnedFlags: boolean[];
+  scrollPropSeq: number;
+  scrollZoneElapsedSec: number;
+  scrollZoneTriggeredReinforcements: boolean[];
+  scrollZoneHoldoutRemainingSec: number;
+  scrollZoneCampCompleted: boolean;
   scrollZoneHazardTimer: number;
   currentNodeId: PveWorldMapNodeId;
   unlockedNodeIds: PveWorldMapNodeId[];
@@ -137,6 +149,12 @@ export interface PveWorldRuntimeState {
   crossroads: PackedCrossroadsState | null;
   crossroadsForgingTicks: number;
   pendingWaveTwist: CrossroadsWaveTwist;
+  currentTownId: PveTownId | null;
+  talkedNpcIds: PveNpcId[];
+  activeTownBuff: PveTownBuffId | null;
+  activeBounties: PackedPveBountyProgress[];
+  completedBountyIds: PveBountyId[];
+  purchasedCurioIds: PveCurioOfferId[];
   bossBanterSentKeys: string[];
   rangedHitsLanded: number;
   totalHitsLanded: number;
