@@ -130,6 +130,13 @@ export const PingMessageSchema = z
   })
   .strict();
 
+export const ClientVisibilityMessageSchema = z
+  .object({
+    type: z.literal('CLIENT_VISIBILITY'),
+    hidden: z.boolean(),
+  })
+  .strict();
+
 export const ClientMessageSchema = z.discriminatedUnion('type', [
   JoinRoomMessageSchema,
   SelectFighterMessageSchema,
@@ -143,6 +150,7 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   LeaveRoomMessageSchema,
   AbortMatchMessageSchema,
   PingMessageSchema,
+  ClientVisibilityMessageSchema,
   AdvanceStoryMessageSchema,
   SkipStoryMessageSchema,
   PickRelicMessageSchema,
@@ -175,4 +183,5 @@ export type PlayAgainMessage = z.infer<typeof PlayAgainMessageSchema>;
 export type LeaveRoomMessage = z.infer<typeof LeaveRoomMessageSchema>;
 export type AbortMatchMessage = z.infer<typeof AbortMatchMessageSchema>;
 export type PingMessage = z.infer<typeof PingMessageSchema>;
+export type ClientVisibilityMessage = z.infer<typeof ClientVisibilityMessageSchema>;
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;

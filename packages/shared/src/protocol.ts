@@ -6,6 +6,7 @@ export * from './protocol/serverMessages.js';
 export * from './protocol/rest.js';
 export * from './protocol/binary/index.js';
 export {
+  isFastValidClientVisibilityMessage,
   isFastValidInputMessage,
   isFastValidSnapshotMessage,
   isPlainRecord,
