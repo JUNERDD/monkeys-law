@@ -30,7 +30,7 @@ _Asymmetric arcade start screen with live attract-mode combat, mode selector, an
 **Monkey's Law** blends fast-paced 2D platform fighting with real-time AI rule modding and a 12-chapter online co-op campaign — running entirely in the browser with a single `30Hz` authoritative Node.js server and `60fps` Canvas 2D client.
 
 - **Arena Brawl (1–6 Players PvP):** Battle across sprawling multi-tier destructible stages with auto-filled tactical bots. Between rounds, players submit natural-language wishes (`<= 160` chars) and the **Monkey's Paw AI Referee** compiles them into live JavaScript mods in seconds — twisting greedy or "cheating" wishes into slapstick balance instead of refusing them. Up to **6 active rule slots** stack simultaneously with eviction voting and shareable playable Rule Deck links (`/?deck=...`).
-- **Co-op Story Campaign (_Chronicles of the Shattered Crown_):** Team up solo or with 1–6 players across **12 main chapters**, **4 optional side quests**, **12 persistent squad relics**, **6 hidden secrets**, and **4 difficulty tiers** (`Casual` → `Nightmare`), driven by an AI Story Director and boss chaos mutators.
+- **Co-op Story Campaign (_Chronicles of the Shattered Crown_):** Team up solo or with 1–6 players across **12 main chapters**, **4 optional side quests**, **12 persistent squad relics**, **6 hidden secrets**, and **4 difficulty tiers** (`Casual` → `Nightmare`), featuring a full-screen storybook Kingdom Overworld map, widescreen story CG briefings, an AI Story Director, and boss chaos mutators.
 - **Automatic Bilingual Support (`en` / `zh-CN`):** Automatically detects the visitor's browser language (`navigator.languages` / `navigator.language`, live `languagechange` updates, plus `?lang=` URL overrides) with instant manual switching. Even AI-compiled rule cards, canvas labels, combat announcements, and voiceovers localize dynamically for every player in the same lobby.
 
 ---
@@ -121,14 +121,14 @@ flowchart LR
   server -->|"WAL Atomic Tx (node:sqlite)"| sqlite["SQLite Store<br/>Rule Decks & Daily Quotas"]
 ```
 
-| Package                 | Path                | Responsibility                                                                                                                                         |
-| ----------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@monkeys-law/shared`   | `packages/shared`   | Zero-dependency wire protocol, Zod & fast validators, fighters, stages, weapons, campaign catalog, provider catalog, Mod API types, seeded PRNG        |
-| `@monkeys-law/engine`   | `packages/engine`   | Headless `30Hz` platform-fighter physics, PvE waves/bosses, tactical bots, resource quotas, circuit breaker, match state machine                       |
-| `@monkeys-law/sandbox`  | `packages/sandbox`  | Per-mod `quickjs-emscripten` WASM runtimes, guest realm hardening, bounded command envelope parsing                                                    |
-| `@monkeys-law/compiler` | `packages/compiler` | Monkey's Paw Referee & Story Director prompts, SSRF-hardened LLM adapters, Acorn AST gate, 20-tick dry-run verifier, fallback decks                    |
-| `@monkeys-law/server`   | `apps/server`       | Authoritative HTTP/WebSocket server, WebSocket connection guard & heartbeat, compile worker pool, SQLite deck/quota store, provider admin & BYOK vault |
-| `@monkeys-law/web`      | `apps/web`          | Vite 8 + React 19 + Tailwind 4 client, Canvas 2D renderer, procedural Web Audio SFX/VO/BGM, auto-detecting bilingual i18n                              |
+| Package                 | Path                | Responsibility                                                                                                                                           |
+| ----------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@monkeys-law/shared`   | `packages/shared`   | Zero-dependency wire protocol, Zod & fast validators, fighters, stages, weapons, campaign catalog, provider catalog, Mod API types, seeded PRNG          |
+| `@monkeys-law/engine`   | `packages/engine`   | Headless `30Hz` platform-fighter physics, PvE waves/bosses, tactical bots, resource quotas, circuit breaker, match state machine                         |
+| `@monkeys-law/sandbox`  | `packages/sandbox`  | Per-mod `quickjs-emscripten` WASM runtimes, guest realm hardening, bounded command envelope parsing                                                      |
+| `@monkeys-law/compiler` | `packages/compiler` | Monkey's Paw Referee & Story Director prompts, SSRF-hardened LLM adapters, Acorn AST gate, 20-tick dry-run verifier, fallback decks                      |
+| `@monkeys-law/server`   | `apps/server`       | Authoritative HTTP/WebSocket server, WebSocket connection guard & heartbeat, compile worker pool, SQLite deck/quota store, provider admin & BYOK vault   |
+| `@monkeys-law/web`      | `apps/web`          | Vite 8 + React 19 + Tailwind 4 client, hand-inked cel-vector Canvas 2D / WebGL2 renderer, procedural Web Audio SFX/VO/BGM, auto-detecting bilingual i18n |
 
 ---
 
