@@ -1,6 +1,6 @@
 import { clamp } from '@monkeys-law/shared';
 import type { MapPickupKind, PackedPlayer } from '@monkeys-law/shared';
-import { computeMeleeWeaponHandRig } from './mascotHandRigMelee.js';
+import { computeMeleeWeaponHandRig, fillScratchWeaponHandRig } from './mascotHandRigMelee.js';
 import { computeThreePhaseCurve, getLocalAimPitch, lerp } from './mascotTypes.js';
 import type { FighterHandRig } from './mascotTypes.js';
 
@@ -16,27 +16,43 @@ export function computeWeaponHandRig(
   const aimPitch = getLocalAimPitch(p, 0.52);
 
   if (p.actionState === 'ledge_hang') {
-    return {
-      back: { x: r * 0.62, y: -r * 0.62, angle: -0.7, scale: 1, style: 'grip' },
-      front: { x: r * 0.82, y: -r * 0.56, angle: -0.5, scale: 1, style: 'grip' },
-      weaponAnchorX: r * 0.82,
-      weaponAnchorY: -r * 0.56,
-      weaponAngle: -0.9,
-      weaponSwingActive: false,
-      weaponSwingFade: 0,
-    };
+    return fillScratchWeaponHandRig(
+      r * 0.62,
+      -r * 0.62,
+      -0.7,
+      1,
+      'grip',
+      r * 0.82,
+      -r * 0.56,
+      -0.5,
+      1,
+      'grip',
+      r * 0.82,
+      -r * 0.56,
+      -0.9,
+      false,
+      0,
+    );
   }
   if (p.actionState === 'hitstun' || p.actionState === 'dizzy') {
     const flail = Math.sin(time * 26) * r * 0.16;
-    return {
-      back: { x: -r * 0.92, y: -r * 0.42 + flail, angle: -2.4, scale: 1, style: 'open' },
-      front: { x: r * 0.88, y: -r * 0.36 - flail, angle: -0.5, scale: 1, style: 'open' },
-      weaponAnchorX: r * 0.88,
-      weaponAnchorY: -r * 0.36 - flail,
-      weaponAngle: -0.6 + flail * 0.04,
-      weaponSwingActive: false,
-      weaponSwingFade: 0,
-    };
+    return fillScratchWeaponHandRig(
+      -r * 0.92,
+      -r * 0.42 + flail,
+      -2.4,
+      1,
+      'open',
+      r * 0.88,
+      -r * 0.36 - flail,
+      -0.5,
+      1,
+      'open',
+      r * 0.88,
+      -r * 0.36 - flail,
+      -0.6 + flail * 0.04,
+      false,
+      0,
+    );
   }
 
   if (weaponKind === 'hammer' || weaponKind === 'greatsword' || weaponKind === 'katana') {
@@ -58,21 +74,23 @@ export function computeWeaponHandRig(
     const anchorY = r * 0.04 + idleBob;
     const supportDist = r * (isRail ? 0.62 : 0.46);
 
-    return {
-      front: { x: anchorX, y: anchorY, angle, scale: 1, style: 'grip' },
-      back: {
-        x: anchorX + cosA * supportDist,
-        y: anchorY + sinA * supportDist + r * 0.08,
-        angle,
-        scale: 0.94,
-        style: 'grip',
-      },
-      weaponAnchorX: anchorX,
-      weaponAnchorY: anchorY,
-      weaponAngle: angle,
-      weaponSwingActive: usingItem && recoilT > 0.2,
-      weaponSwingFade: recoilT,
-    };
+    return fillScratchWeaponHandRig(
+      anchorX + cosA * supportDist,
+      anchorY + sinA * supportDist + r * 0.08,
+      angle,
+      0.94,
+      'grip',
+      anchorX,
+      anchorY,
+      angle,
+      1,
+      'grip',
+      anchorX,
+      anchorY,
+      angle,
+      usingItem && recoilT > 0.2,
+      recoilT,
+    );
   }
 
   // 4a) 2H Horizontal Frost Lance Staff: frost_staff
@@ -99,21 +117,23 @@ export function computeWeaponHandRig(
 
     const cosA = Math.cos(angle);
     const sinA = Math.sin(angle);
-    return {
-      front: { x: anchorX, y: anchorY, angle, scale: punchScale, style: 'grip' },
-      back: {
-        x: anchorX - cosA * r * 0.26,
-        y: anchorY - sinA * r * 0.26 + r * 0.14,
-        angle,
-        scale: 0.94,
-        style: 'grip',
-      },
-      weaponAnchorX: anchorX,
-      weaponAnchorY: anchorY,
-      weaponAngle: angle,
-      weaponSwingActive: curve !== null && curve.activeAlpha > 0.02,
-      weaponSwingFade: curve ? curve.activeAlpha : 0,
-    };
+    return fillScratchWeaponHandRig(
+      anchorX - cosA * r * 0.26,
+      anchorY - sinA * r * 0.26 + r * 0.14,
+      angle,
+      0.94,
+      'grip',
+      anchorX,
+      anchorY,
+      angle,
+      punchScale,
+      'grip',
+      anchorX,
+      anchorY,
+      angle,
+      curve !== null && curve.activeAlpha > 0.02,
+      curve ? curve.activeAlpha : 0,
+    );
   }
 
   // 4b) 2H Sky-Calling Elemental Staff: lightning_rod
@@ -144,21 +164,23 @@ export function computeWeaponHandRig(
 
     const cosA = Math.cos(angle);
     const sinA = Math.sin(angle);
-    return {
-      front: { x: anchorX, y: anchorY, angle, scale: punchScale, style: 'grip' },
-      back: {
-        x: anchorX - cosA * r * 0.26,
-        y: anchorY - sinA * r * 0.26 + r * 0.14,
-        angle,
-        scale: 0.94,
-        style: 'grip',
-      },
-      weaponAnchorX: anchorX,
-      weaponAnchorY: anchorY,
-      weaponAngle: angle,
-      weaponSwingActive: curve !== null && curve.activeAlpha > 0.02,
-      weaponSwingFade: curve ? curve.activeAlpha : 0,
-    };
+    return fillScratchWeaponHandRig(
+      anchorX - cosA * r * 0.26,
+      anchorY - sinA * r * 0.26 + r * 0.14,
+      angle,
+      0.94,
+      'grip',
+      anchorX,
+      anchorY,
+      angle,
+      punchScale,
+      'grip',
+      anchorX,
+      anchorY,
+      angle,
+      curve !== null && curve.activeAlpha > 0.02,
+      curve ? curve.activeAlpha : 0,
+    );
   }
 
   // 5) 1H Overhand Throwables / Explosives / Traps: bomb, boomerang, spring_mine
@@ -192,34 +214,44 @@ export function computeWeaponHandRig(
       }
     }
 
-    return {
-      front: { x: frontX, y: frontY, angle, scale: punchScale, style: 'grip' },
-      back: { x: backX, y: backY, angle: 0.2, scale: 0.94, style: 'open' },
-      weaponAnchorX: frontX,
-      weaponAnchorY: frontY,
-      weaponAngle: angle,
-      weaponSwingActive: curve !== null && curve.activeAlpha > 0.02,
-      weaponSwingFade: curve ? curve.activeAlpha : 0,
-    };
+    return fillScratchWeaponHandRig(
+      backX,
+      backY,
+      0.2,
+      0.94,
+      'open',
+      frontX,
+      frontY,
+      angle,
+      punchScale,
+      'grip',
+      frontX,
+      frontY,
+      angle,
+      curve !== null && curve.activeAlpha > 0.02,
+      curve ? curve.activeAlpha : 0,
+    );
   }
 
   // 6) Consumables held up proudly: peach_heal, star_orb, ult_core
   const raiseLift = usingItem ? -r * 0.42 : -r * 0.22;
   const frontX = r * 0.68 + runBob * r * 0.08;
   const frontY = raiseLift + idleBob;
-  return {
-    front: { x: frontX, y: frontY, angle: -0.4, scale: usingItem ? 1.12 : 1, style: 'grip' },
-    back: {
-      x: -r * 0.56 - runBob * r * 0.12,
-      y: r * 0.18 - idleBob,
-      angle: 0.3,
-      scale: 0.94,
-      style: 'open',
-    },
-    weaponAnchorX: frontX,
-    weaponAnchorY: frontY - r * 0.14,
-    weaponAngle: Math.sin(time * 5) * 0.1,
-    weaponSwingActive: false,
-    weaponSwingFade: 0,
-  };
+  return fillScratchWeaponHandRig(
+    -r * 0.56 - runBob * r * 0.12,
+    r * 0.18 - idleBob,
+    0.3,
+    0.94,
+    'open',
+    frontX,
+    frontY,
+    -0.4,
+    usingItem ? 1.12 : 1,
+    'grip',
+    frontX,
+    frontY - r * 0.14,
+    Math.sin(time * 5) * 0.1,
+    false,
+    0,
+  );
 }

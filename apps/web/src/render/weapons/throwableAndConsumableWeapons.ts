@@ -1,170 +1,339 @@
 import { clamp } from '@monkeys-law/shared';
 import { CANVAS_GOLD, CANVAS_VERMILION_BRIGHT } from '../arenaTheme.js';
-import { CEL_INK, drawCelSpecularDot } from '../mascot/celArtStyle.js';
-import type { WeaponVectorDrawer } from './types.js';
+import { CEL_INK, CEL_INNER_LINE, drawCelSpecularDot } from '../mascot/celArtStyle.js';
+import {
+  drawCelFourPointStar,
+  drawCelGemFacets,
+  drawCelHighlightRim,
+  drawCelRivetRow,
+  strokeCelContour,
+} from '../mascot/celDetailPrimitives.js';
+import type { WeaponDrawMode, WeaponVectorDrawer } from './types.js';
 
-/**
- * Canonical hand-inked cel-vector art for throwables, traps & consumables:
- * `bomb`, `boomerang`, `spring_mine`, `peach_heal`, `star_orb`, `ult_core`.
- */
+/** Pre-computed 32-step rainbow LUT for `star_orb` (zero per-frame `hsl(...)` allocation). */
+export const STAR_ORB_PALETTE_LUT: readonly string[] = Object.freeze(
+  '#F56565,#F57B52,#F59642,#F5B438,#F5CF36,#EAE63B,#C9E642,#9EE24B,#6EDB5B,#4CD476,#3CCB96,#38C2B8,#38B6D6,#42A5EA,#5290F5,#6B7CF5,#866CF5,#A163F5,#BA5EF2,#D25CE8,#E55ED8,#F062C1,#F568A6,#F56C8A,#F57170,#F5865A,#F5A446,#F5C43C,#DCE640,#8CE052,#46CE98,#4A9EF2'.split(
+    ',',
+  ),
+);
 
-function resolveCenteredScale(mode: 'icon' | 'held', scale: number, isBoomerang = false): number {
-  if (mode === 'icon') {
-    return scale;
-  }
+export function sampleStarOrbPalette(time: number): string {
+  const idx = Math.floor((((time * 18) % 32) + 32) % 32);
+  return STAR_ORB_PALETTE_LUT[idx] ?? '#FFE14D';
+}
+
+function resolveCenteredScale(mode: WeaponDrawMode, scale: number, isBoomerang = false): number {
+  if (mode === 'icon') return scale;
   return isBoomerang ? clamp(scale * 0.68, 12, 20) : clamp(scale * 0.6, 11, 19);
 }
 
-export const drawBombVector: WeaponVectorDrawer = (ctx, opts) => {
-  const { mode, scale, angle, time } = opts;
+export function drawBombBase(
+  ctx: CanvasRenderingContext2D,
+  mode: WeaponDrawMode,
+  scale: number,
+): void {
   const inkW = mode === 'icon' ? 2.0 : 2.6;
-  if (mode === 'held') ctx.rotate(angle);
-  const scaleR = resolveCenteredScale(mode, scale);
+  const s = resolveCenteredScale(mode, scale);
+  const bodyR = s * 0.58;
+  const cy = s * 0.14;
 
-  ctx.fillStyle = '#27272A';
+  ctx.fillStyle = '#333640';
+  ctx.beginPath();
+  ctx.arc(0, cy, bodyR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1E2028';
+  ctx.beginPath();
+  ctx.arc(0, cy, bodyR * 0.94, 0.25, Math.PI - 0.1);
+  ctx.quadraticCurveTo(s * 0.14, cy + bodyR * 0.3, bodyR * 0.88, cy + bodyR * 0.22);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(24, 20, 18, 0.55)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-bodyR * 0.94, cy + s * 0.04);
+  ctx.quadraticCurveTo(0, cy + s * 0.14, bodyR * 0.94, cy + s * 0.04);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, cy, bodyR, 0, Math.PI * 2);
+  strokeCelContour(ctx, inkW);
+  drawCelSpecularDot(ctx, -s * 0.22, -s * 0.04, s * 0.16, s * 0.1);
+
+  ctx.fillStyle = '#64748B';
+  ctx.beginPath();
+  ctx.roundRect(-s * 0.2, -s * 0.52, s * 0.4, s * 0.18, 2);
+  ctx.fill();
+  strokeCelContour(ctx, Math.max(1.6, inkW * 0.8));
+
   ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
+  ctx.lineWidth = 3.8;
   ctx.beginPath();
-  ctx.arc(0, scaleR * 0.14, scaleR * 0.58, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(0, -s * 0.52);
+  ctx.quadraticCurveTo(s * 0.28, -s * 0.82, s * 0.52, -s * 0.58);
   ctx.stroke();
-  drawCelSpecularDot(ctx, -scaleR * 0.2, -scaleR * 0.04, scaleR * 0.16);
-
   ctx.strokeStyle = '#D97706';
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.moveTo(0, -scaleR * 0.42);
-  ctx.quadraticCurveTo(scaleR * 0.32, -scaleR * 0.78, scaleR * 0.52, -scaleR * 0.56);
+  ctx.lineWidth = 1.9;
   ctx.stroke();
+}
 
-  ctx.fillStyle = Math.sin(time * 24) > 0 ? '#FFE14D' : CANVAS_VERMILION_BRIGHT;
-  ctx.beginPath();
-  ctx.arc(scaleR * 0.54, -scaleR * 0.56, scaleR * 0.22, 0, Math.PI * 2);
-  ctx.fill();
-};
+export function drawBombOverlay(
+  ctx: CanvasRenderingContext2D,
+  mode: WeaponDrawMode,
+  scale: number,
+  time: number,
+): void {
+  const s = resolveCenteredScale(mode, scale);
+  const pulse = 0.8 + Math.sin(time * 28) * 0.25;
+  drawCelFourPointStar(
+    ctx,
+    s * 0.54,
+    -s * 0.58,
+    s * 0.28 * pulse,
+    Math.sin(time * 24) > 0 ? '#FFE14D' : CANVAS_VERMILION_BRIGHT,
+    1.3,
+  );
+}
 
-export const drawPeachHealVector: WeaponVectorDrawer = (ctx, opts) => {
-  const { mode, scale, angle } = opts;
+export function drawPeachHealBase(
+  ctx: CanvasRenderingContext2D,
+  mode: WeaponDrawMode,
+  scale: number,
+): void {
   const inkW = mode === 'icon' ? 2.0 : 2.6;
-  if (mode === 'held') ctx.rotate(angle);
-  const scaleR = resolveCenteredScale(mode, scale);
+  const s = resolveCenteredScale(mode, scale);
+  const tracePeach = (): void => {
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 0.34);
+    ctx.bezierCurveTo(s * 0.42, -s * 0.58, s * 0.72, -s * 0.08, s * 0.58, s * 0.36);
+    ctx.quadraticCurveTo(s * 0.34, s * 0.68, 0, s * 0.72);
+    ctx.quadraticCurveTo(-s * 0.34, s * 0.68, -s * 0.58, s * 0.36);
+    ctx.bezierCurveTo(-s * 0.72, -s * 0.08, -s * 0.42, -s * 0.58, 0, -s * 0.34);
+    ctx.closePath();
+  };
 
   ctx.fillStyle = '#FB7185';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
-  ctx.beginPath();
-  ctx.arc(-scaleR * 0.14, scaleR * 0.1, scaleR * 0.44, 0, Math.PI * 2);
-  ctx.arc(scaleR * 0.18, scaleR * 0.1, scaleR * 0.44, 0, Math.PI * 2);
+  tracePeach();
   ctx.fill();
+  ctx.fillStyle = '#FDA4AF';
+  ctx.beginPath();
+  ctx.ellipse(-s * 0.2, -s * 0.06, s * 0.3, s * 0.34, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#E11D48';
+  ctx.beginPath();
+  ctx.moveTo(s * 0.54, s * 0.06);
+  ctx.quadraticCurveTo(s * 0.54, s * 0.58, 0, s * 0.7);
+  ctx.quadraticCurveTo(s * 0.14, s * 0.38, s * 0.54, s * 0.06);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(159, 18, 57, 0.55)';
+  ctx.lineWidth = CEL_INNER_LINE;
+  ctx.beginPath();
+  ctx.moveTo(0, -s * 0.3);
+  ctx.quadraticCurveTo(s * 0.08, s * 0.06, 0, s * 0.42);
+  ctx.stroke();
+
+  tracePeach();
+  strokeCelContour(ctx, inkW);
+  drawCelSpecularDot(ctx, -s * 0.26, -s * 0.14, s * 0.14, s * 0.09);
+
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(0, -s * 0.34);
+  ctx.quadraticCurveTo(-s * 0.06, -s * 0.56, -s * 0.14, -s * 0.64);
   ctx.stroke();
 
   ctx.fillStyle = '#4ADE80';
   ctx.beginPath();
-  ctx.ellipse(scaleR * 0.15, -scaleR * 0.45, scaleR * 0.32, scaleR * 0.16, -0.4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-};
-
-export const drawStarOrbVector: WeaponVectorDrawer = (ctx, opts) => {
-  const { mode, scale, angle } = opts;
-  const inkW = mode === 'icon' ? 2.0 : 2.6;
-  if (mode === 'held') ctx.rotate(angle);
-  const scaleR = resolveCenteredScale(mode, scale);
-
-  ctx.fillStyle = '#FFE14D';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const rad = i % 2 === 0 ? scaleR * 0.78 : scaleR * 0.35;
-    const a = (i * Math.PI) / 5 - Math.PI / 2;
-    const px = Math.cos(a) * rad;
-    const py = Math.sin(a) * rad;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
+  ctx.moveTo(0, -s * 0.38);
+  ctx.quadraticCurveTo(s * 0.24, -s * 0.72, s * 0.56, -s * 0.52);
+  ctx.quadraticCurveTo(s * 0.3, -s * 0.24, 0, -s * 0.38);
   ctx.closePath();
   ctx.fill();
-  ctx.stroke();
-};
+  strokeCelContour(ctx, Math.max(1.6, inkW * 0.8));
+}
 
-export const drawSpringMineVector: WeaponVectorDrawer = (ctx, opts) => {
-  const { mode, scale, angle } = opts;
+export function drawStarOrbBase(
+  ctx: CanvasRenderingContext2D,
+  mode: WeaponDrawMode,
+  scale: number,
+): void {
   const inkW = mode === 'icon' ? 2.0 : 2.6;
-  if (mode === 'held') ctx.rotate(angle);
-  const scaleR = resolveCenteredScale(mode, scale);
+  const s = resolveCenteredScale(mode, scale);
+  const traceStar = (outerMult: number, innerMult: number): void => {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 === 0 ? s * outerMult : s * innerMult;
+      const a = (i * Math.PI) / 5 - Math.PI / 2;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    ctx.closePath();
+  };
+
+  ctx.fillStyle = '#FFE14D';
+  traceStar(0.8, 0.36);
+  ctx.fill();
+  ctx.fillStyle = '#F59E0B';
+  for (let i = 0; i < 5; i++) {
+    const aTip = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+    const aNext = ((i * 2 + 1) * Math.PI) / 5 - Math.PI / 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(aTip) * s * 0.78, Math.sin(aTip) * s * 0.78);
+    ctx.lineTo(Math.cos(aNext) * s * 0.36, Math.sin(aNext) * s * 0.36);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = '#FEF9C3';
+  traceStar(0.42, 0.22);
+  ctx.fill();
+
+  traceStar(0.8, 0.36);
+  strokeCelContour(ctx, inkW);
+  drawCelSpecularDot(ctx, -s * 0.14, -s * 0.24, s * 0.12, s * 0.08);
+}
+
+export function drawSpringMineBase(
+  ctx: CanvasRenderingContext2D,
+  mode: WeaponDrawMode,
+  scale: number,
+): void {
+  const inkW = mode === 'icon' ? 2.0 : 2.6;
+  const s = resolveCenteredScale(mode, scale);
+
+  ctx.fillStyle = '#475569';
+  ctx.beginPath();
+  ctx.roundRect(-s * 0.42, s * 0.34, s * 0.84, s * 0.22, 3);
+  ctx.fill();
+  strokeCelContour(ctx, Math.max(1.6, inkW * 0.8));
 
   ctx.fillStyle = '#06B6D4';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
   ctx.beginPath();
-  ctx.ellipse(0, scaleR * 0.2, scaleR * 0.66, scaleR * 0.36, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, s * 0.18, s * 0.7, s * 0.38, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.stroke();
+  ctx.fillStyle = '#0E7490';
+  ctx.beginPath();
+  ctx.ellipse(0, s * 0.22, s * 0.66, s * 0.32, 0, 0.1, Math.PI - 0.1);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(0, s * 0.18, s * 0.7, s * 0.38, 0, 0, Math.PI * 2);
+  strokeCelContour(ctx, inkW);
+  drawCelRivetRow(ctx, -s * 0.46, s * 0.22, s * 0.46, s * 0.22, 3, 1.5, '#E2E8F0');
 
   ctx.fillStyle = '#FFE14D';
   ctx.beginPath();
-  ctx.arc(0, scaleR * 0.1, scaleR * 0.24, 0, Math.PI * 2);
+  ctx.ellipse(0, s * 0.04, s * 0.3, s * 0.2, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.stroke();
-};
+  strokeCelContour(ctx, Math.max(1.6, inkW * 0.85));
+  drawCelSpecularDot(ctx, -s * 0.09, -s * 0.02, s * 0.09, s * 0.06);
+}
 
-export const drawBoomerangVector: WeaponVectorDrawer = (ctx, opts) => {
-  const { mode, scale, angle, swinging, time } = opts;
+export function drawBoomerangBase(
+  ctx: CanvasRenderingContext2D,
+  mode: WeaponDrawMode,
+  scale: number,
+): void {
   const inkW = mode === 'icon' ? 2.0 : 2.6;
-  if (mode === 'held') {
-    ctx.rotate(swinging ? angle + time * 12 : angle);
-  }
-  const scaleR = resolveCenteredScale(mode, scale, true);
+  const s = resolveCenteredScale(mode, scale, true);
+  const traceWing = (): void => {
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.76, -s * 0.36);
+    ctx.quadraticCurveTo(0, -s * 0.72, s * 0.78, -s * 0.34);
+    ctx.quadraticCurveTo(s * 0.24, 0.02, 0, s * 0.76);
+    ctx.quadraticCurveTo(-s * 0.24, 0.02, -s * 0.76, -s * 0.36);
+    ctx.closePath();
+  };
 
   ctx.fillStyle = '#F59E0B';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
+  traceWing();
+  ctx.fill();
+  ctx.fillStyle = '#B45309';
   ctx.beginPath();
-  ctx.moveTo(-scaleR * 0.72, -scaleR * 0.34);
-  ctx.quadraticCurveTo(0, -scaleR * 0.68, scaleR * 0.76, -scaleR * 0.32);
-  ctx.quadraticCurveTo(scaleR * 0.2, 0, 0, scaleR * 0.74);
-  ctx.quadraticCurveTo(-scaleR * 0.2, 0, -scaleR * 0.72, -scaleR * 0.34);
+  ctx.moveTo(0, -s * 0.34);
+  ctx.quadraticCurveTo(s * 0.26, -s * 0.06, 0, s * 0.74);
+  ctx.quadraticCurveTo(-s * 0.14, s * 0.12, 0, -s * 0.34);
   ctx.closePath();
   ctx.fill();
+
+  ctx.strokeStyle = '#DC2626';
+  ctx.lineWidth = Math.max(2.6, s * 0.14);
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.56, -s * 0.34);
+  ctx.lineTo(-s * 0.38, -s * 0.14);
+  ctx.moveTo(s * 0.58, -s * 0.32);
+  ctx.lineTo(s * 0.4, -s * 0.12);
   ctx.stroke();
 
   ctx.strokeStyle = '#FEF08A';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(-scaleR * 0.48, -scaleR * 0.28);
-  ctx.quadraticCurveTo(0, -scaleR * 0.48, scaleR * 0.48, -scaleR * 0.28);
+  ctx.moveTo(-s * 0.54, -s * 0.34);
+  ctx.quadraticCurveTo(0, -s * 0.56, s * 0.54, -s * 0.34);
   ctx.stroke();
+
+  traceWing();
+  strokeCelContour(ctx, inkW);
+  drawCelHighlightRim(ctx, -s * 0.12, -s * 0.44, s * 0.24, 2.4, 1.2, '#FFFBEB');
+}
+
+export function drawUltCoreBase(
+  ctx: CanvasRenderingContext2D,
+  mode: WeaponDrawMode,
+  scale: number,
+): void {
+  const inkW = mode === 'icon' ? 2.0 : 2.6;
+  const s = resolveCenteredScale(mode, scale);
+
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.82, -s * 0.24);
+  ctx.lineTo(-s * 0.62, -s * 0.58);
+  ctx.lineTo(-s * 0.26, -s * 0.72);
+  ctx.moveTo(s * 0.82, s * 0.24);
+  ctx.lineTo(s * 0.62, s * 0.58);
+  ctx.lineTo(s * 0.26, s * 0.72);
+  ctx.stroke();
+  ctx.strokeStyle = CANVAS_GOLD;
+  ctx.lineWidth = 2.0;
+  ctx.stroke();
+
+  drawCelGemFacets(ctx, 0, 0, s * 0.6, s * 0.68, '#A855F7', '#6B21A8', '#F3E8FF', inkW);
+  drawCelFourPointStar(ctx, 0, 0, s * 0.3, '#FFE14D', 1.4);
+}
+
+export const drawBombVector: WeaponVectorDrawer = (ctx, opts) => {
+  if (opts.mode === 'held') ctx.rotate(opts.angle);
+  drawBombBase(ctx, opts.mode, opts.scale);
+  drawBombOverlay(ctx, opts.mode, opts.scale, opts.time);
+};
+
+export const drawPeachHealVector: WeaponVectorDrawer = (ctx, opts) => {
+  if (opts.mode === 'held') ctx.rotate(opts.angle);
+  drawPeachHealBase(ctx, opts.mode, opts.scale);
+};
+
+export const drawStarOrbVector: WeaponVectorDrawer = (ctx, opts) => {
+  if (opts.mode === 'held') ctx.rotate(opts.angle);
+  drawStarOrbBase(ctx, opts.mode, opts.scale);
+};
+
+export const drawSpringMineVector: WeaponVectorDrawer = (ctx, opts) => {
+  if (opts.mode === 'held') ctx.rotate(opts.angle);
+  drawSpringMineBase(ctx, opts.mode, opts.scale);
+};
+
+export const drawBoomerangVector: WeaponVectorDrawer = (ctx, opts) => {
+  if (opts.mode === 'held') ctx.rotate(opts.swinging ? opts.angle + opts.time * 12 : opts.angle);
+  drawBoomerangBase(ctx, opts.mode, opts.scale);
 };
 
 export const drawUltCoreVector: WeaponVectorDrawer = (ctx, opts) => {
-  const { mode, scale, angle, time } = opts;
-  const inkW = mode === 'icon' ? 2.0 : 2.6;
-  if (mode === 'held') ctx.rotate(angle);
-  const scaleR = resolveCenteredScale(mode, scale);
-
-  const pulse = 0.88 + Math.sin(time * 12) * 0.12;
+  if (opts.mode === 'held') ctx.rotate(opts.angle);
+  const pulse = 0.9 + Math.sin(opts.time * 12) * 0.1;
   ctx.scale(pulse, pulse);
-  ctx.strokeStyle = CANVAS_GOLD;
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, scaleR * 0.82, scaleR * 0.44, 0.45, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.fillStyle = '#A855F7';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
-  ctx.beginPath();
-  ctx.moveTo(0, -scaleR * 0.64);
-  ctx.lineTo(scaleR * 0.58, 0);
-  ctx.lineTo(0, scaleR * 0.64);
-  ctx.lineTo(-scaleR * 0.58, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#FFE14D';
-  ctx.beginPath();
-  ctx.arc(0, 0, scaleR * 0.24, 0, Math.PI * 2);
-  ctx.fill();
+  drawUltCoreBase(ctx, opts.mode, opts.scale);
 };

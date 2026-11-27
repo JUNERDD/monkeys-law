@@ -1,6 +1,12 @@
 import type { PackedPlatform, PlatformMaterial } from '@monkeys-law/shared';
-import { CEL_INK } from '../arenaTheme.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
+import {
+  drawCelHighlightRim,
+  drawCelInkHatching,
+  drawCelRivetRow,
+  drawCelWoodGrain,
+  strokeCelContour,
+} from '../mascot/celDetailPrimitives.js';
 import { drawOrganicMossyOverhang, drawOrganicStoneMasonryBody } from './platformLedgeTile.js';
 import { drawOrCacheStaticPlatformSprite } from './platformSpriteCache.js';
 import {
@@ -13,6 +19,11 @@ import {
   drawStoneFortressUnderside,
   drawWoodTrussUnderside,
 } from './platformUndersides.js';
+
+function earthHash(seed: number): number {
+  const s = Math.sin(seed * 91.7 + 17.3) * 43758.5453;
+  return s - Math.floor(s);
+}
 
 function drawStaticSolidBody(
   ctx: CanvasRenderingContext2D,
@@ -41,7 +52,7 @@ function drawStaticSolidBody(
     drawStoneFortressUnderside(ctx, plat.w, plat.h, theme, tag);
   }
 
-  // 2) Pure 2D side-view flat 2-tone cel platform deck body (ZERO raster ledge-*.png!)
+  // 2) Pure 2D side-view flat 2-tone cel platform deck body
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(-hw, -hh, plat.w, plat.h, cr);
@@ -52,16 +63,43 @@ function drawStaticSolidBody(
     ctx.fillRect(-hw, -hh, plat.w, plat.h);
     ctx.fillStyle = theme.solidBodyStops[1];
     ctx.fillRect(-hw, -hh + plat.h * 0.56, plat.w, plat.h * 0.44);
+    drawCelInkHatching(
+      ctx,
+      -hw + 4,
+      -hh + plat.h * 0.58,
+      plat.w - 8,
+      plat.h * 0.4,
+      8,
+      0.85,
+      'rgba(24,20,18,0.22)',
+    );
 
-    // Flat cel embedded rock chunks
-    ctx.fillStyle = 'rgba(24, 20, 18, 0.14)';
-    ctx.strokeStyle = 'rgba(24, 20, 18, 0.45)';
-    ctx.lineWidth = 1.5;
-    for (let x = -hw + 20; x < hw - 24; x += 56) {
+    // Varied organic faceted embedded rock chunks (non-uniform sizes & offsets)
+    let x = -hw + 16;
+    let idx = 0;
+    while (x < hw - 22) {
+      const h1 = earthHash(idx * 13 + plat.w);
+      const h2 = earthHash(idx * 29 + 7);
+      const rw = 16 + h1 * 18;
+      const rh = Math.max(7, plat.h * (0.22 + h2 * 0.14));
+      const ry = -hh + 13 + h2 * Math.max(3, plat.h * 0.24);
+
+      ctx.fillStyle = h1 > 0.5 ? 'rgba(24, 20, 18, 0.16)' : 'rgba(255, 248, 232, 0.12)';
       ctx.beginPath();
-      ctx.roundRect(x, -hh + 15, 24, Math.max(8, plat.h * 0.26), 5);
+      ctx.moveTo(x + 3, ry);
+      ctx.lineTo(x + rw - 4, ry + 1);
+      ctx.lineTo(x + rw, ry + rh * 0.65);
+      ctx.lineTo(x + rw - 5, ry + rh);
+      ctx.lineTo(x + 2, ry + rh - 1);
+      ctx.lineTo(x, ry + rh * 0.42);
+      ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = 'rgba(24, 20, 18, 0.5)';
+      ctx.lineWidth = 1.45;
       ctx.stroke();
+
+      x += 36 + h1 * 28;
+      idx += 1;
     }
 
     const turfH = Math.min(15, Math.max(10, plat.h * 0.36));
@@ -76,29 +114,31 @@ function drawStaticSolidBody(
     );
   } else if (material === 'wood') {
     const isCanopy = theme.themeStyle === 'canopy';
-    ctx.fillStyle = '#8A6845';
+    ctx.fillStyle = '#8C6A46';
     ctx.fillRect(-hw, -hh, plat.w, plat.h);
     ctx.fillStyle = '#684B2F';
     ctx.fillRect(-hw, -hh + plat.h * 0.56, plat.w, plat.h * 0.44);
-    ctx.fillStyle = '#A68158';
-    ctx.fillRect(-hw + 4, -hh + 2, plat.w - 8, 4);
+    drawCelHighlightRim(ctx, -hw + 4, -hh + 2, plat.w - 8, 3.6, 1.5, '#B28B60');
 
-    ctx.strokeStyle = 'rgba(24, 20, 18, 0.55)';
+    // Warm wood grain fibers & knots across timber courses
+    drawCelWoodGrain(ctx, -hw + 6, -hh + 4, plat.w - 12, plat.h * 0.46, 2, true);
+    drawCelWoodGrain(ctx, -hw + 6, 2, plat.w - 12, plat.h * 0.42, 2, false);
+
+    ctx.strokeStyle = 'rgba(24, 20, 18, 0.58)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(-hw, 0);
     ctx.lineTo(hw, 0);
     ctx.stroke();
-    for (let x = -hw + 38; x < hw - 18; x += 50) {
+
+    // Vertical plank joints with bolted iron straps & rivets
+    for (let x = -hw + 38; x < hw - 18; x += 52) {
       ctx.beginPath();
       ctx.moveTo(x, -hh);
       ctx.lineTo(x, hh);
       ctx.stroke();
-      ctx.fillStyle = '#3E414A';
-      ctx.beginPath();
-      ctx.arc(x - 6, -hh + 8, 2.2, 0, Math.PI * 2);
-      ctx.arc(x + 6, hh - 8, 2.2, 0, Math.PI * 2);
-      ctx.fill();
+      drawCelRivetRow(ctx, x - 6, -hh + 7, x + 6, -hh + 7, 2, 1.8, '#64748B');
+      drawCelRivetRow(ctx, x - 6, hh - 7, x + 6, hh - 7, 2, 1.8, '#64748B');
     }
 
     if (isCanopy) {
@@ -120,24 +160,47 @@ function drawStaticSolidBody(
     ctx.fillStyle = isDarkIron ? '#3E414A' : '#4D525C';
     ctx.fillRect(-hw, -hh + plat.h * 0.55, plat.w, plat.h * 0.45);
 
+    // Diamond-plate industrial tread cross-hatching along upper steel deck
+    drawCelInkHatching(
+      ctx,
+      -hw + 4,
+      -hh + 6,
+      plat.w - 8,
+      plat.h * 0.44,
+      10,
+      0.9,
+      'rgba(255,255,255,0.14)',
+      1.2,
+    );
+    drawCelInkHatching(
+      ctx,
+      -hw + 4,
+      -hh + 6,
+      plat.w - 8,
+      plat.h * 0.44,
+      10,
+      -0.9,
+      'rgba(24,20,18,0.22)',
+      1.2,
+    );
+
     if (!omitLivePulse) {
       drawSteelVentPulse(ctx, plat.w, plat.h, theme, time);
     }
 
-    ctx.strokeStyle = 'rgba(24, 20, 18, 0.55)';
-    ctx.lineWidth = 1.5;
+    // Bolted steel seam flanges with vertical rivets
     for (let x = -hw + 48; x < hw - 24; x += 56) {
+      ctx.fillStyle = 'rgba(24, 20, 18, 0.22)';
+      ctx.fillRect(x - 3, -hh + 5, 6, plat.h - 10);
+      ctx.strokeStyle = 'rgba(24, 20, 18, 0.58)';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(x, -hh + 4);
       ctx.lineTo(x, hh - 4);
       ctx.stroke();
     }
-    ctx.fillStyle = '#8F96A3';
-    for (let x = -hw + 14; x < hw - 10; x += 28) {
-      ctx.beginPath();
-      ctx.arc(x, hh - 7, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const rivetCount = Math.max(3, Math.round(plat.w / 28));
+    drawCelRivetRow(ctx, -hw + 14, hh - 6.5, hw - 14, hh - 6.5, rivetCount, 1.9, '#94A3B8');
 
     ctx.fillStyle = theme.solidTopRim;
     ctx.fillRect(-hw + 3, -hh, plat.w - 6, 5.5);
@@ -152,26 +215,19 @@ function drawStaticSolidBody(
 
   if (tag === 'tower' && material === 'stone' && plat.w >= 120) {
     ctx.fillStyle = theme.solidBodyStops[0];
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.6;
-    ctx.lineJoin = 'round';
     for (const side of [-1, 1] as const) {
       const cx = side * (hw - 16);
       ctx.beginPath();
       ctx.roundRect(cx - 10, -hh - 6, 20, 8, 2);
       ctx.fill();
-      ctx.stroke();
+      strokeCelContour(ctx, 2.6);
     }
   }
 
-  // 3) Bold 2.8px #181412 master outer ink contour (ZERO yellow corner dots!)
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.8;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
+  // 3) Bold 2.8px #181412 master outer ink contour
   ctx.beginPath();
   ctx.roundRect(-hw, -hh, plat.w, plat.h, cr);
-  ctx.stroke();
+  strokeCelContour(ctx, 2.8);
 }
 
 export function drawSolidArchitecturalPlatform(

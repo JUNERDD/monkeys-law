@@ -31,7 +31,8 @@ function drawPropGroundShadow(ctx: CanvasRenderingContext2D, w: number, h: numbe
 /**
  * Draws all interactive destructible stage props (`crate`, `barrel`, `pillar`, `crystal`,
  * `treasure_chest`, `castle_gate`, `catapult`) in pure 2D orthographic side-view hand-inked
- * vector-cel art grounded with a clean soft oval shadow. HP bars stay hidden when `hp === maxHp`.
+ * vector-cel art backed by HiDPI OffscreenCanvas sprite caching.
+ * HP bars stay hidden when `hp === maxHp`.
  */
 export function drawPropsLayer(
   ctx: CanvasRenderingContext2D,

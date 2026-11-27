@@ -97,7 +97,11 @@ export function drawSecretWallShimmer(
     const sy = -hh * 0.45 + ((time * 18 + i * 28) % Math.max(24, h * 0.85));
     const sx = Math.sin(time * 3.1 + i * 2.1) * Math.max(4, hw * 0.45);
     ctx.beginPath();
-    ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+    ctx.moveTo(sx, sy - 3);
+    ctx.lineTo(sx + 2.2, sy);
+    ctx.lineTo(sx, sy + 3);
+    ctx.lineTo(sx - 2.2, sy);
+    ctx.closePath();
     ctx.fill();
   }
   ctx.restore();
@@ -157,6 +161,10 @@ export function drawBrokenPlatformGhost(
   ctx.restore();
 }
 
+/**
+ * Draws organic branching multi-fork fracture cracks, secondary hairline splinters,
+ * and chipped edge notches scaled to `damageRatio`.
+ */
 export function drawFractureCracks(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -166,51 +174,111 @@ export function drawFractureCracks(
 ): void {
   const hw = w * 0.5;
   const hh = h * 0.5;
-  const branches = damageRatio > 0.65 ? 3 : damageRatio > 0.3 ? 2 : 1;
+  const ratio = clamp(damageRatio, 0, 1);
+  const branches = ratio > 0.65 ? 3 : ratio > 0.3 ? 2 : 1;
 
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = glowing ? '#F0F9FF' : CEL_INK;
-  ctx.lineWidth = 2 + damageRatio * 1.4;
 
+  // Primary jagged fracture trunks
+  ctx.strokeStyle = glowing ? '#E0F2FE' : CEL_INK;
+  ctx.lineWidth = 2.0 + ratio * 1.4;
   ctx.beginPath();
   if (w >= h) {
-    ctx.moveTo(-hw * 0.15, -hh + 1);
-    ctx.lineTo(-hw * 0.02, -hh * 0.1);
-    ctx.lineTo(-hw * 0.12, hh * 0.35);
-    ctx.lineTo(hw * 0.06, hh - 1);
+    ctx.moveTo(-hw * 0.16, -hh + 1);
+    ctx.lineTo(-hw * 0.05, -hh * 0.22);
+    ctx.lineTo(-hw * 0.14, hh * 0.26);
+    ctx.lineTo(hw * 0.05, hh - 1);
+
     if (branches >= 2) {
-      ctx.moveTo(-hw * 0.55, -hh + 1);
-      ctx.lineTo(-hw * 0.42, 0);
-      ctx.lineTo(-hw * 0.5, hh - 1);
+      ctx.moveTo(-hw * 0.54, -hh + 1);
+      ctx.lineTo(-hw * 0.44, -hh * 0.08);
+      ctx.lineTo(-hw * 0.52, hh * 0.42);
+      ctx.lineTo(-hw * 0.46, hh - 1);
     }
     if (branches >= 3) {
-      ctx.moveTo(hw * 0.48, -hh + 1);
-      ctx.lineTo(hw * 0.35, hh * 0.15);
-      ctx.lineTo(hw * 0.52, hh - 1);
+      ctx.moveTo(hw * 0.46, -hh + 1);
+      ctx.lineTo(hw * 0.36, hh * 0.1);
+      ctx.lineTo(hw * 0.5, hh * 0.48);
+      ctx.lineTo(hw * 0.42, hh - 1);
     }
   } else {
-    ctx.moveTo(-hw + 1, -hh * 0.12);
-    ctx.lineTo(0, -hh * 0.02);
-    ctx.lineTo(hw - 1, hh * 0.14);
+    ctx.moveTo(-hw + 1, -hh * 0.14);
+    ctx.lineTo(-hw * 0.1, -hh * 0.04);
+    ctx.lineTo(hw * 0.28, hh * 0.08);
+    ctx.lineTo(hw - 1, hh * 0.16);
+
     if (branches >= 2) {
       ctx.moveTo(-hw + 1, -hh * 0.52);
-      ctx.lineTo(hw * 0.1, -hh * 0.42);
-      ctx.lineTo(hw - 1, -hh * 0.55);
+      ctx.lineTo(hw * 0.08, -hh * 0.42);
+      ctx.lineTo(hw - 1, -hh * 0.56);
     }
     if (branches >= 3) {
       ctx.moveTo(-hw + 1, hh * 0.46);
-      ctx.lineTo(-hw * 0.1, hh * 0.38);
+      ctx.lineTo(-hw * 0.12, hh * 0.36);
       ctx.lineTo(hw - 1, hh * 0.52);
     }
   }
   ctx.stroke();
 
-  if (glowing) {
-    ctx.strokeStyle = '#5CC7E8';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+  // Secondary branching hairline Y-forks
+  ctx.strokeStyle = glowing ? '#7DD3FC' : 'rgba(24, 20, 18, 0.78)';
+  ctx.lineWidth = 1.2 + ratio * 0.45;
+  ctx.beginPath();
+  if (w >= h) {
+    ctx.moveTo(-hw * 0.05, -hh * 0.22);
+    ctx.lineTo(hw * 0.14, -hh * 0.04);
+    ctx.moveTo(-hw * 0.14, hh * 0.26);
+    ctx.lineTo(-hw * 0.3, hh * 0.44);
+    if (branches >= 2) {
+      ctx.moveTo(-hw * 0.44, -hh * 0.08);
+      ctx.lineTo(-hw * 0.28, -hh * 0.24);
+      ctx.moveTo(-hw * 0.52, hh * 0.42);
+      ctx.lineTo(-hw * 0.66, hh * 0.28);
+    }
+    if (branches >= 3) {
+      ctx.moveTo(hw * 0.36, hh * 0.1);
+      ctx.lineTo(hw * 0.18, hh * 0.28);
+      ctx.moveTo(hw * 0.5, hh * 0.48);
+      ctx.lineTo(hw * 0.68, hh * 0.32);
+    }
+  } else {
+    ctx.moveTo(-hw * 0.1, -hh * 0.04);
+    ctx.lineTo(hw * 0.06, -hh * 0.2);
+    ctx.moveTo(hw * 0.28, hh * 0.08);
+    ctx.lineTo(hw * 0.08, hh * 0.24);
+    if (branches >= 2) {
+      ctx.moveTo(hw * 0.08, -hh * 0.42);
+      ctx.lineTo(hw * 0.3, -hh * 0.28);
+    }
+    if (branches >= 3) {
+      ctx.moveTo(-hw * 0.12, hh * 0.36);
+      ctx.lineTo(-hw * 0.32, hh * 0.22);
+    }
+  }
+  ctx.stroke();
+
+  // Chipped edge notches at high damage
+  if (ratio >= 0.4) {
+    ctx.fillStyle = glowing ? '#BAE6FD' : CEL_INK;
+    ctx.beginPath();
+    if (w >= h) {
+      ctx.moveTo(-hw * 0.22, -hh);
+      ctx.lineTo(-hw * 0.15, -hh + Math.min(7, hh * 0.42));
+      ctx.lineTo(-hw * 0.09, -hh);
+      if (branches >= 3) {
+        ctx.moveTo(hw * 0.4, -hh);
+        ctx.lineTo(hw * 0.46, -hh + Math.min(6, hh * 0.38));
+        ctx.lineTo(hw * 0.52, -hh);
+      }
+    } else {
+      ctx.moveTo(-hw, -hh * 0.18);
+      ctx.lineTo(-hw + Math.min(6, hw * 0.45), -hh * 0.12);
+      ctx.lineTo(-hw, -hh * 0.06);
+    }
+    ctx.closePath();
+    ctx.fill();
   }
   ctx.restore();
 }

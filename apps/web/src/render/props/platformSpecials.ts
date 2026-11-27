@@ -2,6 +2,13 @@ import type { PackedPlatform, PlatformMaterial } from '@monkeys-law/shared';
 import { CEL_INK } from '../arenaTheme.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import {
+  drawCelHighlightRim,
+  drawCelInkHatching,
+  drawCelRivetRow,
+  drawCelWoodGrain,
+  strokeCelContour,
+} from '../mascot/celDetailPrimitives.js';
+import {
   drawCachedSpecialPlatform,
   drawPassthroughArchitecturalPlatform,
 } from './platformPassThrough.js';
@@ -34,7 +41,8 @@ function drawBreakableFloorBody(
     ctx.fillRect(-hw, -hh, plat.w, deckH);
     ctx.fillStyle = '#6B4A2B';
     ctx.fillRect(-hw, 0, plat.w, hh);
-    ctx.strokeStyle = 'rgba(24, 20, 18, 0.52)';
+    drawCelWoodGrain(ctx, -hw + 8, -hh + 3, plat.w - 16, deckH - 6, 2, true);
+    ctx.strokeStyle = 'rgba(24, 20, 18, 0.55)';
     ctx.lineWidth = 1.6;
     for (let x = -hw + 22; x < hw - 10; x += 26) {
       ctx.beginPath();
@@ -42,23 +50,35 @@ function drawBreakableFloorBody(
       ctx.lineTo(x, hh);
       ctx.stroke();
     }
-    ctx.fillStyle = '#B48D62';
-    ctx.fillRect(-hw + 4, -hh + 1.5, plat.w - 8, 3);
+    drawCelHighlightRim(ctx, -hw + 4, -hh + 1.5, plat.w - 8, 3, 1.5, '#B48D62');
   } else if (material === 'steel') {
     ctx.fillStyle = damageRatio > 0.45 ? '#6B4B3E' : '#585C66';
     ctx.fillRect(-hw, -hh, plat.w, deckH);
     ctx.fillStyle = '#3E414A';
     ctx.fillRect(-hw, 0, plat.w, hh);
-    ctx.fillStyle = 'rgba(224, 138, 69, 0.35)';
+    drawCelInkHatching(
+      ctx,
+      -hw + 4,
+      -hh + 3,
+      plat.w - 8,
+      deckH - 6,
+      10,
+      0.85,
+      'rgba(255,255,255,0.14)',
+      1.2,
+    );
+    ctx.fillStyle = 'rgba(224, 138, 69, 0.38)';
     for (let x = -hw + 14; x < hw - 14; x += 24) {
       ctx.fillRect(x, -hh + 5, 10, Math.max(4, deckH - 10));
     }
+    drawCelHighlightRim(ctx, -hw + 4, -hh + 1.5, plat.w - 8, 2.4, 1.2, '#94A3B8');
   } else {
     ctx.fillStyle = damageRatio > 0.45 ? '#8F7B64' : theme.solidBodyStops[0];
     ctx.fillRect(-hw, -hh, plat.w, deckH);
     ctx.fillStyle = theme.solidBodyStops[1];
     ctx.fillRect(-hw, 0, plat.w, hh);
-    ctx.strokeStyle = 'rgba(24, 20, 18, 0.48)';
+    drawCelInkHatching(ctx, -hw + 4, 1, plat.w - 8, hh - 2, 7.5, 0.85, 'rgba(24,20,18,0.22)');
+    ctx.strokeStyle = 'rgba(24, 20, 18, 0.5)';
     ctx.lineWidth = 1.6;
     for (let x = -hw + 32; x < hw - 12; x += 36) {
       ctx.beginPath();
@@ -67,28 +87,17 @@ function drawBreakableFloorBody(
       ctx.lineTo(x + 3, hh);
       ctx.stroke();
     }
-    ctx.fillStyle = 'rgba(255, 250, 238, 0.3)';
-    ctx.fillRect(-hw + 4, -hh + 1.5, plat.w - 8, 3);
+    drawCelHighlightRim(ctx, -hw + 4, -hh + 1.5, plat.w - 8, 3, 1.5, 'rgba(255,250,238,0.34)');
   }
   ctx.restore();
 
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.8;
-  ctx.lineJoin = 'round';
   ctx.beginPath();
   ctx.roundRect(-hw, -hh, plat.w, deckH, 6);
-  ctx.stroke();
+  strokeCelContour(ctx, 2.8);
 
-  // Muted iron corner rivets (no garish yellow neon dots!)
-  ctx.fillStyle = material === 'glass' ? '#9FD4E6' : '#545761';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 1.6;
-  for (const sx of [-1, 1] as const) {
-    ctx.beginPath();
-    ctx.arc(sx * Math.max(4, hw - 9), 0, 3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
+  // Forged end-cap rivets
+  const rivetFill = material === 'glass' ? '#9FD4E6' : '#78808F';
+  drawCelRivetRow(ctx, -Math.max(4, hw - 9), 0, Math.max(4, hw - 9), 0, 2, 2.6, rivetFill);
 }
 
 export function drawBreakableFloorPlatform(
@@ -148,7 +157,8 @@ function drawBreakableWallBody(
     ctx.fillRect(-hw, -hh, plat.w, plat.h);
     ctx.fillStyle = '#3E414A';
     ctx.fillRect(0, -hh, hw, plat.h);
-    ctx.strokeStyle = 'rgba(24, 20, 18, 0.5)';
+    drawCelInkHatching(ctx, 1, -hh + 4, hw - 3, plat.h - 8, 8, 0.85, 'rgba(24,20,18,0.26)');
+    ctx.strokeStyle = 'rgba(24, 20, 18, 0.54)';
     ctx.lineWidth = 1.6;
     for (let y = -hh + 18; y < hh - 10; y += 22) {
       ctx.beginPath();
@@ -156,8 +166,18 @@ function drawBreakableWallBody(
       ctx.lineTo(hw - 3, y);
       ctx.stroke();
     }
+    drawCelRivetRow(
+      ctx,
+      -hw + 5,
+      -hh + 10,
+      -hw + 5,
+      hh - 10,
+      Math.max(2, Math.round(plat.h / 42)),
+      1.6,
+      '#94A3B8',
+    );
   } else if (material === 'wood') {
-    ctx.fillStyle = '#8A6845';
+    ctx.fillStyle = '#8C6A46';
     ctx.fillRect(-hw, -hh, plat.w, plat.h);
     ctx.fillStyle = '#684B2F';
     ctx.fillRect(0, -hh, hw, plat.h);
@@ -174,7 +194,8 @@ function drawBreakableWallBody(
     ctx.fillRect(-hw, -hh, plat.w, plat.h);
     ctx.fillStyle = theme.solidBodyStops[1];
     ctx.fillRect(0, -hh, hw, plat.h);
-    ctx.strokeStyle = 'rgba(24, 20, 18, 0.45)';
+    drawCelInkHatching(ctx, 1, -hh + 4, hw - 3, plat.h - 8, 7.5, 0.85, 'rgba(24,20,18,0.24)');
+    ctx.strokeStyle = 'rgba(24, 20, 18, 0.48)';
     ctx.lineWidth = 1.6;
     for (let y = -hh + 20; y < hh - 8; y += 22) {
       ctx.beginPath();
@@ -185,25 +206,20 @@ function drawBreakableWallBody(
   }
   ctx.restore();
 
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.8;
-  ctx.lineJoin = 'round';
   ctx.beginPath();
   ctx.roundRect(-hw, -hh, plat.w, plat.h, 5);
-  ctx.stroke();
+  strokeCelContour(ctx, 2.8);
 
-  // Carved fracture emblem at wall center
-  ctx.fillStyle = material === 'glass' ? '#9FD4E6' : '#C9A86A';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 1.6;
+  // Carved fracture diamond emblem at wall center
+  ctx.fillStyle = material === 'glass' ? '#9FD4E6' : '#D4B06E';
   ctx.beginPath();
-  ctx.moveTo(0, -6);
-  ctx.lineTo(5, 0);
-  ctx.lineTo(0, 6);
-  ctx.lineTo(-5, 0);
+  ctx.moveTo(0, -6.5);
+  ctx.lineTo(5.2, 0);
+  ctx.lineTo(0, 6.5);
+  ctx.lineTo(-5.2, 0);
   ctx.closePath();
   ctx.fill();
-  ctx.stroke();
+  strokeCelContour(ctx, 1.6);
 }
 
 export function drawBreakableWallPlatform(

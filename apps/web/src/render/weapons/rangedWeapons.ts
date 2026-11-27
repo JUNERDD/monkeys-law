@@ -1,216 +1,186 @@
 import { CEL_INK } from '../mascot/celArtStyle.js';
-import type { WeaponVectorDrawer } from './types.js';
+import {
+  drawCelFourPointStar,
+  drawCelHighlightRim,
+  drawCelMetalBevel,
+  drawCelRivetRow,
+  strokeCelContour,
+} from '../mascot/celDetailPrimitives.js';
+import type { WeaponDrawMode, WeaponVectorDrawer } from './types.js';
+
+export {
+  drawFrostStaffBase,
+  drawFrostStaffVector,
+  drawLightningRodBase,
+  drawLightningRodOverlay,
+  drawLightningRodVector,
+} from './staffWeapons.js';
 
 /**
- * Canonical hand-inked cel-vector ranged & elemental staff weapons
- * (`slime_blaster`, `railgun`, `frost_staff`, `lightning_rod`).
+ * Canonical hand-inked cel-vector ranged firearms (`slime_blaster`, `railgun`).
  * Preserves strictly horizontal `+X` orientation in `'held'` mode for recoil/aim invariants.
  */
 
-export const drawSlimeBlasterVector: WeaponVectorDrawer = (ctx, opts) => {
-  const { mode, scale: r, angle, swinging, swingFade } = opts;
+export function drawSlimeBlasterBase(
+  ctx: CanvasRenderingContext2D,
+  mode: WeaponDrawMode,
+  r: number,
+): void {
   const isIcon = mode === 'icon';
-
-  if (isIcon) {
-    ctx.translate(-r * 0.56, -r * 0.04);
-  } else {
-    ctx.rotate(angle);
-  }
-
+  if (isIcon) ctx.translate(-r * 0.56, -r * 0.04);
   const u = isIcon ? r * 0.96 : r;
-  const barrelH = isIcon ? u * 0.46 : 12;
-  const barrelY = isIcon ? -u * 0.3 : -7;
+  const barrelH = isIcon ? u * 0.44 : 12.5;
+  const barrelY = isIcon ? -u * 0.24 : -6.5;
   const inkW = isIcon ? 2.0 : 2.6;
 
-  if (isIcon) {
-    ctx.fillStyle = '#65A30D';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = inkW;
-    ctx.beginPath();
-    ctx.roundRect(u * 0.1, barrelY + barrelH - 2, u * 0.34, u * 0.52, 3);
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  // Main 2-tone cel blaster receiver
-  ctx.fillStyle = isIcon ? '#84CC16' : '#4D7C0F';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
+  ctx.fillStyle = '#365314';
   ctx.beginPath();
-  ctx.roundRect(-4, barrelY, u * 1.18, barrelH, 4);
+  ctx.moveTo(u * 0.04, barrelY + barrelH - 2);
+  ctx.lineTo(u * 0.34, barrelY + barrelH - 2);
+  ctx.lineTo(u * 0.24, barrelY + barrelH + (isIcon ? u * 0.48 : 11));
+  ctx.lineTo(-u * 0.04, barrelY + barrelH + (isIcon ? u * 0.44 : 10));
+  ctx.closePath();
   ctx.fill();
+  strokeCelContour(ctx, inkW);
+
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = Math.max(1.5, inkW * 0.72);
+  ctx.beginPath();
+  ctx.moveTo(u * 0.32, barrelY + barrelH + 1);
+  ctx.quadraticCurveTo(u * 0.46, barrelY + barrelH + 6.5, u * 0.24, barrelY + barrelH + 6.5);
   ctx.stroke();
 
+  const tankW = u * 0.58;
+  const tankH = isIcon ? u * 0.32 : 8.5;
+  const tankX = u * 0.18;
+  const tankY = barrelY - tankH * 0.72;
+  ctx.fillStyle = '#ECFCCB';
+  ctx.beginPath();
+  ctx.roundRect(tankX, tankY, tankW, tankH, 4);
+  ctx.fill();
   ctx.fillStyle = '#A3E635';
   ctx.beginPath();
-  ctx.roundRect(4, barrelY + 2, u * 0.55, Math.max(4, barrelH * 0.48), 2.5);
+  ctx.roundRect(tankX + 1.5, tankY + tankH * 0.28, tankW - 3, tankH * 0.68, 3);
   ctx.fill();
+  ctx.fillStyle = '#D9F99D';
+  ctx.beginPath();
+  ctx.arc(tankX + tankW * 0.3, tankY + tankH * 0.58, 1.9, 0, Math.PI * 2);
+  ctx.arc(tankX + tankW * 0.65, tankY + tankH * 0.48, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+  drawCelHighlightRim(ctx, tankX + 3, tankY + 1.5, tankW * 0.55, 2, 1, 'rgba(255,255,255,0.8)');
+  ctx.beginPath();
+  ctx.roundRect(tankX, tankY, tankW, tankH, 4);
+  strokeCelContour(ctx, Math.max(1.6, inkW * 0.8));
+
+  ctx.fillStyle = isIcon ? '#65A30D' : '#4D7C0F';
+  ctx.beginPath();
+  ctx.roundRect(-4, barrelY, u * 1.16, barrelH, 4);
+  ctx.fill();
+  ctx.fillStyle = '#3F6212';
+  ctx.fillRect(-2, barrelY + barrelH * 0.56, u * 1.12, barrelH * 0.4);
+  drawCelMetalBevel(ctx, -3, barrelY, u * 1.14, barrelH, '#BEF264', '#1A2E05', 2.2);
+  ctx.beginPath();
+  ctx.roundRect(-4, barrelY, u * 1.16, barrelH, 4);
+  strokeCelContour(ctx, inkW);
+  drawCelRivetRow(
+    ctx,
+    4,
+    barrelY + barrelH * 0.72,
+    u * 0.78,
+    barrelY + barrelH * 0.72,
+    3,
+    1.4,
+    '#BEF264',
+  );
 
   ctx.fillStyle = '#BEF264';
   ctx.beginPath();
-  if (isIcon) {
-    ctx.arc(u * 1.18, barrelY + barrelH * 0.5, u * 0.18, 0, Math.PI * 2);
-  } else {
-    ctx.roundRect(u * 1.05, -8.5, 6.5, 15, 2.5);
-  }
+  if (isIcon) ctx.roundRect(u * 1.04, barrelY - 2, u * 0.24, barrelH + 4, 3);
+  else ctx.roundRect(u * 1.04, -8.5, 7.5, 16, 3);
   ctx.fill();
-  ctx.stroke();
+  strokeCelContour(ctx, inkW);
+}
 
-  if (!isIcon && swinging) {
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(u * 1.32, -1, 5.2 * swingFade, 0, Math.PI * 2);
-    ctx.fill();
-  }
-};
+export function drawSlimeBlasterOverlay(
+  ctx: CanvasRenderingContext2D,
+  r: number,
+  swingFade: number,
+): void {
+  const sr = Math.max(4, 7 * swingFade);
+  drawCelFourPointStar(ctx, r * 1.32, 0, sr * 1.2, '#D9F99D', 1.4, sr);
+}
 
-export const drawRailgunVector: WeaponVectorDrawer = (ctx, opts) => {
-  const { mode, scale: r, angle, swinging, time } = opts;
+export function drawRailgunBase(
+  ctx: CanvasRenderingContext2D,
+  mode: WeaponDrawMode,
+  r: number,
+): void {
   const isIcon = mode === 'icon';
-
-  if (isIcon) {
-    ctx.translate(-r * 0.52, -r * 0.05);
-  } else {
-    ctx.rotate(angle);
-  }
-
+  if (isIcon) ctx.translate(-r * 0.52, -r * 0.05);
   const u = isIcon ? r * 0.92 : r;
-  const railH = isIcon ? u * 0.24 : 6;
-  const topY = isIcon ? -u * 0.38 : -8;
-  const botY = isIcon ? u * 0.12 : 2;
-  const len = u * 1.55;
+  const railH = isIcon ? u * 0.22 : 6.2;
+  const topY = isIcon ? -u * 0.36 : -8.5;
+  const botY = isIcon ? u * 0.14 : 2.3;
+  const len = u * 1.56;
   const inkW = isIcon ? 2.0 : 2.6;
 
-  if (isIcon) {
-    ctx.fillStyle = '#312E81';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = inkW;
-    ctx.beginPath();
-    ctx.roundRect(-u * 0.24, -u * 0.08, u * 0.36, u * 0.68, 3);
-    ctx.fill();
-    ctx.stroke();
-  }
+  ctx.fillStyle = '#312E81';
+  ctx.beginPath();
+  ctx.roundRect(-u * 0.24, -u * 0.08, u * 0.36, isIcon ? u * 0.64 : 15, 3);
+  ctx.fill();
+  strokeCelContour(ctx, inkW);
+
+  ctx.fillStyle = '#38BDF8';
+  ctx.fillRect(-2, topY + railH - 1, u * 1.48, Math.max(4, botY - (topY + railH) + 2));
+  ctx.fillStyle = '#E0F2FE';
+  ctx.fillRect(2, topY + railH + 1, u * 1.38, Math.max(1.8, (botY - topY - railH) * 0.35));
 
   ctx.fillStyle = '#4F46E5';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
   ctx.beginPath();
   ctx.roundRect(-6, topY, len, railH, 2.5);
   ctx.roundRect(-6, botY, len, railH, 2.5);
   ctx.fill();
-  ctx.stroke();
+  ctx.fillStyle = '#3730A3';
+  ctx.fillRect(-4, topY + railH * 0.55, len - 4, railH * 0.4);
+  ctx.fillRect(-4, botY + railH * 0.55, len - 4, railH * 0.4);
+  drawCelHighlightRim(ctx, -3, topY + 1.2, len - 8, 1.8, 1, '#A5B4FC');
+  ctx.beginPath();
+  ctx.roundRect(-6, topY, len, railH, 2.5);
+  ctx.roundRect(-6, botY, len, railH, 2.5);
+  strokeCelContour(ctx, inkW);
 
-  ctx.fillStyle = '#38BDF8';
-  ctx.fillRect(-2, topY + railH, u * 1.45, Math.max(3, botY - (topY + railH)));
-
-  if (!isIcon) {
-    ctx.fillStyle = '#FFFFFF';
+  for (let i = 0; i < 3; i++) {
+    const cx = u * (0.28 + i * 0.36);
+    ctx.fillStyle = '#F59E0B';
     ctx.beginPath();
-    ctx.arc(u * 1.45, 0, (swinging ? 5.4 : 3.4) + Math.sin(time * 24) * 0.9, 0, Math.PI * 2);
+    ctx.roundRect(cx, topY - 1.8, 5.2, botY - topY + railH + 3.6, 1.8);
     ctx.fill();
+    ctx.fillStyle = '#FEF08A';
+    ctx.fillRect(cx + 1, topY - 0.8, 1.8, botY - topY + railH + 1.6);
+    strokeCelContour(ctx, Math.max(1.4, inkW * 0.65));
+  }
+}
+
+export function drawRailgunOverlay(
+  ctx: CanvasRenderingContext2D,
+  r: number,
+  swinging: boolean,
+  time: number,
+): void {
+  const s = (swinging ? 6.5 : 4.2) + Math.sin(time * 24) * 1.0;
+  drawCelFourPointStar(ctx, r * 1.48, 0, s * 1.3, '#FFFFFF', 1.4, s);
+}
+
+export const drawSlimeBlasterVector: WeaponVectorDrawer = (ctx, opts) => {
+  if (opts.mode === 'held') ctx.rotate(opts.angle);
+  drawSlimeBlasterBase(ctx, opts.mode, opts.scale);
+  if (opts.mode === 'held' && opts.swinging) {
+    drawSlimeBlasterOverlay(ctx, opts.scale, opts.swingFade);
   }
 };
 
-export const drawFrostStaffVector: WeaponVectorDrawer = (ctx, opts) => {
-  const { mode, scale: r, angle } = opts;
-  const isIcon = mode === 'icon';
-
-  if (isIcon) {
-    ctx.translate(-r * 0.42, r * 0.42);
-    ctx.rotate(-0.78);
-  } else {
-    ctx.rotate(angle);
-  }
-
-  const u = isIcon ? r * 0.8 : r;
-  const inkW = isIcon ? 2.0 : 2.6;
-
-  // Inked frost staff shaft
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = isIcon ? Math.max(4.6, u * 0.34) : 7.2;
-  ctx.beginPath();
-  ctx.moveTo(-u * 0.32, isIcon ? 0 : 6);
-  ctx.lineTo(u * 1.15, isIcon ? 0 : -8);
-  ctx.stroke();
-  ctx.strokeStyle = '#0369A1';
-  ctx.lineWidth = isIcon ? Math.max(2.4, u * 0.18) : 3.6;
-  ctx.stroke();
-
-  // Faceted 2-tone cel crystal crown
-  const cx = u * 1.25;
-  const cy = isIcon ? 0 : -9;
-  const rx = isIcon ? u * 0.42 : u * 0.34;
-  const ry = isIcon ? u * 0.42 : 9.5;
-  ctx.fillStyle = '#38BDF8';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - ry);
-  ctx.lineTo(cx + rx, cy);
-  ctx.lineTo(cx, cy + ry);
-  ctx.lineTo(cx - rx, cy);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#E0F2FE';
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - ry * 0.65);
-  ctx.lineTo(cx + rx * 0.45, cy - ry * 0.1);
-  ctx.lineTo(cx, cy + ry * 0.2);
-  ctx.lineTo(cx - rx * 0.45, cy - ry * 0.1);
-  ctx.closePath();
-  ctx.fill();
-};
-
-export const drawLightningRodVector: WeaponVectorDrawer = (ctx, opts) => {
-  const { mode, scale: r, angle, time } = opts;
-  const isIcon = mode === 'icon';
-
-  if (isIcon) {
-    ctx.translate(-r * 0.4, r * 0.42);
-    ctx.rotate(-0.78);
-  } else {
-    ctx.rotate(angle);
-  }
-
-  const u = isIcon ? r * 0.82 : r;
-  const inkW = isIcon ? 2.0 : 2.6;
-
-  // Inked brass storm conductor shaft
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = isIcon ? Math.max(4.6, u * 0.34) : 7.0;
-  ctx.beginPath();
-  ctx.moveTo(-u * 0.32, isIcon ? 0 : 6);
-  ctx.lineTo(u * 1.15, isIcon ? 0 : -8);
-  ctx.stroke();
-  ctx.strokeStyle = '#B45309';
-  ctx.lineWidth = isIcon ? Math.max(2.4, u * 0.18) : 3.6;
-  ctx.stroke();
-
-  // Golden storm orb finial
-  const ox = u * 1.18;
-  const oy = isIcon ? 0 : -10;
-  const orbR = isIcon ? u * 0.26 : 6.4;
-  ctx.fillStyle = '#FFE14D';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
-  ctx.beginPath();
-  ctx.arc(ox, oy, orbR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Crisp lightning spark tip
-  ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  if (isIcon) {
-    ctx.moveTo(ox + orbR * 0.5, oy - orbR * 1.2);
-    ctx.lineTo(ox + orbR * 1.4, oy);
-    ctx.lineTo(ox + orbR * 0.5, oy + orbR * 1.2);
-  } else {
-    ctx.moveTo(ox, oy - 6);
-    ctx.lineTo(ox + u * 0.22, oy - 12 + Math.sin(time * 26) * 2);
-  }
-  ctx.stroke();
+export const drawRailgunVector: WeaponVectorDrawer = (ctx, opts) => {
+  if (opts.mode === 'held') ctx.rotate(opts.angle);
+  drawRailgunBase(ctx, opts.mode, opts.scale);
+  if (opts.mode === 'held') drawRailgunOverlay(ctx, opts.scale, opts.swinging, opts.time);
 };
