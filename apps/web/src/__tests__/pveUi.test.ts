@@ -1928,6 +1928,14 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
     expect(mapHtml).toContain('bg-[#07100a]');
     expect(mapHtml).not.toContain('bg-[#07100a]/86');
     expect(mapHtml).not.toContain('bg-[#07100a]/94');
+    expect(mapHtml).not.toContain('backdrop-blur');
+    expect(mapHtml).not.toContain('max-w-6xl');
+    expect(mapHtml).toContain('data-testid="pve-world-map-overlay"');
+    expect(mapHtml).toContain('data-testid="pve-world-map-stage"');
+    expect(mapHtml).toContain('data-testid="world-map-title-ribbon"');
+    expect(mapHtml).toContain('data-testid="world-map-purse"');
+    expect(mapHtml).toContain('data-testid="world-map-detail-plaque"');
+    expect(mapHtml).toContain('data-testid="pve-hero-stats-panel"');
     expect(mapHtml).toContain('[container-type:size]');
     expect(mapHtml).toContain('data-testid="world-map-canvas"');
     expect(mapHtml).toContain('100cqw');

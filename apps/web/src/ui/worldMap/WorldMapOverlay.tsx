@@ -216,47 +216,53 @@ function WorldMapOverlayInner({
       role="dialog"
       aria-modal="true"
       aria-label={messages.pve.worldMapTitle}
-      className="fixed inset-0 z-45 flex h-[100dvh] max-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-[#07100a] p-2 sm:p-3"
+      data-testid="pve-world-map-overlay"
+      className="fixed inset-0 z-45 flex h-[100dvh] max-h-[100dvh] w-full items-center justify-center overflow-hidden bg-[#07100a]"
     >
-      <div className="va-pop-in flex h-full max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col gap-2 overflow-hidden rounded-2xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] p-2.5 shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 sm:max-h-[calc(100dvh-1.5rem)] sm:p-3">
-        <WorldMapHeader
-          onOpenArmory={() => setArmoryOpen(true)}
-          {...(onOpenCodex ? { onOpenCodex } : {})}
-          {...(onClose ? { onClose } : {})}
+      {/* Full-Bleed Edge-to-Edge Storybook War-Table Map Stage */}
+      <div
+        data-testid="pve-world-map-stage"
+        className="relative flex h-full w-full items-center justify-center overflow-hidden [container-type:size]"
+      >
+        <WorldMapNodes
+          currentNodeId={currentNodeId}
+          selectedNodeId={selectedNodeId}
+          unlockedNodeSet={unlockedNodeSet}
+          completedNodeSet={completedNodeSet}
+          onSelectNode={handleSelectPin}
+        />
+      </div>
+
+      {/* Floating Top War-Table Crests: Royal Heraldic Campaign Ribbon + Purse & Utility Strip */}
+      <WorldMapHeader
+        partyGold={partyGold}
+        potions={heroProgress.potions}
+        tonics={heroProgress.tonics}
+        onOpenArmory={() => setArmoryOpen(true)}
+        {...(onOpenCodex ? { onOpenCodex } : {})}
+        {...(onClose ? { onClose } : {})}
+      />
+
+      {/* Two Sculpted Floating Bottom Corner Game Plaques (Bottom-Center 100% Open for Shrines) */}
+      <div className="pointer-events-none absolute inset-x-2 bottom-2 z-30 flex flex-col items-stretch gap-2 md:inset-x-3 md:bottom-3 md:flex-row md:items-end md:justify-between">
+        <WorldMapNodeDetailCard
+          selectedNode={selectedNode}
+          isHost={isHost}
+          isSelectedUnlocked={isSelectedUnlocked}
+          isSelectedCompleted={isSelectedCompleted}
+          canMarchHere={canMarchHere}
+          kindLabel={kindLabel}
+          enterLabel={enterLabel}
+          onMarchHere={() => onSelectNode?.(selectedNode.id)}
+          onEnterSelected={handleEnterSelected}
         />
 
-        {/* Main Interactive Parchment Map — size-contained so 16:9 canvas never collapses */}
-        <div className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden [container-type:size]">
-          <WorldMapNodes
-            currentNodeId={currentNodeId}
-            selectedNodeId={selectedNodeId}
-            unlockedNodeSet={unlockedNodeSet}
-            completedNodeSet={completedNodeSet}
-            onSelectNode={handleSelectPin}
-          />
-        </div>
-
-        {/* Compact Bottom Dock: Selected Node Card + Hero RPG Stat Allocator */}
-        <div className="grid shrink-0 grid-cols-1 gap-2 lg:grid-cols-[0.95fr_1.35fr]">
-          <WorldMapNodeDetailCard
-            selectedNode={selectedNode}
-            isHost={isHost}
-            isSelectedUnlocked={isSelectedUnlocked}
-            isSelectedCompleted={isSelectedCompleted}
-            canMarchHere={canMarchHere}
-            kindLabel={kindLabel}
-            enterLabel={enterLabel}
-            onMarchHere={() => onSelectNode?.(selectedNode.id)}
-            onEnterSelected={handleEnterSelected}
-          />
-
-          <HeroStatsPanel
-            heroProgress={heroProgress}
-            partyGold={partyGold}
-            canAllocate={Boolean(onAllocateStat)}
-            onAllocateStat={(stat) => onAllocateStat?.(stat)}
-          />
-        </div>
+        <HeroStatsPanel
+          heroProgress={heroProgress}
+          partyGold={partyGold}
+          canAllocate={Boolean(onAllocateStat)}
+          onAllocateStat={(stat) => onAllocateStat?.(stat)}
+        />
       </div>
 
       {armoryOpen && (
