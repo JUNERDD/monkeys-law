@@ -2,7 +2,7 @@ import { MAX_ACTIVE_COMBATANTS } from '../constants/combat.js';
 import { MAX_STAGE_PLATFORMS, MAX_STAGE_PROPS } from '../constants/simulation.js';
 import { MAX_ACTIVE_ARENA_EVENTS } from '../events.js';
 import { MAP_IDS } from '../maps/types.js';
-import type { InputFrameMessage } from './clientMessages.js';
+import type { ClientVisibilityMessage, InputFrameMessage } from './clientMessages.js';
 import { GAME_PHASES } from './common.js';
 import {
   isValidFastEntity,
@@ -182,5 +182,18 @@ export function isFastValidInputMessage(raw: unknown): raw is InputFrameMessage 
     (raw.aimX === undefined || isFiniteInRange(raw.aimX, -1, 1)) &&
     (raw.aimY === undefined || isFiniteInRange(raw.aimY, -1, 1)) &&
     hasOnlyKnownKeys(raw, 8, INPUT_OPT_KEYS)
+  );
+}
+
+/**
+ * Fast structural validator for `CLIENT_VISIBILITY` C2S control frames.
+ * Enforces full `ClientVisibilityMessageSchema` `.strict()` parity.
+ */
+export function isFastValidClientVisibilityMessage(raw: unknown): raw is ClientVisibilityMessage {
+  return (
+    isPlainRecord(raw) &&
+    raw.type === 'CLIENT_VISIBILITY' &&
+    typeof raw.hidden === 'boolean' &&
+    hasOnlyKnownKeys(raw, 2)
   );
 }

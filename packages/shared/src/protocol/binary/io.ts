@@ -8,6 +8,7 @@ export const BIN_V1_OP_INPUT = 0x11;
 export const BIN_V1_OP_PING = 0x12;
 export const BIN_V1_OP_SNAPSHOT = 0x91;
 export const BIN_V1_OP_PONG = 0x92;
+export const BIN_V1_OP_SNAPSHOT_DELTA = 0x93;
 
 export const MAX_BINARY_C2S_BYTES = 24;
 export const MAX_BINARY_SNAPSHOT_BYTES = 512 * 1024;
