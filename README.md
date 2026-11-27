@@ -110,7 +110,7 @@ Monkey's Law enforces a strict **acyclic 6-package monorepo** with an authoritat
 
 ```mermaid
 flowchart LR
-  web["@monkeys-law/web<br/>React 19 · Canvas 2D (60fps) · Web Audio"] -->|"WS InputFrame + REST"| server["@monkeys-law/server<br/>Node 24 HTTP + /ws (30Hz)"]
+  web["@monkeys-law/web<br/>React 19 · Canvas 2D / WebGL2 (60fps) · Web Audio"] -->|"WS InputFrame + REST"| server["@monkeys-law/server<br/>Node 24 HTTP + /ws (30Hz)"]
   server -->|"ServerSnapshot + SensoryEvent"| web
   server --> engine["@monkeys-law/engine<br/>Deterministic Physics · PvP/PvE · Quotas · Breaker"]
   engine -->|"Frozen WorldView + Hooks"| sandbox["@monkeys-law/sandbox<br/>QuickJS WASM Runtime Pool"]
