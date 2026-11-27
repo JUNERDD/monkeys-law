@@ -42,25 +42,25 @@ export function LobbyMissionPickerPopover({
 
   return (
     <>
-      <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-35 bg-[#09120c]/50" />
+      <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-35 bg-[#09120c]/60" />
       <section
         aria-label={
           modeGroup === 'pve_side_quest' ? messages.pve.sideQuestsAria : messages.pve.chaptersAria
         }
-        className="va-pop-in va-scrollbar pointer-events-auto fixed inset-x-3 bottom-[74px] z-40 mx-auto max-h-[calc(100dvh-140px)] max-w-5xl overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-panel)] p-4 shadow-[var(--shadow-modal)] ring-1 ring-[var(--border-ink)]"
+        className="va-pop-in va-brawler-plaque va-scrollbar pointer-events-auto fixed inset-x-3 bottom-[74px] z-40 mx-auto max-h-[calc(100dvh-140px)] max-w-5xl overflow-y-auto rounded-2xl p-4"
       >
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#181412] pb-3">
+          <div className="flex flex-wrap items-center gap-2">
             {modeOptions.slice(1).map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 disabled={!isHost}
                 onClick={() => onSelectModeGroup(opt.id)}
-                className={`va-text-sm cursor-pointer rounded-lg px-3 py-1 font-bold disabled:cursor-default ${
+                className={`va-text-sm cursor-pointer rounded-lg px-3 py-1 font-extrabold disabled:cursor-default ${
                   modeGroup === opt.id
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)]'
-                    : 'border border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                    ? 'border-2 border-[#181412] bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-[0_2px_0_#12100e]'
+                    : 'va-hardware-switch text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
                 }`}
               >
                 {opt.label}
@@ -71,7 +71,7 @@ export function LobbyMissionPickerPopover({
                 type="button"
                 data-testid="lobby-open-world-map-btn"
                 onClick={onOpenWorldMap}
-                className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#f4c430]/70 bg-[#2a210a] px-3 py-1 font-extrabold text-[#f4c430] hover:bg-[#3a2d10]"
+                className="va-btn-brawler-gold va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 font-extrabold"
               >
                 <ArenaIcon name="map" size={14} />
                 <span>{messages.pve.openWorldMap}</span>
@@ -90,7 +90,7 @@ export function LobbyMissionPickerPopover({
             type="button"
             aria-label={messages.common.close}
             onClick={onClose}
-            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+            className="va-hardware-switch inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
           >
             <ArenaIcon name="close" size={16} />
           </button>

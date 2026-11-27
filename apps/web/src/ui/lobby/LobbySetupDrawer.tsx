@@ -127,7 +127,7 @@ export function LobbySetupDrawer({
           onClose();
         }
       }}
-      className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-[var(--surface-scrim)] p-3 sm:p-5"
+      className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-[var(--surface-scrim-matte)] p-3 sm:p-5"
     >
       <div
         role="dialog"
@@ -136,8 +136,12 @@ export function LobbySetupDrawer({
         data-lobby-drawer="setup"
         data-modal-layer="modal"
         data-testid="lobby-settings-dialog"
-        className="va-pop-in flex h-[min(760px,calc(100dvh-64px))] w-[min(1080px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-[var(--border-ink)] md:flex-row"
+        className="va-pop-in relative flex h-[min(760px,calc(100dvh-64px))] w-[min(1080px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border-[3px] border-[#181412] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 md:flex-row"
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 bg-gradient-to-r from-[#8b5e1a] via-[#f4c430] to-[#8b5e1a]"
+        />
         <LobbySettingsSidebar
           titleId={titleId}
           idPrefix={idPrefix}
@@ -176,7 +180,7 @@ export function LobbySetupDrawer({
                 />
 
                 {isPve && (
-                  <section className="border-t border-[var(--border-hairline)] pt-5">
+                  <section className="border-t-2 border-[#181412] pt-5">
                     <LobbyMissionCards
                       modeGroup={modeGroup}
                       activeMissionId={activeMission.id}

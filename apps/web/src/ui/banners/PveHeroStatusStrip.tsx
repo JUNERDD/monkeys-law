@@ -9,6 +9,8 @@ import { memo } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
+import { CompanionGlyph, StatPillGlyph } from '../icons/hudEmblems.js';
+import { GoldCoinPouchIcon } from './PvePartyHudParts.js';
 
 export interface PveHeroStatusStripProps {
   readonly localPlayer: PackedPlayer;
@@ -45,53 +47,77 @@ function PveHeroStatusStripInner({ localPlayer, pveState }: PveHeroStatusStripPr
   const forgedWeapon =
     !weaponDef && weaponId ? pveState.forgedGear?.find((g) => g.id === weaponId) : null;
 
-  const companionLabel = companionDef
-    ? `${companionDef.emoji} ${pickBilingualText(companionDef.name, companionDef.nameZh, locale)}`
+  const companionName = companionDef
+    ? pickBilingualText(companionDef.name, companionDef.nameZh, locale)
     : forgedCompanion
-      ? `🐾 ${pickBilingualText(forgedCompanion.name, forgedCompanion.nameZh, locale)}`
+      ? pickBilingualText(forgedCompanion.name, forgedCompanion.nameZh, locale)
       : null;
-  const weaponLabel = weaponDef
-    ? `${weaponDef.emoji} ${pickBilingualText(weaponDef.name, weaponDef.nameZh, locale)}`
+  const weaponName = weaponDef
+    ? pickBilingualText(weaponDef.name, weaponDef.nameZh, locale)
     : forgedWeapon
-      ? `⚔️ ${pickBilingualText(forgedWeapon.name, forgedWeapon.nameZh, locale)}`
+      ? pickBilingualText(forgedWeapon.name, forgedWeapon.nameZh, locale)
       : null;
 
   return (
     <aside
       data-testid="pve-hero-status-strip"
       aria-label={messages.pve.heroStatsTitle}
-      className="pointer-events-none fixed left-3 bottom-14 z-30 flex w-[264px] max-w-[calc(100vw-24px)] flex-col gap-1.5 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] p-2.5 shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)]"
+      className="va-overworld-hero-plaque pointer-events-none fixed left-3 bottom-14 z-30 flex w-[264px] max-w-[calc(100vw-24px)] flex-col gap-1.5 rounded-xl p-2.5"
     >
       <div className="flex items-center justify-between gap-1.5 text-[11px] font-extrabold tabular-nums">
         <div className="flex items-center gap-1.5">
-          <span className="rounded-md border border-[#f4c430]/70 bg-[#2a210a] px-1.5 py-0.5 text-[10px] text-[#f4c430]">
+          <span className="rounded-[6px] border-[1.5px] border-[#181412] bg-[#2a210a] px-1.5 py-0.5 text-[10px] font-black text-[#f4c430] shadow-[0_1.5px_0_#12100e]">
             {messages.pve.levelShort(level)}
           </span>
           {isTitan && (
-            <span className="animate-pulse rounded-md bg-[#ea580c] px-1.5 py-0.5 text-[10px] text-white">
-              ⚗️ {messages.pve.titanActiveBadge}
+            <span className="inline-flex animate-pulse items-center gap-1 rounded-[6px] border-[1.5px] border-[#181412] bg-[#ea580c] px-1.5 py-0.5 text-[10px] font-black text-white shadow-[0_1.5px_0_#12100e]">
+              <StatPillGlyph kind="tonic" size={12} className="shrink-0" />
+              <span>{messages.pve.titanActiveBadge}</span>
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1.5 text-[10px]">
-          <span className="text-[#f4c430]">🪙{gold}</span>
-          <span className="text-[#fda4af]">🧪{potions}</span>
-          <span className="text-[#fdba74]">⚗️{tonics}</span>
+        <div className="flex items-center gap-1.5 text-[10px] font-black">
+          <span className="inline-flex items-center gap-0.5 text-[#f4c430]">
+            <GoldCoinPouchIcon />
+            <span>{gold}</span>
+          </span>
+          <span className="inline-flex items-center gap-0.5 text-[#fda4af]">
+            <StatPillGlyph kind="potion" size={13} className="shrink-0" />
+            <span>{potions}</span>
+          </span>
+          <span className="inline-flex items-center gap-0.5 text-[#fdba74]">
+            <StatPillGlyph kind="tonic" size={13} className="shrink-0" />
+            <span>{tonics}</span>
+          </span>
         </div>
       </div>
 
       {/* Real HP Bar */}
       <div>
         <div className="flex items-center justify-between text-[10px] font-extrabold tabular-nums">
-          <span className="text-[#4ade80]">{messages.pve.hpLabel}</span>
+          <span className="text-[#5ee08d]">{messages.pve.hpLabel}</span>
           <span className="text-[var(--ink-primary)]">
             {hp}/{maxHp}
           </span>
         </div>
-        <div className="mt-0.5 h-2 w-full overflow-hidden rounded-full border border-[#09120c] bg-[#0e1a13]">
+        <div className="relative mt-0.5 h-2.5 w-full overflow-hidden rounded-[3px] border-[2px] border-[#181412] bg-[#14100e] shadow-[0_1.5px_0_#12100e]">
           <div
-            className="h-full origin-left bg-gradient-to-r from-[#dc2626] via-[#ef4444] to-[#22c55e] transition-transform duration-150"
+            className="relative h-full origin-left bg-gradient-to-r from-[#dc2626] via-[#ef4444] to-[#22c55e] transition-transform duration-150"
             style={{ transform: `scaleX(${hp / maxHp})` }}
+          >
+            <div className="h-[2.5px] w-full bg-[#fffdf5]/45" />
+          </div>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-[#181412]/50"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#181412]/55"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-3/4 w-px bg-[#181412]/50"
           />
         </div>
       </div>
@@ -104,25 +130,41 @@ function PveHeroStatusStripInner({ localPlayer, pveState }: PveHeroStatusStripPr
             {mana}/{maxMana}
           </span>
         </div>
-        <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full border border-[#09120c] bg-[#0e1a13]">
+        <div className="relative mt-0.5 h-2 w-full overflow-hidden rounded-[3px] border-[2px] border-[#181412] bg-[#10161c] shadow-[0_1.5px_0_#12100e]">
           <div
-            className="h-full origin-left bg-gradient-to-r from-[#0284c7] to-[#38bdf8] transition-transform duration-150"
+            className="relative h-full origin-left bg-gradient-to-r from-[#0284c7] to-[#38bdf8] transition-transform duration-150"
             style={{ transform: `scaleX(${mana / maxMana})` }}
+          >
+            <div className="h-[2px] w-full bg-[#e0f2fe]/60" />
+          </div>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-1/3 w-px bg-[#181412]/50"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-2/3 w-px bg-[#181412]/50"
           />
         </div>
       </div>
 
       {/* Active Weapon & Spirit Companion Pills */}
-      {(weaponLabel || companionLabel) && (
-        <div className="flex flex-wrap items-center gap-1 pt-0.5 text-[10px] font-bold">
-          {weaponLabel && (
-            <span className="max-w-full truncate rounded-md border border-[var(--border-hairline)] bg-[var(--surface-input)] px-1.5 py-0.5 text-[var(--ink-primary)]">
-              {weaponLabel}
+      {(weaponName || companionName) && (
+        <div className="flex flex-wrap items-center gap-1 pt-0.5 text-[10px] font-extrabold">
+          {weaponName && (
+            <span className="inline-flex max-w-full items-center gap-1 rounded-[6px] border-[1.5px] border-[#181412] bg-[#131d17] px-1.5 py-0.5 text-[var(--ink-primary)] shadow-[0_1.5px_0_#12100e]">
+              <StatPillGlyph kind="weapon" size={12} className="shrink-0" />
+              <span className="truncate">{weaponName}</span>
             </span>
           )}
-          {companionLabel && (
-            <span className="max-w-full truncate rounded-md border border-[#38bdf8]/45 bg-[#0c2334] px-1.5 py-0.5 text-[#7dd3fc]">
-              {companionLabel}
+          {companionName && (
+            <span className="inline-flex max-w-full items-center gap-1 rounded-[6px] border-[1.5px] border-[#181412] bg-[#102636] px-1.5 py-0.5 text-[#7dd3fc] shadow-[0_1.5px_0_#12100e]">
+              <CompanionGlyph
+                companionId={companionDef ? companionDef.id : null}
+                size={13}
+                className="shrink-0"
+              />
+              <span className="truncate">{companionName}</span>
             </span>
           )}
         </div>

@@ -95,14 +95,14 @@ export function LobbySettingsSidebar({
   return (
     <div
       data-testid="lobby-settings-sidebar"
-      className="flex shrink-0 flex-col border-b border-[var(--border-hairline)] bg-[var(--surface-input)]/85 md:w-[268px] md:border-b-0 md:border-r"
+      className="flex shrink-0 flex-col border-b-2 border-[#181412] bg-[#101a14] md:w-[268px] md:border-b-0 md:border-r-2"
     >
-      <div className="flex shrink-0 flex-col justify-center border-b border-[var(--border-hairline)] px-4 py-3.5 md:h-[88px] md:px-4 md:py-0">
+      <div className="va-cel-modal-header flex shrink-0 flex-col justify-center border-b-2 border-[#181412] px-4 py-3.5 md:h-[88px] md:px-4 md:py-0">
         <div className="flex items-center justify-between gap-2">
           <h2 id={titleId} className="va-text-heading whitespace-nowrap text-[var(--ink-primary)]">
             {messages.lobby.matchSetup}
           </h2>
-          <span className="shrink-0 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-[var(--ink-primary)]">
+          <span className="shrink-0 rounded-[6px] border-[1.5px] border-[#181412] bg-[#241b0c] px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-[#f4c430] shadow-[0_1.5px_0_#12100e]">
             {messages.settings.roomCodeBadge(roomState.roomCode)}
           </span>
         </div>
@@ -110,22 +110,19 @@ export function LobbySettingsSidebar({
         <div className="mt-2 flex items-center gap-1.5">
           <span
             data-mode-group={modeGroup}
-            className="truncate rounded-full border border-[var(--accent-bright)]/45 bg-[var(--accent-primary)]/18 px-2 py-0.5 text-[11px] font-extrabold text-[var(--accent-text)]"
+            className="truncate rounded-[6px] border-[1.5px] border-[#181412] bg-[#3a1a12] px-2 py-0.5 text-[11px] font-extrabold text-[#ff9a80] shadow-[0_1.5px_0_#12100e]"
           >
             {activeModeLabel}
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[var(--ink-muted)]">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-[6px] border-[1.5px] border-[#181412] bg-[#15221a] px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-[var(--ink-muted)] shadow-[0_1.5px_0_#12100e]">
             <ArenaIcon name="users" size={11} />
             <span>
               {roomState.players.length}/{MAX_PLAYERS}
             </span>
           </span>
           <span
-            style={{
-              borderColor: `${diffPreset.badgeColor}70`,
-              color: diffPreset.badgeColor,
-            }}
-            className="shrink-0 rounded-full border bg-[var(--surface-panel)] px-2 py-0.5 text-[11px] font-extrabold"
+            style={{ color: diffPreset.badgeColor }}
+            className="shrink-0 rounded-[6px] border-[1.5px] border-[#181412] bg-[#121a15] px-2 py-0.5 text-[11px] font-extrabold shadow-[0_1.5px_0_#12100e]"
           >
             {messages.difficulties[activeDifficulty].name}
           </span>
@@ -159,16 +156,16 @@ export function LobbySettingsSidebar({
                   onSelectSection(section.id);
                   ev.currentTarget.blur();
                 }}
-                className={`group relative flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[13px] font-bold whitespace-nowrap transition-[background-color,border-color,color] duration-150 md:w-full md:py-2.5 ${
+                className={`group relative flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border-2 px-3 py-2 text-left text-[13px] font-extrabold whitespace-nowrap transition-[background-color,border-color,color] duration-150 md:w-full md:py-2.5 ${
                   selected
-                    ? 'border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[var(--ink-primary)] shadow-[0_2px_0_#09120c]'
-                    : 'border-transparent bg-transparent text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink-primary)]'
+                    ? 'border-[#181412] bg-gradient-to-b from-[#2b3f31] to-[#1b2b21] text-[#fffdf5] shadow-[0_2.5px_0_#12100e] ring-1 ring-inset ring-[#f4c430]/55'
+                    : 'border-transparent bg-transparent text-[var(--ink-muted)] hover:border-[#181412]/70 hover:bg-[#16241b] hover:text-[var(--ink-primary)]'
                 }`}
               >
                 {selected && (
                   <span
                     aria-hidden="true"
-                    className="hidden h-5 w-[3px] shrink-0 rounded-full bg-[var(--accent-primary)] md:block"
+                    className="hidden h-5 w-[3px] shrink-0 rounded-sm bg-[#f4c430] md:block"
                   />
                 )}
                 <ArenaIcon
@@ -176,15 +173,15 @@ export function LobbySettingsSidebar({
                   size={16}
                   className={`shrink-0 ${
                     selected
-                      ? 'text-[var(--accent-text)]'
-                      : 'text-[var(--ink-subtle)] group-hover:text-[var(--ink-muted)]'
+                      ? 'text-[#f4c430]'
+                      : 'text-[var(--ink-subtle)] group-hover:text-[#d4a44a]'
                   }`}
                 />
                 <span className="flex-1 truncate">{sectionCopy.label}</span>
                 {section.id === 'ai' && (
                   <span
                     aria-hidden="true"
-                    className={`h-2 w-2 shrink-0 rounded-full ${aiDotClass}`}
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full border border-[#181412] ${aiDotClass}`}
                   />
                 )}
               </button>
@@ -193,10 +190,10 @@ export function LobbySettingsSidebar({
         </div>
       </nav>
 
-      <div className="hidden shrink-0 items-center justify-center gap-1.5 border-t border-[var(--border-hairline)] bg-[var(--surface-input)] px-3.5 py-2.5 text-[11px] font-semibold text-[var(--ink-muted)] md:flex">
+      <div className="hidden shrink-0 items-center justify-center gap-1.5 border-t-2 border-[#181412] bg-[#0c140f] px-3.5 py-2.5 text-[11px] font-bold text-[var(--ink-muted)] md:flex">
         <Keycap>Tab</Keycap>
         <span>{messages.settings.shortcutNavigateLabel}</span>
-        <span aria-hidden="true" className="text-[var(--border-strong)]">
+        <span aria-hidden="true" className="text-[#d4a44a]/65">
           ·
         </span>
         <Keycap>Esc</Keycap>

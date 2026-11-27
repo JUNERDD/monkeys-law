@@ -30,9 +30,9 @@ export function LobbyCodexButton({
       <button
         type="button"
         onClick={(ev) => handleClick(ev.currentTarget)}
-        className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#f4c430]/50 bg-[#2a210c]/75 px-3 py-1 font-bold text-[#f4c430] hover:bg-[#3a2d10]"
+        className="va-hardware-switch-active va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 font-extrabold"
       >
-        <ArenaIcon name="star" size={13} />
+        <ArenaIcon name="star" size={13} className="text-[#f4c430]" />
         <span>{secretsText}</span>
       </button>
     );
@@ -42,13 +42,13 @@ export function LobbyCodexButton({
     <button
       type="button"
       onClick={(ev) => handleClick(ev.currentTarget)}
-      className="va-text-sm mt-3.5 flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#f4c430]/55 bg-[#2a210c]/75 px-4 py-2.5 font-bold text-[#f4c430] transition-[background-color,border-color] duration-150 hover:border-[#f4c430] hover:bg-[#3a2d10]"
+      className="va-hardware-switch-active va-text-sm mt-3.5 flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-4 py-2.5 font-extrabold"
     >
       <span className="inline-flex items-center gap-2">
-        <ArenaIcon name="star" size={15} />
+        <ArenaIcon name="star" size={15} className="text-[#f4c430]" />
         <span>{messages.pve.codexButton}</span>
       </span>
-      <span className="tabular-nums">{secretsText}</span>
+      <span className="tabular-nums text-[#f4c430]">{secretsText}</span>
     </button>
   );
 }

@@ -47,16 +47,16 @@ export function HostByokForm({ controller, hasHostKey }: HostByokFormProps): JSX
 
   return (
     <form onSubmit={handleSubmit} className="mt-4 space-y-4" autoComplete="off">
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border-2 border-[#181412] bg-[#1b2b21] p-3 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/35">
         <div className="min-w-0">
           <div className="text-[12px] font-semibold text-[var(--ink-muted)]">
             {messages.byokModal.selectedServiceLabel}
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-2">
-            <span className="va-text-body font-bold text-[var(--ink-primary)]">
+            <span className="va-text-body font-extrabold text-[var(--ink-primary)]">
               {selectedService.name[locale]}
             </span>
-            <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--ink-muted)]">
+            <span className="rounded-[6px] border-[1.5px] border-[#181412] bg-[#121a15] px-1.5 py-0.5 text-[11px] font-extrabold text-[#e2d4b7] shadow-[0_1.5px_0_#12100e]">
               {messages.providers.protocolNames[provider]}
             </span>
           </div>
@@ -66,9 +66,9 @@ export function HostByokForm({ controller, hasHostKey }: HostByokFormProps): JSX
           type="button"
           disabled={busy}
           onClick={() => setShowCatalog(true)}
-          className="va-text-sm inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 py-1.5 font-bold text-[var(--ink-primary)] transition-[border-color,background-color] duration-150 hover:border-[var(--accent-bright)]"
+          className="va-hardware-switch va-text-sm inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 font-extrabold"
         >
-          <ArenaIcon name="search" size={14} />
+          <ArenaIcon name="search" size={14} className="text-[#f4c430]" />
           <span>{messages.byokModal.changeProvider}</span>
         </button>
       </div>
@@ -98,7 +98,7 @@ export function HostByokForm({ controller, hasHostKey }: HostByokFormProps): JSX
           autoComplete="off"
           spellCheck={false}
           required={!isLocalKeyless}
-          className="va-text-body mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-input)] px-3.5 py-2.5 text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]/60 transition-[border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[var(--accent-bright)] focus:outline-none"
+          className="va-text-body mt-1.5 w-full rounded-xl border-2 border-[#181412] bg-[#0c1510] px-3.5 py-2.5 text-[var(--ink-primary)] shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-[#d4a44a]/22 placeholder:text-[var(--ink-muted)]/60 transition-[border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[#f4c430] focus:outline-none focus:ring-[#f4c430]/55"
         />
         {provider === 'anthropic' && isAnthropicOAuthToken(apiKey) && (
           <p className="va-text-sm mt-1.5 font-semibold text-[var(--tone-danger)]">
@@ -136,7 +136,7 @@ export function HostByokForm({ controller, hasHostKey }: HostByokFormProps): JSX
             placeholder={selectedPreset.baseUrlPlaceholder}
             autoComplete="off"
             spellCheck={false}
-            className="va-text-body mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-input)] px-3.5 py-2.5 font-mono text-[var(--ink-primary)] placeholder:font-sans placeholder:text-[var(--ink-muted)]/60 transition-[border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[var(--accent-bright)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65"
+            className="va-text-body mt-1.5 w-full rounded-xl border-2 border-[#181412] bg-[#0c1510] px-3.5 py-2.5 font-mono text-[var(--ink-primary)] shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-[#d4a44a]/22 placeholder:font-sans placeholder:text-[var(--ink-muted)]/60 transition-[border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[#f4c430] focus:outline-none focus:ring-[#f4c430]/55 disabled:cursor-not-allowed disabled:opacity-65"
           />
         </div>
       )}
@@ -159,7 +159,7 @@ export function HostByokForm({ controller, hasHostKey }: HostByokFormProps): JSX
         inputId="byok-model"
       />
 
-      <div className="border-t border-[var(--border-hairline)] pt-3">
+      <div className="border-t-2 border-[#181412] pt-3">
         <ProviderVerifyStatus
           onVerify={handleVerify}
           verifying={verifying}
@@ -171,18 +171,18 @@ export function HostByokForm({ controller, hasHostKey }: HostByokFormProps): JSX
       </div>
 
       {error && (
-        <div className="va-text-sm border-l-2 border-[var(--tone-danger)] bg-[var(--surface-tint)] px-3 py-2 font-semibold text-[var(--tone-danger)]">
+        <div className="va-text-sm rounded-xl border-2 border-[#181412] border-l-4 border-l-[var(--tone-danger)] bg-[#2b1313] px-3 py-2 font-bold text-[var(--tone-danger)] shadow-[0_2px_0_#12100e]">
           {error}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#181412] pt-4">
         {hasHostKey ? (
           <button
             type="button"
             disabled={busy}
             onClick={() => void handleRevoke()}
-            className="va-text-sm cursor-pointer rounded-xl border border-[var(--tone-danger)]/60 bg-[var(--surface-input)] px-3.5 py-2 font-bold text-[var(--tone-danger)] transition-[border-color,background-color,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--tone-danger)] hover:bg-[var(--surface-elevated)] disabled:cursor-not-allowed disabled:opacity-45"
+            className="va-text-sm cursor-pointer rounded-xl border-2 border-[#181412] bg-[#2a1414] px-3.5 py-2 font-extrabold text-[var(--tone-danger)] shadow-[0_2.5px_0_#12100e] ring-1 ring-inset ring-[var(--tone-danger)]/45 transition-[background-color,opacity] duration-150 hover:bg-[#3a1a19] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {messages.byokModal.revokeKey}
           </button>
@@ -195,7 +195,7 @@ export function HostByokForm({ controller, hasHostKey }: HostByokFormProps): JSX
         <button
           type="submit"
           disabled={!canActivate}
-          className="va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 font-bold text-[var(--accent-ink)] shadow-[var(--shadow-cta)] transition-[transform,background-color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--accent-hover)] active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45"
+          className="va-btn-brawler-primary va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 font-extrabold disabled:cursor-not-allowed disabled:opacity-45"
         >
           <ArenaIcon name="key" size={16} />
           <span>

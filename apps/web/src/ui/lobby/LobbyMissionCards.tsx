@@ -75,7 +75,7 @@ export function LobbyMissionCards({
         <h3 className="va-text-body font-bold text-[var(--ink-primary)]">
           {messages.pve.chaptersHeading}
         </h3>
-        <span className="rounded-full border border-[#f4c430]/45 bg-[#2a210c]/75 px-2.5 py-0.5 text-[11px] font-extrabold text-[#f4c430]">
+        <span className="rounded-[6px] border-[1.5px] border-[#181412] bg-[#2a210c] px-2.5 py-0.5 text-[11px] font-extrabold text-[#f4c430] shadow-[0_1.5px_0_#12100e]">
           {messages.pve.campaignEstimateBadge}
         </span>
       </div>

@@ -19,9 +19,9 @@ export function LobbySettingsSectionHeader({
   const { messages } = useI18n();
 
   return (
-    <header className="flex shrink-0 items-center justify-between gap-4 border-b border-[var(--border-hairline)] bg-[var(--surface-panel)] px-5 py-3.5 sm:px-6 md:h-[88px] md:py-0">
+    <header className="va-cel-modal-header flex shrink-0 items-center justify-between gap-4 border-b-2 border-[#181412] px-5 py-3.5 sm:px-6 md:h-[88px] md:py-0">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] text-[var(--accent-text)] sm:inline-flex">
+        <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#181412] bg-[#121a15] text-[#f4c430] shadow-[0_2px_0_#12100e] sm:inline-flex">
           <ArenaIcon name={icon} size={18} />
         </span>
         <div className="min-w-0">
@@ -37,7 +37,7 @@ export function LobbySettingsSectionHeader({
           ev.currentTarget.blur();
           onClose();
         }}
-        className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-input)] px-3 text-[13px] font-bold text-[var(--ink-muted)] transition-[border-color,color,background-color] duration-150 hover:border-[var(--accent-bright)] hover:bg-[var(--surface-elevated)] hover:text-[var(--ink-primary)]"
+        className="va-hardware-switch inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-[13px] font-extrabold text-[var(--ink-primary)]"
       >
         <ArenaIcon name="close" size={16} />
         <span className="hidden sm:inline">{messages.common.close}</span>

@@ -48,7 +48,7 @@ export function LobbyMatchSettings({
     <section className="space-y-4">
       {!isHost && (
         <div className="flex justify-end">
-          <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-input)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ink-muted)]">
+          <span className="rounded-[6px] border-[1.5px] border-[#181412] bg-[#121a15] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--ink-muted)] shadow-[0_1.5px_0_#12100e]">
             {messages.lobby.hostPicks}
           </span>
         </div>
@@ -84,7 +84,7 @@ export function LobbyMatchSettings({
         </div>
       )}
 
-      <div className="border-t border-[var(--border-hairline)] pt-4">
+      <div className="border-t-2 border-[#181412] pt-4">
         <ToggleSwitch
           label={isPve ? messages.pve.autoFillAllies : messages.lobby.autoFillBots}
           checked={roomState.config.autoFillBots}
@@ -110,7 +110,7 @@ export function LobbyMatchSettings({
       )}
 
       {!isPve && (
-        <div className="border-t border-[var(--border-hairline)] pt-4">
+        <div className="border-t-2 border-[#181412] pt-4">
           <ToggleSwitch
             label={messages.lobby.aiChaosWishes}
             checked={roomState.config.chaosBotEnabled}
@@ -121,7 +121,7 @@ export function LobbyMatchSettings({
       )}
 
       {hasDeck && !isPve && (
-        <div className="border-t border-[var(--border-hairline)] pt-4">
+        <div className="border-t-2 border-[#181412] pt-4">
           <ToggleSwitch
             label={messages.lobby.pureDeckReplay}
             description={messages.lobby.pureDeckReplayDesc}

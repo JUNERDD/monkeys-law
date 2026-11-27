@@ -74,7 +74,7 @@ export function ServerProviderListView({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-[#181412] bg-[#121c16] p-3 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/22">
         <div className="min-w-0 space-y-1">
           {listData?.credentialBackend && (
             <div
@@ -85,7 +85,7 @@ export function ServerProviderListView({
                 locale,
               )}
             >
-              <span className="inline-flex items-center gap-1.5 font-bold text-[var(--ink-primary)]">
+              <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--ink-primary)]">
                 <ArenaIcon
                   name="shield"
                   size={14}
@@ -101,10 +101,10 @@ export function ServerProviderListView({
                 {messages.providers.credentialBackends[listData.credentialBackend.backend]}
               </span>
               <span
-                className={`rounded-md border px-1.5 py-0.5 text-[11px] font-bold ${
+                className={`rounded-[6px] border-[1.5px] border-[#181412] px-1.5 py-0.5 text-[11px] font-extrabold shadow-[0_1.5px_0_#12100e] ${
                   listData.credentialBackend.persistent
-                    ? 'border-[var(--tone-success)]/45 text-[var(--tone-success)]'
-                    : 'border-[var(--tone-warning)]/45 text-[var(--tone-warning)]'
+                    ? 'bg-[#10261a] text-[var(--tone-success)]'
+                    : 'bg-[#2c210b] text-[var(--tone-warning)]'
                 }`}
               >
                 {listData.credentialBackend.persistent
@@ -133,7 +133,7 @@ export function ServerProviderListView({
             onClick={() => onReload({ resetStatusProbes: true })}
             aria-label={messages.providers.reload}
             title={messages.providers.reload}
-            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[var(--ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--accent-bright)] hover:text-[var(--ink-primary)] disabled:opacity-45"
+            className="va-hardware-switch inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-[var(--ink-muted)] hover:text-[var(--ink-primary)] disabled:opacity-45"
           >
             <ArenaIcon
               name="refresh"
@@ -144,7 +144,7 @@ export function ServerProviderListView({
           <button
             type="button"
             onClick={onOpenCatalog}
-            className="va-text-sm inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 font-bold text-[var(--accent-ink)] shadow-[var(--shadow-cta)] transition-[background-color] duration-150 hover:bg-[var(--accent-hover)]"
+            className="va-btn-brawler-primary va-text-sm inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 font-extrabold"
           >
             <ArenaIcon name="plus" size={15} />
             <span>{messages.providers.addProvider}</span>
@@ -153,14 +153,14 @@ export function ServerProviderListView({
       </div>
 
       {listConflict && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--tone-warning)]/60 bg-[var(--surface-tint)] p-3">
-          <span className="va-text-sm font-semibold text-[var(--tone-warning)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#181412] border-l-4 border-l-[var(--tone-warning)] bg-[#251d0e] p-3 shadow-[0_2.5px_0_#12100e]">
+          <span className="va-text-sm font-bold text-[var(--tone-warning)]">
             {messages.providers.conflictBannerBody}
           </span>
           <button
             type="button"
             onClick={() => onReload()}
-            className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--tone-warning)]/60 bg-[var(--surface-elevated)] px-2.5 py-1 font-bold text-[var(--tone-warning)]"
+            className="va-hardware-switch-active va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 font-extrabold"
           >
             <ArenaIcon name="refresh" size={13} />
             <span>{messages.providers.reloadLatest}</span>
@@ -169,15 +169,15 @@ export function ServerProviderListView({
       )}
 
       {listError && (
-        <div className="va-text-sm border-l-2 border-[var(--tone-danger)] bg-[var(--surface-tint)] px-3 py-2 font-semibold text-[var(--tone-danger)]">
+        <div className="va-text-sm rounded-xl border-2 border-[#181412] border-l-4 border-l-[var(--tone-danger)] bg-[#2b1313] px-3 py-2 font-bold text-[var(--tone-danger)] shadow-[0_2px_0_#12100e]">
           {listError}
         </div>
       )}
 
       {!listData || listData.connections.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-input)] px-5 py-8 text-center">
-          <ArenaIcon name="server" size={28} className="mx-auto text-[var(--ink-muted)]" />
-          <div className="va-text-body mt-2.5 font-bold text-[var(--ink-primary)]">
+        <div className="rounded-2xl border-2 border-[#181412] bg-[#101813] px-5 py-8 text-center shadow-[inset_0_2px_3px_rgba(0,0,0,0.45)]">
+          <ArenaIcon name="server" size={28} className="mx-auto text-[#d4a44a]" />
+          <div className="va-text-body mt-2.5 font-extrabold text-[var(--ink-primary)]">
             {messages.providers.noSavedConnections}
           </div>
           <p className="va-text-sm mx-auto mt-1 max-w-md text-[var(--ink-muted)]">
@@ -186,7 +186,7 @@ export function ServerProviderListView({
           <button
             type="button"
             onClick={onOpenCatalog}
-            className="va-text-sm mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-4 py-2 font-bold text-[var(--accent-ink)] shadow-[var(--shadow-cta)] hover:bg-[var(--accent-hover)]"
+            className="va-btn-brawler-primary va-text-sm mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 font-extrabold"
           >
             <ArenaIcon name="plus" size={15} />
             <span>{messages.providers.addProvider}</span>
