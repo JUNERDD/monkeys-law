@@ -47,6 +47,14 @@ Monkey's Law is a 6-package `pnpm` + `turbo` TypeScript monorepo (`Node >= 24`, 
 - **Technical & genre vocabulary:** Describe art direction, camera behavior, and gameplay using neutral technical/genre terms (for example: `2D side-view platform fighter`, `hand-inked 2D cel-vector`, `2.5D belt-scroll beat-'em-up`, `dynamic multi-target camera`, `floating spirit companion`).
 - **Asset & generative prompt hygiene:** Never commit copyrighted third-party screenshots, sprites, or audio. Generative art and audio prompts must exclude third-party works, characters, and creator names, and generated outputs must be verified free of unintended text, watermarks, or high-similarity silhouettes.
 
+### Visual Direction & Art Consistency
+
+- **Unified in-game Canvas medium (hand-inked 2D cel-vector):** All real-time gameplay Canvas elements—fighters, enemies, bosses, weapons, props, hazards, destructibles, 2.5D belt-scroll terrain/panoramas, platforms, and combat VFX—must share the single procedural hand-inked 2D cel-vector language defined in `apps/web/src/render/mascot/celArtStyle.ts` and `apps/web/src/render/arenaTheme.ts`. Do **not** mix independently generated AI raster sprites, isometric prop atlases, or tiled road/ledge bitmaps into gameplay rendering (legacy unused raster paths in `apps/web/src/render/arenaAssets.ts` must not be reactivated for combat actors or props).
+- **Scoped use of generated raster artwork:** Static raster illustrations (from offline generation pipelines) are restricted to non-canvas editorial/chrome slots (start-screen key art, overworld map canvas, story/portrait cards, card backs, emblems, and PvP distant backdrop art). Foreground cutouts/portraits must be true 8-bit RGBA with clean alpha transparency—never opaque rectangular cards.
+- **Core cel-vector invariants:** Use canonical warm-ink rounded contours (`CEL_INK = '#181412'`, ~`2.6–3.6px` outer outline), flat 2-tone cel shading, strict orthographic 2D side-view geometry (no mixed 3D isometric projections), soft dark oval ground contact shadows (no harsh neon ground rings or debug text boxes), and clear value/saturation separation (low-saturation matte backgrounds supporting high-contrast vivid actors and VFX).
+- **60fps rendering budget:** Pre-bake multi-layer static backdrops, belt-scroll road chunks, and static platforms into `OffscreenCanvas` caches with zero hot-path per-frame allocations.
+- **Visual parity verification:** Changes touching Canvas rendering, stage art, props, VFX, or in-match HUD must be verified with live rendered screenshots for cross-layer style cohesion in addition to `pnpm check` and `pnpm build`.
+
 ---
 
 ## 4. Security & Determinism Invariants
