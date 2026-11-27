@@ -647,4 +647,146 @@ describe('SnapshotInterpolator (Arena Side-View)', () => {
     });
     expect(localFrame?.snapshot.players[0]?.actionState).toBe('run');
   });
+
+  describe('adaptive jitter buffer', () => {
+    it('preserves fixed delayMs verbatim when adaptiveDelay is omitted or false', () => {
+      const defaultInterp = new SnapshotInterpolator(20, 75);
+      const explicitOff = new SnapshotInterpolator(20, 75, { adaptiveDelay: false });
+
+      let t = 1000;
+      for (let i = 1; i <= 40; i++) {
+        t += i % 2 === 0 ? 15 : 85;
+        const snap = makeSnapshot(i, [makePlayer({ x: i * 10 })]);
+        defaultInterp.push(snap, t);
+        explicitOff.push(snap, t);
+      }
+
+      expect(defaultInterp.getEffectiveDelayMs()).toBe(75);
+      expect(defaultInterp.getJitterMs()).toBe(0);
+      expect(explicitOff.getEffectiveDelayMs()).toBe(75);
+      expect(explicitOff.getJitterMs()).toBe(0);
+    });
+
+    it('converges smoothly toward 45-55ms under steady 30Hz low-jitter arrivals and uses effective delay in sample()', () => {
+      const interp = new SnapshotInterpolator(20, 75, { adaptiveDelay: true });
+      expect(interp.getEffectiveDelayMs()).toBe(75);
+
+      let t = 1000;
+      let prevDelay = interp.getEffectiveDelayMs();
+      for (let i = 1; i <= 60; i++) {
+        const step = i % 2 === 0 ? 34.33 : 32.33;
+        t += step;
+        interp.push(makeSnapshot(i, [makePlayer({ x: i * 10 })]), t);
+        const currDelay = interp.getEffectiveDelayMs();
+        // Slow decay avoids playback warps (never drops abruptly in one sample)
+        expect(prevDelay - currDelay).toBeLessThan(3.5);
+        prevDelay = currDelay;
+      }
+
+      const settledDelay = interp.getEffectiveDelayMs();
+      expect(settledDelay).toBeGreaterThanOrEqual(45);
+      expect(settledDelay).toBeLessThanOrEqual(55);
+      expect(interp.getJitterMs()).toBeLessThan(3);
+
+      const frame = interp.sample(t);
+      expect(frame).not.toBeNull();
+      expect(frame!.renderTimeMs).toBeCloseTo(t - settledDelay, 5);
+    });
+
+    it('ramps up quickly into 90-115ms under 15Hz pacing and high network jitter', () => {
+      const paced15Hz = new SnapshotInterpolator(20, 75, { adaptiveDelay: true });
+      let t = 1000;
+      for (let i = 1; i <= 45; i++) {
+        t += 66.67 + (i % 2 === 0 ? 3 : -3);
+        paced15Hz.push(makeSnapshot(i * 2, [makePlayer({ x: i * 10 })]), t);
+      }
+      expect(paced15Hz.getEffectiveDelayMs()).toBeGreaterThanOrEqual(90);
+      expect(paced15Hz.getEffectiveDelayMs()).toBeLessThanOrEqual(115);
+
+      const jittery = new SnapshotInterpolator(20, 75, {
+        adaptiveDelay: true,
+        minDelayMs: 45,
+        maxDelayMs: 115,
+      });
+      // First settle at low delay
+      let jt = 1000;
+      let tick = 1;
+      for (let i = 0; i < 40; i++) {
+        jt += 33.33;
+        jittery.push(makeSnapshot(tick++, [makePlayer({ x: tick * 5 })]), jt);
+      }
+      const lowDelay = jittery.getEffectiveDelayMs();
+      expect(lowDelay).toBeLessThan(55);
+
+      // Sudden severe jitter spike -> fast ramp-up absorbs burst
+      for (let i = 0; i < 20; i++) {
+        jt += i % 2 === 0 ? 8 : 68;
+        jittery.push(makeSnapshot(tick++, [makePlayer({ x: tick * 5 })]), jt);
+      }
+      expect(jittery.getJitterMs()).toBeGreaterThan(15);
+      expect(jittery.getEffectiveDelayMs()).toBeGreaterThanOrEqual(90);
+      expect(jittery.getEffectiveDelayMs()).toBeLessThanOrEqual(115);
+    });
+
+    it('ignores duplicate-tick control snapshots, 0ms bursts, and 1s background-tab gaps without corrupting or freezing adaptation', () => {
+      const interp = new SnapshotInterpolator(20, 75, { adaptiveDelay: true });
+      let t = 1000;
+      let tick = 1;
+      for (let i = 0; i < 50; i++) {
+        t += 33.33;
+        interp.push(makeSnapshot(tick++, [makePlayer({ x: tick * 5 })]), t);
+      }
+      const delayBefore = interp.getEffectiveDelayMs();
+      const jitterBefore = interp.getJitterMs();
+
+      // Duplicate-tick control snapshots (deltaTick === 0) must not disturb estimator
+      const lastTick = tick - 1;
+      interp.push(makeSnapshot(lastTick, [makePlayer({ x: 0 })]), t + 6);
+      interp.push(makeSnapshot(lastTick, [makePlayer({ x: 0 })]), t + 14);
+      expect(interp.getEffectiveDelayMs()).toBe(delayBefore);
+      expect(interp.getJitterMs()).toBe(jitterBefore);
+
+      // Next real tick computes dt from last real tick (t + 33.33 - t = 33.33ms, NOT 19.33ms)
+      t += 33.33;
+      interp.push(makeSnapshot(tick++, [makePlayer({ x: tick * 5 })]), t);
+      expect(interp.getJitterMs()).toBeLessThan(jitterBefore + 0.5);
+
+      const delayBeforeGap = interp.getEffectiveDelayMs();
+      const jitterBeforeGap = interp.getJitterMs();
+
+      // 1-second background-tab pause (dtMs = 1000 > 400) must be ignored
+      t += 1000;
+      interp.push(makeSnapshot(tick++, [makePlayer({ x: tick * 5 })]), t);
+      expect(interp.getEffectiveDelayMs()).toBe(delayBeforeGap);
+      expect(interp.getJitterMs()).toBe(jitterBeforeGap);
+
+      // 0ms coalesced packet burst must also be ignored
+      interp.push(makeSnapshot(tick++, [makePlayer({ x: tick * 5 })]), t);
+      expect(interp.getEffectiveDelayMs()).toBe(delayBeforeGap);
+      expect(interp.getJitterMs()).toBe(jitterBeforeGap);
+
+      // Subsequent 15Hz pacing after the background gap MUST still adapt (estimator not frozen)
+      for (let i = 0; i < 30; i++) {
+        t += 66.67;
+        interp.push(makeSnapshot(tick++, [makePlayer({ x: tick * 5 })]), t);
+      }
+      expect(interp.getEffectiveDelayMs()).toBeGreaterThan(80);
+    });
+
+    it('resets adaptive jitter and delay state cleanly on reset()', () => {
+      const interp = new SnapshotInterpolator(20, 75, { adaptiveDelay: true });
+      let t = 1000;
+      for (let i = 1; i <= 30; i++) {
+        t += i % 2 === 0 ? 10 : 80;
+        interp.push(makeSnapshot(i, [makePlayer({ x: i * 10 })]), t);
+      }
+      expect(interp.getEffectiveDelayMs()).toBeGreaterThan(95);
+      expect(interp.getJitterMs()).toBeGreaterThan(15);
+
+      interp.reset();
+      expect(interp.size).toBe(0);
+      expect(interp.getEffectiveDelayMs()).toBe(75);
+      expect(interp.getJitterMs()).toBe(4);
+    });
+  });
 });

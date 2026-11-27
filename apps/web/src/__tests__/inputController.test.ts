@@ -700,6 +700,133 @@ describe('InputController (Arena Platform Fighter)', () => {
 
       controller.detach();
     });
+
+    it('suppresses redundant idle C2S frames to ~4Hz keepalive (>=85% reduction) without seq gaps and wakes in <8ms on input', () => {
+      const emitted: InputFramePayload[] = [];
+      const controller = new InputController({
+        onInputFrame: (frame) => emitted.push(frame),
+        canEmitInput: () => true,
+        tickMs: 33,
+      });
+
+      controller.attach(createFakeWindow(), null);
+
+      // 2000ms idle (~60 scheduled ticks at 33ms): should emit ~8 frames (>=85% reduction!)
+      vi.advanceTimersByTime(2000);
+      const idleCount = emitted.length;
+      expect(idleCount).toBeGreaterThanOrEqual(7);
+      expect(idleCount).toBeLessThanOrEqual(9);
+      // Skipped idle ticks must NOT increment seq
+      for (let i = 0; i < emitted.length; i++) {
+        expect(emitted[i]?.seq).toBe(i + 1);
+      }
+
+      // Pressing KeyD while idle wakes immediately (0ms < 8ms latency!)
+      controller.handleKeyDown(keyEv('KeyD'));
+      expect(emitted).toHaveLength(idleCount + 1);
+      expect(emitted[idleCount]?.moveX).toBe(1);
+
+      // While actively holding KeyD, full 30Hz streaming continues
+      const beforeHold = emitted.length;
+      vi.advanceTimersByTime(330);
+      expect(emitted.length - beforeHold).toBeGreaterThanOrEqual(9);
+
+      // Releasing KeyD immediately emits a neutral stop frame (0ms delay), then drops back to 4Hz idle
+      const beforeRelease = emitted.length;
+      vi.advanceTimersByTime(10); // > 8ms after last scheduled tick so release flushes immediately
+      controller.handleKeyUp(keyEv('KeyD'));
+      expect(emitted).toHaveLength(beforeRelease + 1);
+      expect(emitted[beforeRelease]?.moveX).toBe(0);
+      expect(emitted[beforeRelease]?.moveY).toBe(0);
+
+      const afterStop = emitted.length;
+      vi.advanceTimersByTime(1000);
+      const keepaliveAfterStop = emitted.length - afterStop;
+      expect(keepaliveAfterStop).toBeGreaterThanOrEqual(3);
+      expect(keepaliveAfterStop).toBeLessThanOrEqual(4);
+
+      controller.detach();
+    });
+
+    it('supports idleKeepaliveMs: 0 for legacy unthrottled 30Hz idle heartbeats', () => {
+      const emitted: InputFramePayload[] = [];
+      const controller = new InputController({
+        onInputFrame: (frame) => emitted.push(frame),
+        canEmitInput: () => true,
+        tickMs: 33,
+        idleKeepaliveMs: 0,
+      });
+
+      controller.attach(createFakeWindow(), null);
+      vi.advanceTimersByTime(660);
+      expect(emitted).toHaveLength(20);
+      controller.detach();
+    });
+
+    it('wakes immediately on next scheduled tick when local mouse aim changes >1e-3 or gamepad input becomes active while idle', () => {
+      const emitted: InputFramePayload[] = [];
+      const controller = new InputController({
+        onInputFrame: (frame) => emitted.push(frame),
+        canEmitInput: () => true,
+        getLocalPlayerScreenPos: () => ({ x: 500, y: 300 }),
+        tickMs: 33,
+      });
+
+      controller.attach(createFakeWindow(), null);
+      // Initial keepalive at t=33ms
+      vi.advanceTimersByTime(33);
+      expect(emitted).toHaveLength(1);
+
+      // Stay idle for 66ms -> suppressed
+      vi.advanceTimersByTime(66);
+      expect(emitted).toHaveLength(1);
+
+      // Move mouse upward -> aim changes from (1, 0) to (0, -1), wakes on next 33ms tick
+      controller.handleMouseMove({ clientX: 500, clientY: 200 });
+      vi.advanceTimersByTime(33);
+      expect(emitted).toHaveLength(2);
+      expect(emitted[1]?.aimX).toBeCloseTo(0, 5);
+      expect(emitted[1]?.aimY).toBeCloseTo(-1, 5);
+
+      // Stationary mouse stays suppressed again for 165ms (< 250ms keepalive)
+      vi.advanceTimersByTime(165);
+      expect(emitted).toHaveLength(2);
+
+      // Connected gamepad wakes immediately on stick or button press without dropping rising edge
+      const buttons = Array.from({ length: 16 }, () => ({ pressed: false }));
+      const axes: [number, number] = [0, 0];
+      vi.stubGlobal('navigator', {
+        getGamepads: () => [{ connected: true, axes, buttons }],
+      });
+      try {
+        // Neutral gamepad stays suppressed
+        vi.advanceTimersByTime(33);
+        expect(emitted).toHaveLength(2);
+
+        // Press A button + tilt stick right -> wakes immediately on next 33ms tick with jump: true
+        buttons[0]!.pressed = true;
+        axes[0] = 0.8;
+        vi.advanceTimersByTime(33);
+        expect(emitted).toHaveLength(3);
+        expect(emitted[2]?.jump).toBe(true);
+        expect(emitted[2]?.moveX).toBeCloseTo(0.8, 5);
+
+        // Release stick & button -> next tick emits neutral stop frame, then returns to 4Hz idle
+        buttons[0]!.pressed = false;
+        axes[0] = 0;
+        vi.advanceTimersByTime(33);
+        expect(emitted).toHaveLength(4);
+        expect(emitted[3]?.jump).toBe(false);
+        expect(emitted[3]?.moveX).toBe(0);
+
+        vi.advanceTimersByTime(165);
+        expect(emitted).toHaveLength(4);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+
+      controller.detach();
+    });
   });
 
   it('preserves Smash Charge when an alternate attack binding is pressed, applies shield rising edges, preserves sub-tick movement taps & direction-at-press, and enforces IME/modifier/LMB guards', () => {
