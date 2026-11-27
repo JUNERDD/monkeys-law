@@ -9,6 +9,7 @@ import type { JSX } from 'react';
 import { useI18n } from '../i18n/index.js';
 import { pickBilingualText } from '../i18n/serverText.js';
 import { ArenaIcon } from './icons.js';
+import { RelicGlyph } from './icons/cardEmblems.js';
 import { ModalFrame } from './primitives.js';
 import { RelicIconTile, RelicRarityPill } from './shared/RelicBadge.js';
 
@@ -67,11 +68,8 @@ export function RelicDraftModal({
       subtitle={messages.pve.chapterClearSubtitle(clampedTime)}
       headerRight={
         <span
-          style={{
-            borderColor: difficultyPreset.badgeColor,
-            color: difficultyPreset.badgeColor,
-          }}
-          className="inline-flex items-center gap-1.5 rounded-full border bg-[var(--surface-input)] px-3 py-1 text-[12px] font-extrabold"
+          style={{ color: difficultyPreset.badgeColor }}
+          className="va-stamped-tag inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-[12px] font-extrabold"
         >
           <ArenaIcon name="trophy" size={14} />
           <span>{difficultyName}</span>
@@ -80,33 +78,33 @@ export function RelicDraftModal({
     >
       {sideObj && (
         <div
-          className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 ${
+          className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border-[2.5px] border-[#181412] px-4 py-2.5 shadow-[0_3px_0_#0d0a08] ${
             sideObj.status === 'completed'
-              ? 'border-[#10B981]/60 bg-[#0c291e]/80'
+              ? 'bg-gradient-to-r from-[#103022] to-[#0c2319] ring-1 ring-inset ring-[#34d399]/50'
               : sideObj.status === 'failed'
-                ? 'border-[#EF4444]/45 bg-[#2a1214]/70'
-                : 'border-[var(--border-hairline)] bg-[var(--surface-input)]'
+                ? 'bg-gradient-to-r from-[#361517] to-[#240e10] ring-1 ring-inset ring-[#f87171]/45'
+                : 'bg-gradient-to-r from-[#211b14] to-[#15110d] ring-1 ring-inset ring-[#d4a44a]/30'
           }`}
         >
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#cbb996]">
               {messages.pve.sideObjectiveLabel}
             </div>
-            <div className="va-text-sm font-bold text-[var(--ink-primary)]">
+            <div className="va-text-sm font-extrabold text-[#fff8e6]">
               {pickBilingualText(sideObj.title, sideObj.titleZh, locale)}
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="va-text-sm tabular-nums font-bold text-[var(--ink-muted)]">
+            <span className="va-text-sm tabular-nums font-bold text-[#d8c9a8]">
               {Math.round(sideObj.progress)} / {Math.round(sideObj.target)}
             </span>
             <span
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+              className={`rounded-[6px] border-[1.5px] border-[#181412] px-2.5 py-0.5 text-[11px] font-extrabold shadow-[0_1.5px_0_#0d0a08] ${
                 sideObj.status === 'completed'
-                  ? 'bg-[#10B981]/20 text-[#34D399]'
+                  ? 'bg-[#103a28] text-[#5ee08d]'
                   : sideObj.status === 'failed'
-                    ? 'bg-[#EF4444]/20 text-[#F87171]'
-                    : 'bg-[var(--surface-elevated)] text-[var(--ink-muted)]'
+                    ? 'bg-[#471618] text-[#fca5a5]'
+                    : 'bg-[#223026] text-[#c7d6cb]'
               }`}
             >
               {sideObj.status === 'completed'
@@ -120,18 +118,21 @@ export function RelicDraftModal({
       )}
 
       {guaranteedRelic && (
-        <div className="mb-4 flex items-center gap-3 rounded-xl border-2 border-[#f4c430]/75 bg-[#29200a]/85 px-4 py-3">
-          <span aria-hidden="true" className="text-2xl leading-none">
-            {guaranteedRelic.iconEmoji}
+        <div className="va-modal-rivets mb-4 flex items-center gap-3.5 rounded-xl border-[2.5px] border-[#181412] bg-gradient-to-r from-[#36260d] via-[#261b0a] to-[#1a1308] px-4 py-3 shadow-[0_4px_0_#0d0a08] ring-1 ring-inset ring-[#f4c430]/60">
+          <span
+            aria-hidden="true"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-[#181412] bg-gradient-to-b from-[#4f3812] to-[#261a08] shadow-[0_2.5px_0_#0d0a08] ring-1 ring-inset ring-[#fde68a]/65"
+          >
+            <RelicGlyph relicId={guaranteedRelic.id} size={28} />
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#f4c430]">
               {messages.pve.guaranteedRelicUnlocked}
             </div>
-            <div className="va-text-body font-extrabold text-[var(--ink-primary)]">
+            <div className="va-text-body font-extrabold text-[#fff8e6]">
               {pickBilingualText(guaranteedRelic.name, guaranteedRelic.nameZh, locale)}
             </div>
-            <p className="va-text-sm text-[#f5e7b8]/85">
+            <p className="va-text-sm text-[#f5e7b8]/90">
               {pickBilingualText(
                 guaranteedRelic.description,
                 guaranteedRelic.descriptionZh,
@@ -145,7 +146,7 @@ export function RelicDraftModal({
       {relicChoices.length > 0 && (
         <section>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="va-text-body font-bold text-[var(--ink-primary)]">
+            <h3 className="va-text-body font-extrabold text-[#fff8e6]">
               {messages.pve.chooseRelicHeading}
             </h3>
             <span className="va-text-sm text-[var(--ink-muted)]">
@@ -177,33 +178,40 @@ export function RelicDraftModal({
                       onPickRelic(relicId);
                     }
                   }}
-                  style={{
-                    borderColor: selected ? relic.accentHex : undefined,
-                    boxShadow: selected ? `0 0 22px ${relic.accentHex}38` : undefined,
-                  }}
-                  className={`group flex flex-col justify-between rounded-2xl border-2 p-4 text-left transition-[transform,border-color,background-color] duration-150 ${
+                  style={
                     selected
-                      ? 'bg-[var(--surface-elevated)] ring-2 ring-[#f4c430]/70'
-                      : selectionLocked
-                        ? 'border-[var(--border-hairline)] bg-[var(--surface-input)]'
-                        : 'border-[var(--border-hairline)] bg-[var(--surface-input)] hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)]'
+                      ? { boxShadow: `0 5px 0 #0d0a08, 0 0 22px ${relic.accentHex}44` }
+                      : undefined
+                  }
+                  className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl text-left transition-[transform,opacity] duration-150 ${
+                    isLegendary ? 'va-edict-tablet-legendary' : 'va-edict-tablet'
                   } ${
-                    !selectionLocked
-                      ? 'cursor-pointer'
-                      : selected
-                        ? 'cursor-default'
+                    selected
+                      ? 'ring-2 ring-[#f4c430]'
+                      : !selectionLocked
+                        ? 'cursor-pointer hover:-translate-y-1'
                         : pickedRelicId !== null
-                          ? 'cursor-default opacity-65'
+                          ? 'cursor-default opacity-60'
                           : 'cursor-default opacity-90'
                   }`}
                 >
-                  <div>
+                  <div
+                    aria-hidden="true"
+                    className="h-2 w-full border-b-2 border-[#181412]"
+                    style={{
+                      background: `linear-gradient(90deg, ${relic.accentHex}cc 0%, ${relic.accentHex} 50%, ${relic.accentHex}cc 100%)`,
+                    }}
+                  />
+                  <div className="flex flex-1 flex-col p-3.5">
                     <div className="flex items-center justify-between gap-2">
                       <span
                         aria-hidden="true"
-                        className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-stage)] text-2xl leading-none"
+                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-[#181412] bg-gradient-to-b from-[#2f251b] to-[#17120d] shadow-[0_3px_0_#0d0a08] ring-1 ring-inset ring-[#d4a44a]/55"
+                        style={{
+                          boxShadow: `0 3px 0 #0d0a08, 0 0 12px ${relic.accentHex}38`,
+                        }}
                       >
-                        {relic.iconEmoji}
+                        <RelicGlyph relicId={relicId} size={28} />
                       </span>
                       <RelicRarityPill
                         isLegendary={isLegendary}
@@ -212,10 +220,10 @@ export function RelicDraftModal({
                       />
                     </div>
 
-                    <div className="va-text-body mt-3 font-extrabold text-[var(--ink-primary)]">
+                    <div className="va-text-body mt-3 font-extrabold text-[#fff8e6] [text-shadow:0_1.5px_0_#120d0a]">
                       {relicName}
                     </div>
-                    <p className="va-text-sm mt-1 leading-snug text-[var(--ink-muted)]">
+                    <p className="va-edict-scroll-well va-text-sm mt-2 flex-1 rounded-lg px-2.5 py-2 leading-snug text-[#e8dcc4]">
                       {relicDesc}
                     </p>
                   </div>
@@ -227,21 +235,23 @@ export function RelicDraftModal({
       )}
 
       {detourMission && (
-        <section className="mt-5 rounded-2xl border border-[#a855f7]/55 bg-[#201334]/75 p-4">
+        <section className="va-modal-rivets mt-5 rounded-2xl border-[2.5px] border-[#181412] bg-gradient-to-br from-[#2b1742] via-[#1c102d] to-[#130b1f] p-4 shadow-[0_4px_0_#0d0a08] ring-1 ring-inset ring-[#c084fc]/50">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#d8b4fe]">
-                <ArenaIcon name="spark" size={13} />
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#e9d5ff]">
+                <ArenaIcon name="spark" size={13} className="text-[#f4c430]" />
                 <span>{messages.pve.sideQuestDetourBadge}</span>
               </div>
-              <div className="va-text-body mt-1 font-extrabold text-[var(--ink-primary)]">
+              <div className="va-text-body mt-1 font-extrabold text-[#fff8e6]">
                 {pickBilingualText(detourMission.title, detourMission.titleZh, locale)}
               </div>
               {detourRelic && (
-                <p className="va-text-sm mt-0.5 text-[#e9d5ff]/85">
-                  {detourRelic.iconEmoji}{' '}
-                  {pickBilingualText(detourRelic.name, detourRelic.nameZh, locale)} —{' '}
-                  {pickBilingualText(detourRelic.description, detourRelic.descriptionZh, locale)}
+                <p className="va-text-sm mt-1 flex items-center gap-1.5 text-[#e9d5ff]/90">
+                  <RelicGlyph relicId={detourRelic.id} size={16} className="shrink-0" />
+                  <span>
+                    {pickBilingualText(detourRelic.name, detourRelic.nameZh, locale)} —{' '}
+                    {pickBilingualText(detourRelic.description, detourRelic.descriptionZh, locale)}
+                  </span>
                 </p>
               )}
             </div>
@@ -249,7 +259,7 @@ export function RelicDraftModal({
               <button
                 type="button"
                 onClick={() => onNextChapter(detourMission.id)}
-                className="va-text-sm inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#d8b4fe]/75 bg-[#581c87]/85 px-4 py-2.5 font-bold text-white transition-[background-color,transform] duration-150 hover:bg-[#6b21a8] active:translate-y-0.5"
+                className="va-text-sm inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border-[2.5px] border-[#181412] bg-gradient-to-b from-[#7e22ce] to-[#581c87] px-4 py-2.5 font-extrabold text-[#fffdf5] shadow-[0_3.5px_0_#0d0a08,inset_0_1.5px_0_rgba(243,232,255,0.3)] ring-1 ring-inset ring-[#d8b4fe]/55 transition-[transform,background-color] duration-150 hover:-translate-y-0.5 hover:from-[#9333ea] hover:to-[#6b21a8] active:translate-y-0.5"
               >
                 <ArenaIcon name="map" size={15} />
                 <span>
@@ -263,7 +273,7 @@ export function RelicDraftModal({
         </section>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#d4a44a]/25 pt-4">
         <div className="va-text-sm font-semibold text-[var(--ink-muted)]">
           {pveState.activeRelicIds.length > 0 && (
             <span className="inline-flex items-center gap-1.5">
@@ -275,13 +285,13 @@ export function RelicDraftModal({
         </div>
 
         {isHost ? (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             {onExploreWorldMap && (
               <button
                 type="button"
                 data-testid="explore-kingdom-map-btn"
                 onClick={onExploreWorldMap}
-                className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#f4c430]/70 bg-[#2a210a] px-4 py-2.5 font-extrabold text-[#f4c430] transition-[background-color,transform] duration-150 hover:bg-[#3a2d10] active:translate-y-0.5"
+                className="va-btn-brawler-gold va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2.5 font-black"
               >
                 <ArenaIcon name="map" size={15} />
                 <span>{messages.pve.exploreKingdomMap}</span>
@@ -290,7 +300,7 @@ export function RelicDraftModal({
             <button
               type="button"
               onClick={() => onNextChapter()}
-              className="va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 font-bold text-[var(--accent-ink)] shadow-[var(--shadow-cta)] transition-[background-color,transform] duration-150 hover:bg-[var(--accent-hover)] active:translate-y-0.5"
+              className="va-btn-brawler-primary va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 font-extrabold"
             >
               <span>
                 {nextMissionTitle
