@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import type { MapPropKind } from '../maps/types.js';
 import type { PveMountKind } from './lootDrops.js';
+import type { PveNpcId, PveTownBuffId } from './townTypes.js';
 import type { MainChapterId, PveWaveSpawnEntry } from './types.js';
 
 // ---------------------------------------------------------------------------
-// 2.5D Belt-Scroll Stage Types (Multi-Zone Progression)
+// 2.5D Belt-Scroll Stage Types (Expanded Multi-Zone Progression)
 // ---------------------------------------------------------------------------
 
 export const PVE_SCROLL_BIOMES = [
@@ -14,11 +15,15 @@ export const PVE_SCROLL_BIOMES = [
   'citadel',
   'siege',
   'glacier',
+  'sunspire',
+  'bamboo',
   'foundry',
   'arcade',
+  'harbor',
   'crypt',
   'abyss',
   'gauntlet',
+  'obsidian',
   'astral',
 ] as const;
 
@@ -29,6 +34,8 @@ export const PVE_SCROLL_ZONE_KINDS = [
   'ambush',
   'gate_breach',
   'siege_gauntlet',
+  'outpost_defense',
+  'wayfarer_camp',
   'miniboss_lock',
   'boss_arena',
 ] as const;
@@ -48,6 +55,8 @@ export const PVE_SCROLL_HAZARD_KINDS = [
 
 export type PveScrollHazardKind = (typeof PVE_SCROLL_HAZARD_KINDS)[number];
 export const PveScrollHazardKindSchema = z.enum(PVE_SCROLL_HAZARD_KINDS);
+
+export type PveScrollEnemySpawn = PveWaveSpawnEntry;
 
 export interface PveBeltPlaneSpec {
   readonly minZ: number;
@@ -69,6 +78,25 @@ export interface PveScrollMountPlacement {
   readonly z: number;
 }
 
+export interface PveScrollReinforcementWave {
+  readonly delaySeconds: number;
+  readonly spawns: readonly PveScrollEnemySpawn[];
+}
+
+export interface PveScrollElevatedPlatform {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly oneWay?: boolean;
+}
+
+export interface PveScrollCampEncounter {
+  readonly npcId: PveNpcId;
+  readonly healPct: number;
+  readonly bonusGold: number;
+  readonly grantBuffId?: PveTownBuffId;
+}
+
 export interface PveScrollZoneDef {
   readonly zoneIndex: number;
   readonly triggerX: number;
@@ -78,8 +106,12 @@ export interface PveScrollZoneDef {
   readonly gateX?: number;
   readonly props: readonly PveScrollPropPlacement[];
   readonly mounts: readonly PveScrollMountPlacement[];
-  readonly spawns: readonly PveWaveSpawnEntry[];
+  readonly spawns: readonly PveScrollEnemySpawn[];
   readonly hazard?: PveScrollHazardKind;
+  readonly reinforcementWaves?: readonly PveScrollReinforcementWave[];
+  readonly elevatedPlatforms?: readonly PveScrollElevatedPlatform[];
+  readonly campEncounter?: PveScrollCampEncounter;
+  readonly holdoutSeconds?: number;
 }
 
 export interface PveScrollStageSpec {

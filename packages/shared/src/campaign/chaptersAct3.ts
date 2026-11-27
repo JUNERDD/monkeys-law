@@ -5,15 +5,15 @@ import type { CampaignMissionDef } from './types.js';
 // ---------------------------------------------------------------------------
 
 export const ACT3_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
-  // Chapter 7: Magma Foundry
+  // Chapter 9: Magma Foundry
   {
     id: 'ch5_magma_foundry',
     isSideQuest: false,
-    chapterNumber: 7,
+    chapterNumber: 9,
     title: 'Crucible of the Magma Foundry',
-    titleZh: '第七章：熔岩锻炉的熔炼',
-    subtitle: 'Kingdom III — Fire & Clockwork',
-    subtitleZh: '第三王国 · 烈焰机枢',
+    titleZh: '第九章：熔岩锻炉的熔炼',
+    subtitle: 'Kingdom IV — Fire & Clockwork',
+    subtitleZh: '第四王国 · 烈焰机枢',
     estimatedMinutes: 9,
     mapId: 'magma_foundry',
     bossId: 'cinder_ignis',
@@ -139,19 +139,19 @@ export const ACT3_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
     ],
   },
 
-  // Chapter 8: Neon Arcade
+  // Chapter 10: Neon Arcade
   {
     id: 'ch6_neon_arcade',
     isSideQuest: false,
-    chapterNumber: 8,
+    chapterNumber: 10,
     title: 'Hijack at Neon Arcade',
-    titleZh: '第八章：霓虹街机顶的劫持',
-    subtitle: 'Kingdom III — The Monkey Paw Hacked',
-    subtitleZh: '第三王国 · 失控猴爪',
+    titleZh: '第十章：霓虹街机顶的劫持',
+    subtitle: 'Kingdom IV — The Monkey Paw Hacked',
+    subtitleZh: '第四王国 · 失控猴爪',
     estimatedMinutes: 9,
     mapId: 'neon_arcade',
     bossId: 'glitch_nine',
-    nextChapterId: 'ch_3b_necromancer_crypt',
+    nextChapterId: 'ch_3c_clockwork_docks',
     unlocksSideQuestId: 'sq_monkey_archive',
     mutatorOnBossEnrage: true,
     easterEggIds: ['easter_arcade_ghost', 'easter_mercy_courier'],

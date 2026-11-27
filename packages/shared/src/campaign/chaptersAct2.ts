@@ -147,7 +147,7 @@ export const ACT2_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
     estimatedMinutes: 9,
     mapId: 'frostpeak_glacier',
     bossId: 'cryovex',
-    nextChapterId: 'ch5_magma_foundry',
+    nextChapterId: 'ch_2c_sunspire_caravan',
     easterEggIds: ['easter_oracle_prophecy'],
     sideObjective: {
       id: 'so_ch4_mimic',

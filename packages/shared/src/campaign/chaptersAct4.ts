@@ -5,15 +5,15 @@ import type { CampaignMissionDef } from './types.js';
 // ---------------------------------------------------------------------------
 
 export const ACT4_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
-  // Chapter 10: Sunken Abyss
+  // Chapter 13: Sunken Abyss
   {
     id: 'ch7_sunken_abyss',
     isSideQuest: false,
-    chapterNumber: 10,
+    chapterNumber: 13,
     title: 'Vaults of the Sunken Abyss',
-    titleZh: '第十章：沉渊遗殿的深渊',
-    subtitle: 'Kingdom IV — Reflections in the Deep',
-    subtitleZh: '第四王国 · 深渊倒影',
+    titleZh: '第十三章：沉渊遗殿的深渊',
+    subtitle: 'Kingdom VI — Reflections in the Deep',
+    subtitleZh: '第六王国 · 深渊倒影',
     estimatedMinutes: 10,
     mapId: 'sunken_abyss',
     bossId: 'maelstrom',

@@ -2,7 +2,7 @@ import { PLAYER_MOD_NUMERIC_CLAMPS } from '../constants/modLimits.js';
 import type { CampaignRelicDef, CampaignRelicId, SquadRelicBonuses } from './types.js';
 
 // ---------------------------------------------------------------------------
-// 12 Persistent Squad Relics (8 Standard Draft + 4 Legendary Side-Quest)
+// 14 Persistent Squad Relics (8 Standard Draft + 6 Legendary Side-Quest)
 // ---------------------------------------------------------------------------
 
 export const CAMPAIGN_RELICS: readonly CampaignRelicDef[] = [
@@ -144,6 +144,30 @@ export const CAMPAIGN_RELICS: readonly CampaignRelicDef[] = [
     descriptionZh: '征服暗影倒影的嘉奖：每章额外 +1 生命数，承受击飞降低 18%。',
     sourceSideQuestId: 'sq_shadow_mirror',
     modifiers: { extraStocks: 1, knockbackTakenMult: 0.82 },
+  },
+  {
+    id: 'relic_sunspire_compass',
+    rarity: 'legendary',
+    iconEmoji: '🧭',
+    accentHex: '#F59E0B',
+    name: 'Sunspire Caravan Compass',
+    nameZh: '日尖商道罗盘',
+    description: '+8% movement speed and +25% faster shield regeneration gifted by desert guilds.',
+    descriptionZh: '沙海商团馈赠遗物：移动速度提升 8%，护盾回复速度提升 25%。',
+    sourceSideQuestId: 'sq_caravan_escort',
+    modifiers: { speedMult: 1.08, shieldRegenMult: 1.25 },
+  },
+  {
+    id: 'relic_brass_chronometer',
+    rarity: 'legendary',
+    iconEmoji: '⏱️',
+    accentHex: '#14B8A6',
+    name: 'Brass Harbor Chronometer',
+    nameZh: '黄铜锚港时计',
+    description: '+14% PvE damage dealt and -15% Up-Special cooldown tuned by harbor artificers.',
+    descriptionZh: '锚港机枢匠心遗物：对敌军伤害提升 14%，上必杀冷却缩短 15%。',
+    sourceSideQuestId: 'sq_harbor_automaton',
+    modifiers: { damageDealtMult: 1.14, upSpecialCooldownMult: 0.85 },
   },
 ] as const;
 

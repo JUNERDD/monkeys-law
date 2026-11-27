@@ -226,7 +226,7 @@ describe('Arena 2D side-view platform fighter constants & contracts', () => {
     expect(MOD_RADIUS_FLOOR).toBe(360);
     expect(BLAST_ZONE_DEFAULT).toEqual({ left: -2100, right: 2100, top: -1250, bottom: 1050 });
     expect(WORLD_COORD_MIN).toBe(-12000);
-    expect(WORLD_COORD_MAX).toBe(12000);
+    expect(WORLD_COORD_MAX).toBe(18000);
     expect(WORLD_COORD_MIN).toBeLessThanOrEqual(BLAST_ZONE_DEFAULT.left);
     expect(WORLD_COORD_MAX).toBeGreaterThanOrEqual(BLAST_ZONE_DEFAULT.right);
     expect(TERMINAL_SPEED).toBe(1600);
@@ -534,6 +534,7 @@ describe('Arena 2D side-view platform fighter constants & contracts', () => {
     });
     expect(PVE_PHASE_DURATIONS).toEqual({
       WORLD_MAP: 0,
+      PVE_TOWN: 0,
       PVE_CROSSROADS: 45,
       STORY_BRIEFING: 35,
       WAVE_CLEAR: 4,

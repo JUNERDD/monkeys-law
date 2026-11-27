@@ -1,11 +1,12 @@
 import { BLAST_ZONE_DEFAULT, GRAVITY_Y } from '../constants/simulation.js';
+import { EXPANSION_MAP_CATALOG } from './catalogExpansion.js';
 import type { MapCatalogEntry, MapId } from './types.js';
 
 // ---------------------------------------------------------------------------
-// Stage Catalog Metadata (8 Stages: 4 Standard + 4 Large/Grand/Colossal)
+// Stage Catalog Metadata (12 Stages: 5 Standard + 7 Large/Grand/Colossal)
 // ---------------------------------------------------------------------------
 
-export const MAP_CATALOG: readonly MapCatalogEntry[] = [
+const CORE_MAP_CATALOG: readonly MapCatalogEntry[] = [
   {
     id: 'crownhold_keep',
     name: 'Crownhold Keep',
@@ -210,6 +211,11 @@ export const MAP_CATALOG: readonly MapCatalogEntry[] = [
     featureSummaryZh: '超巨型加冕祭台、轨道星光浮桥、星体弹球导管与西翼星象观星台',
   },
 ] as const;
+
+export const MAP_CATALOG: readonly MapCatalogEntry[] = [
+  ...CORE_MAP_CATALOG,
+  ...EXPANSION_MAP_CATALOG,
+];
 
 export const MAP_BY_ID: Readonly<Record<MapId, MapCatalogEntry>> = Object.fromEntries(
   MAP_CATALOG.map((entry) => [entry.id, entry]),

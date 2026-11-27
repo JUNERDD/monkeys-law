@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // ---------------------------------------------------------------------------
-// 8 Multi-Zone Arena Side-View Stages (4 Standard + 4 Large/Grand/Colossal)
+// 12 Multi-Zone Arena Side-View Stages (5 Standard + 7 Large/Grand/Colossal)
 // ---------------------------------------------------------------------------
 
 export const MAP_IDS = [
@@ -13,6 +13,10 @@ export const MAP_IDS = [
   'frostpeak_glacier',
   'sunken_abyss',
   'astral_colosseum',
+  'sunspire_bazaar',
+  'clockwork_harbor',
+  'whispering_bamboo',
+  'obsidian_throne',
 ] as const;
 
 export type MapId = (typeof MAP_IDS)[number];

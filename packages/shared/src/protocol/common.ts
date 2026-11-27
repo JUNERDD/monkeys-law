@@ -47,6 +47,7 @@ export const GAME_PHASES = [
   'MATCH_AWARDS',
   // Online Co-op PvE Campaign Phases
   'WORLD_MAP',
+  'PVE_TOWN',
   'PVE_CROSSROADS',
   'STORY_BRIEFING',
   'WAVE_CLEAR',
