@@ -1144,6 +1144,9 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
     expect(pvpHtml).toContain('>73s<');
     expect(pvpHtml).toContain('data-testid="pvp-fighter-dock"');
     expect(pvpHtml).toContain('pt-7');
+    expect(pvpHtml).toContain('overflow-x-auto');
+    expect(pvpHtml).not.toContain('md:overflow-visible');
+    expect(pvpHtml).toContain('min-w-[164px] max-w-[194px]');
     expect(pvpHtml).toContain('data-testid="pvp-fighter-plaque-p1"');
     expect(pvpHtml).toContain('va-brawler-plaque-local');
     expect(pvpHtml).toContain('overflow-visible');

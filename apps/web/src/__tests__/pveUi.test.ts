@@ -16,9 +16,11 @@ import type {
   HeroPveProgress,
   MatchAward,
   PackedPveState,
+  PveWorldMapNodeId,
   RoomStatePayload,
 } from '@monkeys-law/shared';
-import { createElement } from 'react';
+import { createElement, useState } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { Locale } from '../i18n/index.js';
 import {
@@ -59,7 +61,7 @@ import { PvePartyHudCards } from '../ui/banners/PvePartyHudCards.js';
 import { BlacksmithArmoryModal } from '../ui/worldMap/BlacksmithArmoryModal.js';
 import { CrossroadsBargainModal } from '../ui/worldMap/CrossroadsBargainModal.js';
 import { HeroStatsPanel } from '../ui/worldMap/HeroStatsPanel.js';
-import { WorldMapOverlay } from '../ui/worldMap/WorldMapOverlay.js';
+import { WorldMapOverlay, useSyncedWorldMapSelection } from '../ui/worldMap/WorldMapOverlay.js';
 import { shouldSyncCampaignProgressInPhase } from '../ui/app/pveSessionHelpers.js';
 import {
   MemoryStorage,
@@ -1958,5 +1960,63 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
     expect(storyHtml).toContain('data-testid="story-cg-portrait"');
     expect(storyHtml).toContain('bottom-0');
     expect(storyHtml).not.toContain('bottom-[152px]');
+  });
+
+  it('WorldMapOverlay selection sync never resurrects stale guest selection across A -> B -> A transitions', () => {
+    const stepNodes: readonly PveWorldMapNodeId[] = [
+      'node_ch1_keep',
+      'node_ch1_keep',
+      'node_ch2_canopy',
+      'node_ch1_keep',
+    ];
+    const settledSelections: Array<{
+      readonly step: number;
+      readonly currentNodeId: PveWorldMapNodeId;
+      readonly selectedNodeId: PveWorldMapNodeId;
+    }> = [];
+    let syncedStep2 = false;
+    let syncedStep3 = false;
+
+    function TransitionHarness() {
+      const [step, setStep] = useState(0);
+      const currentNodeId = stepNodes[step]!;
+      const [selectedNodeId, setSelectedNodeId] = useSyncedWorldMapSelection(currentNodeId);
+
+      if (step === 0) {
+        settledSelections.push({ step, currentNodeId, selectedNodeId });
+        setSelectedNodeId('node_shop_keep');
+        setStep(1);
+        return null;
+      }
+      if (step === 1) {
+        settledSelections.push({ step, currentNodeId, selectedNodeId });
+        setStep(2);
+        return null;
+      }
+      if (step === 2) {
+        if (!syncedStep2) {
+          syncedStep2 = true;
+          return null;
+        }
+        settledSelections.push({ step, currentNodeId, selectedNodeId });
+        setStep(3);
+        return null;
+      }
+      if (!syncedStep3) {
+        syncedStep3 = true;
+        return null;
+      }
+      settledSelections.push({ step, currentNodeId, selectedNodeId });
+      return null;
+    }
+
+    renderToStaticMarkup(createElement(TransitionHarness));
+
+    expect(settledSelections).toEqual([
+      { step: 0, currentNodeId: 'node_ch1_keep', selectedNodeId: 'node_ch1_keep' },
+      { step: 1, currentNodeId: 'node_ch1_keep', selectedNodeId: 'node_shop_keep' },
+      { step: 2, currentNodeId: 'node_ch2_canopy', selectedNodeId: 'node_ch2_canopy' },
+      { step: 3, currentNodeId: 'node_ch1_keep', selectedNodeId: 'node_ch1_keep' },
+    ]);
   });
 });

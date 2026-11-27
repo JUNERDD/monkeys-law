@@ -52,10 +52,10 @@ function BottomUtilityRailInner({
       {!isLobbyPhase && (
         <div
           data-testid="bottom-utility-rail"
-          className={`pointer-events-none fixed z-35 flex items-center gap-1.5 [&>button]:pointer-events-auto ${
+          className={`pointer-events-none fixed z-35 flex items-center gap-[3px] 2xl:gap-1.5 [&>button]:pointer-events-auto ${
             isBeltScrollHud
               ? 'bottom-1.5 left-2 h-8 origin-bottom-left scale-90 opacity-50 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100'
-              : 'bottom-2.5 left-2.5 h-10 2xl:left-3 2xl:h-11'
+              : 'bottom-2.5 left-2 h-8 2xl:left-3 2xl:h-11'
           }`}
         >
           {onOpenMatchMenu && (
@@ -68,11 +68,11 @@ function BottomUtilityRailInner({
               }}
               title={messages.matchMenu.buttonTitle}
               aria-label={messages.matchMenu.buttonTitle}
-              className="va-hardware-switch pointer-events-auto inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[11px] px-2.5 text-[12px] font-black tracking-wide 2xl:h-10 2xl:px-3"
+              className="va-hardware-switch pointer-events-auto inline-flex h-8 cursor-pointer items-center justify-center gap-1 rounded-[10px] px-1.5 text-[11px] font-black 2xl:h-10 2xl:gap-1.5 2xl:rounded-[11px] 2xl:px-3 2xl:text-[12px] 2xl:tracking-wide"
             >
-              <ArenaIcon name="menu" size={14} className="shrink-0 text-[#F4C430]" />
+              <ArenaIcon name="menu" size={13} className="shrink-0 text-[#F4C430]" />
               <span>{messages.matchMenu.buttonLabel}</span>
-              <span className="hidden rounded-[4px] border-[1.5px] border-[#181412] bg-[#121915] px-1.5 py-0.5 text-[9.5px] font-black leading-none text-[#F4D474] shadow-[inset_0_1px_0_rgba(244,196,48,0.2)] sm:inline">
+              <span className="hidden rounded-[4px] border-[1.5px] border-[#181412] bg-[#121915] px-1.5 py-0.5 text-[9.5px] font-black leading-none text-[#F4D474] shadow-[inset_0_1px_0_rgba(244,196,48,0.2)] 2xl:inline">
                 Esc
               </span>
             </button>
@@ -102,19 +102,19 @@ function BottomUtilityRailInner({
             }}
             title={messages.controls.toggleControls}
             aria-label={messages.controls.toggleControls}
-            className={`pointer-events-auto relative hidden h-9 w-9 cursor-pointer items-center justify-center gap-1.5 rounded-[11px] text-[12px] font-extrabold sm:inline-flex 2xl:h-10 2xl:w-auto 2xl:px-2.5 ${
+            className={`pointer-events-auto relative hidden h-8 w-[29px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] text-[12px] font-extrabold sm:inline-flex 2xl:h-10 2xl:w-auto 2xl:rounded-[11px] 2xl:px-2.5 ${
               controlsOpen ? 'va-hardware-switch-active' : 'va-hardware-switch text-[#D1DEC8]'
             }`}
           >
             <ArenaIcon
               name="keyboard"
-              size={15}
+              size={14}
               className={controlsOpen ? 'text-[#F4C430]' : 'text-[#D4A44A]'}
             />
             <span className="hidden 2xl:inline">{messages.controls.toggleControls}</span>
             <span
               aria-hidden="true"
-              className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full border border-[#181412] ${
+              className={`absolute right-[3px] top-[3px] h-[5px] w-[5px] rounded-full border border-[#181412] 2xl:right-1 2xl:top-1 2xl:h-1.5 2xl:w-1.5 ${
                 controlsOpen ? 'bg-[#F4C430]' : 'bg-[#36493d]'
               }`}
             />

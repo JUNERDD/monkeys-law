@@ -89,7 +89,7 @@ function HeroFighterDockInner({
             isLobbyPhase ? 'bottom-[74px] hidden md:flex' : 'bottom-2'
           }`}
         >
-          <div className="flex max-w-full items-end gap-2.5 overflow-x-auto px-3 pb-1.5 pt-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-visible">
+          <div className="flex max-w-full items-end gap-2 overflow-x-auto px-3 pb-2 pt-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden 2xl:gap-2.5">
             {heroDockPlayers.map((player) => (
               <HeroDockCard
                 key={player.id}

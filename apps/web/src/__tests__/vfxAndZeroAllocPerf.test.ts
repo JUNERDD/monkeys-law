@@ -24,6 +24,7 @@ import {
 } from '../render/arena/particleSpriteAtlas.js';
 import { ParticleSystem } from '../render/arena/particleSystem.js';
 import { drawTaperedCelSlash } from '../render/arena/slashFxDraw.js';
+import { createTopEdgeTaperStyle } from '../render/events/entitySilhouettesBeams.js';
 import { drawEventOrModEntity } from '../render/events/eventEntityDraw.js';
 import { drawEventOrModZone } from '../render/events/eventZoneDraw.js';
 import { clearHitFlashScratch } from '../render/mascot/hitFlashScratch.js';
@@ -551,5 +552,57 @@ describe('High-Precision Cel-Vector Combat VFX, 1024 Atlas, Decal Cache, Namepla
     const viewport = { left: -400, right: 1200, top: -356, bottom: 720 };
     drawEventOrModEntity(beamMock.typedCtx, lightningCol, 1500, 'en', viewport, true);
     expect(beamMock.ctx.createLinearGradient).toHaveBeenCalled();
+  });
+
+  it('caches createTopEdgeTaperStyle gradients per context with 4px quantization and bounded <=64 eviction', () => {
+    const createGradSpy = () => vi.fn(() => ({ addColorStop: vi.fn() }));
+    const mockA = createMockCtx();
+    mockA.ctx.createLinearGradient = createGradSpy();
+    const mockB = createMockCtx();
+    mockB.ctx.createLinearGradient = createGradSpy();
+
+    // Degenerate span falls back to solidColor with zero gradient allocation
+    expect(createTopEdgeTaperStyle(mockA.typedCtx, 100, 101, '#38BDF8')).toBe('#38BDF8');
+    expect(mockA.ctx.createLinearGradient).not.toHaveBeenCalled();
+
+    // Exact hit and same 4px quantization bucket reuse the identical CanvasGradient instance
+    const g1 = createTopEdgeTaperStyle(mockA.typedCtx, -356, -272, '#38BDF8');
+    const g2 = createTopEdgeTaperStyle(mockA.typedCtx, -356, -272, '#38BDF8');
+    const g3 = createTopEdgeTaperStyle(mockA.typedCtx, -355.2, -271.4, '#38BDF8');
+    expect(g2).toBe(g1);
+    expect(g3).toBe(g1);
+    expect(mockA.ctx.createLinearGradient).toHaveBeenCalledTimes(1);
+
+    // Distinct color or distinct 4px bucket allocates and caches separately
+    const gColor = createTopEdgeTaperStyle(mockA.typedCtx, -356, -272, '#FEF08A');
+    const gBucket = createTopEdgeTaperStyle(mockA.typedCtx, -348, -264, '#38BDF8');
+    expect(gColor).not.toBe(g1);
+    expect(gBucket).not.toBe(g1);
+    expect(mockA.ctx.createLinearGradient).toHaveBeenCalledTimes(3);
+
+    // Separate CanvasRenderingContext2D has isolated WeakMap cache
+    const gOtherCtx = createTopEdgeTaperStyle(mockB.typedCtx, -356, -272, '#38BDF8');
+    expect(gOtherCtx).not.toBe(g1);
+    expect(mockB.ctx.createLinearGradient).toHaveBeenCalledTimes(1);
+
+    // Bounded cap (<= 64 entries) evicts oldest entry on the 65th unique key
+    const mockCap = createMockCtx();
+    mockCap.ctx.createLinearGradient = createGradSpy();
+    const first = createTopEdgeTaperStyle(mockCap.typedCtx, 0, 84, '#38BDF8');
+    for (let i = 1; i < 64; i++) {
+      createTopEdgeTaperStyle(mockCap.typedCtx, i * 4, i * 4 + 84, '#38BDF8');
+    }
+    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(64);
+    expect(createTopEdgeTaperStyle(mockCap.typedCtx, 0, 84, '#38BDF8')).toBe(first);
+    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(64);
+
+    // 65th unique key evicts key 0
+    const latest = createTopEdgeTaperStyle(mockCap.typedCtx, 64 * 4, 64 * 4 + 84, '#38BDF8');
+    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(65);
+    expect(createTopEdgeTaperStyle(mockCap.typedCtx, 64 * 4, 64 * 4 + 84, '#38BDF8')).toBe(latest);
+    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(65);
+    const evictedRebuilt = createTopEdgeTaperStyle(mockCap.typedCtx, 0, 84, '#38BDF8');
+    expect(evictedRebuilt).not.toBe(first);
+    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(66);
   });
 });

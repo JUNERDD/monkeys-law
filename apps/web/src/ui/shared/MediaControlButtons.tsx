@@ -29,7 +29,7 @@ export function CameraCycleButton({
       ? 'va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 px-2.5 font-semibold text-[var(--ink-primary)] transition-[background-color,color] duration-150 hover:bg-[var(--surface-elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-bright)] sm:px-3'
       : variant === 'rail'
         ? 'va-hardware-switch inline-flex h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[11px] px-2.5 text-[11.5px] font-extrabold 2xl:px-3 2xl:text-[12px]'
-        : 'va-hardware-switch inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[11px] px-2.5 text-[11.5px] font-extrabold 2xl:h-10 2xl:px-3 2xl:text-[12px]';
+        : 'va-hardware-switch inline-flex h-8 w-[29px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] text-[11.5px] font-extrabold 2xl:h-10 2xl:w-auto 2xl:rounded-[11px] 2xl:px-3 2xl:text-[12px]';
 
   return (
     <button
@@ -47,7 +47,9 @@ export function CameraCycleButton({
         size={variant === 'toolbar' ? 16 : 14}
         className="shrink-0 text-[#5EE08D]"
       />
-      <span>{messages.camera.modes[cameraMode].shortLabel}</span>
+      <span className={variant === 'compact' ? 'hidden 2xl:inline' : undefined}>
+        {messages.camera.modes[cameraMode].shortLabel}
+      </span>
     </button>
   );
 }
@@ -76,7 +78,7 @@ export function MusicToggleButton({
         ? `va-text-sm relative inline-flex h-10 w-10 cursor-pointer items-center justify-center gap-1.5 rounded-[11px] font-extrabold 2xl:w-auto 2xl:px-3 ${
             effectiveMusicOff ? 'va-hardware-switch' : 'va-hardware-switch-active'
           }`
-        : `relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[11px] 2xl:h-10 2xl:w-10 ${
+        : `relative inline-flex h-8 w-[29px] cursor-pointer items-center justify-center rounded-[10px] 2xl:h-10 2xl:w-10 2xl:rounded-[11px] ${
             effectiveMusicOff ? 'va-hardware-switch' : 'va-hardware-switch-active'
           }`;
 
@@ -94,15 +96,17 @@ export function MusicToggleButton({
     >
       <ArenaIcon
         name={effectiveMusicOff ? 'musicOff' : 'musicOn'}
-        size={variant === 'toolbar' ? 17 : variant === 'rail' ? 15 : 15}
+        size={variant === 'toolbar' ? 17 : variant === 'rail' ? 15 : 14}
         className={effectiveMusicOff ? 'text-[var(--ink-muted)]' : 'text-[#F4C430]'}
       />
       {variant !== 'toolbar' && (
         <span
           aria-hidden="true"
-          className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full border border-[#181412] ${
-            effectiveMusicOff ? 'bg-[#3b4740]' : 'bg-[#F4C430]'
-          }`}
+          className={`absolute rounded-full border border-[#181412] ${
+            variant === 'compact'
+              ? 'right-[3px] top-[3px] h-[5px] w-[5px] 2xl:right-1 2xl:top-1 2xl:h-1.5 2xl:w-1.5'
+              : 'right-1 top-1 h-1.5 w-1.5'
+          } ${effectiveMusicOff ? 'bg-[#3b4740]' : 'bg-[#F4C430]'}`}
         />
       )}
       {variant === 'rail' && (
@@ -137,12 +141,12 @@ export function MuteToggleButton({
           }`
         : variant === 'mobileFab'
           ? 'va-hardware-switch fixed bottom-3 left-3 z-35 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl md:hidden'
-          : `relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[11px] 2xl:h-10 2xl:w-10 ${
+          : `relative inline-flex h-8 w-[29px] cursor-pointer items-center justify-center rounded-[10px] 2xl:h-10 2xl:w-10 2xl:rounded-[11px] ${
               muted ? 'va-hardware-switch' : 'va-hardware-switch-active'
             }`;
 
   const iconSize =
-    variant === 'mobileFab' ? 18 : variant === 'toolbar' ? 17 : variant === 'rail' ? 15 : 15;
+    variant === 'mobileFab' ? 18 : variant === 'toolbar' ? 17 : variant === 'rail' ? 15 : 14;
 
   return (
     <button
@@ -164,9 +168,11 @@ export function MuteToggleButton({
       {variant !== 'toolbar' && variant !== 'mobileFab' && (
         <span
           aria-hidden="true"
-          className={`absolute right-1 top-1 h-1.5 w-1.5 rounded-full border border-[#181412] ${
-            muted ? 'bg-[#3b4740]' : 'bg-[#5EE08D]'
-          }`}
+          className={`absolute rounded-full border border-[#181412] ${
+            variant === 'compact'
+              ? 'right-[3px] top-[3px] h-[5px] w-[5px] 2xl:right-1 2xl:top-1 2xl:h-1.5 2xl:w-1.5'
+              : 'right-1 top-1 h-1.5 w-1.5'
+          } ${muted ? 'bg-[#3b4740]' : 'bg-[#5EE08D]'}`}
         />
       )}
       {variant === 'rail' && (

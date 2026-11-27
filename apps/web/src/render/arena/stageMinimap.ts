@@ -9,6 +9,7 @@ interface MinimapLavaGradEntry {
 }
 
 const minimapLavaGradByCtx = new WeakMap<CanvasRenderingContext2D, MinimapLavaGradEntry>();
+const MINIMAP_BROKEN_DASH: readonly number[] = [3, 3];
 
 const MAP_BRASS = '#D4A44A';
 const MAP_BRASS_HI = '#FEF08A';
@@ -135,10 +136,12 @@ export function drawStageMinimap(
   const pad = 9;
   const innerW = mapW - pad * 2;
   const innerH = mapH - pad * 2;
-  const toMapX = (wx: number) => x0 + pad + clamp((wx - bz.left) / bzW, 0, 1) * innerW;
-  const toMapY = (wy: number) => y0 + pad + clamp((wy - bz.top) / bzH, 0, 1) * innerH;
-  const scaleX = innerW / bzW;
-  const scaleY = innerH / bzH;
+  const mapOriginX = x0 + pad;
+  const mapOriginY = y0 + pad;
+  const invBzW = 1 / bzW;
+  const invBzH = 1 / bzH;
+  const scaleX = innerW * invBzW;
+  const scaleY = innerH * invBzH;
   const time = nowMs * 0.001;
 
   ctx.save();
@@ -175,15 +178,15 @@ export function drawStageMinimap(
   ctx.stroke();
 
   if (arena.lavaY !== null) {
-    const ly = toMapY(arena.lavaY);
+    const ly = mapOriginY + clamp((arena.lavaY - bz.top) * invBzH, 0, 1) * innerH;
     const lavaH = Math.max(2, y0 + mapH - ly);
     ctx.fillStyle = getCachedMinimapLavaGradient(ctx, ly, y0 + mapH);
     ctx.fillRect(x0 + 3, ly, mapW - 6, lavaH);
   }
 
   for (const plat of arena.platforms) {
-    const px = toMapX(plat.x - plat.w * 0.5);
-    const py = toMapY(plat.y - plat.h * 0.5);
+    const px = mapOriginX + clamp((plat.x - plat.w * 0.5 - bz.left) * invBzW, 0, 1) * innerW;
+    const py = mapOriginY + clamp((plat.y - plat.h * 0.5 - bz.top) * invBzH, 0, 1) * innerH;
     const pw = Math.max(3, plat.w * scaleX);
     const ph = Math.max(2.4, plat.h * scaleY);
 
@@ -191,7 +194,7 @@ export function drawStageMinimap(
       ctx.save();
       ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
       ctx.lineWidth = 1.2;
-      ctx.setLineDash([3, 3]);
+      ctx.setLineDash(MINIMAP_BROKEN_DASH);
       ctx.strokeRect(px, py, pw, ph);
       ctx.restore();
       continue;
@@ -216,8 +219,8 @@ export function drawStageMinimap(
 
   const props = arena.props ?? [];
   for (const prop of props) {
-    const px = toMapX(prop.x);
-    const py = toMapY(prop.y);
+    const px = mapOriginX + clamp((prop.x - bz.left) * invBzW, 0, 1) * innerW;
+    const py = mapOriginY + clamp((prop.y - bz.top) * invBzH, 0, 1) * innerH;
     if (prop.corrupted === true) {
       ctx.fillStyle = '#C084FC';
       ctx.beginPath();
@@ -244,8 +247,8 @@ export function drawStageMinimap(
 
   const obj = pveState?.objective;
   if (obj && obj.focusX !== undefined && obj.focusY !== undefined) {
-    const fx = toMapX(obj.focusX);
-    const fy = toMapY(obj.focusY);
+    const fx = mapOriginX + clamp((obj.focusX - bz.left) * invBzW, 0, 1) * innerW;
+    const fy = mapOriginY + clamp((obj.focusY - bz.top) * invBzH, 0, 1) * innerH;
     const pulseR = 6.2 + Math.sin(time * 7) * 2.2;
     ctx.strokeStyle = '#22D3EE';
     ctx.lineWidth = 1.8;
@@ -264,10 +267,10 @@ export function drawStageMinimap(
   const safeH = Math.max(140, height - safeInsets.top - safeInsets.bottom);
   const halfVisW = (safeW * 0.5) / Math.max(0.001, activeScale);
   const halfVisH = (safeH * 0.5) / Math.max(0.001, activeScale);
-  const camLeft = toMapX(camWorldX - halfVisW);
-  const camRight = toMapX(camWorldX + halfVisW);
-  const camTop = toMapY(camWorldY - halfVisH);
-  const camBottom = toMapY(camWorldY + halfVisH);
+  const camLeft = mapOriginX + clamp((camWorldX - halfVisW - bz.left) * invBzW, 0, 1) * innerW;
+  const camRight = mapOriginX + clamp((camWorldX + halfVisW - bz.left) * invBzW, 0, 1) * innerW;
+  const camTop = mapOriginY + clamp((camWorldY - halfVisH - bz.top) * invBzH, 0, 1) * innerH;
+  const camBottom = mapOriginY + clamp((camWorldY + halfVisH - bz.top) * invBzH, 0, 1) * innerH;
 
   ctx.strokeStyle = 'rgba(244, 196, 48, 0.58)';
   ctx.lineWidth = 1.25;
@@ -275,8 +278,8 @@ export function drawStageMinimap(
 
   for (const p of players) {
     if (p.lifecycle !== 'ALIVE') continue;
-    const px = toMapX(p.x);
-    const py = toMapY(p.y);
+    const px = mapOriginX + clamp((p.x - bz.left) * invBzW, 0, 1) * innerW;
+    const py = mapOriginY + clamp((p.y - bz.top) * invBzH, 0, 1) * innerH;
     const isLocal = localPlayerId !== null && p.id === localPlayerId;
 
     if (p.role === 'boss' || p.role === 'miniboss') {

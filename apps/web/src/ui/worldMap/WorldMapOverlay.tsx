@@ -68,6 +68,19 @@ function resolveNodeForMission(missionId?: CampaignMissionId): PveWorldMapNodeId
   return 'node_ch1_keep';
 }
 
+export function useSyncedWorldMapSelection(
+  currentNodeId: PveWorldMapNodeId,
+): readonly [PveWorldMapNodeId, (nodeId: PveWorldMapNodeId) => void] {
+  const [syncedCurrentNodeId, setSyncedCurrentNodeId] = useState<PveWorldMapNodeId>(currentNodeId);
+  const [selectedNodeId, setSelectedNodeId] = useState<PveWorldMapNodeId>(currentNodeId);
+  if (syncedCurrentNodeId !== currentNodeId) {
+    setSyncedCurrentNodeId(currentNodeId);
+    setSelectedNodeId(currentNodeId);
+    return [currentNodeId, setSelectedNodeId] as const;
+  }
+  return [selectedNodeId, setSelectedNodeId] as const;
+}
+
 function WorldMapOverlayInner({
   pveState = null,
   localPlayerId = null,
@@ -101,14 +114,7 @@ function WorldMapOverlayInner({
       ? (rawNodeId as PveWorldMapNodeId)
       : resolveNodeForMission(activeMissionId ?? pveState?.missionId);
 
-  const [selectedNodeState, setSelectedNodeState] = useState<{
-    readonly syncedCurrentNodeId: PveWorldMapNodeId;
-    readonly nodeId: PveWorldMapNodeId;
-  }>({ syncedCurrentNodeId: currentNodeId, nodeId: currentNodeId });
-  const selectedNodeId: PveWorldMapNodeId =
-    selectedNodeState.syncedCurrentNodeId === currentNodeId
-      ? selectedNodeState.nodeId
-      : currentNodeId;
+  const [selectedNodeId, setSelectedNodeId] = useSyncedWorldMapSelection(currentNodeId);
 
   const serverUnlockedNodeSet = useMemo(() => {
     const ids = new Set<string>(getInitialUnlockedMapNodeIds());
@@ -173,7 +179,7 @@ function WorldMapOverlayInner({
           : messages.pve.enterStage;
 
   const handleSelectPin = (nodeId: PveWorldMapNodeId) => {
-    setSelectedNodeState({ syncedCurrentNodeId: currentNodeId, nodeId });
+    setSelectedNodeId(nodeId);
     if (!isHost || !unlockedNodeSet.has(nodeId)) return;
     if (serverUnlockedNodeSet.has(nodeId)) onSelectNode?.(nodeId);
     const def = PVE_WORLD_MAP_NODE_BY_ID[nodeId];

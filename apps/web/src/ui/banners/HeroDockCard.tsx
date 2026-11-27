@@ -88,7 +88,7 @@ function HeroDockCardInner({
   return (
     <div
       data-testid={`pvp-fighter-plaque-${p.id}`}
-      className={`relative flex min-w-[186px] max-w-[238px] shrink-0 flex-col gap-1.5 overflow-visible rounded-[14px] px-2.5 pb-2 pt-2 transition-opacity duration-200 ${
+      className={`relative flex min-w-[164px] max-w-[194px] shrink-0 flex-col gap-1.5 overflow-visible rounded-[14px] px-2.5 pb-2 pt-2 transition-opacity duration-200 2xl:min-w-[186px] 2xl:max-w-[228px] ${
         isLocal ? 'va-brawler-plaque-local' : 'va-brawler-plaque'
       } ${ultReady && isLocal ? 'va-ult-ready-pulse' : ''} ${
         isEliminated && !isDownedPve ? 'opacity-45 grayscale' : isDownedPve ? 'opacity-85' : ''

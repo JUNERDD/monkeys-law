@@ -8,6 +8,7 @@ import { isPickupKind } from './eventVisualInference.js';
 
 const THROWN_SPIN_DASH: number[] = [10, 6];
 const MAX_BEAM_GRADIENT_CACHE = 24;
+const MAX_TOP_TAPER_GRADIENT_CACHE = 64;
 const solarBeamGradCacheByCtx = new WeakMap<
   CanvasRenderingContext2D,
   Map<number, CanvasGradient>
@@ -16,9 +17,13 @@ const frostLanceGradCacheByCtx = new WeakMap<
   CanvasRenderingContext2D,
   Map<number, CanvasGradient>
 >();
+const topEdgeTaperGradCacheByCtx = new WeakMap<
+  CanvasRenderingContext2D,
+  Map<string, CanvasGradient>
+>();
 
-function evictOldestIfFull(map: Map<number, CanvasGradient>): void {
-  if (map.size >= MAX_BEAM_GRADIENT_CACHE) {
+function evictOldestIfFull<K>(map: Map<K, CanvasGradient>, maxSize: number): void {
+  if (map.size >= maxSize) {
     const oldest = map.keys().next().value;
     if (oldest !== undefined) map.delete(oldest);
   }
@@ -33,7 +38,7 @@ function getCachedSolarBeamGradient(ctx: CanvasRenderingContext2D, hh: number): 
   }
   const existing = map.get(key);
   if (existing) return existing;
-  evictOldestIfFull(map);
+  evictOldestIfFull(map, MAX_BEAM_GRADIENT_CACHE);
   const grad = ctx.createLinearGradient(0, -key, 0, key);
   grad.addColorStop(0, '#F4C430');
   grad.addColorStop(0.5, '#FFFFFF');
@@ -51,7 +56,7 @@ function getCachedFrostLanceGradient(ctx: CanvasRenderingContext2D, r: number): 
   }
   const existing = map.get(key);
   if (existing) return existing;
-  evictOldestIfFull(map);
+  evictOldestIfFull(map, MAX_BEAM_GRADIENT_CACHE);
   const grad = ctx.createLinearGradient(-key * 1.4, 0, key * 1.6, 0);
   grad.addColorStop(0, '#0284C7');
   grad.addColorStop(0.55, '#38BDF8');
@@ -237,10 +242,22 @@ export function createTopEdgeTaperStyle(
   if (fadeEndY <= fadeStartY + 1 || typeof ctx.createLinearGradient !== 'function') {
     return solidColor;
   }
-  const grad = ctx.createLinearGradient(0, fadeStartY, 0, fadeEndY);
+  const qStartY = Math.round(fadeStartY / 4) * 4;
+  const qEndY = Math.max(qStartY + 4, Math.round(fadeEndY / 4) * 4);
+  const key = `${qStartY}:${qEndY}:${solidColor}`;
+  let map = topEdgeTaperGradCacheByCtx.get(ctx);
+  if (!map) {
+    map = new Map();
+    topEdgeTaperGradCacheByCtx.set(ctx, map);
+  }
+  const existing = map.get(key);
+  if (existing) return existing;
+  evictOldestIfFull(map, MAX_TOP_TAPER_GRADIENT_CACHE);
+  const grad = ctx.createLinearGradient(0, qStartY, 0, qEndY);
   grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
   grad.addColorStop(0.24, 'rgba(0, 0, 0, 0)');
   grad.addColorStop(1, solidColor);
+  map.set(key, grad);
   return grad;
 }
 
