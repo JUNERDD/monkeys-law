@@ -1,3 +1,4 @@
+import { CAMP_DIALOGUES_EARLY } from './campDialoguesEarly.js';
 import { buildScrollStage, mt, plat, pr, reinf, sp } from './scrollStageHelpers.js';
 import type { PveScrollStageSpec } from './scrollStageTypes.js';
 
@@ -46,6 +47,7 @@ export const PVE_SCROLL_STAGES_PART2: readonly PveScrollStageSpec[] = [
         healPct: 0.35,
         bonusGold: 65,
         grantBuffId: 'ember_roast',
+        ...CAMP_DIALOGUES_EARLY.ch_2b_goblin_siege,
       },
       spawns: [sp('bomb_goblin', 'minion', 2, 1), sp('ironpaw_raider', 'minion', 1, -1)],
     },
@@ -83,7 +85,7 @@ export const PVE_SCROLL_STAGES_PART2: readonly PveScrollStageSpec[] = [
       hazard: 'catapult_barrage',
       props: [pr('catapult', 9940, -85), pr('treasure_chest', 8980, 85)],
       elevatedPlatforms: [plat(9180, 80, 240), plat(9780, 80, 240)],
-      spawns: [sp('siege_brute', 'boss', 1, 1)],
+      spawns: [sp('brigand_weld', 'boss', 1, 1)],
       reinforcementWaves: [reinf(10, [sp('bomb_goblin', 'minion', 2, -1)])],
     },
   ]),
@@ -123,6 +125,7 @@ export const PVE_SCROLL_STAGES_PART2: readonly PveScrollStageSpec[] = [
         healPct: 0.4,
         bonusGold: 65,
         grantBuffId: 'hearth_stew',
+        ...CAMP_DIALOGUES_EARLY.ch4_frostpeak_glacier,
       },
       spawns: [sp('frost_sentinel', 'minion', 2, 1), sp('ironpaw_raider', 'minion', 1, -1)],
     },
@@ -204,6 +207,7 @@ export const PVE_SCROLL_STAGES_PART2: readonly PveScrollStageSpec[] = [
         healPct: 0.35,
         bonusGold: 85,
         grantBuffId: 'fortune_dumplings',
+        ...CAMP_DIALOGUES_EARLY.ch_2c_sunspire_caravan,
       },
       spawns: [sp('ironpaw_raider', 'minion', 2, 1), sp('bomb_goblin', 'minion', 1, -1)],
     },
@@ -241,7 +245,7 @@ export const PVE_SCROLL_STAGES_PART2: readonly PveScrollStageSpec[] = [
       hazard: 'catapult_barrage',
       props: [pr('catapult', 10300, -80), pr('treasure_chest', 9360, 80)],
       elevatedPlatforms: [plat(9520, 78, 240), plat(10180, 78, 240)],
-      spawns: [sp('siege_brute', 'boss', 1, 1), sp('bomb_goblin', 'minion', 2, -1, 6)],
+      spawns: [sp('dune_sultan', 'boss', 1, 1), sp('bomb_goblin', 'minion', 2, -1, 6)],
       reinforcementWaves: [reinf(11, [sp('ironpaw_raider', 'minion', 2, 1)])],
     },
   ]),
@@ -280,6 +284,7 @@ export const PVE_SCROLL_STAGES_PART2: readonly PveScrollStageSpec[] = [
         healPct: 0.4,
         bonusGold: 75,
         grantBuffId: 'stormbrew_tea',
+        ...CAMP_DIALOGUES_EARLY.ch_2d_mirage_citadel,
       },
       spawns: [sp('vine_stalker', 'minion', 2, 1), sp('abyss_shade', 'minion', 1, -1)],
     },
@@ -318,7 +323,7 @@ export const PVE_SCROLL_STAGES_PART2: readonly PveScrollStageSpec[] = [
       kind: 'boss_arena',
       props: [pr('crystal', 9740, -80), pr('treasure_chest', 10600, 80)],
       elevatedPlatforms: [plat(9760, 76, 260), plat(10460, 76, 260)],
-      spawns: [sp('thornveil', 'boss', 1, 1)],
+      spawns: [sp('mirage_siren', 'boss', 1, 1)],
       reinforcementWaves: [reinf(11, [sp('vine_stalker', 'minion', 2, 1)])],
     },
   ]),

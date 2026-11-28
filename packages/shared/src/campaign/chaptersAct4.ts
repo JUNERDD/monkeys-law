@@ -1,7 +1,9 @@
+import { CYCLE2_OVERRIDES_LATE } from './cycle2OverridesLate.js';
 import type { CampaignMissionDef } from './types.js';
+import { PVE_WAVE_INTROS } from './waveIntroDialogues.js';
 
 // ---------------------------------------------------------------------------
-// Act IV — Chapter 7 (Sunken Abyss)
+// Act IV — Chapter 13 (Sunken Abyss)
 // ---------------------------------------------------------------------------
 
 export const ACT4_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
@@ -20,6 +22,7 @@ export const ACT4_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
     nextChapterId: 'ch_4a_astral_gauntlet',
     unlocksSideQuestId: 'sq_shadow_mirror',
     easterEggIds: ['easter_referee_tearoom'],
+    cycle2Override: CYCLE2_OVERRIDES_LATE.ch7_sunken_abyss,
     sideObjective: {
       id: 'so_ch7_altars',
       kind: 'crystal_speed',
@@ -50,6 +53,7 @@ export const ACT4_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         label: 'Abyssal Altar Purge',
         labelZh: '深渊祭坛净化',
         objectiveTarget: 4,
+        introDialogue: PVE_WAVE_INTROS.ch13_w2,
         spawns: [
           { archetypeId: 'abyss_shade', role: 'minion', count: 3, side: -1 },
           { archetypeId: 'frost_sentinel', role: 'elite', count: 2, side: 1, delaySec: 6 },
@@ -114,8 +118,8 @@ export const ACT4_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Leviathan Maelstrom',
         speakerZh: '深海漩涡·梅尔斯特罗姆',
         portraitId: 'maelstrom',
-        text: 'No surface light reaches this temple. Drown beneath the weight of the Shattered Crown!',
-        textZh: '海面之光无法抵达此殿。在碎冠的重压下沉没吧！',
+        text: 'Light floats only because someone down in the dark agrees to swallow the lead. Feel the weight of the Crown!',
+        textZh: '光之所以能浮在水面，是因为深渊底下总得有人替你们把铅块咽进肚子！感受碎冠之重吧！',
       },
     ],
     bossEnrageDialogue: [
@@ -132,9 +136,9 @@ export const ACT4_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Gilded',
         speakerZh: '镀金锁爵',
         portraitId: 'gilded',
-        text: 'Seven shards resonating as one! The starlight gate to Astral Colosseum is open—Archon Null awaits at the summit of the cosmos.',
+        text: 'Six and a half shards humming—only the Verdict half and the Null Anchor remain! The Astral Colosseum stairs stay locked until we clear Starlight Eve Campfire, the Mirror Gauntlet, and Obsidian Tribunal.',
         textZh:
-          '七枚碎片终于共鸣合一！通往星穹圣殿的星光之门已经开启——虚无执政官努尔就在宇宙之巅等待决战。',
+          '六枚半残片正在共鸣——只剩终裁半片与归零锚石！不过星穹加冕台的天阶还锁着，我们得先跨过星辉前夜篝火，杀穿镜像长廊与黑曜律法圣庭！',
       },
     ],
   },

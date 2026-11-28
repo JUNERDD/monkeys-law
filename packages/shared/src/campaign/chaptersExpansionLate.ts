@@ -1,7 +1,9 @@
+import { CYCLE2_OVERRIDES_LATE } from './cycle2OverridesLate.js';
 import type { CampaignMissionDef } from './types.js';
+import { PVE_WAVE_INTROS } from './waveIntroDialogues.js';
 
 // ---------------------------------------------------------------------------
-// 2.5D Belt-Scroll Expansion Chapters (Late): Ch. 9 Necromancer Crypt & Ch. 11 Astral Gauntlet
+// 2.5D Belt-Scroll Expansion Chapters (Late): Ch. 12 Necromancer Crypt & Ch. 14 Astral Gauntlet
 // ---------------------------------------------------------------------------
 
 export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
@@ -12,14 +14,15 @@ export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
     chapterNumber: 12,
     title: "Necromancer's Bone Crypt",
     titleZh: '第十二章：死灵法师的骸骨地窖',
-    subtitle: 'Kingdom V — Choir of the Cursed Crypt',
-    subtitleZh: '第五王国 · 亡灵大军复活夜',
+    subtitle: 'Kingdom V — Ledger of Unpaid Oaths',
+    subtitleZh: '第五王国 · 亡契审计与骸骨兵团',
     estimatedMinutes: 10,
     mapId: 'sunken_abyss',
-    bossId: 'necromancer_adept',
+    bossId: 'arch_auditor',
     nextChapterId: 'ch7_sunken_abyss',
     mutatorOnBossEnrage: true,
     easterEggIds: ['easter_referee_tearoom'],
+    cycle2Override: CYCLE2_OVERRIDES_LATE.ch_3b_necromancer_crypt,
     sideObjective: {
       id: 'so_ch3b_crypt',
       kind: 'beacon_integrity',
@@ -50,6 +53,7 @@ export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
         label: 'Choir of Cursed Bones',
         labelZh: '诅咒骸骨合唱团',
         objectiveTarget: 7,
+        introDialogue: PVE_WAVE_INTROS.ch12_w2,
         spawns: [
           { archetypeId: 'necromancer_adept', role: 'elite', count: 2, side: 1 },
           { archetypeId: 'bomb_goblin', role: 'minion', count: 3, side: -1 },
@@ -71,13 +75,13 @@ export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
       {
         waveIndex: 4,
         kind: 'boss_battle',
-        label: 'Arch-Necromancer of the Crypt',
-        labelZh: '首领战：骸骨大死灵法师',
+        label: 'Arch-Lich Malledger, Crypt Auditor',
+        labelZh: '首领战：亡契总审计官·马尔莱杰',
         objectiveTarget: 1,
         triggerBossMutator: true,
         mutatorCount: 1,
         spawns: [
-          { archetypeId: 'necromancer_adept', role: 'boss', count: 1, side: 1 },
+          { archetypeId: 'arch_auditor', role: 'boss', count: 1, side: 1 },
           { archetypeId: 'bastion_knight', role: 'elite', count: 2, side: -1, delaySec: 5 },
         ],
       },
@@ -87,42 +91,42 @@ export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Cursed Paw Chronicler',
         speakerZh: '诅咒猴爪编年史官',
         portraitId: 'referee',
-        text: 'Hear that cursed crypt-bell? That means every goblin you juggled in Act I just got promoted to "slightly spookier undead"!',
+        text: 'Hear that cursed crypt-bell? That means every goblin you juggled in Act I just got promoted to "unpaid undead intern"!',
         textZh:
-          '听见那声阴森的地窖丧钟了吗？这意味着第一幕被你们连到天上的哥布林全员升职成「微惊悚亡灵」了！',
+          '听见那声阴森的地窖丧钟了吗？这意味着第一幕被你们连到天上的小兵全员升职成「无薪亡灵实习生」了！',
         audioClipId: 'ch6-intro',
       },
       {
         speaker: 'Gilded',
         speakerZh: '镀金锁爵',
         portraitId: 'gilded',
-        text: 'Focus the robed Necromancer Adepts first—leave them singing and the crypt will refill faster than our potion pockets!',
-        textZh: '优先集火穿黑袍的死灵法师——放任他们吟唱，地窖刷新速度比咱们喝药水还快！',
+        text: 'Focus the robed Necromancer Adepts first—leave them singing and Arch-Lich Malledger will refill the hall faster than our potions!',
+        textZh: '优先集火穿黑袍的死灵法师——放任他们吟唱，亡契总审计官刷新兵团比咱们喝药水还快！',
       },
       {
-        speaker: 'Crypt Necromancer Adept',
-        speakerZh: '地窖死灵法师',
-        portraitId: 'necromancer_adept',
-        text: 'Welcome to my eternal overtime shift! Please sign the resurrection waiver in triplicate before perishing.',
-        textZh: '欢迎来到我的永恒加班班次！倒下前请先把复活免责协议一式三份签好。',
+        speaker: 'Arch-Lich Malledger',
+        speakerZh: '亡契总审计官·马尔莱杰',
+        portraitId: 'arch_auditor',
+        text: 'Sign in triplicate! Flesh decays, yet a king’s defaulted debt marches the dead forever!',
+        textZh: '免责书一式三份签好！血肉会腐朽，君王违约的欠条却会逼死人行军到终审之日！',
       },
     ],
     bossIntroDialogue: [
       {
-        speaker: 'Crypt Necromancer Adept',
-        speakerZh: '地窖死灵法师',
-        portraitId: 'necromancer_adept',
-        text: 'ARISE, MY UNPAID INTERNS! Show these heroes why nobody skips the crypt audit!',
-        textZh: '苏醒吧，我的无薪实习亡灵们！让英雄见识见识什么叫地窖终极审计！',
+        speaker: 'Arch-Lich Malledger',
+        speakerZh: '亡契总审计官·马尔莱杰',
+        portraitId: 'arch_auditor',
+        text: 'ARISE, UNREDEEMED VETERANS! Show these heroes why nobody skips the three-century crypt audit!',
+        textZh: '苏醒吧，未获抚恤的骸骨老兵们！让英雄见识什么叫三百年地窖终极审计！',
       },
     ],
     bossEnrageDialogue: [
       {
-        speaker: 'Crypt Necromancer Adept',
-        speakerZh: '地窖死灵法师',
-        portraitId: 'necromancer_adept',
-        text: 'DOUBLE-TIME NECROMANCY! Even the Monkey Paw owes me back taxes!',
-        textZh: '双倍死灵狂潮！连诅咒猴爪都欠我三百年税款！',
+        speaker: 'Arch-Lich Malledger',
+        speakerZh: '亡契总审计官·马尔莱杰',
+        portraitId: 'arch_auditor',
+        text: 'COMPOUND INTEREST OVERTIME! Even the Golden Monkey Paw owes three centuries of unpaid principal!',
+        textZh: '复利加班清算！连那只黄金猴爪都欠着三百年未结的本息！',
       },
     ],
     chapterClearDialogue: [
@@ -130,8 +134,9 @@ export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Cursed Paw Chronicler',
         speakerZh: '诅咒猴爪编年史官',
         portraitId: 'referee',
-        text: 'The cursed crypt-bell finally exploded in a shower of gold coins! Sunken Abyss yawns below—hope someone packed floaties.',
-        textZh: '地窖丧钟终于炸成漫天金币！下方就是沉渊遗殿——希望队伍里至少有人带了救生圈。',
+        text: 'The bone abacus bursts in gold mist! Six full shards hum—ascend to Starlight Cloister and dive into Sunken Abyss below!',
+        textZh:
+          '巨型骨算盘炸成漫天金雾！六枚完整残片齐鸣——前方通往星辉回廊圣驿与深海之下的沉渊遗殿！',
       },
     ],
   },
@@ -143,14 +148,15 @@ export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
     chapterNumber: 14,
     title: 'Astral Citadel Gauntlet',
     titleZh: '第十四章：星穹要塞长廊试炼',
-    subtitle: 'Kingdom VI — The Wizard Tower Doorstep',
-    subtitleZh: '第六王国 · 巫师高塔突围战',
+    subtitle: 'Kingdom VI — The Mirror Stairwell',
+    subtitleZh: '第六王国 · 星穹镜像长廊突围',
     estimatedMinutes: 10,
     mapId: 'astral_colosseum',
     bossId: 'dark_clone',
     nextChapterId: 'ch_4b_obsidian_tribunal',
     mutatorOnBossEnrage: true,
     easterEggIds: ['easter_oracle_prophecy'],
+    cycle2Override: CYCLE2_OVERRIDES_LATE.ch_4a_astral_gauntlet,
     sideObjective: {
       id: 'so_ch4a_gauntlet',
       kind: 'squad_stock_limit',
@@ -181,6 +187,7 @@ export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
         label: 'Starlight Ward Breakers',
         labelZh: '击碎星光结界水晶',
         objectiveTarget: 4,
+        introDialogue: PVE_WAVE_INTROS.ch14_w2,
         spawns: [
           { archetypeId: 'abyss_shade', role: 'elite', count: 3, side: 1 },
           { archetypeId: 'frost_sentinel', role: 'elite', count: 2, side: -1, delaySec: 5 },
@@ -193,7 +200,7 @@ export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
         labelZh: '双生攻城指挥官',
         objectiveTarget: 5,
         spawns: [
-          { archetypeId: 'siege_brute', role: 'miniboss', count: 1, side: 1 },
+          { archetypeId: 'brigand_weld', role: 'miniboss', count: 1, side: 1 },
           { archetypeId: 'thornveil', role: 'miniboss', count: 1, side: -1 },
           { archetypeId: 'necromancer_adept', role: 'elite', count: 3, side: 1, delaySec: 6 },
         ],
@@ -218,9 +225,9 @@ export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Cursed Paw Chronicler',
         speakerZh: '诅咒猴爪编年史官',
         portraitId: 'referee',
-        text: 'Behold the Astral Citadel stairwell: ten thousand steps, zero elevators, and Archon Null dumped every leftover boss on the welcome mat!',
+        text: 'Behold the Astral Citadel stairwell: ten thousand steps, zero elevators, and Archon Null dumped echoes of every realm on the welcome mat!',
         textZh:
-          '请看星穹要塞长廊：一万级台阶、零部电梯，而且虚无执政官把全王国剩余精英全堆在迎宾地毯上了！',
+          '请看星穹要塞长廊：一万级台阶、零部电梯，而且虚无执政官把六界回响精英全堆在迎宾地毯上了！',
         audioClipId: 'ch7-intro',
       },
       {
@@ -234,8 +241,8 @@ export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Abyssal Reflection',
         speakerZh: '深渊镜像影魔',
         portraitId: 'dark_clone',
-        text: 'Archon Null copied your finest combos—and added better posture. Step forward!',
-        textZh: '执政官复刻了你们最华丽的连招——顺便矫正了站姿。放马过来吧！',
+        text: 'Archon Null copied your finest combos—and added better posture. Prove who is the knockoff!',
+        textZh: '执政官复刻了你们最华丽的连招——顺便矫正了收剑仪态。证明谁才是赝品吧！',
       },
     ],
     bossIntroDialogue: [
@@ -243,8 +250,8 @@ export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Abyssal Reflection',
         speakerZh: '深渊镜像影魔',
         portraitId: 'dark_clone',
-        text: 'Only the real champions reach the Coronation Dais! Prove you are not the knockoff!',
-        textZh: '唯有真正的冠军配登上加冕祭台！证明你们不是冒牌货吧！',
+        text: 'Only the real champions reach the Tribunal! Prove you are not the knockoff!',
+        textZh: '唯有真正的冠军配踏入黑曜圣庭！证明你们不是冒牌货吧！',
       },
     ],
     bossEnrageDialogue: [
@@ -252,8 +259,8 @@ export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Abyssal Reflection',
         speakerZh: '深渊镜像影魔',
         portraitId: 'dark_clone',
-        text: 'ASTRAL MIRROR OVERDRIVE! Feel your own air-juggles from the receiving end!',
-        textZh: '星穹镜像超载！尝尝被自己浮空连击的滋味吧！',
+        text: 'ASTRAL MIRROR OVERDRIVE! Every shadow you strike down is another timeline that never woke up!',
+        textZh: '星穹镜像超载！你们打倒的每一个影子，都是另一条时间线里没能醒来的自己！',
       },
     ],
     chapterClearDialogue: [
@@ -261,8 +268,9 @@ export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Cursed Paw Chronicler',
         speakerZh: '诅咒猴爪编年史官',
         portraitId: 'referee',
-        text: 'The wizard gates are splinters! One final door separates your glorious band of gremlins from Archon Null and the Shattered Crown!',
-        textZh: '巫师大门已经化作木屑！距离虚无执政官与碎冠终局，只剩最后一道星穹圣殿大门！',
+        text: 'Wizard gates splintered—don’t pop the roast chicken yet! Between here and Archon Null’s dais stands the Obsidian Decree Tribunal, guarded by Justiciar Solenne and her forged golden chains.',
+        textZh:
+          '巫师外门撞碎了——先别急着开烤鸡庆功！挡在虚无执政官加冕台前的，还有高悬鎏金律链的黑曜律法圣庭，以及蒙上黑曜眼罩的审判长索蕾恩！',
       },
     ],
   },
