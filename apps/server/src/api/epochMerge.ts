@@ -100,21 +100,25 @@ export function mergeMonotonicEpochState(
     realmVeilIntegrity,
   };
 
-  const maxSketchMatches = Math.max(
-    readEpochSketchBrawlMatches(existing),
-    readEpochSketchBrawlMatches(incoming),
+  const maxSketchMatches = Math.min(
+    9999,
+    Math.max(readEpochSketchBrawlMatches(existing), readEpochSketchBrawlMatches(incoming)),
   );
+  const unlockedChallengerIds =
+    maxSketchMatches >= 5
+      ? mergeUniqueCapped(merged.unlockedChallengerIds, ['vesper_playable'] as const, 4)
+      : merged.unlockedChallengerIds;
+
   if (
-    'sketchBrawlMatches' in existing ||
-    'sketchBrawlMatches' in incoming ||
-    maxSketchMatches > 0
+    maxSketchMatches > 0 ||
+    existing.sketchBrawlMatches !== undefined ||
+    incoming.sketchBrawlMatches !== undefined
   ) {
     return {
       ...merged,
-      ...('sketchBrawlMatches' in existing || 'sketchBrawlMatches' in incoming
-        ? { sketchBrawlMatches: maxSketchMatches }
-        : {}),
-    } as ConservedEpochState;
+      unlockedChallengerIds,
+      sketchBrawlMatches: maxSketchMatches,
+    };
   }
 
   return merged;

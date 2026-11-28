@@ -1,6 +1,7 @@
 import type { MatchMachine } from '@monkeys-law/engine';
 import type { ClientMessage, ServerErrorCode } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
+import { applyMachineEpochState } from './epochPersistenceBridge.js';
 import type { MessageRouterContext } from './messageRouter.js';
 import {
   bridgeAllocateStatPoint,
@@ -306,9 +307,16 @@ export function routePveClientMessage(
             ...(msg.heroProgress !== undefined ? { heroProgress: msg.heroProgress } : {}),
           };
 
-      const rawProfileId = (msg as { readonly profileId?: unknown }).profileId;
-      if (isHost && typeof rawProfileId === 'string' && rawProfileId.length > 0) {
-        ctx.bindEpochProfileId?.(rawProfileId);
+      if (isHost && msg.profileId) {
+        ctx.bindEpochProfileId?.(msg.profileId);
+        if (ctx.machine.getConfig().matchMode === 'sketch_brawl') {
+          if (msg.epochState !== undefined) {
+            applyMachineEpochState(ctx.machine, msg.epochState);
+          }
+          ctx.persistEpochState?.();
+          ctx.broadcastSnapshotAndRoomState();
+          return;
+        }
       }
 
       const res = bridgeSyncCampaignProgress(ctx.machine, playerId, syncPayload);

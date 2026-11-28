@@ -15,7 +15,7 @@ import { ensureEpochProfilesTable, runImmediateTransaction } from './sqliteDb.js
 export const EPOCH_PROFILE_SCHEMA_VERSION = 1;
 export const EPOCH_STORE_MAX_ENTRIES = 4096;
 export const VESPER_SKETCH_BRAWL_UNLOCK_THRESHOLD = 5;
-export const MAX_SKETCH_BRAWL_MATCHES = 999_999;
+export const MAX_SKETCH_BRAWL_MATCHES = 9999;
 
 const EPOCH_PROFILE_ID_RE = /^[A-Za-z0-9_-]{3,64}$/;
 
@@ -47,8 +47,12 @@ function applyVesperSketchUnlock(
   state: ConservedEpochState,
   sketchBrawlMatches: number,
 ): ConservedEpochState {
+  const clampedMatches = Math.min(
+    MAX_SKETCH_BRAWL_MATCHES,
+    Math.max(readEpochSketchBrawlMatches(state), sketchBrawlMatches),
+  );
   const unlockedChallengerIds =
-    sketchBrawlMatches >= VESPER_SKETCH_BRAWL_UNLOCK_THRESHOLD &&
+    clampedMatches >= VESPER_SKETCH_BRAWL_UNLOCK_THRESHOLD &&
     !state.unlockedChallengerIds.includes('vesper_playable')
       ? ([
           ...state.unlockedChallengerIds,
@@ -56,11 +60,11 @@ function applyVesperSketchUnlock(
         ] as ConservedEpochState['unlockedChallengerIds'])
       : state.unlockedChallengerIds;
   const candidate =
-    'sketchBrawlMatches' in state
+    clampedMatches > 0 || state.sketchBrawlMatches !== undefined
       ? {
           ...state,
           unlockedChallengerIds,
-          sketchBrawlMatches: Math.max(readEpochSketchBrawlMatches(state), sketchBrawlMatches),
+          sketchBrawlMatches: clampedMatches,
         }
       : { ...state, unlockedChallengerIds };
   const parsed = ConservedEpochStateSchema.safeParse(candidate);

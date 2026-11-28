@@ -24,6 +24,7 @@ import {
   readMachineEpochState,
   recordRoomSketchBrawlCompletion,
 } from '../rooms/instance/epochPersistenceBridge.js';
+import { executeRoomTick, type RoomTickLifecycleHost } from '../rooms/instance/lifecycleHelpers.js';
 import type { MessageRouterContext } from '../rooms/instance/messageRouter.js';
 import {
   bridgeTalkTownNpc,
@@ -582,6 +583,7 @@ describe('Real RoomInstance + MatchMachine + WebSocket + SQLite EpochStore E2E',
       expect(staleSaved?.epochState.chronometerMainspringSnapped).toBe(true);
 
       // Stale chronicle_1 WS SYNC_CAMPAIGN_PROGRESS does NOT roll back live MatchMachine or SQLite
+      const snapsBeforeStaleSync = client.messages.filter((m) => m.type === 'SNAPSHOT').length;
       client.send({
         type: 'SYNC_CAMPAIGN_PROGRESS',
         schemaVersion: 4,
@@ -590,7 +592,9 @@ describe('Real RoomInstance + MatchMachine + WebSocket + SQLite EpochStore E2E',
         discoveredSecrets: [],
         epochState: createInitialEpochState(),
       });
-      await waitUntil(() => client!.messages.filter((m) => m.type === 'SNAPSHOT').length >= 2);
+      await waitUntil(
+        () => client!.messages.filter((m) => m.type === 'SNAPSHOT').length > snapsBeforeStaleSync,
+      );
       expect(room.machine.getEpochState().cycle).toBe('convergence_act5');
       expect(room.machine.getEpochState().plantedSeals).toHaveLength(6);
       expect(server.epochStore.getProfile(roomId)?.epochState.cycle).toBe('convergence_act5');
@@ -601,4 +605,215 @@ describe('Real RoomInstance + MatchMachine + WebSocket + SQLite EpochStore E2E',
       await server.close();
     }
   });
+
+  it('carries profileId epochState & sketchBrawlMatches across rooms in SQLite, paces PVE_TOWN/cutscenes at 30Hz, and silences benign PVE_TOWN prop no-ops', async () => {
+    // 1. Direct 30Hz broadcast verification for PVE_TOWN and activeCutscene during CAMPAIGN_VICTORY
+    const makeTickHost = (phase: string, hasCutscene: boolean) => {
+      const broadcasts: ServerMessage[] = [];
+      let tick = 0;
+      const host = {
+        roomId: 'room_pace',
+        machine: {
+          tick: () => {
+            tick += 1;
+            return {
+              snapshot: {
+                tick,
+                phase,
+                events: [],
+                pveState: hasCutscene
+                  ? { activeCutscene: { scriptId: 'ch20_dawn', elapsedTicks: tick } }
+                  : { activeCutscene: null },
+              },
+              sideEffects: [],
+              phaseChanged: false,
+              roomStateChanged: false,
+            };
+          },
+        },
+        pendingExtraSensoryEvents: [],
+        isDisposed: () => false,
+        setLastSnapshot: vi.fn(),
+        handleSideEffects: vi.fn(),
+        broadcast: (msg: ServerMessage) => broadcasts.push(msg),
+        broadcastRoomState: vi.fn(),
+      } as unknown as RoomTickLifecycleHost;
+      executeRoomTick(host);
+      executeRoomTick(host);
+      executeRoomTick(host);
+      return broadcasts.length;
+    };
+    expect(makeTickHost('PVE_TOWN', false)).toBe(3);
+    expect(makeTickHost('CAMPAIGN_VICTORY', true)).toBe(3);
+    expect(makeTickHost('CAMPAIGN_VICTORY', false)).toBe(0);
+
+    // 2. Benign INTERACT_TOWN_PROP no-op while in PVE_TOWN emits zero ERROR frames
+    const benignErrors: Array<{ code: string; msg: string }> = [];
+    routePveCutsceneAndTownMessage(
+      {
+        roomId: 'room_benign',
+        machine: {
+          getPhase: () => 'PVE_TOWN',
+          handlePveStageAction: () => false,
+          drainPendingSideEffects: () => [],
+        },
+        clients: {
+          sendError: (_s: WebSocket, code: string, msg: string) => benignErrors.push({ code, msg }),
+        },
+        dispatchSideEffects: vi.fn(),
+        broadcastSnapshotAndRoomState: vi.fn(),
+      } as unknown as MessageRouterContext,
+      {} as WebSocket,
+      'p1',
+      { type: 'INTERACT_TOWN_PROP', propId: 'oak_bounty' },
+    );
+    expect(benignErrors).toHaveLength(0);
+
+    // 3. Live cross-room profileId carry-over across 2 sketch_brawl rooms + 1 pve_campaign room
+    const server = createMonkeysLawServer({
+      config: { decksDbPath: ':memory:', compileWorkerCount: 1 },
+    });
+    const { baseUrl, wsUrl } = await server.listen(0, '127.0.0.1');
+    const clients: TestWsClient[] = [];
+    const profileId = 'cross_room_prof_1';
+    try {
+      const playSketchMatches = async (count: number, syncEpoch: ConservedEpochState) => {
+        const res = await fetch(`${baseUrl}/api/rooms`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ matchMode: 'sketch_brawl', stocks: 1 }),
+        });
+        expect(res.status).toBe(201);
+        const { roomCode, roomId } = (await res.json()) as { roomCode: string; roomId: string };
+        const room = server.roomManager.getRoomById(roomId)!;
+        const client = await TestWsClient.connect(wsUrl);
+        clients.push(client);
+        client.send({
+          type: 'JOIN_ROOM',
+          roomCode,
+          playerName: 'CrossRoomHost',
+          fighterId: 'bramble',
+          wireEncoding: 'json',
+        });
+        await client.waitFor((m) => m.type === 'WELCOME');
+        room.stopLoop();
+
+        const snapCountBeforeSync = client.messages.filter((m) => m.type === 'SNAPSHOT').length;
+        client.send({
+          type: 'SYNC_CAMPAIGN_PROGRESS',
+          schemaVersion: 4,
+          profileId,
+          completedChapters: [],
+          completedSideQuests: [],
+          discoveredSecrets: [],
+          epochState: syncEpoch,
+        });
+        await waitUntil(
+          () => client.messages.filter((m) => m.type === 'SNAPSHOT').length > snapCountBeforeSync,
+        );
+        expect(client.messages.filter((m) => m.type === 'ERROR')).toHaveLength(0);
+
+        for (let i = 0; i < count; i++) {
+          if (i === 0) {
+            client.send({ type: 'START_MATCH' });
+          } else {
+            const prevId = room.machine.getMatchId();
+            client.send({ type: 'PLAY_AGAIN', mode: 'replay' });
+            await waitUntil(() => room.machine.getMatchId() !== prevId);
+            if (room.machine.getPhase() === 'LOBBY_WARMUP') {
+              client.send({ type: 'START_MATCH' });
+            }
+          }
+          await waitUntil(
+            () =>
+              room.machine.getPhase() !== 'LOBBY_WARMUP' &&
+              room.machine.getPhase() !== 'MATCH_AWARDS',
+          );
+          advanceUntilPhase(room, 'ROUND_ACTIVE', 600);
+          room.machine.world.round = room.machine.getConfig().totalRounds;
+          for (const p of room.machine.world.players) {
+            if (p.isBot) {
+              p.stocks = 1;
+              p.x = room.machine.world.arena.blastZone.right + 120;
+              p.y = 0;
+            }
+          }
+          advanceUntilPhase(room, 'MATCH_AWARDS', 600);
+        }
+        return room;
+      };
+
+      const cycle2Seed: ConservedEpochState = {
+        ...createInitialEpochState(),
+        cycle: 'chronicle_2',
+        rewindCount: 1,
+        plantedSeals: ['seal_crownlands_quarantine'],
+      };
+      // Room 1: 2 sketch_brawl matches under profileId
+      await playSketchMatches(2, cycle2Seed);
+      const afterRoom1 = server.epochStore.getProfile(profileId);
+      expect(afterRoom1?.sketchBrawlMatches).toBe(2);
+      expect(afterRoom1?.epochState.cycle).toBe('chronicle_2');
+      expect(afterRoom1?.epochState.unlockedChallengerIds).not.toContain('vesper_playable');
+
+      // Room 2: brand new room sends stale chronicle_1 + same profileId, plays 3 more -> reaches 5 & unlocks vesper_playable!
+      const room2 = await playSketchMatches(3, createInitialEpochState());
+      const afterRoom2 = server.epochStore.getProfile(profileId);
+      expect(afterRoom2?.sketchBrawlMatches).toBe(5);
+      expect(afterRoom2?.epochState.cycle).toBe('chronicle_2');
+      expect(afterRoom2?.epochState.plantedSeals).toContain('seal_crownlands_quarantine');
+      expect(afterRoom2?.epochState.unlockedChallengerIds).toContain('vesper_playable');
+      expect(room2.machine.getEpochState().unlockedChallengerIds).toContain('vesper_playable');
+
+      // Room 3: brand new PvE campaign room with same profileId hydrates cycle 2 + vesper_playable + 5 sketch matches
+      const pveRes = await fetch(`${baseUrl}/api/rooms`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          matchMode: 'pve_campaign',
+          campaignMissionId: 'ch1_crownhold_keep',
+          difficulty: 'normal',
+        }),
+      });
+      const { roomCode: pveCode, roomId: pveRoomId } = (await pveRes.json()) as {
+        roomCode: string;
+        roomId: string;
+      };
+      const pveRoom = server.roomManager.getRoomById(pveRoomId)!;
+      const pveClient = await TestWsClient.connect(wsUrl);
+      clients.push(pveClient);
+      pveClient.send({
+        type: 'JOIN_ROOM',
+        roomCode: pveCode,
+        playerName: 'PveCarryHost',
+        fighterId: 'bramble',
+        wireEncoding: 'json',
+      });
+      await pveClient.waitFor((m) => m.type === 'WELCOME');
+      pveRoom.stopLoop();
+
+      const pveSnapsBefore = pveClient.messages.filter((m) => m.type === 'SNAPSHOT').length;
+      pveClient.send({
+        type: 'SYNC_CAMPAIGN_PROGRESS',
+        schemaVersion: 4,
+        profileId,
+        completedChapters: [],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        epochState: createInitialEpochState(),
+      });
+      await waitUntil(
+        () => pveClient.messages.filter((m) => m.type === 'SNAPSHOT').length > pveSnapsBefore,
+      );
+      expect(pveRoom.machine.getEpochState().cycle).toBe('chronicle_2');
+      expect(pveRoom.machine.getEpochState().plantedSeals).toContain('seal_crownlands_quarantine');
+      expect(pveRoom.machine.getEpochState().sketchBrawlMatches).toBe(5);
+      expect(pveRoom.machine.getEpochState().unlockedChallengerIds).toContain('vesper_playable');
+    } finally {
+      for (const c of clients) {
+        await c.close();
+      }
+      await server.close();
+    }
+  }, 25_000);
 });
