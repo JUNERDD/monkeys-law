@@ -321,6 +321,7 @@ describe('H5 × Shattered Crown harmony integration', () => {
     expect(cutsceneBossHtml).toContain('data-testid="cutscene-skip-btn"');
 
     // Non-setpiece cutscenes anchor cleanly at bottom-right clear of top-right party cards & match banners
+    // Live gameplay cutscenes (`non_blocking_overlay` / `playable_setpiece`) show [Esc] only so Space stays Jump
     const nonBlockingHtml = renderWithProviders(
       createElement(CutsceneSkipOverlay, {
         cutscene: {
@@ -339,7 +340,29 @@ describe('H5 × Shattered Crown harmony integration', () => {
       'keyboard',
     );
     expect(nonBlockingHtml).toContain('calc(env(safe-area-inset-bottom, 0px) + 44px)');
-    expect(nonBlockingHtml).toContain('Space / Esc');
+    expect(nonBlockingHtml).toContain('data-testid="cutscene-skip-shortcut"');
+    expect(nonBlockingHtml).toContain('>Esc<');
+    expect(nonBlockingHtml).not.toContain('Space / Esc');
+
+    // Paused `micro_cutscene` displays [Space / Esc]
+    const microCutsceneHtml = renderWithProviders(
+      createElement(CutsceneSkipOverlay, {
+        cutscene: {
+          scriptId: 'beat_ch1_courtyard_intro',
+          mode: 'micro_cutscene',
+          elapsedTicks: 10,
+          skippable: true,
+        },
+        hasTranscript: true,
+        hasBossBar: false,
+        inputMode: 'keyboard',
+        onSkipCutscene: () => {},
+        onToggleArchive: () => {},
+      }),
+      'en',
+      'keyboard',
+    );
+    expect(microCutsceneHtml).toContain('>Space / Esc<');
 
     const trayHtml = renderWithProviders(
       createElement(LobbyFighterPickerTray, {
@@ -357,6 +380,10 @@ describe('H5 × Shattered Crown harmony integration', () => {
     }
     expect(trayHtml).toContain('data-input-mode="touch"');
     expect(trayHtml).toContain('data-testid="fighter-awakening-strip"');
+    // Desktop cards fill the portrait container width cleanly (no aspect-square dark-green flank seam)
+    expect(trayHtml).toContain('h-[86px] w-full');
+    expect(trayHtml).toContain('object-[50%_22%]');
+    expect(trayHtml).not.toContain('h-full aspect-square');
 
     const crossroadsHtml = renderWithProviders(
       createElement(CrossroadsBargainModal, {

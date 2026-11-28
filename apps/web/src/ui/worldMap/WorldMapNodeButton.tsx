@@ -41,15 +41,26 @@ export function WorldMapNodeButton({
     vertical: node.y >= 0.76 ? 'above' : 'below',
     horizontal: node.x <= 0.14 ? 'left' : node.x >= 0.86 ? 'right' : 'center',
   };
-  const labelPositionClass = `${
-    resolvedPlacement.vertical === 'above' ? 'bottom-full mb-0.5' : 'top-full mt-0.5'
-  } ${
-    resolvedPlacement.horizontal === 'left'
-      ? 'left-0'
-      : resolvedPlacement.horizontal === 'right'
-        ? 'right-0'
-        : 'left-1/2 -translate-x-1/2'
-  }`;
+  const labelPositionClass =
+    resolvedPlacement.side === 'right'
+      ? `left-full top-1/2 -translate-y-1/2 ${compact ? 'ml-1' : 'ml-1.5'}`
+      : resolvedPlacement.side === 'left'
+        ? `right-full top-1/2 -translate-y-1/2 ${compact ? 'mr-1' : 'mr-1.5'}`
+        : `${
+            resolvedPlacement.vertical === 'above'
+              ? compact
+                ? 'bottom-full mb-0.5'
+                : 'bottom-full mb-1'
+              : compact
+                ? 'top-full mt-0.5'
+                : 'top-full mt-1'
+          } ${
+            resolvedPlacement.horizontal === 'left'
+              ? 'left-0'
+              : resolvedPlacement.horizontal === 'right'
+                ? 'right-0'
+                : 'left-1/2 -translate-x-1/2'
+          }`;
 
   return (
     <button
@@ -139,6 +150,7 @@ export function WorldMapNodeButton({
         data-testid={`map-node-label-${node.id}`}
         data-label-vertical={resolvedPlacement.vertical}
         data-label-horizontal={resolvedPlacement.horizontal}
+        data-label-side={resolvedPlacement.side ?? 'none'}
         className={`pointer-events-none absolute ${labelPositionClass} whitespace-nowrap rounded-[6px] border-[2px] border-[#181412] bg-[#1e1710] font-black tracking-[0.02em] text-[#FFFDF5] shadow-[0_2.5px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/55 transition-opacity duration-150 ${
           compact
             ? 'max-w-[84px] truncate px-1 py-[1px] text-[8px] leading-tight'

@@ -48,6 +48,7 @@ export interface LoreExpansionMessages {
       readonly liveBadge: string;
       readonly skipButton: string;
       readonly skipShortcut: string;
+      readonly skipShortcutEscOnly: string;
       readonly archiveToggle: string;
       readonly archiveTitle: string;
       readonly archiveSubtitle: string;

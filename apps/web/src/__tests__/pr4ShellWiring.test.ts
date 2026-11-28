@@ -210,6 +210,7 @@ import { clearSketchRenderStore } from '../render/sketch/sketchStore.js';
 import { ArenaModalsAndHud } from '../ui/app/ArenaModalsAndHud.js';
 import { shouldHideMinimapForViewport } from '../ui/app/arenaLoopHelpers.js';
 import { computeArenaSafeInsets } from '../ui/app/arenaSafeInsets.js';
+import { globalModalEscapeStack } from '../ui/shared/modalStack.js';
 import { CutsceneSkipOverlay } from '../ui/banners/CutsceneSkipOverlay.js';
 import { LobbyClientPrefsCard } from '../ui/lobby/LobbyClientPrefsCard.js';
 import {
@@ -1088,8 +1089,12 @@ describe('PR4 Shell Wiring: ArenaTouchOverlayBridge + SketchTouchControls + Touc
     expect(isIosSafariEnvironment(realIpadSafariEnv)).toBe(true);
   });
 
-  it('binds both Space and Escape in CutsceneSkipOverlay across non_blocking_overlay cutscenes and hides minimap in mobile lobby', () => {
-    const keyListeners = new Set<(ev: KeyboardEvent) => void>();
+  it('binds capture-phase Space only on paused micro_cutscene (blocked by open modal/top dialogs & editable inputs), preserves Space for Jump on live non_blocking_overlay/playable_setpiece where Esc skips cleanly, and hides minimap in mobile lobby', () => {
+    const captureKeyListeners = new Set<(ev: KeyboardEvent) => void>();
+    const bubbleKeyListeners = new Set<(ev: KeyboardEvent) => void>();
+    const isCapture = (opts?: boolean | AddEventListenerOptions): boolean =>
+      typeof opts === 'boolean' ? opts : Boolean(opts?.capture);
+
     vi.stubGlobal('window', {
       innerWidth: 1280,
       innerHeight: 720,
@@ -1098,47 +1103,147 @@ describe('PR4 Shell Wiring: ArenaTouchOverlayBridge + SketchTouchControls + Touc
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
       }),
-      addEventListener: vi.fn((type: string, fn: (ev: KeyboardEvent) => void) => {
-        if (type === 'keydown') keyListeners.add(fn);
-      }),
-      removeEventListener: vi.fn((type: string, fn: (ev: KeyboardEvent) => void) => {
-        if (type === 'keydown') keyListeners.delete(fn);
-      }),
+      addEventListener: vi.fn(
+        (
+          type: string,
+          fn: (ev: KeyboardEvent) => void,
+          opts?: boolean | AddEventListenerOptions,
+        ) => {
+          if (type !== 'keydown') return;
+          if (isCapture(opts)) captureKeyListeners.add(fn);
+          else bubbleKeyListeners.add(fn);
+        },
+      ),
+      removeEventListener: vi.fn(
+        (
+          type: string,
+          fn: (ev: KeyboardEvent) => void,
+          opts?: boolean | AddEventListenerOptions,
+        ) => {
+          if (type !== 'keydown') return;
+          if (isCapture(opts)) captureKeyListeners.delete(fn);
+          else bubbleKeyListeners.delete(fn);
+        },
+      ),
     });
 
-    const onSkipCutscene = vi.fn();
-    const session = createMountedSession('en');
-    session.render(
-      createElement(CutsceneSkipOverlay, {
-        cutscene: {
-          scriptId: 'beat_ch18_rally',
-          mode: 'non_blocking_overlay',
-          elapsedTicks: 12,
-          skippable: true,
-        },
-        inputMode: 'keyboard',
-        onSkipCutscene,
-      }),
-    );
-
-    const dispatchKey = (code: string, key: string) => {
+    const dispatchKey = (
+      code: string,
+      key: string,
+      opts?: { readonly target?: unknown; readonly competingCapturePreventsDefault?: boolean },
+    ) => {
+      let defaultPrevented = false;
+      let immediateStopped = false;
       const ev = {
         code,
         key,
         repeat: false,
-        defaultPrevented: false,
-        target: null,
-        preventDefault: vi.fn(),
+        metaKey: false,
+        ctrlKey: false,
+        altKey: false,
+        isComposing: false,
+        get defaultPrevented() {
+          return defaultPrevented;
+        },
+        target: opts?.target ?? null,
+        preventDefault: vi.fn(() => {
+          defaultPrevented = true;
+        }),
+        stopPropagation: vi.fn(),
+        stopImmediatePropagation: vi.fn(() => {
+          immediateStopped = true;
+        }),
       } as unknown as KeyboardEvent;
-      for (const fn of keyListeners) fn(ev);
+
+      // Simulate an earlier capture-phase InputController listener calling preventDefault() on Space
+      if (opts?.competingCapturePreventsDefault) {
+        ev.preventDefault();
+      }
+      for (const fn of Array.from(captureKeyListeners)) {
+        if (immediateStopped) break;
+        fn(ev);
+      }
+      if (!immediateStopped) {
+        for (const fn of Array.from(bubbleKeyListeners)) {
+          fn(ev);
+        }
+      }
+      return ev;
     };
 
+    globalModalEscapeStack.clear();
+
+    // 1. Paused micro_cutscene: capture-phase Space skips even when competing listener calls preventDefault()
+    const onSkipMicro = vi.fn();
+    const microSession = createMountedSession('en');
+    microSession.render(
+      createElement(CutsceneSkipOverlay, {
+        cutscene: {
+          scriptId: 'beat_ch1_intro',
+          mode: 'micro_cutscene',
+          elapsedTicks: 10,
+          skippable: true,
+        },
+        inputMode: 'keyboard',
+        onSkipCutscene: onSkipMicro,
+      }),
+    );
+    expect(captureKeyListeners.size).toBe(1);
+
+    dispatchKey('Space', ' ', { competingCapturePreventsDefault: true });
+    expect(onSkipMicro).toHaveBeenCalledTimes(1);
+    expect(onSkipMicro).toHaveBeenCalledWith('beat_ch1_intro');
+
+    // Editable input blocks Space skipping
+    dispatchKey('Space', ' ', { target: { tagName: 'INPUT', isContentEditable: false } });
+    expect(onSkipMicro).toHaveBeenCalledTimes(1);
+
+    // Open 'modal' layer dialog on globalModalEscapeStack blocks Space skipping
+    const unregisterModal = globalModalEscapeStack.register('modal', vi.fn());
+    dispatchKey('Space', ' ');
+    expect(onSkipMicro).toHaveBeenCalledTimes(1);
+    unregisterModal();
+
+    // Open 'top' layer dialog also blocks Space skipping
+    const unregisterTop = globalModalEscapeStack.register('top', vi.fn());
+    dispatchKey('Space', ' ');
+    expect(onSkipMicro).toHaveBeenCalledTimes(1);
+    unregisterTop();
+
+    // Closing modal/top dialogs restores Space & Escape skipping
     dispatchKey('Space', ' ');
     dispatchKey('Escape', 'Escape');
-    expect(onSkipCutscene).toHaveBeenCalledTimes(2);
-    expect(onSkipCutscene).toHaveBeenNthCalledWith(1, 'beat_ch18_rally');
-    expect(onSkipCutscene).toHaveBeenNthCalledWith(2, 'beat_ch18_rally');
-    session.unmount();
+    expect(onSkipMicro).toHaveBeenCalledTimes(3);
+    microSession.unmount();
+
+    // 2. Live non_blocking_overlay & playable_setpiece: Space MUST NOT hijack Jump; Escape skips cleanly
+    for (const liveMode of ['non_blocking_overlay', 'playable_setpiece'] as const) {
+      const onSkipLive = vi.fn();
+      const liveSession = createMountedSession('en');
+      liveSession.render(
+        createElement(CutsceneSkipOverlay, {
+          cutscene: {
+            scriptId: `beat_${liveMode}`,
+            mode: liveMode,
+            elapsedTicks: 12,
+            skippable: true,
+          },
+          inputMode: 'keyboard',
+          onSkipCutscene: onSkipLive,
+        }),
+      );
+      expect(captureKeyListeners.size).toBe(0);
+
+      const spaceEv = dispatchKey('Space', ' ');
+      expect(onSkipLive).not.toHaveBeenCalled();
+      expect(spaceEv.preventDefault).not.toHaveBeenCalled();
+
+      dispatchKey('Escape', 'Escape');
+      expect(onSkipLive).toHaveBeenCalledTimes(1);
+      expect(onSkipLive).toHaveBeenCalledWith(`beat_${liveMode}`);
+      liveSession.unmount();
+    }
+    globalModalEscapeStack.clear();
 
     // Minimap hidden in compact/mobile LOBBY_WARMUP, kept on desktop 1280x720 lobby
     expect(

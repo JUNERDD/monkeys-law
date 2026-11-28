@@ -53,6 +53,7 @@ export const EN_LORE_EXPANSION_MESSAGES: LoreExpansionMessages = {
       liveBadge: 'Live Stage Scene',
       skipButton: 'Skip Scene',
       skipShortcut: 'Space / Esc',
+      skipShortcutEscOnly: 'Esc',
       archiveToggle: 'Transcript',
       archiveTitle: 'Stage Transcript & Accessibility Log',
       archiveSubtitle: 'Review dialogue lines without interrupting live Canvas gameplay.',

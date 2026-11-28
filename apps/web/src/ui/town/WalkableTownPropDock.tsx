@@ -1,5 +1,5 @@
 import type { TownInteractivePropDef } from '@monkeys-law/shared';
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
@@ -22,12 +22,22 @@ export interface WalkableTownPropDockProps {
   readonly onToggleStats: () => void;
 }
 
-const SCROLL_FADE_MASK_STYLE: CSSProperties = {
-  maskImage:
-    'linear-gradient(to right, transparent 0px, black 18px, black calc(100% - 18px), transparent 100%)',
-  WebkitMaskImage:
-    'linear-gradient(to right, transparent 0px, black 18px, black calc(100% - 18px), transparent 100%)',
-};
+function resolveScrollFadeMaskStyle(
+  fadeLeft: boolean,
+  fadeRight: boolean,
+): CSSProperties | undefined {
+  if (!fadeLeft && !fadeRight) return undefined;
+  const gradient =
+    fadeLeft && fadeRight
+      ? 'linear-gradient(to right, transparent 0px, transparent 4px, black 30px, black calc(100% - 38px), transparent calc(100% - 4px), transparent 100%)'
+      : fadeLeft
+        ? 'linear-gradient(to right, transparent 0px, transparent 4px, black 30px, black 100%)'
+        : 'linear-gradient(to right, black 0px, black calc(100% - 38px), transparent calc(100% - 4px), transparent 100%)';
+  return {
+    maskImage: gradient,
+    WebkitMaskImage: gradient,
+  };
+}
 
 export function WalkableTownPropDock({
   visibleProps,
@@ -46,11 +56,39 @@ export function WalkableTownPropDock({
   const { settings } = useTouchControlsSettings();
   const { viewportWidth } = useDeviceCapabilities();
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const [scrollEdges, setScrollEdges] = useState<{
+    readonly left: boolean;
+    readonly right: boolean;
+  }>(() => ({ left: false, right: visibleProps.length > 4 }));
   const wtText = messages.loreExpansion.walkableTown;
 
-  const scrollTrack = useCallback((deltaX: number) => {
+  const updateScrollEdges = useCallback(() => {
     const el = scrollerRef.current;
     if (!el) return;
+    const maxScrollLeft = Math.max(0, el.scrollWidth - el.clientWidth);
+    const nextLeft = el.scrollLeft > 4;
+    const nextRight = maxScrollLeft > 4 && el.scrollLeft < maxScrollLeft - 4;
+    setScrollEdges((prev) =>
+      prev.left === nextLeft && prev.right === nextRight
+        ? prev
+        : { left: nextLeft, right: nextRight },
+    );
+  }, []);
+
+  useEffect(() => {
+    updateScrollEdges();
+    const el = scrollerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(updateScrollEdges);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [updateScrollEdges, visibleProps.length, viewportWidth]);
+
+  const scrollTrack = useCallback((direction: -1 | 1) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const stepPx = Math.max(180, Math.round(el.clientWidth * 0.72));
+    const deltaX = direction * stepPx;
     if (typeof el.scrollBy === 'function') {
       el.scrollBy({ left: deltaX, behavior: 'smooth' });
     } else {
@@ -121,10 +159,12 @@ export function WalkableTownPropDock({
             aria-label={scrollLeftAria}
             title={scrollLeftAria}
             onClick={(ev) => {
-              scrollTrack(-240);
+              scrollTrack(-1);
               ev.currentTarget.blur();
             }}
-            className="va-hardware-switch inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#F4C430]"
+            className={`va-hardware-switch inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#F4C430] transition-opacity ${
+              scrollEdges.left ? 'opacity-100' : 'opacity-45'
+            }`}
           >
             <ArenaIcon name="chevronRight" size={13} className="rotate-180" />
           </button>
@@ -133,8 +173,11 @@ export function WalkableTownPropDock({
         <div
           ref={scrollerRef}
           data-testid="walkable-town-prop-scroll-track"
-          style={SCROLL_FADE_MASK_STYLE}
-          className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          data-fade-left={scrollEdges.left ? 'true' : 'false'}
+          data-fade-right={scrollEdges.right ? 'true' : 'false'}
+          onScroll={updateScrollEdges}
+          style={resolveScrollFadeMaskStyle(scrollEdges.left, scrollEdges.right)}
+          className="flex min-w-0 flex-1 snap-x snap-proximity flex-nowrap items-center gap-1.5 overflow-x-auto px-1.5 pr-7 scroll-px-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {visibleProps.map((prop) => {
             const label = pickBilingualText(prop.label, prop.labelZh, locale);
@@ -146,7 +189,7 @@ export function WalkableTownPropDock({
                 type="button"
                 data-testid={`town-prop-chip-${prop.kind}`}
                 onClick={() => onSelectPropChip(prop)}
-                className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg border font-extrabold transition-colors ${
+                className={`shrink-0 snap-start cursor-pointer whitespace-nowrap rounded-lg border font-extrabold transition-colors ${
                   compact ? 'min-h-9 px-2.5 py-1 text-[11px]' : 'h-7 px-2.5 text-[11px]'
                 } ${
                   isNear
@@ -169,10 +212,12 @@ export function WalkableTownPropDock({
             aria-label={scrollRightAria}
             title={scrollRightAria}
             onClick={(ev) => {
-              scrollTrack(240);
+              scrollTrack(1);
               ev.currentTarget.blur();
             }}
-            className="va-hardware-switch inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#F4C430]"
+            className={`va-hardware-switch inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#F4C430] transition-opacity ${
+              scrollEdges.right ? 'opacity-100' : 'opacity-45'
+            }`}
           >
             <ArenaIcon name="chevronRight" size={13} />
           </button>

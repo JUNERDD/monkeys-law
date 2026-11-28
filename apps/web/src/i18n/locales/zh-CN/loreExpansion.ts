@@ -52,6 +52,7 @@ export const ZH_CN_LORE_EXPANSION_MESSAGES: LoreExpansionMessages = {
       liveBadge: '实机舞台演出',
       skipButton: '跳过演出',
       skipShortcut: 'Space / Esc',
+      skipShortcutEscOnly: 'Esc',
       archiveToggle: '剧情档案',
       archiveTitle: '实机演出台词与无障碍档案',
       archiveSubtitle: '随时回看当前章节对白与世界观记录，不阻断实时战斗画面。',

@@ -35,7 +35,7 @@ export function WorldMapZoomControls({
   useEffect(() => {
     if (!isCompactViewport || hidden || isZoomedOrPanned || panHintFaded) return;
     if (typeof window === 'undefined' || typeof window.setTimeout !== 'function') return;
-    const timer = window.setTimeout(() => setPanHintFaded(true), 3800);
+    const timer = window.setTimeout(() => setPanHintFaded(true), 2400);
     return () => window.clearTimeout(timer);
   }, [hidden, isCompactViewport, isZoomedOrPanned, panHintFaded]);
 
@@ -47,6 +47,9 @@ export function WorldMapZoomControls({
   const zoomPercent = Math.round(scale * 100);
   const shortLandscapeBottomStyle = isShortLandscape
     ? { bottom: 'calc(58px + max(8px, var(--sab, env(safe-area-inset-bottom, 0px))))' }
+    : undefined;
+  const panHintStyle = isShortLandscape
+    ? { bottom: 'calc(52px + max(4px, var(--sab, env(safe-area-inset-bottom, 0px))))' }
     : undefined;
 
   return (
@@ -95,10 +98,10 @@ export function WorldMapZoomControls({
       {isCompactViewport && !isZoomedOrPanned && !panHintFaded && (
         <div
           data-testid="world-map-pan-hint"
-          style={shortLandscapeBottomStyle}
-          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 ${
-            isShortLandscape ? '' : 'bottom-2'
-          } z-25 whitespace-nowrap rounded-lg border-[1.5px] border-[#181412] bg-[#0e1712]/82 px-2 py-0.5 text-[9.5px] font-bold text-[#D7CAB4]/95`}
+          style={panHintStyle}
+          className={`pointer-events-none absolute left-2 ${
+            isShortLandscape ? '' : 'bottom-1.5'
+          } z-25 whitespace-nowrap rounded-md border border-[#181412] bg-[#0e1712]/80 px-1.5 py-[1px] text-[8.5px] font-bold text-[#D7CAB4]/90`}
         >
           {panHintLabel}
         </div>

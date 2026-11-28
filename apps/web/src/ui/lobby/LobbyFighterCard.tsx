@@ -49,8 +49,9 @@ export function LobbyFighterCard({
       } ${!status.unlocked ? 'opacity-85' : ''}`}
     >
       <div
+        data-testid={`lobby-fighter-portrait-${fighter.id}`}
         className={`relative shrink-0 overflow-hidden rounded-lg border-2 border-[#181412] ${
-          compactLandscape ? 'h-11 w-11' : 'flex h-[80px] w-full items-center justify-center'
+          compactLandscape ? 'h-11 w-11' : 'h-[86px] w-full'
         }`}
         style={{
           background: `radial-gradient(circle at 50% 30%, ${fighter.color}42 0%, #192d22 62%, #0c1710 100%)`,
@@ -62,9 +63,8 @@ export function LobbyFighterCard({
         <ArtImage
           src={fighter.portraitPath}
           alt={fText.name}
-          aspectClassName={`${compactLandscape ? 'h-full w-full' : 'h-full aspect-square'} ${
-            !status.unlocked ? 'grayscale-[45%]' : ''
-          }`}
+          aspectClassName={`h-full w-full ${!status.unlocked ? 'grayscale-[45%]' : ''}`}
+          imgClassName={compactLandscape ? 'object-cover' : 'object-cover object-[50%_22%]'}
           fallback={
             <div
               className="flex h-full w-full items-center justify-center text-sm font-extrabold text-[#111c15]"
@@ -74,13 +74,19 @@ export function LobbyFighterCard({
             </div>
           }
         />
+        {!compactLandscape && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-[#0c1710]/45 to-transparent"
+          />
+        )}
         {status.isChallenger && (
           <span
             data-testid={`fighter-challenger-badge-${fighter.id}`}
             className={`absolute z-10 inline-flex items-center gap-0.5 rounded-[5px] border border-[#181412] font-black shadow-[0_1.5px_0_#12100e] ${
               compactLandscape
                 ? 'bottom-0.5 right-0.5 px-1 py-0 text-[8px]'
-                : 'right-1.5 top-1.5 px-1.5 py-[1px] text-[9px]'
+                : 'right-1 top-1 px-1.5 py-[1px] text-[9px]'
             } ${status.unlocked ? 'bg-[#123322] text-[#5ee08d]' : 'bg-[#2a1d0b] text-[#f4c430]'}`}
           >
             <ArenaIcon name={status.unlocked ? 'star' : 'lock'} size={8} />

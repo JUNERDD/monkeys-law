@@ -17,6 +17,17 @@ export interface CutsceneSkipOverlayProps {
   readonly onToggleArchive?: () => void;
 }
 
+function isEditableFocusTarget(target: unknown): boolean {
+  if (!target || typeof target !== 'object') return false;
+  const el = target as { readonly tagName?: string; readonly isContentEditable?: boolean };
+  return (
+    el.tagName === 'INPUT' ||
+    el.tagName === 'TEXTAREA' ||
+    el.tagName === 'SELECT' ||
+    el.isContentEditable === true
+  );
+}
+
 function CutsceneSkipOverlayInner({
   cutscene,
   hasTranscript = false,
@@ -33,33 +44,41 @@ function CutsceneSkipOverlayInner({
     onSkipCutscene(cutscene.scriptId);
   }, [cutscene.scriptId, onSkipCutscene]);
 
+  // Only paused `micro_cutscene` binds Space; live `non_blocking_overlay` and `playable_setpiece`
+  // keep Space exclusively for 2.5D belt-scroll Jump and bind Escape + click for skipping.
+  const allowSpaceSkip = cutscene.skippable && cutscene.mode === 'micro_cutscene';
+  const escapeActive = cutscene.skippable && !archiveOpen;
+
   // Register Escape on the shared modal stack so Esc skips ANY skippable cutscene cleanly
   // without simultaneously opening MatchMenuModal (and yields to higher modals/archive).
-  useModalEscape(cutscene.skippable && !archiveOpen, 'modal', triggerSkip);
+  useModalEscape(escapeActive, 'modal', triggerSkip);
 
   useEffect(() => {
-    if (!cutscene.skippable || archiveOpen || typeof window === 'undefined') return undefined;
+    if (!allowSpaceSkip || archiveOpen || typeof window === 'undefined') return undefined;
     const handleKey = (ev: KeyboardEvent) => {
-      if (ev.repeat || ev.defaultPrevented) return;
-      if (globalModalEscapeStack.hasLayer('top')) return;
-      const target = ev.target as HTMLElement | null;
+      if (ev.repeat || ev.metaKey || ev.ctrlKey || ev.altKey || ev.isComposing) return;
+      if (ev.code !== 'Space' && ev.key !== ' ') return;
+      // Block Space skipping whenever ANY `'top'` layer OR any other `'modal'` layer dialog
+      // (besides this overlay's own active Escape entry) is open on `globalModalEscapeStack`.
+      const ownEscapeEntries = escapeActive ? 1 : 0;
       if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
+        globalModalEscapeStack.hasLayer('top') ||
+        globalModalEscapeStack.size > ownEscapeEntries
       ) {
         return;
       }
-      if (ev.code === 'Space' || ev.key === ' ') {
-        ev.preventDefault();
-        triggerSkip();
+      const activeElement = typeof document !== 'undefined' ? document.activeElement : null;
+      if (isEditableFocusTarget(ev.target) || isEditableFocusTarget(activeElement)) {
+        return;
       }
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation?.();
+      triggerSkip();
     };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [archiveOpen, cutscene.skippable, triggerSkip]);
+    window.addEventListener('keydown', handleKey, { capture: true });
+    return () => window.removeEventListener('keydown', handleKey, { capture: true });
+  }, [allowSpaceSkip, archiveOpen, escapeActive, triggerSkip]);
 
   // Anchor bottom-right whenever touch combat controls are hidden (all desktop views + mobile
   // micro_cutscene / non_blocking_overlay) so the pill stays 100% clear of 4-6 hero
@@ -113,8 +132,11 @@ function CutsceneSkipOverlayInner({
           >
             <span>{text.skipButton}</span>
             {!touchHudActive && (
-              <span className="hidden rounded bg-[#181412]/25 px-1 text-[9.5px] sm:inline">
-                {text.skipShortcut}
+              <span
+                data-testid="cutscene-skip-shortcut"
+                className="hidden rounded bg-[#181412]/25 px-1 text-[9.5px] sm:inline"
+              >
+                {allowSpaceSkip ? text.skipShortcut : text.skipShortcutEscOnly}
               </span>
             )}
           </button>

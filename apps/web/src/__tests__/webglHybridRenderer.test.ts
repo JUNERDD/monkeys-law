@@ -1164,14 +1164,22 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
     );
     expect(clampedTexts).toContain('丢包 100.0%');
 
-    // Clearing live packet loss falls back to 0.0% while showPacketLoss is enabled, and hides when disabled
+    // Clearing live packet loss (offline Local Solo) hides the loss segment cleanly; 0% live loss shows 0.0%
     renderer.setPacketLossPct(null);
     (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mockClear();
     renderer.render(snap, 6032, 1 / 60, 'p1');
     const nullLossTexts = (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) =>
       String(c[0]),
     );
-    expect(nullLossTexts).toContain('丢包 0.0%');
+    expect(nullLossTexts.some((t) => t.includes('丢包') || t.includes('LOSS'))).toBe(false);
+
+    renderer.setPacketLossPct(0);
+    (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mockClear();
+    renderer.render(snap, 6040, 1 / 60, 'p1');
+    const zeroLossTexts = (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) =>
+      String(c[0]),
+    );
+    expect(zeroLossTexts).toContain('丢包 0.0%');
 
     renderer.setGraphicsProfile({ ...telemetryProfile, showPacketLoss: false });
     (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mockClear();

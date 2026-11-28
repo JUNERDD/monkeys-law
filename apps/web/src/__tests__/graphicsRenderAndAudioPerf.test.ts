@@ -290,12 +290,19 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
     expect(firstWorldTranslate?.[0]).toBe(640);
     expect(firstWorldTranslate?.[1]).toBe(360);
 
-    // Clearing FPS hides FPS segment while keeping Packet Loss segment (and localized zh-CN label)
+    // Clearing FPS and live packet loss (e.g. offline Local Solo) hides both segments cleanly
     renderer.setCurrentFps(null);
     renderer.setPacketLossPct(null);
     renderer.setLocale('zh-CN');
     ctx.fillText.mockClear();
     renderer.render(snap, 1016, 1 / 60, 'p1');
+    expect(ctx.fillText.mock.calls.some((c) => String(c[0]).includes('FPS'))).toBe(false);
+    expect(ctx.fillText.mock.calls.some((c) => String(c[0]).includes('丢包'))).toBe(false);
+
+    // Providing live 0% packet loss renders localized zh-CN Packet Loss segment while FPS stays hidden
+    renderer.setPacketLossPct(0);
+    ctx.fillText.mockClear();
+    renderer.render(snap, 1024, 1 / 60, 'p1');
     expect(ctx.fillText.mock.calls.some((c) => String(c[0]).includes('FPS'))).toBe(false);
     expect(ctx.fillText.mock.calls.some((c) => String(c[0]).includes('丢包 0.0%'))).toBe(true);
 

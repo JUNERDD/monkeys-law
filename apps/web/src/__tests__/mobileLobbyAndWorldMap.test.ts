@@ -36,7 +36,10 @@ import { MuteToggleButton } from '../ui/shared/MediaControlButtons.js';
 import { CrossroadsBargainModal } from '../ui/worldMap/CrossroadsBargainModal.js';
 import { HeroStatsPanel } from '../ui/worldMap/HeroStatsPanel.js';
 import { WorldMapOverlay } from '../ui/worldMap/WorldMapOverlay.js';
-import { computeCompactLabelPlacements } from '../ui/worldMap/worldMapGeometry.js';
+import {
+  computeCompactLabelPlacements,
+  computeDesktopLabelPlacements,
+} from '../ui/worldMap/worldMapGeometry.js';
 import {
   captureElementTree,
   findElements,
@@ -801,17 +804,52 @@ describe('WorldMap compact layout, >=40px tap targets, unscaled outer chrome, an
       }),
     );
     expect(landscapeMapHtml).toContain('data-full-bleed-landscape="true"');
+    expect(landscapeMapHtml).toContain('data-testid="world-map-node-layer"');
+    expect(landscapeMapHtml).toContain('bottom:calc(72px + env(safe-area-inset-bottom, 0px))');
     expect(landscapeMapHtml).toContain('data-testid="world-map-collapsed-stats-btn"');
     expect(landscapeMapHtml).toContain('Lv.20');
     expect(landscapeMapHtml).toContain('+4');
+    // Pan hint tucks into bottom-left gutter rather than covering center Crucible Undercity labels
+    expect(landscapeMapHtml).toContain('data-testid="world-map-pan-hint"');
+    const panHintMatch = landscapeMapHtml.match(
+      /data-testid="world-map-pan-hint"[^>]*class="([^"]*)"/,
+    );
+    expect(panHintMatch?.[1]).toContain('left-2');
+    expect(panHintMatch?.[1]).not.toContain('left-1/2');
 
     const placements = computeCompactLabelPlacements(
       PVE_WORLD_MAP_NODES,
-      new Set(['node_ch1_keep', 'node_town_oakhaven', 'node_shop_keep', 'node_ch8_colosseum']),
+      new Set([
+        'node_ch1_keep',
+        'node_town_oakhaven',
+        'node_shop_keep',
+        'node_town_frosthearth',
+        'node_ch18_six_bridges',
+        'node_town_cloister',
+        'node_ch8_colosseum',
+      ]),
+      'node_ch1_keep',
     );
     expect(placements.get('node_ch1_keep')?.horizontal).toBe('left');
     expect(placements.get('node_ch8_colosseum')?.horizontal).toBe('right');
     expect(placements.get('node_shop_keep')?.vertical).toBe('above');
+    // Oakhaven shifts beside its pin instead of colliding with Keep Blacksmith above it
+    expect(placements.get('node_town_oakhaven')?.side).toBe('right');
+    // Frosthearth & Six Lantern Bridges flip above to avoid grazing completed neighbor pins below
+    expect(placements.get('node_town_frosthearth')?.vertical).toBe('above');
+    expect(placements.get('node_ch18_six_bridges')?.vertical).toBe('above');
+    // Starlight Cloister moves to a clean side so it avoids Necromancer Crypt & Sunken Abyss pins
+    expect(placements.get('node_town_cloister')?.side).toBeDefined();
+
+    // Desktop lifts bottom-edge nodes via min-[1152px]:bottom-9 and keeps Keep Blacksmith cleanly above its shop icon
+    const desktopPlacements = computeDesktopLabelPlacements(
+      PVE_WORLD_MAP_NODES,
+      new Set(['node_ch1_keep', 'node_town_oakhaven', 'node_shop_keep']),
+      'node_ch1_keep',
+    );
+    expect(desktopPlacements.get('node_shop_keep')?.vertical).toBe('above');
+    expect(desktopPlacements.get('node_town_oakhaven')?.vertical).toBe('below');
+    expect(html).toContain('data-testid="world-map-node-layer"');
   });
 });
 

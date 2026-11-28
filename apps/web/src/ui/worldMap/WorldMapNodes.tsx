@@ -12,6 +12,7 @@ import {
   KINGDOM_SCROLL_INK,
   buildWorldMapTrails,
   computeCompactLabelPlacements,
+  computeDesktopLabelPlacements,
 } from './worldMapGeometry.js';
 
 export interface WorldMapNodesProps {
@@ -45,15 +46,25 @@ function WorldMapNodesInner({
   const currentNode = PVE_WORLD_MAP_NODE_BY_ID[currentNodeId] ?? PVE_WORLD_MAP_NODES[0]!;
   const labelSet = labelUnlockedNodeSet ?? unlockedNodeSet;
   const labelPlacements = useMemo(() => {
-    if (!isCompactViewport) return null;
     const visibleIds = new Set<string>([currentNodeId, selectedNodeId]);
     for (const node of PVE_WORLD_MAP_NODES) {
       if (labelSet.has(node.id) && !completedNodeSet.has(node.id)) {
         visibleIds.add(node.id);
       }
     }
-    return computeCompactLabelPlacements(PVE_WORLD_MAP_NODES, visibleIds);
+    return isCompactViewport
+      ? computeCompactLabelPlacements(PVE_WORLD_MAP_NODES, visibleIds, currentNodeId)
+      : computeDesktopLabelPlacements(PVE_WORLD_MAP_NODES, visibleIds, currentNodeId);
   }, [completedNodeSet, currentNodeId, isCompactViewport, labelSet, selectedNodeId]);
+
+  const nodeLayerStyle: CSSProperties | undefined = isShortLandscape
+    ? {
+        top: '20px',
+        bottom: 'calc(72px + env(safe-area-inset-bottom, 0px))',
+        left: '4px',
+        right: '4px',
+      }
+    : undefined;
 
   return (
     <div
@@ -84,81 +95,94 @@ function WorldMapNodesInner({
           className="pointer-events-none absolute inset-0 h-full w-full object-cover select-none"
         />
 
-        {/* Smooth Curved Quadratic Bézier Expedition Trails */}
-        <svg
-          viewBox="0 0 1000 562.5"
-          preserveAspectRatio={isShortLandscape ? 'none' : 'xMidYMid meet'}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10 h-full w-full"
+        {/* Safe-padded node & trail coordinate layer so bottom nodes never clip behind docks */}
+        <div
+          data-testid="world-map-node-layer"
+          style={nodeLayerStyle}
+          className={
+            isShortLandscape
+              ? 'absolute'
+              : isCompactViewport
+                ? 'absolute inset-x-1 top-3 bottom-2'
+                : 'absolute inset-0 min-[1152px]:bottom-9'
+          }
         >
-          {trails.map((edge) => (
-            <g key={edge.key}>
-              <path
-                d={edge.pathD}
-                fill="none"
-                stroke="#181412"
-                strokeWidth={edge.completed ? 8 : edge.unlocked ? 7.5 : 5.5}
-                strokeLinecap="round"
-                strokeOpacity={edge.unlocked ? 0.88 : 0.72}
-              />
-              <path
-                d={edge.pathD}
-                fill="none"
-                stroke={edge.completed ? '#F4C430' : edge.unlocked ? '#FEF08A' : '#94A3B8'}
-                strokeWidth={edge.completed ? 4 : edge.unlocked ? 3.4 : 2.2}
-                strokeDasharray={edge.completed ? undefined : edge.unlocked ? '8 6' : '5 6'}
-                strokeLinecap="round"
-                strokeOpacity={edge.unlocked ? 0.96 : 0.62}
-              />
-              {edge.completed && (
+          {/* Smooth Curved Quadratic Bézier Expedition Trails */}
+          <svg
+            viewBox="0 0 1000 562.5"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10 h-full w-full"
+          >
+            {trails.map((edge) => (
+              <g key={edge.key}>
                 <path
                   d={edge.pathD}
                   fill="none"
-                  stroke="#FFFBEB"
-                  strokeWidth="1.2"
+                  stroke="#181412"
+                  strokeWidth={edge.completed ? 8 : edge.unlocked ? 7.5 : 5.5}
                   strokeLinecap="round"
-                  strokeOpacity="0.6"
+                  strokeOpacity={edge.unlocked ? 0.88 : 0.72}
                 />
-              )}
-            </g>
-          ))}
-        </svg>
+                <path
+                  d={edge.pathD}
+                  fill="none"
+                  stroke={edge.completed ? '#F4C430' : edge.unlocked ? '#FEF08A' : '#94A3B8'}
+                  strokeWidth={edge.completed ? 4 : edge.unlocked ? 3.4 : 2.2}
+                  strokeDasharray={edge.completed ? undefined : edge.unlocked ? '8 6' : '5 6'}
+                  strokeLinecap="round"
+                  strokeOpacity={edge.unlocked ? 0.96 : 0.62}
+                />
+                {edge.completed && (
+                  <path
+                    d={edge.pathD}
+                    fill="none"
+                    stroke="#FFFBEB"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                    strokeOpacity="0.6"
+                  />
+                )}
+              </g>
+            ))}
+          </svg>
 
-        {/* Animated Hand-Inked Guild Squad Pennant at currentNodeId */}
-        <div
-          aria-hidden="true"
-          data-testid="world-map-squad-banner"
-          style={{
-            left: `${currentNode.x * 100}%`,
-            top: `${Math.max(8, currentNode.y * 100 - 5.2)}%`,
-          }}
-          className="va-overworld-pennant-bob pointer-events-none absolute z-25 flex flex-col items-center"
-        >
-          <div className="flex items-center gap-1 rounded-[7px] border-[2px] border-[#181412] bg-gradient-to-b from-[#FDE047] via-[#F4C430] to-[#C88412] px-2 py-[3px] text-[10px] font-black text-[#181412] shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#FFFBEB]/65">
-            <ArenaIcon name="flag" size={11} />
-            <ArenaIcon name="star" size={10} />
+          {/* Animated Hand-Inked Guild Squad Pennant at currentNodeId */}
+          <div
+            aria-hidden="true"
+            data-testid="world-map-squad-banner"
+            style={{
+              left: `${currentNode.x * 100}%`,
+              top: `${Math.max(8, currentNode.y * 100 - 5.2)}%`,
+            }}
+            className="va-overworld-pennant-bob pointer-events-none absolute z-25 flex flex-col items-center"
+          >
+            <div className="flex items-center gap-1 rounded-[7px] border-[2px] border-[#181412] bg-gradient-to-b from-[#FDE047] via-[#F4C430] to-[#C88412] px-2 py-[3px] text-[10px] font-black text-[#181412] shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#FFFBEB]/65">
+              <ArenaIcon name="flag" size={11} />
+              <ArenaIcon name="star" size={10} />
+            </div>
+            <span className="-mt-[1px] h-0 w-0 border-x-[5px] border-t-[6px] border-x-transparent border-t-[#181412]" />
           </div>
-          <span className="-mt-[1px] h-0 w-0 border-x-[5px] border-t-[6px] border-x-transparent border-t-[#181412]" />
-        </div>
 
-        {/* All Interactive Cel-Vector Map Medallions */}
-        {PVE_WORLD_MAP_NODES.map((node: PveWorldMapNodeDef) => {
-          const placement = labelPlacements?.get(node.id);
-          return (
-            <WorldMapNodeButton
-              key={node.id}
-              node={node}
-              unlocked={unlockedNodeSet.has(node.id)}
-              labelUnlocked={labelSet.has(node.id)}
-              completed={completedNodeSet.has(node.id)}
-              isCurrent={node.id === currentNodeId}
-              isSelected={node.id === selectedNodeId}
-              compact={isCompactViewport}
-              {...(placement ? { labelPlacement: placement } : {})}
-              onSelectNode={onSelectNode}
-            />
-          );
-        })}
+          {/* All Interactive Cel-Vector Map Medallions */}
+          {PVE_WORLD_MAP_NODES.map((node: PveWorldMapNodeDef) => {
+            const placement = labelPlacements.get(node.id);
+            return (
+              <WorldMapNodeButton
+                key={node.id}
+                node={node}
+                unlocked={unlockedNodeSet.has(node.id)}
+                labelUnlocked={labelSet.has(node.id)}
+                completed={completedNodeSet.has(node.id)}
+                isCurrent={node.id === currentNodeId}
+                isSelected={node.id === selectedNodeId}
+                compact={isCompactViewport}
+                {...(placement ? { labelPlacement: placement } : {})}
+                onSelectNode={onSelectNode}
+              />
+            );
+          })}
+        </div>
       </div>
 
       {/* Crisp Warm-Ink Inner War-Table Frame Vignette & 4 Brass Corner Ornaments (Unscaled) */}

@@ -304,7 +304,7 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   loreLayers?.drawScreenOverlays(ctx, camera, frame, nowMs, locale, isAttractMode);
 
   const fpsToShow = profile.showFps && currentFps !== null ? currentFps : null;
-  const lossToShow = profile.showPacketLoss ? (packetLossPct ?? 0) : null;
+  const lossToShow = profile.showPacketLoss && packetLossPct !== null ? packetLossPct : null;
   if (fpsToShow !== null || lossToShow !== null) {
     drawCanvasFpsBadge(
       ctx,
