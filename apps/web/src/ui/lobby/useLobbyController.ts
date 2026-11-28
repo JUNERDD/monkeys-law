@@ -7,6 +7,7 @@ import type {
   RoomConfigPatch,
   RoomStatePayload,
 } from '@monkeys-law/shared';
+import { isGameUiTarget } from '../../input/keyBindings.js';
 import { useEffect, useState } from 'react';
 import { globalModalEscapeStack } from '../shared/modalStack.js';
 import { createInviteCopyController, useClipboardCopy } from '../shared/timeoutRegistry.js';
@@ -20,20 +21,11 @@ export interface UseLobbyControllerParams {
   readonly roomState: RoomStatePayload;
   readonly roomView: LobbyRoomView;
   readonly isHost: boolean;
+  readonly isLocalSolo?: boolean;
   readonly defaultSetupOpen: boolean;
+  readonly externalDrawerOpen?: boolean;
   readonly onUpdateConfig: (patch: RoomConfigPatch) => void;
   readonly onDrawerOpenChange?: (open: boolean) => void;
-}
-
-export function isEditableKeyboardTarget(target: EventTarget | null): boolean {
-  if (!target || typeof target !== 'object') return false;
-  const el = target as Partial<HTMLElement>;
-  return Boolean(
-    el.tagName === 'INPUT' ||
-    el.tagName === 'TEXTAREA' ||
-    el.tagName === 'SELECT' ||
-    el.isContentEditable,
-  );
 }
 
 export type LobbyKeyAction = 'open_setup' | 'none';
@@ -56,7 +48,7 @@ export function resolveLobbyKeyAction(
     !ev.altKey &&
     effectiveDrawer === 'none' &&
     !hasOpenModal &&
-    !isEditableKeyboardTarget(ev.target)
+    !isGameUiTarget(ev.target)
   ) {
     return 'open_setup';
   }
@@ -74,7 +66,9 @@ export function useLobbyController({
   roomState,
   roomView,
   isHost,
+  isLocalSolo = false,
   defaultSetupOpen,
+  externalDrawerOpen = false,
   onUpdateConfig,
   onDrawerOpenChange,
 }: UseLobbyControllerParams) {
@@ -95,17 +89,18 @@ export function useLobbyController({
   const effectiveDrawer = resolveEffectiveLobbyDrawer(activeDrawer, isPve);
 
   useEffect(() => {
-    onDrawerOpenChange?.(effectiveDrawer !== 'none');
+    onDrawerOpenChange?.(externalDrawerOpen || effectiveDrawer !== 'none');
     return () => {
       onDrawerOpenChange?.(false);
     };
-  }, [effectiveDrawer, onDrawerOpenChange]);
+  }, [effectiveDrawer, externalDrawerOpen, onDrawerOpenChange]);
 
   useEffect(() => {
     if (effectiveDrawer !== 'none') {
       return undefined;
     }
     const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.defaultPrevented || ev.isComposing) return;
       const hasOpenModal =
         globalModalEscapeStack.hasAny() ||
         (typeof document !== 'undefined' && Boolean(document.querySelector('[role="dialog"]')));
@@ -121,12 +116,11 @@ export function useLobbyController({
     };
   }, [effectiveDrawer]);
 
-  const inviteUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/room/${roomState.roomCode}`
-      : `/room/${roomState.roomCode}`;
-
-  const handleCopyInvite = () => copyInviteText(inviteUrl);
+  const handleCopyInvite = () => {
+    if (isLocalSolo) return;
+    const origin = typeof window === 'undefined' ? '' : window.location.origin;
+    void copyInviteText(`${origin}/room/${roomState.roomCode}`);
+  };
 
   const toggleDrawer = (target: Exclude<LobbyActiveDrawer, 'none'>) => {
     setActiveDrawer((curr) => (curr === target ? 'none' : target));

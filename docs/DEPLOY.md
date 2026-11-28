@@ -1,9 +1,10 @@
 # Monkey's Law Deployment Guide
 
-Monkey's Law runs as a single Node.js `>=24` server (`@monkeys-law/server`) serving:
+The multiplayer service runs on Node.js `>=24`. Its responsibilities include
+
 - The `30Hz` authoritative game loop & WebSocket endpoint (`/ws`)
 - REST endpoints (`/api/health`, `/api/rooms`, `/api/decks`, `/api/rooms/:code/llm-config`)
-- Static SPA assets built by `@monkeys-law/web` (`apps/web/dist`)
+- Desktop invitations for room codes and shared decks
 - Native `node:sqlite` (WAL mode) persistence for playable rule decks and UTC daily platform quotas
 
 Single-process MVP capacity is intentionally capped at **`<= 10` concurrent active rooms** per vCPU.
@@ -48,7 +49,7 @@ Requires **Node.js `>=24.0.0`** and **pnpm `>=12.0.0`**:
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm build
+pnpm exec turbo run build --filter=@monkeys-law/server
 cp .env.example .env
 # Edit .env as needed (never prefix secrets with VITE_)
 pnpm --filter @monkeys-law/server start
@@ -73,8 +74,6 @@ pnpm --filter @monkeys-law/server start
 | `ALLOW_LOCAL_OLLAMA` | `false` | When `true`, allows exact `http://127.0.0.1:11434/v1/chat/completions` or `http://localhost:11434/v1/chat/completions` (blocks `/api/pull`, `/api/delete`, etc.). Keep `false` in public production. |
 | `ALLOW_CUSTOM_LLM_BASE_URL` | `false` | When `false` (recommended), `openai_compat` only allows the 6 built-in HTTPS providers (`api.openai.com`, `generativelanguage.googleapis.com`, `api.deepseek.com`, `api.groq.com`, `openrouter.ai`, `api.siliconflow.cn`). When `true`, allows custom HTTPS `:443` hostnames protected by pre-fetch IP-literal blocking and connection-time `undici` global-unicast DNS SSRF enforcement. |
 | `DECKS_DB_PATH` | `apps/server/data/decks.sqlite` (`/app/data/decks.sqlite` in Docker) | Path to shared `node:sqlite` WAL database storing playable rule decks (max 5,000 LRU) and UTC daily quotas. |
-| `STATIC_WEB_DIR` | `apps/web/dist` | Directory containing built `@monkeys-law/web` static SPA files. |
-| `STATIC_CORS_ORIGIN` | *(unset)* | Optional `Access-Control-Allow-Origin` value for read-only static asset paths (`/assets/*`, `/art/*`, `/audio/*`) when pairing with `VITE_ASSET_BASE_URL` / CDN delivery. Always emits `Vary: Origin` and supports `OPTIONS` preflight; never applied to SPA HTML, `/manifest.webmanifest`, `/ws`, or `/api/*`. |
 | `MONKEYS_LAW_CREDENTIAL_BACKEND` | `auto` | Credential storage backend (`auto`, `keyring`, `encrypted-file`, or `memory`). |
 | `COMPILE_WORKER_COUNT` | `1` | Number of isolated `worker_threads` verification workers (`1` or `2`). |
 | `WS_MAX_CONNECTIONS` | `128` | Global concurrent `/ws` connection cap (rejects excess upgrades with HTTP `503`). |
@@ -102,6 +101,7 @@ Example Nginx location block (`TRUST_PROXY=1`):
 location / {
   proxy_pass http://127.0.0.1:3001;
   proxy_http_version 1.1;
+  proxy_set_header Host $http_host;
   proxy_set_header Host $host;
   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   proxy_set_header X-Forwarded-Proto $scheme;
@@ -113,17 +113,13 @@ location / {
 
 ---
 
-## 5. Optional CDN Assets (`VITE_ASSET_BASE_URL`), `STATIC_CORS_ORIGIN` & `og:image`
+## 5. Desktop distribution
 
-- **External CDN for static media (`VITE_ASSET_BASE_URL`)**:
-  - By default `VITE_ASSET_BASE_URL` is unset (same-origin `/art/*` and `/audio/*`). To serve static art and audio from a CDN, set `VITE_ASSET_BASE_URL=https://cdn.example.com` at `@monkeys-law/web` build time (`pnpm --filter @monkeys-law/web build`).
-  - Keep Vite `base: '/'` unchanged so module Web Workers (`soloEngine.worker.ts`) remain same-origin and never trigger cross-origin `SecurityError`.
-- **Cross-origin headers (`STATIC_CORS_ORIGIN` & `Vary: Origin`)**:
-  - Because Canvas/WebGL2 image bitmaps and Web Audio `fetch()` use `crossOrigin = 'anonymous'` when loading cross-origin media, configure `STATIC_CORS_ORIGIN` (on the origin server or CDN edge) to your web origin (or `*` for public read-only assets).
-  - The server always pairs `STATIC_CORS_ORIGIN` with `Vary: Origin` and `OPTIONS` preflight support on `/assets/*`, `/art/*`, and `/audio/*`, while keeping CORS headers strictly off SPA HTML fallbacks, `/manifest.webmanifest`, `/ws`, and `/api/*`.
-- **Absolute `og:image` URL for social & messenger link previews**:
-  - Social crawlers and in-app browsers (WeChat, iMessage, Slack, X) expect an **absolute HTTPS URL** in `<meta property="og:image" content="https://your-domain.example/art/brand/og-cover.png">`.
-  - When deploying publicly, rewrite or configure the `og:image` meta tag to your canonical public origin (e.g. via build-time HTML replacement or reverse-proxy `sub_filter`) pointing to `/art/brand/og-cover.png`.
+Run `pnpm desktop:package` on the target platform to create an installer under `apps/desktop/dist/`. Distribute the installer through your release channel. It includes the renderer, fonts, art, music and offline simulation. The installer and multiplayer service can be deployed independently. When changing the shared protocol, keep deployed clients compatible or coordinate the releases.
+
+Configure the client's default multiplayer service with `MONKEYS_LAW_SERVER_URL` at launch. Use HTTPS for remote services or a loopback HTTP origin during development. Room and deck links redirect to the registered desktop URL scheme and carry the original service address. Forward the public Host header through a reverse proxy so invitations route guests to that same service. Guests can accept a self-hosted invitation from the standard client.
+
+macOS builds without signing credentials use an ad-hoc signature. For Developer ID signing, provide the keychain identity through `CSC_NAME` or import a certificate with `CSC_LINK` and `CSC_KEY_PASSWORD`. Distribute a public macOS release after notarizing with your Apple Developer credentials.
 
 ---
 

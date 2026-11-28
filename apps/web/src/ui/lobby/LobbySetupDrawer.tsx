@@ -1,3 +1,4 @@
+import { gameMenuScope } from '../shared/gameKeyboard.js';
 import type {
   CampaignMissionId,
   DifficultyLevel,
@@ -39,6 +40,7 @@ export interface LobbySetupDrawerProps {
   readonly roomState: RoomStatePayload;
   readonly localPlayerId: string | null;
   readonly isHost: boolean;
+  readonly isLocalSolo?: boolean;
   readonly clearedChaptersSet: ReadonlySet<MainChapterId>;
   readonly clearedQuestsSet: ReadonlySet<SideQuestId>;
   readonly discoveredSecretsCount: number;
@@ -69,6 +71,7 @@ export function LobbySetupDrawer({
   roomState,
   localPlayerId,
   isHost,
+  isLocalSolo = false,
   clearedChaptersSet,
   clearedQuestsSet,
   discoveredSecretsCount,
@@ -136,19 +139,21 @@ export function LobbySetupDrawer({
       className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-[var(--surface-scrim-matte)] sm:p-5"
     >
       <div
+        ref={gameMenuScope}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         data-lobby-drawer="setup"
         data-modal-layer="modal"
         data-testid="lobby-settings-dialog"
-        className="va-pop-in relative flex h-[min(760px,calc(100dvh-24px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))] w-[min(1080px,calc(100vw-24px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))] flex-col overflow-hidden rounded-2xl border-[3px] border-[#181412] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 md:flex-row"
+        className="va-desktop-scale va-pop-in relative flex h-[min(760px,calc(100dvh-24px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))] w-[min(1080px,calc(100vw-24px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))] flex-col overflow-hidden rounded-2xl border-[3px] border-[#181412] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 md:flex-row"
       >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 bg-gradient-to-r from-[#8b5e1a] via-[#f4c430] to-[#8b5e1a]"
         />
         <LobbySettingsSidebar
+          isLocalSolo={isLocalSolo}
           titleId={titleId}
           idPrefix={idPrefix}
           roomState={roomState}
@@ -238,6 +243,7 @@ export function LobbySetupDrawer({
 
             {activeSection === 'ai' && (
               <LobbyAiRefereeSection
+                isLocalSolo={isLocalSolo}
                 llmStatus={roomState.llmStatus}
                 isHost={isHost}
                 canManageServerProviders={canManageServerProviders}

@@ -4,10 +4,14 @@ import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 
 export interface GoArrowBannerProps {
+  readonly pointLeft?: boolean;
   readonly scrollBounds: PveScrollBounds;
 }
 
-function GoArrowBannerInner({ scrollBounds }: GoArrowBannerProps): JSX.Element | null {
+function GoArrowBannerInner({
+  scrollBounds,
+  pointLeft = false,
+}: GoArrowBannerProps): JSX.Element | null {
   const { messages } = useI18n();
   if (!scrollBounds.goArrow) return null;
 
@@ -16,13 +20,14 @@ function GoArrowBannerInner({ scrollBounds }: GoArrowBannerProps): JSX.Element |
       role="status"
       aria-live="polite"
       data-testid="go-arrow-banner"
-      className="va-hud-contain pointer-events-none fixed right-5 top-[98px] z-35 flex flex-col items-end gap-0.5 sm:top-[104px]"
+      data-direction={pointLeft ? 'left' : 'right'}
+      className={`va-hud-contain pointer-events-none fixed top-[98px] z-35 flex flex-col gap-0.5 sm:top-[104px] ${pointLeft ? 'left-5 items-start' : 'right-5 items-end'}`}
     >
       <div className="va-cel-go-pulse relative flex items-center justify-center will-change-transform">
         <svg
           aria-hidden="true"
           viewBox="0 0 184 78"
-          className="h-[62px] w-[150px] sm:h-[70px] sm:w-[172px]"
+          className={`h-[62px] w-[150px] sm:h-[70px] sm:w-[172px] ${pointLeft ? '-scale-x-100' : ''}`}
         >
           <defs>
             <linearGradient id="cel-go-arrow-fill" x1="0" y1="0" x2="0" y2="1">
@@ -60,10 +65,10 @@ function GoArrowBannerInner({ scrollBounds }: GoArrowBannerProps): JSX.Element |
         </svg>
 
         <span
-          className="va-cel-ink-text absolute inset-0 flex items-center justify-center pb-1 pr-5 text-[20px] font-black tracking-wider text-[#FFFDF5] sm:text-[23px]"
+          className={`va-cel-ink-text absolute inset-0 flex items-center justify-center pb-1 text-[20px] font-black tracking-wider text-[#FFFDF5] sm:text-[23px] ${pointLeft ? 'pl-5' : 'pr-5'}`}
           style={{ fontFamily: 'var(--font-display)' }}
         >
-          {messages.pve.goArrowBanner}
+          {pointLeft ? messages.pve.goArrowBannerLeft : messages.pve.goArrowBanner}
         </span>
       </div>
 
@@ -73,7 +78,7 @@ function GoArrowBannerInner({ scrollBounds }: GoArrowBannerProps): JSX.Element |
           scrollBounds.totalZones,
         )}
         {' · '}
-        {messages.pve.goArrowSub}
+        {pointLeft ? messages.pve.goArrowSubLeft : messages.pve.goArrowSub}
       </div>
     </div>
   );

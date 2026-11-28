@@ -128,17 +128,13 @@ export const ANNOUNCER_VOICE_IDS = [
 export type AnnouncerVoiceId = (typeof ANNOUNCER_VOICE_IDS)[number];
 export const AnnouncerVoiceIdSchema = z.enum(ANNOUNCER_VOICE_IDS);
 
-export const ANNOUNCER_AUDIO_PATHS: Readonly<Record<AnnouncerVoiceId, string>> = {
+export const ANNOUNCER_AUDIO_PATHS = {
   announce_ready: '/audio/announcer/ready.mp3',
   announce_fight: '/audio/announcer/fight.mp3',
   announce_ko: '/audio/announcer/ko.mp3',
-  announce_double_ko: '/audio/announcer/double-ko.mp3',
-  announce_star_ko: '/audio/announcer/star-ko.mp3',
   announce_monkeys_paw: '/audio/announcer/monkeys-paw.mp3',
   announce_sudden_death: '/audio/announcer/sudden-death.mp3',
   announce_victory: '/audio/announcer/victory.mp3',
-  announce_combo: '/audio/announcer/combo.mp3',
-  announce_ultimate: '/audio/announcer/ultimate.mp3',
   announce_event: '/audio/announcer/event.mp3',
   announce_wave_start: '/audio/announcer/wave-start.mp3',
   announce_boss_warning: '/audio/announcer/boss-warning.mp3',
@@ -148,23 +144,24 @@ export const ANNOUNCER_AUDIO_PATHS: Readonly<Record<AnnouncerVoiceId, string>> =
   announce_team_defeat: '/audio/announcer/team-defeat.mp3',
   announce_side_quest_clear: '/audio/announcer/side-quest-clear.mp3',
   announce_easter_egg: '/audio/announcer/easter-egg.mp3',
-  go_arrow: '/audio/announcer/go-arrow.mp3',
   boss_defeated: '/audio/announcer/boss-defeated.mp3',
   ally_down: '/audio/announcer/ally-down.mp3',
-  level_up: '/audio/announcer/level-up.mp3',
-};
+} as const satisfies Partial<Record<AnnouncerVoiceId, string>>;
 
-export const ANNOUNCER_AUDIO_PATHS_ZH: Readonly<Record<AnnouncerVoiceId, string>> = {
+// Wire IDs stay stable across client versions, including retired commentary.
+export type PlayableAnnouncerVoiceId = keyof typeof ANNOUNCER_AUDIO_PATHS;
+export function hasAnnouncerAudio(id: string): id is PlayableAnnouncerVoiceId {
+  return Object.hasOwn(ANNOUNCER_AUDIO_PATHS, id);
+}
+export const PLAYABLE_ANNOUNCER_VOICE_IDS = ANNOUNCER_VOICE_IDS.filter(hasAnnouncerAudio);
+
+export const ANNOUNCER_AUDIO_PATHS_ZH: Readonly<Record<PlayableAnnouncerVoiceId, string>> = {
   announce_ready: '/audio/announcer/zh/ready.mp3',
   announce_fight: '/audio/announcer/zh/fight.mp3',
   announce_ko: '/audio/announcer/zh/ko.mp3',
-  announce_double_ko: '/audio/announcer/zh/double-ko.mp3',
-  announce_star_ko: '/audio/announcer/zh/star-ko.mp3',
   announce_monkeys_paw: '/audio/announcer/zh/monkeys-paw.mp3',
   announce_sudden_death: '/audio/announcer/zh/sudden-death.mp3',
   announce_victory: '/audio/announcer/zh/victory.mp3',
-  announce_combo: '/audio/announcer/zh/combo.mp3',
-  announce_ultimate: '/audio/announcer/zh/ultimate.mp3',
   announce_event: '/audio/announcer/zh/event.mp3',
   announce_wave_start: '/audio/announcer/zh/wave-start.mp3',
   announce_boss_warning: '/audio/announcer/zh/boss-warning.mp3',
@@ -174,13 +171,14 @@ export const ANNOUNCER_AUDIO_PATHS_ZH: Readonly<Record<AnnouncerVoiceId, string>
   announce_team_defeat: '/audio/announcer/zh/team-defeat.mp3',
   announce_side_quest_clear: '/audio/announcer/zh/side-quest-clear.mp3',
   announce_easter_egg: '/audio/announcer/zh/easter-egg.mp3',
-  go_arrow: '/audio/announcer/zh/go-arrow.mp3',
   boss_defeated: '/audio/announcer/zh/boss-defeated.mp3',
   ally_down: '/audio/announcer/zh/ally-down.mp3',
-  level_up: '/audio/announcer/zh/level-up.mp3',
 };
 
-export function getAnnouncerAudioPath(id: AnnouncerVoiceId, locale: 'en' | 'zh-CN' = 'en'): string {
+export function getAnnouncerAudioPath(
+  id: PlayableAnnouncerVoiceId,
+  locale: 'en' | 'zh-CN' = 'en',
+): string {
   return locale === 'zh-CN' ? ANNOUNCER_AUDIO_PATHS_ZH[id] : ANNOUNCER_AUDIO_PATHS[id];
 }
 

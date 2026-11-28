@@ -115,7 +115,7 @@ export function bindTransportSocketHandlers(
       return;
     }
     const { message: msg, wireMeta } = parsed;
-    if (msg.type === 'SNAPSHOT') {
+    if (!isLocalSolo && msg.type === 'SNAPSHOT') {
       host.packetLoss.recordSnapshotTick(msg.snapshot.tick, wireMeta, msg.snapshot.phase);
     }
     dispatchParsedServerMessage(msg, callbacks, {
@@ -123,7 +123,7 @@ export function bindTransportSocketHandlers(
         host.reconnect.reset();
         s.resumeReconnectOnForeground = false;
         host.binaryDecoder.reset();
-        host.packetLoss.markConnected();
+        if (!isLocalSolo) host.packetLoss.markConnected();
         s.hasJoinedRoom = true;
         s.wireEncoding = !isLocalSolo && welcome.wireEncoding === 'bin_v1' ? 'bin_v1' : 'json';
         s.playerId = welcome.playerId;

@@ -41,7 +41,8 @@ export const TONE_META: Readonly<
   },
 };
 
-const DUPLICATE_GO_ADVANCE_TOAST_RE = /(?:GO!\s*(?:➔|->)|ADVANCE!|全军突击|向前推进|向右推进)/i;
+const DUPLICATE_GO_ADVANCE_TOAST_RE =
+  /(?:GO!\s*(?:➔|←|->|<-)|ADVANCE!|全军突击|向前推进|向[左右]推进)/i;
 
 export function pickVisibleToast(
   toasts: readonly AnnouncementToast[],

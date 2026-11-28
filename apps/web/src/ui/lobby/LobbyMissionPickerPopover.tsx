@@ -1,3 +1,4 @@
+import { gameMenuScope } from '../shared/gameKeyboard.js';
 import type { CampaignMissionId, MainChapterId, SideQuestId } from '@monkeys-law/shared';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
@@ -41,13 +42,20 @@ export function LobbyMissionPickerPopover({
   useModalEscape(true, 'modal', onClose);
 
   return (
-    <>
-      <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-35 bg-[#09120c]/60" />
+    <div
+      className="va-dialog-scrim z-45"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <section
+        ref={gameMenuScope}
+        role="dialog"
+        aria-modal="true"
         aria-label={
           modeGroup === 'pve_side_quest' ? messages.pve.sideQuestsAria : messages.pve.chaptersAria
         }
-        className="va-pop-in va-brawler-plaque va-scrollbar pointer-events-auto fixed inset-x-3 bottom-[74px] z-40 mx-auto max-h-[calc(100dvh-140px)] max-w-5xl overflow-y-auto rounded-2xl p-4"
+        className="va-pop-in va-brawler-plaque va-scrollbar pointer-events-auto max-h-full w-full max-w-5xl overflow-y-auto overscroll-contain rounded-2xl p-4"
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#181412] pb-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -108,6 +116,6 @@ export function LobbyMissionPickerPopover({
           onSelectMission={onSelectMission}
         />
       </section>
-    </>
+    </div>
   );
 }

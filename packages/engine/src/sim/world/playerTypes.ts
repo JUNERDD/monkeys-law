@@ -124,6 +124,7 @@ export type PlatformState = InstantiatedPlatform;
 
 export interface PropState extends InstantiatedProp {
   lastHitTeam?: CombatantTeam;
+  readonly pveZoneIndex?: number;
 }
 
 export interface PlayerState {

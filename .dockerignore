@@ -19,6 +19,7 @@ apps/server/data
 *.db*
 **/*.db*
 docs/
+out/
 tmp
 tmp/
 trailer
@@ -32,3 +33,6 @@ test-results
 **/.DS_Store
 *.log
 **/*.log
+
+apps/web/
+apps/desktop/

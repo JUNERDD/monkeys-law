@@ -1,10 +1,15 @@
 import { clamp } from '@monkeys-law/shared';
 import {
+  hasVoiceClip,
   isValidStoryClipId,
   resolveAnnouncerAudioPath,
   resolveStoryClipAudioPath,
 } from './audioLoreCatalog.js';
-import type { ExtendedAnnouncerVoiceId, ExtendedStoryClipId } from './audioLoreCatalog.js';
+import type {
+  ExtendedAnnouncerVoiceId,
+  ExtendedStoryClipId,
+  PlayableVoiceId,
+} from './audioLoreCatalog.js';
 import {
   LruAudioBufferCache,
   fetchAndDecodeAudioBuffer,
@@ -24,7 +29,6 @@ import type {
   MediaAudioFactory,
   WebAudioBusContext,
 } from './types.js';
-
 const BGM_DUCK_FALLBACK_MS = 1600;
 const STORY_BGM_DUCK_FALLBACK_MS = 15_000;
 const ANNOUNCER_COOLDOWN_MS = 180;
@@ -116,7 +120,7 @@ export class VoicePlayer {
   }
   playAnnouncer(id: ExtendedAnnouncerVoiceId, volMultiplier = 1): boolean {
     const state = this.getState();
-    if (!this.canPlay(state)) return false;
+    if (!this.canPlay(state) || !hasVoiceClip(id)) return false;
     const now = this.nowMs();
     const prev = this.lastVoiceAt.get(id);
     if (prev !== undefined && now - prev < ANNOUNCER_COOLDOWN_MS) return false;
@@ -196,12 +200,7 @@ export class VoicePlayer {
     });
   }
 
-  private playWebAudioCallout(
-    id: ExtendedAnnouncerVoiceId,
-    vol: number,
-    now: number,
-    s: VoiceAudioState,
-  ) {
+  private playWebAudioCallout(id: PlayableVoiceId, vol: number, now: number, s: VoiceAudioState) {
     const bus = s.webAudioBus;
     if (!bus || !this.canUseBus(bus, s)) return false;
     const key = `${s.locale}:${id}`;
@@ -322,12 +321,7 @@ export class VoicePlayer {
     this.activeStoryCleanup = releaseDuck;
     startMediaVoiceElement(audio, volume, releaseDuck);
   }
-  private playMediaAnnouncer(
-    id: ExtendedAnnouncerVoiceId,
-    vol: number,
-    now: number,
-    s: VoiceAudioState,
-  ) {
+  private playMediaAnnouncer(id: PlayableVoiceId, vol: number, now: number, s: VoiceAudioState) {
     const key = `${s.locale}:${id}`;
     const audio = getOrCreateMediaVoiceElement(
       this.announcerPool,

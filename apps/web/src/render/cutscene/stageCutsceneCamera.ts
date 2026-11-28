@@ -98,7 +98,12 @@ export class StageCutsceneCameraController {
   /**
    * Advances smooth 60fps sub-tick cutscene interpolation and blends camera pan/zoom/shake onto `camera`.
    */
-  stepAndApply(camera: ArenaCamera, frame: ServerSnapshot, dtSec: number): void {
+  stepAndApply(
+    camera: ArenaCamera,
+    frame: ServerSnapshot,
+    dtSec: number,
+    reducedMotion = false,
+  ): void {
     const pve = frame.pveState;
     const active = pve?.activeCutscene;
     const script = resolveActiveStageBeatScript(pve);
@@ -224,7 +229,7 @@ export class StageCutsceneCameraController {
     this.state.shakeAmp = shakeAmp;
 
     const w = this.state.overrideWeight;
-    if (w > 0.01) {
+    if (!reducedMotion && w > 0.01) {
       if (hasPosOverride) {
         camera.camWorldX = camera.camWorldX + (this.state.targetX - camera.camWorldX) * w;
         camera.camWorldY = camera.camWorldY + (this.state.targetY - camera.camWorldY) * w;
@@ -240,7 +245,7 @@ export class StageCutsceneCameraController {
       this.lastAppliedZoomMult = 1;
       this.lastOutputActiveScale = -1;
     }
-    if (shakeAmp > 0.1) {
+    if (!reducedMotion && shakeAmp > 0.1) {
       camera.triggerImpulse(
         0,
         Math.sin(tick * 3.1) * shakeAmp * 0.6,

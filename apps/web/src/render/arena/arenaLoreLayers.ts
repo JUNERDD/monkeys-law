@@ -36,9 +36,10 @@ export class ArenaLoreLayers {
     localPlayer: PackedPlayer | null,
     dtSec: number,
     isAttractMode: boolean,
+    reducedMotion = false,
   ): void {
     if (isAttractMode) return;
-    this.cutsceneCamera.stepAndApply(camera, frame, dtSec);
+    this.cutsceneCamera.stepAndApply(camera, frame, dtSec, reducedMotion);
     const pve = frame.pveState;
     if (pve?.stageStyle === 'walkable_town' && pve.currentTownId) {
       const town = getWalkableTownStage(pve.currentTownId);
@@ -114,10 +115,11 @@ export class ArenaLoreLayers {
     nowMs: number,
     locale: 'en' | 'zh-CN',
     isAttractMode: boolean,
+    reducedMotion = false,
   ): void {
     if (isAttractMode) return;
     const smoothTicks = this.cutsceneCamera.state.smoothTicks;
-    drawActiveCutsceneTransforms(ctx, camera, frame, smoothTicks, nowMs);
+    if (!reducedMotion) drawActiveCutsceneTransforms(ctx, camera, frame, smoothTicks, nowMs);
     this.cutsceneCamera.drawScreenChrome(ctx, camera, frame, nowMs, locale);
     drawCutsceneSpeechBalloons(ctx, camera, frame, smoothTicks, locale);
   }

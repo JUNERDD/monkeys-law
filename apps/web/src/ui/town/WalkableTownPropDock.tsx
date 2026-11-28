@@ -129,7 +129,7 @@ export function WalkableTownPropDock({
       className={
         isTouchMode
           ? `flex w-full flex-col gap-2 ${settings.leftHandedMirror ? 'items-start' : 'items-end'}`
-          : 'flex w-full flex-col items-center gap-2.5'
+          : 'va-desktop-scale flex w-full flex-col items-center gap-2.5'
       }
     >
       {nearbyProp && (

@@ -15,6 +15,7 @@ import { useI18n } from '../i18n/index.js';
 import type { InputMode } from '../input/touchCapabilities.js';
 import type { ConnectionState } from '../transport/GameTransport.js';
 import { BossHealthBar, findActiveBoss, hasActiveChapterBoss } from './banners/BossHealthBar.js';
+import { isBlockingMatchModalPhase } from './app/phaseFlags.js';
 import { BottomUtilityRail } from './banners/BottomUtilityRail.js';
 import { CombatAlertOverlays } from './banners/CombatAlertOverlays.js';
 import type { AnnouncementToast } from './banners/CombatAlertOverlays.js';
@@ -216,7 +217,14 @@ function PhaseBannersInner({
       )}
 
       {isPveActive && pveState?.scrollBounds && isMatchActivePhase && (
-        <GoArrowBanner scrollBounds={pveState.scrollBounds} />
+        <GoArrowBanner
+          scrollBounds={pveState.scrollBounds}
+          pointLeft={Boolean(
+            localPlayer &&
+            pveState.objective?.focusX !== undefined &&
+            pveState.objective.focusX < localPlayer.x,
+          )}
+        />
       )}
 
       <TopBroadcastRails
@@ -294,21 +302,23 @@ function PhaseBannersInner({
         />
       )}
 
-      <BottomUtilityRail
-        isLobbyPhase={isLobbyPhase}
-        isBeltScrollHud={isBeltScrollHud}
-        controlsOpen={controlsOpen}
-        onToggleControls={handleToggleControls}
-        isSpectatorQueued={localPlayer?.lifecycle === 'SPECTATOR_QUEUED'}
-        cameraMode={cameraMode}
-        {...(onChangeCameraMode ? { onChangeCameraMode } : {})}
-        muted={muted}
-        musicMuted={musicMuted}
-        onToggleMute={onToggleMute}
-        onToggleMusic={onToggleMusic}
-        {...(onOpenMatchMenu ? { onOpenMatchMenu } : {})}
-        touchHudActive={showTouchCombatHeader || (touchHudActive && isWalkableTown)}
-      />
+      {!isBlockingMatchModalPhase(phase) && (
+        <BottomUtilityRail
+          isLobbyPhase={isLobbyPhase}
+          isBeltScrollHud={isBeltScrollHud}
+          controlsOpen={controlsOpen}
+          onToggleControls={handleToggleControls}
+          isSpectatorQueued={localPlayer?.lifecycle === 'SPECTATOR_QUEUED'}
+          cameraMode={cameraMode}
+          {...(onChangeCameraMode ? { onChangeCameraMode } : {})}
+          muted={muted}
+          musicMuted={musicMuted}
+          onToggleMute={onToggleMute}
+          onToggleMusic={onToggleMusic}
+          {...(onOpenMatchMenu ? { onOpenMatchMenu } : {})}
+          touchHudActive={showTouchCombatHeader || (touchHudActive && isWalkableTown)}
+        />
+      )}
     </>
   );
 }

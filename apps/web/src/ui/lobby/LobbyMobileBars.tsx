@@ -9,6 +9,7 @@ import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
 export interface LobbyMobileBarsProps {
   readonly roomState: RoomStatePayload;
   readonly isHost: boolean;
+  readonly isLocalSolo?: boolean;
   readonly isPve?: boolean;
   readonly canStart: boolean;
   readonly copied: boolean;
@@ -26,6 +27,7 @@ export interface LobbyMobileBarsProps {
 export function LobbyMobileBars({
   roomState,
   isHost,
+  isLocalSolo = false,
   isPve = false,
   canStart,
   copied,
@@ -64,23 +66,25 @@ export function LobbyMobileBars({
       >
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="va-cel-ink-text-sm tabular-nums text-[14px] font-black tracking-wide text-[#F4D474]">
-            {roomState.roomCode}
+            {isLocalSolo ? messages.startScreen.networkModeLocalSoloTitle : roomState.roomCode}
           </span>
-          <button
-            type="button"
-            data-testid="lobby-mobile-copy-btn"
-            onClick={(ev) => {
-              ev.currentTarget.blur();
-              onCopyInvite();
-            }}
-            aria-label={messages.lobby.copyInviteAria}
-            className="va-hardware-switch va-text-sm inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2.5 font-bold"
-          >
-            <ArenaIcon name={copied ? 'check' : 'copy'} size={14} />
-            <span className="hidden sm:inline">
-              {copied ? messages.common.copied : messages.common.copy}
-            </span>
-          </button>
+          {!isLocalSolo && (
+            <button
+              type="button"
+              data-testid="lobby-mobile-copy-btn"
+              onClick={(ev) => {
+                ev.currentTarget.blur();
+                onCopyInvite();
+              }}
+              aria-label={messages.lobby.copyInviteAria}
+              className="va-hardware-switch va-text-sm inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2.5 font-bold"
+            >
+              <ArenaIcon name={copied ? 'check' : 'copy'} size={14} />
+              <span className="hidden sm:inline">
+                {copied ? messages.common.copied : messages.common.copy}
+              </span>
+            </button>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
@@ -171,6 +175,7 @@ export function LobbyMobileBars({
         {isHost ? (
           <button
             type="button"
+            data-game-initial
             data-testid="lobby-mobile-start-btn"
             disabled={!canStart}
             onClick={(ev) => {

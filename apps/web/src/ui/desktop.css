@@ -1,0 +1,87 @@
+[data-direction='left'] .va-cel-go-pulse {
+  --go-pulse-x: -7px;
+}
+
+.va-dialog-scrim {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: max(0.75rem, var(--sat)) max(0.75rem, var(--sar)) max(0.75rem, var(--sab))
+    max(0.75rem, var(--sal));
+  background: var(--surface-scrim-matte);
+  pointer-events: auto;
+}
+
+#root :is(button, a, summary, [role='button'], input, select, textarea):focus-visible {
+  outline: 3px solid #fff29a;
+  outline-offset: -3px;
+}
+
+[data-game-canvas]:focus {
+  outline: none;
+}
+
+@media (min-width: 1024px) and (min-height: 501px) {
+  :root {
+    /* Keep both the readable width and the usable height of a desktop UI in view. */
+    --va-desktop-scale: clamp(1, tan(atan2(min(1vw, 1.8dvh), 15px)), 2.5);
+  }
+
+  .va-desktop-scale,
+  .va-dialog-scrim > [role='dialog'],
+  .va-start-layout > [role='toolbar'],
+  .va-start-menu,
+  .va-start-fighter {
+    zoom: var(--va-desktop-scale);
+  }
+
+  .va-start-layout {
+    --start-gutter: clamp(2rem, 4.2vw, 10rem);
+    max-width: calc(105rem * var(--va-desktop-scale));
+    flex-direction: row;
+    align-items: center;
+    column-gap: 3vw;
+  }
+
+  .va-start-layout > [role='toolbar'] {
+    position: absolute;
+    inset-block-start: 1.35rem;
+    inset-inline-end: max(1.5rem, calc(var(--start-gutter) / var(--va-desktop-scale)));
+  }
+
+  .va-start-menu {
+    flex: 0 0 auto;
+    width: clamp(24rem, 31vw, 28rem);
+    justify-content: center;
+    margin-block: 2rem;
+  }
+
+  .va-start-menu header p {
+    width: auto;
+    max-width: 38ch;
+  }
+
+  .va-start-actions {
+    margin: 1rem 0 0;
+    padding-block: 0.5rem 1rem;
+  }
+
+  .va-start-menu footer {
+    padding-inline: 0.35rem;
+  }
+
+  .va-start-fighter {
+    align-self: flex-end;
+    flex: 0 0 auto;
+    width: clamp(17rem, 23vw, 21rem);
+    margin-block: 4.5rem clamp(1rem, 3vh, 2.5rem);
+  }
+
+  .va-start-scrim-desktop {
+    background:
+      linear-gradient(90deg, rgb(7 14 10 / 86%), rgb(8 15 11 / 57%) 23%, transparent 53%),
+      linear-gradient(0deg, rgb(8 14 10 / 46%), transparent 20%);
+  }
+}

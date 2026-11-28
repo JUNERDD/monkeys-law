@@ -119,7 +119,13 @@ export function stepBlastZonesAndStocks(world: WorldState, events: TickPhysicsEv
 
         if (world.pve !== null && p.team === 'neutral') {
           if (!world.pve.mercyCourierDamaged) {
-            const safe = clampToSafePlatform(world, 0, -40, p.radius);
+            const belt = world.arena.beltPlane;
+            const safe = clampToSafePlatform(
+              world,
+              belt ? p.x : 0,
+              belt ? belt.groundY - p.radius : -40,
+              p.radius,
+            );
             p.x = safe.x;
             p.y = safe.y;
             p.vx = 0;

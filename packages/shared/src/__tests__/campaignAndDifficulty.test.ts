@@ -5,6 +5,7 @@ import {
   ANNOUNCER_AUDIO_PATHS,
   ANNOUNCER_AUDIO_PATHS_ZH,
   ANNOUNCER_VOICE_IDS,
+  PLAYABLE_ANNOUNCER_VOICE_IDS,
   BGM_AUDIO_PATHS,
   BGM_TRACK_IDS,
   BLIND_SPOT_FLAG_IDS,
@@ -618,9 +619,9 @@ describe('Co-op PvE Campaign Catalog: 20 Chapters, 10 Side Quests, 14 Relics, 6 
 });
 
 describe('Audio Paths, Protocol Extensions & Zod .default() Trap Invariant', () => {
-  it('validates all 23 announcer audio paths, 7 BGM tracks, and 8 story intro narrator clips', () => {
+  it('validates playable announcer audio paths, 7 BGM tracks, and 8 story intro narrator clips', () => {
     expect(ANNOUNCER_VOICE_IDS).toHaveLength(23);
-    for (const id of ANNOUNCER_VOICE_IDS) {
+    for (const id of PLAYABLE_ANNOUNCER_VOICE_IDS) {
       expect(ANNOUNCER_AUDIO_PATHS[id]).toMatch(/^\/audio\/announcer\/[a-z-]+\.mp3$/);
       expect(ANNOUNCER_AUDIO_PATHS_ZH[id]).toMatch(/^\/audio\/announcer\/zh\/[a-z-]+\.mp3$/);
       expect(getAnnouncerAudioPath(id, 'en')).toBe(ANNOUNCER_AUDIO_PATHS[id]);

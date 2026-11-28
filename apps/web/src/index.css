@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './ui/desktop.css';
 
 @font-face {
   font-family: 'Bricolage Grotesque';
@@ -855,7 +856,7 @@
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translate3d(7px, 0, 0) scale(1.04);
+    transform: translate3d(var(--go-pulse-x, 7px), 0, 0) scale(1.04);
   }
 }
 
@@ -876,18 +877,6 @@
 
 .va-toast-banner {
   animation: va-toast-slide 0.2s var(--ease-out-expo) both;
-}
-
-.va-start-scrim-desktop {
-  background:
-    linear-gradient(
-      90deg,
-      rgba(8, 15, 11, 0.84) 0%,
-      rgba(10, 20, 14, 0.56) 24%,
-      rgba(10, 20, 14, 0.14) 38%,
-      rgba(10, 20, 14, 0) 52%
-    ),
-    radial-gradient(ellipse 42% 44% at 96% 96%, rgba(8, 15, 11, 0.48) 0%, rgba(8, 15, 11, 0) 72%);
 }
 
 .va-start-scrim-mobile {

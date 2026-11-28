@@ -22,7 +22,7 @@ import {
   sendApiError,
   sendJson,
 } from './httpUtils.js';
-import { createStaticSpaHandler } from './staticSpa.js';
+import { desktopInvitation } from './desktopInvitation.js';
 
 async function readJsonOrRespondError(
   req: IncomingMessage,
@@ -68,18 +68,6 @@ export function createHttpRequestHandler(
         ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
       })
     : null;
-
-  const configWithStaticCors = deps.config as typeof deps.config & {
-    readonly staticCorsOrigin?: string | undefined;
-  };
-  const staticCorsOrigin =
-    'staticCorsOrigin' in configWithStaticCors
-      ? configWithStaticCors.staticCorsOrigin
-      : process.env['STATIC_CORS_ORIGIN'];
-  const serveStaticSpa = createStaticSpaHandler(deps.config.staticWebDir, {
-    nowMs,
-    staticCorsOrigin,
-  });
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const method = (req.method ?? 'GET').toUpperCase();
@@ -255,15 +243,20 @@ export function createHttpRequestHandler(
       return;
     }
 
-    // 6. Unknown /api/* Routes -> JSON 404 (Never Hijacked by SPA Fallback)
+    // Keep unknown API paths separate from desktop invitations.
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       sendApiError(res, 404, 'NOT_FOUND', 'API endpoint not found.');
       return;
     }
 
-    // 7. Static Web SPA Serving (`apps/web/dist` when built)
-    if ((method === 'GET' || method === 'HEAD' || method === 'OPTIONS') && pathname !== '/ws') {
-      if (await serveStaticSpa(req, res, pathname)) {
+    if (method === 'GET' || method === 'HEAD') {
+      const invitation = desktopInvitation(req, parsedUrl, deps.config.trustProxyHops);
+      if (invitation) {
+        res.writeHead(302, {
+          location: invitation,
+          'cache-control': 'no-store',
+        });
+        res.end();
         return;
       }
     }

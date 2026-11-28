@@ -141,6 +141,10 @@ function ArenaApp(): JSX.Element {
       <div className="relative h-full w-full overflow-hidden bg-[var(--bg-stage)]">
         <canvas
           ref={s.canvasRef}
+          data-game-canvas
+          tabIndex={0}
+          aria-label={messages.startScreen.playfieldLabel}
+          onPointerDownCapture={(event) => event.currentTarget.focus({ preventScroll: true })}
           className="relative z-0 block h-full w-full cursor-crosshair touch-none"
         />
 
@@ -214,6 +218,7 @@ function ArenaApp(): JSX.Element {
               musicMuted={audio.musicMuted}
               cameraMode={s.cameraMode}
               matchMenuOpen={s.matchMenuOpen}
+              hasTopOverlayOpen={d.hasTopOverlayOpen}
               graphicsSettings={s.graphics.graphicsSettings}
               autoEffectiveTier={s.graphics.autoEffectiveTier}
               detectedHardwareTier={s.graphics.detectedHardwareTier}
@@ -258,6 +263,7 @@ function ArenaApp(): JSX.Element {
         )}
 
         <ArenaOverlayModals
+          onReplaceCampaignProgress={s.replaceCampaignProgress}
           transport={s.transport}
           hasRoom={s.isInRoom}
           llmStatus={s.roomState?.llmStatus}

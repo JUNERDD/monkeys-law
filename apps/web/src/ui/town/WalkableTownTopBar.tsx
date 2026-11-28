@@ -46,7 +46,7 @@ export function WalkableTownTopBar({
       className={
         isCompactTownHud
           ? 'flex h-9 w-full flex-nowrap items-center justify-between gap-1.5'
-          : 'flex flex-nowrap items-center justify-between gap-2'
+          : 'va-desktop-scale flex flex-nowrap items-center justify-between gap-2'
       }
     >
       <div

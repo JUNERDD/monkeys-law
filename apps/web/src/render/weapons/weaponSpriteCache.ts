@@ -1,4 +1,4 @@
-import type { MapPickupKind } from '@monkeys-law/shared';
+import type { MapPickupKind, PveArmoryWeaponId } from '@monkeys-law/shared';
 import {
   CelSpriteLruCache,
   quantizeEntityRasterScale,
@@ -85,4 +85,21 @@ export function drawOrCacheWeaponSprite(
       bakeBase(targetCtx, qScale);
     },
   );
+}
+
+/** Campaign equipment uses a fixed authored size, including while its owner squashes or lunges. */
+export function prepareHeldArmorySprite(
+  id: PveArmoryWeaponId,
+  size: number,
+  paint: (ctx: CanvasRenderingContext2D) => void,
+): (ctx: CanvasRenderingContext2D, maxScale?: number) => void {
+  const metrics = resolveWeaponSpriteMetrics('held', size);
+  const variants = [1, 1.5, 2].map((rasterScale) => ({
+    key: `armory:${id}@${rasterScale}`,
+    spec: { ...metrics, rasterScale, requireFullCanvas2d: true },
+  }));
+  return (ctx, maxScale = 2) => {
+    const variant = variants[maxScale >= 2 ? 2 : maxScale >= 1.5 ? 1 : 0]!;
+    if (!weaponSpriteCache.drawOrBake(ctx, variant.key, variant.spec, paint)) paint(ctx);
+  };
 }

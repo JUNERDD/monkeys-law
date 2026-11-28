@@ -6,6 +6,7 @@ import {
   applyMouseButtonPress,
   isAttackHeld,
   isEditableElement,
+  isGameUiTarget,
   isShieldHeld,
 } from './keyBindings.js';
 import type { KeyDownEventLike } from './keyBindings.js';
@@ -80,6 +81,7 @@ export function isMouseOrPenPointer(ev: { readonly pointerType?: string }): bool
 }
 
 export interface InputDomHandlerTarget {
+  readonly handleFocusIn: (ev: FocusEvent) => void;
   readonly handleKeyDown: (ev: KeyDownEventLike) => void;
   readonly handleKeyUp: (ev: Pick<KeyboardEvent, 'code'>) => void;
   readonly handleBlur: () => void;
@@ -113,7 +115,9 @@ export function bindInputDomListeners(
   usePointerEvents = supportsPointerEvents(),
 ): boolean {
   const method = attach ? 'addEventListener' : 'removeEventListener';
-  win[method]('keydown', asEventListener(h.handleKeyDown), true);
+  // Menu navigation and native controls get first refusal on their DOM event.
+  win[method]('keydown', asEventListener(h.handleKeyDown));
+  doc?.[method]?.('focusin', asEventListener(h.handleFocusIn));
   win[method]('keyup', asEventListener(h.handleKeyUp));
   win[method]('blur', asEventListener(h.handleBlur));
   win[method]('pagehide', asEventListener(h.handlePageHide));
@@ -167,8 +171,16 @@ export class InputDomAttachment {
     return this.doc ?? (typeof document !== 'undefined' ? document : null);
   }
 
+  isGameUiFocused(): boolean {
+    return isGameUiTarget(this.getActiveDocument()?.activeElement);
+  }
+
   isInputElementFocused(): boolean {
-    return isEditableElement(this.getActiveDocument()?.activeElement);
+    const doc = this.getActiveDocument();
+    return (
+      Boolean(doc?.documentElement?.hasAttribute('data-game-dialog')) ||
+      isEditableElement(doc?.activeElement)
+    );
   }
 }
 
@@ -191,7 +203,10 @@ export function processCanvasPointerDown(
   ctx.aim.pointerY = ev.clientY;
   recomputeAimFromPointer(ctx.aim, ctx.options);
   const res = applyMouseButtonPress(
-    { button: ev.button ?? 0, ...(ev.preventDefault ? { preventDefault: ev.preventDefault } : {}) },
+    {
+      button: ev.button ?? 0,
+      ...(ev.preventDefault ? { preventDefault: () => ev.preventDefault?.() } : {}),
+    },
     ctx.pressedKeys,
     ctx.latches,
     ctx.options,

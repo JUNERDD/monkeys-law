@@ -1,3 +1,4 @@
+import { gameMenuScope } from '../shared/gameKeyboard.js';
 import {
   DEFAULT_PVE_WEAPON_ID,
   PVE_WORLD_MAP_NODES,
@@ -187,15 +188,6 @@ function WorldMapOverlayInner({
             ? messages.pve.enterShrine
             : messages.pve.enterStage;
 
-  const handleSelectPin = (nodeId: PveWorldMapNodeId) => {
-    setSelectedNodeId(nodeId);
-    setCompactDrawerOpen(true);
-    if (!isHost || !unlockedNodeSet.has(nodeId)) return;
-    if (serverUnlockedNodeSet.has(nodeId)) onSelectNode?.(nodeId);
-    const def = PVE_WORLD_MAP_NODE_BY_ID[nodeId];
-    if (variant === 'drawer' && def?.missionId && onSelectMission) onSelectMission(def.missionId);
-  };
-
   const handleEnterSelected = () => {
     if (!isSelectedUnlocked) return;
     if (selectedNode.kind === 'shop') {
@@ -217,12 +209,26 @@ function WorldMapOverlayInner({
     if (variant === 'drawer') onClose?.();
   };
 
+  const handleSelectPin = (nodeId: PveWorldMapNodeId, keyboard = false) => {
+    if (keyboard && nodeId === selectedNodeId && isSelectedUnlocked) {
+      handleEnterSelected();
+      return;
+    }
+    setSelectedNodeId(nodeId);
+    setCompactDrawerOpen(true);
+    if (!isHost || !unlockedNodeSet.has(nodeId)) return;
+    if (serverUnlockedNodeSet.has(nodeId)) onSelectNode?.(nodeId);
+    const def = PVE_WORLD_MAP_NODE_BY_ID[nodeId];
+    if (variant === 'drawer' && def?.missionId && onSelectMission) onSelectMission(def.missionId);
+  };
+
   const canMarchHere = Boolean(
     isHost && !isAtSelected && serverUnlockedNodeSet.has(selectedNode.id) && onSelectNode,
   );
 
   return (
     <div
+      ref={gameMenuScope}
       role="dialog"
       aria-modal="true"
       aria-label={messages.pve.worldMapTitle}

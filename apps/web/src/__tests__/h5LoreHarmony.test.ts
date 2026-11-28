@@ -469,7 +469,7 @@ describe('H5 × Shattered Crown harmony integration', () => {
       'touch',
     );
     expect(archiveHtml).toContain('data-testid="story-archive-drawer"');
-    expect(archiveHtml).toContain('env(safe-area-inset-top');
+    expect(archiveHtml).toContain('va-dialog-scrim');
   });
 
   it('hides keyboard [E] prefix in WalkableTownHud nearby prompt on touch while preserving desktop layout and [E] prompt on keyboard', () => {

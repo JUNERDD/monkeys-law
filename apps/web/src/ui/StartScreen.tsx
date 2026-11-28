@@ -1,3 +1,4 @@
+import { gameMenuScope } from './shared/gameKeyboard.js';
 import type { FighterId } from '@monkeys-law/shared';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, JSX } from 'react';
@@ -6,6 +7,7 @@ import type { GraphicsQualityTier, GraphicsSettings } from '../render/graphicsSe
 import type { LocalCampaignProgress } from './app/campaignProgressStorage.js';
 import type { CameraMode } from './cameraMode.js';
 import { useDeviceCapabilities } from './mobile/useDeviceCapabilities.js';
+import { DEFAULT_PLAY_NETWORK_MODE } from './playNetworkMode.js';
 import type { PlayNetworkMode } from './playNetworkMode.js';
 import { useModalEscape } from './shared/modalStack.js';
 import { ChallengerFighterCard } from './start/ChallengerFighterCard.js';
@@ -80,7 +82,7 @@ export function StartScreen({
   detectedHardwareTier = 'high',
   onChangeGraphicsSettings,
   onOpaqueBackdropChange,
-  playNetworkMode = 'online',
+  playNetworkMode = DEFAULT_PLAY_NETWORK_MODE,
   onChangePlayNetworkMode,
   campaignProgress,
   sketchBrawlMatches,
@@ -90,6 +92,7 @@ export function StartScreen({
   const [controlsOpen, setControlsOpen] = useState(false);
   const [displaySettingsOpen, setDisplaySettingsOpen] = useState(false);
   const [heroArtFailed, setHeroArtFailed] = useState(false);
+  const wasJoinExpanded = useRef(false);
   const joinInputRef = useRef<HTMLInputElement | null>(null);
   const canOpenDisplaySettings = Boolean(graphicsSettings && onChangeGraphicsSettings);
 
@@ -103,7 +106,10 @@ export function StartScreen({
   useEffect(() => {
     if (joinExpanded) {
       joinInputRef.current?.focus();
+    } else if (wasJoinExpanded.current) {
+      document.getElementById('join-room-trigger')?.focus();
     }
+    wasJoinExpanded.current = joinExpanded;
   }, [joinExpanded]);
 
   useModalEscape(joinExpanded, 'modal', () => setJoinExpanded(false));
@@ -136,10 +142,10 @@ export function StartScreen({
       />
 
       <main
+        ref={gameMenuScope}
+        data-game-screen="start"
         data-testid="start-screen-main"
-        className={`va-scrollbar pointer-events-auto touch-pan-y fixed inset-0 z-30 overflow-x-hidden overflow-y-auto ${
-          isShortLandscape ? '' : 'lg:overflow-hidden'
-        }`}
+        className="va-scrollbar pointer-events-auto touch-pan-y fixed inset-0 z-30 overflow-x-hidden overflow-y-auto"
       >
         <div
           data-testid="start-screen-layout"
@@ -150,13 +156,11 @@ export function StartScreen({
             paddingBottom: isShortLandscape
               ? 'max(8px, env(safe-area-inset-bottom, 0px))'
               : 'max(16px, env(safe-area-inset-bottom, 0px))',
-            paddingLeft: 'max(16px, env(safe-area-inset-left, 0px))',
-            paddingRight: 'max(16px, env(safe-area-inset-right, 0px))',
+            paddingLeft: 'max(var(--start-gutter, 16px), env(safe-area-inset-left, 0px))',
+            paddingRight: 'max(var(--start-gutter, 16px), env(safe-area-inset-right, 0px))',
           }}
-          className={`relative mx-auto flex min-h-full w-full max-w-[1600px] flex-col ${
-            isShortLandscape
-              ? 'gap-1.5'
-              : 'justify-between sm:px-6 lg:h-full lg:flex-row lg:items-stretch lg:px-8 lg:py-7'
+          className={`relative mx-auto flex min-h-full w-full flex-col ${
+            isShortLandscape ? 'gap-1.5' : 'va-start-layout justify-between'
           }`}
         >
           <StartSystemToolbar
@@ -187,7 +191,10 @@ export function StartScreen({
               joinCodeInput={joinCodeInput}
               onChangeJoinCode={onChangeJoinCode}
               joinExpanded={joinExpanded}
-              onSetJoinExpanded={setJoinExpanded}
+              onSetJoinExpanded={(open) => {
+                if (open && playNetworkMode !== 'online') onChangePlayNetworkMode?.('online');
+                setJoinExpanded(open);
+              }}
               joinInputRef={joinInputRef}
               onLaunchArena={onLaunchArena}
               onLaunchCoopStory={onLaunchCoopStory}
@@ -201,16 +208,15 @@ export function StartScreen({
               totalChaptersCount={totalChaptersCount}
               playNetworkMode={playNetworkMode}
               compactLandscape={isShortLandscape}
-              {...(onChangePlayNetworkMode ? { onChangePlayNetworkMode } : {})}
+              {...(onChangePlayNetworkMode
+                ? {
+                    onChangePlayNetworkMode: (mode) => {
+                      if (mode === 'local_solo') setJoinExpanded(false);
+                      onChangePlayNetworkMode(mode);
+                    },
+                  }
+                : {})}
             />
-
-            {!isShortLandscape && (
-              <div
-                key="start-columns-spacer"
-                className="hidden flex-1 lg:block"
-                aria-hidden="true"
-              />
-            )}
 
             <ChallengerFighterCard
               key="start-challenger-card"

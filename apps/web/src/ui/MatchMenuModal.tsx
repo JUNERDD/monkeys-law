@@ -137,6 +137,7 @@ export function MatchMenuModal({
         <div className="space-y-2.5">
           <button
             type="button"
+            data-game-initial
             data-testid="match-menu-resume"
             onClick={onClose}
             className="va-btn-brawler-primary va-text-body flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-4 py-3 font-extrabold"

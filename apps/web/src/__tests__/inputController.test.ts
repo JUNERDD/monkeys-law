@@ -25,6 +25,26 @@ function keyEv(
 }
 
 describe('InputController (Arena Platform Fighter)', () => {
+  it('keeps UI activation and held menu movement out of the simulation across focus changes', () => {
+    const onLocalSpecial = vi.fn();
+    const controller = new InputController({ onInputFrame: vi.fn(), onLocalSpecial });
+    const button = { tagName: 'BUTTON' } as HTMLButtonElement;
+    controller.handleKeyDown(keyEv('KeyD'));
+    expect(controller.sampleFrame().moveX).toBe(1);
+    controller.handleFocusIn({ target: button } as unknown as FocusEvent);
+    controller.handleKeyDown({ ...keyEv('Space'), target: button });
+    controller.handleKeyDown({ ...keyEv('KeyE'), defaultPrevented: true });
+    controller.handleKeyDown(keyEv('KeyD', true));
+    expect(controller.sampleFrame()).toMatchObject({ moveX: 0, jump: false, special: false });
+    expect(onLocalSpecial).not.toHaveBeenCalled();
+
+    controller.handleKeyUp(keyEv('KeyD'));
+    controller.handleKeyDown(keyEv('KeyD'));
+    controller.handleKeyDown(keyEv('KeyE'));
+    expect(controller.sampleFrame()).toMatchObject({ moveX: 1, special: true });
+    expect(onLocalSpecial).toHaveBeenCalledOnce();
+  });
+
   it('emits full moveX/moveY axes with W tap-jump and Up+K special support', () => {
     const onLocalJump = vi.fn();
     const onLocalSpecial = vi.fn();
@@ -591,8 +611,8 @@ describe('InputController (Arena Platform Fighter)', () => {
       } as unknown as HTMLElement;
       controller.attach(win, canvas);
 
-      // Capture-phase keydown registered
-      expect(win.addEventListener).toHaveBeenCalledWith('keydown', expect.any(Function), true);
+      // DOM UI handlers can consume a key before the game receives the same event
+      expect(win.addEventListener).toHaveBeenCalledWith('keydown', expect.any(Function));
 
       // Immediate flush on keydown (0ms wait!)
       controller.handleKeyDown(keyEv('KeyW'));

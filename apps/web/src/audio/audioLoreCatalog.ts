@@ -1,6 +1,7 @@
 import {
   ACT5_CHAPTER_IDS,
-  ANNOUNCER_VOICE_IDS,
+  PLAYABLE_ANNOUNCER_VOICE_IDS,
+  hasAnnouncerAudio,
   BGM_AUDIO_PATHS,
   BGM_TRACK_IDS,
   STORY_INTRO_CLIP_IDS,
@@ -9,6 +10,7 @@ import {
 } from '@monkeys-law/shared';
 import type {
   AnnouncerVoiceId,
+  PlayableAnnouncerVoiceId,
   BgmTrackId,
   CampaignCycle,
   CampaignMissionId,
@@ -89,7 +91,7 @@ export type LoreAnnouncerVoiceId = (typeof LORE_ANNOUNCER_VOICE_IDS)[number];
 export type ExtendedAnnouncerVoiceId = AnnouncerVoiceId | LoreAnnouncerVoiceId;
 
 export const ALL_ANNOUNCER_VOICE_IDS: readonly ExtendedAnnouncerVoiceId[] = [
-  ...ANNOUNCER_VOICE_IDS,
+  ...PLAYABLE_ANNOUNCER_VOICE_IDS,
   ...LORE_ANNOUNCER_VOICE_IDS,
 ];
 
@@ -107,17 +109,19 @@ export const LORE_ANNOUNCER_AUDIO_PATHS_ZH: Readonly<Record<LoreAnnouncerVoiceId
 
 const LORE_ANNOUNCER_SET: ReadonlySet<string> = new Set<string>(LORE_ANNOUNCER_VOICE_IDS);
 
-export function resolveAnnouncerAudioPath(
-  id: ExtendedAnnouncerVoiceId,
-  locale: AudioLocale = 'en',
-): string {
+export type PlayableVoiceId = PlayableAnnouncerVoiceId | LoreAnnouncerVoiceId;
+export function hasVoiceClip(id: ExtendedAnnouncerVoiceId): id is PlayableVoiceId {
+  return hasAnnouncerAudio(id) || LORE_ANNOUNCER_SET.has(id);
+}
+
+export function resolveAnnouncerAudioPath(id: PlayableVoiceId, locale: AudioLocale = 'en'): string {
   if (LORE_ANNOUNCER_SET.has(id)) {
     const loreId = id as LoreAnnouncerVoiceId;
     return locale === 'zh-CN'
       ? LORE_ANNOUNCER_AUDIO_PATHS_ZH[loreId]
       : LORE_ANNOUNCER_AUDIO_PATHS[loreId];
   }
-  return getAnnouncerAudioPath(id as AnnouncerVoiceId, locale);
+  return getAnnouncerAudioPath(id as PlayableAnnouncerVoiceId, locale);
 }
 
 const ACT5_MISSION_SET: ReadonlySet<string> = new Set<string>(ACT5_CHAPTER_IDS);

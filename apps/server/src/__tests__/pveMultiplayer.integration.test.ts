@@ -1,6 +1,3 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import {
   BOSS_MUTATOR_SYSTEM_PROMPT,
   DEFAULT_GEMINI_MODEL,
@@ -1618,70 +1615,27 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     expect(room.machine.world.pve?.missionId).toBe('ch_1b_river_rapids');
   }, 15_000);
 
-  it('serves all new PvE static art/stages, art/bosses, audio/bgm, audio/announcer, and audio/story assets with exact MIME types', async () => {
-    const staticDir = fs.mkdtempSync(path.join(os.tmpdir(), 'monkeys-law-pve-static-'));
-    tempDirs.push(staticDir);
-
-    fs.writeFileSync(path.join(staticDir, 'index.html'), '<!doctype html><title>Vibe PvE</title>');
-    const assetFiles: Array<{
-      readonly rel: string;
-      readonly bytes: Buffer;
-      readonly mime: string;
-    }> = [
-      {
-        rel: 'art/stages/stage-emerald-canopy.jpg',
-        bytes: Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
-        mime: 'image/jpeg',
-      },
-      {
-        rel: 'art/bosses/boss-archon-null.png',
-        bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
-        mime: 'image/png',
-      },
-      {
-        rel: 'audio/bgm/bgm-boss.mp3',
-        bytes: Buffer.from('ID3-bgm-boss'),
-        mime: 'audio/mpeg',
-      },
-      {
-        rel: 'audio/announcer/boss-enrage.mp3',
-        bytes: Buffer.from('ID3-enrage-en'),
-        mime: 'audio/mpeg',
-      },
-      {
-        rel: 'audio/announcer/zh/boss-enrage.mp3',
-        bytes: Buffer.from('ID3-enrage-zh'),
-        mime: 'audio/mpeg',
-      },
-      {
-        rel: 'audio/story/ch1-intro.mp3',
-        bytes: Buffer.from('ID3-ch1-en'),
-        mime: 'audio/mpeg',
-      },
-      {
-        rel: 'audio/story/zh/ch1-intro.mp3',
-        bytes: Buffer.from('ID3-ch1-zh'),
-        mime: 'audio/mpeg',
-      },
-    ];
-
-    for (const file of assetFiles) {
-      const fullPath = path.join(staticDir, file.rel);
-      fs.mkdirSync(path.dirname(fullPath), { recursive: true });
-      fs.writeFileSync(fullPath, file.bytes);
-    }
-
-    const server = createMonkeysLawServer({
-      config: { port: 0, decksDbPath: ':memory:', staticWebDir: staticDir },
-    });
+  it('reserves the service for multiplayer and redirects shared links to the installed game', async () => {
+    const server = createMonkeysLawServer({ config: { port: 0, decksDbPath: ':memory:' } });
     activeServers.push(server);
-    const bound = await server.listen(0);
-
-    for (const file of assetFiles) {
-      const res = await fetch(`${bound.baseUrl}/${file.rel}`);
-      expect(res.status).toBe(200);
-      expect(res.headers.get('content-type')).toBe(file.mime);
+    const { baseUrl } = await server.listen(0);
+    for (const route of [
+      '/',
+      '/art/story/start-hero-keyart.webp',
+      '/audio/bgm/bgm-battle.mp3',
+      '/assets/game.js',
+    ]) {
+      expect((await fetch(baseUrl + route)).status).toBe(404);
     }
+    for (const route of ['/room/ORCHRD', '/?deck=dk_284']) {
+      const res = await fetch(baseUrl + route, { redirect: 'manual' });
+      expect(res.status).toBe(302);
+      const invitation = new URL(res.headers.get('location')!);
+      expect(invitation.searchParams.get('server')).toBe(baseUrl);
+      invitation.searchParams.delete('server');
+      expect(invitation.href).toBe('monkeyslaw://game' + route);
+    }
+    expect((await fetch(baseUrl + '/api/health')).status).toBe(200);
   });
 
   it('[B1/F12] rejects conflicting deckId + PvE matchMode across HTTP, RoomManager, and RoomInstance without overwriting PvE mode', async () => {

@@ -1,6 +1,3 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import {
   DEFAULT_ROUND_STOCKS,
   MAP_IDS,
@@ -688,182 +685,147 @@ describe('M4: 6-Client Concurrent WebSocket Room Integration', () => {
     }
   });
 
-  it('forwards downSkill, ultimate, and throwItem InputFrame fields, propagates bilingual RULE_EVICTED fields, and serves static weapon/event/zh-audio paths', async () => {
-    const staticDir = fs.mkdtempSync(path.join(os.tmpdir(), 'monkeys-law-static-'));
-    try {
-      fs.writeFileSync(path.join(staticDir, 'index.html'), '<!doctype html><title>Vibe</title>');
-      fs.mkdirSync(path.join(staticDir, 'art', 'weapons'), { recursive: true });
-      fs.mkdirSync(path.join(staticDir, 'art', 'events'), { recursive: true });
-      fs.mkdirSync(path.join(staticDir, 'audio', 'announcer', 'zh'), { recursive: true });
-      fs.writeFileSync(
-        path.join(staticDir, 'art', 'weapons', 'katana.png'),
-        Buffer.from([0x89, 0x50, 0x4e, 0x47]),
-      );
-      fs.writeFileSync(
-        path.join(staticDir, 'art', 'events', 'meteor_shower.png'),
-        Buffer.from([0x89, 0x50, 0x4e, 0x47]),
-      );
-      fs.writeFileSync(
-        path.join(staticDir, 'audio', 'announcer', 'zh', 'ultimate.mp3'),
-        Buffer.from('ID3'),
-      );
+  it('forwards downSkill, ultimate, and throwItem InputFrame fields, propagates bilingual RULE_EVICTED fields', async () => {
+    const server = createMonkeysLawServer({
+      config: { port: 0, decksDbPath: ':memory:' },
+    });
+    activeServers.push(server);
+    const bound = await server.listen(0);
 
-      const server = createMonkeysLawServer({
-        config: { port: 0, decksDbPath: ':memory:', staticWebDir: staticDir },
-      });
-      activeServers.push(server);
-      const bound = await server.listen(0);
+    // 2. Connect host + rival, start match, and test downSkill, throwItem, and ultimate InputFrame forwarding
+    const hostWs = await TestWsClient.connect(bound.wsUrl);
+    const p2Ws = await TestWsClient.connect(bound.wsUrl);
+    activeClients.push(hostWs, p2Ws);
 
-      // 1. Verify static asset serving for new art/weapons, art/events, and audio/announcer/zh paths
-      const weaponRes = await fetch(`${bound.baseUrl}/art/weapons/katana.png`);
-      expect(weaponRes.status).toBe(200);
-      expect(weaponRes.headers.get('content-type')).toBe('image/png');
+    hostWs.send({ type: 'JOIN_ROOM', playerName: 'SkillTester', fighterId: 'bramble' });
+    const hostW = await hostWs.waitFor<WelcomeMessage>((m) => m.type === 'WELCOME');
+    p2Ws.send({
+      type: 'JOIN_ROOM',
+      playerName: 'RivalTester',
+      roomCode: hostW.roomCode,
+      fighterId: 'peachy',
+    });
+    await p2Ws.waitFor<WelcomeMessage>((m) => m.type === 'WELCOME');
 
-      const eventRes = await fetch(`${bound.baseUrl}/art/events/meteor_shower.png`);
-      expect(eventRes.status).toBe(200);
-      expect(eventRes.headers.get('content-type')).toBe('image/png');
+    const room = server.roomManager.getRoomByCode(hostW.roomCode)!;
+    room.stopLoop();
 
-      const zhAudioRes = await fetch(`${bound.baseUrl}/audio/announcer/zh/ultimate.mp3`);
-      expect(zhAudioRes.status).toBe(200);
-      expect(zhAudioRes.headers.get('content-type')).toBe('audio/mpeg');
+    hostWs.send({
+      type: 'UPDATE_ROOM_CONFIG',
+      patch: { totalRounds: 2, autoFillBots: false, chaosBotEnabled: false },
+    });
+    await waitUntil(() => room.machine.getConfig().totalRounds === 2);
 
-      // 2. Connect host + rival, start match, and test downSkill, throwItem, and ultimate InputFrame forwarding
-      const hostWs = await TestWsClient.connect(bound.wsUrl);
-      const p2Ws = await TestWsClient.connect(bound.wsUrl);
-      activeClients.push(hostWs, p2Ws);
+    hostWs.send({ type: 'START_MATCH' });
+    await waitUntil(() => room.machine.getPhase() === 'ROUND_INTRO');
+    room.stepTicks(3 * 30 + 2);
+    expect(room.machine.getPhase()).toBe('ROUND_ACTIVE');
 
-      hostWs.send({ type: 'JOIN_ROOM', playerName: 'SkillTester', fighterId: 'bramble' });
-      const hostW = await hostWs.waitFor<WelcomeMessage>((m) => m.type === 'WELCOME');
-      p2Ws.send({
-        type: 'JOIN_ROOM',
-        playerName: 'RivalTester',
-        roomCode: hostW.roomCode,
-        fighterId: 'peachy',
-      });
-      await p2Ws.waitFor<WelcomeMessage>((m) => m.type === 'WELCOME');
+    const hostPlayer = room.machine.world.players.find((p) => p.id === hostW.playerId)!;
 
-      const room = server.roomManager.getRoomByCode(hostW.roomCode)!;
-      room.stopLoop();
+    // 2a. Dedicated downSkill -> triggers down_special!
+    hostWs.send({
+      type: 'INPUT',
+      seq: 1,
+      moveX: 0,
+      moveY: 0,
+      jump: false,
+      attack: false,
+      special: false,
+      shield: false,
+      downSkill: true,
+      ultimate: false,
+      throwItem: false,
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    const downSkillSnap = room.stepOneTick()!;
+    expect(downSkillSnap.players.find((p) => p.id === hostW.playerId)?.actionState).toBe(
+      'down_special',
+    );
 
-      hostWs.send({
-        type: 'UPDATE_ROOM_CONFIG',
-        patch: { totalRounds: 2, autoFillBots: false, chaosBotEnabled: false },
-      });
-      await waitUntil(() => room.machine.getConfig().totalRounds === 2);
+    // Finish down_special recovery cleanly
+    room.stepTicks(30);
 
-      hostWs.send({ type: 'START_MATCH' });
-      await waitUntil(() => room.machine.getPhase() === 'ROUND_INTRO');
-      room.stepTicks(3 * 30 + 2);
-      expect(room.machine.getPhase()).toBe('ROUND_ACTIVE');
+    // 2b. throwItem -> throws held katana as a thrown_weapon projectile!
+    hostPlayer.heldItem = 'katana';
+    hostPlayer.heldItemUses = 4;
+    hostPlayer.heldItemMaxUses = 6;
+    hostWs.send({
+      type: 'INPUT',
+      seq: 2,
+      moveX: 0,
+      moveY: 0,
+      jump: false,
+      attack: false,
+      special: false,
+      shield: false,
+      downSkill: false,
+      ultimate: false,
+      throwItem: true,
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    const throwSnap = room.stepOneTick()!;
+    expect(throwSnap.players.find((p) => p.id === hostW.playerId)?.heldItem).toBeNull();
+    expect(throwSnap.entities.some((e) => e.visualKind === 'thrown_weapon')).toBe(true);
 
-      const hostPlayer = room.machine.world.players.find((p) => p.id === hostW.playerId)!;
+    // Finish throw recovery cleanly
+    room.stepTicks(15);
 
-      // 2a. Dedicated downSkill -> triggers down_special!
-      hostWs.send({
-        type: 'INPUT',
-        seq: 1,
-        moveX: 0,
-        moveY: 0,
-        jump: false,
-        attack: false,
-        special: false,
-        shield: false,
-        downSkill: true,
-        ultimate: false,
-        throwItem: false,
-      });
-      await new Promise((r) => setTimeout(r, 20));
-      const downSkillSnap = room.stepOneTick()!;
-      expect(downSkillSnap.players.find((p) => p.id === hostW.playerId)?.actionState).toBe(
-        'down_special',
-      );
+    // 2c. ultimate -> triggers fighter Ultimate when ultimateCharge === 100!
+    hostPlayer.ultimateCharge = 100;
+    hostWs.send({
+      type: 'INPUT',
+      seq: 3,
+      moveX: 0,
+      moveY: 0,
+      jump: false,
+      attack: false,
+      special: false,
+      shield: false,
+      downSkill: false,
+      ultimate: true,
+      throwItem: false,
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    const ultSnap = room.stepOneTick()!;
+    expect(ultSnap.players.find((p) => p.id === hostW.playerId)?.actionState).toBe('ultimate');
 
-      // Finish down_special recovery cleanly
-      room.stepTicks(30);
+    // 3. Bilingual RULE_EVICTED broadcast propagates titleZh & monkeyPawNoteZh
+    room.machine.loadDeck({
+      schemaVersion: 1,
+      deckId: 'va_bilingual_evict',
+      createdAt: new Date().toISOString(),
+      rules: Array.from({ length: 6 }, (_, idx) => ({
+        meta: {
+          id: `zh_rule_${idx}`,
+          title: `Bilingual Rule ${idx}`,
+          titleZh: `双语规则 ${idx}`,
+          monkeyPawNote: 'A bilingual rule waiting for 6-slot eviction!',
+          monkeyPawNoteZh: `等待第 ${idx} 号槽位淘汰的中文猴爪说明！`,
+          category: 'physics' as const,
+          iconEmoji: '🎲',
+          fairnessMode: 'symmetric' as const,
+        },
+        code: VALID_MOD_CODE,
+      })),
+    });
 
-      // 2b. throwItem -> throws held katana as a thrown_weapon projectile!
-      hostPlayer.heldItem = 'katana';
-      hostPlayer.heldItemUses = 4;
-      hostPlayer.heldItemMaxUses = 6;
-      hostWs.send({
-        type: 'INPUT',
-        seq: 2,
-        moveX: 0,
-        moveY: 0,
-        jump: false,
-        attack: false,
-        special: false,
-        shield: false,
-        downSkill: false,
-        ultimate: false,
-        throwItem: true,
-      });
-      await new Promise((r) => setTimeout(r, 20));
-      const throwSnap = room.stepOneTick()!;
-      expect(throwSnap.players.find((p) => p.id === hostW.playerId)?.heldItem).toBeNull();
-      expect(throwSnap.entities.some((e) => e.visualKind === 'thrown_weapon')).toBe(true);
-
-      // Finish throw recovery cleanly
-      room.stepTicks(15);
-
-      // 2c. ultimate -> triggers fighter Ultimate when ultimateCharge === 100!
-      hostPlayer.ultimateCharge = 100;
-      hostWs.send({
-        type: 'INPUT',
-        seq: 3,
-        moveX: 0,
-        moveY: 0,
-        jump: false,
-        attack: false,
-        special: false,
-        shield: false,
-        downSkill: false,
-        ultimate: true,
-        throwItem: false,
-      });
-      await new Promise((r) => setTimeout(r, 20));
-      const ultSnap = room.stepOneTick()!;
-      expect(ultSnap.players.find((p) => p.id === hostW.playerId)?.actionState).toBe('ultimate');
-
-      // 3. Bilingual RULE_EVICTED broadcast propagates titleZh & monkeyPawNoteZh
-      room.machine.loadDeck({
-        schemaVersion: 1,
-        deckId: 'va_bilingual_evict',
-        createdAt: new Date().toISOString(),
-        rules: Array.from({ length: 6 }, (_, idx) => ({
-          meta: {
-            id: `zh_rule_${idx}`,
-            title: `Bilingual Rule ${idx}`,
-            titleZh: `双语规则 ${idx}`,
-            monkeyPawNote: 'A bilingual rule waiting for 6-slot eviction!',
-            monkeyPawNoteZh: `等待第 ${idx} 号槽位淘汰的中文猴爪说明！`,
-            category: 'physics' as const,
-            iconEmoji: '🎲',
-            fairnessMode: 'symmetric' as const,
-          },
-          code: VALID_MOD_CODE,
-        })),
-      });
-
-      advanceUntilPhase(room, 'WISH_PHASE', 4500);
-      const evictStartIdx = hostWs.messages.length;
-      const wishEpoch = room.machine.getWishEpoch();
-      const wishSlots = room.machine.getWishSlotStatuses();
-      // Submit wishes via both sockets (fallback_only mode resolves synchronously/fast)
-      for (const slot of wishSlots) {
-        const ws = slot.playerId === hostW.playerId ? hostWs : p2Ws;
-        ws.send({ type: 'SUBMIT_WISH', text: 'make everyone bounce high', wishEpoch });
-      }
-      await waitUntil(() => room.machine.getPhase() === 'CARD_REVEAL');
-
-      const evictedMsg = await hostWs.waitFor<RuleEvictedMessage>(
-        (m) => m.type === 'RULE_EVICTED' && m.ruleId.startsWith('zh_rule_'),
-        { fromIndex: evictStartIdx },
-      );
-      expect(evictedMsg.titleZh).toMatch(/^双语规则 \d+$/);
-      expect(evictedMsg.monkeyPawNoteZh).toContain('中文猴爪说明');
-    } finally {
-      fs.rmSync(staticDir, { recursive: true, force: true });
+    advanceUntilPhase(room, 'WISH_PHASE', 4500);
+    const evictStartIdx = hostWs.messages.length;
+    const wishEpoch = room.machine.getWishEpoch();
+    const wishSlots = room.machine.getWishSlotStatuses();
+    // Submit wishes via both sockets (fallback_only mode resolves synchronously/fast)
+    for (const slot of wishSlots) {
+      const ws = slot.playerId === hostW.playerId ? hostWs : p2Ws;
+      ws.send({ type: 'SUBMIT_WISH', text: 'make everyone bounce high', wishEpoch });
     }
+    await waitUntil(() => room.machine.getPhase() === 'CARD_REVEAL');
+
+    const evictedMsg = await hostWs.waitFor<RuleEvictedMessage>(
+      (m) => m.type === 'RULE_EVICTED' && m.ruleId.startsWith('zh_rule_'),
+      { fromIndex: evictStartIdx },
+    );
+    expect(evictedMsg.titleZh).toMatch(/^双语规则 \d+$/);
+    expect(evictedMsg.monkeyPawNoteZh).toContain('中文猴爪说明');
   });
 });

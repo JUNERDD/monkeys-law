@@ -1,6 +1,7 @@
 import type { GamePhase } from '@monkeys-law/shared';
 import { useEffect } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
+import { releaseFocusForDialog } from '../shared/gameKeyboard.js';
 import { globalModalEscapeStack } from '../shared/modalStack.js';
 
 export interface MatchMenuEscapeEventLike {
@@ -71,10 +72,9 @@ export function useMatchMenuEscape({
       ) {
         return;
       }
+      if (ev.isComposing || ev.keyCode === 229) return;
       ev.preventDefault();
-      if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
-        document.activeElement.blur();
-      }
+      releaseFocusForDialog();
       setMatchMenuOpen(true);
     };
 

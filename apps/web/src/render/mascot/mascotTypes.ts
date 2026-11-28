@@ -9,11 +9,13 @@ export interface MascotSpringState {
   prevLifecycle: PackedPlayer['lifecycle'];
   prevGrounded: boolean;
   prevAction: PackedPlayer['actionState'];
+  prevActionTick: number;
   prevDamagePct: number;
   prevHp: number | undefined;
   prevHitstunTicks: number;
   prevX: number;
   prevY: number;
+  prevZ: number;
   hitFlashMs: number;
   hitJitterMs: number;
   hitJitterAmp: number;
@@ -24,6 +26,11 @@ export interface MascotSpringState {
   recoilY: number;
   impactAngle: number;
   impactSquashMs: number;
+  contactMs: number;
+  contactStrength: number;
+  contactX: number;
+  contactY: number;
+  contactDirectional: boolean;
 }
 
 export const DEFAULT_SPRING_STATE: MascotSpringState = {
@@ -34,11 +41,13 @@ export const DEFAULT_SPRING_STATE: MascotSpringState = {
   prevLifecycle: 'ALIVE',
   prevGrounded: true,
   prevAction: 'idle',
+  prevActionTick: 0,
   prevDamagePct: 0,
   prevHp: undefined,
   prevHitstunTicks: 0,
   prevX: 0,
   prevY: 0,
+  prevZ: 0,
   hitFlashMs: 0,
   hitJitterMs: 0,
   hitJitterAmp: 0,
@@ -49,6 +58,11 @@ export const DEFAULT_SPRING_STATE: MascotSpringState = {
   recoilY: 0,
   impactAngle: 0,
   impactSquashMs: 0,
+  contactMs: 0,
+  contactStrength: 0,
+  contactX: 0,
+  contactY: 0,
+  contactDirectional: false,
 };
 
 export interface HandPalette {
@@ -58,16 +72,16 @@ export interface HandPalette {
 }
 
 export const FIGHTER_HAND_PALETTES: Readonly<Record<FighterId, HandPalette>> = {
-  bramble: { glove: '#FFFDF5', cuff: '#4CC947', stub: '#DC2626' },
-  voltbean: { glove: '#FEF9C3', cuff: '#0284C7', stub: '#0369A1' },
-  aubergoliath: { glove: '#F8FAFC', cuff: '#FFCA3A', stub: '#7E22CE' },
-  peachy: { glove: '#FFF1F2', cuff: '#FB7185', stub: '#F97316' },
-  zestlock: { glove: '#ECFCCB', cuff: '#D97706', stub: '#65A30D' },
-  gilded: { glove: '#FEF3C7', cuff: '#6D28D9', stub: '#B45309' },
-  aeris_playable: { glove: '#E0F2FE', cuff: '#FDE047', stub: '#0284C7' },
-  glitch_playable: { glove: '#E9D5FF', cuff: '#22D3EE', stub: '#7E22CE' },
-  solenne_playable: { glove: '#F1F5F9', cuff: '#F59E0B', stub: '#1E293B' },
-  vesper_playable: { glove: '#FEF3C7', cuff: '#FDE047', stub: '#4338CA' },
+  bramble: { glove: '#B77E51', cuff: '#587849', stub: '#B54345' },
+  voltbean: { glove: '#BB8C4F', cuff: '#386682', stub: '#176184' },
+  aubergoliath: { glove: '#9E819A', cuff: '#B38A47', stub: '#733B87' },
+  peachy: { glove: '#CC9783', cuff: '#B95C6D', stub: '#DD783D' },
+  zestlock: { glove: '#AB9471', cuff: '#B48243', stub: '#678336' },
+  gilded: { glove: '#C1A06D', cuff: '#68477A', stub: '#AB713D' },
+  aeris_playable: { glove: '#9FBCCA', cuff: '#CAAB68', stub: '#407F9E' },
+  glitch_playable: { glove: '#AC9CC4', cuff: '#55B8C9', stub: '#8852AF' },
+  solenne_playable: { glove: '#ADB7C0', cuff: '#C3924E', stub: '#3C4D5A' },
+  vesper_playable: { glove: '#C8AC82', cuff: '#B89460', stub: '#61528B' },
 };
 
 export interface HandPose {
@@ -154,11 +168,20 @@ export function getAttackTiming(actionState: PackedPlayer['actionState']): Attac
   }
 }
 
-function easeOutBack(t: number): number {
-  const c1 = 1.5;
-  const c3 = c1 + 1;
-  const u = t - 1;
-  return 1 + c3 * u * u * u + c1 * u * u;
+/** Negative values load the pose, the first active tick extends it, and recovery unwinds it. */
+export function sampleAttackDrive(
+  actionTick: number,
+  startupTicks: number,
+  activeTicks: number,
+  endlagTicks: number,
+): number {
+  const tick = Math.max(0, actionTick);
+  const startup = Math.max(1, startupTicks);
+  const active = Math.max(1, activeTicks);
+  if (tick < startup) return -(0.4 + 0.6 * Math.min(1, (tick + 1) / startup));
+  if (tick < startup + active) return 1 + 0.1 * (1 - (tick - startup) / active);
+  const remaining = 1 - clamp((tick - startup - active) / Math.max(1, endlagTicks), 0, 1);
+  return remaining * remaining;
 }
 
 export function computeThreePhaseCurve(
@@ -167,32 +190,33 @@ export function computeThreePhaseCurve(
   activeTicks: number,
   endlagTicks: number,
 ): ThreePhaseSample {
-  const s = Math.max(1, startupTicks);
-  const a = Math.max(1, activeTicks);
-  const e = Math.max(1, endlagTicks);
-  const tick = Math.max(0, actionTick);
+  const drive = sampleAttackDrive(actionTick, startupTicks, activeTicks, endlagTicks);
+  if (drive < 0) return { phase: 'startup', windup: -drive, strike: 0, activeAlpha: 0 };
+  if (actionTick < Math.max(1, startupTicks) + Math.max(1, activeTicks)) {
+    return { phase: 'active', windup: 0, strike: drive, activeAlpha: 1 };
+  }
+  const elapsed = (actionTick - startupTicks - activeTicks) / Math.max(1, endlagTicks);
+  return { phase: 'endlag', windup: 0, strike: drive, activeAlpha: clamp(1 - elapsed * 2.2, 0, 1) };
+}
 
-  if (tick < s) {
-    const t = clamp(tick / s, 0, 1);
-    return { phase: 'startup', windup: t * t, strike: 0, activeAlpha: 0 };
-  }
-  if (tick < s + a) {
-    const t = clamp((tick - s + 0.5) / a, 0, 1);
-    return {
-      phase: 'active',
-      windup: Math.max(0, 1 - t * 2.5),
-      strike: easeOutBack(t),
-      activeAlpha: 1,
-    };
-  }
-  const t = clamp((tick - s - a) / e, 0, 1);
-  const settle = 1 - (1 - (1 - t) * (1 - t));
-  return {
-    phase: 'endlag',
-    windup: 0,
-    strike: settle,
-    activeAlpha: clamp(1 - t * 2.2, 0, 1),
-  };
+export function actorAttackDrive(p: PackedPlayer): number {
+  const state = p.actionState;
+  if (state === 'smash_charge') return -(0.65 + clamp(p.chargeRatio, 0, 1) * 0.35);
+  if (
+    !isAttackAction(state) &&
+    state !== 'special' &&
+    state !== 'up_special' &&
+    state !== 'down_special' &&
+    state !== 'ultimate'
+  )
+    return 0;
+  const timing = getAttackTiming(state);
+  return sampleAttackDrive(
+    p.actionTick,
+    timing.startupTicks,
+    timing.activeTicks,
+    timing.endlagTicks,
+  );
 }
 
 export function lerp(a: number, b: number, t: number): number {

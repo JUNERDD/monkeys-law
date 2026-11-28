@@ -16,7 +16,7 @@ export const hurricaneGaleHandler: ArenaEventHandler = {
     world.zones.push({
       id: zId,
       ownerModId: ENGINE_OWNER_MOD_ID,
-      x: 0,
+      x: world.arena.beltPlane ? (ev.focusX ?? 0) : 0,
       y: Math.round((pb.top + pb.bottom) * 0.15),
       radius: 260,
       effect: 'repel',

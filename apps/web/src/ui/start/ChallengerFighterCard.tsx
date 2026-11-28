@@ -58,7 +58,7 @@ export function ChallengerFighterCard({
   return (
     <section
       aria-label={messages.startScreen.fighterCardAria}
-      className="pointer-events-auto mt-1 flex w-full flex-col justify-end lg:mt-0 lg:w-[348px] lg:shrink-0 xl:w-[372px]"
+      className="va-start-fighter pointer-events-auto mt-1 flex w-full flex-col justify-end"
     >
       <div className="va-challenger-card va-pop-in overflow-hidden rounded-2xl border-[2.5px] border-[#181412] ring-1 ring-inset ring-[#d4a44a]/35">
         <div

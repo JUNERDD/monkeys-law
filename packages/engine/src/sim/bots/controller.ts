@@ -1,8 +1,10 @@
 import { clamp, getDifficultyPreset } from '@monkeys-law/shared';
 import { ingestPlayerInputForPlayer } from '../physics/inputIngestion.js';
 import type { PlayerInput, PlayerState, WorldState } from '../world.js';
+import { steerAroundBeltCover } from './beltCover.js';
 import {
   createBotContext,
+  findBeltSquadGuide,
   findNearestHostile,
   findRecoveryPlatform,
   makeBotInput,
@@ -28,6 +30,10 @@ export function computeBotInput(
   bot: PlayerState,
   rng: () => number,
 ): PlayerInput {
+  return steerAroundBeltCover(world, bot, decideBotInput(world, bot, rng));
+}
+
+function decideBotInput(world: WorldState, bot: PlayerState, rng: () => number): PlayerInput {
   const ctx = createBotContext(world, bot);
 
   const survivalDi = trySurvivalDi(bot, ctx);
@@ -47,7 +53,8 @@ export function computeBotInput(
   const courierFlee = tryCourierFlee(world, bot, ctx, rng);
   if (courierFlee) return courierFlee;
 
-  const { nearest, nearestDist } = findNearestHostile(world, bot);
+  const guide = findBeltSquadGuide(world, bot);
+  const { nearest, nearestDist } = findNearestHostile(world, bot, guide);
 
   if (bot.team === 'enemies') {
     const specialist = computePveEnemySpecialistInput(world, bot, ctx, nearest, nearestDist, rng);
@@ -63,7 +70,7 @@ export function computeBotInput(
   const defensiveGuard = tryDefensiveGuard(world, bot, ctx, nearest, nearestDist, rng);
   if (defensiveGuard) return defensiveGuard;
 
-  const targets = scanBotTargets(world, bot, ctx, nearestDist);
+  const targets = scanBotTargets(world, bot, ctx, nearestDist, guide);
   const draft = computeNavigationDraft(
     world,
     bot,
@@ -95,7 +102,14 @@ export function computeBotInput(
     downSkill: draft.downSkill,
     ultimate: draft.ultimate,
     throwItem: draft.throwItem,
-    aimX: nearest ? (nearest.x >= bot.x ? 1 : -1) : bot.facing,
+    aimX:
+      targets.targetProp && draft.attack
+        ? Math.sign(targets.targetProp.x - bot.x) || bot.facing
+        : nearest
+          ? nearest.x >= bot.x
+            ? 1
+            : -1
+          : bot.facing,
     aimY: draft.moveY,
   });
 }

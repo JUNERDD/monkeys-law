@@ -2,7 +2,8 @@ import { clamp, isChallengerFighterId } from '@monkeys-law/shared';
 import type { MapPickupKind, PackedPlayer } from '@monkeys-law/shared';
 import { drawHeldWeaponVector } from '../weapons/weaponVectorDraw.js';
 import type { RigRenderContext } from './bossRigCache.js';
-import { CEL_INK, CEL_INNER_LINE, drawCelSpecularDot, getContourWidth } from './celArtStyle.js';
+import { CEL_INK, getContourWidth } from './celArtStyle.js';
+import { drawCelBladeSheen } from './celRigPrimitives.js';
 import { drawExactSilhouetteHitFlash } from './hitFlashScratch.js';
 import { drawChallengerDefaultAccessory } from './mascotBodiesChallengers.js';
 import { drawFighterMascotBody } from './mascotBodiesSpecial.js';
@@ -15,34 +16,30 @@ export function drawCartoonHand(
   palette: HandPalette,
   side: 'back' | 'front',
 ): void {
-  const handR = Math.max(4.4, r * 0.26) * pose.scale;
+  const handR = Math.max(3.2, r * (side === 'front' ? 0.21 : 0.18)) * pose.scale;
   const shoulderX = side === 'front' ? r * 0.22 : -r * 0.24;
-  const shoulderY = r * 0.14;
+  const shoulderY = r * (side === 'front' ? 0.36 : 0.24);
   const distFromCenter = Math.hypot(pose.x, pose.y);
-  const inkW = getContourWidth(r, side === 'front' ? 0.92 : 0.84);
+  const inkW = getContourWidth(r, side === 'front' ? 0.7 : 0.64);
 
   ctx.save();
 
-  if (distFromCenter > r * 0.68) {
+  if (distFromCenter > r * 0.38) {
     const dx = pose.x - shoulderX;
     const dy = pose.y - shoulderY;
-    const len = Math.hypot(dx, dy);
-    if (len > r * 0.35) {
-      const startFrac = clamp((len - r * 0.5) / len, 0.2, 0.72);
-      const sx = shoulderX + dx * startFrac;
-      const sy = shoulderY + dy * startFrac;
-      ctx.strokeStyle = CEL_INK;
-      ctx.lineWidth = Math.max(5.2, handR * 0.88);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(pose.x, pose.y);
-      ctx.stroke();
-
-      ctx.strokeStyle = palette.stub;
-      ctx.lineWidth = Math.max(2.4, handR * 0.44);
-      ctx.stroke();
-    }
+    const bend = Math.max(0, 1 - Math.hypot(dx, dy) / (r * 1.25));
+    const elbowX = shoulderX + dx * 0.48 - handR * bend * 0.6;
+    const elbowY = shoulderY + dy * 0.48 + handR * bend * 1.25;
+    ctx.strokeStyle = CEL_INK;
+    ctx.lineWidth = handR * 1.03;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(shoulderX, shoulderY);
+    ctx.quadraticCurveTo(elbowX, elbowY, pose.x, pose.y);
+    ctx.stroke();
+    ctx.strokeStyle = palette.stub;
+    ctx.lineWidth = handR * 0.54;
+    ctx.stroke();
   }
 
   ctx.translate(pose.x, pose.y);
@@ -51,43 +48,54 @@ export function drawCartoonHand(
   // Wrist cuff
   ctx.fillStyle = palette.cuff;
   ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = Math.max(2.2, inkW * 0.85);
+  ctx.lineWidth = Math.max(1.4, inkW * 0.85);
   ctx.beginPath();
   ctx.roundRect(-handR * 1.04, -handR * 0.62, handR * 0.56, handR * 1.24, 2.2);
   ctx.fill();
   ctx.stroke();
 
-  // Chunky gloved/gauntlet hand
+  // The gauntlet plate breaks at the knuckles. Fingers splay on an open hand.
+  const reach = pose.style === 'open' ? 1.26 : pose.style === 'grip' ? 0.8 : 1.06;
   ctx.fillStyle = palette.glove;
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = inkW;
+  ctx.lineJoin = 'round';
   ctx.beginPath();
+  ctx.moveTo(-handR * 0.68, -handR * 0.52);
+  ctx.quadraticCurveTo(-handR * 0.18, -handR * 0.97, handR * reach * 0.62, -handR * 0.8);
+  ctx.lineTo(handR * reach * 0.96, -handR * 0.47);
   if (pose.style === 'open') {
-    ctx.ellipse(handR * 0.1, 0, handR * 1.06, handR * 0.82, 0, 0, Math.PI * 2);
-  } else if (pose.style === 'grip') {
-    ctx.ellipse(handR * 0.04, 0, handR * 0.92, handR * 0.86, 0, 0, Math.PI * 2);
-  } else {
-    ctx.ellipse(handR * 0.06, 0, handR * 0.98, handR * 0.86, 0, 0, Math.PI * 2);
+    ctx.lineTo(handR * 0.75, -handR * 0.04);
+    ctx.lineTo(handR * reach, handR * 0.1);
   }
+  ctx.quadraticCurveTo(handR * reach * 1.11, handR * 0.34, handR * reach * 0.77, handR * 0.63);
+  ctx.quadraticCurveTo(handR * 0.14, handR * 0.93, -handR * 0.54, handR * 0.65);
+  ctx.quadraticCurveTo(-handR * 0.94, handR * 0.26, -handR * 0.68, -handR * 0.52);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
-
-  // Thumb knuckle
+  ctx.fillStyle = 'rgba(52, 36, 38, 0.48)';
   ctx.beginPath();
-  ctx.ellipse(handR * 0.14, -handR * 0.66, handR * 0.42, handR * 0.3, -0.35, 0, Math.PI * 2);
+  ctx.moveTo(-handR * 0.61, handR * 0.14);
+  ctx.quadraticCurveTo(handR * 0.06, handR * 0.65, handR * reach * 0.89, handR * 0.27);
+  ctx.quadraticCurveTo(handR * reach * 0.55, handR * 0.93, -handR * 0.51, handR * 0.57);
   ctx.fill();
-  ctx.stroke();
-
-  if (side === 'front' && pose.style !== 'open') {
+  if (side === 'front') {
+    // A folded thumb sits across the grip. Its upper edge catches the light.
     ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = CEL_INNER_LINE;
+    ctx.lineWidth = Math.max(1.1, handR * 0.19);
     ctx.beginPath();
-    ctx.moveTo(handR * 0.26, -handR * 0.24);
-    ctx.lineTo(handR * 0.26, handR * 0.3);
+    ctx.moveTo(-handR * 0.36, -handR * 0.39);
+    ctx.quadraticCurveTo(handR * 0.08, -handR * 0.67, handR * 0.38, -handR * 0.28);
+    if (pose.style === 'grip') ctx.lineTo(handR * 0.15, handR * 0.13);
+    ctx.stroke();
+    ctx.strokeStyle = '#DFC393';
+    ctx.lineWidth = Math.max(1, handR * 0.2);
+    ctx.beginPath();
+    ctx.moveTo(-handR * 0.46, -handR * 0.58);
+    ctx.lineTo(handR * 0.04, -handR * 0.69);
     ctx.stroke();
   }
-
-  drawCelSpecularDot(ctx, handR * 0.3, -handR * 0.26, Math.max(1.3, handR * 0.22));
   ctx.restore();
 }
 
@@ -153,7 +161,15 @@ export function drawDefaultFighterAccessory(
     ctx.strokeStyle = CEL_INK;
     ctx.lineWidth = getContourWidth(r, 0.86);
     ctx.lineJoin = 'round';
-    drawCelBlade(ctx, r * 0.14, r * 0.94, r * 1.24, r * 0.19, r * 0.18, '#EF4444', '#B91C1C');
+    drawCelBlade(ctx, r * 0.14, r * 1.04, r * 1.47, r * 0.23, r * 0.16, '#D96655', '#8C3941');
+    ctx.fillStyle = '#FFD69E';
+    ctx.beginPath();
+    ctx.moveTo(r * 0.31, -r * 0.06);
+    ctx.lineTo(r * 1.31, -r * 0.035);
+    ctx.lineTo(r * 0.48, r * 0.04);
+    ctx.closePath();
+    ctx.fill();
+    drawCelBladeSheen(ctx, r * 0.35, -r * 0.17, r * 0.99, -r * 0.2, 1.7);
 
     ctx.fillStyle = '#22C55E';
     ctx.beginPath();

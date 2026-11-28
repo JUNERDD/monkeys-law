@@ -53,33 +53,23 @@ export class MascotSpringStore {
       let state = this.states.get(p.id);
       if (!state) {
         state = {
-          scaleX: 1,
-          scaleY: 1,
-          velX: 0,
-          velY: 0,
+          ...DEFAULT_SPRING_STATE,
           prevLifecycle: p.lifecycle,
           prevGrounded: p.grounded,
           prevAction: p.actionState,
+          prevActionTick: p.actionTick,
           prevDamagePct: p.damagePct,
           prevHp: p.hp,
           prevHitstunTicks: p.hitstunTicks,
           prevX: p.x,
           prevY: p.y,
-          hitFlashMs: 0,
-          hitJitterMs: 0,
-          hitJitterAmp: 0,
-          hitFreezeMs: 0,
-          freezeOffsetX: 0,
-          freezeOffsetY: 0,
-          recoilX: 0,
-          recoilY: 0,
-          impactAngle: 0,
-          impactSquashMs: 0,
+          prevZ: p.z ?? 0,
         };
         this.states.set(p.id, state);
       }
 
       if (dtMs > 0) {
+        state.contactMs = Math.max(0, state.contactMs - dtMs);
         state.hitFlashMs = Math.max(0, state.hitFlashMs - dtMs);
         state.hitJitterMs = Math.max(0, state.hitJitterMs - dtMs);
         state.hitFreezeMs = Math.max(0, state.hitFreezeMs - dtMs);
@@ -95,6 +85,7 @@ export class MascotSpringStore {
       const suddenDeathJump = dmgDelta >= 50 && p.hitstunTicks === 0 && !hpDrop;
 
       if (p.lifecycle !== 'ALIVE') {
+        state.contactMs = 0;
         state.hitFlashMs = 0;
         state.hitJitterMs = 0;
         state.hitJitterAmp = 0;
@@ -105,6 +96,7 @@ export class MascotSpringStore {
         state.recoilX = 0;
         state.recoilY = 0;
       } else if (justEnteredAlive || teleported || suddenDeathJump) {
+        state.contactMs = 0;
         state.hitFlashMs = 0;
         state.hitJitterMs = 0;
         state.hitJitterAmp = 0;
@@ -129,8 +121,13 @@ export class MascotSpringStore {
           state.hitJitterMs = 45 + weight * 35;
           state.hitJitterAmp = 2.5 + weight * 2.5;
           state.hitFreezeMs = 35 + weight * 50;
-          state.freezeOffsetX = clamp(state.prevX - p.x, -26, 26);
-          state.freezeOffsetY = clamp(state.prevY - p.y, -26, 26);
+          state.freezeOffsetX = 0;
+          state.freezeOffsetY = 0;
+          state.contactMs = 100 + weight * 55;
+          state.contactStrength = weight;
+          state.contactX = state.prevX;
+          state.contactY = state.prevY + state.prevZ;
+          state.contactDirectional = launchSpeed > 60;
           if (launchSpeed > 60) {
             state.impactAngle = Math.atan2(p.vy, p.vx);
             state.impactSquashMs = 90;
@@ -142,7 +139,8 @@ export class MascotSpringStore {
 
       if (state.hitFreezeMs > 0 && p.lifecycle === 'ALIVE') {
         state.freezeOffsetX = clamp(state.freezeOffsetX + (state.prevX - p.x), -28, 28);
-        state.freezeOffsetY = clamp(state.freezeOffsetY + (state.prevY - p.y), -28, 28);
+        const projectedDy = state.prevY - p.y + state.prevZ - (p.z ?? 0);
+        state.freezeOffsetY = clamp(state.freezeOffsetY + projectedDy, -28, 28);
       } else if (safeDt > 0) {
         const snapDecay = Math.exp(-28 * safeDt);
         state.freezeOffsetX *= snapDecay;
@@ -193,7 +191,7 @@ export class MascotSpringStore {
       if (
         p.lifecycle === 'ALIVE' &&
         p.actionState === 'item_use' &&
-        (state.prevAction !== 'item_use' || p.actionTick <= 1)
+        (state.prevAction !== 'item_use' || p.actionTick < state.prevActionTick)
       ) {
         const w = p.activeWeaponKind ?? p.heldItem;
         if (w === 'railgun' || w === 'slime_blaster' || w === 'frost_staff') {
@@ -235,11 +233,13 @@ export class MascotSpringStore {
       state.prevLifecycle = p.lifecycle;
       state.prevGrounded = p.grounded;
       state.prevAction = p.actionState;
+      state.prevActionTick = p.actionTick;
       state.prevDamagePct = p.damagePct;
       state.prevHp = p.hp;
       state.prevHitstunTicks = p.hitstunTicks;
       state.prevX = p.x;
       state.prevY = p.y;
+      state.prevZ = p.z ?? 0;
 
       let targetX = 1;
       let targetY = 1;
@@ -295,20 +295,21 @@ export function getActorVisualOffset(
   p: PackedPlayer,
   spring: MascotSpringState,
   nowMs: number,
+  reducedMotion = false,
+  out = { offsetX: 0, offsetY: 0 },
 ): { offsetX: number; offsetY: number } {
   let jitterX = 0;
   let jitterY = 0;
-  if (p.lifecycle === 'ALIVE' && spring.hitJitterMs > 0) {
+  if (!reducedMotion && p.lifecycle === 'ALIVE' && spring.hitJitterMs > 0) {
     const jitterRatio = clamp(spring.hitJitterMs / 65, 0.35, 1);
     const amp = spring.hitJitterAmp * jitterRatio;
     const seed = p.id.charCodeAt(0) + p.id.charCodeAt(p.id.length - 1);
     jitterX = Math.sin(nowMs * 0.43 + seed) * amp;
     jitterY = Math.cos(nowMs * 0.51 + seed * 1.3) * amp * 0.7;
   }
-  return {
-    offsetX: spring.freezeOffsetX + spring.recoilX + jitterX,
-    offsetY: spring.freezeOffsetY + spring.recoilY + jitterY,
-  };
+  out.offsetX = reducedMotion ? 0 : spring.freezeOffsetX + spring.recoilX + jitterX;
+  out.offsetY = reducedMotion ? 0 : spring.freezeOffsetY + spring.recoilY + jitterY;
+  return out;
 }
 
 export function isPlayerInEdgePanic(p: PackedPlayer, arena: PackedArena): boolean {

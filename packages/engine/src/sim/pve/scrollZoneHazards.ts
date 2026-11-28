@@ -159,7 +159,7 @@ export function stepBeltZoneHazard(world: WorldState, zone: PveScrollZoneDef): v
   } else if (zone.hazard === 'rapid_current' || zone.hazard === 'ice_gust') {
     const pushVx = zone.hazard === 'rapid_current' ? -85 : -65;
     for (const hero of getActiveHeroPlayers(world)) {
-      if (hero.lifecycle === 'ALIVE') {
+      if (hero.lifecycle === 'ALIVE' && hero.x >= zone.lockMinX && hero.x <= zone.lockMaxX) {
         hero.vx += pushVx;
       }
     }
@@ -262,7 +262,7 @@ export function spawnSingleZoneMinion(
   x: number,
   z: number,
 ): void {
-  const actor = spawnPveActor(world, {
+  spawnPveActor(world, {
     archetypeId,
     role: 'minion',
     side: 1,
@@ -271,7 +271,4 @@ export function spawnSingleZoneMinion(
     spawnMaxX: x + 60,
     spawnZ: z,
   });
-  if (actor) {
-    actor.z = z;
-  }
 }

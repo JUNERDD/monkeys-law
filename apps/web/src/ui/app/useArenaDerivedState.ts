@@ -45,7 +45,9 @@ export function useArenaDerivedState(s: ArenaSessionState) {
     isMatchActivePhase(s.activePhase);
   const isStartScreenVisible = !s.isInRoom && s.previewDeckId === null;
   const canOpenServerProviders = Boolean(
-    s.providerAccess && (s.providerAccess.canManage || s.providerAccess.requiresToken),
+    s.playNetworkMode === 'online' &&
+    s.providerAccess &&
+    (s.providerAccess.canManage || s.providerAccess.requiresToken),
   );
   const roomActiveRules = s.roomState?.activeRules;
   const displayedRevealCards = useMemo(

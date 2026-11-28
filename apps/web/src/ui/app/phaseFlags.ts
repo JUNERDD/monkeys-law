@@ -1,13 +1,10 @@
 import type { GamePhase, PackedPveState } from '@monkeys-law/shared';
 
-const MODAL_BLOCKING_PHASES: ReadonlySet<GamePhase> = new Set<GamePhase>([
+const MATCH_MODAL_PHASES: ReadonlySet<GamePhase> = new Set<GamePhase>([
   'WISH_PHASE',
   'COMPILING',
   'CARD_REVEAL',
   'MATCH_AWARDS',
-  'WORLD_MAP',
-  'PVE_TOWN',
-  'PVE_CROSSROADS',
   'STORY_BRIEFING',
   'CHAPTER_COMPLETE',
   'CAMPAIGN_VICTORY',
@@ -36,9 +33,18 @@ export function isInteractiveCutsceneActive(pveState?: PackedPveState | null): b
 export function isModalBlockingPhase(phase: GamePhase, pveState?: PackedPveState | null): boolean {
   if (isWalkableTownPhase(phase, pveState)) return false;
   if (isInteractiveCutsceneActive(pveState)) return false;
-  return MODAL_BLOCKING_PHASES.has(phase);
+  return (
+    phase === 'WORLD_MAP' ||
+    phase === 'PVE_TOWN' ||
+    phase === 'PVE_CROSSROADS' ||
+    isBlockingMatchModalPhase(phase)
+  );
 }
 
 export function isMatchActivePhase(phase: GamePhase): boolean {
   return MATCH_ACTIVE_PHASES.has(phase);
+}
+
+export function isBlockingMatchModalPhase(phase: GamePhase): boolean {
+  return MATCH_MODAL_PHASES.has(phase);
 }

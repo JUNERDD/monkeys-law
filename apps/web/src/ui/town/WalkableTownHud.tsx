@@ -13,7 +13,8 @@ import { pickBilingualText } from '../../i18n/serverText.js';
 import { useTouchHudActive } from '../mobile/touchHudMode.js';
 import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
 import { useInputMode } from '../mobile/useMobileShellEffects.js';
-import { HeroStatsPanel } from '../worldMap/HeroStatsPanel.js';
+import { BlacksmithArmoryModal } from '../worldMap/BlacksmithArmoryModal.js';
+import { HeroStatsDialog } from './HeroStatsDialog.js';
 import { TownHubOverlay } from './TownHubOverlay.js';
 import { WalkableTownPropDock } from './WalkableTownPropDock.js';
 import { WalkableTownPropDrawer } from './WalkableTownPropDrawer.js';
@@ -53,6 +54,7 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
   const isTouchMode = isTouchHud || activeInputMode === 'touch';
   const [activeDrawer, setActiveDrawer] = useState<WalkableTownDrawerServiceKind | null>(null);
   const [pendingPropId, setPendingPropId] = useState<string | null>(null);
+  const [armoryOpen, setArmoryOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [fullDirectoryOpen, setFullDirectoryOpen] = useState(false);
   const resolvedTownId: PveTownId = pveState.currentTownId ?? 'town_oakhaven';
@@ -68,10 +70,11 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
     () => findNearbyWalkableProp(stageDef.props, localPlayer?.x, localPlayer?.z, cycleLayer),
     [stageDef.props, localPlayer?.x, localPlayer?.z, cycleLayer],
   );
+  const dialogOpen = activeDrawer !== null || fullDirectoryOpen || statsOpen || armoryOpen;
   useEffect(() => {
-    onDrawerOpenChange?.(activeDrawer !== null || fullDirectoryOpen);
+    onDrawerOpenChange?.(dialogOpen);
     return () => onDrawerOpenChange?.(false);
-  }, [activeDrawer, fullDirectoryOpen, onDrawerOpenChange]);
+  }, [dialogOpen, onDrawerOpenChange]);
 
   const clearPendingProp = useCallback(() => setPendingPropId(null), []);
   const handleActivateInRangeProp = useCallback(
@@ -105,7 +108,7 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
     playerX: localPlayer?.x,
     playerZ: localPlayer?.z,
     pendingPropId,
-    disabled: activeDrawer !== null || fullDirectoryOpen,
+    disabled: dialogOpen,
     onClearPendingProp: clearPendingProp,
     onActivateInRangeProp: handleActivateInRangeProp,
     ...(onMoveToProp ? { onMoveToProp } : {}),
@@ -124,37 +127,36 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
   const purchasedCurioIds = pveState.purchasedCurioIds ?? props.fallbackPurchasedCurioIds ?? [];
   const talkedNpcIds = pveState.talkedNpcIds ?? props.fallbackTalkedNpcIds ?? [];
 
-  if (fullDirectoryOpen) {
-    return (
-      <TownHubOverlay
-        pveState={pveState}
-        localPlayerId={localPlayerId}
-        isHost={isHost}
-        isLocalSolo={isLocalSolo}
-        fallbackPartyGold={partyGold}
-        fallbackHeroProgress={heroProgress}
-        fallbackForgedGear={forgedGear}
-        fallbackTalkedNpcIds={talkedNpcIds}
-        {...(activeTownBuff ? { fallbackActiveTownBuff: activeTownBuff } : {})}
-        fallbackActiveBounties={activeBounties}
-        fallbackCompletedBountyIds={completedBountyIds}
-        fallbackPurchasedCurioIds={purchasedCurioIds}
-        sketchBrawlMatches={props.sketchBrawlMatches ?? 0}
-        onTalkNpc={props.onTalkNpc}
-        onOrderMeal={props.onOrderMeal}
-        onAcceptBounty={props.onAcceptBounty}
-        onClaimBounty={props.onClaimBounty}
-        onBuyCurio={props.onBuyCurio}
-        onLeaveTown={() => setFullDirectoryOpen(false)}
-        {...(props.onAllocateStat ? { onAllocateStat: props.onAllocateStat } : {})}
-        {...(props.onEquipLoadout ? { onEquipLoadout: props.onEquipLoadout } : {})}
-        {...(props.onBuyItem ? { onBuyItem: props.onBuyItem } : {})}
-        onEnterPvpMode={props.onEnterPvpMode}
-        onOpenDeckReplay={props.onOpenDeckReplay}
-        {...(props.onOpenCodex ? { onOpenCodex: props.onOpenCodex } : {})}
-      />
-    );
-  }
+  const directory = fullDirectoryOpen ? (
+    <TownHubOverlay
+      pveState={pveState}
+      localPlayerId={localPlayerId}
+      isHost={isHost}
+      isLocalSolo={isLocalSolo}
+      fallbackPartyGold={partyGold}
+      fallbackHeroProgress={heroProgress}
+      fallbackForgedGear={forgedGear}
+      fallbackTalkedNpcIds={talkedNpcIds}
+      {...(activeTownBuff ? { fallbackActiveTownBuff: activeTownBuff } : {})}
+      fallbackActiveBounties={activeBounties}
+      fallbackCompletedBountyIds={completedBountyIds}
+      fallbackPurchasedCurioIds={purchasedCurioIds}
+      sketchBrawlMatches={props.sketchBrawlMatches ?? 0}
+      onTalkNpc={props.onTalkNpc}
+      onOrderMeal={props.onOrderMeal}
+      onAcceptBounty={props.onAcceptBounty}
+      onClaimBounty={props.onClaimBounty}
+      onBuyCurio={props.onBuyCurio}
+      onClose={() => setFullDirectoryOpen(false)}
+      onLeaveTown={() => setFullDirectoryOpen(false)}
+      {...(props.onAllocateStat ? { onAllocateStat: props.onAllocateStat } : {})}
+      {...(props.onEquipLoadout ? { onEquipLoadout: props.onEquipLoadout } : {})}
+      {...(props.onBuyItem ? { onBuyItem: props.onBuyItem } : {})}
+      onEnterPvpMode={props.onEnterPvpMode}
+      onOpenDeckReplay={props.onOpenDeckReplay}
+      {...(props.onOpenCodex ? { onOpenCodex: props.onOpenCodex } : {})}
+    />
+  ) : null;
 
   const townName = pickBilingualText(townDef.name, townDef.nameZh, locale);
   const kingdomName = kingdomDef
@@ -200,21 +202,6 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
         onLeaveTown={props.onLeaveTown}
       />
 
-      {statsOpen && (
-        <div
-          data-testid="walkable-town-stats-popover"
-          className="va-scrollbar pointer-events-auto flex max-h-[calc(100dvh-110px)] justify-end overflow-y-auto py-1"
-        >
-          <HeroStatsPanel
-            heroProgress={heroProgress}
-            partyGold={partyGold}
-            canAllocate={Boolean(props.onAllocateStat)}
-            onAllocateStat={(stat) => props.onAllocateStat?.(stat)}
-            onOpenArmory={() => setActiveDrawer('armory')}
-          />
-        </div>
-      )}
-
       <WalkableTownPropDock
         visibleProps={visibleProps}
         nearbyProp={nearbyProp}
@@ -229,6 +216,7 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
         onToggleStats={() => setStatsOpen((open) => !open)}
       />
 
+      {directory}
       {activeDrawer && (
         <WalkableTownPropDrawer
           serviceKind={activeDrawer}
@@ -250,17 +238,35 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
           onAcceptBounty={props.onAcceptBounty}
           onClaimBounty={props.onClaimBounty}
           onBuyCurio={props.onBuyCurio}
-          onOpenArmory={() => setActiveDrawer('armory')}
-          onToggleHeroStats={() => {
-            setActiveDrawer(null);
-            setStatsOpen((open) => !open);
-          }}
+          onOpenArmory={() => setArmoryOpen(true)}
+          onToggleHeroStats={() => setStatsOpen(true)}
           {...(props.onEquipLoadout ? { onEquipLoadout: props.onEquipLoadout } : {})}
           {...(props.onBuyItem ? { onBuyItem: props.onBuyItem } : {})}
           onEnterPvpMode={props.onEnterPvpMode}
           onOpenDeckReplay={props.onOpenDeckReplay}
           onLeaveTown={props.onLeaveTown}
           onClose={() => setActiveDrawer(null)}
+        />
+      )}
+      {statsOpen && (
+        <HeroStatsDialog
+          onClose={() => setStatsOpen(false)}
+          heroProgress={heroProgress}
+          partyGold={partyGold}
+          canAllocate={Boolean(props.onAllocateStat)}
+          onAllocateStat={(stat) => props.onAllocateStat?.(stat)}
+          onOpenArmory={() => setArmoryOpen(true)}
+        />
+      )}
+
+      {armoryOpen && (
+        <BlacksmithArmoryModal
+          heroProgress={heroProgress}
+          partyGold={partyGold}
+          forgedGear={forgedGear}
+          onEquipLoadout={(payload) => props.onEquipLoadout?.(payload)}
+          onBuyItem={(kind, id) => props.onBuyItem?.(kind, id)}
+          onClose={() => setArmoryOpen(false)}
         />
       )}
     </div>

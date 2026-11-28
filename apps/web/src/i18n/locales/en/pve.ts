@@ -67,6 +67,24 @@ export const EN_PVE_MESSAGES: PveMessages = {
     nextChapterCta: (title) => `Next: ${title}`,
     finishCampaignCta: 'Claim Victory',
     continueCta: 'Next Chapter',
+    saveImport: {
+      title: 'Import an older campaign save',
+      instructions: (key) =>
+        `On the old game site, open Local Storage in Developer Tools. Copy the value of ${key}, or its v2 or v1 equivalent, and paste it below.`,
+      pasteLabel: 'Campaign save JSON',
+      preview: 'Preview save',
+      current: 'Current save',
+      incoming: 'Imported save',
+      summary: (chapters, gold) =>
+        `${chapters} ${chapters === 1 ? 'chapter cleared' : 'chapters cleared'} · ${gold} gold`,
+      replaceNotice: 'Confirm to replace the campaign progress saved on this device.',
+      confirm: 'Replace current save',
+      success: 'Campaign save imported.',
+      invalid: 'This is not a valid campaign save. Copy the entire JSON value from the old game.',
+      empty: 'This save contains no campaign progress.',
+      tooLarge: 'The save exceeds the 128 KiB limit.',
+      storage: 'Could not write the save to local storage. Your current progress is intact.',
+    },
     codexTitle: 'Campaign Codex & Secrets',
     codexSubtitle: (chapters, sideQuests, secrets) =>
       `${chapters}/20 Chapters · ${sideQuests}/10 Side Quests · ${secrets}/6 Hidden Secrets`,
@@ -180,6 +198,8 @@ export const EN_PVE_MESSAGES: PveMessages = {
     crossroadsHostOnly: 'Host is negotiating with the Chronicler...',
     goArrowBanner: 'GO! ➔',
     goArrowSub: 'Advance right to the next encounter!',
+    goArrowBannerLeft: '← GO!',
+    goArrowSubLeft: 'Head left to the next encounter!',
     zoneCounter: (zone, total) => `Zone ${zone}/${total}`,
     zoneOutpostDefense: 'Outpost Holdout',
     zoneWayfarerCamp: 'Wayfarer Camp',

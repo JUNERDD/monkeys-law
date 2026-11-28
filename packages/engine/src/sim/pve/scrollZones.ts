@@ -9,9 +9,9 @@ import {
   sanitizeText,
 } from '@monkeys-law/shared';
 import { pushCoalescedShake } from '../combat/combatTypes.js';
-import type { WorldState } from '../world.js';
+import { isPveSquadHero, type WorldState } from '../world.js';
 import { emitBossBanterIfEligible } from './bossBehaviors.js';
-import { cleanupPveEnemyHazards, getActiveHeroPlayers } from './campaignState.js';
+import { cleanupPveEnemyHazards } from './campaignState.js';
 import { emitStoryDialogueBubbles, startMissionCutsceneTrigger } from './cutsceneRunner.js';
 import { reviveDownedHeroesOnWaveClear } from './reviveSystem.js';
 import {
@@ -23,14 +23,29 @@ import {
 import {
   awardOutpostDefenseClearBonus,
   countZoneTotalExpectedEnemies,
-  ensureBeltZonePropsSpawned,
   stepOutpostDefenseTimer,
   stepZoneReinforcementWaves,
   triggerWayfarerCampEncounter,
 } from './scrollZoneMechanics.js';
+import { findScrollObjectiveProp } from './scrollZoneProps.js';
 import { drainPendingWaveSpawns, spawnPveActor } from './spawner.js';
 
 export { spawnSingleZoneMinion };
+
+function squadReached(world: WorldState, fromX: number, toX: number): boolean {
+  let humanAlive = false;
+  let botInRange = false;
+  for (const hero of world.players) {
+    if (!isPveSquadHero(hero) || !hero.connected || hero.lifecycle !== 'ALIVE') continue;
+    const inRange = hero.x >= fromX && hero.x <= toX;
+    if (hero.isBot) botInRange ||= inRange;
+    else {
+      if (inRange) return true;
+      humanAlive = true;
+    }
+  }
+  return !humanAlive && botInRange;
+}
 
 export function activateScrollZone(world: WorldState, zoneIndex: number): void {
   const pve = world.pve;
@@ -43,9 +58,6 @@ export function activateScrollZone(world: WorldState, zoneIndex: number): void {
   if (!spec || !zone) {
     return;
   }
-
-  ensureBeltZonePropsSpawned(world, spec, zoneIndex);
-  ensureBeltZonePropsSpawned(world, spec, zoneIndex + 1);
 
   pve.scrollZoneIndex = zoneIndex;
   pve.scrollZoneActive = true;
@@ -69,26 +81,21 @@ export function activateScrollZone(world: WorldState, zoneIndex: number): void {
   const objLabels = formatScrollZoneObjective(zone.kind, zoneIndex, spec.zones.length);
   pve.waveObjectiveLabel = objLabels.label;
   pve.waveObjectiveLabelZh = objLabels.labelZh;
+  pve.waveFocusX = zone.triggerX;
+  pve.waveFocusY = bp.groundY;
+  if (zone.kind === 'outpost_defense') {
+    pve.beaconX = zone.triggerX;
+    pve.beaconY = bp.groundY;
+  }
 
   pve.scrollBounds = {
     minX: zone.lockMinX,
     maxX: zone.lockMaxX,
-    locked: true,
+    locked: false,
     goArrow: false,
     zoneIndex,
     totalZones: spec.zones.length,
   };
-
-  // Gently pull lagging alive co-op heroes inside the locked camera arena without stacking
-  const activeHeroes = getActiveHeroPlayers(world);
-  for (let hi = 0; hi < activeHeroes.length; hi++) {
-    const hero = activeHeroes[hi]!;
-    if (hero.lifecycle !== 'ALIVE') continue;
-    const minX = zone.lockMinX + hero.radius + 24;
-    const maxX = zone.lockMaxX - hero.radius - 24;
-    if (hero.x < minX) hero.x = clamp(minX + hi * 44, minX, maxX);
-    else if (hero.x > maxX) hero.x = clamp(maxX - hi * 44, minX, maxX);
-  }
 
   const mission = getCampaignMission(pve.missionId);
   const effectiveBossId =
@@ -189,7 +196,7 @@ export function activateScrollZone(world: WorldState, zoneIndex: number): void {
 }
 
 /**
- * Steps seamless belt-scroll lock-zones, `"GO! ➔"` progression, and chapter completion.
+ * Tracks encounter objectives independently of player travel along the chapter road.
  * Returns `true` if handled as a `belt_scroll` stage.
  */
 export function stepBeltScrollZones(world: WorldState): boolean {
@@ -207,19 +214,13 @@ export function stepBeltScrollZones(world: WorldState): boolean {
     return true;
   }
 
-  // 1. Waiting for heroes to advance past `zone.triggerX`
   if (!pve.scrollZoneActive) {
-    const heroes = getActiveHeroPlayers(world);
-    const crossedTrigger = heroes.some(
-      (h) => h.lifecycle === 'ALIVE' && h.x >= currentZone.triggerX,
-    );
-    if (crossedTrigger) {
+    if (squadReached(world, currentZone.triggerX, currentZone.lockMaxX)) {
       activateScrollZone(world, pve.scrollZoneIndex);
     }
     return true;
   }
 
-  // 2. Active locked zone: tick elapsed time, reinforcements, hazards & holdout timer
   pve.scrollZoneElapsedSec += DT;
   const hasPendingReinforcements = stepZoneReinforcementWaves(world, currentZone);
   stepBeltZoneHazard(world, currentZone);
@@ -237,23 +238,6 @@ export function stepBeltScrollZones(world: WorldState): boolean {
     activeEnemies,
     hasPendingReinforcements,
   );
-  if (holdoutActive) {
-    activeEnemies = pve.pendingSpawns.length;
-    for (let i = 0; i < world.players.length; i++) {
-      const p = world.players[i];
-      if (p && p.team === 'enemies' && (p.lifecycle === 'ALIVE' || p.lifecycle === 'FALLING')) {
-        activeEnemies += 1;
-      }
-    }
-  }
-
-  const inZoneRange = (x: number): boolean =>
-    x >= currentZone.lockMinX - 80 && x <= currentZone.lockMaxX + 120;
-  const hasBlockingGate = world.arena.props.some(
-    (pr) => pr.kind === 'castle_gate' && inZoneRange(pr.x),
-  );
-  const hasCorruptedCrystal = world.arena.props.some((pr) => pr.corrupted && inZoneRange(pr.x));
-
   if (currentZone.kind === 'boss_arena') {
     const boss = world.players.find(
       (p) => p.role === 'boss' && (p.lifecycle === 'ALIVE' || p.lifecycle === 'FALLING'),
@@ -275,17 +259,32 @@ export function stepBeltScrollZones(world: WorldState): boolean {
     return true;
   }
 
+  const objectiveProp = findScrollObjectiveProp(world);
+  const focus = holdoutActive
+    ? undefined
+    : (objectiveProp ?? world.players.find((p) => p.team === 'enemies' && p.lifecycle === 'ALIVE'));
+  pve.waveFocusX = focus?.x ?? currentZone.triggerX;
+  pve.waveFocusY = focus?.y ?? spec.beltPlane.groundY;
   pve.waveObjectiveProgress = Math.min(pve.waveObjectiveTarget, pve.enemiesDefeatedInWave);
-  if (
-    !hasPendingReinforcements &&
-    !holdoutActive &&
-    activeEnemies === 0 &&
-    !hasBlockingGate &&
-    !hasCorruptedCrystal
-  ) {
+  if (!hasPendingReinforcements && !holdoutActive && activeEnemies === 0) {
+    if (objectiveProp) {
+      const gate = objectiveProp.kind === 'castle_gate';
+      pve.waveObjectiveLabel = gate ? 'Break the castle gate' : 'Shatter the corrupted crystal';
+      pve.waveObjectiveLabelZh = gate ? '击破城门' : '击碎腐化水晶';
+      pve.waveObjectiveProgress = 0;
+      pve.waveObjectiveTarget = 1;
+      return true;
+    }
     if (currentZone.kind === 'outpost_defense') {
       awardOutpostDefenseClearBonus(world);
     } else if (currentZone.kind === 'wayfarer_camp' && currentZone.campEncounter) {
+      if (!squadReached(world, currentZone.lockMinX, currentZone.lockMaxX)) {
+        pve.waveObjectiveLabel = 'Return to the wayfarer camp';
+        pve.waveObjectiveLabelZh = '返回旅人营地';
+        pve.waveObjectiveProgress = 0;
+        pve.waveObjectiveTarget = 1;
+        return true;
+      }
       triggerWayfarerCampEncounter(world, currentZone.campEncounter);
     }
 
@@ -302,16 +301,17 @@ export function stepBeltScrollZones(world: WorldState): boolean {
       return true;
     }
 
-    ensureBeltZonePropsSpawned(world, spec, nextIdx);
     pve.scrollZoneIndex = nextIdx;
     pve.waveIndex = nextIdx + 1;
     world.round = pve.waveIndex;
-    pve.waveObjectiveLabel = `GO! Advance to Zone ${nextIdx + 1}/${spec.zones.length}`;
-    pve.waveObjectiveLabelZh = `前进！前往第 ${nextIdx + 1}/${spec.zones.length} 战区`;
+    pve.waveObjectiveLabel = `Reach Zone ${nextIdx + 1}/${spec.zones.length}`;
+    pve.waveObjectiveLabelZh = `前往第 ${nextIdx + 1}/${spec.zones.length} 战区`;
+    pve.waveFocusX = nextZone.triggerX;
+    pve.waveFocusY = spec.beltPlane.groundY;
     pve.waveObjectiveProgress = 0;
     pve.waveObjectiveTarget = 1;
     pve.scrollBounds = {
-      minX: Math.max(0, currentZone.lockMinX),
+      minX: nextZone.lockMinX,
       maxX: nextZone.lockMaxX,
       locked: false,
       goArrow: true,
@@ -319,16 +319,15 @@ export function stepBeltScrollZones(world: WorldState): boolean {
       totalZones: spec.zones.length,
     };
 
-    // Seamless "GO! ➔" transition WITHOUT freezing in WAVE_CLEAR / ROUND_INTRO!
     world.events.push(
       { k: 'sfx', id: 'go_arrow_horn' },
       { k: 'voice', id: 'go_arrow' },
       {
         k: 'announce',
-        text: 'GO! ➔ ADVANCE!',
-        textZh: '前进！➔ 继续突围！',
+        text: 'NEXT ENCOUNTER READY!',
+        textZh: '下一战区已就绪！',
         tone: 'hype',
-        icon: '➡️',
+        icon: '⚑',
         voiceId: 'go_arrow',
       },
     );

@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ENEMY_ARCHETYPES, ENEMY_ARCHETYPE_IDS, FIGHTER_IDS } from '@monkeys-law/shared';
+import {
+  ATTACK_KIT,
+  ENEMY_ARCHETYPES,
+  ENEMY_ARCHETYPE_IDS,
+  FIGHTER_IDS,
+} from '@monkeys-law/shared';
 import type { PackedArena, PackedPlayer } from '@monkeys-law/shared';
 import {
+  computeWeaponWindupAngle,
   clearBossRigCache,
   clearMinionRigCache,
   clearSecondarySpringPool,
@@ -14,6 +20,7 @@ import {
   clearHitFlashScratch,
   drawExactSilhouetteHitFlash,
 } from '../render/mascot/hitFlashScratch.js';
+import { drawActorContact } from '../render/mascot/mascotCombatPose.js';
 import { drawFighterMascotBody } from '../render/mascot/mascotBodiesSpecial.js';
 import { drawPlayersLayer } from '../render/mascot/mascotLayer.js';
 import { MascotSpringStore } from '../render/mascot/mascotSprings.js';
@@ -207,6 +214,62 @@ describe('Phase-2 3-Tier Cel Rig Craft, Caching & Idle Eyes Regression', () => {
     clearSecondarySpringPool();
     clearHitFlashScratch();
     globalThis.OffscreenCanvas = origOffscreen;
+  });
+
+  it('releases the enemy blade on the same tick as the hitbox, then settles into recovery', () => {
+    const raider = makePlayer({ enemyKind: 'ironpaw_raider', actionState: 'jab_1' });
+    const { startupTicks, activeTicks, endlagTicks } = ATTACK_KIT.jab1;
+    const windup = computeWeaponWindupAngle({ ...raider, actionTick: startupTicks - 1 });
+    const contact = computeWeaponWindupAngle({ ...raider, actionTick: startupTicks });
+    const recovery = computeWeaponWindupAngle({
+      ...raider,
+      actionTick: startupTicks + activeTicks + 1,
+    });
+    const rest = computeWeaponWindupAngle({
+      ...raider,
+      actionTick: startupTicks + activeTicks + endlagTicks,
+    });
+    expect(windup).toBeLessThan(0);
+    expect(contact).toBeGreaterThan(0);
+    expect(recovery).toBeLessThan(contact);
+    expect(rest).toBe(0);
+  });
+
+  it('anchors contact to the struck lane and keeps a static localized cue in reduced motion', () => {
+    const springs = new MascotSpringStore();
+    const base = makePlayer({ x: 200, y: 400, z: 56, hp: 80, maxHp: 80 });
+    springs.step([base], 0);
+    springs.step(
+      [
+        {
+          ...base,
+          x: 210,
+          z: 62,
+          vx: 500,
+          vy: -200,
+          hp: 55,
+          actionState: 'hitstun',
+          hitstunTicks: 6,
+        },
+      ],
+      0.016,
+    );
+    const spring = springs.get(base.id);
+    expect(spring.contactX).toBe(200);
+    expect(spring.contactY).toBe(456);
+    expect(spring.freezeOffsetX).toBe(-10);
+    expect(spring.freezeOffsetY).toBe(-6);
+    const normal = createMockCtx();
+    const reduced = createMockCtx();
+    drawActorContact(normal.ctx, spring, base.radius, false);
+    drawActorContact(reduced.ctx, spring, base.radius, true);
+    expect(normal.ctx.rotate).toHaveBeenCalledWith(Math.atan2(-200, 500));
+    expect(normal.ctx.scale).toHaveBeenCalled();
+    expect(reduced.ctx.translate).toHaveBeenCalledWith(200, 456);
+    expect(reduced.ctx.scale).not.toHaveBeenCalled();
+    expect(reduced.fillStyles).toContain('#FFE7A3');
+    for (let frame = 0; frame < 6; frame++) springs.step([{ ...base, x: 220, hp: 55 }], 0.033);
+    expect(springs.get(base.id).contactMs).toBe(0);
   });
 
   it('does NOT draw XX dead eyes on idle ALIVE Bramble, and DOES draw XX eyes during hitstun', () => {

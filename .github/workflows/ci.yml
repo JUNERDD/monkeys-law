@@ -52,9 +52,63 @@ jobs:
       - name: Run unit & integration tests
         run: pnpm test
 
+  desktop:
+    name: Desktop installer (${{ matrix.os }})
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm desktop:package
+      - name: Install and launch the Linux client
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth ./apps/desktop/dist/*.deb
+          xvfb-run -a node apps/desktop/tests/smokeInstalled.mjs /usr/bin/monkeys-law
+      - name: Launch the macOS client from the disk image
+        if: runner.os == 'macOS'
+        run: |
+          mkdir "$RUNNER_TEMP/game-image"
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/game-image" apps/desktop/dist/*.dmg
+          node apps/desktop/tests/smokeInstalled.mjs "$RUNNER_TEMP/game-image/Monkey's Law.app/Contents/MacOS/Monkey's Law"
+          hdiutil detach "$RUNNER_TEMP/game-image"
+      - name: Install and launch the Windows client
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem apps/desktop/dist/*.exe).FullName
+          $destination = Join-Path $env:RUNNER_TEMP 'ml-game-client'
+          $install = Start-Process $installer -ArgumentList '/S', "/D=$destination" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "Installer exited with $($install.ExitCode)" }
+          $game = Join-Path $destination "Monkey's Law.exe"
+          if (-not (Test-Path $game)) {
+            $game = (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs') -Recurse -Filter "Monkey's Law.exe" -File | Select-Object -First 1).FullName
+          }
+          if (-not $game) { throw 'The installed executable was not found.' }
+          node apps/desktop/tests/smokeInstalled.mjs $game
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            apps/desktop/dist/*.dmg
+            apps/desktop/dist/*.exe
+            apps/desktop/dist/*.deb
+
   deploy:
     name: Deploy to Render
-    needs: verify
+    needs: [verify, desktop]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5

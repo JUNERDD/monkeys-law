@@ -1,6 +1,12 @@
 import type { PlatformState, PlayerState, PropState } from './playerTypes.js';
 import type { MatchTelemetry, PlayerTelemetryStats, WorldState } from './worldTypes.js';
 
+type StagePoint = { readonly x: number; readonly y: number; readonly z?: number };
+
+export function stageDistance(world: WorldState, a: StagePoint, b: StagePoint): number {
+  return Math.hypot(a.x - b.x, a.y - b.y, world.arena.beltPlane ? (a.z ?? 0) - (b.z ?? 0) : 0);
+}
+
 export function createMatchTelemetry(): MatchTelemetry {
   return { byPlayer: new Map() };
 }

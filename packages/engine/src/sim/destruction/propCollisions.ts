@@ -44,10 +44,7 @@ function stepPlayerVsPropCollisions(
       if (!prop || detonatedIds.has(prop.id)) {
         continue;
       }
-      if (
-        prop.kind !== 'castle_gate' &&
-        !isWithinZLane(world, p.z, prop.z, BELT_MELEE_Z_TOLERANCE)
-      ) {
+      if (!isWithinZLane(world, p.z, prop.z, BELT_MELEE_Z_TOLERANCE)) {
         continue;
       }
       const left = prop.x - prop.w * 0.5;

@@ -11,86 +11,7 @@ import { isAttackAction } from './mascotTypes.js';
 
 export { drawMascotFeet } from './celArtStyle.js';
 
-export function drawBrambleSilhouette(
-  ctx: CanvasRenderingContext2D,
-  r: number,
-  p: PackedPlayer,
-  time: number,
-): void {
-  const inkW = getContourWidth(r);
-  const bob = computePuppetStrideBob(p, r, time);
-  const hy = -r * 0.16 + bob;
-  const hr = r * 0.74;
-
-  // Knight tunic + cross-belt
-  drawChunkyTunic(ctx, r, '#B91C1C', '#7F1D1D', '#5C3A21', '#FFE14D');
-
-  // Chunky berry-knight head (flat base + 22%-darker shadow crescent)
-  ctx.fillStyle = p.color || '#EF4444';
-  ctx.beginPath();
-  ctx.moveTo(0, hy - hr * 0.94);
-  ctx.bezierCurveTo(hr * 1.18, hy - hr * 0.88, hr * 1.06, hy + hr * 0.46, 0, hy + hr * 0.96);
-  ctx.bezierCurveTo(-hr * 1.06, hy + hr * 0.46, -hr * 1.18, hy - hr * 0.88, 0, hy - hr * 0.94);
-  ctx.closePath();
-  ctx.fill();
-
-  // Clean 2-tone cel shadow crescent on back edge
-  ctx.fillStyle = '#B4232A';
-  ctx.beginPath();
-  ctx.moveTo(-hr * 0.16, hy - hr * 0.9);
-  ctx.bezierCurveTo(-hr * 1.12, hy - hr * 0.82, -hr * 1.04, hy + hr * 0.44, 0, hy + hr * 0.94);
-  ctx.bezierCurveTo(
-    -hr * 0.56,
-    hy + hr * 0.48,
-    -hr * 0.58,
-    hy - hr * 0.44,
-    -hr * 0.16,
-    hy - hr * 0.9,
-  );
-  ctx.closePath();
-  ctx.fill();
-
-  // Crisp golden berry seeds
-  ctx.fillStyle = '#FEF08A';
-  for (const [sx, sy] of [
-    [-0.48, -0.06],
-    [-0.32, 0.36],
-    [0.12, 0.52],
-    [0.52, 0.28],
-    [-0.52, -0.44],
-  ] as const) {
-    ctx.beginPath();
-    ctx.ellipse(hr * sx, hy + hr * sy, hr * 0.08, hr * 0.05, 0.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  drawCelSpecularDot(ctx, hr * 0.34, hy - hr * 0.56, hr * 0.18, hr * 0.1);
-
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(0, hy - hr * 0.94);
-  ctx.bezierCurveTo(hr * 1.18, hy - hr * 0.88, hr * 1.06, hy + hr * 0.46, 0, hy + hr * 0.96);
-  ctx.bezierCurveTo(-hr * 1.06, hy + hr * 0.46, -hr * 1.18, hy - hr * 0.88, 0, hy - hr * 0.94);
-  ctx.closePath();
-  ctx.stroke();
-
-  // Leafy knight crest plume
-  ctx.fillStyle = '#43A047';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW * 0.85;
-  ctx.beginPath();
-  ctx.moveTo(-hr * 0.62, hy - hr * 0.72);
-  ctx.lineTo(-hr * 0.36, hy - hr * 1.26);
-  ctx.lineTo(-hr * 0.06, hy - hr * 0.9);
-  ctx.lineTo(hr * 0.16, hy - hr * 1.34);
-  ctx.lineTo(hr * 0.4, hy - hr * 0.9);
-  ctx.lineTo(hr * 0.66, hy - hr * 1.16);
-  ctx.lineTo(hr * 0.56, hy - hr * 0.72);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-}
+export { drawBrambleSilhouette } from './brambleKnight.js';
 
 export function drawVoltBeanSilhouette(
   ctx: CanvasRenderingContext2D,
@@ -167,21 +88,34 @@ export function drawVoltBeanSilhouette(
   ctx.quadraticCurveTo(-hr * 0.58, hy, -hr * 0.26, hy + hr * 0.78);
   ctx.stroke();
 
-  // Aviator goggles strap + cel yellow lenses
-  ctx.fillStyle = '#2B2420';
-  ctx.fillRect(-hr * 0.84, hy - hr * 0.62, hr * 1.68, hr * 0.28);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW * 0.8;
-  ctx.strokeRect(-hr * 0.84, hy - hr * 0.62, hr * 1.68, hr * 0.28);
-
-  ctx.fillStyle = '#FFE14D';
+  // The goggle strap turns around the round temple. Separate amber lens rims sit on it.
+  ctx.fillStyle = '#725340';
   ctx.beginPath();
-  ctx.arc(hr * 0.08, hy - hr * 0.48, hr * 0.25, 0, Math.PI * 2);
-  ctx.arc(hr * 0.56, hy - hr * 0.48, hr * 0.25, 0, Math.PI * 2);
+  ctx.moveTo(-hr * 0.85, hy - hr * 0.42);
+  ctx.quadraticCurveTo(-hr * 0.14, hy - hr * 0.66, hr * 0.78, hy - hr * 0.6);
+  ctx.lineTo(hr * 0.84, hy - hr * 0.38);
+  ctx.quadraticCurveTo(-hr * 0.18, hy - hr * 0.42, -hr * 0.88, hy - hr * 0.17);
+  ctx.closePath();
   ctx.fill();
+  ctx.lineWidth = inkW * 0.7;
   ctx.stroke();
-  drawCelSpecularDot(ctx, hr * 0.14, hy - hr * 0.54, hr * 0.08);
-  drawCelSpecularDot(ctx, hr * 0.62, hy - hr * 0.54, hr * 0.08);
+  for (let side = 0; side < 2; side++) {
+    const gx = hr * (side === 0 ? 0.01 : 0.51);
+    const gy = hy - hr * (side === 0 ? 0.49 : 0.52);
+    ctx.fillStyle = '#E6A44C';
+    ctx.beginPath();
+    ctx.ellipse(gx, gy, hr * (side === 0 ? 0.245 : 0.19), hr * 0.167, -0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#FFE49B';
+    ctx.lineWidth = inkW * 0.55;
+    ctx.beginPath();
+    ctx.moveTo(gx - hr * 0.09, gy + hr * 0.035);
+    ctx.lineTo(gx + hr * 0.04, gy - hr * 0.075);
+    ctx.stroke();
+    ctx.strokeStyle = CEL_INK;
+    ctx.lineWidth = inkW * 0.7;
+  }
 }
 
 export function drawAubergoliathSilhouette(
@@ -262,6 +196,23 @@ export function drawAubergoliathSilhouette(
   ctx.lineTo(hr * 0.52, hy - hr * 0.78);
   ctx.quadraticCurveTo(0, hy - hr * 0.62, -hr * 0.52, hy - hr * 0.78);
   ctx.fill();
+  ctx.stroke();
+
+  // A heavy plated shoulder balances the low brow and widens the weight-bearing side.
+  ctx.fillStyle = '#776080';
+  ctx.lineWidth = inkW * 0.72;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.61, r * 0.2);
+  ctx.quadraticCurveTo(-r * 1.03, r * 0.01, -r * 1.15, r * 0.38);
+  ctx.lineTo(-r * 0.94, r * 0.58);
+  ctx.quadraticCurveTo(-r * 0.72, r * 0.51, -r * 0.61, r * 0.2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#CFB689';
+  ctx.lineWidth = inkW * 0.6;
+  ctx.beginPath();
+  ctx.moveTo(-r * 1.03, r * 0.32);
+  ctx.quadraticCurveTo(-r * 0.88, r * 0.18, -r * 0.74, r * 0.22);
   ctx.stroke();
 }
 

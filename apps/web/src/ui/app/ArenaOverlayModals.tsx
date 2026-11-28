@@ -27,6 +27,7 @@ export interface ArenaOverlayModalsProps {
   readonly activeRelicIds: readonly CampaignRelicId[];
   readonly isHost: boolean;
   readonly campaignProgress: LocalCampaignProgress;
+  readonly onReplaceCampaignProgress?: (next: LocalCampaignProgress) => boolean;
   readonly sketchBrawlMatches?: number;
   readonly byokOpen: boolean;
   readonly codexOpen: boolean;
@@ -58,6 +59,7 @@ function ArenaOverlayModalsInner({
   activeRelicIds,
   isHost,
   campaignProgress,
+  onReplaceCampaignProgress,
   sketchBrawlMatches = 0,
   byokOpen,
   codexOpen,
@@ -109,6 +111,12 @@ function ArenaOverlayModalsInner({
       {codexOpen && (
         <LazyModalErrorBoundary zIndex="top" onClose={handleCloseCodex}>
           <LazyCampaignCodexModal
+            {...(!hasRoom && onReplaceCampaignProgress
+              ? {
+                  onReplaceCampaignProgress,
+                  partyGold: campaignProgress.partyGold ?? 0,
+                }
+              : {})}
             completedChapters={campaignProgress.completedChapters}
             completedSideQuests={campaignProgress.completedSideQuests}
             discoveredSecrets={campaignProgress.discoveredSecrets}

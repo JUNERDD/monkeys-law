@@ -65,6 +65,7 @@ export function computeExpansionEnemyInput(
   absDx: number,
   moveY: number,
   zAligned: boolean,
+  retreatRoom: boolean,
   rng: () => number,
 ): PlayerInput | null {
   switch (bot.enemyKind) {
@@ -97,7 +98,7 @@ export function computeExpansionEnemyInput(
 
     case 'pixel_drone': {
       // 20-Tick glitch sprite: nimble zigzag kiter firing cyan cursor lances
-      if (absDx < 120) {
+      if (absDx < 120 && retreatRoom) {
         return makeBotInput(bot, {
           moveX: -faceSign,
           moveY,

@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type {
@@ -13,13 +12,7 @@ import { CompileQueue } from '../api/compileQueue.js';
 import { DeckStore } from '../api/deckStore.js';
 import { openSharedSqliteDb } from '../api/sqliteDb.js';
 import { createMonkeysLawServer, type MonkeysLawServerInstance } from '../index.js';
-import {
-  TestWsClient,
-  VALID_MOD_CODE,
-  advanceUntilPhase,
-  removeTempDir,
-  waitUntil,
-} from './testHelpers.js';
+import { TestWsClient, VALID_MOD_CODE, advanceUntilPhase, waitUntil } from './testHelpers.js';
 
 // ---------------------------------------------------------------------------
 // Round-2 Audit Hardening Regressions (HIGH #2, MEDIUM #3/#5/#6, LOW #8/#9/#11)
@@ -37,7 +30,6 @@ describe('Round-2 Security & DoS Hardening Regressions', () => {
   const activeServers: MonkeysLawServerInstance[] = [];
   const activeClients: TestWsClient[] = [];
   const activeQueues: CompileQueue[] = [];
-  const tempDirs: string[] = [];
 
   afterEach(async () => {
     while (activeClients.length > 0) {
@@ -48,9 +40,6 @@ describe('Round-2 Security & DoS Hardening Regressions', () => {
     }
     while (activeQueues.length > 0) {
       await activeQueues.pop()!.dispose();
-    }
-    while (tempDirs.length > 0) {
-      removeTempDir(tempDirs.pop()!);
     }
   });
 
@@ -575,176 +564,6 @@ describe('Round-2 Security & DoS Hardening Regressions', () => {
     expect(queue.getWorkerHealthStats().activeSlots).toBe(1);
   });
 
-  it('[LOW #11] blocks symlinks escaping STATIC_WEB_DIR while serving valid static assets and SPA routes', async () => {
-    const staticDir = fs.mkdtempSync(path.join(os.tmpdir(), 'monkeys-law-static-'));
-    const secretDir = fs.mkdtempSync(path.join(os.tmpdir(), 'monkeys-law-outside-'));
-    tempDirs.push(staticDir, secretDir);
-
-    const outsideSecretFile = path.join(secretDir, 'secret.txt');
-    fs.writeFileSync(outsideSecretFile, 'TOP_SECRET_OUTSIDE_STATIC_ROOT', 'utf8');
-    fs.writeFileSync(
-      path.join(staticDir, 'index.html'),
-      '<!doctype html><title>SPA</title>',
-      'utf8',
-    );
-    fs.writeFileSync(path.join(staticDir, 'app.js'), 'console.log("ok");', 'utf8');
-    fs.mkdirSync(path.join(staticDir, 'art', 'stages'), { recursive: true });
-    fs.mkdirSync(path.join(staticDir, 'art', 'fighters'), { recursive: true });
-    fs.mkdirSync(path.join(staticDir, 'audio', 'bgm'), { recursive: true });
-    fs.writeFileSync(path.join(staticDir, 'art', 'stages', 'stage-crownhold-keep.jpg'), 'fake-jpg');
-    fs.writeFileSync(path.join(staticDir, 'art', 'fighters', 'fighter-bramble.png'), 'fake-png');
-    fs.writeFileSync(path.join(staticDir, 'art', 'icon.webp'), 'fake-webp');
-    fs.writeFileSync(path.join(staticDir, 'art', 'crest.svg'), '<svg></svg>');
-    fs.writeFileSync(path.join(staticDir, 'audio', 'bgm', 'battle-theme.mp3'), 'fake-mp3');
-    fs.writeFileSync(path.join(staticDir, 'audio', 'bgm', 'hit.wav'), 'fake-wav');
-    fs.writeFileSync(path.join(staticDir, 'audio', 'bgm', 'ambience.ogg'), 'fake-ogg');
-    fs.writeFileSync(path.join(staticDir, 'audio', 'bgm', 'voice.m4a'), 'fake-m4a');
-    fs.writeFileSync(path.join(staticDir, 'audio', 'bgm', 'chime.aac'), 'fake-aac');
-    fs.writeFileSync(path.join(staticDir, 'art', 'banner.avif'), 'fake-avif');
-    fs.writeFileSync(path.join(staticDir, 'art', 'ui-font.woff'), 'fake-woff');
-    fs.writeFileSync(
-      path.join(staticDir, 'manifest.webmanifest'),
-      '{"name":"Monkeys Law"}',
-      'utf8',
-    );
-    fs.mkdirSync(path.join(staticDir, 'assets'), { recursive: true });
-    fs.writeFileSync(path.join(staticDir, 'assets', 'bundle-abc123.js'), 'export const a = 1;');
-    fs.symlinkSync(outsideSecretFile, path.join(staticDir, 'escape.txt'));
-    fs.symlinkSync(outsideSecretFile, path.join(staticDir, 'assets', 'bundle-abc123.js.br'));
-
-    const prevCorsEnv = process.env['STATIC_CORS_ORIGIN'];
-    process.env['STATIC_CORS_ORIGIN'] = 'https://cdn-app.example.com';
-    let server: MonkeysLawServerInstance;
-    try {
-      server = createMonkeysLawServer({
-        config: {
-          port: 0,
-          decksDbPath: ':memory:',
-          staticWebDir: staticDir,
-        },
-      });
-    } finally {
-      if (prevCorsEnv === undefined) {
-        delete process.env['STATIC_CORS_ORIGIN'];
-      } else {
-        process.env['STATIC_CORS_ORIGIN'] = prevCorsEnv;
-      }
-    }
-    activeServers.push(server);
-    const bound = await server.listen(0);
-
-    // Valid static assets return accurate MIME types (including audio, image, font & manifest)
-    const assetRes = await fetch(`${bound.baseUrl}/app.js`);
-    expect(assetRes.status).toBe(200);
-    expect(await assetRes.text()).toContain('console.log("ok")');
-
-    const expectedMimeChecks: ReadonlyArray<readonly [string, string, string]> = [
-      [
-        '/art/stages/stage-crownhold-keep.jpg',
-        'image/jpeg',
-        'public, max-age=86400, stale-while-revalidate=604800',
-      ],
-      [
-        '/art/fighters/fighter-bramble.png',
-        'image/png',
-        'public, max-age=86400, stale-while-revalidate=604800',
-      ],
-      ['/art/icon.webp', 'image/webp', 'public, max-age=86400, stale-while-revalidate=604800'],
-      ['/art/banner.avif', 'image/avif', 'public, max-age=86400, stale-while-revalidate=604800'],
-      ['/art/crest.svg', 'image/svg+xml', 'public, max-age=86400, stale-while-revalidate=604800'],
-      ['/art/ui-font.woff', 'font/woff', 'public, max-age=86400, stale-while-revalidate=604800'],
-      [
-        '/audio/bgm/battle-theme.mp3',
-        'audio/mpeg',
-        'public, max-age=86400, stale-while-revalidate=604800',
-      ],
-      ['/audio/bgm/voice.m4a', 'audio/mp4', 'public, max-age=86400, stale-while-revalidate=604800'],
-      ['/audio/bgm/chime.aac', 'audio/aac', 'public, max-age=86400, stale-while-revalidate=604800'],
-      ['/audio/bgm/hit.wav', 'audio/wav', 'public, max-age=86400, stale-while-revalidate=604800'],
-      [
-        '/audio/bgm/ambience.ogg',
-        'audio/ogg',
-        'public, max-age=86400, stale-while-revalidate=604800',
-      ],
-      ['/manifest.webmanifest', 'application/manifest+json; charset=utf-8', 'no-cache'],
-    ];
-    for (const [assetPath, expectedMime, expectedCacheControl] of expectedMimeChecks) {
-      const res = await fetch(`${bound.baseUrl}${assetPath}`);
-      expect(res.status).toBe(200);
-      expect(res.headers.get('content-type')).toBe(expectedMime);
-      expect(res.headers.get('cache-control')).toBe(expectedCacheControl);
-      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
-    }
-
-    // Escaping `.br` companion symlink MUST NOT leak outside file; falls back safely to in-root JS
-    const bundleRes = await fetch(`${bound.baseUrl}/assets/bundle-abc123.js`, {
-      headers: {
-        'accept-encoding': 'br',
-        origin: 'https://cdn-app.example.com',
-      },
-    });
-    expect(bundleRes.status).toBe(200);
-    expect(bundleRes.headers.get('content-encoding')).toBeNull();
-    expect(bundleRes.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
-    expect(bundleRes.headers.get('access-control-allow-origin')).toBe(
-      'https://cdn-app.example.com',
-    );
-    expect(bundleRes.headers.get('vary')).toBe('Accept-Encoding, Origin');
-    const bundleBody = await bundleRes.text();
-    expect(bundleBody).toBe('export const a = 1;');
-    expect(bundleBody).not.toContain('TOP_SECRET_OUTSIDE_STATIC_ROOT');
-
-    // Direct request to escaping `.br` symlink is still 403
-    const directBrRes = await fetch(`${bound.baseUrl}/assets/bundle-abc123.js.br`);
-    expect(directBrRes.status).toBe(403);
-    expect(await directBrRes.text()).not.toContain('TOP_SECRET_OUTSIDE_STATIC_ROOT');
-
-    // Static OPTIONS preflight succeeds on /art/* with Vary: Origin, NEVER leaks to HTML/manifest/API/WS
-    const optAssetRes = await fetch(`${bound.baseUrl}/art/icon.webp`, {
-      method: 'OPTIONS',
-      headers: { origin: 'https://cdn-app.example.com' },
-    });
-    expect(optAssetRes.status).toBe(204);
-    expect(optAssetRes.headers.get('access-control-allow-origin')).toBe(
-      'https://cdn-app.example.com',
-    );
-    expect(optAssetRes.headers.get('vary')).toBe('Origin');
-
-    for (const nonCorsPath of ['/room/ABC123', '/manifest.webmanifest', '/api/health']) {
-      const getRes = await fetch(`${bound.baseUrl}${nonCorsPath}`, {
-        headers: { origin: 'https://cdn-app.example.com' },
-      });
-      expect(getRes.status).toBe(200);
-      expect(getRes.headers.get('access-control-allow-origin')).toBeNull();
-      expect(getRes.headers.get('vary') ?? '').not.toContain('Origin');
-    }
-    for (const nonCorsPreflight of [
-      '/room/ABC123',
-      '/manifest.webmanifest',
-      '/api/health',
-      '/ws',
-    ]) {
-      const optRes = await fetch(`${bound.baseUrl}${nonCorsPreflight}`, {
-        method: 'OPTIONS',
-        headers: { origin: 'https://cdn-app.example.com' },
-      });
-      expect(optRes.status).toBe(404);
-      expect(optRes.headers.get('access-control-allow-origin')).toBeNull();
-    }
-
-    // Valid SPA route falls back to index.html with no-cache
-    const spaRes = await fetch(`${bound.baseUrl}/room/ABC123`);
-    expect(spaRes.status).toBe(200);
-    expect(spaRes.headers.get('cache-control')).toBe('no-cache');
-    expect(await spaRes.text()).toContain('<title>SPA</title>');
-
-    // Symlink pointing outside STATIC_WEB_DIR is blocked with 403 and leaks ZERO bytes!
-    const escapedRes = await fetch(`${bound.baseUrl}/escape.txt`);
-    expect(escapedRes.status).toBe(403);
-    const escapedBody = await escapedRes.text();
-    expect(escapedBody).not.toContain('TOP_SECRET_OUTSIDE_STATIC_ROOT');
-  });
-
   it('[MEDIUM #6] verifies .dockerignore and minimal Dockerfile runner stage exclude src/ and local artifacts', () => {
     const dockerignore = fs.readFileSync(path.join(REPO_ROOT, '.dockerignore'), 'utf8');
     for (const pattern of [
@@ -767,6 +586,8 @@ describe('Round-2 Security & DoS Hardening Regressions', () => {
     expect(runnerStage).toContain('packages/engine/dist');
     expect(runnerStage).toContain('packages/sandbox/dist');
     expect(runnerStage).toContain('packages/compiler/dist');
+    expect(runnerStage).not.toContain('apps/web');
+    expect(runnerStage).not.toContain('apps/desktop');
     expect(runnerStage).toContain('USER node');
   });
 });

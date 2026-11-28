@@ -24,6 +24,7 @@ export interface CompositePassOptions {
   readonly backingWidth: number;
   readonly backingHeight: number;
   readonly enableVignette: boolean;
+  readonly enableDistortion?: boolean;
   readonly vignetteColor: string;
   readonly themeTint: string | null;
 }
@@ -273,14 +274,17 @@ export class GlPostProcessPipeline implements PostProcessEventTarget {
     this.runKawasePass(gl, downProg, 'down', emissive, quarter, 1.15);
     this.runKawasePass(gl, upProg, 'up', quarter, half, 1.25);
 
-    const activeSw = packShockwavesIntoUniforms(
-      opts.transform,
-      this.swActive,
-      this.swSlots,
-      this.swRimGlow,
-      this.shockwaveData,
-      this.shockwaveParams,
-    );
+    const activeSw =
+      opts.enableDistortion === false
+        ? 0
+        : packShockwavesIntoUniforms(
+            opts.transform,
+            this.swActive,
+            this.swSlots,
+            this.swRimGlow,
+            this.shockwaveData,
+            this.shockwaveParams,
+          );
     const l = this.locs;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, Math.max(1, opts.backingWidth), Math.max(1, opts.backingHeight));
@@ -293,7 +297,10 @@ export class GlPostProcessPipeline implements PostProcessEventTarget {
     gl.uniform1i(l.uBloom ?? null, 1);
     gl.uniform1f(l.uAspect ?? null, opts.backingWidth / Math.max(1, opts.backingHeight));
     gl.uniform1f(l.uBloomIntensity ?? null, 0.46);
-    gl.uniform1f(l.uChromaStrength ?? null, this.getChromaStrength());
+    gl.uniform1f(
+      l.uChromaStrength ?? null,
+      opts.enableDistortion === false ? 0 : this.getChromaStrength(),
+    );
     uploadCompositeTintAndVignette(
       gl,
       this.locs,

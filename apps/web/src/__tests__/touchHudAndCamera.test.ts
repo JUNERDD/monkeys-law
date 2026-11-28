@@ -327,7 +327,7 @@ describe('DOM-probe arenaSafeInsets & compact landscape / portrait escape readab
   });
 });
 
-describe('Camera minZoom >= 0.58, Local-Player Viewport Tethering, Belt-Scroll Locked Zones & Offscreen Magnifiers', () => {
+describe('Camera minZoom >= 0.58, Local-Player Viewport Tethering, Belt-Scroll Stages & Offscreen Magnifiers', () => {
   it('tethers local player inside safe viewport on 5000w dispersed PvP while keeping manual global & personal modes unclamped', () => {
     const arena = makeWideArena();
     const localLeft = makePlayer({ id: 'p1', x: -2200, y: 140, facing: -1 });
@@ -369,52 +369,50 @@ describe('Camera minZoom >= 0.58, Local-Player Viewport Tethering, Belt-Scroll L
     expect(cam.camZoom).toBeCloseTo(0.92, 2);
   });
 
-  it('smoothly follows living local player inside wide 1880w locked PvE belt-scroll zone instead of pinning to midpoint', () => {
-    const beltArena = makeWideArena({
-      mapId: 'crownhold_keep',
-      beltPlane: { minZ: -140, maxZ: 140, groundY: 220 },
-      blastZone: { left: 0, right: 5400, top: -900, bottom: 900 },
-      playableBounds: { left: 200, right: 5200, top: -300, bottom: 500 },
-    });
-    const lockedBounds = {
-      minX: 400,
-      maxX: 2280,
-      locked: true,
-      goArrow: false,
-      zoneIndex: 1,
-      totalZones: 3,
-    };
+  it.each(['auto', 'personal'] as const)(
+    'tracks the living local hero across the whole road in %s mode',
+    (mode) => {
+      const beltArena = makeWideArena({
+        mapId: 'crownhold_keep',
+        beltPlane: { minZ: -140, maxZ: 140, groundY: 220 },
+        blastZone: { left: 0, right: 5400, top: -900, bottom: 900 },
+        playableBounds: { left: 200, right: 5200, top: -300, bottom: 500 },
+      });
+      const cam = new ArenaCamera();
+      cam.resize(844, 390);
+      cam.setSafeInsets({ top: 42, bottom: 12, left: 47, right: 47 });
+      cam.cameraMode = mode;
 
-    const cam = new ArenaCamera();
-    cam.resize(844, 390);
-    cam.setSafeInsets({ top: 42, bottom: 12, left: 47, right: 47 });
-    cam.cameraMode = 'auto';
+      // At the west end, keep the whole view on the authored road.
+      const heroLeft = makePlayer({ id: 'h1', team: 'heroes', x: 520, y: 198, z: 0 });
+      const bossRight = makePlayer({
+        id: 'e_boss',
+        team: 'enemies',
+        role: 'boss',
+        x: 2100,
+        y: 198,
+        z: 0,
+      });
+      cam.update(beltArena, [heroLeft, bossRight], false, true, 'h1', 0);
 
-    // Hero on left edge of 1880w locked zone (zone midpoint is 1340)
-    const heroLeft = makePlayer({ id: 'h1', team: 'heroes', x: 520, y: 198, z: 0 });
-    const bossRight = makePlayer({
-      id: 'e_boss',
-      team: 'enemies',
-      role: 'boss',
-      x: 2100,
-      y: 198,
-      z: 0,
-    });
-    cam.update(beltArena, [heroLeft, bossRight], false, true, 'h1', 0, lockedBounds);
+      const halfVisW = (750 * 0.5) / cam.activeScale;
+      expect(halfVisW * 2).toBeLessThan(1880);
+      expect(cam.camWorldX).toBeLessThan(1340 - 150);
+      expect(cam.camWorldX).toBeGreaterThanOrEqual(200 + halfVisW - 1);
 
-    const halfVisW = (750 * 0.5) / cam.activeScale;
-    expect(halfVisW * 2).toBeLessThan(1880);
-    expect(cam.camWorldX).toBeLessThan(1340 - 150);
-    expect(cam.camWorldX).toBeGreaterThanOrEqual(400 + halfVisW - 1);
-
-    // Hero advances to right end of locked zone -> camera pans smoothly and clamps to maxX - halfVisW
-    const heroRight = makePlayer({ id: 'h1', team: 'heroes', x: 2180, y: 198, z: 0 });
-    for (let i = 0; i < 60; i++) {
-      cam.update(beltArena, [heroRight, bossRight], false, true, 'h1', 1 / 30, lockedBounds);
-    }
-    expect(cam.camWorldX).toBeGreaterThan(1340 + 150);
-    expect(cam.camWorldX).toBeLessThanOrEqual(2280 - halfVisW + 1);
-  });
+      // A far-away boss never pulls the camera off the player.
+      const heroRight = makePlayer({ id: 'h1', team: 'heroes', x: 4100, y: 198, z: 0 });
+      cam.update(beltArena, [heroRight, bossRight], false, true, 'h1', 1 / 30);
+      expect(cam.worldToScreen(heroRight.x, heroRight.y, { left: 0, top: 0 }).x).toBeLessThan(
+        844 - 47,
+      );
+      for (let i = 0; i < 60; i++) {
+        cam.update(beltArena, [heroRight, bossRight], false, true, 'h1', 1 / 30);
+      }
+      expect(cam.camWorldX).toBeGreaterThan(3500);
+      expect(cam.camWorldX).toBeLessThanOrEqual(5200 - halfVisW + 1);
+    },
+  );
 
   it('shifts offscreen magnifiers clear of mobile bottom touch corners, scales top-left PvE offset proportionally, and shows PvE enemy/ledge/hazard cues when minimap is hidden', () => {
     const cam = new ArenaCamera();

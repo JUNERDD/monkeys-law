@@ -17,7 +17,7 @@ import { sendApiError } from './ws/httpUtils.js';
 import { WS_MAX_PAYLOAD_BYTES, attachWsConnection } from './ws/socketSession.js';
 
 // ---------------------------------------------------------------------------
-// Native Node HTTP REST + `/ws` WebSocket Server + Static SPA Serving
+// Native Node HTTP API, desktop invitation redirects and authoritative /ws connections
 // ---------------------------------------------------------------------------
 
 export type { WsConnectionStats } from './ws/connectionGuard.js';

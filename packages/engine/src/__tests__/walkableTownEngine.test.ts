@@ -25,6 +25,7 @@ function townNodeIdFor(townId: ExpandedPveTownId): PveWorldMapNodeId {
 function enterWalkableTown(
   townId: ExpandedPveTownId,
   cycle: 'chronicle_1' | 'chronicle_2' | 'convergence_act5' = 'chronicle_1',
+  withAlly = false,
 ): MatchMachine {
   const nodeId = townNodeIdFor(townId);
   const m = new MatchMachine({
@@ -33,7 +34,8 @@ function enterWalkableTown(
     config: {
       matchMode: 'pve_campaign',
       campaignMissionId: 'ch1_crownhold_keep',
-      autoFillBots: false,
+      autoFillBots: withAlly,
+      botFillCount: 2,
     },
   });
   m.addPlayer({ id: 'h1', name: 'Hero', fighterId: 'bramble' });
@@ -59,6 +61,36 @@ function enterWalkableTown(
 }
 
 describe('M3 Walkable 2.5D Sanctuary Town Engine', () => {
+  it('follows the visitor across town and back, with safe recovery beyond the physical road', () => {
+    const m = enterWalkableTown('town_oakhaven', 'chronicle_1', true);
+    const hero = findPlayer(m.world, 'h1')!;
+    const ally = m.world.players.find((p) => p.team === 'heroes' && p.isBot)!;
+    const stage = getWalkableTownStage('town_oakhaven');
+    for (const [targetX, targetZ] of [
+      [stage.stageWidth - 150, 80],
+      [48, -68],
+    ] as const) {
+      m.handlePveStageAction(hero.id, { type: 'TOWN_MOVE_INTENT', targetX, targetZ });
+      for (let i = 0; i < 900 && m.world.pve!.walkableTown!.moveIntents[hero.id]; i++) m.tick();
+      for (let i = 0; i < 45; i++) m.tick();
+      expect(Math.abs(hero.x - targetX)).toBeLessThan(26);
+      expect(Math.hypot(ally.x - hero.x, ally.z - hero.z)).toBeLessThan(86);
+    }
+    let crossedRoadEnd = false;
+    let recovered = false;
+    const health = hero.hp;
+    for (let i = 0; i < 100 && !recovered; i++) {
+      m.ingestInput(hero.id, { ...hero.input, seq: hero.lastAckSeq + 1, moveX: -1, moveY: 1 });
+      m.tick();
+      if (hero.x < 0) crossedRoadEnd = true;
+      if (crossedRoadEnd && hero.grounded && hero.x >= hero.radius) recovered = true;
+    }
+    expect(crossedRoadEnd).toBe(true);
+    expect(recovered).toBe(true);
+    expect(hero.hp).toBe(health);
+    expect(m.getPhase()).toBe('PVE_TOWN');
+  });
+
   it('supports all 6 EXPANDED_PVE_TOWN_IDS with walkable_town stageStyle and exact 0.88x gravity in Starlight Cloister', () => {
     const standardGravity = getMapCatalogEntry('crownhold_keep').defaultGravityY;
     for (const townId of EXPANDED_PVE_TOWN_IDS) {

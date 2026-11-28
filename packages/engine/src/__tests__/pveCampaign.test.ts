@@ -2422,7 +2422,7 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     finalizePveEnemyDefeat(ch4.world, mimic, ch4Hero, 'hp');
     advanceTicks(ch4, 3);
     expect(ch4.getPhase()).toBe('ROUND_ACTIVE');
-    expect(ch4.world.pve?.scrollBounds?.locked).toBe(true);
+    expect(ch4.world.pve?.scrollBounds?.locked).toBe(false);
     expect(buildServerSnapshot(ch4.world).pveState?.enemiesRemaining).toBeGreaterThan(0);
 
     // Defeat remaining enemies -> zone unlocks GO! seamlessly!

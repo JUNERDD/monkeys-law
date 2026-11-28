@@ -1,4 +1,5 @@
 import type { PackedCutsceneState } from '@monkeys-law/shared';
+import { isGameUiTarget } from '../../input/keyBindings.js';
 import { memo, useCallback, useEffect } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
@@ -15,17 +16,6 @@ export interface CutsceneSkipOverlayProps {
   readonly inputMode?: InputMode;
   readonly onSkipCutscene: (scriptId: string) => void;
   readonly onToggleArchive?: () => void;
-}
-
-function isEditableFocusTarget(target: unknown): boolean {
-  if (!target || typeof target !== 'object') return false;
-  const el = target as { readonly tagName?: string; readonly isContentEditable?: boolean };
-  return (
-    el.tagName === 'INPUT' ||
-    el.tagName === 'TEXTAREA' ||
-    el.tagName === 'SELECT' ||
-    el.isContentEditable === true
-  );
 }
 
 function CutsceneSkipOverlayInner({
@@ -68,7 +58,7 @@ function CutsceneSkipOverlayInner({
         return;
       }
       const activeElement = typeof document !== 'undefined' ? document.activeElement : null;
-      if (isEditableFocusTarget(ev.target) || isEditableFocusTarget(activeElement)) {
+      if (isGameUiTarget(ev.target) || isGameUiTarget(activeElement)) {
         return;
       }
       ev.preventDefault();

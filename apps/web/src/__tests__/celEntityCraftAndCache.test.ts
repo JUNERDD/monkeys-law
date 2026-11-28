@@ -1,3 +1,4 @@
+import { PVE_ARMORY_WEAPON_IDS } from '@monkeys-law/shared';
 import type {
   CompanionId,
   MapPickupKind,
@@ -30,6 +31,7 @@ import {
   STAR_ORB_PALETTE_LUT,
   sampleStarOrbPalette,
 } from '../render/weapons/throwableAndConsumableWeapons.js';
+import { drawEquippedArmoryWeapon, resolveArmoryArt } from '../render/weapons/armoryWeaponDraw.js';
 import { getWeaponSpriteCacheSize } from '../render/weapons/weaponSpriteCache.js';
 import { drawHeldWeaponVector, drawStageItemIcon } from '../render/weapons/weaponVectorDraw.js';
 import { makePlayer } from './helpers/snapshotFixtures.js';
@@ -111,6 +113,8 @@ const ALL_PVE_LOOT: readonly PveLootKind[] = [
   'potion_heal',
   'titan_tonic',
   'food_apple',
+  'companion_egg',
+  'armory_weapon',
 ];
 
 const ALL_COMPANIONS: readonly CompanionId[] = [
@@ -182,6 +186,36 @@ describe('cel-vector entity craft, HiDPI sprite caching & VRAM release', () => {
     expect(TrackingOffscreenCanvas.instances.every((s) => s.width === 0 && s.height === 0)).toBe(
       true,
     );
+  });
+
+  it('keys equipped armory art by authored base weapon and reuses its sprite across poses', () => {
+    vi.stubGlobal('OffscreenCanvas', TrackingOffscreenCanvas);
+    const ctx = createRichMockCtx(2);
+    const typedCtx = ctx as unknown as CanvasRenderingContext2D;
+    const hand = { x: 0, y: 0, angle: 0, scale: 1, style: 'grip' } as const;
+    for (const id of PVE_ARMORY_WEAPON_IDS) {
+      expect(resolveArmoryArt(id, undefined)).toBe(id);
+      drawEquippedArmoryWeapon(typedCtx, id, hand, 22, 2);
+      drawEquippedArmoryWeapon(typedCtx, id, { ...hand, angle: 0.8 }, 28, 2);
+    }
+    expect(getWeaponSpriteCacheSize(typedCtx)).toBe(PVE_ARMORY_WEAPON_IDS.length);
+    expect(ctx.drawImage).toHaveBeenCalledTimes(PVE_ARMORY_WEAPON_IDS.length * 2);
+    const gear = {
+      id: 'forged_blade',
+      slot: 'weapon',
+      baseId: 'thorn_katana',
+      element: 'fire',
+      procTag: 'fire',
+      name: 'Ember',
+      nameZh: '余烬',
+      flavor: 'Steel',
+      flavorZh: '钢',
+      curseSummary: 'Cold',
+      curseSummaryZh: '寒',
+      statDelta: { str: 0, agi: 0, def: 0, mag: 0 },
+    } as const;
+    expect(resolveArmoryArt(gear.id, [gear])).toBe('thorn_katana');
+    expect(resolveArmoryArt('unknown_old_weapon', [gear])).toBeNull();
   });
 
   it('renders and caches all PvE loot, stage pickups, and 8 companions cleanly', () => {

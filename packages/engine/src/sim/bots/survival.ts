@@ -10,10 +10,10 @@ export function trySurvivalDi(bot: PlayerState, ctx: BotContext): PlayerInput | 
   if (speed <= 120) {
     return null;
   }
-  // Perpendicular vector to launch trajectory pointing inward toward stage center (0, 120)
+  // Steer perpendicular to the launch toward the playable stage.
   const lx = bot.vx / speed;
   const ly = bot.vy / speed;
-  const toCenterX = -bot.x;
+  const toCenterX = (ctx.isBeltPlane ? (ctx.pb.left + ctx.pb.right) / 2 : 0) - bot.x;
   const toCenterY = 120 - bot.y;
   const px1 = -ly;
   const py1 = lx;
@@ -77,7 +77,11 @@ export function tryOffStageRecovery(
   const rescueSpring = findNearestSpring(world, bot.x, bot.y, nearLava ? 300 : 240);
   const maxAbove = nearLava ? 260 : 40;
   const targetX =
-    rescueSpring && rescueSpring.y >= bot.y - maxAbove ? rescueSpring.x : recoveryPlat.x;
+    rescueSpring && rescueSpring.y >= bot.y - maxAbove
+      ? rescueSpring.x
+      : ctx.isBeltPlane
+        ? Math.max(ctx.pb.left + bot.radius, Math.min(ctx.pb.right - bot.radius, bot.x))
+        : recoveryPlat.x;
   const toStageX = targetX - bot.x;
   let moveX = Math.abs(toStageX) > 12 ? (toStageX > 0 ? 1 : -1) : 0;
   let moveY = 0;

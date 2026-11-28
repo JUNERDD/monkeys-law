@@ -3,7 +3,7 @@ import type { StorageLike } from '../storage.js';
 
 export const PLAY_NETWORK_MODES = ['online', 'local_solo'] as const;
 export type PlayNetworkMode = (typeof PLAY_NETWORK_MODES)[number];
-export const DEFAULT_PLAY_NETWORK_MODE: PlayNetworkMode = 'online';
+export const DEFAULT_PLAY_NETWORK_MODE: PlayNetworkMode = 'local_solo';
 export const PLAY_NETWORK_MODE_STORAGE_KEY = 'monkeys-law:play-network-mode:v1';
 
 export function normalizePlayNetworkMode(raw: string | null | undefined): PlayNetworkMode | null {

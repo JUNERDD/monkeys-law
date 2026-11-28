@@ -191,8 +191,6 @@ export interface PveWorldRuntimeState {
   scrollZoneIndex: number;
   scrollZoneActive: boolean;
   scrollZoneClearedFlags: boolean[];
-  scrollZonePropsSpawnedFlags: boolean[];
-  scrollPropSeq: number;
   scrollZoneElapsedSec: number;
   scrollZoneTriggeredReinforcements: boolean[];
   scrollZoneHoldoutRemainingSec: number;

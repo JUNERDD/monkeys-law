@@ -63,6 +63,22 @@ export interface PveMessages {
     readonly nextChapterCta: (title: string) => string;
     readonly finishCampaignCta: string;
     readonly continueCta: string;
+    readonly saveImport: {
+      readonly title: string;
+      readonly instructions: (key: string) => string;
+      readonly pasteLabel: string;
+      readonly preview: string;
+      readonly current: string;
+      readonly incoming: string;
+      readonly summary: (chapters: number, gold: number) => string;
+      readonly replaceNotice: string;
+      readonly confirm: string;
+      readonly success: string;
+      readonly invalid: string;
+      readonly empty: string;
+      readonly tooLarge: string;
+      readonly storage: string;
+    };
     readonly codexTitle: string;
     readonly codexSubtitle: (chapters: number, sideQuests: number, secrets: number) => string;
     readonly tabChapters: string;
@@ -174,6 +190,8 @@ export interface PveMessages {
     readonly crossroadsHostOnly: string;
     readonly goArrowBanner: string;
     readonly goArrowSub: string;
+    readonly goArrowBannerLeft: string;
+    readonly goArrowSubLeft: string;
     readonly zoneCounter: (zone: number, total: number) => string;
     readonly zoneOutpostDefense: string;
     readonly zoneWayfarerCamp: string;

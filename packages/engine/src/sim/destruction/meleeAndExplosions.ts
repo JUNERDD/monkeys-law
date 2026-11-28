@@ -50,11 +50,7 @@ export function applyExplosionToTerrainAndProps(
     if (!prop || detonatedIds.has(prop.id)) {
       continue;
     }
-    if (
-      prop.kind !== 'castle_gate' &&
-      cz !== undefined &&
-      !isWithinZLane(world, cz, prop.z, BELT_AOE_Z_TOLERANCE)
-    ) {
+    if (cz !== undefined && !isWithinZLane(world, cz, prop.z, BELT_AOE_Z_TOLERANCE)) {
       continue;
     }
     if (!circleIntersectsAabb(cx, cy, radius, prop.x, prop.y, prop.w, prop.h)) {
@@ -151,10 +147,7 @@ export function resolveMeleeDestruction(world: WorldState, events: TickPhysicsEv
       if (!prop || detonatedIds.has(prop.id)) {
         continue;
       }
-      if (
-        prop.kind !== 'castle_gate' &&
-        !isWithinZLane(world, attacker.z, prop.z, BELT_MELEE_Z_TOLERANCE)
-      ) {
+      if (!isWithinZLane(world, attacker.z, prop.z, BELT_MELEE_Z_TOLERANCE)) {
         continue;
       }
       const hitKey = `prop:${prop.id}`;

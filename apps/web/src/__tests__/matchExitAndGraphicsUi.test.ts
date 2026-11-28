@@ -1,5 +1,5 @@
 import type { GamePhase, ServerSnapshot } from '@monkeys-law/shared';
-import { createElement } from 'react';
+import { cloneElement, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -813,32 +813,35 @@ describe('Match exit menu, Escape coordination, graphics settings UI, and HUD me
     expect(findElements(dmg42Tree, (el) => el.key === 'p1:42')).toHaveLength(0);
 
     // 4. PhaseBanners passes integer ceil seconds to TopBroadcastRails
-    const bannersHtml = renderWithLocale(
-      'en',
-      createElement(PhaseBanners, {
-        phase: 'ROUND_ACTIVE',
-        phaseTimeLeftSec: 41.2,
-        round: 1,
-        totalRounds: 5,
-        shrinkWarning: false,
-        localPlayer: makePlayer({ id: 'p1' }),
-        localPlayerId: 'p1',
-        players: [makePlayer({ id: 'p1' })],
-        packedPlayers: [makePlayer({ id: 'p1' })],
-        wishSlots: [],
-        toasts: [],
-        connectionState: 'connected',
-        errorBanner: null,
-        muted: false,
-        musicMuted: false,
-        onToggleMute: () => {},
-        onToggleMusic: () => {},
-        onDismissError: () => {},
-        onOpenMatchMenu: () => {},
-      }),
-    );
+    const banners = createElement(PhaseBanners, {
+      phase: 'ROUND_ACTIVE',
+      phaseTimeLeftSec: 41.2,
+      round: 1,
+      totalRounds: 5,
+      shrinkWarning: false,
+      localPlayer: makePlayer({ id: 'p1' }),
+      localPlayerId: 'p1',
+      players: [makePlayer({ id: 'p1' })],
+      packedPlayers: [makePlayer({ id: 'p1' })],
+      wishSlots: [],
+      toasts: [],
+      connectionState: 'connected',
+      errorBanner: null,
+      muted: false,
+      musicMuted: false,
+      onToggleMute: () => {},
+      onToggleMusic: () => {},
+      onDismissError: () => {},
+      onOpenMatchMenu: () => {},
+    });
+    const bannersHtml = renderWithLocale('en', banners);
     expect(bannersHtml).toContain('42s');
     expect(bannersHtml).toContain('data-testid="hud-match-menu-btn"');
+    for (const phase of ['STORY_BRIEFING', 'CAMPAIGN_DEFEAT'] as const) {
+      expect(renderWithLocale('en', cloneElement(banners, { phase }))).not.toContain(
+        'hud-match-menu-btn',
+      );
+    }
   });
 
   it('mounts useGraphicsSettings, useMatchMenuEscape (textarea blur & Codex Escape stack), and resetRoomSessionState clearing matchMenuOpen', () => {

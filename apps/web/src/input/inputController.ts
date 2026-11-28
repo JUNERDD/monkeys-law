@@ -26,6 +26,7 @@ import {
   handleGuardedKeyDown,
   isAttackHeld,
   isEditableElement,
+  isGameUiTarget,
 } from './keyBindings.js';
 import type { KeyDownEventLike } from './keyBindings.js';
 import {
@@ -255,8 +256,8 @@ export class InputController {
     const flush = handleGuardedKeyDown({
       ev,
       composing: this.composing,
-      paused: this.paused,
-      isInputFocused: this.dom.isInputElementFocused(),
+      paused: this.isPaused(),
+      isInputFocused: this.dom.isGameUiFocused(),
       beltScrollMode: this.beltScrollMode,
       pressedKeys: this.pressedKeys,
       latches: this.latches,
@@ -308,6 +309,9 @@ export class InputController {
   handleBlur = (): void => {
     this.clearTransientState();
     this.scheduler.flushStopFrameIfNeeded();
+  };
+  handleFocusIn = (ev: FocusEvent): void => {
+    if (isGameUiTarget(ev.target)) this.handleBlur();
   };
   handlePageHide = (): void => this.handleBlur();
   handleOrientationChange = (): void => this.handleBlur();

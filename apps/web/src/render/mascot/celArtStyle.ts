@@ -189,38 +189,42 @@ export function drawMascotFeet(
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = getContourWidth(r, 0.88);
 
-  const boots: readonly [number, number, number][] = [
-    [
-      -r * 0.3 - runCycle * r * 0.28 + ledgeSwing * 0.4,
-      r * 0.84 + (p.grounded ? -stepLiftA : 2.5),
-      runCycle * 0.3,
-    ],
-    [
-      r * 0.32 + runCycle * r * 0.28 - ledgeSwing * 0.4,
-      r * 0.84 + (p.grounded ? -stepLiftB : -1),
-      -runCycle * 0.3,
-    ],
-  ];
-
-  for (const [bx, by, rot] of boots) {
+  for (let side = -1; side <= 1; side += 2) {
+    const front = side > 0;
+    const footX = side * (r * (front ? 0.34 : 0.32) + runCycle * r * 0.28 - ledgeSwing * 0.4);
+    const lift = front ? stepLiftB : stepLiftA;
+    const footY = r * 0.84 + (p.grounded ? -lift : front ? -1 : 2.5);
+    ctx.save();
+    ctx.translate(footX, footY);
+    ctx.rotate(-side * runCycle * 0.3);
+    ctx.scale(footR, footR);
     ctx.fillStyle = bootColor;
+    ctx.lineWidth = getContourWidth(r, 0.86) / footR;
+    ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.ellipse(bx, by, footR * 1.18, footR * 0.72, rot, 0, Math.PI * 2);
+    ctx.moveTo(-0.88, -0.82);
+    ctx.lineTo(0.32, -0.79);
+    ctx.lineTo(0.46, -0.24);
+    ctx.quadraticCurveTo(1.29, -0.27, 1.35, 0.39);
+    ctx.quadraticCurveTo(1.13, 0.67, -0.95, 0.58);
+    ctx.quadraticCurveTo(-1.05, 0.07, -0.88, -0.82);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.fillStyle = front ? '#A58C6D' : '#806D5B';
     ctx.beginPath();
-    ctx.ellipse(
-      bx + footR * 0.25,
-      by - footR * 0.22,
-      footR * 0.42,
-      footR * 0.18,
-      rot,
-      0,
-      Math.PI * 2,
-    );
+    ctx.moveTo(-0.89, 0.31);
+    ctx.quadraticCurveTo(0.22, 0.44, 1.22, 0.28);
+    ctx.lineTo(1.15, 0.51);
+    ctx.lineTo(-0.88, 0.51);
     ctx.fill();
+    ctx.strokeStyle = front ? '#C6AC83' : '#827363';
+    ctx.lineWidth = 0.23;
+    ctx.beginPath();
+    ctx.moveTo(-0.56, -0.55);
+    ctx.lineTo(0.12, -0.35);
+    ctx.stroke();
+    ctx.restore();
   }
   ctx.restore();
 }

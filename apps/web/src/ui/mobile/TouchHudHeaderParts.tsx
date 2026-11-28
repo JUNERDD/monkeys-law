@@ -1,10 +1,11 @@
 import { WEAPON_BY_ID } from '@monkeys-law/shared';
 import type { ActiveRuleSlot, PackedPlayer } from '@monkeys-law/shared';
 import type { JSX } from 'react';
+import { createPortal } from 'react-dom';
 import { localizeRuleCard, useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
 import { ArenaIcon, CategoryGlyph } from '../icons.js';
-import { CATEGORY_META } from '../primitives.js';
+import { CATEGORY_META, ModalFrame } from '../primitives.js';
 
 function getDamageToneClass(damagePct: number): string {
   if (damagePct >= 150) return 'text-[#FF4D4F]';
@@ -231,26 +232,23 @@ export interface TouchRulesDrawerProps {
 export function TouchRulesDrawer({ activeRules, onClose }: TouchRulesDrawerProps): JSX.Element {
   const { locale, messages } = useI18n();
 
-  return (
-    <div
-      data-testid="touch-hud-rules-drawer"
-      className="pointer-events-auto mx-auto mt-1 w-full max-w-[440px] rounded-xl border-[2.5px] border-[#181412] bg-[#16120e]/95 p-2 shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/45"
-    >
-      <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-[#d4a44a]/25 pb-1">
-        <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#F4D474]">
-          <ArenaIcon name="paw" size={12} className="text-[#F4C430]" />
-          <span>{pickBilingualText("Monkey's Paw Laws", '猴爪法则', locale)}</span>
-        </span>
+  const dialog = (
+    <ModalFrame
+      testId="touch-hud-rules-drawer"
+      title={pickBilingualText("Monkey's Paw Laws", '猴爪法则', locale)}
+      zIndex="top"
+      onClose={onClose}
+      headerRight={
         <button
           type="button"
           onClick={onClose}
           aria-label={messages.common.close}
-          className="va-hardware-switch inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--ink-muted)]"
+          className="va-hardware-switch inline-flex h-9 w-9 items-center justify-center rounded-lg"
         >
-          <ArenaIcon name="close" size={11} />
+          <ArenaIcon name="close" size={15} />
         </button>
-      </div>
-
+      }
+    >
       {activeRules.length === 0 ? (
         <p className="py-1 text-center text-[11px] font-bold text-[#c9b998]">
           {pickBilingualText("Monkey's Paw Laws: Clear", '猴爪法则：平静', locale)}
@@ -291,6 +289,8 @@ export function TouchRulesDrawer({ activeRules, onClose }: TouchRulesDrawerProps
           })}
         </ul>
       )}
-    </div>
+    </ModalFrame>
   );
+  const root = typeof document === 'undefined' ? null : document.getElementById?.('root');
+  return root ? createPortal(dialog, root) : dialog;
 }

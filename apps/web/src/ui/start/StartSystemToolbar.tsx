@@ -40,7 +40,7 @@ export function StartSystemToolbar({
     <div
       role="toolbar"
       aria-label={messages.startScreen.systemBarAria}
-      className="pointer-events-auto flex w-fit max-w-full items-center self-end overflow-hidden rounded-xl border-[2.5px] border-[#181412] bg-[#132219]/96 shadow-[0_4px_0_#12100e,0_10px_22px_rgba(4,10,6,0.48)] ring-1 ring-inset ring-[#d4a44a]/30 lg:fixed lg:right-7 lg:top-6 lg:z-35"
+      className="pointer-events-auto flex w-fit max-w-full items-center self-end overflow-hidden rounded-xl border-[2.5px] border-[#181412] bg-[#132219]/96 shadow-[0_4px_0_#12100e,0_10px_22px_rgba(4,10,6,0.48)] ring-1 ring-inset ring-[#d4a44a]/30 lg:z-35"
     >
       {canOpenServerProviders && (
         <>

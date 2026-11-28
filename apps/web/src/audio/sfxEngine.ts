@@ -1,4 +1,4 @@
-import { ANNOUNCER_VOICE_IDS, BGM_TRACK_IDS, SFX_IDS, clamp } from '@monkeys-law/shared';
+import { PLAYABLE_ANNOUNCER_VOICE_IDS, BGM_TRACK_IDS, SFX_IDS, clamp } from '@monkeys-law/shared';
 import type {
   AnnouncerVoiceId,
   BgmTrackId,
@@ -144,7 +144,7 @@ export class SfxEngine {
     return SFX_IDS;
   }
   static getSupportedAnnouncerIds(): readonly AnnouncerVoiceId[] {
-    return ANNOUNCER_VOICE_IDS;
+    return PLAYABLE_ANNOUNCER_VOICE_IDS;
   }
   static getSupportedBgmTrackIds(): readonly BgmTrackId[] {
     return BGM_TRACK_IDS;

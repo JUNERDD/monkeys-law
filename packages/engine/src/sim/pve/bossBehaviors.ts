@@ -8,6 +8,7 @@ import {
 import {
   ENGINE_OWNER_MOD_ID,
   areHostileCombatants,
+  stageDistance,
   type PlayerState,
   type PveBossBanterTrigger,
   type WorldState,
@@ -62,7 +63,7 @@ function findPrimaryHeroTarget(world: WorldState, boss: PlayerState): PlayerStat
     if (!p || p.lifecycle !== 'ALIVE' || !areHostileCombatants(boss, p)) {
       continue;
     }
-    const d = Math.hypot(p.x - boss.x, p.y - boss.y);
+    const d = stageDistance(world, p, boss);
     if (d < bestDist) {
       bestDist = d;
       best = p;

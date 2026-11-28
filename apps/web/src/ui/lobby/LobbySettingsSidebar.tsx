@@ -35,6 +35,7 @@ export interface LobbySettingsSidebarProps {
   readonly titleId: string;
   readonly idPrefix: string;
   readonly roomState: RoomStatePayload;
+  readonly isLocalSolo?: boolean;
   readonly modeGroup: LobbyModeGroup;
   readonly activeModeLabel: string;
   readonly activeDifficulty: DifficultyLevel;
@@ -67,6 +68,7 @@ export function LobbySettingsSidebar({
   titleId,
   idPrefix,
   roomState,
+  isLocalSolo = false,
   modeGroup,
   activeModeLabel,
   activeDifficulty,
@@ -103,7 +105,9 @@ export function LobbySettingsSidebar({
             {messages.lobby.matchSetup}
           </h2>
           <span className="shrink-0 rounded-[6px] border-[1.5px] border-[#181412] bg-[#241b0c] px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-[#f4c430] shadow-[0_1.5px_0_#12100e]">
-            {messages.settings.roomCodeBadge(roomState.roomCode)}
+            {isLocalSolo
+              ? messages.startScreen.networkModeLocalSoloTitle
+              : messages.settings.roomCodeBadge(roomState.roomCode)}
           </span>
         </div>
 

@@ -30,6 +30,7 @@ export function StartJoinRoomPanel({
     return (
       <button
         type="button"
+        id="join-room-trigger"
         aria-expanded={false}
         onClick={() => onSetJoinExpanded(true)}
         className={`va-arcade-slab va-arcade-btn-secondary group relative w-full cursor-pointer overflow-hidden rounded-xl border-[2.5px] border-[#181412] text-left focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--tone-info)] ${

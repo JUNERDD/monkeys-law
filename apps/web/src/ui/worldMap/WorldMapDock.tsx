@@ -57,7 +57,7 @@ export function WorldMapHeader({
         paddingLeft: 'max(8px, env(safe-area-inset-left, 0px))',
         paddingRight: 'max(8px, env(safe-area-inset-right, 0px))',
       }}
-      className={`order-1 z-30 flex shrink-0 flex-wrap items-center justify-between gap-1.5 ${
+      className={`va-desktop-scale order-1 z-30 flex shrink-0 flex-wrap items-center justify-between gap-1.5 ${
         compact ? 'pb-1' : 'pb-1.5'
       } min-[1152px]:pointer-events-none min-[1152px]:order-none min-[1152px]:absolute min-[1152px]:inset-x-3 min-[1152px]:top-3 min-[1152px]:p-0`}
     >
