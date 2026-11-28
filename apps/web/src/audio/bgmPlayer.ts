@@ -1,7 +1,23 @@
 import { BGM_AUDIO_PATHS, clamp } from '@monkeys-law/shared';
 import type { BgmTrackId } from '@monkeys-law/shared';
+import {
+  computeLoopResumeOffset,
+  ensureMediaBgmElement,
+  fetchAndDecodeAudioBuffer,
+  getAudioBufferDurationSec,
+  stopAndDisconnectBufferSource,
+  stopMediaBgmTracks,
+  syncMediaBgmTrack,
+} from './audioBufferLoader.js';
 import { releaseMediaAudioElement } from './types.js';
-import type { MediaAudioElementLike, MediaAudioFactory } from './types.js';
+import type {
+  AudioBufferLike,
+  AudioBufferSourceNodeLike,
+  FetchAudioFn,
+  MediaAudioElementLike,
+  MediaAudioFactory,
+  WebAudioBusContext,
+} from './types.js';
 
 const BGM_DUCK_FACTOR = 0.28;
 
@@ -11,11 +27,14 @@ export interface BgmAudioState {
   readonly muted: boolean;
   readonly musicMuted: boolean;
   readonly unlocked: boolean;
+  readonly backgroundPaused: boolean;
+  readonly webAudioBus: WebAudioBusContext | null;
+  readonly fetchAudio?: FetchAudioFn;
 }
 
 /**
- * Manages looping BGM tracks (`lobby`, `battle`, `story`, `boss`) and a shared
- * reference-counted BGM-ducking lease system for announcer and story voiceovers.
+ * Manages looping BGM tracks with a single-track decoded `AudioBuffer` memory budget,
+ * loop-offset resume, generation-guarded async decoding, and reference-counted BGM ducking.
  */
 export class BgmPlayer {
   private readonly createMediaAudio: MediaAudioFactory;
@@ -26,6 +45,18 @@ export class BgmPlayer {
   private desiredTrack: BgmTrackId | null = null;
   private activeTrack: BgmTrackId | null = null;
   private duckCount = 0;
+  private disposed = false;
+
+  private bgmGen = 0;
+  private currentBufferTrack: BgmTrackId | null = null;
+  private currentBuffer: AudioBufferLike | null = null;
+  private activeSource: AudioBufferSourceNodeLike | null = null;
+  private activeSourceTrack: BgmTrackId | null = null;
+  private sourceStartedAtCtxTime = 0;
+  private resumeOffsetSec = 0;
+  private resumeOffsetTrack: BgmTrackId | null = null;
+  private pendingFetchTrack: BgmTrackId | null = null;
+  private pendingAbortController: AbortController | null = null;
 
   constructor(createMediaAudio: MediaAudioFactory, getState: () => BgmAudioState) {
     this.createMediaAudio = createMediaAudio;
@@ -35,83 +66,94 @@ export class BgmPlayer {
   getActiveTrack(): BgmTrackId | null {
     return this.activeTrack;
   }
-
+  getCachedBufferTrack(): BgmTrackId | null {
+    return this.currentBuffer ? this.currentBufferTrack : null;
+  }
   isDucked(): boolean {
     return this.duckCount > 0;
   }
 
   preload(): void {
-    // Only register lightweight preload='none' shells for core lobby/battle (or desired) tracks;
-    // story and boss tracks load lazily on demand when entered.
+    if (this.disposed) return;
+    // Preload ONLY 1 primary track to stay within the <= 23 MB resident PCM budget.
     const primary: BgmTrackId = this.desiredTrack ?? 'lobby';
-    this.ensureElement(primary);
-    if (primary !== 'battle') {
-      this.ensureElement('battle');
+    const state = this.getState();
+    if (!state.webAudioBus) {
+      ensureMediaBgmElement(this.tracks, primary, this.createMediaAudio);
+      return;
     }
+    if (state.muted || state.musicMuted || state.backgroundPaused) return;
+    if (this.currentBufferTrack === primary && this.currentBuffer) return;
+    if (this.pendingFetchTrack === primary && this.pendingAbortController) return;
+    this.loadTrackBuffer(primary, state.webAudioBus, state.fetchAudio, false);
   }
 
   setTrack(track: BgmTrackId | null): void {
     this.desiredTrack = track;
     if (track === null) {
-      this.stopAll();
+      this.resetWebAudioState();
+      stopMediaBgmTracks(this.tracks.values(), true);
       this.activeTrack = null;
       return;
+    }
+    if (this.resumeOffsetTrack !== track) {
+      this.resumeOffsetSec = 0;
+      this.resumeOffsetTrack = null;
     }
     this.syncPlayback();
   }
 
+  pausePreservingOffset(): void {
+    this.bgmGen += 1;
+    this.abortPendingFetch();
+    const bus = this.getState().webAudioBus;
+    if (bus && this.activeSource && this.activeSourceTrack && this.currentBuffer) {
+      this.resumeOffsetSec = computeLoopResumeOffset(
+        bus.ctx.currentTime,
+        this.sourceStartedAtCtxTime,
+        this.resumeOffsetSec,
+        this.currentBuffer,
+      );
+      this.resumeOffsetTrack = this.activeSourceTrack;
+    }
+    this.stopWebAudioSource();
+    stopMediaBgmTracks(this.tracks.values(), false);
+  }
+
   syncVolume(): void {
     const vol = this.computeEffectiveVolume();
-    for (const el of this.tracks.values()) {
-      el.volume = vol;
-    }
+    const bus = this.getState().webAudioBus;
+    if (bus) bus.bgmGain.gain.value = vol;
+    for (const el of this.tracks.values()) el.volume = vol;
   }
 
   syncPlayback(): void {
-    const { muted, musicMuted, unlocked } = this.getState();
+    if (this.disposed) return;
+    const state = this.getState();
     const target = this.desiredTrack;
-    if (!target || muted || musicMuted) {
-      this.stopAll();
+    if (state.muted || state.musicMuted || state.backgroundPaused) {
+      this.pausePreservingOffset();
       this.syncVolume();
       return;
     }
-
-    const targetEl = this.ensureElement(target);
-    if (!targetEl) {
+    if (!target) {
+      this.stopWebAudioSource();
+      stopMediaBgmTracks(this.tracks.values(), true);
+      this.syncVolume();
       return;
     }
-
-    for (const [id, el] of this.tracks.entries()) {
-      if (id !== target && !el.paused) {
-        try {
-          el.pause();
-          el.currentTime = 0;
-        } catch {
-          // Ignore headless media pause/seek errors
-        }
-      }
-    }
-
-    targetEl.loop = true;
-    targetEl.volume = this.computeEffectiveVolume();
-
-    if (!unlocked && this.activeTrack === null) {
+    if (!state.unlocked && this.activeTrack === null) {
+      this.syncVolume();
       return;
     }
-
-    this.activeTrack = target;
-    if (targetEl.paused) {
-      try {
-        if ('preload' in targetEl) {
-          targetEl.preload = 'auto';
-        }
-        const p = targetEl.play();
-        if (p && typeof (p as Promise<void>).catch === 'function') {
-          void (p as Promise<void>).catch(() => {});
-        }
-      } catch {
-        // Ignore headless audio errors
-      }
+    if (state.webAudioBus) {
+      this.syncWebAudioPlayback(target, state.webAudioBus, state.fetchAudio);
+      return;
+    }
+    if (
+      syncMediaBgmTrack(this.tracks, target, this.computeEffectiveVolume(), this.createMediaAudio)
+    ) {
+      this.activeTrack = target;
     }
   }
 
@@ -119,9 +161,7 @@ export class BgmPlayer {
     let released = false;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
     const release = () => {
-      if (released) {
-        return;
-      }
+      if (released) return;
       released = true;
       onRelease?.();
       if (fallbackTimer !== null) {
@@ -132,7 +172,6 @@ export class BgmPlayer {
       this.duckCount = Math.max(0, this.duckCount - 1);
       this.syncVolume();
     };
-
     this.duckCount += 1;
     this.syncVolume();
     fallbackTimer = setTimeout(release, fallbackMs);
@@ -141,13 +180,11 @@ export class BgmPlayer {
   }
 
   dispose(): void {
-    this.stopAll();
-    for (const el of this.tracks.values()) {
-      releaseMediaAudioElement(el);
-    }
-    for (const timer of this.duckTimers) {
-      clearTimeout(timer);
-    }
+    this.disposed = true;
+    this.resetWebAudioState();
+    stopMediaBgmTracks(this.tracks.values(), true);
+    for (const el of this.tracks.values()) releaseMediaAudioElement(el);
+    for (const timer of this.duckTimers) clearTimeout(timer);
     this.duckTimers.clear();
     this.duckCount = 0;
     this.tracks.clear();
@@ -155,36 +192,129 @@ export class BgmPlayer {
     this.activeTrack = null;
   }
 
-  private ensureElement(track: BgmTrackId): MediaAudioElementLike | null {
-    const existing = this.tracks.get(track);
-    if (existing) {
-      return existing;
-    }
-    const created = this.createMediaAudio(BGM_AUDIO_PATHS[track]);
-    if (!created) {
-      return null;
-    }
-    created.loop = true;
-    this.tracks.set(track, created);
-    return created;
+  private resetWebAudioState(): void {
+    this.bgmGen += 1;
+    this.abortPendingFetch();
+    this.stopWebAudioSource();
+    this.currentBuffer = null;
+    this.currentBufferTrack = null;
+    this.resumeOffsetSec = 0;
+    this.resumeOffsetTrack = null;
   }
 
-  private stopAll(): void {
-    for (const el of this.tracks.values()) {
-      try {
-        el.pause();
-      } catch {
-        // Ignore media pause failures in headless mocks
-      }
+  private syncWebAudioPlayback(
+    target: BgmTrackId,
+    bus: WebAudioBusContext,
+    fetchAudio?: FetchAudioFn,
+  ): void {
+    this.activeTrack = target;
+    this.syncVolume();
+    if (this.activeSource && this.activeSourceTrack === target && bus.ctx.state === 'running') {
+      return;
     }
+    if (this.activeSource && this.activeSourceTrack !== target) this.stopWebAudioSource();
+    if (this.currentBufferTrack !== null && this.currentBufferTrack !== target) {
+      this.currentBuffer = null;
+      this.currentBufferTrack = null;
+    }
+    if (this.currentBuffer && this.currentBufferTrack === target) {
+      if (bus.ctx.state === 'running') this.startWebAudioSource(target, this.currentBuffer, bus);
+      return;
+    }
+    if (this.pendingFetchTrack === target && this.pendingAbortController) return;
+    this.loadTrackBuffer(target, bus, fetchAudio, true);
+  }
+
+  private loadTrackBuffer(
+    track: BgmTrackId,
+    bus: WebAudioBusContext,
+    fetchAudio: FetchAudioFn | undefined,
+    playWhenReady: boolean,
+  ): void {
+    this.abortPendingFetch();
+    if (this.activeSource && this.activeSourceTrack !== track) this.stopWebAudioSource();
+    if (this.currentBufferTrack !== track) {
+      this.currentBuffer = null;
+      this.currentBufferTrack = null;
+    }
+    const gen = ++this.bgmGen;
+    const controller = new AbortController();
+    this.pendingAbortController = controller;
+    this.pendingFetchTrack = track;
+
+    const isStale = (): boolean => {
+      if (this.disposed || gen !== this.bgmGen) return true;
+      const latest = this.getState();
+      if (latest.muted || latest.musicMuted || latest.backgroundPaused) return true;
+      return playWhenReady
+        ? this.desiredTrack !== track
+        : this.desiredTrack !== null && this.desiredTrack !== track;
+    };
+
+    void fetchAndDecodeAudioBuffer(bus.ctx, BGM_AUDIO_PATHS[track], {
+      signal: controller.signal,
+      fetchAudio,
+      isStale,
+    }).then((buffer) => {
+      if (this.pendingAbortController === controller) {
+        this.pendingAbortController = null;
+        this.pendingFetchTrack = null;
+      }
+      if (!buffer || isStale()) return;
+      const latestBus = this.getState().webAudioBus;
+      if (!latestBus || latestBus.ctx !== bus.ctx || latestBus.ctx.state === 'closed') return;
+      this.currentBuffer = buffer;
+      this.currentBufferTrack = track;
+      if (this.desiredTrack === track && latestBus.ctx.state === 'running') {
+        this.startWebAudioSource(track, buffer, latestBus);
+      }
+    });
+  }
+
+  private startWebAudioSource(
+    track: BgmTrackId,
+    buffer: AudioBufferLike,
+    bus: WebAudioBusContext,
+  ): void {
+    this.stopWebAudioSource();
+    const duration = getAudioBufferDurationSec(buffer);
+    const savedOffset = this.resumeOffsetTrack === track ? this.resumeOffsetSec : 0;
+    const startOffset =
+      duration > 0 && Number.isFinite(savedOffset) && savedOffset >= 0 ? savedOffset % duration : 0;
+    let source: AudioBufferSourceNodeLike | null = null;
+    try {
+      source = bus.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      source.connect(bus.bgmGain);
+      this.syncVolume();
+      source.start(0, startOffset);
+      this.activeSource = source;
+      this.activeSourceTrack = track;
+      this.sourceStartedAtCtxTime = bus.ctx.currentTime;
+      this.resumeOffsetSec = startOffset;
+      this.resumeOffsetTrack = track;
+    } catch {
+      stopAndDisconnectBufferSource(source);
+    }
+  }
+
+  private stopWebAudioSource(): void {
+    if (!this.activeSource) return;
+    stopAndDisconnectBufferSource(this.activeSource);
+    this.activeSource = null;
+    this.activeSourceTrack = null;
+  }
+
+  private abortPendingFetch(): void {
+    this.pendingAbortController?.abort();
+    this.pendingAbortController = null;
+    this.pendingFetchTrack = null;
   }
 
   private computeEffectiveVolume(): number {
     const { muted, musicMuted, bgmVolume, volume } = this.getState();
-    if (muted || musicMuted) {
-      return 0;
-    }
-    const duckMult = this.duckCount > 0 ? BGM_DUCK_FACTOR : 1;
-    return clamp(bgmVolume * volume * duckMult, 0, 1);
+    if (muted || musicMuted) return 0;
+    return clamp(bgmVolume * volume * (this.duckCount > 0 ? BGM_DUCK_FACTOR : 1), 0, 1);
   }
 }

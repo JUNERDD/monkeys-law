@@ -2,6 +2,7 @@ import type { BgmTrackId, CampaignMissionId, GamePhase } from '@monkeys-law/shar
 import { isCrossOriginAssetUrl, resolveAssetUrl } from '../render/assetUrl.js';
 
 export type AudioLocale = 'en' | 'zh-CN';
+export type AudioContextStateLike = AudioContextState | 'interrupted';
 
 export interface SfxPlayOptions {
   readonly vol?: number;
@@ -43,12 +44,15 @@ export interface BiquadFilterNodeLike extends AudioNodeLike {
 export interface AudioBufferLike {
   readonly length: number;
   readonly sampleRate: number;
+  readonly duration?: number;
+  readonly numberOfChannels?: number;
   getChannelData(channel: number): Float32Array;
 }
 
 export interface AudioBufferSourceNodeLike extends AudioNodeLike {
   buffer: AudioBufferLike | null;
-  start(when?: number): void;
+  loop?: boolean;
+  start(when?: number, offset?: number, duration?: number): void;
   stop(when?: number): void;
   onended?: (() => void) | null;
 }
@@ -56,16 +60,30 @@ export interface AudioBufferSourceNodeLike extends AudioNodeLike {
 export interface AudioContextLike {
   readonly currentTime: number;
   readonly sampleRate: number;
-  readonly state: AudioContextState;
+  readonly state: AudioContextStateLike;
   readonly destination: AudioNodeLike;
+  onstatechange?: (() => void) | null;
   resume(): Promise<void>;
+  suspend?(): Promise<void>;
   close?(): Promise<void>;
+  decodeAudioData?(audioData: ArrayBuffer): Promise<AudioBufferLike>;
   createOscillator(): OscillatorNodeLike;
   createGain(): GainNodeLike;
   createBiquadFilter(): BiquadFilterNodeLike;
   createBuffer(numberOfChannels: number, length: number, sampleRate: number): AudioBufferLike;
   createBufferSource(): AudioBufferSourceNodeLike;
 }
+
+export interface WebAudioBusContext {
+  readonly ctx: AudioContextLike;
+  readonly bgmGain: GainNodeLike;
+  readonly voiceGain: GainNodeLike;
+}
+
+export type FetchAudioFn = (
+  input: string,
+  init?: { readonly signal?: AbortSignal },
+) => Promise<Response>;
 
 export interface MediaAudioElementLike {
   src: string;
@@ -87,6 +105,7 @@ export type MediaAudioFactory = (src: string) => MediaAudioElementLike | null;
 export interface SfxEngineOptions {
   readonly createAudioContext?: AudioContextFactory;
   readonly createMediaAudio?: MediaAudioFactory;
+  readonly fetchAudio?: FetchAudioFn;
   readonly nowMs?: () => number;
   readonly rng?: () => number;
   readonly initialVolume?: number;
@@ -236,6 +255,49 @@ export function releaseMediaAudioElement(audio: MediaAudioElementLike): void {
     audio.load?.();
   } catch {
     // Ignore headless media teardown errors
+  }
+}
+
+export function resetMediaAudioCursor(audio: MediaAudioElementLike): void {
+  try {
+    audio.currentTime = 0;
+  } catch {
+    // Ignore if media hasn't loaded metadata yet
+  }
+}
+
+export function silenceMediaAudio(audio: MediaAudioElementLike, detachHandlers: boolean): void {
+  if (detachHandlers) {
+    audio.onended = null;
+    audio.onerror = null;
+  }
+  audio.volume = 0;
+  try {
+    audio.pause();
+    audio.currentTime = 0;
+  } catch {
+    // Ignore headless media pause/seek errors
+  }
+}
+
+export function playMediaAudioWithFallback(
+  audio: MediaAudioElementLike,
+  onFail: () => void,
+): boolean {
+  try {
+    if ('preload' in audio) {
+      audio.preload = 'auto';
+    }
+    const playRes = audio.play();
+    if (playRes && typeof (playRes as Promise<void>).catch === 'function') {
+      void (playRes as Promise<void>).catch(() => {
+        onFail();
+      });
+    }
+    return true;
+  } catch {
+    onFail();
+    return false;
   }
 }
 

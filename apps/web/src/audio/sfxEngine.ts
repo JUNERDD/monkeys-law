@@ -6,7 +6,15 @@ import type {
   GamePhase,
   SfxId,
 } from '@monkeys-law/shared';
+import { supportsWebAudioBufferPlayback } from './audioBufferLoader.js';
 import { BgmPlayer } from './bgmPlayer.js';
+import {
+  MobileAudioLifecycle,
+  createSiblingAudioBuses,
+  isAudioContextBlockedState,
+  teardownSiblingAudioBuses,
+  type SiblingAudioBuses,
+} from './mobileAudioUnlock.js';
 import {
   computeSpatialAttenuation,
   createNoiseBuffer,
@@ -29,48 +37,37 @@ import type {
   AudioContextFactory,
   AudioContextLike,
   AudioLocale,
-  GainNodeLike,
+  FetchAudioFn,
   SfxEngineOptions,
   SfxPlayOptions,
+  WebAudioBusContext,
 } from './types.js';
 import { VoiceBudget, MAX_ACTIVE_VOICES } from './voiceBudget.js';
 import { VoicePlayer } from './voicePlayer.js';
 
 export { MAX_ACTIVE_VOICES, resolveBgmTrackForPhase };
 export type { PlayableSfxId };
-export type {
-  AudioBufferLike,
-  AudioBufferSourceNodeLike,
-  AudioContextFactory,
-  AudioContextLike,
-  AudioNodeLike,
-  AudioParamLike,
-  BiquadFilterNodeLike,
-  GainNodeLike,
-  MediaAudioElementLike,
-  MediaAudioFactory,
-  OscillatorNodeLike,
-  SfxEngineOptions,
-  SfxPlayOptions,
-} from './types.js';
+export type * from './types.js';
 
 const PITCH_JITTER_RANGE = 0.08;
 
 export class SfxEngine {
   private readonly createAudioContext: AudioContextFactory;
+  private readonly fetchAudio?: FetchAudioFn;
   private readonly nowMs: () => number;
   private readonly rng: () => number;
   private readonly bgm: BgmPlayer;
   private readonly voice: VoicePlayer;
+  private readonly lifecycle: MobileAudioLifecycle;
 
-  private ctx: AudioContextLike | null = null;
-  private masterGain: GainNodeLike | null = null;
+  private buses: SiblingAudioBuses | null = null;
   private noiseBuffer: AudioBufferLike | null = null;
   private volume: number;
   private bgmVolume: number;
   private muted: boolean;
   private musicMuted: boolean;
   private unlocked = false;
+  private disposed = false;
   private locale: AudioLocale = 'en';
   private listenerX: number | null = null;
   private listenerY: number | null = null;
@@ -80,6 +77,7 @@ export class SfxEngine {
 
   constructor(options: SfxEngineOptions = {}) {
     this.createAudioContext = options.createAudioContext ?? defaultAudioContextFactory;
+    this.fetchAudio = options.fetchAudio;
     const createMediaAudio = options.createMediaAudio ?? defaultMediaAudioFactory;
     this.nowMs = options.nowMs ?? (() => performance.now());
     this.rng = options.rng ?? (() => Math.random());
@@ -88,17 +86,46 @@ export class SfxEngine {
     this.muted = options.initialMuted ?? false;
     this.musicMuted = options.initialMusicMuted ?? false;
 
+    this.lifecycle = new MobileAudioLifecycle({
+      onUnlockGesture: () => {
+        if (!this.disposed) this.unlock();
+      },
+      onContextRunning: () => {
+        if (!this.disposed) this.bgm.syncPlayback();
+      },
+      onContextBlocked: () => {
+        if (!this.disposed) this.bgm.pausePreservingOffset();
+      },
+      onBackgroundHide: () => {
+        if (this.disposed) return;
+        this.bgm.pausePreservingOffset();
+        this.voice.stopAllAnnouncers(false);
+        this.voice.stopStoryNarration();
+      },
+      onForegroundResume: () => {
+        if (this.disposed || this.muted || !this.unlocked) return;
+        this.resumeIfBlocked();
+        this.bgm.syncPlayback();
+      },
+    });
+
     this.bgm = new BgmPlayer(createMediaAudio, () => ({
       volume: this.volume,
       bgmVolume: this.bgmVolume,
       muted: this.muted,
       musicMuted: this.musicMuted,
       unlocked: this.unlocked,
+      backgroundPaused: this.lifecycle.isBackgroundPaused(),
+      webAudioBus: this.getWebAudioBus(false),
+      fetchAudio: this.fetchAudio,
     }));
     this.voice = new VoicePlayer(createMediaAudio, this.nowMs, this.bgm, () => ({
       volume: this.volume,
       muted: this.muted,
       locale: this.locale,
+      backgroundPaused: this.lifecycle.isBackgroundPaused(),
+      webAudioBus: this.getWebAudioBus(true),
+      fetchAudio: this.fetchAudio,
     }));
   }
 
@@ -114,56 +141,15 @@ export class SfxEngine {
   isMuted(): boolean {
     return this.muted;
   }
-
-  setMuted(muted: boolean): void {
-    this.muted = muted;
-    this.syncMasterGain();
-    if (muted) {
-      this.voice.stopAllAnnouncers(false);
-      this.voice.stopStoryNarration();
-    }
-    this.bgm.syncPlayback();
-  }
-
-  toggleMuted(): boolean {
-    this.setMuted(!this.muted);
-    return this.muted;
-  }
-
   isMusicMuted(): boolean {
     return this.musicMuted;
   }
-
-  setMusicMuted(muted: boolean): void {
-    this.musicMuted = muted;
-    this.bgm.syncPlayback();
-  }
-
-  toggleMusicMuted(): boolean {
-    this.setMusicMuted(!this.musicMuted);
-    return this.musicMuted;
-  }
-
   getVolume(): number {
     return this.volume;
   }
-
-  setVolume(vol: number): void {
-    this.volume = clamp(vol, 0, 1);
-    this.syncMasterGain();
-    this.bgm.syncVolume();
-    this.voice.syncActiveStoryVolume();
-  }
-
   getBgmVolume(): number {
     return this.bgmVolume;
   }
-
-  setBgmVolume(vol: number): void {
-    this.bgmVolume = clamp(vol, 0, 1);
-    this.bgm.syncVolume();
-  }
-
   getActiveBgmTrack(): BgmTrackId | null {
     return this.bgm.getActiveTrack();
   }
@@ -173,36 +159,67 @@ export class SfxEngine {
   getLocale(): AudioLocale {
     return this.locale;
   }
+  getActiveVoiceCount(): number {
+    return this.voiceBudget.getActiveCount(this.nowMs());
+  }
 
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    this.syncBusGains();
+    if (muted) {
+      this.voice.stopAllAnnouncers(false);
+      this.voice.stopStoryNarration();
+    } else if (this.unlocked && !this.lifecycle.isBackgroundPaused()) {
+      this.resumeIfBlocked();
+    }
+    this.bgm.syncPlayback();
+  }
+  toggleMuted(): boolean {
+    this.setMuted(!this.muted);
+    return this.muted;
+  }
+  setMusicMuted(muted: boolean): void {
+    this.musicMuted = muted;
+    this.bgm.syncPlayback();
+  }
+  toggleMusicMuted(): boolean {
+    this.setMusicMuted(!this.musicMuted);
+    return this.musicMuted;
+  }
+  setVolume(vol: number): void {
+    this.volume = clamp(vol, 0, 1);
+    this.syncBusGains();
+    this.bgm.syncVolume();
+    this.voice.syncActiveStoryVolume();
+  }
+  setBgmVolume(vol: number): void {
+    this.bgmVolume = clamp(vol, 0, 1);
+    this.bgm.syncVolume();
+  }
   setLocale(locale: AudioLocale): void {
     if (this.locale === locale) return;
     this.locale = locale;
     this.voice.clearCooldowns();
-    this.voice.evictOtherLocales(locale);
+    this.voice.onLocaleChanged(locale);
   }
-
   setListenerPosition(x: number, y: number): void {
     if (Number.isFinite(x) && Number.isFinite(y)) {
       this.listenerX = x;
       this.listenerY = y;
     }
   }
-
   clearListenerPosition(): void {
     this.listenerX = null;
     this.listenerY = null;
   }
 
   unlock(): boolean {
+    if (this.disposed) return false;
     this.unlocked = true;
+    this.lifecycle.clearBackgroundPauseIfVisible();
+    this.lifecycle.ensurePageLifecycleListeners();
     const ctx = this.ensureContext();
-    if (ctx && ctx.state === 'suspended') {
-      try {
-        void ctx.resume?.()?.catch(() => {});
-      } catch {
-        // Ignore synchronous resume errors on unsupported audio contexts
-      }
-    }
+    this.resumeIfBlocked();
     this.bgm.preload();
     this.voice.evictOtherLocales(this.locale);
     this.bgm.syncPlayback();
@@ -212,7 +229,6 @@ export class SfxEngine {
   setBgmTrack(track: BgmTrackId | null): void {
     this.bgm.setTrack(track);
   }
-
   setBgmForPhase(
     phase: GamePhase | null,
     hasActiveBoss = false,
@@ -220,44 +236,38 @@ export class SfxEngine {
   ): void {
     this.bgm.setTrack(resolveBgmTrackForPhase(phase, hasActiveBoss, missionId));
   }
-
-  /** Lazily plays a chapter narration clip (`ch1-intro`..`ch8-intro`) with BGM ducking. */
   playStoryNarration(clipId: string, locale: AudioLocale = this.locale): void {
     this.voice.playStoryNarration(clipId, locale);
   }
-
   stopStoryNarration(): void {
     this.voice.stopStoryNarration();
   }
-
-  /** Plays a bilingual Referee Announcer MP3 clip with automatic BGM ducking. */
   playAnnouncer(id: AnnouncerVoiceId, opts: { readonly vol?: number } = {}): boolean {
     return this.voice.playAnnouncer(id, opts.vol ?? 1);
   }
 
   dispose(): void {
+    this.disposed = true;
     this.unlocked = false;
+    this.lifecycle.dispose();
     this.voice.dispose();
     this.bgm.dispose();
-    const ctx = this.ctx;
-    this.ctx = null;
-    this.masterGain = null;
+    const buses = this.buses;
+    this.buses = null;
     this.noiseBuffer = null;
     this.listenerX = null;
     this.listenerY = null;
     this.lastPlayedAt.clear();
     this.lastCharVocalAt = null;
     this.voiceBudget.clear();
-    if (ctx?.close) void ctx.close().catch(() => {});
-  }
-
-  getActiveVoiceCount(): number {
-    return this.voiceBudget.getActiveCount(this.nowMs());
+    teardownSiblingAudioBuses(buses);
   }
 
   /** Plays a layered procedural Web Audio SFX bounded by per-SFX cooldown and `MAX_ACTIVE_VOICES`. */
   play(id: PlayableSfxId, opts: SfxPlayOptions = {}): boolean {
-    if (this.muted || this.volume <= 0) return false;
+    if (this.disposed || this.muted || this.volume <= 0 || this.lifecycle.isBackgroundPaused()) {
+      return false;
+    }
     const now = this.nowMs();
     const isCharVocal = isCharacterVocalSfxId(id);
     if (
@@ -274,13 +284,12 @@ export class SfxEngine {
 
     try {
       const ctx = this.ensureContext();
-      const master = this.masterGain;
-      if (!ctx || !master || ctx.state === 'closed') return false;
-      if (ctx.state === 'suspended') {
-        if (this.unlocked) void ctx.resume?.()?.catch(() => {});
+      const sfxGain = this.buses?.sfxGain ?? null;
+      if (!ctx || !sfxGain || ctx.state === 'closed') return false;
+      if (isAudioContextBlockedState(ctx.state)) {
+        if (this.unlocked) this.lifecycle.resumeContext(ctx);
         return false;
       }
-
       this.lastPlayedAt.set(id, now);
       if (isCharVocal) this.lastCharVocalAt = now;
       const jitterRange = isCharVocal ? CHAR_VOCAL_PITCH_JITTER_RANGE : PITCH_JITTER_RANGE;
@@ -289,11 +298,10 @@ export class SfxEngine {
         clamp(opts.vol ?? 1.0, 0, 1) *
         computeSpatialAttenuation(id, this.listenerX, this.listenerY, opts.x, opts.y);
       const baseAudioTime = ctx.currentTime;
-
       synthesizeSfx(
         {
           ctx,
-          dest: master,
+          dest: sfxGain,
           getNoiseBuffer: () => (this.noiseBuffer ??= createNoiseBuffer(ctx, this.rng)),
           tryAcquireVoice: (stopAtSec: number) =>
             this.voiceBudget.tryAcquire(now, baseAudioTime, stopAtSec),
@@ -310,29 +318,33 @@ export class SfxEngine {
   }
 
   private ensureContext(): AudioContextLike | null {
-    if (this.ctx) return this.ctx;
-    let created: AudioContextLike | null = null;
-    try {
-      created = this.createAudioContext();
-      if (!created) return null;
-      const masterGain = created.createGain();
-      masterGain.connect(created.destination);
-      this.ctx = created;
-      this.masterGain = masterGain;
-      this.syncMasterGain();
-      return created;
-    } catch {
-      try {
-        void created?.close?.()?.catch(() => {});
-      } catch {
-        // Ignore close errors on partially initialized AudioContext
-      }
-      return null;
-    }
+    if (this.disposed) return null;
+    if (this.buses) return this.buses.ctx;
+    const created = createSiblingAudioBuses(this.createAudioContext);
+    if (!created) return null;
+    this.buses = created;
+    this.syncBusGains();
+    this.bgm.syncVolume();
+    this.lifecycle.attachContext(created.ctx);
+    return created.ctx;
   }
 
-  private syncMasterGain(): void {
-    if (!this.masterGain) return;
-    this.masterGain.gain.value = this.muted ? 0 : this.volume * 0.55;
+  private getWebAudioBus(ensureIfMissing: boolean): WebAudioBusContext | null {
+    if (this.disposed) return null;
+    if (!this.buses && ensureIfMissing) this.ensureContext();
+    const buses = this.buses;
+    if (!buses || !supportsWebAudioBufferPlayback(buses.ctx)) return null;
+    return { ctx: buses.ctx, bgmGain: buses.bgmGain, voiceGain: buses.voiceGain };
+  }
+
+  private resumeIfBlocked(): void {
+    const ctx = this.buses?.ctx;
+    if (ctx && isAudioContextBlockedState(ctx.state)) this.lifecycle.resumeContext(ctx);
+  }
+
+  private syncBusGains(): void {
+    if (!this.buses) return;
+    this.buses.sfxGain.gain.value = this.muted ? 0 : this.volume * 0.55;
+    this.buses.voiceGain.gain.value = this.muted ? 0 : clamp(this.volume, 0, 1);
   }
 }

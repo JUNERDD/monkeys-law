@@ -247,17 +247,18 @@ describe('SfxEngine (Arena SFX + Gemini BGM + Bilingual Referee Announcer)', () 
       nowMs: () => 5000,
     });
 
-    // Queue lobby track before unlock, then unlock -> starts lobby loop automatically
+    // Queue lobby track before unlock, then unlock -> preloads ONLY the 1 primary lobby track and starts loop
     engine.setBgmForPhase('LOBBY_WARMUP');
     engine.unlock();
     const lobbyAudio = mediaBySrc.get('/audio/bgm/bgm-lobby.mp3')!;
-    const battleAudio = mediaBySrc.get('/audio/bgm/bgm-battle.mp3')!;
+    expect(mediaBySrc.get('/audio/bgm/bgm-battle.mp3')).toBeUndefined();
     expect(lobbyAudio.loop).toBe(true);
     expect(lobbyAudio.paused).toBe(false);
     expect(engine.getActiveBgmTrack()).toBe('lobby');
 
-    // Switch to battle track
+    // Switch to battle track (lazily instantiated on demand)
     engine.setBgmForPhase('ROUND_ACTIVE');
+    const battleAudio = mediaBySrc.get('/audio/bgm/bgm-battle.mp3')!;
     expect(lobbyAudio.paused).toBe(true);
     expect(battleAudio.paused).toBe(false);
     const fullBgmVol = battleAudio.volume;

@@ -824,6 +824,29 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
     expect(suspendedResume).toHaveBeenCalledTimes(2);
     expect(suspendedAudio.oscillators).toHaveLength(0);
 
+    // 5b. iOS 'interrupted' AudioContext also drops play() with 0 nodes created and attempts resume once unlocked
+    const interruptedAudio = createTrackingAudioContext();
+    const interruptedResume = vi.fn(async () => {});
+    const interruptedEngine = new SfxEngine({
+      createAudioContext: () => ({
+        ...interruptedAudio.ctx,
+        state: 'interrupted',
+        resume: interruptedResume,
+      }),
+      createMediaAudio: () => null,
+      nowMs: () => now,
+      rng: () => 0.5,
+    });
+    expect(interruptedEngine.play('pop')).toBe(false);
+    expect(interruptedResume).not.toHaveBeenCalled();
+    expect(interruptedAudio.oscillators).toHaveLength(0);
+    expect(interruptedEngine.unlock()).toBe(true);
+    expect(interruptedResume).toHaveBeenCalledTimes(1);
+    expect(interruptedEngine.play('pop')).toBe(false);
+    expect(interruptedResume).toHaveBeenCalledTimes(2);
+    expect(interruptedAudio.oscillators).toHaveLength(0);
+    interruptedEngine.dispose();
+
     const closedAudio = createTrackingAudioContext();
     const closedEngine = new SfxEngine({
       createAudioContext: () => ({ ...closedAudio.ctx, state: 'closed' }),
