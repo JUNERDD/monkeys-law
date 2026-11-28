@@ -42,6 +42,7 @@ const FULL_RATE_SNAPSHOT_PHASES: ReadonlySet<GamePhase> = new Set<GamePhase>([
   'ROUND_INTRO',
   'ROUND_ACTIVE',
   'WAVE_CLEAR',
+  'PVE_TOWN',
 ]);
 
 /**

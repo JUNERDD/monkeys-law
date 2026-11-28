@@ -4,6 +4,7 @@ import {
   createInitialEpochState,
   type ConservedEpochState,
 } from '@monkeys-law/shared';
+import { mergeMonotonicEpochState, readEpochSketchBrawlMatches } from './epochMerge.js';
 import { ensureEpochProfilesTable, runImmediateTransaction } from './sqliteDb.js';
 
 // ---------------------------------------------------------------------------
@@ -46,16 +47,24 @@ function applyVesperSketchUnlock(
   state: ConservedEpochState,
   sketchBrawlMatches: number,
 ): ConservedEpochState {
-  if (
+  const unlockedChallengerIds =
     sketchBrawlMatches >= VESPER_SKETCH_BRAWL_UNLOCK_THRESHOLD &&
     !state.unlockedChallengerIds.includes('vesper_playable')
-  ) {
-    return {
-      ...state,
-      unlockedChallengerIds: [...state.unlockedChallengerIds, 'vesper_playable'],
-    };
-  }
-  return state;
+      ? ([
+          ...state.unlockedChallengerIds,
+          'vesper_playable',
+        ] as ConservedEpochState['unlockedChallengerIds'])
+      : state.unlockedChallengerIds;
+  const candidate =
+    'sketchBrawlMatches' in state
+      ? {
+          ...state,
+          unlockedChallengerIds,
+          sketchBrawlMatches: Math.max(readEpochSketchBrawlMatches(state), sketchBrawlMatches),
+        }
+      : { ...state, unlockedChallengerIds };
+  const parsed = ConservedEpochStateSchema.safeParse(candidate);
+  return parsed.success ? parsed.data : { ...state, unlockedChallengerIds };
 }
 
 function parseEpochRow(row: RawEpochProfileRow | undefined): EpochProfileRecord | null {
@@ -200,8 +209,14 @@ export class EpochStore {
       const existing = parseEpochRow(
         this.selectStmt.get(profileId) as RawEpochProfileRow | undefined,
       );
-      const sketchBrawlMatches = existing?.sketchBrawlMatches ?? 0;
-      const normalizedState = applyVesperSketchUnlock(checked.data, sketchBrawlMatches);
+      const mergedBase = existing
+        ? mergeMonotonicEpochState(existing.epochState, checked.data)
+        : checked.data;
+      const sketchBrawlMatches = Math.min(
+        MAX_SKETCH_BRAWL_MATCHES,
+        Math.max(existing?.sketchBrawlMatches ?? 0, readEpochSketchBrawlMatches(mergedBase)),
+      );
+      const normalizedState = applyVesperSketchUnlock(mergedBase, sketchBrawlMatches);
 
       this.upsertStmt.run(
         profileId,
@@ -249,9 +264,15 @@ export class EpochStore {
       );
       const nextMatches = Math.min(
         MAX_SKETCH_BRAWL_MATCHES,
-        (existing?.sketchBrawlMatches ?? 0) + 1,
+        Math.max(
+          (existing?.sketchBrawlMatches ?? 0) + 1,
+          providedState ? readEpochSketchBrawlMatches(providedState) : 0,
+        ),
       );
-      const baseState = providedState ?? existing?.epochState ?? createInitialEpochState();
+      const baseState =
+        existing && providedState
+          ? mergeMonotonicEpochState(existing.epochState, providedState)
+          : (providedState ?? existing?.epochState ?? createInitialEpochState());
       const nextState = applyVesperSketchUnlock(baseState, nextMatches);
 
       this.upsertStmt.run(

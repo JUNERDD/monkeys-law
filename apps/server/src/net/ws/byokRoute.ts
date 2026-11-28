@@ -1,6 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
+  DEFAULT_GEMINI_MODEL,
   ProviderRequestError,
+  isDeprecatedGeminiModel,
   validateModelName,
   validateProviderUrl,
   type ProviderSecurityConfig,
@@ -128,6 +130,15 @@ export async function handleRoomLlmConfigRoute(
   try {
     if (parsed.data.model !== undefined) {
       validateModelName(parsed.data.model, parsed.data.provider);
+      if (parsed.data.provider === 'gemini' && isDeprecatedGeminiModel(parsed.data.model)) {
+        sendApiError(
+          res,
+          400,
+          'INVALID_LLM_CONFIG',
+          `Deprecated Gemini model "${parsed.data.model}" is no longer supported; use "${DEFAULT_GEMINI_MODEL}" or another Gemini 4 / 3.x model.`,
+        );
+        return;
+      }
     }
     validateProviderUrl(
       parsed.data.provider,

@@ -36,6 +36,7 @@ export interface MessageRouterContext {
   readonly broadcastSnapshotAndRoomState: () => void;
   readonly checkZeroHumanIdleState: () => void;
   readonly clearMatchRamCounters?: (matchId: string) => void;
+  readonly bindEpochProfileId?: (profileId: string) => void;
   readonly persistEpochState?: () => void;
 }
 

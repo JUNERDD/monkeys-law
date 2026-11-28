@@ -7,6 +7,7 @@ import {
   extractInteractionsOutputText,
   getGeminiInteractionFailureStatus,
   getGeminiThinkingLevel,
+  isDeprecatedGeminiModel,
   resolveGeminiTaskModel,
   stripMarkdownJsonFence,
 } from './geminiHelpers.js';
@@ -77,6 +78,13 @@ export class GeminiFlashAdapter implements LlmProviderAdapter {
     this.apiVersion = apiVersion;
     this.store = config.store === true;
     this.model = validateModelName(config.model ?? DEFAULT_GEMINI_MODEL, 'gemini');
+    if (isDeprecatedGeminiModel(this.model)) {
+      throw new ProviderRequestError({
+        kind: 'INVALID_CONFIG',
+        provider: 'gemini',
+        message: `Deprecated Gemini model "${this.model}" is no longer supported; use "${DEFAULT_GEMINI_MODEL}" or another Gemini 4 / 3.x model.`,
+      });
+    }
     this.security = config.security ?? {};
     const validatedEndpoint = validateProviderUrl(
       'gemini',

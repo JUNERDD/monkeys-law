@@ -67,8 +67,12 @@ export function routePveCutsceneAndTownMessage(
 ): void {
   const handled = bridgeHandlePveStageAction(ctx.machine, playerId, msg);
   if (!handled) {
-    // High-frequency move intents that arrive right after leaving town are silently dropped.
-    if (msg.type === 'TOWN_MOVE_INTENT') {
+    // High-frequency move intents and benign/no-op town prop clicks during PVE_TOWN
+    // should never flash scary INVALID_PHASE error banners to players.
+    if (
+      msg.type === 'TOWN_MOVE_INTENT' ||
+      (msg.type === 'INTERACT_TOWN_PROP' && ctx.machine.getPhase() === 'PVE_TOWN')
+    ) {
       return;
     }
     ctx.clients.sendError(

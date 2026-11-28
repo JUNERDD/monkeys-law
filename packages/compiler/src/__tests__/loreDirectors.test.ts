@@ -17,6 +17,8 @@ import {
   BOSS_BANTER_TEXT_MAX_LEN,
   BOSS_BANTER_TONES,
   BOSS_FALLBACK_MUTATORS,
+  GeminiFlashAdapter,
+  ProviderRequestError,
   STORY_BRIEFING_SYSTEM_PROMPT,
   generateBossBanter,
   generateCrossroadsBargain,
@@ -31,6 +33,7 @@ import {
   runStaticGate,
   selectBossFallbackMutator,
   verifyCompiledModCandidate,
+  verifyProviderConnection,
   type LlmProviderAdapter,
 } from '../index.js';
 import { parseStoryBriefingLines } from '../storyDirector.js';
@@ -414,4 +417,31 @@ describe('Two-Cycle Story, Oracle, Socratic Banter & 3-Choice Paradox Crossroads
     });
     expect(townRes.ok, JSON.stringify(townRes)).toBe(true);
   }, 20_000);
+
+  it('rejects deprecated Gemini 2.5/2.0/1.5 models in GeminiFlashAdapter and verifyProviderConnection', async () => {
+    for (const legacyModel of ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-pro']) {
+      expect(
+        () =>
+          new GeminiFlashAdapter({
+            apiKey: 'AIzaSyDeprecatedModelRejection123',
+            model: legacyModel,
+          }),
+      ).toThrowError(ProviderRequestError);
+
+      let fetchCalled = false;
+      const verifyRes = await verifyProviderConnection({
+        provider: 'gemini',
+        apiKey: 'AIzaSyDeprecatedModelRejection123',
+        model: legacyModel,
+        fetchImpl: async () => {
+          fetchCalled = true;
+          throw new Error('should not fetch deprecated model');
+        },
+      });
+      expect(verifyRes.ok).toBe(false);
+      expect(verifyRes.errorCode).toBe('INVALID_CONFIG');
+      expect(verifyRes.message).toContain('gemini-4-hydrogen');
+      expect(fetchCalled).toBe(false);
+    }
+  });
 });

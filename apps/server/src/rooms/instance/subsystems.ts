@@ -6,10 +6,11 @@ import type {
   ServerSnapshot,
 } from '@monkeys-law/shared';
 import type { CompileQueue } from '../../api/compileQueue.js';
-import type { EpochStore } from '../../api/epochStore.js';
+import { isValidEpochProfileId, type EpochStore } from '../../api/epochStore.js';
 import type { LlmQuotaManager, RoomLlmKeyVault } from '../../api/llmQuota.js';
 import { RoomClientRegistry } from './clientRegistry.js';
 import {
+  hydrateRoomEpochProfile,
   persistRoomEpochState,
   recordRoomSketchBrawlCompletion,
 } from './epochPersistenceBridge.js';
@@ -116,13 +117,23 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     broadcastRoomState: input.broadcastRoomState,
   };
 
+  let activeEpochProfileKey = input.roomId;
+
+  const bindEpochProfileId = (profileId: string): void => {
+    if (!isValidEpochProfileId(profileId)) {
+      return;
+    }
+    activeEpochProfileKey = profileId;
+    hydrateRoomEpochProfile(input.machine, input.epochStore, activeEpochProfileKey);
+  };
+
   const persistEpochState = (): void => {
-    persistRoomEpochState(input.machine, input.epochStore, input.roomId);
+    persistRoomEpochState(input.machine, input.epochStore, activeEpochProfileKey);
   };
 
   const onMatchAwardsReached = (): void => {
     if (input.machine.getConfig().matchMode === 'sketch_brawl') {
-      recordRoomSketchBrawlCompletion(input.machine, input.epochStore, input.roomId, {
+      recordRoomSketchBrawlCompletion(input.machine, input.epochStore, activeEpochProfileKey, {
         alreadyRecordedInMachine: true,
       });
     }
@@ -145,6 +156,7 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     checkZeroHumanIdleState: input.checkZeroHumanIdleState,
     clearMatchRamCounters: (matchId) =>
       input.quotaManager.clearMatchRamCounters(input.roomId, matchId),
+    bindEpochProfileId,
     persistEpochState,
   };
 

@@ -1,10 +1,11 @@
 import type { MatchMachine } from '@monkeys-law/engine';
 import { ConservedEpochStateSchema, type ConservedEpochState } from '@monkeys-law/shared';
+import { mergeMonotonicEpochState } from '../../api/epochMerge.js';
 import type { EpochStore } from '../../api/epochStore.js';
 
 // ---------------------------------------------------------------------------
 // Epoch State & Sketch-Brawl Persistence Bridge for RoomInstance
-// (Zero secrets / zero credentials — stores strictly validated ConservedEpochState)
+// (Zero secrets / zero credentials — monotonic ConservedEpochState persistence)
 // ---------------------------------------------------------------------------
 
 /**
@@ -23,7 +24,8 @@ export function readMachineEpochState(machine: MatchMachine): ConservedEpochStat
 }
 
 /**
- * Applies a strictly validated `ConservedEpochState` onto `MatchMachine.setEpochState`.
+ * Applies a strictly validated `ConservedEpochState` onto `MatchMachine.setEpochState`,
+ * monotonically merged with any existing machine epoch state to prevent rollbacks.
  */
 export function applyMachineEpochState(machine: MatchMachine, rawState: unknown): boolean {
   const checked = ConservedEpochStateSchema.safeParse(rawState);
@@ -31,14 +33,36 @@ export function applyMachineEpochState(machine: MatchMachine, rawState: unknown)
     return false;
   }
   if (typeof machine.setEpochState === 'function') {
-    machine.setEpochState(checked.data);
+    const current = readMachineEpochState(machine);
+    const merged = current ? mergeMonotonicEpochState(current, checked.data) : checked.data;
+    machine.setEpochState(merged);
     return true;
   }
   return false;
 }
 
 /**
- * Persists the room's current validated `ConservedEpochState` into SQLite WAL storage.
+ * Hydrates any previously persisted SQLite WAL epoch profile (e.g. from another room
+ * sharing the same host `profileId`) monotonically into `MatchMachine`.
+ */
+export function hydrateRoomEpochProfile(
+  machine: MatchMachine,
+  epochStore: EpochStore | undefined,
+  profileKey: string,
+): boolean {
+  if (!epochStore) {
+    return false;
+  }
+  const stored = epochStore.getProfile(profileKey);
+  if (!stored) {
+    return false;
+  }
+  return applyMachineEpochState(machine, stored.epochState);
+}
+
+/**
+ * Persists the room's current monotonically merged `ConservedEpochState` into SQLite WAL
+ * storage and syncs any higher server-persisted progress back onto `MatchMachine`.
  */
 export function persistRoomEpochState(
   machine: MatchMachine,
@@ -52,7 +76,10 @@ export function persistRoomEpochState(
   if (!state) {
     return;
   }
-  epochStore.saveEpochState(profileKey, state);
+  const saved = epochStore.saveEpochState(profileKey, state);
+  if (saved) {
+    applyMachineEpochState(machine, saved.epochState);
+  }
 }
 
 /**

@@ -15,8 +15,11 @@ import {
 } from '../api/epochStore.js';
 import { openSharedSqliteDb } from '../api/sqliteDb.js';
 import { createMonkeysLawServer } from '../app/serverFactory.js';
+import { validateConnectionConfig } from '../providers/service/validation.js';
+import { isFullRateSnapshotPhase } from '../rooms/instance/clientStreamPacer.js';
 import {
   applyMachineEpochState,
+  hydrateRoomEpochProfile,
   persistRoomEpochState,
   readMachineEpochState,
   recordRoomSketchBrawlCompletion,
@@ -468,4 +471,134 @@ describe('Real RoomInstance + MatchMachine + WebSocket + SQLite EpochStore E2E',
       await server.close();
     }
   }, 20_000);
+
+  it('rejects deprecated Gemini models on BYOK & provider validation, enforces monotonic epoch sync, and paces PVE_TOWN at 30Hz', async () => {
+    expect(isFullRateSnapshotPhase('PVE_TOWN')).toBe(true);
+    expect(() =>
+      validateConnectionConfig(
+        {
+          protocol: 'gemini',
+          authType: 'api_key',
+          baseUrl: '',
+          defaultModel: 'gemini-2.5-flash',
+          customModels: [],
+        },
+        {},
+      ),
+    ).toThrow(/gemini-4-hydrogen/);
+    expect(() =>
+      validateConnectionConfig(
+        {
+          protocol: 'gemini',
+          authType: 'api_key',
+          baseUrl: '',
+          defaultModel: 'gemini-4-hydrogen',
+          customModels: ['gemini-2.0-flash'],
+        },
+        {},
+      ),
+    ).toThrow(/gemini-4-hydrogen/);
+
+    const server = createMonkeysLawServer({
+      config: { decksDbPath: ':memory:', compileWorkerCount: 1 },
+    });
+    const { baseUrl, wsUrl } = await server.listen(0, '127.0.0.1');
+    let client: TestWsClient | null = null;
+    try {
+      const createRes = await fetch(`${baseUrl}/api/rooms`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          matchMode: 'pve_campaign',
+          campaignMissionId: 'ch1_crownhold_keep',
+          difficulty: 'normal',
+        }),
+      });
+      const { roomCode, roomId } = (await createRes.json()) as {
+        roomCode: string;
+        roomId: string;
+      };
+      const room = server.roomManager.getRoomById(roomId)!;
+      client = await TestWsClient.connect(wsUrl);
+      client.send({
+        type: 'JOIN_ROOM',
+        roomCode,
+        playerName: 'AuditHost',
+        fighterId: 'bramble',
+        wireEncoding: 'json',
+      });
+      const welcome = await client.waitFor((m) => m.type === 'WELCOME');
+      const token = welcome.type === 'WELCOME' ? welcome.reconnectToken : '';
+      room.stopLoop();
+
+      // Deprecated Gemini model rejected with 400 on BYOK route
+      const byokRes = await fetch(`${baseUrl}/api/rooms/${roomCode}/llm-config`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          provider: 'gemini',
+          model: 'gemini-2.5-flash',
+          apiKey: 'AIzaSyByokDeprecatedTestKey12345',
+        }),
+      });
+      expect(byokRes.status).toBe(400);
+      const byokBody = (await byokRes.json()) as { error?: { code?: string; message?: string } };
+      expect(byokBody.error?.code).toBe('INVALID_LLM_CONFIG');
+      expect(byokBody.error?.message).toContain('gemini-4-hydrogen');
+
+      // Monotonic EpochStore + SYNC_CAMPAIGN_PROGRESS never rolls back convergence_act5 -> chronicle_1
+      const act5State: ConservedEpochState = {
+        ...createInitialEpochState(),
+        cycle: 'convergence_act5',
+        rewindCount: 1,
+        chronometerAnchorSource: 'sq_harbor_automaton',
+        chronometerMainspringSnapped: true,
+        plantedSeals: [
+          'seal_crownlands_quarantine',
+          'seal_highpeaks_bridge_oath',
+          'seal_sunspire_true_ledger',
+          'seal_ironcrypt_20tick_audit',
+          'seal_brassharbor_ark_manifest',
+          'seal_astral_blindfold_shard',
+        ],
+        unlockedChallengerIds: ['vesper_playable'],
+      };
+      server.epochStore.saveEpochState('shared_profile_01', act5State);
+      expect(hydrateRoomEpochProfile(room.machine, server.epochStore, 'shared_profile_01')).toBe(
+        true,
+      );
+      expect(room.machine.getEpochState().cycle).toBe('convergence_act5');
+
+      // Stale chronicle_1 save into EpochStore does NOT roll back SQLite
+      const staleSaved = server.epochStore.saveEpochState(
+        'shared_profile_01',
+        createInitialEpochState(),
+      );
+      expect(staleSaved?.epochState.cycle).toBe('convergence_act5');
+      expect(staleSaved?.epochState.plantedSeals).toHaveLength(6);
+      expect(staleSaved?.epochState.chronometerMainspringSnapped).toBe(true);
+
+      // Stale chronicle_1 WS SYNC_CAMPAIGN_PROGRESS does NOT roll back live MatchMachine or SQLite
+      client.send({
+        type: 'SYNC_CAMPAIGN_PROGRESS',
+        schemaVersion: 4,
+        completedChapters: [],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        epochState: createInitialEpochState(),
+      });
+      await waitUntil(() => client!.messages.filter((m) => m.type === 'SNAPSHOT').length >= 2);
+      expect(room.machine.getEpochState().cycle).toBe('convergence_act5');
+      expect(room.machine.getEpochState().plantedSeals).toHaveLength(6);
+      expect(server.epochStore.getProfile(roomId)?.epochState.cycle).toBe('convergence_act5');
+    } finally {
+      if (client) {
+        await client.close();
+      }
+      await server.close();
+    }
+  });
 });

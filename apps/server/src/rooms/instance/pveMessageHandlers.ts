@@ -1,7 +1,6 @@
 import type { MatchMachine } from '@monkeys-law/engine';
 import type { ClientMessage, ServerErrorCode } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
-import { applyMachineEpochState } from './epochPersistenceBridge.js';
 import type { MessageRouterContext } from './messageRouter.js';
 import {
   bridgeAllocateStatPoint,
@@ -307,11 +306,14 @@ export function routePveClientMessage(
             ...(msg.heroProgress !== undefined ? { heroProgress: msg.heroProgress } : {}),
           };
 
+      const rawProfileId = (msg as { readonly profileId?: unknown }).profileId;
+      if (isHost && typeof rawProfileId === 'string' && rawProfileId.length > 0) {
+        ctx.bindEpochProfileId?.(rawProfileId);
+      }
+
       const res = bridgeSyncCampaignProgress(ctx.machine, playerId, syncPayload);
       if (res.ok && isHost) {
-        if (msg.epochState !== undefined) {
-          applyMachineEpochState(ctx.machine, msg.epochState);
-        }
+        // Persist the monotonically merged machine epochState (never overwrite with raw msg.epochState!)
         ctx.persistEpochState?.();
       }
       handlePveActionResult(ctx, socket, 'SYNC_CAMPAIGN_PROGRESS', res);
