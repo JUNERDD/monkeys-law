@@ -28,8 +28,14 @@ module.exports = {
     target: 'nsis',
   },
   linux: {
-    target: 'AppImage',
+    target: 'deb',
     category: 'Game',
+    executableName: 'monkeys-law',
+    syncDesktopName: true,
     executableArgs: [],
+  },
+  deb: {
+    packageName: 'monkeys-law',
+    maintainer: "Monkey's Law contributors <JUNERDD@users.noreply.github.com>",
   },
 };

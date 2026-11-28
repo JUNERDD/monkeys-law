@@ -3,6 +3,7 @@
   "version": "0.7.0",
   "private": true,
   "description": "Monkey's Law platform brawler and co-op campaign.",
+  "homepage": "https://github.com/JUNERDD/monkeys-law",
   "license": "MIT",
   "author": "Monkey's Law contributors",
   "type": "module",
@@ -16,5 +17,6 @@
     "electron": "45.5.0",
     "electron-builder": "26.18.0"
   },
+  "desktopName": "monkeys-law.desktop",
   "productName": "Monkey's Law"
 }

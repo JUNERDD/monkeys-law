@@ -158,7 +158,7 @@ pnpm desktop
 pnpm desktop:package
 ```
 
-The first command prepares the workspace. `pnpm desktop` opens the game. The packaging command creates a macOS disk image, Windows installer or Linux AppImage for the build host in `apps/desktop/dist/`. A fresh installation starts in Local Solo. Game code, art, audio and the solo simulation ship together.
+The first command prepares the workspace. `pnpm desktop` opens the game. The packaging command creates a macOS disk image, Windows installer or Debian/Ubuntu package for the build host in `apps/desktop/dist/`. A fresh installation starts in Local Solo. Game code, art, audio and the solo simulation ship together.
 
 ### Bring a campaign over from the browser edition
 
