@@ -122,7 +122,9 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
 
   const onMatchAwardsReached = (): void => {
     if (input.machine.getConfig().matchMode === 'sketch_brawl') {
-      recordRoomSketchBrawlCompletion(input.machine, input.epochStore, input.roomId);
+      recordRoomSketchBrawlCompletion(input.machine, input.epochStore, input.roomId, {
+        alreadyRecordedInMachine: true,
+      });
     }
   };
 

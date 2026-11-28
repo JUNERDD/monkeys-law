@@ -56,16 +56,22 @@ export function persistRoomEpochState(
 }
 
 /**
- * Records completion of a `sketch_brawl` PvP match on `MatchMachine` and increments
- * the SQLite WAL `sketch_brawl_matches` counter (unlocking `'vesper_playable'` at `>= 5`).
+ * Records completion of a `sketch_brawl` PvP match and increments the SQLite WAL
+ * `sketch_brawl_matches` counter (unlocking `'vesper_playable'` at `>= 5`).
+ * Pass `alreadyRecordedInMachine: true` when invoked from `PHASE_CHANGED -> MATCH_AWARDS`,
+ * because `MatchMachine` already incremented its internal counter via `onSketchBrawlCompleted`.
  */
 export function recordRoomSketchBrawlCompletion(
   machine: MatchMachine,
   epochStore: EpochStore | undefined,
   profileKey: string,
+  options?: { readonly alreadyRecordedInMachine?: boolean },
 ): ConservedEpochState | undefined {
   let nextState: ConservedEpochState | undefined;
-  if (typeof machine.recordSketchBrawlCompletion === 'function') {
+  if (
+    !options?.alreadyRecordedInMachine &&
+    typeof machine.recordSketchBrawlCompletion === 'function'
+  ) {
     const res = machine.recordSketchBrawlCompletion();
     const checked = ConservedEpochStateSchema.safeParse(res);
     if (checked.success) {

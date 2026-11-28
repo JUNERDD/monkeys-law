@@ -1,6 +1,7 @@
 import type { MatchMachine } from '@monkeys-law/engine';
 import {
   LOCAL_TOWN_RESIDENT_IDS,
+  PVE_WORLD_MAP_NODES,
   createInitialEpochState,
   type ConservedEpochState,
   type ServerMessage,
@@ -25,6 +26,7 @@ import {
   bridgeTalkTownNpc,
   routePveCutsceneAndTownMessage,
 } from '../rooms/instance/pveCutsceneAndTownRouter.js';
+import { TestWsClient, advanceUntilPhase, waitUntil } from './testHelpers.js';
 
 describe('EpochStore (SQLite WAL Epoch Persistence & Security Boundaries)', () => {
   it('persists schema-validated ConservedEpochState and rejects secret/unknown fields and bad profile IDs', () => {
@@ -245,3 +247,225 @@ describe('Authoritative Cutscene, Walkable Town & Epoch Bridge Wiring', () => {
 
 // Keep unused ServerMessage type reference clean
 export type _UnusedServerMsgCheck = ServerMessage['type'];
+
+describe('Real RoomInstance + MatchMachine + WebSocket + SQLite EpochStore E2E', () => {
+  it('executes real WS SKIP_STAGE_CUTSCENE, INTERACT_TOWN_PROP, TOWN_MOVE_INTENT, LocalTownResidentId TOWN_TALK_NPC, and v4 epoch persistence', async () => {
+    const server = createMonkeysLawServer({
+      config: { decksDbPath: ':memory:', compileWorkerCount: 1 },
+    });
+    const { baseUrl, wsUrl } = await server.listen(0, '127.0.0.1');
+    let client: TestWsClient | null = null;
+    try {
+      const oakhavenNode = PVE_WORLD_MAP_NODES.find(
+        (n) => n.kind === 'town' && n.townId === 'town_oakhaven',
+      );
+      expect(oakhavenNode).toBeDefined();
+
+      // 1. Create a real PvE campaign room & connect host over real WebSocket
+      const createRes = await fetch(`${baseUrl}/api/rooms`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          matchMode: 'pve_campaign',
+          campaignMissionId: 'ch1_crownhold_keep',
+          difficulty: 'normal',
+        }),
+      });
+      expect(createRes.status).toBe(201);
+      const { roomCode, roomId } = (await createRes.json()) as {
+        roomCode: string;
+        roomId: string;
+      };
+      const room = server.roomManager.getRoomById(roomId)!;
+      expect(room).toBeDefined();
+
+      client = await TestWsClient.connect(wsUrl);
+      client.send({
+        type: 'JOIN_ROOM',
+        roomCode,
+        playerName: 'ChronicleHost',
+        fighterId: 'bramble',
+        wireEncoding: 'json',
+      });
+      await client.waitFor((m) => m.type === 'WELCOME');
+      room.stopLoop();
+
+      // 2. Sync v4 campaign progress with Chronicle II epochState & unlocked Oakhaven town node
+      const syncedEpoch: ConservedEpochState = {
+        ...createInitialEpochState(),
+        cycle: 'chronicle_2',
+        rewindCount: 1,
+        chronometerAnchorSource: 'gorim_backup_casing',
+        oracleRememberedHeroIds: ['bramble'],
+      };
+      client.send({
+        type: 'SYNC_CAMPAIGN_PROGRESS',
+        schemaVersion: 4,
+        completedChapters: [],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        unlockedNodeIds: [oakhavenNode!.id],
+        partyGold: 250,
+        epochState: syncedEpoch,
+      });
+      await waitUntil(
+        () => server.epochStore.getProfile(roomId)?.epochState.cycle === 'chronicle_2',
+      );
+      expect(room.machine.getEpochState().cycle).toBe('chronicle_2');
+
+      const epochHttpRes = await fetch(`${baseUrl}/api/epoch/${roomId}`);
+      expect(epochHttpRes.status).toBe(200);
+      const epochHttpBody = (await epochHttpRes.json()) as {
+        epochState: ConservedEpochState;
+        sketchBrawlMatches: number;
+      };
+      expect(epochHttpBody.epochState.cycle).toBe('chronicle_2');
+      expect(epochHttpBody.epochState.rewindCount).toBe(1);
+
+      // 3. Enter Walkable Sanctuary Town -> TOWN_MOVE_INTENT -> INTERACT_TOWN_PROP -> LocalTownResidentId TOWN_TALK_NPC
+      client.send({ type: 'ENTER_MAP_NODE', nodeId: oakhavenNode!.id });
+      await waitUntil(() => room.machine.getPhase() === 'PVE_TOWN');
+      expect(room.machine.world.pve?.stageStyle).toBe('walkable_town');
+
+      client.send({ type: 'TOWN_MOVE_INTENT', targetX: 420, targetZ: -20 });
+      await waitUntil(() => {
+        room.stepOneTick();
+        const hero = room.machine.world.players.find((p) => p.team === 'heroes');
+        return hero !== undefined && Math.abs(hero.x - 420) < 90;
+      });
+
+      const errorCountBeforeInteract = client.messages.filter((m) => m.type === 'ERROR').length;
+      const snapCountBeforeInteract = client.messages.filter((m) => m.type === 'SNAPSHOT').length;
+      client.send({ type: 'INTERACT_TOWN_PROP', propId: 'oak_bounty' });
+      await waitUntil(
+        () =>
+          client!.messages.filter((m) => m.type === 'SNAPSHOT').length > snapCountBeforeInteract,
+      );
+      expect(client.messages.filter((m) => m.type === 'ERROR').length).toBe(
+        errorCountBeforeInteract,
+      );
+
+      client.send({ type: 'TOWN_TALK_NPC', npcId: 'npc_oakhaven_maren' });
+      await waitUntil(
+        () => room.machine.world.pve?.talkedNpcIds.includes('npc_oakhaven_maren') === true,
+      );
+
+      // 4. Leave town -> enter Ch 1 stage -> skip live 30Hz StageBeatScript cutscene via real WS SKIP_STAGE_CUTSCENE
+      client.send({ type: 'LEAVE_TOWN' });
+      await waitUntil(() => room.machine.getPhase() === 'WORLD_MAP');
+      client.send({ type: 'ENTER_MAP_NODE', nodeId: 'node_ch1_keep' });
+      await waitUntil(() => room.machine.getPhase() === 'STORY_BRIEFING');
+      client.send({ type: 'SKIP_STORY' });
+      await waitUntil(() => room.machine.getPhase() !== 'STORY_BRIEFING');
+      advanceUntilPhase(room, 'ROUND_ACTIVE', 600);
+      expect(room.machine.getPhase()).toBe('ROUND_ACTIVE');
+
+      // Step ticks until stage_enter cutscene is active
+      for (let t = 0; t < 10 && !room.machine.world.pve?.activeCutscene; t++) {
+        room.stepOneTick();
+      }
+      const activeScriptId = room.machine.world.pve?.activeCutscene?.scriptId;
+      expect(activeScriptId).toBeTruthy();
+
+      client.send({ type: 'SKIP_STAGE_CUTSCENE', scriptId: activeScriptId });
+      await waitUntil(() => room.machine.world.pve?.activeCutscene === null);
+    } finally {
+      if (client) {
+        await client.close();
+      }
+      await server.close();
+    }
+  });
+
+  it('persists real sketch_brawl match completions in SQLite and unlocks vesper_playable on the 5th match', async () => {
+    const server = createMonkeysLawServer({
+      config: { decksDbPath: ':memory:', compileWorkerCount: 1 },
+    });
+    const { baseUrl, wsUrl } = await server.listen(0, '127.0.0.1');
+    let client: TestWsClient | null = null;
+    try {
+      const createRes = await fetch(`${baseUrl}/api/rooms`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          matchMode: 'sketch_brawl',
+          stocks: 1,
+        }),
+      });
+      expect(createRes.status).toBe(201);
+      const { roomCode, roomId } = (await createRes.json()) as {
+        roomCode: string;
+        roomId: string;
+      };
+      const room = server.roomManager.getRoomById(roomId)!;
+
+      client = await TestWsClient.connect(wsUrl);
+      client.send({
+        type: 'JOIN_ROOM',
+        roomCode,
+        playerName: 'InkBrawler',
+        fighterId: 'bramble',
+        wireEncoding: 'json',
+      });
+      await client.waitFor((m) => m.type === 'WELCOME');
+      room.stopLoop();
+
+      for (let matchNum = 1; matchNum <= VESPER_SKETCH_BRAWL_UNLOCK_THRESHOLD; matchNum++) {
+        if (matchNum === 1) {
+          client.send({ type: 'START_MATCH' });
+        } else {
+          const prevMatchId = room.machine.getMatchId();
+          client.send({ type: 'PLAY_AGAIN', mode: 'replay' });
+          await waitUntil(() => room.machine.getMatchId() !== prevMatchId);
+          if (room.machine.getPhase() === 'LOBBY_WARMUP') {
+            client.send({ type: 'START_MATCH' });
+          }
+        }
+        await waitUntil(
+          () =>
+            room.machine.getPhase() !== 'LOBBY_WARMUP' &&
+            room.machine.getPhase() !== 'MATCH_AWARDS',
+        );
+        advanceUntilPhase(room, 'ROUND_ACTIVE', 600);
+        expect(room.machine.getPhase()).toBe('ROUND_ACTIVE');
+        // Fast-forward to the final round so knocking out bots completes the match cleanly into MATCH_AWARDS
+        room.machine.world.round = room.machine.getConfig().totalRounds;
+
+        // KO all bots so the host wins the 1-round sketch_brawl match cleanly
+        for (const p of room.machine.world.players) {
+          if (p.isBot) {
+            p.stocks = 1;
+            p.x = room.machine.world.arena.blastZone.right + 120;
+            p.y = 0;
+          }
+        }
+        advanceUntilPhase(room, 'MATCH_AWARDS', 600);
+        expect(room.machine.getPhase()).toBe('MATCH_AWARDS');
+
+        const profile = server.epochStore.getProfile(roomId);
+        expect(profile).not.toBeNull();
+        expect(profile!.sketchBrawlMatches).toBe(matchNum);
+        if (matchNum < VESPER_SKETCH_BRAWL_UNLOCK_THRESHOLD) {
+          expect(profile!.epochState.unlockedChallengerIds).not.toContain('vesper_playable');
+        } else {
+          expect(profile!.epochState.unlockedChallengerIds).toContain('vesper_playable');
+          expect(room.machine.getEpochState().unlockedChallengerIds).toContain('vesper_playable');
+        }
+      }
+
+      const apiRes = await fetch(`${baseUrl}/api/epoch/${roomId}`);
+      expect(apiRes.status).toBe(200);
+      const apiBody = (await apiRes.json()) as {
+        sketchBrawlMatches: number;
+        epochState: ConservedEpochState;
+      };
+      expect(apiBody.sketchBrawlMatches).toBe(5);
+      expect(apiBody.epochState.unlockedChallengerIds).toContain('vesper_playable');
+    } finally {
+      if (client) {
+        await client.close();
+      }
+      await server.close();
+    }
+  }, 20_000);
+});
