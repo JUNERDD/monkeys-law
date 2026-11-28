@@ -12,6 +12,7 @@ import {
   CAMPAIGN_MISSIONS,
   CAMPAIGN_RELIC_IDS,
   CAMPAIGN_RELICS,
+  CHALLENGER_UNLOCK_CONDITIONS,
   CYCLE2_SIDE_QUEST_IDS,
   ClientMessageSchema,
   CreateRoomRequestSchema,
@@ -71,6 +72,7 @@ import {
   getDifficultyPreset,
   getEasterEggDef,
   getEnemyArchetype,
+  getWorldMapNode,
   getMapCatalogEntry,
   getNextMainChapterId,
   getStageBeatScriptById,
@@ -944,5 +946,24 @@ describe('Audio Paths, Protocol Extensions & Zod .default() Trap Invariant', () 
         players: [...baseRoomState.players, { ...lobbyHero, id: 'h_overflow' }],
       }).success,
     ).toBe(false);
+  });
+
+  it('keeps Act V World Map nodes clear of top-right chrome (y in 0.20..0.28) and uses human quest titles in Challenger unlock copy', () => {
+    for (const nodeId of [
+      'node_ch17_chancellery',
+      'node_ch18_six_bridges',
+      'node_ch19_sanctuary',
+      'node_ch20_dawn',
+    ] as const) {
+      const node = getWorldMapNode(nodeId);
+      expect(node.y).toBeGreaterThanOrEqual(0.2);
+      expect(node.y).toBeLessThanOrEqual(0.28);
+    }
+    expect(CHALLENGER_UNLOCK_CONDITIONS.glitch_playable.summary).not.toContain('sq2_');
+    expect(CHALLENGER_UNLOCK_CONDITIONS.glitch_playable.summary).toContain(
+      'Twenty-Tick Countdown Rescue',
+    );
+    expect(CHALLENGER_UNLOCK_CONDITIONS.vesper_playable.summary).not.toContain('sq2_');
+    expect(CHALLENGER_UNLOCK_CONDITIONS.vesper_playable.summary).not.toContain('sketch_brawl');
   });
 });

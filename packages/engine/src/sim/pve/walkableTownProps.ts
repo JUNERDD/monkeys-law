@@ -97,6 +97,7 @@ export function stepTownDummiesAndNpcPatrols(world: WorldState): void {
 export interface TownPropInteractionResult {
   readonly ok: boolean;
   readonly prop?: TownInteractivePropDef;
+  readonly walkingToProp?: boolean;
 }
 
 function pushTownSpeech(world: WorldState, speakerId: string, text: string, textZh: string): void {
@@ -304,9 +305,14 @@ export function interactTownProp(
     return { ok: false };
   }
 
-  const dist = Math.hypot(player.x - prop.x, (player.z - prop.z) * 0.65);
-  if (dist > prop.interactRadius + player.radius + 28) {
-    return { ok: false };
+  const dist = Math.hypot(player.x - prop.x, player.z - prop.z);
+  if (dist > prop.interactRadius + player.radius + 12) {
+    town.moveIntents[player.id] = {
+      targetX: clamp(prop.x, 36, stageDef.stageWidth - 36),
+      targetZ: clamp(prop.z, stageDef.minZ + 16, stageDef.maxZ - 16),
+      pendingPropId: prop.propId,
+    };
+    return { ok: true, prop, walkingToProp: true };
   }
 
   applyPropEffect(world, player, prop);

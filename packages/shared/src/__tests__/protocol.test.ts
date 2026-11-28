@@ -281,7 +281,8 @@ describe('ClientMessageSchema & ServerMessageSchema', () => {
         unlockedNodeIds: Array.from({ length: 64 }, (_, i) => `node_${i}`),
         completedNodeIds: ['node_ch1_keep'],
         talkedNpcIds: ['elder_rowan', 'npc_oakhaven_maren'],
-        epochState: createInitialEpochState(),
+        epochState: { ...createInitialEpochState(), sketchBrawlMatches: 3 },
+        profileId: 'prof_abc12345_XYZ9',
       },
     ] as const;
 
@@ -294,6 +295,15 @@ describe('ClientMessageSchema & ServerMessageSchema', () => {
     expect(AbortMatchMessageSchema.safeParse({ type: 'ABORT_MATCH', extra: true }).success).toBe(
       false,
     );
+    expect(
+      ClientMessageSchema.safeParse({
+        type: 'SYNC_CAMPAIGN_PROGRESS',
+        completedChapters: [],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        profileId: '../bad/id',
+      }).success,
+    ).toBe(false);
     expect(
       ClientMessageSchema.safeParse({ type: 'ABORT_MATCH', reason: 'unexpected' }).success,
     ).toBe(false);

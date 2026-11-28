@@ -21,9 +21,13 @@ import {
 } from '../world.js';
 import { cleanupPveEnemyHazards } from './campaignState.js';
 import { ensureHeroProgress, syncHeroCombatStats } from './rpgStats.js';
-import { stepTownDummiesAndNpcPatrols } from './walkableTownProps.js';
+import {
+  interactTownProp,
+  stepTownDummiesAndNpcPatrols,
+  type TownPropInteractionResult,
+} from './walkableTownProps.js';
 
-export { interactTownProp, type TownPropInteractionResult } from './walkableTownProps.js';
+export { interactTownProp, type TownPropInteractionResult };
 
 export function resolveTownCycleLayer(cycle: CampaignCycle): TownCycleLayer {
   if (cycle === 'convergence_act5') return 'act5_convergence';
@@ -238,6 +242,7 @@ export function setTownMoveIntent(
   playerId: string,
   targetX: number,
   targetZ?: number,
+  pendingPropId?: string,
 ): boolean {
   const town = world.pve?.walkableTown;
   if (world.phase !== 'PVE_TOWN' || !town) {
@@ -251,6 +256,7 @@ export function setTownMoveIntent(
   town.moveIntents[playerId] = {
     targetX: clamp(targetX, 36, def.stageWidth - 36),
     targetZ: clamp(targetZ ?? player.z, def.minZ + 16, def.maxZ - 16),
+    ...(pendingPropId !== undefined ? { pendingPropId } : {}),
   };
   return true;
 }
@@ -266,8 +272,9 @@ export function stepWalkableTown(world: WorldState): void {
     return;
   }
   const def = getWalkableTownStage(town.townId);
+  const intentSteeredIds: string[] = [];
 
-  // 1. Apply TOWN_MOVE_INTENT steering (cancelled immediately if manual stick input arrives)
+  // 1. Apply synthetic TOWN_MOVE_INTENT steering ONLY during stepPhysics (restored after)
   for (let i = 0; i < world.players.length; i++) {
     const hero = world.players[i];
     if (!hero || !isPveSquadHero(hero) || hero.lifecycle !== 'ALIVE') continue;
@@ -281,14 +288,17 @@ export function stepWalkableTown(world: WorldState): void {
     const dz = intent.targetZ - hero.z;
     if (Math.hypot(dx, dz) <= 16) {
       delete town.moveIntents[hero.id];
-      hero.input = { ...hero.input, moveX: 0, moveY: 0 };
-    } else {
-      hero.input = {
-        ...hero.input,
-        moveX: clamp(dx / 40, -1, 1),
-        moveY: clamp(dz / 36, -1, 1),
-      };
+      hero.vx = 0;
+      hero.vz = 0;
+      if (intent.pendingPropId) interactTownProp(world, hero.id, intent.pendingPropId);
+      continue;
     }
+    hero.input = {
+      ...hero.input,
+      moveX: clamp(dx / 40, -1, 1),
+      moveY: clamp(dz / 36, -1, 1),
+    };
+    intentSteeredIds.push(hero.id);
   }
 
   // 2. Step standard 2.5D movement & combat physics (zero friendly-fire, zero town KO)
@@ -302,6 +312,22 @@ export function stepWalkableTown(world: WorldState): void {
       hero.vy = 0;
       hero.grounded = true;
       hero.standingPlatformId = 'town_road_floor';
+    }
+    if (intentSteeredIds.includes(hero.id)) {
+      hero.input = { ...hero.input, moveX: 0, moveY: 0 };
+      const intent = town.moveIntents[hero.id];
+      if (intent) {
+        const pendingProp = intent.pendingPropId
+          ? def.props.find((p) => p.propId === intent.pendingPropId)
+          : undefined;
+        const arriveRadius = pendingProp ? pendingProp.interactRadius + hero.radius + 8 : 16;
+        if (Math.hypot(intent.targetX - hero.x, intent.targetZ - hero.z) <= arriveRadius) {
+          delete town.moveIntents[hero.id];
+          hero.vx = 0;
+          hero.vz = 0;
+          if (intent.pendingPropId) interactTownProp(world, hero.id, intent.pendingPropId);
+        }
+      }
     }
   }
 

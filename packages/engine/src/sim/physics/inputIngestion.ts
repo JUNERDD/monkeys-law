@@ -110,6 +110,13 @@ export function ingestPlayerInputForPlayer(
   player.prevThrowItem = throwItem;
 
   player.lastAckSeq = raw.seq;
+  if (
+    world.phase === 'PVE_TOWN' &&
+    world.pve?.walkableTown &&
+    (Math.abs(moveX) > 0.12 || Math.abs(moveY) > 0.12 || jump || attack || special)
+  ) {
+    delete world.pve.walkableTown.moveIntents[player.id];
+  }
   player.input.moveX = moveX;
   player.input.moveY = moveY;
   player.input.jump = jump;

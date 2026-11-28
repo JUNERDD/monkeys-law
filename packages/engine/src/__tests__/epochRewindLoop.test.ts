@@ -50,10 +50,11 @@ function startPveChapter(
   return m;
 }
 
-function defeatBossInFinalZone(m: MatchMachine): void {
+function defeatBossInFinalZone(m: MatchMachine): EnemyArchetypeId | undefined {
   const spec = getPveScrollStage(m.world.pve!.missionId)!;
   activateScrollZone(m.world, spec.zones.length - 1);
   const boss = m.world.players.find((p) => p.role === 'boss')!;
+  const bossKind = boss.enemyKind;
   const h1 = findPlayer(m.world, 'h1')!;
   boss.invulnTicks = 0;
   boss.hp = 1;
@@ -70,6 +71,7 @@ function defeatBossInFinalZone(m: MatchMachine): void {
     ignoreCounter: true,
   });
   for (let i = 0; i < 3; i++) m.tick();
+  return bossKind;
 }
 
 describe('M0–M6 Fighters, PvP 0-Extra-Byte Check, 31 Enemies/Allies & Two-Cycle Epoch Loop', () => {
@@ -317,7 +319,8 @@ describe('M0–M6 Fighters, PvP 0-Extra-Byte Check, 31 Enemies/Allies & Two-Cycl
     expect(hDormant.sealAuraMask ?? 0).toBe(0);
 
     // 4. Lawful Fork at T_apex + epsilon (INV-6): clearing Ch 16 in chronicle_2 with all 6 seals!
-    defeatBossInFinalZone(mDormant);
+    // Also verify Gate 3.3: Cycle 2 Ch 16 honors cycle2Override.bossId ('censor_vellum') at spawn time!
+    expect(defeatBossInFinalZone(mDormant)).toBe('censor_vellum');
     expect(mDormant.getPhase()).toBe('CHAPTER_COMPLETE');
     const afterFork = mDormant.getEpochState();
     expect(afterFork.cycle).toBe('convergence_act5');
@@ -327,19 +330,30 @@ describe('M0–M6 Fighters, PvP 0-Extra-Byte Check, 31 Enemies/Allies & Two-Cycl
     // Now in convergence_act5, all 6 seals ignite sealAuraMask === 0x3f!
     expect(findPlayer(mDormant.world, 'h1')!.sealAuraMask).toBe(0x3f);
 
-    // 5. Challenger unlock: vesper_playable unlocks via 5 sketch_brawl PvP completions!
+    // Gate 1.2: setEpochState MUST merge monotonically and never roll back convergence_act5 -> chronicle_1!
+    mDormant.setEpochState(createInitialEpochState());
+    const afterStaleSet = mDormant.getEpochState();
+    expect(afterStaleSet.cycle).toBe('convergence_act5');
+    expect(afterStaleSet.chronometerMainspringSnapped).toBe(true);
+    expect(afterStaleSet.plantedSeals).toHaveLength(6);
+
+    // 5. Challenger unlock: vesper_playable unlocks via 5 sketch_brawl PvP completions & persists sketchBrawlMatches!
     const mSketch = new MatchMachine({
       roomId: 'vesper_unlock',
       config: { matchMode: 'sketch_brawl', autoFillBots: false },
     });
-    for (let i = 0; i < 4; i++) {
-      expect(mSketch.recordSketchBrawlCompletion().unlockedChallengerIds).not.toContain(
-        'vesper_playable',
-      );
+    for (let i = 1; i <= 4; i++) {
+      const ep = mSketch.recordSketchBrawlCompletion();
+      expect(ep.sketchBrawlMatches).toBe(i);
+      expect(ep.unlockedChallengerIds).not.toContain('vesper_playable');
     }
-    expect(mSketch.recordSketchBrawlCompletion().unlockedChallengerIds).toContain(
-      'vesper_playable',
-    );
+    const fifthEp = mSketch.recordSketchBrawlCompletion();
+    expect(fifthEp.sketchBrawlMatches).toBe(5);
+    expect(fifthEp.unlockedChallengerIds).toContain('vesper_playable');
+    // Stale lower sketchBrawlMatches sync cannot roll back match count or Vespera unlock
+    mSketch.setEpochState({ ...createInitialEpochState(), sketchBrawlMatches: 1 });
+    expect(mSketch.getEpochState().sketchBrawlMatches).toBe(5);
+    expect(mSketch.getEpochState().unlockedChallengerIds).toContain('vesper_playable');
 
     // 6. Non-Resetting Eternal Crucible Completion (INV-7) on Ch 20 clear
     const mCh20 = startPveChapter('ch20_unwritten_dawn', (m) => {

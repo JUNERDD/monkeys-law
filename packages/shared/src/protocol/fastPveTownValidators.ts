@@ -192,6 +192,8 @@ export function isValidFastBountyProgress(val: unknown): boolean {
   );
 }
 
+const EPOCH_OPT_KEYS = ['sketchBrawlMatches'] as const;
+
 export function isValidFastEpochState(val: unknown): boolean {
   if (!isPlainRecord(val)) return false;
   if (
@@ -204,7 +206,8 @@ export function isValidFastEpochState(val: unknown): boolean {
     !isStringArrayInSet(val.blindSpotFlags, BLIND_SPOT_FLAG_SET, 16) ||
     !isStringArrayInSet(val.awakenedFighterIds, FIGHTER_ID_SET, 10) ||
     !isStringArrayInSet(val.unlockedChallengerIds, CHALLENGER_ID_SET, 4) ||
-    !isPlainRecord(val.realmVeilIntegrity)
+    !isPlainRecord(val.realmVeilIntegrity) ||
+    (val.sketchBrawlMatches !== undefined && !isIntInRange(val.sketchBrawlMatches, 0, 9999))
   ) {
     return false;
   }
@@ -214,7 +217,7 @@ export function isValidFastEpochState(val: unknown): boolean {
     if (!Object.hasOwn(veil, k) || !isFiniteInRange(veil[k], 0, 1)) return false;
   }
   if (Object.keys(veil).length !== PVE_KINGDOM_IDS.length) return false;
-  return hasOnlyKnownKeys(val, 10);
+  return hasOnlyKnownKeys(val, 10, EPOCH_OPT_KEYS);
 }
 
 export function isValidFastCutsceneState(val: unknown): boolean {

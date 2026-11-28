@@ -72,8 +72,9 @@ export const CHALLENGER_UNLOCK_CONDITIONS: Readonly<
     fighterId: 'glitch_playable',
     requiredMissionId: 'sq2_tick_sanctuary',
     requiredSealId: 'seal_ironcrypt_20tick_audit',
-    summary: 'Liberate the 20-Tick simulation core via Cycle 2 side quest sq2_tick_sanctuary.',
-    summaryZh: '完成第二周目支线《二十帧倒计时大营救》解放推演核心解锁。',
+    summary:
+      'Liberate the 20-Tick simulation core in Cycle 2 side quest "Twenty-Tick Countdown Rescue".',
+    summaryZh: '完成第二周目支线「二十帧倒计时大营救」解放推演核心解锁。',
   },
   solenne_playable: {
     fighterId: 'solenne_playable',
@@ -86,8 +87,9 @@ export const CHALLENGER_UNLOCK_CONDITIONS: Readonly<
     fighterId: 'vesper_playable',
     requiredMissionId: 'sq2_ink_apprentice',
     pvpSketchBrawlMatchesRequired: 5,
-    summary: 'Complete Cycle 2 side quest sq2_ink_apprentice OR play 5 sketch_brawl PvP matches.',
-    summaryZh: '完成第二周目支线《无字手稿失窃案》或在灵墨锻造 PvP 完成 5 场对局解锁。',
+    summary:
+      'Complete Cycle 2 side quest "The Stolen Blank Folio" OR play 5 Ink Forge Brawl PvP matches.',
+    summaryZh: '完成第二周目支线「无字手稿失窃案」或在灵墨锻造 PvP 完成 5 场对局解锁。',
   },
 };
 

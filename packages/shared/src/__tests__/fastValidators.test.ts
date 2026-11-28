@@ -1142,6 +1142,7 @@ describe('Fast wire validators vs Zod .strict() contract parity', () => {
         blindSpotFlags: ['evacuated_flooded_valley'],
         awakenedFighterIds: ['bramble'],
         unlockedChallengerIds: ['aeris_playable', 'vesper_playable'],
+        sketchBrawlMatches: 5,
       },
       activeCutscene: {
         scriptId: 'ch16_epochal_rewind',
@@ -1249,6 +1250,19 @@ describe('Fast wire validators vs Zod .strict() contract parity', () => {
         {
           type: 'SNAPSHOT',
           snapshot: { ...baseSnap, pveState: { ...basePve, epochState: badEpochExtraKey } },
+        },
+      ],
+      [
+        'epochState sketchBrawlMatches > 9999',
+        {
+          type: 'SNAPSHOT',
+          snapshot: {
+            ...baseSnap,
+            pveState: {
+              ...basePve,
+              epochState: { ...createInitialEpochState(), sketchBrawlMatches: 10000 },
+            },
+          },
         },
       ],
       [

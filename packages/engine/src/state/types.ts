@@ -156,6 +156,7 @@ export interface CampaignProgressSyncInput {
   readonly completedBountyIds?: readonly PveBountyId[];
   readonly purchasedCurioIds?: readonly PveCurioOfferId[];
   readonly epochState?: ConservedEpochState;
+  readonly profileId?: string;
 }
 
 export interface DynamicStoryBriefingInput {

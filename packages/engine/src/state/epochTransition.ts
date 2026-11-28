@@ -37,6 +37,9 @@ export function cloneEpochState(epoch: ConservedEpochState): ConservedEpochState
     awakenedFighterIds: [...epoch.awakenedFighterIds],
     unlockedChallengerIds: [...epoch.unlockedChallengerIds],
     realmVeilIntegrity: { ...epoch.realmVeilIntegrity },
+    ...(epoch.sketchBrawlMatches !== undefined
+      ? { sketchBrawlMatches: clamp(Math.trunc(epoch.sketchBrawlMatches), 0, 9999) }
+      : {}),
   };
 }
 
@@ -70,6 +73,14 @@ export function syncDerivedChallengerUnlocks(
   }
 }
 
+function appendUniqueBounded<T>(target: T[], incoming: readonly T[], maxLen: number): void {
+  for (const id of incoming) {
+    if (!target.includes(id) && target.length < maxLen) {
+      target.push(id);
+    }
+  }
+}
+
 export function mergeEpochState(
   current: ConservedEpochState,
   incoming: ConservedEpochState,
@@ -90,36 +101,36 @@ export function mergeEpochState(
   next.chronometerMainspringSnapped =
     next.chronometerMainspringSnapped || incoming.chronometerMainspringSnapped;
 
-  for (const id of incoming.oracleRememberedHeroIds) {
-    if (!next.oracleRememberedHeroIds.includes(id) && next.oracleRememberedHeroIds.length < 10) {
-      next.oracleRememberedHeroIds.push(id);
-    }
-  }
-  for (const id of incoming.plantedSeals) {
-    if (!next.plantedSeals.includes(id) && next.plantedSeals.length < 6) {
-      next.plantedSeals.push(id);
-    }
-  }
-  for (const id of incoming.blindSpotFlags) {
-    if (!next.blindSpotFlags.includes(id) && next.blindSpotFlags.length < 16) {
-      next.blindSpotFlags.push(id);
-    }
-  }
-  for (const id of incoming.awakenedFighterIds) {
-    if (!next.awakenedFighterIds.includes(id) && next.awakenedFighterIds.length < 10) {
-      next.awakenedFighterIds.push(id);
-    }
-  }
-  for (const id of incoming.unlockedChallengerIds) {
-    if (!next.unlockedChallengerIds.includes(id) && next.unlockedChallengerIds.length < 4) {
-      next.unlockedChallengerIds.push(id);
-    }
-  }
+  appendUniqueBounded(next.oracleRememberedHeroIds, incoming.oracleRememberedHeroIds, 10);
+  appendUniqueBounded(next.plantedSeals, incoming.plantedSeals, 6);
+  appendUniqueBounded(next.blindSpotFlags, incoming.blindSpotFlags, 16);
+  appendUniqueBounded(next.awakenedFighterIds, incoming.awakenedFighterIds, 10);
+  appendUniqueBounded(next.unlockedChallengerIds, incoming.unlockedChallengerIds, 4);
   for (const kingdomId of PVE_KINGDOM_IDS) {
     const k = kingdomId as PveKingdomId;
-    const prevVal = next.realmVeilIntegrity[k] ?? 1;
-    const incVal = incoming.realmVeilIntegrity[k] ?? 1;
-    next.realmVeilIntegrity[k] = clamp(Math.min(prevVal, incVal), 0, 1);
+    next.realmVeilIntegrity[k] = clamp(
+      Math.min(next.realmVeilIntegrity[k] ?? 1, incoming.realmVeilIntegrity[k] ?? 1),
+      0,
+      1,
+    );
+  }
+  const mergedSketchMatches = clamp(
+    Math.max(
+      Math.trunc(next.sketchBrawlMatches ?? 0),
+      Math.trunc(incoming.sketchBrawlMatches ?? 0),
+    ),
+    0,
+    9999,
+  );
+  if (
+    mergedSketchMatches > 0 ||
+    next.sketchBrawlMatches !== undefined ||
+    incoming.sketchBrawlMatches !== undefined
+  ) {
+    next.sketchBrawlMatches = mergedSketchMatches;
+  }
+  if (mergedSketchMatches >= 5) {
+    appendUniqueBounded(next.unlockedChallengerIds, ['vesper_playable'], 4);
   }
   return next;
 }

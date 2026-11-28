@@ -74,7 +74,10 @@ export interface WalkableTownRuntimeState {
   readonly cycleLayer: TownCycleLayer;
   readonly gravityMult: number;
   readonly npcs: WalkableTownNpcRuntime[];
-  readonly moveIntents: Record<string, { targetX: number; targetZ: number }>;
+  readonly moveIntents: Record<
+    string,
+    { targetX: number; targetZ: number; pendingPropId?: string }
+  >;
   readonly dummyTrackers: Record<string, WalkableTownDummyTracker>;
   inkWallPeelCount: number;
   readonly inspectedSealAlcoves: string[];

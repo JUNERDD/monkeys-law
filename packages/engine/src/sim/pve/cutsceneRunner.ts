@@ -27,6 +27,11 @@ function finishStageCutscene(world: WorldState): void {
     delete p.cutscenePose;
     delete p.veilGlitchPct;
   }
+  for (let i = world.events.length - 1; i >= 0; i--) {
+    if (world.events[i]?.k === 'speech_bubble') {
+      world.events.splice(i, 1);
+    }
+  }
 
   if (finishedId === 'beat_ch20_one_percent_socratic_clash') {
     pve.ch20ClashLockCompleted = true;

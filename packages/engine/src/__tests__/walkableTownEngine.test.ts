@@ -84,11 +84,12 @@ describe('M3 Walkable 2.5D Sanctuary Town Engine', () => {
     const h1 = findPlayer(m.world, 'h1')!;
     const startX = h1.x;
 
-    // 1. Move via TOWN_MOVE_INTENT
+    // 1. Move via TOWN_MOVE_INTENT — does NOT self-cancel on tick 2, stops cleanly on arrival without overshooting
+    const targetX = startX + 260;
     expect(
       m.handlePveStageAction('h1', {
         type: 'TOWN_MOVE_INTENT',
-        targetX: startX + 260,
+        targetX,
         targetZ: 20,
       }),
     ).toBe(true);
@@ -97,10 +98,25 @@ describe('M3 Walkable 2.5D Sanctuary Town Engine', () => {
       x: n.x,
       z: n.z,
     }));
-    for (let i = 0; i < 35; i++) {
+    // Interleave neutral 30Hz INPUT frames as real clients do — must NOT cancel moveIntent
+    for (let i = 1; i <= 120; i++) {
+      m.ingestInput('h1', {
+        seq: i,
+        moveX: 0,
+        moveY: 0,
+        jump: false,
+        attack: false,
+        special: false,
+        shield: false,
+      });
       m.tick();
     }
-    expect(h1.x).toBeGreaterThan(startX + 40);
+    expect(Math.abs(h1.x - targetX)).toBeLessThanOrEqual(24);
+    expect(m.world.pve!.walkableTown!.moveIntents['h1']).toBeUndefined();
+    // Extra ticks without new INPUT must NEVER latch movement past targetX
+    const arrivedX = h1.x;
+    for (let i = 0; i < 20; i++) m.tick();
+    expect(Math.abs(h1.x - arrivedX)).toBeLessThan(2);
 
     // At least one patrolling NPC moved deterministically along its schedule
     const movedAnyNpc = m.world.pve!.walkableTown!.npcs.some((n, idx) => {
@@ -111,8 +127,11 @@ describe('M3 Walkable 2.5D Sanctuary Town Engine', () => {
 
     // 2. Manual directional input overrides active move intent cleanly
     const xBeforeManual = h1.x;
+    expect(
+      m.handlePveStageAction('h1', { type: 'TOWN_MOVE_INTENT', targetX: xBeforeManual + 400 }),
+    ).toBe(true);
     m.ingestInput('h1', {
-      seq: 2,
+      seq: 200,
       moveX: -1,
       moveY: 0,
       jump: false,
@@ -120,6 +139,7 @@ describe('M3 Walkable 2.5D Sanctuary Town Engine', () => {
       special: false,
       shield: false,
     });
+    expect(m.world.pve!.walkableTown!.moveIntents['h1']).toBeUndefined();
     for (let i = 0; i < 12; i++) m.tick();
     expect(h1.x).toBeLessThan(xBeforeManual);
 
@@ -163,23 +183,21 @@ describe('M3 Walkable 2.5D Sanctuary Town Engine', () => {
     expect(tracker.totalDamage).toBeGreaterThan(0);
     expect(tracker.dps).toBeGreaterThan(0);
 
-    // 2. -25% ink_wall practice
+    // 2. -25% ink_wall practice — out-of-range sets moveIntent with pendingPropId and auto-interacts on arrival!
     const inkWall = def.props.find((p) => p.kind === 'ink_wall');
     expect(inkWall).toBeDefined();
-    // Out-of-range interact is rejected
-    h1.x = inkWall!.x + 800;
-    expect(
-      m.handlePveStageAction('h1', { type: 'INTERACT_TOWN_PROP', propId: inkWall!.propId }),
-    ).toBe(false);
-    // In-range interact succeeds and grants chalk + peel counter
-    h1.x = inkWall!.x;
+    h1.x = inkWall!.x + 260;
     h1.z = inkWall!.z;
     const chalkBefore = h1.chalk;
     expect(
       m.handlePveStageAction('h1', { type: 'INTERACT_TOWN_PROP', propId: inkWall!.propId }),
     ).toBe(true);
+    expect(m.world.pve!.walkableTown!.moveIntents['h1']?.pendingPropId).toBe(inkWall!.propId);
+    expect(m.world.pve!.walkableTown!.inkWallPeelCount).toBe(0);
+    for (let i = 0; i < 90; i++) m.tick();
     expect(m.world.pve!.walkableTown!.inkWallPeelCount).toBe(1);
     expect(h1.chalk).toBeGreaterThan(chalkBefore);
+    expect(m.world.pve!.walkableTown!.moveIntents['h1']).toBeUndefined();
 
     // 3. secret_alcove dormant seal inspection (INV-4: sealAuraMask remains 0 in chronicle_2!)
     const alcove = def.props.find((p) => p.kind === 'secret_alcove');
@@ -225,5 +243,45 @@ describe('M3 Walkable 2.5D Sanctuary Town Engine', () => {
     expect(snap).not.toBeNull();
     expect(snap?.pveState?.stageStyle).toBe('walkable_town');
     host.dispose();
+  });
+
+  it('allows non-host co-op heroes to move and interact with personal town props while keeping rift_gate and cutscene skip host-gated', () => {
+    const m = new MatchMachine({
+      roomId: 'town_coop_auth',
+      matchSeed: 3030,
+      config: {
+        matchMode: 'pve_campaign',
+        campaignMissionId: 'ch1_crownhold_keep',
+        autoFillBots: false,
+      },
+    });
+    m.addPlayer({ id: 'h1', name: 'Host', fighterId: 'bramble' });
+    m.addPlayer({ id: 'h2', name: 'Guest', fighterId: 'voltbean' });
+    expect(m.enterMapNode('h1', 'node_town_oakhaven').ok).toBe(true);
+    const def = getWalkableTownStage('town_oakhaven');
+    const h2 = findPlayer(m.world, 'h2')!;
+    const inkWall = def.props.find((p) => p.kind === 'ink_wall')!;
+    const riftGate = def.props.find((p) => p.kind === 'rift_gate')!;
+
+    // Guest can issue TOWN_MOVE_INTENT and interact with personal ink_wall
+    expect(
+      m.handlePveStageAction('h2', { type: 'TOWN_MOVE_INTENT', targetX: h2.x + 120, targetZ: 0 }),
+    ).toBe(true);
+    h2.x = inkWall.x;
+    h2.z = inkWall.z;
+    expect(
+      m.handlePveStageAction('h2', { type: 'INTERACT_TOWN_PROP', propId: inkWall.propId }),
+    ).toBe(true);
+    expect(m.world.pve!.walkableTown!.inkWallPeelCount).toBe(1);
+
+    // Room-transition rift_gate stays host-gated while host is connected
+    h2.x = riftGate.x;
+    h2.z = riftGate.z;
+    expect(
+      m.handlePveStageAction('h2', { type: 'INTERACT_TOWN_PROP', propId: riftGate.propId }),
+    ).toBe(false);
+    expect(
+      m.handlePveStageAction('h1', { type: 'INTERACT_TOWN_PROP', propId: riftGate.propId }),
+    ).toBe(true);
   });
 });

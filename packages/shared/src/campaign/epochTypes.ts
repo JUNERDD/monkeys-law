@@ -131,6 +131,7 @@ export const ConservedEpochStateSchema = z
     awakenedFighterIds: z.array(FighterIdSchema).max(10),
     unlockedChallengerIds: z.array(ChallengerFighterIdSchema).max(4),
     realmVeilIntegrity: z.record(PveKingdomIdSchema, z.number().finite().min(0).max(1)),
+    sketchBrawlMatches: z.number().int().min(0).max(9999).optional(),
   })
   .strict();
 

@@ -7,6 +7,7 @@ import {
   isFastValidSnapshotMessage,
   type CampaignCycle,
   type CampaignMissionId,
+  type ServerMessage,
   type SpeechBubbleSensoryEvent,
 } from '@monkeys-law/shared';
 import { describe, expect, it } from 'vitest';
@@ -18,6 +19,7 @@ import {
 } from '../sim/pve.js';
 import { buildServerSnapshot } from '../sim/snapshot.js';
 import { findPlayer } from '../sim/world.js';
+import { SoloSessionHost } from '../solo/soloSessionHost.js';
 import { MatchMachine } from '../state/matchMachine.js';
 
 function startMissionActive(
@@ -50,29 +52,38 @@ describe('M1 Live 30Hz Cutscene Runner, Dialogue Triggers & Ch 20 Clash Lock', (
     expect(active?.scriptId).toBe('beat_ch18_sovereigns_rally');
     expect(active?.mode).toBe('non_blocking_overlay');
 
-    let sawBubble = false;
+    let sawLegacyCutsceneBubble = false;
     let sawGlitch = false;
     for (let t = 0; t < 25; t++) {
       const res = m.tick();
       expect(ServerSnapshotSchema.safeParse(res.snapshot).success).toBe(true);
       expect(isFastValidSnapshotMessage({ type: 'SNAPSHOT', snapshot: res.snapshot })).toBe(true);
       if (res.snapshot.events.some((ev) => ev.k === 'speech_bubble')) {
-        sawBubble = true;
+        sawLegacyCutsceneBubble = true;
       }
       if (res.snapshot.players.some((p) => (p.veilGlitchPct ?? 0) > 0)) {
         sawGlitch = true;
       }
     }
-    expect(sawBubble).toBe(true);
+    // StageBeatCue.balloon renders on Canvas via activeCutscene — must NOT emit duplicate legacy speech_bubbles
+    expect(sawLegacyCutsceneBubble).toBe(false);
     expect(sawGlitch).toBe(true);
     expect(m.world.pve?.activeCutscene?.elapsedTicks).toBeGreaterThanOrEqual(25);
   });
 
-  it('commits atomic end-state (awakenBurst & transforms) when SKIP_STAGE_CUTSCENE fires', () => {
+  it('commits atomic end-state (awakenBurst & transforms) and clears queued speech bubbles on SKIP_STAGE_CUTSCENE', () => {
     const m = startMissionActive('ch_4b_obsidian_tribunal', 'chronicle_2');
     expect(startMissionCutsceneTrigger(m.world, 'clash_lock')).toBe(true);
     expect(m.world.pve?.activeCutscene?.scriptId).toBe('beat_ch15_c2_bramble_awakening');
     expect(m.world.pve?.epochState.awakenedFighterIds).not.toContain('bramble');
+    m.world.events.push({
+      k: 'speech_bubble',
+      speakerId: 'h1',
+      text: 'Stale line',
+      textZh: '旧气泡',
+      tone: 'chronicler',
+      durationMs: 2000,
+    });
 
     // Skip immediately via frozen MatchMachine.handlePveStageAction
     expect(
@@ -82,12 +93,58 @@ describe('M1 Live 30Hz Cutscene Runner, Dialogue Triggers & Ch 20 Clash Lock', (
       }),
     ).toBe(true);
     expect(m.world.pve?.activeCutscene).toBeNull();
+    expect(m.world.events.some((ev) => ev.k === 'speech_bubble')).toBe(false);
     // Atomic end-state: Bramble's awakening cue at tick 125 was committed on skip!
     expect(m.world.pve?.epochState.awakenedFighterIds).toContain('bramble');
     const h1 = findPlayer(m.world, 'h1')!;
     expect(h1.awakenedTier).toBe(2);
     expect(h1.cutscenePose).toBeUndefined();
     expect(h1.veilGlitchPct).toBeUndefined();
+  });
+
+  it('streams SoloSessionHost snapshots at full 30Hz during CAMPAIGN_VICTORY playable_setpiece cutscenes', () => {
+    const out: ServerMessage[] = [];
+    const host = new SoloSessionHost({
+      initialConfig: {
+        matchMode: 'pve_campaign',
+        campaignMissionId: 'ch8_astral_colosseum',
+        autoFillBots: false,
+      },
+      onServerMessage: (msg) => out.push(msg),
+    });
+    host.handleClientMessage({ type: 'JOIN_ROOM', playerName: 'Hero', fighterId: 'bramble' });
+    const m = host.getMachine();
+    const soloHero = m.world.players.find((p) => !p.isBot)!;
+    host.handleClientMessage({ type: 'START_MATCH' });
+    host.handleClientMessage({ type: 'SKIP_STORY' });
+    for (let i = 0; i < PHASE_DURATIONS.ROUND_INTRO * TICK_RATE + 3; i++) host.stepTick();
+
+    const spec = getPveScrollStage('ch8_astral_colosseum');
+    activateScrollZone(m.world, spec.zones.length - 1);
+    const boss = m.world.players.find((p) => p.role === 'boss')!;
+    boss.invulnTicks = 0;
+    boss.hp = 1;
+    applyCombatHit(m.world, createEmptyTickPhysicsEvents(), {
+      attacker: soloHero,
+      victim: boss,
+      damage: 50,
+      baseKb: 80,
+      kbScaling: 80,
+      dirX: 1,
+      dirY: -0.5,
+      attackKind: 'side_smash',
+      ignoreShield: true,
+      ignoreCounter: true,
+    });
+    for (let i = 0; i < 3; i++) host.stepTick();
+    expect(m.getPhase()).toBe('CAMPAIGN_VICTORY');
+    expect(m.world.pve?.activeCutscene?.scriptId).toBe('beat_ch16_c1_epochal_rewind');
+
+    out.length = 0;
+    for (let i = 0; i < 12; i++) host.stepTick();
+    const emittedSnapshots = out.filter((msg) => msg.type === 'SNAPSHOT');
+    expect(emittedSnapshots).toHaveLength(12);
+    host.dispose();
   });
 
   it('emits M0 F5 PveWaveDef.introDialogue and M0 F6 cycle-aware camp dialogue as non-blocking speech_bubbles', () => {

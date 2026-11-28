@@ -90,6 +90,10 @@ export function activateScrollZone(world: WorldState, zoneIndex: number): void {
     else if (hero.x > maxX) hero.x = clamp(maxX - hi * 44, minX, maxX);
   }
 
+  const mission = getCampaignMission(pve.missionId);
+  const effectiveBossId =
+    (pve.epochState.cycle === 'chronicle_2' ? mission.cycle2Override?.bossId : undefined) ??
+    mission.bossId;
   const preset = getDifficultyPreset(world.difficulty);
   const laneMin = bp.minZ + 22;
   const laneMax = bp.maxZ - 22;
@@ -97,12 +101,16 @@ export function activateScrollZone(world: WorldState, zoneIndex: number): void {
   for (const entry of zone.spawns) {
     const count =
       entry.role === 'minion' ? Math.max(1, entry.count + preset.pve.waveSizeBonus) : entry.count;
+    const archetypeId =
+      entry.role === 'boss' && (zone.kind === 'boss_arena' || entry.archetypeId === mission.bossId)
+        ? effectiveBossId
+        : entry.archetypeId;
     for (let c = 0; c < count; c++) {
       const frac =
         count > 1 ? (c + 0.15 + world.pveRng() * 0.7) / count : 0.22 + world.pveRng() * 0.56;
       const zLane = clamp(laneMin + frac * laneSpan, laneMin, laneMax);
       pve.pendingSpawns.push({
-        archetypeId: entry.archetypeId,
+        archetypeId,
         role: entry.role,
         side: entry.side ?? 1,
         delayRemainingSec: entry.delaySec ?? 0,
@@ -145,7 +153,6 @@ export function activateScrollZone(world: WorldState, zoneIndex: number): void {
     }
   }
 
-  const mission = getCampaignMission(pve.missionId);
   const matchingWave = mission.waves[zoneIndex];
   if (matchingWave?.introDialogue) {
     emitStoryDialogueBubbles(world, matchingWave.introDialogue, 'narrator');
@@ -240,15 +247,12 @@ export function stepBeltScrollZones(world: WorldState): boolean {
     }
   }
 
+  const inZoneRange = (x: number): boolean =>
+    x >= currentZone.lockMinX - 80 && x <= currentZone.lockMaxX + 120;
   const hasBlockingGate = world.arena.props.some(
-    (pr) =>
-      pr.kind === 'castle_gate' &&
-      pr.x >= currentZone.lockMinX - 80 &&
-      pr.x <= currentZone.lockMaxX + 120,
+    (pr) => pr.kind === 'castle_gate' && inZoneRange(pr.x),
   );
-  const hasCorruptedCrystal = world.arena.props.some(
-    (pr) => pr.corrupted && pr.x >= currentZone.lockMinX - 80 && pr.x <= currentZone.lockMaxX + 120,
-  );
+  const hasCorruptedCrystal = world.arena.props.some((pr) => pr.corrupted && inZoneRange(pr.x));
 
   if (currentZone.kind === 'boss_arena') {
     const boss = world.players.find(
@@ -258,11 +262,8 @@ export function stepBeltScrollZones(world: WorldState): boolean {
       pve.waveFocusX = boss.x;
       pve.waveFocusY = boss.y;
     } else if (!pve.pendingSpawns.some((s) => s.role === 'boss')) {
-      // Boss defeated! Clean up leftover adds and clear the chapter!
       for (let i = world.players.length - 1; i >= 0; i--) {
-        if (world.players[i]?.team === 'enemies') {
-          world.players.splice(i, 1);
-        }
+        if (world.players[i]?.team === 'enemies') world.players.splice(i, 1);
       }
       pve.pendingSpawns.length = 0;
       pve.scrollZoneTriggeredReinforcements = pve.scrollZoneTriggeredReinforcements.map(() => true);
@@ -270,7 +271,6 @@ export function stepBeltScrollZones(world: WorldState): boolean {
       pve.scrollZoneClearedFlags[pve.scrollZoneIndex] = true;
       pve.scrollZoneActive = false;
       pve.waveClearedThisTick = true;
-      return true;
     }
     return true;
   }

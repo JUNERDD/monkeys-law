@@ -1,5 +1,6 @@
 import {
   clamp,
+  getWalkableTownStage,
   isPveMatchMode,
   type ConservedEpochState,
   type ForgedPveGear,
@@ -17,10 +18,20 @@ import {
   skipActiveStageCutscene,
   syncHeroCombatStats,
 } from '../sim/pve.js';
-import { isPveSquadHero, recomputeAllModifiers, type WorldState } from '../sim/world.js';
-import { cloneEpochState, syncDerivedChallengerUnlocks } from './epochTransition.js';
+import {
+  findPlayer,
+  isPveSquadHero,
+  recomputeAllModifiers,
+  type WorldState,
+} from '../sim/world.js';
+import {
+  cloneEpochState,
+  mergeEpochState,
+  syncDerivedChallengerUnlocks,
+} from './epochTransition.js';
 import type { PveTransitionContext } from './pveTransitions.js';
 import { recomputeUnlockedMapNodes, type PersistentWorldMapStore } from './pveWorldMap.js';
+import { isRoomMember } from './rosterQueries.js';
 
 export function applyDirectorEpochState(
   world: WorldState,
@@ -30,7 +41,16 @@ export function applyDirectorEpochState(
   state: ConservedEpochState,
   markRoomStateDirty: () => void,
 ): void {
-  const next = cloneEpochState(state);
+  const next = mergeEpochState(store.epochState, state);
+  store.pvpSketchBrawlMatches = clamp(
+    Math.max(store.pvpSketchBrawlMatches, next.sketchBrawlMatches ?? 0),
+    0,
+    9999,
+  );
+  if (store.pvpSketchBrawlMatches > 0) {
+    next.sketchBrawlMatches = store.pvpSketchBrawlMatches;
+  }
+  syncDerivedChallengerUnlocks(next, completedSideQuests, store.pvpSketchBrawlMatches);
   store.epochState = next;
   const graph = recomputeUnlockedMapNodes(
     store.completedNodeIds,
@@ -55,7 +75,12 @@ export function recordDirectorSketchBrawl(
   store: PersistentWorldMapStore,
   completedSideQuests: readonly SideQuestId[],
 ): ConservedEpochState {
-  store.pvpSketchBrawlMatches += 1;
+  store.pvpSketchBrawlMatches = clamp(
+    Math.max(store.pvpSketchBrawlMatches, store.epochState.sketchBrawlMatches ?? 0) + 1,
+    0,
+    9999,
+  );
+  store.epochState.sketchBrawlMatches = store.pvpSketchBrawlMatches;
   syncDerivedChallengerUnlocks(store.epochState, completedSideQuests, store.pvpSketchBrawlMatches);
   if (world.pve) {
     world.pve.epochState = cloneEpochState(store.epochState);
@@ -135,12 +160,12 @@ export function handlePveStageActionImpl(
   if (!isPveMatchMode(ctx.getConfig().matchMode) || !ctx.world.pve) {
     return false;
   }
-  if (!ctx.roster.isAuthorizedPveActor(clientId)) {
-    return false;
-  }
 
   switch (msg.type) {
     case 'SKIP_STAGE_CUTSCENE': {
+      if (!ctx.roster.isAuthorizedPveActor(clientId)) {
+        return false;
+      }
       const skipped = skipActiveStageCutscene(ctx.world, msg.scriptId);
       if (skipped) {
         ctx.syncPersistentFromWorld();
@@ -150,15 +175,50 @@ export function handlePveStageActionImpl(
     }
 
     case 'INTERACT_TOWN_PROP': {
+      const town = ctx.world.pve.walkableTown;
+      const actor = findPlayer(ctx.world, clientId);
+      if (
+        ctx.world.phase !== 'PVE_TOWN' ||
+        !town ||
+        !actor ||
+        !isRoomMember(actor) ||
+        actor.isBot ||
+        !actor.connected ||
+        actor.lifecycle !== 'ALIVE'
+      ) {
+        return false;
+      }
+      const propDef = getWalkableTownStage(town.townId).props.find((p) => p.propId === msg.propId);
+      if (!propDef) {
+        return false;
+      }
+      if (
+        (propDef.kind === 'rift_gate' || propDef.serviceKind === 'world_map') &&
+        !ctx.roster.isAuthorizedPveActor(clientId)
+      ) {
+        return false;
+      }
       const res = interactTownProp(ctx.world, clientId, msg.propId);
-      if (res.ok) {
+      if (res.ok && !res.walkingToProp) {
         ctx.syncPersistentFromWorld();
         ctx.markRoomStateDirty();
       }
       return res.ok;
     }
 
-    case 'TOWN_MOVE_INTENT':
+    case 'TOWN_MOVE_INTENT': {
+      const actor = findPlayer(ctx.world, clientId);
+      if (
+        ctx.world.phase !== 'PVE_TOWN' ||
+        !actor ||
+        !isRoomMember(actor) ||
+        actor.isBot ||
+        !actor.connected ||
+        actor.lifecycle !== 'ALIVE'
+      ) {
+        return false;
+      }
       return setTownMoveIntent(ctx.world, clientId, msg.targetX, msg.targetZ);
+    }
   }
 }

@@ -156,18 +156,26 @@ export function startPveWave(world: WorldState, waveIndex: number): void {
       totalQueuedEnemies += 1;
     }
   } else {
+    const effectiveBossId =
+      (pve.epochState.cycle === 'chronicle_2' ? mission.cycle2Override?.bossId : undefined) ??
+      mission.bossId;
     for (const spawnEntry of waveDef.spawns) {
       const adjustedCount =
         spawnEntry.role === 'minion'
           ? Math.max(1, spawnEntry.count + preset.pve.waveSizeBonus)
           : spawnEntry.count;
+      const archetypeId =
+        spawnEntry.role === 'boss' &&
+        (waveDef.kind === 'boss_battle' || spawnEntry.archetypeId === mission.bossId)
+          ? effectiveBossId
+          : spawnEntry.archetypeId;
       for (let c = 0; c < adjustedCount; c++) {
-        const isMirrorClone = waveDef.mirrorHeroSquad && spawnEntry.archetypeId === 'dark_clone';
+        const isMirrorClone = waveDef.mirrorHeroSquad && archetypeId === 'dark_clone';
         const mirroredFighter = isMirrorClone
           ? heroFighters[mirrorCursor++ % heroFighters.length]
           : undefined;
         pve.pendingSpawns.push({
-          archetypeId: spawnEntry.archetypeId,
+          archetypeId,
           role: spawnEntry.role,
           side: spawnEntry.side ?? 0,
           delayRemainingSec: spawnEntry.delaySec ?? 0,

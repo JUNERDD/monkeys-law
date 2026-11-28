@@ -9,7 +9,7 @@ import {
   type SideQuestId,
 } from '@monkeys-law/shared';
 import { cloneHeroProgress } from '../sim/pve/rpgStats.js';
-import { mergeEpochState } from './epochTransition.js';
+import { mergeEpochState, syncDerivedChallengerUnlocks } from './epochTransition.js';
 import {
   isValidWorldMapNodeId,
   recomputeUnlockedMapNodes,
@@ -46,6 +46,19 @@ export function mergeSyncedStoreProgress(
   }
   if (progress.epochState) {
     store.epochState = mergeEpochState(store.epochState, progress.epochState);
+    store.pvpSketchBrawlMatches = clamp(
+      Math.max(store.pvpSketchBrawlMatches, store.epochState.sketchBrawlMatches ?? 0),
+      0,
+      9999,
+    );
+    if (store.pvpSketchBrawlMatches > 0) {
+      store.epochState.sketchBrawlMatches = store.pvpSketchBrawlMatches;
+    }
+    syncDerivedChallengerUnlocks(
+      store.epochState,
+      completedSideQuests,
+      store.pvpSketchBrawlMatches,
+    );
   }
   const recomputed = recomputeUnlockedMapNodes(
     store.completedNodeIds,

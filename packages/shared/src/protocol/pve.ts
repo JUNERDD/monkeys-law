@@ -213,6 +213,10 @@ export const SyncCampaignProgressMessageSchema = z
     completedBountyIds: z.array(PveBountyIdSchema).max(24).optional(),
     purchasedCurioIds: z.array(PveCurioOfferIdSchema).max(16).optional(),
     epochState: ConservedEpochStateSchema.optional(),
+    profileId: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{4,64}$/)
+      .optional(),
   })
   .strict();
 

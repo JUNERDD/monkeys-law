@@ -4,7 +4,6 @@ import {
   clamp,
   sanitizeText,
   type SpeechBubbleTone,
-  type StageBeatBalloonStyle,
   type StageBeatCue,
   type StageBeatEmote,
   type StoryDialogueLine,
@@ -26,10 +25,6 @@ const EMOTE_DISPLAY: Readonly<Record<StageBeatEmote, string>> = {
   crown_fracture: '👑',
   tea_steam: '🍵',
 };
-
-function mapBalloonStyleToTone(style: StageBeatBalloonStyle): SpeechBubbleTone {
-  return style === 'boss' || style === 'awakening_shout' ? 'taunt' : 'chronicler';
-}
 
 export function resolveCutsceneActor(world: WorldState, actorId: string): PlayerState | null {
   for (let i = 0; i < world.players.length; i++) {
@@ -200,18 +195,5 @@ export function executeStageBeatCue(world: WorldState, cue: StageBeatCue, isSkip
     const intensity = clamp((cue.camera.intensity ?? 4) / 10, 0.15, 0.9);
     const ms = clamp(Math.round((cue.camera.durationTicks ?? 24) * DT * 1000), 80, 1200);
     pushCoalescedShake(world, intensity, ms);
-  }
-
-  if (!isSkip && cue.balloon) {
-    const actor = resolveCutsceneActor(world, cue.balloon.speakerActorId);
-    const speakerId = actor ? actor.id : cue.balloon.speakerActorId.slice(0, 64) || 'narrator';
-    world.events.push({
-      k: 'speech_bubble',
-      speakerId,
-      text: sanitizeText(cue.balloon.line.text, 160) || '...',
-      textZh: sanitizeText(cue.balloon.line.textZh, 160) || '…',
-      tone: mapBalloonStyleToTone(cue.balloon.style),
-      durationMs: clamp(Math.round(cue.balloon.holdTicks * DT * 1000), 900, 9500),
-    });
   }
 }

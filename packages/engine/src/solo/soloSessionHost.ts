@@ -182,7 +182,7 @@ export class SoloSessionHost {
       this.emitRoomState();
     }
 
-    if (ACTIVE_30HZ_PHASES.has(currentPhase)) {
+    if (ACTIVE_30HZ_PHASES.has(currentPhase) || this.machine.world.pve?.activeCutscene != null) {
       this.modalSnapshotCounter = 0;
       this.emit({ type: 'SNAPSHOT', snapshot });
     } else {
