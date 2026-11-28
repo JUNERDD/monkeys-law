@@ -73,10 +73,12 @@ function resolveLocalPlayerForBridge(
   );
 }
 
+export type SketchInputControllerRef = MutableRefObject<SketchInputController | null>;
+
 export function useSketchInputBridge(
   session: SketchBridgeSessionLike,
   modalBlocking: boolean,
-): void {
+): SketchInputControllerRef {
   const {
     roomState,
     hudSnapshot,
@@ -183,4 +185,6 @@ export function useSketchInputBridge(
       window.cancelAnimationFrame(rafId);
     };
   }, [activePhase, enabled, inputRef]);
+
+  return controllerRef;
 }

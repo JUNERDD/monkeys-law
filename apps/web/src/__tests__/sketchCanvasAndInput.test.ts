@@ -998,7 +998,7 @@ describe('Ink Forge web store, sprite renderer, SFX, and input controller', () =
 });
 
 describe('Direct coverage: sketchInputHelpers and sketchGamepadWheel', () => {
-  it('sketchInputHelpers: caps raw points at 64 by overwriting last slot, clamps coords/440px/blastZone±80, tests surface AABB, and covers rAF batcher fallback + cancel', () => {
+  it('sketchInputHelpers: caps raw points at 192 by overwriting last slot, clamps coords/440px/blastZone±80, tests surface AABB, and covers rAF batcher fallback + cancel', () => {
     // 1. World coord / point clamping including non-finite values
     expect(clampSketchWorldCoord(Number.NaN)).toBe(0);
     expect(clampSketchWorldCoord(Number.POSITIVE_INFINITY)).toBe(0);
@@ -1008,28 +1008,28 @@ describe('Direct coverage: sketchInputHelpers and sketchGamepadWheel', () => {
       y: -SKETCH_MAX_WORLD_COORD,
     });
 
-    // 2. appendSampledStrokePoint: <8px skip + 64-point MAX_RAW_POINTS cap overwrite
+    // 2. appendSampledStrokePoint: <8px skip + 192-point MAX_RAW_POINTS cap overwrite
     const stroke: SketchPoint[] = [];
     expect(appendSampledStrokePoint(stroke, 0, 0)).toBe(true);
     expect(appendSampledStrokePoint(stroke, 5, 5)).toBe(false); // distSq 50 < 64
     expect(stroke).toHaveLength(1);
 
-    for (let i = 1; i < 64; i++) {
+    for (let i = 1; i < 192; i++) {
       expect(appendSampledStrokePoint(stroke, i * 20, 0)).toBe(true);
     }
-    expect(stroke).toHaveLength(64);
-    expect(stroke[62]).toEqual({ x: 62 * 20, y: 0 });
-    expect(stroke[63]).toEqual({ x: 63 * 20, y: 0 });
+    expect(stroke).toHaveLength(192);
+    expect(stroke[190]).toEqual({ x: 190 * 20, y: 0 });
+    expect(stroke[191]).toEqual({ x: 191 * 20, y: 0 });
 
-    // 65th & 66th points keep length strictly 64 and overwrite index 63
-    expect(appendSampledStrokePoint(stroke, 2000, 100)).toBe(true);
-    expect(stroke).toHaveLength(64);
-    expect(stroke[62]).toEqual({ x: 62 * 20, y: 0 });
-    expect(stroke[63]).toEqual({ x: 2000, y: 100 });
+    // 193rd & 194th points keep length strictly 192 and overwrite index 191
+    expect(appendSampledStrokePoint(stroke, 4000, 100)).toBe(true);
+    expect(stroke).toHaveLength(192);
+    expect(stroke[190]).toEqual({ x: 190 * 20, y: 0 });
+    expect(stroke[191]).toEqual({ x: 4000, y: 100 });
 
-    expect(appendSampledStrokePoint(stroke, 2040, 140)).toBe(true);
-    expect(stroke).toHaveLength(64);
-    expect(stroke[63]).toEqual({ x: 2040, y: 140 });
+    expect(appendSampledStrokePoint(stroke, 4040, 140)).toBe(true);
+    expect(stroke).toHaveLength(192);
+    expect(stroke[191]).toEqual({ x: 4040, y: 140 });
 
     // 3. clampSketchAnchor: 440px Euclidean clamp, blastZone ± 80 clamp, and out scratch reuse
     const player = makePlayer({ x: 100, y: 50 });

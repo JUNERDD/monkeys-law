@@ -1,4 +1,10 @@
 import { clamp } from '@monkeys-law/shared';
+import {
+  createGamepadWakeBaselineState,
+  resetGamepadWakeBaselineState,
+  sampleGamepadWakeActivity,
+} from './touchCapabilities.js';
+import type { GamepadWakeBaselineState } from './touchCapabilities.js';
 
 const GAMEPAD_DEADZONE = 0.24;
 
@@ -33,6 +39,8 @@ export interface GamepadButtonState {
   sketchRbLatched: boolean;
   sketchYLatched: boolean;
   sketchBLatched: boolean;
+  /** Captured rest baseline for Bluetooth gamepad wake deflection detection. */
+  readonly wakeBaseline: GamepadWakeBaselineState;
 }
 
 export interface GamepadSample {
@@ -47,6 +55,8 @@ export interface GamepadSample {
   readonly downSkillPressed: boolean;
   readonly ultimatePressed: boolean;
   readonly throwItemPressed: boolean;
+  readonly buttonRisingEdge: boolean;
+  readonly stickDeflection: number;
 }
 
 export function createGamepadState(): GamepadButtonState {
@@ -65,6 +75,7 @@ export function createGamepadState(): GamepadButtonState {
     sketchRbLatched: false,
     sketchYLatched: false,
     sketchBLatched: false,
+    wakeBaseline: createGamepadWakeBaselineState(),
   };
 }
 
@@ -82,6 +93,7 @@ export function resetGamepadState(state: GamepadButtonState): void {
   state.sketchRbLatched = false;
   state.sketchYLatched = false;
   state.sketchBLatched = false;
+  resetGamepadWakeBaselineState(state.wakeBaseline);
 }
 
 export function setGamepadSketchMode(state: GamepadButtonState, active: boolean): void {
@@ -199,6 +211,7 @@ export function pollGamepadState(state: GamepadButtonState): GamepadSample | nul
     return null;
   }
 
+  const wake = sampleGamepadWakeActivity(state.wakeBaseline, pad);
   const axX = pad.axes[0] ?? 0;
   const axY = pad.axes[1] ?? 0;
   let moveX = Math.abs(axX) >= GAMEPAD_DEADZONE ? clamp(axX, -1, 1) : 0;
@@ -288,5 +301,7 @@ export function pollGamepadState(state: GamepadButtonState): GamepadSample | nul
     downSkillPressed,
     ultimatePressed,
     throwItemPressed,
+    buttonRisingEdge: wake.buttonRisingEdge,
+    stickDeflection: wake.stickDeflection,
   };
 }

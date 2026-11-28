@@ -5,11 +5,14 @@ import {
   clearActionLatches,
   consumeMoveAxes,
   consumeRisingEdge,
+  consumeSpecialRisingEdge,
 } from './actionLatch.js';
 import type { ActionLatchState } from './actionLatch.js';
 import { pollGamepadState } from './gamepad.js';
-import type { GamepadButtonState } from './gamepad.js';
+import type { GamepadButtonState, GamepadSample } from './gamepad.js';
 import { readKeyboardState } from './keyBindings.js';
+import { isTouchActionHeld } from './touchState.js';
+import type { TouchInputState } from './touchState.js';
 import type { InputControllerOptions, InputFramePayload } from './types.js';
 
 export interface AimTrackerState {
@@ -22,6 +25,12 @@ export interface AimTrackerState {
 
 export function createAimTrackerState(): AimTrackerState {
   return { pointerX: null, pointerY: null, aimX: 1, aimY: 0, hasAim: false };
+}
+
+export function clearPointerAim(aim: AimTrackerState): void {
+  aim.pointerX = null;
+  aim.pointerY = null;
+  aim.hasAim = false;
 }
 
 export function recomputeAimFromPointer(
@@ -62,8 +71,21 @@ export function buildSampledInputFrame(params: {
   readonly gamepadState: GamepadButtonState;
   readonly aim: AimTrackerState;
   readonly options: InputControllerOptions;
+  readonly touchState?: TouchInputState;
+  readonly onGamepadSample?: (sample: GamepadSample) => void;
 }): InputFramePayload {
-  const { seq, paused, pressedKeys, mouseLeftDown, latches, gamepadState, aim, options } = params;
+  const {
+    seq,
+    paused,
+    pressedKeys,
+    mouseLeftDown,
+    latches,
+    gamepadState,
+    aim,
+    options,
+    touchState,
+    onGamepadSample,
+  } = params;
   if (paused) {
     clearActionLatches(latches);
     return {
@@ -94,8 +116,22 @@ export function buildSampledInputFrame(params: {
   let rawY = resolvedMove.moveY;
   let { attackHeld, shieldHeld } = kb;
 
+  if (touchState) {
+    if (touchState.stickActive) {
+      if (!kb.hasHorizontalHeld && rawX === 0 && touchState.stickX !== 0) {
+        rawX = touchState.stickX;
+      }
+      if (!kb.hasVerticalHeld && rawY === 0 && touchState.stickY !== 0) {
+        rawY = touchState.stickY;
+      }
+    }
+    attackHeld = attackHeld || isTouchActionHeld(touchState, 'attack');
+    shieldHeld = shieldHeld || isTouchActionHeld(touchState, 'shield');
+  }
+
   const pad = pollGamepadState(gamepadState);
   if (pad) {
+    onGamepadSample?.(pad);
     if (rawX === 0 && pad.moveX !== 0) rawX = pad.moveX;
     if (rawY === 0 && pad.moveY !== 0) rawY = pad.moveY;
     applyGamepadActionTriggers(latches, pad, options, rawX, rawY);
@@ -109,7 +145,8 @@ export function buildSampledInputFrame(params: {
 
   const jump = consumeRisingEdge(latches, 'jump');
   const attack = consumeRisingEdge(latches, 'attack', attackHeld);
-  const special = consumeRisingEdge(latches, 'special');
+  const specialEdge = consumeSpecialRisingEdge(latches);
+  const special = specialEdge.active;
   const shield = consumeRisingEdge(latches, 'shield', shieldHeld);
   const downSkill = consumeRisingEdge(latches, 'downSkill');
   const ultimate = consumeRisingEdge(latches, 'ultimate');
@@ -123,6 +160,9 @@ export function buildSampledInputFrame(params: {
     if (!kb.hasVerticalHeld && rawY === 0 && actionDirY !== 0) {
       rawY = actionDirY;
     }
+  }
+  if (special && specialEdge.overrideDirY !== null) {
+    rawY = specialEdge.overrideDirY;
   }
   clearActionDirIfIdle(latches);
 

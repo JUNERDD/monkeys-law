@@ -224,14 +224,20 @@ export function applyKeyboardRelease(
   pressedKeys: Set<string>,
   mouseLeftDown: boolean,
   latches: ActionLatchState,
+  touchAttackHeld = false,
+  touchShieldHeld = false,
 ): boolean {
   if (META_KEY_CODES.has(code)) {
     if (pressedKeys.size === 0) {
       return false;
     }
     pressedKeys.clear();
-    markActionReleased(latches, 'attack');
-    markActionReleased(latches, 'shield');
+    if (!mouseLeftDown && !touchAttackHeld) {
+      markActionReleased(latches, 'attack');
+    }
+    if (!touchShieldHeld) {
+      markActionReleased(latches, 'shield');
+    }
     return true;
   }
   const wasAttackHeld = isAttackHeld(pressedKeys, mouseLeftDown);
@@ -239,60 +245,13 @@ export function applyKeyboardRelease(
   if (!pressedKeys.delete(code)) {
     return false;
   }
-  if (wasAttackHeld && !isAttackHeld(pressedKeys, mouseLeftDown)) {
+  if (wasAttackHeld && !isAttackHeld(pressedKeys, mouseLeftDown) && !touchAttackHeld) {
     markActionReleased(latches, 'attack');
   }
-  if (wasShieldHeld && !isShieldHeld(pressedKeys)) {
+  if (wasShieldHeld && !isShieldHeld(pressedKeys) && !touchShieldHeld) {
     markActionReleased(latches, 'shield');
   }
   return true;
-}
-
-export interface InputDomHandlerTarget {
-  readonly handleKeyDown: (ev: KeyDownEventLike) => void;
-  readonly handleKeyUp: (ev: Pick<KeyboardEvent, 'code'>) => void;
-  readonly handleBlur: () => void;
-  readonly handleCompositionStart: () => void;
-  readonly handleCompositionEnd: () => void;
-  readonly handleMouseMove: (ev: Pick<MouseEvent, 'clientX' | 'clientY'>) => void;
-  readonly handleMouseUp: (ev: Pick<MouseEvent, 'button'>) => void;
-  readonly handleVisibilityChange: () => void;
-  readonly handleMouseDown: (
-    ev: Pick<MouseEvent, 'button' | 'clientX' | 'clientY'> & { preventDefault?: () => void },
-  ) => void;
-  readonly handleContextMenu: (ev: Pick<MouseEvent, 'preventDefault'>) => void;
-}
-
-export function bindInputDomListeners(
-  win: Window,
-  doc: Document | null,
-  canvas: HTMLElement | null,
-  h: InputDomHandlerTarget,
-  attach: boolean,
-): void {
-  if (attach) {
-    win.addEventListener('keydown', h.handleKeyDown, true);
-    win.addEventListener('keyup', h.handleKeyUp);
-    win.addEventListener('blur', h.handleBlur);
-    win.addEventListener('compositionstart', h.handleCompositionStart);
-    win.addEventListener('compositionend', h.handleCompositionEnd);
-    win.addEventListener('mousemove', h.handleMouseMove);
-    win.addEventListener('mouseup', h.handleMouseUp);
-    doc?.addEventListener?.('visibilitychange', h.handleVisibilityChange);
-    canvas?.addEventListener('mousedown', h.handleMouseDown);
-    canvas?.addEventListener('contextmenu', h.handleContextMenu);
-  } else {
-    win.removeEventListener('keydown', h.handleKeyDown, true);
-    win.removeEventListener('keyup', h.handleKeyUp);
-    win.removeEventListener('blur', h.handleBlur);
-    win.removeEventListener('compositionstart', h.handleCompositionStart);
-    win.removeEventListener('compositionend', h.handleCompositionEnd);
-    win.removeEventListener('mousemove', h.handleMouseMove);
-    win.removeEventListener('mouseup', h.handleMouseUp);
-    doc?.removeEventListener?.('visibilitychange', h.handleVisibilityChange);
-    canvas?.removeEventListener('mousedown', h.handleMouseDown);
-    canvas?.removeEventListener('contextmenu', h.handleContextMenu);
-  }
 }
 
 export function applyMouseButtonPress(
@@ -321,4 +280,28 @@ export function applyMouseButtonPress(
     return { setMouseLeftDown: false, triggered: true };
   }
   return { setMouseLeftDown: false, triggered: false };
+}
+
+/** Handles a DOM `keydown` with IME, OS modifier, and editable-element guards. Returns `true` if flush needed. */
+export function handleGuardedKeyDown(params: {
+  readonly ev: KeyDownEventLike;
+  readonly composing: boolean;
+  readonly paused: boolean;
+  readonly isInputFocused: boolean;
+  readonly beltScrollMode: boolean;
+  readonly pressedKeys: Set<string>;
+  readonly latches: ActionLatchState;
+  readonly options: InputControllerOptions;
+  readonly onActiveKeyboard: () => void;
+}): boolean {
+  const { ev, composing, paused, isInputFocused, beltScrollMode, pressedKeys, latches, options } =
+    params;
+  if (ev.isComposing || ev.keyCode === 229 || ev.key === 'Process' || composing) return false;
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return false;
+  options.onUserGesture?.();
+  if (paused || isEditableElement(ev.target) || isInputFocused) return false;
+  params.onActiveKeyboard();
+  const res = applyKeyboardPress(ev.code, ev.repeat, pressedKeys, latches, options, beltScrollMode);
+  if (res.handled) ev.preventDefault();
+  return res.actionTriggered || res.changed;
 }

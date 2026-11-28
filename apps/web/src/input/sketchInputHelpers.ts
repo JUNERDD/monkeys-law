@@ -12,6 +12,8 @@ import {
 } from '@monkeys-law/shared';
 import type { BlastZone, PackedPlatform, PackedPlayer, SketchPoint } from '@monkeys-law/shared';
 import type { ActiveFreehandSketchDraft } from '../render/sketch/sketchStore.js';
+import { supportsPointerEvents } from './pointerMouseBridge.js';
+import type { SketchPointerEventLike } from './sketchTouchBridge.js';
 
 export interface MutableWorldPoint {
   x: number;
@@ -19,7 +21,7 @@ export interface MutableWorldPoint {
 }
 
 const MIN_SAMPLE_DIST_SQ = 8 * 8;
-const MAX_RAW_POINTS = 64;
+export const MAX_RAW_POINTS = 192;
 
 /** Clamps a world-space sketch coordinate to wire-safe finite bounds (`±SKETCH_MAX_WORLD_COORD`). */
 export function clampSketchWorldCoord(value: number): number {
@@ -193,11 +195,15 @@ export interface SketchDomHandlerTarget {
   readonly handleKeyUp: (ev: KeyboardEvent) => void;
   readonly handleMouseMove: (ev: MouseEvent) => void;
   readonly handleMouseUp: (ev: MouseEvent) => void;
+  readonly handleMouseDown: (ev: MouseEvent) => void;
+  readonly handlePointerDown: (ev: SketchPointerEventLike) => void;
+  readonly handlePointerMove: (ev: SketchPointerEventLike) => void;
+  readonly handlePointerUp: (ev: SketchPointerEventLike) => void;
+  readonly handlePointerCancel: (ev: SketchPointerEventLike) => void;
   readonly handleBlur: () => void;
   readonly handleGamepadConnected: () => void;
   readonly handleGamepadDisconnected: () => void;
   readonly handleVisibilityChange: () => void;
-  readonly handleMouseDown: (ev: MouseEvent) => void;
 }
 
 export function resolveWindowDocument(win: Window | null): Document | null {
@@ -213,37 +219,30 @@ export function bindSketchDomListeners(
   canvas: HTMLElement | null,
   h: SketchDomHandlerTarget,
   attach: boolean,
-): void {
-  const onKeyDown = h.handleKeyDown as EventListener;
-  const onKeyUp = h.handleKeyUp as EventListener;
-  const onMove = h.handleMouseMove as EventListener;
-  const onUp = h.handleMouseUp as EventListener;
+  usePointerEvents = supportsPointerEvents(),
+): boolean {
+  const method = attach ? 'addEventListener' : 'removeEventListener';
   const onBlur = h.handleBlur as EventListener;
-  const onPadConn = h.handleGamepadConnected as EventListener;
-  const onPadDisc = h.handleGamepadDisconnected as EventListener;
-  const onVis = h.handleVisibilityChange as EventListener;
-  const onDown = h.handleMouseDown as EventListener;
-  if (attach) {
-    win.addEventListener('keydown', onKeyDown, true);
-    win.addEventListener('keyup', onKeyUp, true);
-    win.addEventListener('mousemove', onMove);
-    win.addEventListener('mouseup', onUp);
-    win.addEventListener('blur', onBlur);
-    win.addEventListener('gamepadconnected', onPadConn);
-    win.addEventListener('gamepaddisconnected', onPadDisc);
-    doc?.addEventListener?.('visibilitychange', onVis);
-    canvas?.addEventListener('mousedown', onDown, true);
+  win[method]('keydown', h.handleKeyDown as EventListener, true);
+  win[method]('keyup', h.handleKeyUp as EventListener, true);
+  win[method]('blur', onBlur);
+  win[method]('pagehide', onBlur);
+  win[method]('orientationchange', onBlur);
+  win[method]('gamepadconnected', h.handleGamepadConnected as EventListener);
+  win[method]('gamepaddisconnected', h.handleGamepadDisconnected as EventListener);
+  doc?.[method]?.('visibilitychange', h.handleVisibilityChange as EventListener);
+
+  if (usePointerEvents) {
+    win[method]('pointermove', h.handlePointerMove as unknown as EventListener);
+    win[method]('pointerup', h.handlePointerUp as unknown as EventListener);
+    win[method]('pointercancel', h.handlePointerCancel as unknown as EventListener);
+    canvas?.[method]('pointerdown', h.handlePointerDown as unknown as EventListener, true);
   } else {
-    win.removeEventListener('keydown', onKeyDown, true);
-    win.removeEventListener('keyup', onKeyUp, true);
-    win.removeEventListener('mousemove', onMove);
-    win.removeEventListener('mouseup', onUp);
-    win.removeEventListener('blur', onBlur);
-    win.removeEventListener('gamepadconnected', onPadConn);
-    win.removeEventListener('gamepaddisconnected', onPadDisc);
-    doc?.removeEventListener?.('visibilitychange', onVis);
-    canvas?.removeEventListener('mousedown', onDown, true);
+    win[method]('mousemove', h.handleMouseMove as EventListener);
+    win[method]('mouseup', h.handleMouseUp as EventListener);
+    canvas?.[method]('mousedown', h.handleMouseDown as EventListener, true);
   }
+  return usePointerEvents;
 }
 
 /** Coalesces high-frequency `mousemove` draft updates to at most one sync per animation frame. */

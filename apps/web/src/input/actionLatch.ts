@@ -61,6 +61,12 @@ export interface ActionLatchState {
   readonly pendingCount: Record<RisingEdgeAction, number>;
   readonly lastSent: Record<RisingEdgeAction, boolean>;
   readonly releasedSinceLastSend: Record<RisingEdgeAction, boolean>;
+  /**
+   * Per-tap Y-direction overrides (`-1 | 1 | null`) strictly bound 1:1 to queued `special`
+   * rising edges so PvP up/down touch swipes survive valley frames without bleeding into
+   * `attack`, `shield`, or ledge drops.
+   */
+  readonly specialOverrideDirYQueue: (-1 | 1 | null)[];
   latchedMoveX: number;
   latchedMoveY: number;
   hasLatchedMoveX: boolean;
@@ -75,6 +81,7 @@ export function createActionLatchState(): ActionLatchState {
     pendingCount: createActionRecord(0),
     lastSent: createActionRecord(false),
     releasedSinceLastSend: createActionRecord(false),
+    specialOverrideDirYQueue: [],
     latchedMoveX: 0,
     latchedMoveY: 0,
     hasLatchedMoveX: false,
@@ -92,6 +99,7 @@ export function clearActionLatches(state: ActionLatchState): void {
     state.lastSent[action] = false;
     state.releasedSinceLastSend[action] = false;
   }
+  state.specialOverrideDirYQueue.length = 0;
   state.latchedMoveX = 0;
   state.latchedMoveY = 0;
   state.hasLatchedMoveX = false;
@@ -147,8 +155,22 @@ export function latchActionPress(
   action: RisingEdgeAction,
   moveX: number,
   moveY: number,
+  specialOverrideDirY?: -1 | 1,
 ): void {
-  state.pendingCount[action] = Math.min(MAX_QUEUED_TAPS, state.pendingCount[action] + 1);
+  if (action === 'special') {
+    const overrideVal: -1 | 1 | null =
+      specialOverrideDirY === -1 || specialOverrideDirY === 1 ? specialOverrideDirY : null;
+    if (state.pendingCount.special < MAX_QUEUED_TAPS) {
+      state.pendingCount.special += 1;
+      state.specialOverrideDirYQueue.push(overrideVal);
+    } else if (state.specialOverrideDirYQueue.length > 0) {
+      state.specialOverrideDirYQueue[state.specialOverrideDirYQueue.length - 1] = overrideVal;
+    } else {
+      state.specialOverrideDirYQueue.push(overrideVal);
+    }
+  } else {
+    state.pendingCount[action] = Math.min(MAX_QUEUED_TAPS, state.pendingCount[action] + 1);
+  }
   state.actionDirX = moveX;
   state.actionDirY = moveY;
   state.hasActionDir = true;
@@ -201,6 +223,22 @@ export function consumeRisingEdge(
   }
   state.lastSent[action] = value;
   return value;
+}
+
+export function consumeSpecialRisingEdge(state: ActionLatchState): {
+  readonly active: boolean;
+  readonly overrideDirY: -1 | 1 | null;
+} {
+  const wasLastSent = state.lastSent.special;
+  const pendingBefore = state.pendingCount.special;
+  const active = consumeRisingEdge(state, 'special');
+  if (active && !wasLastSent && pendingBefore > 0) {
+    return {
+      active: true,
+      overrideDirY: state.specialOverrideDirYQueue.shift() ?? null,
+    };
+  }
+  return { active, overrideDirY: null };
 }
 
 export function applyGamepadActionTriggers(
