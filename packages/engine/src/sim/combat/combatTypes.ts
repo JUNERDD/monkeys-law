@@ -162,6 +162,7 @@ const NON_REFLECTABLE_PROJECTILE_KINDS: ReadonlySet<EngineProjectileKind> = new 
   'vault_trap',
   'petal_bomb',
   'supply_crate',
+  'spring_mine_trap',
 ]);
 
 /**

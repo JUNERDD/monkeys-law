@@ -159,9 +159,12 @@ export function createPlayerState(options: CreatePlayerOptions): PlayerState {
     heldItemUses: 0,
     heldItemMaxUses: 0,
     activeWeaponKind: null,
+    activeWeaponSketchId: null,
+    activeWeaponSketchMeleeSpec: null,
     chalk: SKETCH_CHALK_INITIAL,
     sketchCooldownTicks: 0,
     sketchShieldTicks: 0,
+    lastSketchWarnTick: -100,
     heldSketchId: null,
     heldSketchSpec: null,
 

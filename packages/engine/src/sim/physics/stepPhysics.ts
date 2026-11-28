@@ -14,7 +14,11 @@ import {
   stepPropsAndCollisions,
 } from '../destruction.js';
 import { stepDynamicStageMechanics, stepStageItemSpawner } from '../maps.js';
-import { stepSketchSimulation } from '../sketch.js';
+import {
+  pruneBrokenSketchConstructs,
+  stepReflectiveInkWalls,
+  stepSketchSimulation,
+} from '../sketch.js';
 import type { WorldState } from '../world.js';
 import {
   stepEntityVsEntityCollisions,
@@ -49,10 +53,14 @@ export function stepPhysics(world: WorldState): TickPhysicsEvents {
   // 5. Entity TTL Decay, Gravity, Platform Landing/Bouncing & Zone Forces
   stepDynamicEntities(world, events, removedEntityIds);
 
+  // 5.5. Curved Ink Barrier Reflection (after movement, before projectile/terrain collisions)
+  stepReflectiveInkWalls(world, removedEntityIds);
+
   // 6. Combat Projectile / Bomb / Spring-Mine Resolution + Environmental Destruction & Props
   stepCombatProjectiles(world, events, removedEntityIds);
   flushBlastPulses(world, events);
   stepPropsAndCollisions(world, events, removedEntityIds);
+  pruneBrokenSketchConstructs(world);
 
   // 7. Player-vs-Player Soft Separation & Dash/Fast Collision Events
   stepPlayerVsPlayerCollisions(world, events, playerBounceMult);

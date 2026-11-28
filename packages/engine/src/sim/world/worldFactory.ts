@@ -128,7 +128,7 @@ export function resetArenaAndWorldTransientState(world: WorldState): void {
   world.activeArenaEvents.length = 0;
   world.sketches.length = 0;
   world.pendingDefinedSketches.length = 0;
-  world.nextSketchSeq = 1;
+  // Keep world.nextSketchSeq monotonic across rounds/resets to avoid client sprite cache ID reuse.
   clearModModifierRegistry(world.modifiers);
   world.arena = createArenaState(preservedMapId);
   world.eventRng = mulberry32(hash32(world.matchSeed, world.round, 'events'));

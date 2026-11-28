@@ -12,6 +12,7 @@ import {
   clamp,
   hash32,
   isPveMatchMode,
+  isSketchBrawlMode,
   mulberry32,
   normalizeCampaignMissionId,
   normalizeDifficultyLevel,
@@ -19,8 +20,10 @@ import {
 } from '@monkeys-law/shared';
 import type { MapId, RoomConfig, RoomConfigPatch } from '@monkeys-law/shared';
 import { populateMapLayout, resetCombatantsOnStage } from '../sim/maps.js';
+import { clearSketchModeState } from '../sim/sketch.js';
 import {
   getOrCreatePlayerTelemetry,
+  recomputeAllModifiers,
   resetArenaAndWorldTransientState,
   type WorldState,
 } from '../sim/world.js';
@@ -140,6 +143,9 @@ export function syncWorldToConfig(
   if (!isPve) {
     world.pve = null;
   }
+  if (!isSketchBrawlMode(world.matchMode)) {
+    clearSketchModeState(world);
+  }
 
   if (options.syncLobbyMembers && world.phase === 'LOBBY_WARMUP') {
     if (isPve && !config.autoFillBots) {
@@ -167,6 +173,7 @@ export function syncWorldToConfig(
       resetArenaAndWorldTransientState(world);
       populateMapLayout(world);
       resetCombatantsOnStage(world);
+      recomputeAllModifiers(world);
     }
   }
 }

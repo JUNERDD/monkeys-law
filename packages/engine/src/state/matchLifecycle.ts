@@ -3,6 +3,7 @@ import {
   MIN_COMBATANTS,
   hash32,
   isPveMatchMode,
+  isSketchBrawlMode,
   mulberry32,
   normalizeCampaignMissionId,
 } from '@monkeys-law/shared';
@@ -12,9 +13,11 @@ import type {
   RuleDeckSnapshot,
   SensoryEvent,
   ServerSnapshot,
+  SketchCommitPayload,
 } from '@monkeys-law/shared';
 import { populateMapLayout, resetCombatantsOnStage } from '../sim/maps.js';
 import { cleanupPveEnemyHazards } from '../sim/pve.js';
+import { commitPlayerSketch, type CommitSketchResult } from '../sim/sketch.js';
 import { buildServerSnapshot } from '../sim/snapshot.js';
 import {
   createMatchTelemetry,
@@ -47,8 +50,25 @@ export interface MatchLifecycleContext {
   readonly wishFlow: WishFlowManager;
   readonly pve: PveDirector;
   readonly pendingSideEffects: MatchSideEffect[];
+  readonly pendingSensoryEvents: SensoryEvent[];
   readonly markRoomStateDirty: () => void;
   readonly setAwards: (awards: MatchAward[] | undefined) => void;
+}
+
+export function executeCommitSketch(
+  ctx: MatchLifecycleContext,
+  playerId: string,
+  payload: SketchCommitPayload,
+): CommitSketchResult {
+  const prevEventsLen = ctx.world.events.length;
+  const res = commitPlayerSketch(ctx.world, playerId, payload);
+  if (ctx.world.events.length > prevEventsLen) {
+    ctx.pendingSensoryEvents.push(...ctx.world.events.splice(prevEventsLen));
+  }
+  for (const item of ctx.world.pendingDefinedSketches.splice(0)) {
+    ctx.pendingSideEffects.push({ type: 'SKETCH_DEFINED', ...item });
+  }
+  return res;
 }
 
 export function executeStartMatch(ctx: MatchLifecycleContext): {
@@ -80,6 +100,7 @@ export function executeStartMatch(ctx: MatchLifecycleContext): {
     const missionId = normalizeCampaignMissionId(
       ctx.getConfig().campaignMissionId ?? DEFAULT_CAMPAIGN_MISSION_ID,
     );
+    ctx.pendingSensoryEvents.length = 0;
     ctx.pve.enterStoryBriefing(missionId);
     return { ok: true };
   }
@@ -98,6 +119,7 @@ export function executeStartMatch(ctx: MatchLifecycleContext): {
   world.telemetry = createMatchTelemetry();
   resetRoomMembersForFreshMatch(world, false);
 
+  ctx.pendingSensoryEvents.length = 0;
   ctx.wishFlow.enterRoundIntro();
   return { ok: true };
 }
@@ -108,6 +130,7 @@ export function executePlayAgain(
 ): void {
   const { world } = ctx;
   const prevPhase = world.phase;
+  ctx.pendingSensoryEvents.length = 0;
   stripNonRoomActors(world);
   cleanupPveEnemyHazards(world);
   world.pve = null;
@@ -166,11 +189,17 @@ export function executePlayAgain(
       ctx.rules.unloadAllActiveRules();
     }
   } else if (!wasPve) {
+    const currentConfig = ctx.getConfig();
+    const nextMatchMode = isSketchBrawlMode(currentConfig.matchMode)
+      ? 'sketch_brawl'
+      : ctx.rules.getActiveRuleCount() > 0
+        ? 'deck'
+        : 'standard';
     ctx.applyConfigAndSyncWorld(
       {
-        ...ctx.getConfig(),
+        ...currentConfig,
         pureDeckReplay: false,
-        matchMode: ctx.rules.getActiveRuleCount() > 0 ? 'deck' : 'standard',
+        matchMode: nextMatchMode,
       },
       { patch: { pureDeckReplay: false } },
     );
@@ -183,8 +212,8 @@ export function executePlayAgain(
   resetRoomMembersForFreshMatch(world, isPveMatchMode(ctx.getConfig().matchMode), {
     resetLifecycleAndPveStats: true,
   });
-  recomputeAllModifiers(world);
   resetCombatantsOnStage(world);
+  recomputeAllModifiers(world);
 
   world.phase = 'LOBBY_WARMUP';
   world.phaseTimeLeftSec = 0;

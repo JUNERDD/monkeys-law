@@ -7,12 +7,12 @@ import {
   SKETCH_INTERRUPT_COOLDOWN_TICKS,
   clamp,
   isSketchBrawlMode,
-  type SketchKind,
 } from '@monkeys-law/shared';
+import { isReflectableProjectileEntity, reflectProjectileEntity } from '../combat/combatTypes.js';
 import { circleIntersectsAabb } from '../destruction/terrainDestruction.js';
 import type { InstantiatedPlatform } from '../stageLayouts.js';
-import type { PlayerState, WorldState } from '../world.js';
-import { commitPlayerSketch, eraseSketchPlatformAtIndex } from './sketchCommit.js';
+import { findPlayer, recomputeAllModifiers, type PlayerState, type WorldState } from '../world.js';
+import { eraseSketchPlatformAtIndex } from './sketchCommit.js';
 
 // ---------------------------------------------------------------------------
 // Ink Forge Tick Lifecycle, Reflective Walls, Chalk Economy & Bot Sketch AI
@@ -34,7 +34,7 @@ export function tryAbsorbWithSketchShield(
   rawDamage: number,
   ignoreShield?: boolean,
 ): boolean {
-  if (victim.sketchShieldTicks <= 0 || ignoreShield) {
+  if (!isSketchBrawlMode(world.matchMode) || victim.sketchShieldTicks <= 0 || ignoreShield) {
     return false;
   }
   victim.sketchShieldTicks = 0;
@@ -94,18 +94,88 @@ function rewardConstructBreaker(world: WorldState, plat: InstantiatedPlatform): 
   }
 }
 
-function stepReflectiveInkWalls(world: WorldState): void {
+/**
+ * Removes any ink constructs shattered by combat damage and grants breaker chalk.
+ */
+export function pruneBrokenSketchConstructs(world: WorldState): void {
+  if (!isSketchBrawlMode(world.matchMode)) {
+    return;
+  }
+  for (let i = world.arena.platforms.length - 1; i >= 0; i--) {
+    const plat = world.arena.platforms[i];
+    if (!plat || plat.sketchId === undefined || plat.state !== 'broken') continue;
+    rewardConstructBreaker(world, plat);
+    eraseSketchPlatformAtIndex(world, i, true);
+  }
+}
+
+/**
+ * Clears all Ink Forge constructs, sketch definitions, shields, and forged weapons
+ * when leaving `sketch_brawl` mode (e.g. same-map lobby mode switch).
+ */
+export function clearSketchModeState(world: WorldState): void {
+  let clearedAny = world.sketches.length > 0 || world.pendingDefinedSketches.length > 0;
+  world.sketches.length = 0;
+  world.pendingDefinedSketches.length = 0;
+
+  for (let i = world.arena.platforms.length - 1; i >= 0; i--) {
+    const plat = world.arena.platforms[i];
+    if (plat && plat.sketchId !== undefined) {
+      eraseSketchPlatformAtIndex(world, i, false);
+      clearedAny = true;
+    }
+  }
+
+  for (let i = 0; i < world.players.length; i++) {
+    const p = world.players[i];
+    if (!p) continue;
+    if (p.sketchShieldTicks > 0 || p.sketchCooldownTicks > 0) {
+      p.sketchShieldTicks = 0;
+      p.sketchCooldownTicks = 0;
+      clearedAny = true;
+    }
+    p.lastSketchWarnTick = -100;
+    if (p.heldSketchId !== null || p.heldSketchSpec !== null) {
+      p.heldItem = null;
+      p.heldItemUses = 0;
+      p.heldItemMaxUses = 0;
+      p.heldSketchId = null;
+      p.heldSketchSpec = null;
+      clearedAny = true;
+    }
+    if (p.activeWeaponSketchId !== null || p.activeWeaponSketchMeleeSpec !== null) {
+      p.activeWeaponSketchId = null;
+      p.activeWeaponSketchMeleeSpec = null;
+      if (p.actionState === 'item_use') p.activeWeaponKind = null;
+      clearedAny = true;
+    }
+  }
+
+  if (clearedAny) {
+    recomputeAllModifiers(world);
+  }
+}
+
+/**
+ * Reflects incoming reflectable enemy projectiles off curved ink barrier walls.
+ * Runs after Step 5 entity stepping and before Step 6 projectile/terrain resolution.
+ */
+export function stepReflectiveInkWalls(world: WorldState, removedEntityIds: Set<string>): void {
+  if (!isSketchBrawlMode(world.matchMode)) {
+    return;
+  }
   for (let pi = 0; pi < world.arena.platforms.length; pi++) {
     const plat = world.arena.platforms[pi];
     if (!plat || plat.state === 'broken' || !plat.sketchReflects) continue;
 
+    const wallOwner = plat.sketchOwnerId ? (findPlayer(world, plat.sketchOwnerId) ?? null) : null;
     for (let ei = 0; ei < world.entities.length; ei++) {
       const ent = world.entities[ei];
       if (
         !ent ||
-        !ent.projectileKind ||
-        ent.static ||
+        removedEntityIds.has(ent.id) ||
         ent.phase === 'telegraph' ||
+        !isReflectableProjectileEntity(ent) ||
         ent.ownerPlayerId === plat.sketchOwnerId
       ) {
         continue;
@@ -113,14 +183,21 @@ function stepReflectiveInkWalls(world: WorldState): void {
       if (!circleIntersectsAabb(ent.x, ent.y, ent.radius, plat.x, plat.y, plat.w, plat.h)) {
         continue;
       }
-      const reflectedSign = ent.vx >= 0 ? -1 : 1;
-      ent.vx = reflectedSign * Math.max(260, Math.abs(ent.vx) * 1.15);
-      ent.vy = Math.min(ent.vy, -80);
-      ent.x = plat.x + reflectedSign * (plat.w * 0.5 + ent.radius + 4);
-      if (plat.sketchOwnerId) {
-        ent.ownerPlayerId = plat.sketchOwnerId;
+      const reflectedSign =
+        Math.abs(ent.vx) > 1e-3 ? (ent.vx > 0 ? -1 : 1) : ent.x >= plat.x ? 1 : -1;
+      const reflectedVx = reflectedSign * Math.max(260, Math.abs(ent.vx) * 1.15);
+      const reflectedVy = Math.min(ent.vy, -80);
+      if (wallOwner) {
+        reflectProjectileEntity(ent, wallOwner, 1.15, 1, 1.35);
+      } else {
+        if (plat.sketchOwnerId) ent.ownerPlayerId = plat.sketchOwnerId;
+        ent.reflected = true;
+        ent.ttl = Math.max(ent.ttl, 1.35);
       }
-      ent.reflected = true;
+      ent.vx = reflectedVx;
+      ent.vy = reflectedVy;
+      ent.x = plat.x + reflectedSign * (plat.w * 0.5 + ent.radius + 4);
+      ent.hitTargetIds?.clear();
       plat.sketchReflects = false;
       plat.activeFlashTimer = 0.25;
       world.events.push(
@@ -141,8 +218,8 @@ function stepReflectiveInkWalls(world: WorldState): void {
 }
 
 /**
- * Advances chalk regeneration, cooldowns, construct TTL expiry, shattered ink construct
- * cleanup, and reflective curved ink walls each 30Hz physics tick.
+ * Advances chalk regeneration, cooldowns, construct TTL expiry, and shattered ink construct
+ * cleanup each 30Hz physics tick.
  */
 export function stepSketchSimulation(world: WorldState): void {
   if (!isSketchBrawlMode(world.matchMode)) {
@@ -159,18 +236,12 @@ export function stepSketchSimulation(world: WorldState): void {
     }
   }
 
-  stepReflectiveInkWalls(world);
+  pruneBrokenSketchConstructs(world);
 
   // Iterate backward so removals never skip elements
   for (let i = world.arena.platforms.length - 1; i >= 0; i--) {
     const plat = world.arena.platforms[i];
     if (!plat || plat.sketchId === undefined) continue;
-
-    if (plat.state === 'broken') {
-      rewardConstructBreaker(world, plat);
-      eraseSketchPlatformAtIndex(world, i, true);
-      continue;
-    }
 
     if (plat.sketchSpringUsesLeft !== undefined && plat.sketchSpringUsesLeft <= 0) {
       eraseSketchPlatformAtIndex(world, i, true);
@@ -182,99 +253,6 @@ export function stepSketchSimulation(world: WorldState): void {
       if (plat.sketchTtlTicks <= 0) {
         eraseSketchPlatformAtIndex(world, i, true);
       }
-    }
-  }
-}
-
-/** Deterministic bot sketching AI for `sketch_brawl` mode. */
-export function stepSketchBots(world: WorldState): void {
-  if (
-    !isSketchBrawlMode(world.matchMode) ||
-    (world.phase !== 'ROUND_ACTIVE' && world.phase !== 'LOBBY_WARMUP')
-  ) {
-    return;
-  }
-  // Evaluate bot sketches every 10 ticks (~3Hz) to keep behavior readable and balanced
-  if (world.matchTick % 10 !== 0) {
-    return;
-  }
-
-  for (let i = 0; i < world.players.length; i++) {
-    const bot = world.players[i];
-    if (
-      !bot ||
-      !bot.isBot ||
-      bot.lifecycle !== 'ALIVE' ||
-      bot.sketchCooldownTicks > 0 ||
-      bot.hitstunTicks > 0
-    ) {
-      continue;
-    }
-
-    // 1. Emergency recovery platform beneath falling off-stage bot
-    const nearAbyss = !bot.grounded && bot.vy > 190 && bot.jumpsLeft === 0 && bot.y > 140;
-    if (nearAbyss && bot.chalk >= 22) {
-      commitPlayerSketch(world, bot.id, {
-        gamepadPreset: {
-          kind: 'platform',
-          sizeRatio: 0.32,
-          angleRad: 0,
-          offsetX: bot.vx * 0.12,
-          offsetY: bot.radius + 20,
-        },
-      });
-      continue;
-    }
-
-    // 2. Defensive reflective barrier when an enemy projectile approaches
-    if (bot.chalk >= 30) {
-      let incoming = false;
-      for (let ei = 0; ei < world.entities.length; ei++) {
-        const ent = world.entities[ei];
-        if (!ent || !ent.projectileKind || ent.ownerPlayerId === bot.id || ent.static) continue;
-        const dx = bot.x - ent.x;
-        const dy = Math.abs(bot.y - ent.y);
-        if (dy < 64 && Math.abs(dx) < 220 && dx * ent.vx > 0) {
-          incoming = true;
-          break;
-        }
-      }
-      if (incoming && world.botRng() < 0.55) {
-        commitPlayerSketch(world, bot.id, {
-          gamepadPreset: {
-            kind: 'wall',
-            sizeRatio: 0.55,
-            angleRad: Math.PI * 0.5,
-            offsetX: bot.facing * 52,
-            offsetY: 0,
-          },
-        });
-        continue;
-      }
-    }
-
-    // 3. Armed improvisation when unarmed with plenty of chalk
-    if (!bot.heldItem && bot.chalk >= 44 && world.botRng() < 0.24) {
-      const roll = world.botRng();
-      const kind: SketchKind = roll < 0.42 ? 'melee' : roll < 0.78 ? 'ranged' : 'explosive';
-      const attachment =
-        kind === 'ranged' && world.botRng() < 0.35
-          ? 'scope'
-          : kind === 'melee' && world.botRng() < 0.35
-            ? 'heavy_head'
-            : kind === 'explosive' && world.botRng() < 0.3
-              ? 'fuse_mine'
-              : 'none';
-      commitPlayerSketch(world, bot.id, {
-        gamepadPreset: {
-          kind,
-          sizeRatio: 0.35 + world.botRng() * 0.5,
-          angleRad: 0,
-          attachment,
-          offsetX: bot.facing * 42,
-          offsetY: -8,
-        },
-      });
     }
   }
 }

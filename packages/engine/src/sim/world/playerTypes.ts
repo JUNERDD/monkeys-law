@@ -13,6 +13,7 @@ import type {
   PlayerModValueMap,
   PveMountKind,
   SketchWeaponModSpec,
+  WeaponMeleeSpec,
 } from '@monkeys-law/shared';
 import type { InstantiatedPlatform, InstantiatedProp } from '../stageLayouts.js';
 
@@ -217,9 +218,12 @@ export interface PlayerState {
   heldItemUses: number;
   heldItemMaxUses: number;
   activeWeaponKind: MapPickupKind | null;
+  activeWeaponSketchId: string | null;
+  activeWeaponSketchMeleeSpec: WeaponMeleeSpec | null;
   chalk: number;
   sketchCooldownTicks: number;
   sketchShieldTicks: number;
+  lastSketchWarnTick: number;
   heldSketchId: string | null;
   heldSketchSpec: SketchWeaponModSpec | null;
 

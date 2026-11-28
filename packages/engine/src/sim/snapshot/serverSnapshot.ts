@@ -105,6 +105,10 @@ function packSnapshotPlayer(world: WorldState, p: PlayerState): PackedPlayer {
   const qSpeedMult = clamp(quantize(p.mods.speedMult * starSpeedMult, RATIO_QUANT_SCALE), 0.01, 10);
   const qJumpMult = clamp(quantize(p.mods.jumpMult, RATIO_QUANT_SCALE), 0.01, 10);
   const qGravityMult = clamp(quantize(p.mods.gravityMult, RATIO_QUANT_SCALE), 0, 10);
+  const sketchId =
+    p.actionState === 'item_use' && p.activeWeaponKind !== null
+      ? p.activeWeaponSketchId
+      : p.heldSketchId;
 
   return {
     id: p.id,
@@ -200,7 +204,7 @@ function packSnapshotPlayer(world: WorldState, p: PlayerState): PackedPlayer {
     ...(isSketchBrawlMode(world.matchMode)
       ? { chalk: clamp(quantize(p.chalk, SNAPSHOT_QUANT_SCALE), 0, 100) }
       : {}),
-    ...(p.heldSketchId ? { heldSketchId: p.heldSketchId.slice(0, 32) } : {}),
+    ...(sketchId ? { heldSketchId: sketchId.slice(0, 32) } : {}),
   };
 }
 

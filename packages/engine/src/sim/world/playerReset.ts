@@ -67,6 +67,8 @@ export function clearTransientCombatState(player: PlayerState): void {
   player.pendingSmashChargeRatio = 0;
   player.canHitCancel = false;
   player.activeWeaponKind = null;
+  player.activeWeaponSketchId = null;
+  player.activeWeaponSketchMeleeSpec = null;
   player.counterStanceTicks = 0;
   player.ultimateActiveTicks = 0;
   player.ultimateBurstPhase = 0;
@@ -143,6 +145,7 @@ export function resetPlayerTransientCombatState(
   player.chalk = SKETCH_CHALK_INITIAL;
   player.sketchCooldownTicks = 0;
   player.sketchShieldTicks = 0;
+  player.lastSketchWarnTick = -100;
   player.heldSketchId = null;
   player.heldSketchSpec = null;
   player.koType = null;

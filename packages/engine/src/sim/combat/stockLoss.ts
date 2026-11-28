@@ -21,6 +21,7 @@ import {
   isPveSquadHero,
   isRoundContender,
   isTelemetryTrackedActor,
+  recomputePlayerModifiers,
   resetPlayerTransientCombatState,
   type PlayerState,
   type WorldState,
@@ -78,6 +79,11 @@ export function finalizeStockLoss(
   player.heldItem = null;
   player.heldItemUses = 0;
   player.heldItemMaxUses = 0;
+  player.heldSketchId = null;
+  player.heldSketchSpec = null;
+  player.activeWeaponSketchId = null;
+  player.activeWeaponSketchMeleeSpec = null;
+  recomputePlayerModifiers(world, player);
   if (isTelemetryTrackedActor(player)) {
     getOrCreatePlayerTelemetry(world.telemetry, player.id).falls += 1;
   }
@@ -256,6 +262,7 @@ export function respawnPlayerOnStage(
     68,
   );
   resetPlayerTransientCombatState(player, { invulnTicks: RESPAWN_INVULN_TICKS });
+  recomputePlayerModifiers(world, player);
   player.lifecycle = 'ALIVE';
   player.x = spawn.x;
   player.y = spawn.y;

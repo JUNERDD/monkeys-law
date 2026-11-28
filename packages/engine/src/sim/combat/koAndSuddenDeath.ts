@@ -17,6 +17,7 @@ import {
   getWorldClampBounds,
   isRoundContender,
   isTelemetryTrackedActor,
+  recomputePlayerModifiers,
   resetPlayerTransientCombatState,
   type WorldState,
 } from '../world.js';
@@ -222,6 +223,7 @@ export function stepSuddenDeath(world: WorldState, events?: TickPhysicsEvents): 
         const p = contenders[i]!;
         const spawn = findSafeSpawnPoint(world, i, contenders.length, p.radius, 0);
         resetPlayerTransientCombatState(p, { resetStocksTo: 1, invulnTicks: 0 });
+        recomputePlayerModifiers(world, p);
         p.lifecycle = 'ALIVE';
         p.x = spawn.x;
         p.y = spawn.y;

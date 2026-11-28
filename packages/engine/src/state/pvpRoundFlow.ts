@@ -18,6 +18,7 @@ import type { ResourceQuotaTracker } from '../sim/quotaTracker.js';
 import {
   clearPlayerTransientInputs,
   isRoundContender,
+  recomputeAllModifiers,
   resetArenaAndWorldTransientState,
   type PlayerState,
   type WorldState,
@@ -117,8 +118,10 @@ export function enterPvpRoundIntro(bridge: PvpRoundFlowBridge, state: PvpRoundFl
   resetArenaAndWorldTransientState(world);
   populateMapLayout(world);
   resetCombatantsOnStage(world);
+  recomputeAllModifiers(world);
   bridge.rules.syncWorldModSlots();
 
+  bridge.pendingSensoryEvents.length = 0;
   bridge.pendingSensoryEvents.push(
     { k: 'sfx', id: 'countdown_tick' },
     { k: 'voice', id: 'announce_ready' },

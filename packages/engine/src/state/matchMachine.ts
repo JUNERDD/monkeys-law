@@ -28,11 +28,12 @@ import type {
 import { CircuitBreaker } from '../sim/circuitBreaker.js';
 import { ingestPlayerInput } from '../sim/physics.js';
 import { ResourceQuotaTracker } from '../sim/quotaTracker.js';
-import { commitPlayerSketch, type CommitSketchResult } from '../sim/sketch.js';
+import type { CommitSketchResult } from '../sim/sketch.js';
 import type { PlayerInput, WorldState } from '../sim/world.js';
 import { buildInitialRoomConfig, type SyncWorldConfigOptions } from './configSync.js';
 import {
   executeAbortMatch,
+  executeCommitSketch,
   executePlayAgain,
   executeStartMatch,
   type MatchLifecycleContext,
@@ -178,7 +179,7 @@ export class MatchMachine {
   }
 
   updateConfig(patch: RoomConfigPatch): RoomConfig {
-    const res = applyMatchLobbyConfigPatch(this.world, this.config, this.subsystems.rules, patch);
+    const res = applyMatchLobbyConfigPatch(this.lifecycleCtx, this.config, patch);
     if (res.changed) {
       this.config = res.config;
       this.dirtyRoomState = true;
@@ -191,13 +192,7 @@ export class MatchMachine {
   }
 
   loadDeck(snapshot: RuleDeckSnapshot, options?: { readonly pureDeckReplay?: boolean }): void {
-    this.config = applyMatchDeckSnapshot(
-      this.world,
-      this.config,
-      this.subsystems.rules,
-      snapshot,
-      options,
-    );
+    this.config = applyMatchDeckSnapshot(this.lifecycleCtx, this.config, snapshot, options);
     this.dirtyRoomState = true;
   }
 
@@ -217,11 +212,7 @@ export class MatchMachine {
     return ingestPlayerInput(this.world, playerId, input);
   }
   commitSketch(playerId: string, payload: SketchCommitPayload): CommitSketchResult {
-    const res = commitPlayerSketch(this.world, playerId, payload);
-    for (const item of this.world.pendingDefinedSketches.splice(0)) {
-      this.pendingSideEffects.push({ type: 'SKETCH_DEFINED', ...item });
-    }
-    return res;
+    return executeCommitSketch(this.lifecycleCtx, playerId, payload);
   }
   startMatch(): {
     readonly ok: boolean;

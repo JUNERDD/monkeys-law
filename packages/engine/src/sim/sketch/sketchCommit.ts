@@ -183,14 +183,17 @@ export function commitPlayerSketch(
   const stats = synthesizeSketchStats(rec, peeledFromWall);
 
   if (player.chalk + 1e-4 < stats.chalkCost) {
-    world.events.push({
-      k: 'float',
-      text: `NEED ${stats.chalkCost} CHALK`,
-      textZh: `需 ${stats.chalkCost} 灵墨`,
-      x: player.x,
-      y: player.y - player.radius - 16,
-      color: '#94A3B8',
-    });
+    if (!player.isBot && world.matchTick - player.lastSketchWarnTick >= 10) {
+      player.lastSketchWarnTick = world.matchTick;
+      world.events.push({
+        k: 'float',
+        text: `NEED ${stats.chalkCost} CHALK`,
+        textZh: `需 ${stats.chalkCost} 灵墨`,
+        x: player.x,
+        y: player.y - player.radius - 16,
+        color: '#94A3B8',
+      });
+    }
     return { ok: false, reason: 'INSUFFICIENT_CHALK' };
   }
 
@@ -233,7 +236,7 @@ export function commitPlayerSketch(
     enforceSketchConstructQuotas(world, player.id);
     const c = stats.construct;
     const platKind =
-      rec.kind === 'wall' ? 'breakable_wall' : rec.kind === 'spring' ? 'spring' : 'crumbling';
+      rec.kind === 'wall' ? 'breakable_wall' : rec.kind === 'spring' ? 'spring' : 'passthrough';
     const plat: InstantiatedPlatform = {
       id: `skp_${sketchId}`,
       x: anchor.x,

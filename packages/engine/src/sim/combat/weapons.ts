@@ -39,6 +39,8 @@ export function throwHeldItem(
   player.heldSketchId = null;
   player.heldSketchSpec = null;
   player.activeWeaponKind = null;
+  player.activeWeaponSketchId = null;
+  player.activeWeaponSketchMeleeSpec = null;
   if (hadSketch) {
     recomputePlayerModifiers(world, player);
   }
@@ -115,7 +117,23 @@ export function triggerHeldItem(
       player.facing = mx > 0 ? 1 : -1;
     }
     const spec = weaponDef.meleeSpec;
+    const preConsumeSpeedMult = player.mods.speedMult;
+    const sm = player.heldSketchSpec;
     player.activeWeaponKind = item;
+    if (sm && sm.weaponKind === item) {
+      player.activeWeaponSketchId = player.heldSketchId;
+      player.activeWeaponSketchMeleeSpec = {
+        ...spec,
+        damage: Math.round(spec.damage * sm.damageMult),
+        baseKb: Math.round(spec.baseKb * sm.kbMult),
+        kbScaling: Math.round(spec.kbScaling * sm.kbMult),
+        range: Math.round(spec.range * sm.rangeMult),
+        radius: Math.round(spec.radius * sm.rangeMult),
+      };
+    } else {
+      player.activeWeaponSketchId = null;
+      player.activeWeaponSketchMeleeSpec = null;
+    }
     consumeOneHeldItemUse(player, world);
     player.actionState = 'item_use';
     player.actionTick = 0;
@@ -126,7 +144,7 @@ export function triggerHeldItem(
 
     if (spec.dashVx) {
       const dashVel = clampVector2D(
-        player.facing * spec.dashVx * player.mods.speedMult,
+        player.facing * spec.dashVx * preConsumeSpeedMult,
         Math.min(player.vy, -25),
         TERMINAL_SPEED,
       );
@@ -167,6 +185,8 @@ export function triggerHeldItem(
       const projMult = sm?.projectileSpeedMult ?? 1;
       const blastMult = sm?.blastRadiusMult ?? 1;
       player.activeWeaponKind = null;
+      player.activeWeaponSketchId = null;
+      player.activeWeaponSketchMeleeSpec = null;
       consumeOneHeldItemUse(player, world);
       player.canHitCancel = false;
       player.actionState = 'item_use';
@@ -217,6 +237,8 @@ export function triggerHeldItem(
       const dmgMult = sm?.damageMult ?? 1;
       const kbMult = sm?.kbMult ?? 1;
       player.activeWeaponKind = null;
+      player.activeWeaponSketchId = null;
+      player.activeWeaponSketchMeleeSpec = null;
       consumeOneHeldItemUse(player, world);
       player.canHitCancel = false;
       player.actionState = 'item_use';
@@ -273,7 +295,11 @@ export function triggerHeldItem(
       player.heldItem = null;
       player.heldItemUses = 0;
       player.heldItemMaxUses = 0;
+      player.heldSketchId = null;
+      player.heldSketchSpec = null;
       player.activeWeaponKind = null;
+      player.activeWeaponSketchId = null;
+      player.activeWeaponSketchMeleeSpec = null;
       return false;
   }
 }

@@ -687,4 +687,63 @@ describe('SoloSessionHost — Full Solo PvE Campaign Lifecycle', () => {
 
     host.dispose();
   });
+
+  it('routes COMMIT_SKETCH in sketch_brawl mode, broadcasts SKETCH_DEFINED, and delivers human sensory events on next tick', () => {
+    const { host, messages } = createTestSoloHost({
+      matchSeed: 3131,
+      initialConfig: {
+        matchMode: 'sketch_brawl',
+        autoFillBots: true,
+        botFillCount: 2,
+      },
+    });
+
+    host.handleClientMessage({ type: 'JOIN_ROOM', playerName: 'SoloInker', fighterId: 'peachy' });
+    host.stopLoop();
+    const machine = host.getMachine();
+    const human = machine.world.players.find((p) => !p.isBot)!;
+    human.chalk = 100;
+
+    messages.length = 0;
+    host.handleClientMessage({
+      type: 'COMMIT_SKETCH',
+      strokes: [
+        [
+          { x: human.x - 60, y: human.y + 40 },
+          { x: human.x + 60, y: human.y + 42 },
+        ],
+      ],
+    });
+
+    const definedMsg = messages.find((m) => m.type === 'SKETCH_DEFINED');
+    expect(definedMsg).toBeDefined();
+    expect(definedMsg?.type === 'SKETCH_DEFINED' ? definedMsg.sketch.kind : null).toBe('platform');
+
+    // B1 in offline Solo: human commit sensory events survive into the next stepped snapshot
+    const nextSnap = host.stepTick();
+    expect(nextSnap?.events.some((e) => e.k === 'sfx' && e.id === 'chalk_draw')).toBe(true);
+    expect(nextSnap?.events.some((e) => e.k === 'fx' && e.preset === 'chalk_dust')).toBe(true);
+
+    // Also verify forged weapon peel in ROUND_ACTIVE
+    host.handleClientMessage({ type: 'START_MATCH' });
+    stepUntil(host, () => machine.getPhase() === 'ROUND_ACTIVE', 150);
+    human.chalk = 100;
+    human.sketchCooldownTicks = 0;
+    messages.length = 0;
+    host.handleClientMessage({
+      type: 'COMMIT_SKETCH',
+      gamepadPreset: { kind: 'melee', sizeRatio: 0.7, angleRad: 0, attachment: 'heavy_head' },
+    });
+
+    const weaponDefined = messages.find((m) => m.type === 'SKETCH_DEFINED');
+    expect(weaponDefined).toBeDefined();
+    const weaponSnap = host.stepTick();
+    expect(weaponSnap?.events.some((e) => e.k === 'sfx' && e.id === 'chalk_peel')).toBe(true);
+    const packedHuman = weaponSnap?.players.find((p) => p.id === human.id);
+    expect(packedHuman?.heldSketchId).toBe(
+      weaponDefined?.type === 'SKETCH_DEFINED' ? weaponDefined.sketch.id : null,
+    );
+
+    host.dispose();
+  });
 });

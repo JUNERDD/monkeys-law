@@ -16,6 +16,11 @@ function beginRangedWeaponUse(
   durationTicks: number,
 ): void {
   player.activeWeaponKind = activeWeaponKind;
+  player.activeWeaponSketchId =
+    activeWeaponKind !== null && player.heldSketchSpec?.weaponKind === activeWeaponKind
+      ? player.heldSketchId
+      : null;
+  player.activeWeaponSketchMeleeSpec = null;
   consumeOneHeldItemUse(player, world);
   player.itemFireCooldown = fireCooldown;
   player.canHitCancel = false;
@@ -44,7 +49,7 @@ export function triggerRangedHeldWeapon(
   switch (item) {
     case 'slime_blaster': {
       const stats = STAGE_ITEM_STATS.slime_blaster;
-      beginRangedWeaponUse(world, player, null, stats.fireCooldownSec, 5);
+      beginRangedWeaponUse(world, player, 'slime_blaster', stats.fireCooldownSec, 5);
       const id = `eng_slime_${world.nextEngineEntitySeq++}`;
       spawnEngineProjectile(world, {
         id,

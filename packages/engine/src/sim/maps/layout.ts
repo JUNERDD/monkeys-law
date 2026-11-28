@@ -12,6 +12,7 @@ import { createStagePlatforms, createStageProps, getStagePropAnchors } from '../
 import {
   MAP_OWNER_MOD_ID,
   recomputeAllModifiers,
+  recomputePlayerModifiers,
   removeModFromRegistry,
   resetPlayerTransientCombatState,
   type WorldState,
@@ -89,6 +90,7 @@ export function resetCombatantsOnStage(world: WorldState): void {
       resetStocksTo: world.roundStocks,
       resetUltimateCharge: true,
     });
+    recomputePlayerModifiers(world, p);
     const spawn = findSafeSpawnPoint(world, i, count, p.radius, 0);
     p.lifecycle = 'ALIVE';
     p.x = spawn.x;
