@@ -67,7 +67,7 @@ function CrossroadsBargainModalInner({
         paddingLeft: 'max(12px, env(safe-area-inset-left, 0px))',
         paddingRight: 'max(12px, env(safe-area-inset-right, 0px))',
       }}
-      className="va-scrollbar fixed inset-0 z-45 flex flex-col items-center overflow-y-auto bg-[var(--surface-scrim-matte)] p-3 sm:p-4"
+      className="va-scrollbar fixed inset-0 z-[49] flex flex-col items-center overflow-y-auto bg-[var(--surface-scrim-matte)] p-3 sm:p-4"
     >
       <div
         data-testid="crossroads-bargain-card"

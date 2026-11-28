@@ -18,6 +18,7 @@ export interface StartSystemToolbarProps {
   readonly musicMuted: boolean;
   readonly onToggleMute: () => void;
   readonly onToggleMusic: () => void;
+  readonly compactLandscape?: boolean;
 }
 
 export function StartSystemToolbar({
@@ -30,8 +31,10 @@ export function StartSystemToolbar({
   musicMuted,
   onToggleMute,
   onToggleMusic,
+  compactLandscape = false,
 }: StartSystemToolbarProps): JSX.Element {
   const { locale, messages, toggleLocale, supportedLocales } = useI18n();
+  const btnHeight = compactLandscape ? 'h-8' : 'h-10';
 
   return (
     <div
@@ -49,7 +52,7 @@ export function StartSystemToolbar({
             }}
             title={messages.app.aiProvidersTitle}
             aria-label={messages.app.aiProvidersTitle}
-            className="va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 px-2.5 font-semibold text-[var(--ink-muted)] transition-[background-color,color] duration-150 hover:bg-[var(--surface-elevated)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-bright)] sm:px-3"
+            className={`va-text-sm inline-flex ${btnHeight} cursor-pointer items-center gap-1.5 px-2.5 font-semibold text-[var(--ink-muted)] transition-[background-color,color] duration-150 hover:bg-[var(--surface-elevated)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-bright)] sm:px-3`}
           >
             <ArenaIcon name="server" size={15} className="shrink-0 text-[var(--ink-muted)]" />
             <span className="hidden sm:inline">{messages.app.aiProviders}</span>
@@ -66,7 +69,7 @@ export function StartSystemToolbar({
         }}
         aria-label={messages.common.switchLanguageAria}
         title={messages.common.switchLanguageAria}
-        className="va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 px-2.5 font-semibold text-[var(--ink-primary)] transition-[background-color,color] duration-150 hover:bg-[var(--surface-elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-bright)] sm:px-3"
+        className={`va-text-sm inline-flex ${btnHeight} cursor-pointer items-center gap-1.5 px-2.5 font-semibold text-[var(--ink-primary)] transition-[background-color,color] duration-150 hover:bg-[var(--surface-elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-bright)] sm:px-3`}
       >
         <ArenaIcon name="globe" size={15} className="shrink-0 text-[var(--tone-info)]" />
         <span className="inline-flex items-center gap-1">
@@ -104,7 +107,7 @@ export function StartSystemToolbar({
             }}
             title={messages.graphics.toolbarTitle}
             aria-label={messages.graphics.toolbarTitle}
-            className="va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 px-2.5 font-semibold text-[var(--ink-primary)] transition-[background-color,color] duration-150 hover:bg-[var(--surface-elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-bright)] sm:px-3"
+            className={`va-text-sm inline-flex ${btnHeight} cursor-pointer items-center gap-1.5 px-2.5 font-semibold text-[var(--ink-primary)] transition-[background-color,color] duration-150 hover:bg-[var(--surface-elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-bright)] sm:px-3`}
           >
             <ArenaIcon name="sliders" size={15} className="shrink-0 text-[var(--tone-warning)]" />
             <span className="hidden sm:inline">{messages.graphics.toolbarLabel}</span>

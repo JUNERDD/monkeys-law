@@ -171,10 +171,10 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
       style={{
         paddingTop: isCompactTownHud
           ? 'calc(env(safe-area-inset-top, 0px) + 6px)'
-          : 'max(48px, calc(env(safe-area-inset-top, 0px) + 48px))',
+          : 'calc(env(safe-area-inset-top, 0px) + 10px)',
         paddingBottom: isCompactTownHud
           ? 'max(8px, calc(env(safe-area-inset-bottom, 0px) + 6px))'
-          : undefined,
+          : 'max(10px, calc(env(safe-area-inset-bottom, 0px) + 10px))',
         paddingLeft: isCompactTownHud
           ? 'max(10px, env(safe-area-inset-left, 0px))'
           : 'max(12px, env(safe-area-inset-left, 0px))',
@@ -182,11 +182,7 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
           ? 'max(10px, env(safe-area-inset-right, 0px))'
           : 'max(12px, env(safe-area-inset-right, 0px))',
       }}
-      className={
-        isCompactTownHud
-          ? 'pointer-events-none fixed inset-0 z-[41] flex flex-col justify-between'
-          : 'pointer-events-none fixed inset-0 z-[41] flex flex-col justify-between px-3 pb-12 pt-12 sm:px-4'
-      }
+      className="pointer-events-none fixed inset-0 z-[41] flex flex-col justify-between"
     >
       <WalkableTownTopBar
         townDef={townDef}
@@ -205,7 +201,10 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
       />
 
       {statsOpen && (
-        <div className="pointer-events-auto flex justify-end">
+        <div
+          data-testid="walkable-town-stats-popover"
+          className="va-scrollbar pointer-events-auto flex max-h-[calc(100dvh-110px)] justify-end overflow-y-auto py-1"
+        >
           <HeroStatsPanel
             heroProgress={heroProgress}
             partyGold={partyGold}
@@ -221,8 +220,10 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
         nearbyProp={nearbyProp}
         pendingPropId={pendingPropId}
         heroLevel={heroProgress.level}
+        unspentStatPoints={heroProgress.statPoints}
         compact={isCompactTownHud}
         isTouchMode={isTouchMode}
+        hasBottomUtilityRail={!isTouchHud}
         onActivateInRangeProp={handleActivateInRangeProp}
         onSelectPropChip={handleSelectPropChip}
         onToggleStats={() => setStatsOpen((open) => !open)}
@@ -231,6 +232,7 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
       {activeDrawer && (
         <WalkableTownPropDrawer
           serviceKind={activeDrawer}
+          compact={isCompactTownHud}
           townDef={townDef}
           partyGold={partyGold}
           heroProgress={heroProgress}

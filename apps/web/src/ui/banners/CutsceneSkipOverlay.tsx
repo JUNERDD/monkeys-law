@@ -1,10 +1,11 @@
 import type { PackedCutsceneState } from '@monkeys-law/shared';
-import { memo, useEffect } from 'react';
+import { memo, useCallback, useEffect } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import type { InputMode } from '../../input/touchCapabilities.js';
 import { ArenaIcon } from '../icons.js';
 import { useTouchHudActive } from '../mobile/touchHudMode.js';
+import { globalModalEscapeStack, useModalEscape } from '../shared/modalStack.js';
 
 export interface CutsceneSkipOverlayProps {
   readonly cutscene: PackedCutsceneState;
@@ -28,30 +29,61 @@ function CutsceneSkipOverlayInner({
   const { messages } = useI18n();
   const touchHudActive = useTouchHudActive(inputMode);
   const text = messages.loreExpansion.cutscene;
+  const triggerSkip = useCallback(() => {
+    onSkipCutscene(cutscene.scriptId);
+  }, [cutscene.scriptId, onSkipCutscene]);
+
+  // Register Escape on the shared modal stack so Esc skips ANY skippable cutscene cleanly
+  // without simultaneously opening MatchMenuModal (and yields to higher modals/archive).
+  useModalEscape(cutscene.skippable && !archiveOpen, 'modal', triggerSkip);
 
   useEffect(() => {
-    if (!cutscene.skippable || typeof window === 'undefined') return undefined;
+    if (!cutscene.skippable || archiveOpen || typeof window === 'undefined') return undefined;
     const handleKey = (ev: KeyboardEvent) => {
+      if (ev.repeat || ev.defaultPrevented) return;
+      if (globalModalEscapeStack.hasLayer('top')) return;
       const target = ev.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-      if (ev.code === 'Space' && cutscene.mode === 'micro_cutscene') {
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (ev.code === 'Space' || ev.key === ' ') {
         ev.preventDefault();
-        onSkipCutscene(cutscene.scriptId);
+        triggerSkip();
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [cutscene.mode, cutscene.scriptId, cutscene.skippable, onSkipCutscene]);
+  }, [archiveOpen, cutscene.skippable, triggerSkip]);
 
-  const topOffsetPx = touchHudActive && hasBossBar ? 88 : 56;
+  // Anchor bottom-right whenever touch combat controls are hidden (all desktop views + mobile
+  // micro_cutscene / non_blocking_overlay) so the pill stays 100% clear of 4-6 hero
+  // PvePartyHudCards, pvp-match-banner, and upper-screen speech balloons.
+  // Only playable_setpiece on touch keeps CombatActionPad at bottom-right, so dock top-right there.
+  const dockTopForTouchSetpiece = touchHudActive && cutscene.mode === 'playable_setpiece';
+  const topOffsetPx = hasBossBar ? 88 : 50;
+  const bottomOffsetPx = touchHudActive ? 12 : 44;
 
   return (
     <div
       data-testid="cutscene-skip-overlay"
-      style={{
-        top: `calc(env(safe-area-inset-top, 0px) + ${topOffsetPx}px)`,
-        right: 'max(12px, env(safe-area-inset-right, 0px))',
-      }}
+      data-anchor={dockTopForTouchSetpiece ? 'top-right' : 'bottom-right'}
+      style={
+        dockTopForTouchSetpiece
+          ? {
+              top: `calc(env(safe-area-inset-top, 0px) + ${topOffsetPx}px)`,
+              right: 'max(12px, env(safe-area-inset-right, 0px))',
+            }
+          : {
+              bottom: `calc(env(safe-area-inset-bottom, 0px) + ${bottomOffsetPx}px)`,
+              right: 'max(12px, env(safe-area-inset-right, 0px))',
+            }
+      }
       className="pointer-events-none fixed z-[36] flex items-center gap-2 sm:right-5"
     >
       <div className="pointer-events-auto flex items-center gap-1.5 rounded-xl border-2 border-[#181412] bg-[#0e1812]/90 px-2.5 py-1.5 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/45">

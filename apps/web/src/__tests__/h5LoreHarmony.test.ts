@@ -13,6 +13,7 @@ import { StoryBriefingModal } from '../ui/StoryBriefingModal.js';
 import { MatchMenuOverlay } from '../ui/app/MatchMenuOverlay.js';
 import { isModalBlockingPhase } from '../ui/app/phaseFlags.js';
 import { CutsceneSkipOverlay } from '../ui/banners/CutsceneSkipOverlay.js';
+import { PvePartyCompactStrip } from '../ui/banners/PvePartyCompactStrip.js';
 import { LobbyFighterPickerTray } from '../ui/lobby/LobbyFighterPickerTray.js';
 import { InputModeProvider } from '../ui/mobile/useMobileShellEffects.js';
 import { ArenaTouchOverlayBridge } from '../ui/touch/ArenaTouchOverlayBridge.js';
@@ -303,7 +304,7 @@ describe('H5 × Shattered Crown harmony integration', () => {
       createElement(CutsceneSkipOverlay, {
         cutscene: {
           scriptId: 'beat_ch20_censor_vellum_intro',
-          mode: 'micro_cutscene',
+          mode: 'playable_setpiece',
           elapsedTicks: 10,
           skippable: true,
         },
@@ -318,6 +319,27 @@ describe('H5 × Shattered Crown harmony integration', () => {
     );
     expect(cutsceneBossHtml).toContain('calc(env(safe-area-inset-top, 0px) + 88px)');
     expect(cutsceneBossHtml).toContain('data-testid="cutscene-skip-btn"');
+
+    // Non-setpiece cutscenes anchor cleanly at bottom-right clear of top-right party cards & match banners
+    const nonBlockingHtml = renderWithProviders(
+      createElement(CutsceneSkipOverlay, {
+        cutscene: {
+          scriptId: 'beat_ch18_six_bridge_rally',
+          mode: 'non_blocking_overlay',
+          elapsedTicks: 10,
+          skippable: true,
+        },
+        hasTranscript: true,
+        hasBossBar: false,
+        inputMode: 'keyboard',
+        onSkipCutscene: () => {},
+        onToggleArchive: () => {},
+      }),
+      'en',
+      'keyboard',
+    );
+    expect(nonBlockingHtml).toContain('calc(env(safe-area-inset-bottom, 0px) + 44px)');
+    expect(nonBlockingHtml).toContain('Space / Esc');
 
     const trayHtml = renderWithProviders(
       createElement(LobbyFighterPickerTray, {
@@ -386,6 +408,7 @@ describe('H5 × Shattered Crown harmony integration', () => {
       'touch',
     );
     expect(crossroadsHtml).toContain('data-testid="crossroads-bargain-card"');
+    expect(crossroadsHtml).toContain('z-[49]');
     expect(crossroadsHtml).toContain('my-auto');
     expect(crossroadsHtml).toContain('max-w-4xl');
     expect(crossroadsHtml).toContain('sm:grid-cols-3');
@@ -473,8 +496,10 @@ describe('H5 × Shattered Crown harmony integration', () => {
     );
     expect(desktopTownHtml).toContain('data-compact-hud="false"');
     expect(desktopTownHtml).toContain(`[E] ${firstProp.label}`);
-    expect(desktopTownHtml).toContain('pt-12');
-    expect(desktopTownHtml).toContain('flex-wrap');
+    expect(desktopTownHtml).not.toContain('pt-12');
+    expect(desktopTownHtml).toContain('data-testid="walkable-town-prop-scroll-track"');
+    expect(desktopTownHtml).toContain('data-testid="walkable-town-level-btn"');
+    expect(desktopTownHtml).toContain('flex-nowrap');
   });
 
   it('switches LobbyFighterPickerTray to compact 5x2 grid showing all 10 fighters on 844x390 short landscape', () => {
@@ -510,8 +535,11 @@ describe('H5 × Shattered Crown harmony integration', () => {
       expect(compactTrayHtml).toContain('data-compact-landscape="true"');
       expect(compactTrayHtml).toContain('grid-cols-5 gap-1.5');
       expect(compactTrayHtml).toContain('h-11 w-11');
+      expect(compactTrayHtml).toContain('data-testid="compact-stat-weight"');
+      expect(compactTrayHtml).toContain('data-testid="compact-stat-speed"');
       expect(compactTrayHtml).toContain('grid-cols-4 gap-1.5');
       expect(compactTrayHtml).toContain('data-testid="fighter-awakening-strip"');
+      expect(compactTrayHtml).not.toContain('line-clamp-2');
       for (const id of FIGHTER_IDS) {
         expect(compactTrayHtml).toContain(`data-testid="lobby-fighter-${id}"`);
       }
@@ -526,5 +554,63 @@ describe('H5 × Shattered Crown harmony integration', () => {
         });
       }
     }
+  });
+
+  it('renders real Challenger & allied archetype portraits in mobile PvePartyCompactStrip and suppresses floating match menu on PVE_CROSSROADS', () => {
+    const solennePlayer = makeAliveHero({
+      id: 'solenne_hero',
+      name: 'Justiciar Solenne',
+      fighterId: 'solenne_playable',
+      team: 'heroes',
+      role: 'hero',
+    });
+    const alliedJusticiar = makeAliveHero({
+      id: 'ally_solenne',
+      name: 'Justiciar Solenne',
+      fighterId: 'bramble',
+      enemyKind: 'justiciar_vow',
+      team: 'heroes',
+      role: 'ally',
+      isBot: true,
+    });
+    const compactStripHtml = renderWithProviders(
+      createElement(PvePartyCompactStrip, {
+        heroDockPlayers: [solennePlayer, alliedJusticiar],
+        pveState: null,
+        resolvedLocalId: 'solenne_hero',
+      }),
+      'en',
+      'touch',
+    );
+    expect(compactStripHtml).toContain('data-testid="pve-challenger-portrait"');
+    expect(compactStripHtml).toContain('data-testid="pve-allied-archetype-portrait"');
+    expect(compactStripHtml).not.toContain('data-testid="pve-hero-cel-portrait"');
+
+    const crossroadsMenuHtml = renderWithProviders(
+      createElement(MatchMenuOverlay, {
+        roomCode: 'CRX01',
+        activePhase: 'PVE_CROSSROADS',
+        isHost: true,
+        matchMenuOpen: false,
+        onOpenMatchMenu: () => {},
+        onCloseMatchMenu: () => {},
+        onAbortMatch: () => {},
+        onLeaveRoom: () => {},
+        cameraMode: 'auto',
+        onChangeCameraMode: () => {},
+        muted: false,
+        musicMuted: false,
+        onToggleMute: () => {},
+        onToggleMusic: () => {},
+        graphicsSettings: DEFAULT_GRAPHICS_SETTINGS,
+        autoEffectiveTier: 'high',
+        detectedHardwareTier: 'high',
+        onChangeGraphicsSettings: () => {},
+        inputMode: 'touch',
+      }),
+      'en',
+      'touch',
+    );
+    expect(crossroadsMenuHtml).not.toContain('data-testid="floating-match-menu-trigger"');
   });
 });

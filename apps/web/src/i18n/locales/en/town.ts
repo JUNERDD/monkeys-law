@@ -4,6 +4,7 @@ export const EN_TOWN_MESSAGES: TownMessages = {
   town: {
     overlayAria: 'Sanctuary Town Hub',
     leaveTown: 'Return to Kingdom Map',
+    leaveTownShort: 'World Map',
     districtNavAria: 'Town Square Districts',
     hostControlsTown: 'Host steers town services and expedition departures',
     heroStatsButton: 'Hero Stats',

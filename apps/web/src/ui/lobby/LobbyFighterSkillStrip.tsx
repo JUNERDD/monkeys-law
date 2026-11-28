@@ -45,17 +45,20 @@ export function LobbyFighterSkillStrip({
             ultimate: messages.lobby.ultimateStatLabel,
           };
 
-  const cardPad = compact ? 'rounded-lg p-1.5' : 'rounded-xl p-2.5';
+  const cardPad = compact ? 'rounded-lg px-2 py-1.5' : 'rounded-xl px-2.5 py-2';
   const descClass = compact
-    ? 'mt-0.5 line-clamp-2 text-[10px] leading-tight'
-    : 'mt-1 text-[11px] leading-snug';
+    ? 'mt-0.5 text-[9.5px] leading-[1.28]'
+    : 'mt-0.5 text-[10.5px] leading-snug';
+  const skillTitleClass = compact
+    ? 'mt-0.5 text-[11px] leading-tight font-extrabold text-[var(--ink-primary)]'
+    : 'va-text-sm mt-0.5 truncate font-extrabold text-[var(--ink-primary)]';
 
   return (
     <>
       <div
         data-testid="fighter-awakening-strip"
         className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#181412] bg-[#141c17] ${
-          compact ? 'mt-2 px-2.5 py-1.5 text-[10.5px]' : 'mt-3 px-3 py-2 text-[11px]'
+          compact ? 'mt-1.5 px-2.5 py-1.5 text-[10px]' : 'mt-2 px-3 py-1.5 text-[11px]'
         }`}
       >
         <div className="min-w-0 flex-1">
@@ -67,7 +70,9 @@ export function LobbyFighterSkillStrip({
             <span className="text-[var(--ink-muted)]">· {inspectedStatus.passiveName}</span>
           </div>
           <p
-            className={`mt-0.5 text-[var(--ink-muted)] ${compact ? 'line-clamp-1 text-[10px]' : 'text-[10.5px]'}`}
+            className={`mt-0.5 text-[var(--ink-muted)] ${
+              compact ? 'text-[9.5px] leading-[1.28]' : 'text-[10.5px] leading-snug'
+            }`}
           >
             “{inspectedStatus.creed}”
             {!isPve ? ` · ${messages.loreExpansion.challengers.pvpFairnessNote}` : ''}
@@ -76,7 +81,9 @@ export function LobbyFighterSkillStrip({
         {inspectedStatus.isChallenger && inspectedStatus.unlockSummary && (
           <div
             data-testid="fighter-unlock-condition"
-            className="rounded-lg border border-[#d4a44a]/45 bg-[#20190a] px-2.5 py-1 text-[10.5px]"
+            className={`rounded-lg border border-[#d4a44a]/45 bg-[#20190a] ${
+              compact ? 'px-2 py-1 text-[9.5px] leading-snug' : 'px-2.5 py-1 text-[10.5px]'
+            }`}
           >
             <div className="flex items-center gap-1 font-extrabold text-[#f4c430]">
               <ArenaIcon name={inspectedStatus.unlocked ? 'check' : 'lock'} size={11} />
@@ -99,31 +106,27 @@ export function LobbyFighterSkillStrip({
         data-input-mode={activeInputMode}
         className={`grid border-t-2 border-[#181412]/70 ${
           compact
-            ? 'mt-2 grid-cols-4 gap-1.5 pt-2'
-            : 'mt-3 grid-cols-1 gap-2 pt-3 sm:grid-cols-2 lg:grid-cols-4'
+            ? 'mt-1.5 grid-cols-4 gap-1.5 pt-1.5'
+            : 'mt-2 grid-cols-1 gap-2 pt-2 sm:grid-cols-2 lg:grid-cols-4'
         }`}
       >
         <div
           className={`border-2 border-[#181412] bg-[var(--surface-input)] shadow-[0_2.5px_0_#12100e] ${cardPad}`}
         >
-          <div className="text-[10.5px] font-extrabold text-[var(--tone-info)]">
+          <div className="text-[10px] font-extrabold text-[var(--tone-info)]">
             {skillLabels.special}
           </div>
-          <div className="va-text-sm mt-0.5 truncate font-extrabold text-[var(--ink-primary)]">
-            {activeFighterText.specialName}
-          </div>
+          <div className={skillTitleClass}>{activeFighterText.specialName}</div>
           <p className={`${descClass} text-[var(--ink-muted)]`}>{activeFighterText.specialDesc}</p>
         </div>
 
         <div
           className={`border-2 border-[#181412] bg-[var(--surface-input)] shadow-[0_2.5px_0_#12100e] ${cardPad}`}
         >
-          <div className="text-[10.5px] font-extrabold text-[var(--tone-success)]">
+          <div className="text-[10px] font-extrabold text-[var(--tone-success)]">
             {skillLabels.recovery}
           </div>
-          <div className="va-text-sm mt-0.5 truncate font-extrabold text-[var(--ink-primary)]">
-            {activeFighterText.upSpecialName}
-          </div>
+          <div className={skillTitleClass}>{activeFighterText.upSpecialName}</div>
           <p className={`${descClass} text-[var(--ink-muted)]`}>
             {activeFighterText.upSpecialDesc}
           </p>
@@ -132,12 +135,10 @@ export function LobbyFighterSkillStrip({
         <div
           className={`border-2 border-[#181412] bg-[var(--surface-input)] shadow-[0_2.5px_0_#12100e] ${cardPad}`}
         >
-          <div className="text-[10.5px] font-extrabold text-[var(--cat-chaos)]">
+          <div className="text-[10px] font-extrabold text-[var(--cat-chaos)]">
             {skillLabels.downSpecial}
           </div>
-          <div className="va-text-sm mt-0.5 truncate font-extrabold text-[var(--ink-primary)]">
-            {activeFighterText.downSpecialName}
-          </div>
+          <div className={skillTitleClass}>{activeFighterText.downSpecialName}</div>
           <p className={`${descClass} text-[var(--ink-muted)]`}>
             {activeFighterText.downSpecialDesc}
           </p>
@@ -146,13 +147,11 @@ export function LobbyFighterSkillStrip({
         <div
           className={`border-2 border-[#f4c430]/75 bg-[#2a210c]/92 shadow-[0_2.5px_0_#12100e] ring-1 ring-[#181412] ${cardPad}`}
         >
-          <div className="flex items-center gap-1 text-[10.5px] font-extrabold text-[#f4c430]">
+          <div className="flex items-center gap-1 text-[10px] font-extrabold text-[#f4c430]">
             <ArenaIcon name="spark" size={11} className="shrink-0" />
             <span className="truncate">{skillLabels.ultimate}</span>
           </div>
-          <div className="va-text-sm mt-0.5 truncate font-extrabold text-[var(--ink-primary)]">
-            {activeFighterText.ultimateName}
-          </div>
+          <div className={skillTitleClass}>{activeFighterText.ultimateName}</div>
           <p className={`${descClass} text-[#f5e7b8]/92`}>{activeFighterText.ultimateDesc}</p>
         </div>
       </div>

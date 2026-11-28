@@ -8,7 +8,11 @@ import { resolveAssetImgProps } from '../../render/assetUrl.js';
 import { ArenaIcon } from '../icons.js';
 import { OverworldCornerBrackets } from './WorldMapArtwork.js';
 import { WorldMapNodeButton } from './WorldMapNodeButton.js';
-import { KINGDOM_SCROLL_INK, buildWorldMapTrails } from './worldMapGeometry.js';
+import {
+  KINGDOM_SCROLL_INK,
+  buildWorldMapTrails,
+  computeCompactLabelPlacements,
+} from './worldMapGeometry.js';
 
 export interface WorldMapNodesProps {
   readonly currentNodeId: PveWorldMapNodeId;
@@ -17,6 +21,7 @@ export interface WorldMapNodesProps {
   readonly labelUnlockedNodeSet?: ReadonlySet<string>;
   readonly completedNodeSet: ReadonlySet<string>;
   readonly isCompactViewport?: boolean;
+  readonly isShortLandscape?: boolean;
   readonly mapPlaneStyle?: CSSProperties;
   readonly onSelectNode: (nodeId: PveWorldMapNodeId) => void;
 }
@@ -28,6 +33,7 @@ function WorldMapNodesInner({
   labelUnlockedNodeSet,
   completedNodeSet,
   isCompactViewport = false,
+  isShortLandscape = false,
   mapPlaneStyle,
   onSelectNode,
 }: WorldMapNodesProps): JSX.Element {
@@ -38,15 +44,32 @@ function WorldMapNodesInner({
   );
   const currentNode = PVE_WORLD_MAP_NODE_BY_ID[currentNodeId] ?? PVE_WORLD_MAP_NODES[0]!;
   const labelSet = labelUnlockedNodeSet ?? unlockedNodeSet;
+  const labelPlacements = useMemo(() => {
+    if (!isCompactViewport) return null;
+    const visibleIds = new Set<string>([currentNodeId, selectedNodeId]);
+    for (const node of PVE_WORLD_MAP_NODES) {
+      if (labelSet.has(node.id) && !completedNodeSet.has(node.id)) {
+        visibleIds.add(node.id);
+      }
+    }
+    return computeCompactLabelPlacements(PVE_WORLD_MAP_NODES, visibleIds);
+  }, [completedNodeSet, currentNodeId, isCompactViewport, labelSet, selectedNodeId]);
 
   return (
     <div
       data-testid="world-map-canvas"
-      style={{
-        width: 'min(100cqw, calc(100cqh * 16 / 9))',
-        height: 'min(100cqh, calc(100cqw * 9 / 16))',
-      }}
-      className="relative aspect-[16/9] shrink-0 overflow-hidden bg-[#141b17]"
+      data-full-bleed-landscape={isShortLandscape ? 'true' : 'false'}
+      style={
+        isShortLandscape
+          ? { width: '100%', height: '100%' }
+          : {
+              width: 'min(100cqw, calc(100cqh * 16 / 9))',
+              height: 'min(100cqh, calc(100cqw * 9 / 16))',
+            }
+      }
+      className={`relative shrink-0 overflow-hidden bg-[#141b17] ${
+        isShortLandscape ? 'h-full w-full' : 'aspect-[16/9]'
+      }`}
     >
       {/* Pan & Pinch-Zoom Inner Map Plane ONLY (vignette, corners, and realm banners stay unscaled) */}
       <div
@@ -64,7 +87,7 @@ function WorldMapNodesInner({
         {/* Smooth Curved Quadratic Bézier Expedition Trails */}
         <svg
           viewBox="0 0 1000 562.5"
-          preserveAspectRatio="xMidYMid meet"
+          preserveAspectRatio={isShortLandscape ? 'none' : 'xMidYMid meet'}
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-10 h-full w-full"
         >
@@ -118,20 +141,24 @@ function WorldMapNodesInner({
           <span className="-mt-[1px] h-0 w-0 border-x-[5px] border-t-[6px] border-x-transparent border-t-[#181412]" />
         </div>
 
-        {/* All 32 Interactive Cel-Vector Map Medallions */}
-        {PVE_WORLD_MAP_NODES.map((node: PveWorldMapNodeDef) => (
-          <WorldMapNodeButton
-            key={node.id}
-            node={node}
-            unlocked={unlockedNodeSet.has(node.id)}
-            labelUnlocked={labelSet.has(node.id)}
-            completed={completedNodeSet.has(node.id)}
-            isCurrent={node.id === currentNodeId}
-            isSelected={node.id === selectedNodeId}
-            compact={isCompactViewport}
-            onSelectNode={onSelectNode}
-          />
-        ))}
+        {/* All Interactive Cel-Vector Map Medallions */}
+        {PVE_WORLD_MAP_NODES.map((node: PveWorldMapNodeDef) => {
+          const placement = labelPlacements?.get(node.id);
+          return (
+            <WorldMapNodeButton
+              key={node.id}
+              node={node}
+              unlocked={unlockedNodeSet.has(node.id)}
+              labelUnlocked={labelSet.has(node.id)}
+              completed={completedNodeSet.has(node.id)}
+              isCurrent={node.id === currentNodeId}
+              isSelected={node.id === selectedNodeId}
+              compact={isCompactViewport}
+              {...(placement ? { labelPlacement: placement } : {})}
+              onSelectNode={onSelectNode}
+            />
+          );
+        })}
       </div>
 
       {/* Crisp Warm-Ink Inner War-Table Frame Vignette & 4 Brass Corner Ornaments (Unscaled) */}
@@ -144,10 +171,10 @@ function WorldMapNodesInner({
       {/* 6 Hand-Inked Cartography Realm Scroll Banners (Unscaled) */}
       <div
         data-testid="world-map-realm-banners"
-        className={`pointer-events-none absolute z-25 flex items-center gap-1 min-[1152px]:inset-x-3 min-[1152px]:top-[58px] min-[1152px]:flex-wrap min-[1152px]:justify-between ${
+        className={`pointer-events-none absolute z-25 flex items-center min-[1152px]:inset-x-3 min-[1152px]:top-[58px] min-[1152px]:flex-wrap min-[1152px]:justify-between min-[1152px]:gap-1 ${
           isCompactViewport
-            ? 'inset-x-2 top-1.5 flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
-            : 'inset-x-3 top-2 flex-wrap justify-between'
+            ? 'inset-x-1.5 top-1 flex-nowrap justify-between gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+            : 'inset-x-3 top-2 flex-wrap justify-between gap-1'
         }`}
       >
         {PVE_KINGDOMS.map((kingdom) => {
@@ -155,26 +182,30 @@ function WorldMapNodesInner({
           return (
             <div
               key={kingdom.id}
-              className={`va-realm-scroll-banner relative inline-flex shrink-0 items-center gap-1 rounded-[5px] ${
-                isCompactViewport ? 'px-1.5 py-[1px]' : 'px-2 py-[2px]'
+              className={`va-realm-scroll-banner relative inline-flex shrink-0 items-center rounded-[5px] ${
+                isCompactViewport ? 'gap-0.5 px-1 py-[1px]' : 'gap-1 px-2 py-[2px]'
               }`}
             >
               <span
                 aria-hidden="true"
-                className="h-1.5 w-1.5 rotate-45 border border-[#181412]"
+                className={`rotate-45 border border-[#181412] ${
+                  isCompactViewport ? 'h-1 w-1' : 'h-1.5 w-1.5'
+                }`}
                 style={{ backgroundColor: kingdom.accentHex }}
               />
               <span
                 style={{ color: inkColor, fontFamily: 'var(--font-display)' }}
-                className={`va-cel-ink-text-sm whitespace-nowrap font-black uppercase tracking-[0.03em] ${
-                  isCompactViewport ? 'text-[8.5px]' : 'text-[9.5px] sm:text-[10px]'
+                className={`va-cel-ink-text-sm whitespace-nowrap font-black uppercase tracking-[0.02em] ${
+                  isCompactViewport ? 'text-[7.5px]' : 'text-[9.5px] sm:text-[10px]'
                 }`}
               >
                 {pickBilingualText(kingdom.name, kingdom.nameZh, locale)}
               </span>
               <span
                 aria-hidden="true"
-                className="h-1.5 w-1.5 rotate-45 border border-[#181412]"
+                className={`rotate-45 border border-[#181412] ${
+                  isCompactViewport ? 'h-1 w-1' : 'h-1.5 w-1.5'
+                }`}
                 style={{ backgroundColor: kingdom.accentHex }}
               />
             </div>

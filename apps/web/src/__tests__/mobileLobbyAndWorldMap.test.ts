@@ -36,6 +36,7 @@ import { MuteToggleButton } from '../ui/shared/MediaControlButtons.js';
 import { CrossroadsBargainModal } from '../ui/worldMap/CrossroadsBargainModal.js';
 import { HeroStatsPanel } from '../ui/worldMap/HeroStatsPanel.js';
 import { WorldMapOverlay } from '../ui/worldMap/WorldMapOverlay.js';
+import { computeCompactLabelPlacements } from '../ui/worldMap/worldMapGeometry.js';
 import {
   captureElementTree,
   findElements,
@@ -778,6 +779,39 @@ describe('WorldMap compact layout, >=40px tap targets, unscaled outer chrome, an
       (el) => el.props['data-testid'] === 'open-armory-btn',
     )[0];
     expect(String(armoryBtn?.props['className'] ?? '')).toContain('min-h-10');
+
+    // Desktop zoom controls sit clear of 6th realm scroll banner (bottom-right above HeroStatsPanel)
+    expect(html).toContain('min-[1152px]:bottom-[138px]');
+    expect(html).not.toContain('min-[1152px]:top-[66px]');
+
+    // Mobile 844x390 landscape uses full-bleed canvas, exposes Lv.20 + SP button in collapsed bar, and clamps edge labels
+    stubViewport({ width: 844, height: 390, coarsePointer: true });
+    const landscapeMapHtml = renderWithLocale(
+      'en',
+      createElement(WorldMapOverlay, {
+        pveState: {
+          ...pveState,
+          heroProgress: { p1: { ...makeHeroProgress(), level: 20, statPoints: 4 } },
+        },
+        localPlayerId: 'p1',
+        isHost: true,
+        onSelectNode: () => {},
+        onEnterNode: () => {},
+        onAllocateStat: () => {},
+      }),
+    );
+    expect(landscapeMapHtml).toContain('data-full-bleed-landscape="true"');
+    expect(landscapeMapHtml).toContain('data-testid="world-map-collapsed-stats-btn"');
+    expect(landscapeMapHtml).toContain('Lv.20');
+    expect(landscapeMapHtml).toContain('+4');
+
+    const placements = computeCompactLabelPlacements(
+      PVE_WORLD_MAP_NODES,
+      new Set(['node_ch1_keep', 'node_town_oakhaven', 'node_shop_keep', 'node_ch8_colosseum']),
+    );
+    expect(placements.get('node_ch1_keep')?.horizontal).toBe('left');
+    expect(placements.get('node_ch8_colosseum')?.horizontal).toBe('right');
+    expect(placements.get('node_shop_keep')?.vertical).toBe('above');
   });
 });
 

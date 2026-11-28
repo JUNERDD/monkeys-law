@@ -208,7 +208,9 @@ import { resolveOffscreenMagnifierOptions } from '../render/arena/offscreenMagni
 import { DEFAULT_GRAPHICS_SETTINGS } from '../render/graphicsSettings.js';
 import { clearSketchRenderStore } from '../render/sketch/sketchStore.js';
 import { ArenaModalsAndHud } from '../ui/app/ArenaModalsAndHud.js';
+import { shouldHideMinimapForViewport } from '../ui/app/arenaLoopHelpers.js';
 import { computeArenaSafeInsets } from '../ui/app/arenaSafeInsets.js';
+import { CutsceneSkipOverlay } from '../ui/banners/CutsceneSkipOverlay.js';
 import { LobbyClientPrefsCard } from '../ui/lobby/LobbyClientPrefsCard.js';
 import {
   OrientationGuardOverlay,
@@ -1084,5 +1086,78 @@ describe('PR4 Shell Wiring: ArenaTouchOverlayBridge + SketchTouchControls + Touc
       },
     };
     expect(isIosSafariEnvironment(realIpadSafariEnv)).toBe(true);
+  });
+
+  it('binds both Space and Escape in CutsceneSkipOverlay across non_blocking_overlay cutscenes and hides minimap in mobile lobby', () => {
+    const keyListeners = new Set<(ev: KeyboardEvent) => void>();
+    vi.stubGlobal('window', {
+      innerWidth: 1280,
+      innerHeight: 720,
+      matchMedia: () => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
+      addEventListener: vi.fn((type: string, fn: (ev: KeyboardEvent) => void) => {
+        if (type === 'keydown') keyListeners.add(fn);
+      }),
+      removeEventListener: vi.fn((type: string, fn: (ev: KeyboardEvent) => void) => {
+        if (type === 'keydown') keyListeners.delete(fn);
+      }),
+    });
+
+    const onSkipCutscene = vi.fn();
+    const session = createMountedSession('en');
+    session.render(
+      createElement(CutsceneSkipOverlay, {
+        cutscene: {
+          scriptId: 'beat_ch18_rally',
+          mode: 'non_blocking_overlay',
+          elapsedTicks: 12,
+          skippable: true,
+        },
+        inputMode: 'keyboard',
+        onSkipCutscene,
+      }),
+    );
+
+    const dispatchKey = (code: string, key: string) => {
+      const ev = {
+        code,
+        key,
+        repeat: false,
+        defaultPrevented: false,
+        target: null,
+        preventDefault: vi.fn(),
+      } as unknown as KeyboardEvent;
+      for (const fn of keyListeners) fn(ev);
+    };
+
+    dispatchKey('Space', ' ');
+    dispatchKey('Escape', 'Escape');
+    expect(onSkipCutscene).toHaveBeenCalledTimes(2);
+    expect(onSkipCutscene).toHaveBeenNthCalledWith(1, 'beat_ch18_rally');
+    expect(onSkipCutscene).toHaveBeenNthCalledWith(2, 'beat_ch18_rally');
+    session.unmount();
+
+    // Minimap hidden in compact/mobile LOBBY_WARMUP, kept on desktop 1280x720 lobby
+    expect(
+      shouldHideMinimapForViewport('LOBBY_WARMUP', false, true, {
+        clientWidth: 844,
+        clientHeight: 390,
+      }),
+    ).toBe(true);
+    expect(
+      shouldHideMinimapForViewport('LOBBY_WARMUP', false, false, {
+        clientWidth: 844,
+        clientHeight: 390,
+      }),
+    ).toBe(true);
+    expect(
+      shouldHideMinimapForViewport('LOBBY_WARMUP', false, false, {
+        clientWidth: 1280,
+        clientHeight: 720,
+      }),
+    ).toBe(false);
   });
 });

@@ -79,6 +79,7 @@ const CompactPveHeroPill = memo(
           >
             <PveHeroPortrait
               fighterId={p.fighterId}
+              {...(p.enemyKind ? { enemyKind: p.enemyKind } : {})}
               accentColor={slotAccent}
               name={p.name}
               eliminated={isDownedPve || isEliminated}

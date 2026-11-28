@@ -24,6 +24,7 @@ import { TownTavernPanel } from './TownTavernPanel.js';
 
 export interface WalkableTownPropDrawerProps {
   readonly serviceKind: WalkableTownDrawerServiceKind;
+  readonly compact?: boolean;
   readonly townDef: PveTownDef;
   readonly partyGold: number;
   readonly heroProgress: HeroPveProgress;
@@ -56,6 +57,7 @@ export interface WalkableTownPropDrawerProps {
 
 export function WalkableTownPropDrawer({
   serviceKind,
+  compact = false,
   townDef,
   partyGold,
   heroProgress,
@@ -121,9 +123,15 @@ export function WalkableTownPropDrawer({
       role="dialog"
       aria-label={wtText.drawerTitles[serviceKind]}
       data-testid={`walkable-town-drawer-${serviceKind}`}
-      className="va-scrollbar pointer-events-auto fixed bottom-16 right-3 top-20 z-40 flex w-[420px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl border-[2.5px] border-[#181412] bg-[#0e1712]/96 shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45"
+      className={`va-scrollbar pointer-events-auto fixed right-3 z-40 flex w-[420px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl border-[2.5px] border-[#181412] bg-[#0e1712]/96 shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 ${
+        compact ? 'bottom-12 top-14' : 'bottom-16 top-16'
+      }`}
     >
-      <div className="flex items-center justify-between gap-2 border-b-2 border-[#181412] bg-[#16221a] px-4 py-3">
+      <div
+        className={`flex items-center justify-between gap-2 border-b-2 border-[#181412] bg-[#16221a] ${
+          compact ? 'px-3 py-2' : 'px-4 py-3'
+        }`}
+      >
         <h3 className="truncate text-[14px] font-black text-[#fef08a]">
           {wtText.drawerTitles[serviceKind]}
         </h3>
@@ -138,7 +146,7 @@ export function WalkableTownPropDrawer({
         </button>
       </div>
 
-      <div className="va-scrollbar flex-1 overflow-y-auto p-3.5">
+      <div className={`va-scrollbar flex-1 overflow-y-auto ${compact ? 'p-2.5' : 'p-3.5'}`}>
         {serviceKind === 'inn' && (
           <TownTavernPanel
             townDef={townDef}

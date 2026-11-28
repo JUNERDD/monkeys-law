@@ -46,14 +46,14 @@ export function WalkableTownTopBar({
       className={
         isCompactTownHud
           ? 'flex h-9 w-full flex-nowrap items-center justify-between gap-1.5'
-          : 'flex flex-wrap items-start justify-between gap-2'
+          : 'flex flex-nowrap items-center justify-between gap-2'
       }
     >
       <div
         className={
           isCompactTownHud
-            ? 'va-scrollbar pointer-events-auto flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto'
-            : 'pointer-events-auto flex flex-wrap items-center gap-2'
+            ? 'pointer-events-auto flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+            : 'pointer-events-auto flex min-w-0 flex-wrap items-center gap-2'
         }
       >
         {isTouchHud && onOpenMatchMenu && (
@@ -79,7 +79,7 @@ export function WalkableTownTopBar({
           <TownBastionGlyph size={isCompactTownHud ? 15 : 20} />
           <h2
             className={`truncate font-black text-[#fef08a] ${
-              isCompactTownHud ? 'max-w-[118px] text-[11.5px]' : 'text-[13.5px]'
+              isCompactTownHud ? 'max-w-[144px] text-[11.5px]' : 'text-[13.5px]'
             }`}
           >
             {townName}
@@ -87,7 +87,7 @@ export function WalkableTownTopBar({
           {!isCompactTownHud && kingdomName && (
             <span
               style={{ color: townDef.accentHex }}
-              className="hidden rounded border border-[#181412] bg-[#14110c] px-1.5 py-[1px] text-[9.5px] font-black sm:inline"
+              className="hidden rounded border border-[#181412] bg-[#14110c] px-1.5 py-[1px] text-[9.5px] font-black xl:inline"
             >
               {kingdomName}
             </span>
@@ -100,11 +100,11 @@ export function WalkableTownTopBar({
         className={
           isCompactTownHud
             ? 'pointer-events-auto flex shrink-0 flex-nowrap items-center gap-1'
-            : 'pointer-events-auto flex flex-wrap items-center gap-1.5'
+            : 'pointer-events-auto flex shrink-0 flex-nowrap items-center gap-1.5'
         }
       >
         {!isCompactTownHud && activeBuffDef && (
-          <div className="va-overworld-purse hidden items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-black text-[#fef08a] md:flex">
+          <div className="va-overworld-purse hidden items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-black text-[#fef08a] xl:flex">
             <TownMealGlyph buffId={activeBuffDef.id} size={16} />
             <span>{pickBilingualText(activeBuffDef.name, activeBuffDef.nameZh, locale)}</span>
           </div>
@@ -134,23 +134,27 @@ export function WalkableTownTopBar({
           type="button"
           data-testid="walkable-town-directory-btn"
           onClick={onOpenFullDirectory}
+          title={wtText.fullMenuButton}
+          aria-label={wtText.fullMenuButton}
           className={`va-hardware-switch inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl font-black ${
             isCompactTownHud ? 'h-8 px-2 text-[10px]' : 'px-2.5 py-1.5 text-[11.5px]'
           }`}
         >
-          <span>{wtText.fullMenuButton}</span>
+          <span>{isCompactTownHud ? wtText.fullMenuShortButton : wtText.fullMenuButton}</span>
         </button>
         <button
           type="button"
           data-testid="walkable-town-leave-btn"
           disabled={!isHost}
           onClick={onLeaveTown}
-          className={`va-btn-start-brawl inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl font-black disabled:cursor-default disabled:opacity-45 ${
-            isCompactTownHud ? 'h-8 max-w-[132px] px-2 text-[10px]' : 'px-3 py-1.5 text-[11.5px]'
+          title={messages.town.leaveTown}
+          aria-label={messages.town.leaveTown}
+          className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border-[2px] border-[#181412] bg-gradient-to-b from-[#3d2d14] to-[#23190b] font-black text-[#FEF08A] shadow-[0_3px_0_#12100e,inset_0_1px_0_rgba(254,240,138,0.28)] ring-1 ring-inset ring-[#F4C430]/60 transition-[transform,background-color] duration-150 hover:from-[#4c381a] hover:to-[#2c200e] active:translate-y-0.5 disabled:cursor-default disabled:opacity-45 ${
+            isCompactTownHud ? 'h-8 px-2 text-[10px]' : 'px-3 py-1.5 text-[11.5px]'
           }`}
         >
-          <ArenaIcon name="map" size={12} className="shrink-0" />
-          <span className="truncate">{messages.town.leaveTown}</span>
+          <ArenaIcon name="map" size={12} className="shrink-0 text-[#F4C430]" />
+          <span>{isCompactTownHud ? messages.town.leaveTownShort : messages.town.leaveTown}</span>
         </button>
       </div>
     </div>

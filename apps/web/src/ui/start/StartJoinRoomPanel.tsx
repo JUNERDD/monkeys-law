@@ -33,16 +33,24 @@ export function StartJoinRoomPanel({
         aria-expanded={false}
         onClick={() => onSetJoinExpanded(true)}
         className={`va-arcade-slab va-arcade-btn-secondary group relative w-full cursor-pointer overflow-hidden rounded-xl border-[2.5px] border-[#181412] text-left focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--tone-info)] ${
-          compactLandscape ? 'min-h-11 px-3 py-2' : 'px-4 py-2.5'
+          compactLandscape ? 'min-h-9 px-2.5 py-1.5' : 'px-4 py-2.5'
         }`}
       >
         <span
           aria-hidden="true"
           className="absolute inset-y-0 left-0 w-1.5 bg-[var(--tone-info)] opacity-85 transition-[opacity] duration-150 group-hover:opacity-100"
         />
-        <span className="va-arcade-slab-content relative flex items-center gap-3 pl-1">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--tone-info)]">
-            <ArenaIcon name="users" size={17} />
+        <span
+          className={`va-arcade-slab-content relative flex items-center pl-1 ${
+            compactLandscape ? 'gap-2' : 'gap-3'
+          }`}
+        >
+          <span
+            className={`flex shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--tone-info)] ${
+              compactLandscape ? 'h-7 w-7' : 'h-9 w-9'
+            }`}
+          >
+            <ArenaIcon name="users" size={compactLandscape ? 15 : 17} />
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">

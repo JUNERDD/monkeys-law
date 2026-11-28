@@ -1074,8 +1074,38 @@ describe('TouchControlsOverlay lifecycle, audio unlock, Bluetooth hysteresis, an
         }),
       ).toBe(true);
     }
-    expect(isPlayableTouchPhase('LOBBY_WARMUP', false)).toBe(true);
+    expect(isPlayableTouchPhase('LOBBY_WARMUP', false)).toBe(false);
     expect(isPlayableTouchPhase('LOBBY_WARMUP', true)).toBe(false);
+    expect(
+      isPlayableTouchPhase('ROUND_ACTIVE', false, {
+        activeCutscene: {
+          scriptId: 'beat_ch18_intro',
+          mode: 'non_blocking_overlay',
+          elapsedTicks: 5,
+          skippable: true,
+        },
+      }),
+    ).toBe(false);
+    expect(
+      isPlayableTouchPhase('ROUND_ACTIVE', false, {
+        activeCutscene: {
+          scriptId: 'beat_ch18_intro',
+          mode: 'micro_cutscene',
+          elapsedTicks: 5,
+          skippable: true,
+        },
+      }),
+    ).toBe(false);
+    expect(
+      isPlayableTouchPhase('CHAPTER_COMPLETE', false, {
+        activeCutscene: {
+          scriptId: 'beat_setpiece',
+          mode: 'playable_setpiece',
+          elapsedTicks: 5,
+          skippable: true,
+        },
+      }),
+    ).toBe(true);
 
     const nonPlayable: readonly GamePhase[] = [
       'WISH_PHASE',

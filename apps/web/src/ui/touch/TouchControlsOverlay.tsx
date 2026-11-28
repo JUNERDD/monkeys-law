@@ -18,13 +18,14 @@ const ACTIVE_COMBAT_TOUCH_PHASES: ReadonlySet<GamePhase> = new Set<GamePhase>([
 
 export function isPlayableTouchPhase(
   phase: GamePhase,
-  lobbyDrawerOpen = false,
-  pveState?: PackedPveState | null,
+  _lobbyDrawerOpen = false,
+  pveState?: Pick<PackedPveState, 'stageStyle' | 'activeCutscene'> | null,
 ): boolean {
-  if (ACTIVE_COMBAT_TOUCH_PHASES.has(phase)) {
-    return true;
+  const activeCutscene = pveState?.activeCutscene ?? null;
+  if (activeCutscene && activeCutscene.mode !== 'playable_setpiece') {
+    return false;
   }
-  if (phase === 'LOBBY_WARMUP' && !lobbyDrawerOpen) {
+  if (ACTIVE_COMBAT_TOUCH_PHASES.has(phase)) {
     return true;
   }
   if (phase === 'PVE_TOWN' && pveState?.stageStyle === 'walkable_town') {
@@ -32,7 +33,7 @@ export function isPlayableTouchPhase(
   }
   return (
     (phase === 'CHAPTER_COMPLETE' || phase === 'CAMPAIGN_VICTORY') &&
-    pveState?.activeCutscene?.mode === 'playable_setpiece'
+    activeCutscene?.mode === 'playable_setpiece'
   );
 }
 
@@ -49,12 +50,12 @@ export interface TouchControlsVisibilityParams {
 
 /**
  * Determines whether the touch controls overlay should mount.
- * Visible during playable in-room phases (`ROUND_INTRO`/`ROUND_ACTIVE`/`WAVE_CLEAR`/`ROUND_END`,
- * `LOBBY_WARMUP` with `!lobbyDrawerOpen`, `PVE_TOWN` with `stageStyle === 'walkable_town'`, or
+ * Visible during playable in-room phases (`ROUND_INTRO`/`ROUND_ACTIVE`/`WAVE_CLEAR`/`ROUND_END`
+ * when no non-setpiece cutscene is active, `PVE_TOWN` with `stageStyle === 'walkable_town'`, or
  * `CHAPTER_COMPLETE`/`CAMPAIGN_VICTORY` with `activeCutscene.mode === 'playable_setpiece'`),
- * when no modal blocks input, the local fighter is alive (`!isSpectator`), and touch controls
- * are active (`inputMode === 'touch'` or primary-touch device until Bluetooth gamepad hysteresis
- * transitions `inputMode` to `'gamepad'`).
+ * suppressed in `LOBBY_WARMUP` and non-playable cutscenes, when no modal blocks input, the local
+ * fighter is alive (`!isSpectator`), and touch controls are active (`inputMode === 'touch'` or
+ * primary-touch device until Bluetooth gamepad hysteresis transitions `inputMode` to `'gamepad'`).
  */
 export function shouldShowTouchControlsOverlay(params: TouchControlsVisibilityParams): boolean {
   if (params.modalBlocking) {

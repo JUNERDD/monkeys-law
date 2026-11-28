@@ -144,14 +144,18 @@ export function StartScreen({
         <div
           data-testid="start-screen-layout"
           style={{
-            paddingTop: 'max(12px, env(safe-area-inset-top, 0px))',
-            paddingBottom: 'max(16px, env(safe-area-inset-bottom, 0px))',
+            paddingTop: isShortLandscape
+              ? 'max(6px, env(safe-area-inset-top, 0px))'
+              : 'max(12px, env(safe-area-inset-top, 0px))',
+            paddingBottom: isShortLandscape
+              ? 'max(8px, env(safe-area-inset-bottom, 0px))'
+              : 'max(16px, env(safe-area-inset-bottom, 0px))',
             paddingLeft: 'max(16px, env(safe-area-inset-left, 0px))',
             paddingRight: 'max(16px, env(safe-area-inset-right, 0px))',
           }}
           className={`relative mx-auto flex min-h-full w-full max-w-[1600px] flex-col ${
             isShortLandscape
-              ? 'gap-2.5'
+              ? 'gap-1.5'
               : 'justify-between sm:px-6 lg:h-full lg:flex-row lg:items-stretch lg:px-8 lg:py-7'
           }`}
         >
@@ -167,13 +171,14 @@ export function StartScreen({
             musicMuted={musicMuted}
             onToggleMute={onToggleMute}
             onToggleMusic={onToggleMusic}
+            compactLandscape={isShortLandscape}
           />
 
           <div
             data-testid="start-screen-columns"
             className={
               isShortLandscape
-                ? 'grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] items-start gap-3'
+                ? 'grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] items-start gap-2.5'
                 : 'contents'
             }
           >
@@ -214,6 +219,7 @@ export function StartScreen({
               onRandomizePlayerName={onRandomizePlayerName}
               selectedFighterId={selectedFighterId}
               onSelectFighter={onSelectFighter}
+              compactLandscape={isShortLandscape}
               {...(campaignProgress ? { campaignProgress } : {})}
               {...(sketchBrawlMatches !== undefined ? { sketchBrawlMatches } : {})}
             />

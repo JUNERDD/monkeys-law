@@ -67,7 +67,7 @@ export const DEFAULT_GRAPHICS_SETTINGS: Readonly<GraphicsSettings> = Object.free
   backdropEffects: true,
   screenShake: true,
   showMinimap: true,
-  showFps: true,
+  showFps: false,
   showPacketLoss: true,
   highRefreshMode: false,
 });

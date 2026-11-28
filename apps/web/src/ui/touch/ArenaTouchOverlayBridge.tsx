@@ -82,7 +82,7 @@ export interface ArenaTouchOverlayBridgeProps {
 }
 
 function isSketchInteractivePhase(phase: GamePhase): boolean {
-  return phase === 'LOBBY_WARMUP' || phase === 'ROUND_ACTIVE';
+  return phase === 'ROUND_ACTIVE';
 }
 
 /**

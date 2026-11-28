@@ -86,7 +86,7 @@ export function LobbyDesktopBar({
         left: 'calc(env(safe-area-inset-left, 0px) + 12px)',
         right: 'calc(env(safe-area-inset-right, 0px) + 12px)',
       }}
-      className="va-lobby-stage-banner pointer-events-auto fixed z-30 mx-auto flex h-[60px] max-w-[1440px] items-center justify-between gap-2 rounded-[16px] px-3.5"
+      className="va-lobby-stage-banner pointer-events-auto fixed z-30 mx-auto flex h-[60px] max-w-[1440px] items-center justify-between gap-1.5 rounded-[16px] px-2.5 2xl:gap-2 2xl:px-3.5"
     >
       <PlaqueCornerRivets gilded />
 
@@ -96,11 +96,28 @@ export function LobbyDesktopBar({
         className="pointer-events-none absolute inset-x-10 top-0 h-[3px] rounded-b-full bg-gradient-to-r from-transparent via-[#F4C430]/70 to-transparent"
       />
 
-      {/* Room Code Brass Plaque + Copy / Leave Hardware Switches */}
+      {/* Separated Exit Switch + Room Code Brass Plaque + Copy Switch */}
       <div className="relative z-10 flex shrink-0 items-center gap-1.5">
-        <div className="flex h-10 items-center rounded-[10px] border-[2px] border-[#181412] bg-[#101813] px-2.5 shadow-[inset_0_2px_3px_rgba(0,0,0,0.68)] ring-1 ring-inset ring-[#d4a44a]/40">
+        <button
+          type="button"
+          data-testid="lobby-leave-room-btn"
+          onClick={(ev) => {
+            ev.currentTarget.blur();
+            onLeaveRoom();
+          }}
+          aria-label={messages.lobby.leaveRoom}
+          title={messages.lobby.leaveRoom}
+          className="inline-flex h-10 w-9 cursor-pointer items-center justify-center rounded-[10px] border-2 border-[#181412] bg-[#211414] text-[#d6b8b8] shadow-[0_2px_0_#12100e] ring-1 ring-inset ring-[var(--tone-danger)]/35 transition-[background-color,color] duration-150 hover:bg-[#341818] hover:text-[var(--tone-danger)]"
+        >
+          <ArenaIcon name="leave" size={15} />
+        </button>
+        <div
+          className="h-6 w-[1.5px] shrink-0 rounded-full bg-gradient-to-b from-transparent via-[#d4a44a]/40 to-transparent"
+          aria-hidden="true"
+        />
+        <div className="flex h-10 items-center rounded-[10px] border-[2px] border-[#181412] bg-[#101813] px-2 shadow-[inset_0_2px_3px_rgba(0,0,0,0.68)] ring-1 ring-inset ring-[#d4a44a]/40 2xl:px-2.5">
           <h2
-            className="va-cel-ink-text-sm tabular-nums text-[17px] font-black tracking-[0.06em] text-[#F4D474]"
+            className="va-cel-ink-text-sm tabular-nums text-[15px] font-black tracking-[0.06em] text-[#F4D474] 2xl:text-[17px]"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             {roomState.roomCode}
@@ -112,7 +129,7 @@ export function LobbyDesktopBar({
             ev.currentTarget.blur();
             onCopyInvite();
           }}
-          className="va-hardware-switch va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[11px] px-2.5 font-extrabold hover:text-[#FEF08A]"
+          className="va-hardware-switch inline-flex h-10 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[11px] px-2 text-[11.5px] font-extrabold hover:text-[#FEF08A] 2xl:gap-1.5 2xl:px-2.5 2xl:text-[12.5px]"
         >
           <ArenaIcon
             name={copied ? 'check' : 'copy'}
@@ -121,22 +138,10 @@ export function LobbyDesktopBar({
           />
           <span>{copied ? messages.common.copied : messages.common.copy}</span>
         </button>
-        <button
-          type="button"
-          onClick={(ev) => {
-            ev.currentTarget.blur();
-            onLeaveRoom();
-          }}
-          aria-label={messages.lobby.leaveRoom}
-          title={messages.lobby.leaveRoom}
-          className="va-hardware-switch inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[11px] text-[#C8D8CE] hover:text-[var(--tone-danger)]"
-        >
-          <ArenaIcon name="leave" size={15} />
-        </button>
       </div>
 
       <div
-        className="relative z-10 h-7 w-[2px] shrink-0 rounded-full bg-gradient-to-b from-transparent via-[#d4a44a]/45 to-transparent"
+        className="relative z-10 hidden h-7 w-[2px] shrink-0 rounded-full bg-gradient-to-b from-transparent via-[#d4a44a]/45 to-transparent 2xl:block"
         aria-hidden="true"
       />
 
@@ -148,7 +153,7 @@ export function LobbyDesktopBar({
           ev.currentTarget.blur();
           onToggleDrawer('fighter');
         }}
-        className={`relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-[11px] px-2 ${
+        className={`relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-[11px] px-1.5 2xl:px-2 ${
           fighterPickerOpen ? 'va-hardware-switch-active' : 'va-hardware-switch'
         }`}
       >
@@ -183,7 +188,7 @@ export function LobbyDesktopBar({
                 onSelectModeGroup(opt.id);
                 ev.currentTarget.blur();
               }}
-              className={`rounded-[8px] px-2.5 py-1.5 text-[11px] font-black whitespace-nowrap transition-[background-color,color] duration-150 disabled:cursor-default ${
+              className={`rounded-[8px] px-2 py-1 text-[10.5px] font-black whitespace-nowrap transition-[background-color,color] duration-150 disabled:cursor-default 2xl:px-2.5 2xl:py-1.5 2xl:text-[11px] ${
                 selected
                   ? 'border-[1.5px] border-[#181412] bg-gradient-to-b from-[#EE5329] to-[#C22F0F] text-[#FFFDF5] shadow-[0_2px_0_#12100e]'
                   : 'border-[1.5px] border-transparent text-[#A9C2B1] hover:text-[#FFFDF5]'
@@ -196,7 +201,7 @@ export function LobbyDesktopBar({
       </div>
 
       <div
-        className="relative z-10 h-7 w-[2px] shrink-0 rounded-full bg-gradient-to-b from-transparent via-[#d4a44a]/45 to-transparent"
+        className="relative z-10 hidden h-7 w-[2px] shrink-0 rounded-full bg-gradient-to-b from-transparent via-[#d4a44a]/45 to-transparent 2xl:block"
         aria-hidden="true"
       />
 
@@ -214,7 +219,7 @@ export function LobbyDesktopBar({
       />
 
       <div
-        className="relative z-10 h-7 w-[2px] shrink-0 rounded-full bg-gradient-to-b from-transparent via-[#d4a44a]/45 to-transparent"
+        className="relative z-10 hidden h-7 w-[2px] shrink-0 rounded-full bg-gradient-to-b from-transparent via-[#d4a44a]/45 to-transparent 2xl:block"
         aria-hidden="true"
       />
 
@@ -233,7 +238,7 @@ export function LobbyDesktopBar({
             messages.difficulties[activeDifficulty].botSummary,
             messages.difficulties[activeDifficulty].pveSummary,
           )}
-          className="va-hardware-switch hidden h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-2.5 text-[11px] font-black whitespace-nowrap xl:inline-flex"
+          className="va-hardware-switch hidden h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-2 text-[10.5px] font-black whitespace-nowrap xl:inline-flex 2xl:px-2.5 2xl:text-[11px]"
         >
           <span
             aria-hidden="true"
@@ -250,7 +255,7 @@ export function LobbyDesktopBar({
             ev.currentTarget.blur();
             onToggleDrawer('setup');
           }}
-          className={`va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[11px] px-2.5 font-extrabold ${
+          className={`inline-flex h-10 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[11px] px-2 text-[11.5px] font-extrabold 2xl:gap-1.5 2xl:px-2.5 2xl:text-[12.5px] ${
             setupOpen ? 'va-hardware-switch-active' : 'va-hardware-switch'
           }`}
         >
@@ -272,7 +277,7 @@ export function LobbyDesktopBar({
               ev.currentTarget.blur();
               onStartMatch();
             }}
-            className="va-btn-start-brawl relative inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[12px] px-4.5 text-[14px] font-black uppercase tracking-wide disabled:cursor-not-allowed disabled:opacity-45"
+            className="va-btn-start-brawl relative inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[12px] px-3.5 text-[13px] font-black uppercase tracking-wide disabled:cursor-not-allowed disabled:opacity-45 2xl:gap-2 2xl:px-4.5 2xl:text-[14px]"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             <span

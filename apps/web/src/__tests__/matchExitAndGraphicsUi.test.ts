@@ -550,7 +550,7 @@ describe('Match exit menu, Escape coordination, graphics settings UI, and HUD me
     )?.({ currentTarget: { blur: () => {} } });
     expect(storage.getItem(GRAPHICS_SETTINGS_STORAGE_KEY)).toBeTruthy();
     const reloaded = readStoredGraphicsSettings(storage);
-    expect(reloaded.showFps).toBe(false);
+    expect(reloaded.showFps).toBe(true);
     expect(reloaded.showPacketLoss).toBe(true);
 
     const lossSwitch = switches[5];
@@ -880,7 +880,7 @@ describe('Match exit menu, Escape coordination, graphics settings UI, and HUD me
     effectHarness.flushCommit();
 
     expect(setGraphicsProfile).toHaveBeenCalledTimes(1);
-    expect(setCurrentFps).not.toHaveBeenCalled();
+    expect(setCurrentFps).toHaveBeenCalledWith(null);
     expect(setPacketLossPct).not.toHaveBeenCalled();
 
     const resetGovernorSpy = vi.spyOn(graphicsHook.fpsGovernor, 'reset');

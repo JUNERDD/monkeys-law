@@ -7,16 +7,19 @@ export interface StartNetworkModeSwitchProps {
   readonly mode: PlayNetworkMode;
   readonly onChangeMode: (next: PlayNetworkMode) => void;
   readonly disabled?: boolean;
+  readonly compactLandscape?: boolean;
 }
 
 export function StartNetworkModeSwitch({
   mode,
   onChangeMode,
   disabled = false,
+  compactLandscape = false,
 }: StartNetworkModeSwitchProps): JSX.Element {
   const { messages } = useI18n();
   const isOnline = mode === 'online';
   const isLocalSolo = mode === 'local_solo';
+  const btnPad = compactLandscape ? 'px-2 py-1' : 'px-2.5 py-2';
 
   return (
     <div className="px-1">
@@ -35,7 +38,7 @@ export function StartNetworkModeSwitch({
             onChangeMode('online');
             ev.currentTarget.blur();
           }}
-          className={`va-arcade-slab-content flex cursor-pointer items-center justify-between gap-1.5 rounded-lg px-2.5 py-2 text-left transition-[background-color,color,box-shadow,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tone-info)] disabled:cursor-not-allowed disabled:opacity-55 ${
+          className={`va-arcade-slab-content flex cursor-pointer items-center justify-between gap-1.5 rounded-lg ${btnPad} text-left transition-[background-color,color,box-shadow,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tone-info)] disabled:cursor-not-allowed disabled:opacity-55 ${
             isOnline
               ? 'border-2 border-[#181412] bg-gradient-to-b from-[#213d32] to-[#13251e] text-[#f5f7f0] shadow-[0_2px_0_#0d0a08,inset_0_1px_0_rgba(148,242,208,0.28),inset_0_0_0_1px_rgba(84,214,180,0.52)]'
               : 'border-2 border-transparent bg-transparent text-[#a9c2b1] hover:bg-[#1e1812] hover:text-[#f5f7f0]'
@@ -71,7 +74,7 @@ export function StartNetworkModeSwitch({
             onChangeMode('local_solo');
             ev.currentTarget.blur();
           }}
-          className={`va-arcade-slab-content flex cursor-pointer items-center justify-between gap-1.5 rounded-lg px-2.5 py-2 text-left transition-[background-color,color,box-shadow,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4c430] disabled:cursor-not-allowed disabled:opacity-55 ${
+          className={`va-arcade-slab-content flex cursor-pointer items-center justify-between gap-1.5 rounded-lg ${btnPad} text-left transition-[background-color,color,box-shadow,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4c430] disabled:cursor-not-allowed disabled:opacity-55 ${
             isLocalSolo
               ? 'border-2 border-[#181412] bg-gradient-to-b from-[#3c2d14] to-[#23190a] text-[#fffdf4] shadow-[0_2px_0_#0d0a08,inset_0_1px_0_rgba(254,240,138,0.34),inset_0_0_0_1px_rgba(244,196,48,0.62)]'
               : 'border-2 border-transparent bg-transparent text-[#a9c2b1] hover:bg-[#1e1812] hover:text-[#f5f7f0]'

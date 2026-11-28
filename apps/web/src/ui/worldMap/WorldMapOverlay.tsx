@@ -247,6 +247,7 @@ function WorldMapOverlayInner({
           labelUnlockedNodeSet={serverUnlockedNodeSet}
           completedNodeSet={completedNodeSet}
           isCompactViewport={isCompactViewport}
+          isShortLandscape={isShortLandscape}
           mapPlaneStyle={panZoom.mapPlaneStyle}
           onSelectNode={handleSelectPin}
         />

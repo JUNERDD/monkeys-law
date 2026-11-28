@@ -71,7 +71,7 @@ describe('graphicsSettings contract', () => {
       backdropEffects: true,
       screenShake: true,
       showMinimap: true,
-      showFps: true,
+      showFps: false,
       showPacketLoss: true,
       highRefreshMode: false,
     });
@@ -219,7 +219,7 @@ describe('graphicsSettings contract', () => {
       enablePlatformShadows: true,
       enableScreenShake: true,
       showMinimap: true,
-      showFps: true,
+      showFps: false,
       showPacketLoss: true,
       spriteCacheMaxScale: 2,
     });
@@ -235,7 +235,7 @@ describe('graphicsSettings contract', () => {
       enablePlatformShadows: true,
       enableScreenShake: true,
       showMinimap: true,
-      showFps: true,
+      showFps: false,
       showPacketLoss: true,
       spriteCacheMaxScale: 1.35,
     });
@@ -251,7 +251,7 @@ describe('graphicsSettings contract', () => {
       enablePlatformShadows: false,
       enableScreenShake: true,
       showMinimap: true,
-      showFps: true,
+      showFps: false,
       showPacketLoss: true,
       spriteCacheMaxScale: 1,
     });
@@ -342,7 +342,7 @@ describe('graphicsSettings contract', () => {
       backdropEffects: false,
       screenShake: true,
       showMinimap: false,
-      showFps: true,
+      showFps: false,
       showPacketLoss: true,
       highRefreshMode: false,
     });
@@ -369,7 +369,7 @@ describe('graphicsSettings contract', () => {
       showFps: false,
     });
     expect(DEFAULT_GRAPHICS_SETTINGS.showMinimap).toBe(true);
-    expect(DEFAULT_GRAPHICS_SETTINGS.showFps).toBe(true);
+    expect(DEFAULT_GRAPHICS_SETTINGS.showFps).toBe(false);
 
     // Persisted v2 settings on mobile are honored verbatim without overwriting showMinimap/showFps
     writeStoredGraphicsSettings(
@@ -406,7 +406,7 @@ describe('graphicsSettings contract', () => {
     const a = resolveGraphicsProfile(DEFAULT_GRAPHICS_SETTINGS, 'high');
     const b: ResolvedGraphicsProfile = { ...a };
     expect(areResolvedGraphicsProfilesEqual(a, b)).toBe(true);
-    expect(areResolvedGraphicsProfilesEqual(a, { ...b, showFps: false })).toBe(false);
+    expect(areResolvedGraphicsProfilesEqual(a, { ...b, showFps: true })).toBe(false);
     expect(areResolvedGraphicsProfilesEqual(a, { ...b, showPacketLoss: false })).toBe(false);
     expect(areResolvedGraphicsProfilesEqual(a, { ...b, maxDpr: 1.5 })).toBe(false);
     expect(areResolvedGraphicsProfilesEqual(a, { ...b, spriteCacheMaxScale: 1.35 })).toBe(false);

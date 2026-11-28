@@ -28,6 +28,7 @@ import {
   shouldAllowGovernorUpgrade,
   stepGovernorAndTelemetry,
   syncCanvasBackingSizeIfChanged,
+  syncMinimapProfileOverride,
 } from './arenaLoopHelpers.js';
 import { useArenaSafeInsets } from './arenaSafeInsets.js';
 
@@ -145,10 +146,10 @@ export function useArenaCanvasLoop({
     let rafId = 0;
     let disposed = false;
     let lastNow = performance.now();
-    let lastAppliedShowMinimap: boolean | null =
-      resolvedGraphicsProfileRef?.current.showMinimap ?? null;
-    let lastAppliedBaseProfile: ResolvedGraphicsProfile | null =
-      resolvedGraphicsProfileRef?.current ?? null;
+    const minimapSync = {
+      lastAppliedShowMinimap: resolvedGraphicsProfileRef?.current.showMinimap ?? null,
+      lastAppliedBaseProfile: resolvedGraphicsProfileRef?.current ?? null,
+    };
 
     const scheduleNextFrame = () => {
       if (disposed || rafId !== 0 || isDocumentHidden()) {
@@ -206,7 +207,7 @@ export function useArenaCanvasLoop({
           allowUpgrade: shouldAllowGovernorUpgrade(isInRoomRef.current, activePhaseRef.current),
           pacedTargetFrameMs: pacing.pacedTargetFrameMs,
           isMobile: isMobileDevice,
-          lastAppliedShowMinimap,
+          lastAppliedShowMinimap: minimapSync.lastAppliedShowMinimap,
           onAutoTierChanged,
         });
       }
@@ -234,17 +235,15 @@ export function useArenaCanvasLoop({
       );
       input.setBeltScrollMode(isBeltScrollCombatRef.current || hasBeltPlane);
       if (resolvedGraphicsProfileRef) {
-        const baseProfile = resolvedGraphicsProfileRef.current;
-        const desiredMinimap = inBeltScrollActive ? false : baseProfile.showMinimap;
-        if (desiredMinimap !== lastAppliedShowMinimap || baseProfile !== lastAppliedBaseProfile) {
-          lastAppliedShowMinimap = desiredMinimap;
-          lastAppliedBaseProfile = baseProfile;
-          renderer.setGraphicsProfile?.(
-            desiredMinimap === baseProfile.showMinimap
-              ? baseProfile
-              : { ...baseProfile, showMinimap: desiredMinimap },
-          );
-        }
+        syncMinimapProfileOverride({
+          baseProfile: resolvedGraphicsProfileRef.current,
+          phase: sampledSnapshot?.phase,
+          inBeltScrollActive,
+          isMobileDevice,
+          canvas,
+          renderer,
+          state: minimapSync,
+        });
       }
       const activeLocalId = localPlayerIdRef.current;
       renderer.render(sampledSnapshot, now, dtSec, activeLocalId);
@@ -319,22 +318,13 @@ export function useArenaCanvasLoop({
 
   useEffect(() => {
     pauseCanvasRenderRef.current = pauseCanvasRender;
-  }, [pauseCanvasRender]);
-
-  useEffect(() => {
     activePhaseRef.current = activePhase;
-  }, [activePhase]);
-
-  useEffect(() => {
     isInRoomRef.current = isInRoom;
-  }, [isInRoom]);
-
-  useEffect(() => {
     isBeltScrollCombatRef.current = isBeltScrollCombat;
     if (isBeltScrollCombat) {
       inputRef.current?.setBeltScrollMode(true);
     }
-  }, [inputRef, isBeltScrollCombat]);
+  }, [activePhase, inputRef, isBeltScrollCombat, isInRoom, pauseCanvasRender]);
 
   useArenaSafeInsets(rendererRef, isInRoom, activePhase, hasBossBar, isBeltScrollCombat);
 }

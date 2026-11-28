@@ -924,9 +924,9 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
     // Bulky top-left objective box & top-right wave pill are hidden in belt-scroll combat
     expect(enHtml).not.toContain('Siege of Crownhold Keep');
     expect(enHtml).not.toContain('Wave 1/3');
-    // Bottom utility rail becomes ultra-compact & subtly translucent
+    // Bottom utility rail stays compact with clear resting contrast (opacity-85 + dark glass backing)
     expect(enHtml).toContain('data-testid="bottom-utility-rail"');
-    expect(enHtml).toContain('opacity-50');
+    expect(enHtml).toContain('opacity-85');
     expect(enHtml).toContain('HP 220/264');
     expect(enHtml).toContain('MP 67/100');
     expect(enHtml).toContain('HP 150/180');

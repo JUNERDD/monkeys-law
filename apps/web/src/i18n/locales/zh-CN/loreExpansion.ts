@@ -62,6 +62,7 @@ export const ZH_CN_LORE_EXPANSION_MESSAGES: LoreExpansionMessages = {
       promptInteract: (label) => `[E] ${label}`,
       clickToInteract: '按 E 键或点击互动',
       fullMenuButton: '城镇目录',
+      fullMenuShortButton: '目录',
       closeDrawer: '收起',
       landmarksHeading: '城镇实体地标',
       localResidentBadge: '本镇常驻居民',

@@ -56,11 +56,11 @@ export function LobbyMobileBars({
       <div
         data-testid="lobby-mobile-top-bar"
         style={{
-          top: 'calc(env(safe-area-inset-top, 0px) + 56px)',
+          top: 'calc(env(safe-area-inset-top, 0px) + 44px)',
           left: 'calc(env(safe-area-inset-left, 0px) + 8px)',
           right: 'calc(env(safe-area-inset-right, 0px) + 8px)',
         }}
-        className="va-lobby-stage-banner pointer-events-auto fixed z-30 flex min-h-[52px] items-center justify-between gap-1.5 rounded-xl px-2 py-1.5"
+        className="va-lobby-stage-banner pointer-events-auto fixed z-30 flex min-h-[48px] items-center justify-between gap-1.5 rounded-xl px-2 py-1"
       >
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="va-cel-ink-text-sm tabular-nums text-[14px] font-black tracking-wide text-[#F4D474]">

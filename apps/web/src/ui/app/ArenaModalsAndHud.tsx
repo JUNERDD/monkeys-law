@@ -273,6 +273,7 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
         isHost={isHost}
         matchMenuOpen={matchMenuOpen}
         isPlayableSetpiece={isPlayableSetpiece}
+        suppressFloatingTrigger={activePhase === 'PVE_CROSSROADS'}
         onOpenMatchMenu={handleOpenMatchMenu}
         onCloseMatchMenu={handleCloseMatchMenu}
         onAbortMatch={handleAbortMatch}

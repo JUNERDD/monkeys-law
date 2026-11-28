@@ -29,6 +29,7 @@ export interface MatchMenuOverlayProps {
   readonly isHost: boolean;
   readonly matchMenuOpen: boolean;
   readonly isPlayableSetpiece?: boolean;
+  readonly suppressFloatingTrigger?: boolean;
   readonly onOpenMatchMenu: () => void;
   readonly onCloseMatchMenu: () => void;
   readonly onAbortMatch: () => void;
@@ -54,6 +55,7 @@ function MatchMenuOverlayInner({
   isHost,
   matchMenuOpen,
   isPlayableSetpiece = false,
+  suppressFloatingTrigger = false,
   onOpenMatchMenu,
   onCloseMatchMenu,
   onAbortMatch,
@@ -87,32 +89,35 @@ function MatchMenuOverlayInner({
 
   return (
     <>
-      {!matchMenuOpen && isBlockingMatchModalPhase(activePhase) && (
-        <button
-          type="button"
-          data-testid="floating-match-menu-trigger"
-          data-input-mode={activeInputMode}
-          onClick={(ev) => {
-            onOpenMatchMenu();
-            ev.currentTarget.blur();
-          }}
-          title={triggerTitle}
-          aria-label={triggerTitle}
-          className={`va-hardware-switch pointer-events-auto fixed left-[calc(0.75rem+var(--sal))] z-[48] inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-black tracking-wide ${
-            dockTriggerTopLeft
-              ? 'top-[calc(0.5rem+var(--sat))]'
-              : 'bottom-[calc(0.75rem+var(--sab))]'
-          }`}
-        >
-          <ArenaIcon name="menu" size={15} className="shrink-0 text-[#F4C430]" />
-          <span>{messages.matchMenu.buttonLabel}</span>
-          {triggerKeycap && (
-            <span className="hidden rounded-[4px] border-[1.5px] border-[#181412] bg-[#121915] px-1.5 py-0.5 text-[9.5px] font-black leading-none text-[#F4D474] shadow-[inset_0_1px_0_rgba(244,196,48,0.2)] sm:inline">
-              {triggerKeycap}
-            </span>
-          )}
-        </button>
-      )}
+      {!matchMenuOpen &&
+        !suppressFloatingTrigger &&
+        activePhase !== 'PVE_CROSSROADS' &&
+        isBlockingMatchModalPhase(activePhase) && (
+          <button
+            type="button"
+            data-testid="floating-match-menu-trigger"
+            data-input-mode={activeInputMode}
+            onClick={(ev) => {
+              onOpenMatchMenu();
+              ev.currentTarget.blur();
+            }}
+            title={triggerTitle}
+            aria-label={triggerTitle}
+            className={`va-hardware-switch pointer-events-auto fixed left-[calc(0.75rem+var(--sal))] z-[48] inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-black tracking-wide ${
+              dockTriggerTopLeft
+                ? 'top-[calc(0.5rem+var(--sat))]'
+                : 'bottom-[calc(0.75rem+var(--sab))]'
+            }`}
+          >
+            <ArenaIcon name="menu" size={15} className="shrink-0 text-[#F4C430]" />
+            <span>{messages.matchMenu.buttonLabel}</span>
+            {triggerKeycap && (
+              <span className="hidden rounded-[4px] border-[1.5px] border-[#181412] bg-[#121915] px-1.5 py-0.5 text-[9.5px] font-black leading-none text-[#F4D474] shadow-[inset_0_1px_0_rgba(244,196,48,0.2)] sm:inline">
+                {triggerKeycap}
+              </span>
+            )}
+          </button>
+        )}
 
       {matchMenuOpen && (
         <MatchMenuModal

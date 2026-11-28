@@ -4,6 +4,7 @@ export interface TownMessages {
   readonly town: {
     readonly overlayAria: string;
     readonly leaveTown: string;
+    readonly leaveTownShort: string;
     readonly districtNavAria: string;
     readonly hostControlsTown: string;
     readonly heroStatsButton: string;

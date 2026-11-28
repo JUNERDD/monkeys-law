@@ -1,9 +1,11 @@
 import type { HeroPveProgress, PveStatKey, PveWorldMapNodeDef } from '@monkeys-law/shared';
+import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
 import { ArenaIcon } from '../icons.js';
 import { HeroStatsPanel } from './HeroStatsPanel.js';
+import { OverworldSpGemIcon } from './WorldMapArtwork.js';
 import { WorldMapNodeDetailCard } from './WorldMapDock.js';
 
 export interface WorldMapZoomControlsProps {
@@ -28,6 +30,15 @@ export function WorldMapZoomControls({
   onReset,
 }: WorldMapZoomControlsProps): JSX.Element | null {
   const { messages } = useI18n();
+  const [panHintFaded, setPanHintFaded] = useState(false);
+
+  useEffect(() => {
+    if (!isCompactViewport || hidden || isZoomedOrPanned || panHintFaded) return;
+    if (typeof window === 'undefined' || typeof window.setTimeout !== 'function') return;
+    const timer = window.setTimeout(() => setPanHintFaded(true), 3800);
+    return () => window.clearTimeout(timer);
+  }, [hidden, isCompactViewport, isZoomedOrPanned, panHintFaded]);
+
   if (hidden) return null;
   const zoomInLabel = messages.mobile.worldMapZoomIn;
   const zoomOutLabel = messages.mobile.worldMapZoomOut;
@@ -46,7 +57,7 @@ export function WorldMapZoomControls({
         style={shortLandscapeBottomStyle}
         className={`pointer-events-auto absolute right-2 ${
           isShortLandscape ? '' : 'bottom-2'
-        } z-30 flex items-center gap-1 rounded-xl border-[2px] border-[#181412] bg-[#0f1913]/92 p-1 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/45 min-[1152px]:bottom-auto min-[1152px]:top-[66px]`}
+        } z-30 flex items-center gap-1 rounded-xl border-[2px] border-[#181412] bg-[#0f1913]/92 p-1 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/45 min-[1152px]:bottom-[138px] min-[1152px]:right-3 min-[1152px]:top-auto`}
       >
         <button
           type="button"
@@ -81,13 +92,13 @@ export function WorldMapZoomControls({
         </button>
       </div>
 
-      {isCompactViewport && !isZoomedOrPanned && (
+      {isCompactViewport && !isZoomedOrPanned && !panHintFaded && (
         <div
           data-testid="world-map-pan-hint"
           style={shortLandscapeBottomStyle}
-          className={`pointer-events-none absolute left-2 ${
+          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 ${
             isShortLandscape ? '' : 'bottom-2'
-          } z-25 rounded-lg border-[1.5px] border-[#181412] bg-[#0e1712]/88 px-2 py-1 text-[10px] font-bold text-[#D7CAB4]`}
+          } z-25 whitespace-nowrap rounded-lg border-[1.5px] border-[#181412] bg-[#0e1712]/82 px-2 py-0.5 text-[9.5px] font-bold text-[#D7CAB4]/95`}
         >
           {panHintLabel}
         </div>
@@ -193,6 +204,30 @@ export function WorldMapBottomDock({
                 size={15}
                 className="shrink-0 -rotate-90 text-[#F4C430]"
               />
+            </button>
+            <button
+              type="button"
+              data-testid="world-map-collapsed-stats-btn"
+              aria-label={messages.pve.heroStatsTitle}
+              title={
+                heroProgress.statPoints > 0
+                  ? messages.pve.statPointsAvailable(heroProgress.statPoints)
+                  : messages.pve.heroStatsTitle
+              }
+              onClick={() => onSetCompactDrawerOpen(true)}
+              className={`inline-flex min-h-10 h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border-[2px] border-[#181412] px-2.5 text-[11px] font-black tabular-nums shadow-[0_2px_0_#12100e] ${
+                heroProgress.statPoints > 0
+                  ? 'bg-gradient-to-b from-[#166534] to-[#0c3a1f] text-[#FEF08A] ring-1 ring-inset ring-[#F4C430]/75'
+                  : 'bg-[#1a160f] text-[#F4D474] ring-1 ring-inset ring-[#d4a44a]/45'
+              }`}
+            >
+              <span>{messages.pve.levelShort(heroProgress.level)}</span>
+              {heroProgress.statPoints > 0 && (
+                <span className="inline-flex items-center gap-0.5 rounded bg-[#0c2617] px-1 py-[1px] text-[9.5px] font-black text-[#6EE7B7]">
+                  <OverworldSpGemIcon />
+                  <span>+{heroProgress.statPoints}</span>
+                </span>
+              )}
             </button>
             <button
               type="button"

@@ -163,6 +163,24 @@ export function computeArenaSafeInsets(params: ComputeArenaSafeInsetsParams): Ar
     Boolean(params.isTouchHud) || isShortLandscape || (isPortrait && vw < 1024);
 
   if (useCompactMobileInsets) {
+    if (params.activePhase === 'LOBBY_WARMUP') {
+      return {
+        top: safeTop + 100,
+        bottom: Math.max(64, safeBottom + 60),
+        left: Math.max(isPortrait ? 8 : 12, safeLeft),
+        right: Math.max(isPortrait ? 8 : 12, safeRight),
+      };
+    }
+
+    if (params.activePhase === 'PVE_TOWN') {
+      return {
+        top: safeTop + 46,
+        bottom: Math.max(58, safeBottom + 54),
+        left: Math.max(isPortrait ? 8 : 12, safeLeft),
+        right: Math.max(isPortrait ? 8 : 12, safeRight),
+      };
+    }
+
     if (isPortrait) {
       // Compact portrait escape mode ("Continue in Portrait"): reserve only slim TouchHudHeader
       // (+ optional top-docked Boss bar) and narrow horizontal margins so fighters stay >= 28 CSS px.

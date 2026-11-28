@@ -63,6 +63,7 @@ export const EN_LORE_EXPANSION_MESSAGES: LoreExpansionMessages = {
       promptInteract: (label) => `[E] ${label}`,
       clickToInteract: 'Press E or click to interact',
       fullMenuButton: 'Town Directory',
+      fullMenuShortButton: 'Directory',
       closeDrawer: 'Close',
       landmarksHeading: 'Sanctuary Landmarks',
       localResidentBadge: 'Local Resident',

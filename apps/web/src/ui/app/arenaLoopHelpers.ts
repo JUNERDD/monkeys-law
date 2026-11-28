@@ -16,8 +16,67 @@ import type {
 } from '../../render/graphicsSettings.js';
 import type { LocalPlayerPredictor } from '../../render/interpolator/localPredictor.js';
 import type { GameTransport } from '../../transport/GameTransport.js';
+import {
+  COMPACT_VIEWPORT_BREAKPOINT_PX,
+  SHORT_LANDSCAPE_MAX_HEIGHT_PX,
+} from '../mobile/useDeviceCapabilities.js';
 import { isMatchActivePhase } from './phaseFlags.js';
 import { resolveAimOriginPlayer } from './pveSessionHelpers.js';
+
+/** Hides the canvas minimap during belt-scroll combat or compact mobile lobby where top bars sit. */
+export function shouldHideMinimapForViewport(
+  phase: GamePhase | undefined,
+  inBeltScrollActive: boolean,
+  isMobileDevice: boolean,
+  canvas: Pick<HTMLCanvasElement, 'clientWidth' | 'clientHeight'>,
+): boolean {
+  if (inBeltScrollActive) return true;
+  if (phase !== 'LOBBY_WARMUP') return false;
+  if (isMobileDevice) return true;
+  const layout = readCanvasLayoutSize(canvas);
+  return (
+    layout !== null &&
+    (layout.width < COMPACT_VIEWPORT_BREAKPOINT_PX || layout.height < SHORT_LANDSCAPE_MAX_HEIGHT_PX)
+  );
+}
+
+export interface MinimapProfileSyncState {
+  lastAppliedShowMinimap: boolean | null;
+  lastAppliedBaseProfile: ResolvedGraphicsProfile | null;
+}
+
+export function syncMinimapProfileOverride(params: {
+  readonly baseProfile: ResolvedGraphicsProfile;
+  readonly phase: GamePhase | undefined;
+  readonly inBeltScrollActive: boolean;
+  readonly isMobileDevice: boolean;
+  readonly canvas: Pick<HTMLCanvasElement, 'clientWidth' | 'clientHeight'>;
+  readonly renderer: ArenaRenderer;
+  readonly state: MinimapProfileSyncState;
+}): void {
+  const { baseProfile, phase, inBeltScrollActive, isMobileDevice, canvas, renderer, state } =
+    params;
+  const hideMinimap = shouldHideMinimapForViewport(
+    phase,
+    inBeltScrollActive,
+    isMobileDevice,
+    canvas,
+  );
+  const desiredMinimap = hideMinimap ? false : baseProfile.showMinimap;
+  if (
+    desiredMinimap === state.lastAppliedShowMinimap &&
+    baseProfile === state.lastAppliedBaseProfile
+  ) {
+    return;
+  }
+  state.lastAppliedShowMinimap = desiredMinimap;
+  state.lastAppliedBaseProfile = baseProfile;
+  renderer.setGraphicsProfile?.(
+    desiredMinimap === baseProfile.showMinimap
+      ? baseProfile
+      : { ...baseProfile, showMinimap: desiredMinimap },
+  );
+}
 
 export interface CanvasResizeGuardState {
   width: number;

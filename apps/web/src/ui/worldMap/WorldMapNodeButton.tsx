@@ -5,6 +5,7 @@ import { pickBilingualText } from '../../i18n/serverText.js';
 import { ArenaIcon } from '../icons.js';
 import { TownBastionGlyph } from '../icons/townEmblems.js';
 import { KINGDOM_COLOR, NODE_KIND_ICON_NAME } from './worldMapGeometry.js';
+import type { WorldMapLabelPlacement } from './worldMapGeometry.js';
 
 export interface WorldMapNodeButtonProps {
   readonly node: PveWorldMapNodeDef;
@@ -14,6 +15,7 @@ export interface WorldMapNodeButtonProps {
   readonly isCurrent: boolean;
   readonly isSelected: boolean;
   readonly compact?: boolean;
+  readonly labelPlacement?: WorldMapLabelPlacement;
   readonly onSelectNode: (nodeId: PveWorldMapNodeId) => void;
 }
 
@@ -25,6 +27,7 @@ export function WorldMapNodeButton({
   isCurrent,
   isSelected,
   compact = false,
+  labelPlacement,
   onSelectNode,
 }: WorldMapNodeButtonProps): JSX.Element {
   const { locale, messages } = useI18n();
@@ -34,6 +37,19 @@ export function WorldMapNodeButton({
   const isTown = node.kind === 'town';
   const isAvailable = (labelUnlocked ?? unlocked) && !completed;
   const alwaysShowLabel = isSelected || isCurrent || isAvailable;
+  const resolvedPlacement: WorldMapLabelPlacement = labelPlacement ?? {
+    vertical: node.y >= 0.76 ? 'above' : 'below',
+    horizontal: node.x <= 0.14 ? 'left' : node.x >= 0.86 ? 'right' : 'center',
+  };
+  const labelPositionClass = `${
+    resolvedPlacement.vertical === 'above' ? 'bottom-full mb-0.5' : 'top-full mt-0.5'
+  } ${
+    resolvedPlacement.horizontal === 'left'
+      ? 'left-0'
+      : resolvedPlacement.horizontal === 'right'
+        ? 'right-0'
+        : 'left-1/2 -translate-x-1/2'
+  }`;
 
   return (
     <button
@@ -121,9 +137,11 @@ export function WorldMapNodeButton({
       <span
         aria-hidden="true"
         data-testid={`map-node-label-${node.id}`}
-        className={`pointer-events-none absolute top-full mt-0.5 whitespace-nowrap rounded-[6px] border-[2px] border-[#181412] bg-[#1e1710] font-black tracking-[0.02em] text-[#FFFDF5] shadow-[0_2.5px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/55 transition-opacity duration-150 ${
+        data-label-vertical={resolvedPlacement.vertical}
+        data-label-horizontal={resolvedPlacement.horizontal}
+        className={`pointer-events-none absolute ${labelPositionClass} whitespace-nowrap rounded-[6px] border-[2px] border-[#181412] bg-[#1e1710] font-black tracking-[0.02em] text-[#FFFDF5] shadow-[0_2.5px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/55 transition-opacity duration-150 ${
           compact
-            ? 'max-w-[92px] truncate px-1.5 py-[1px] text-[8.5px]'
+            ? 'max-w-[84px] truncate px-1 py-[1px] text-[8px] leading-tight'
             : 'px-2 py-[2px] text-[10px]'
         } ${alwaysShowLabel ? 'z-30 opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
       >

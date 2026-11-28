@@ -58,6 +58,7 @@ export interface LoreExpansionMessages {
       readonly promptInteract: (label: string) => string;
       readonly clickToInteract: string;
       readonly fullMenuButton: string;
+      readonly fullMenuShortButton: string;
       readonly closeDrawer: string;
       readonly landmarksHeading: string;
       readonly localResidentBadge: string;
