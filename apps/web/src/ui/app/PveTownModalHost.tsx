@@ -150,7 +150,7 @@ export function PveTownModalHost({
 
   return (
     <LazyModalErrorBoundary zIndex="modal" resetKey="PVE_TOWN">
-      <LazyTownHubOverlay pveState={activePveState} {...sharedProps} />
+      <LazyTownHubOverlay pveState={activePveState} isLocalSolo={isLocalSolo} {...sharedProps} />
     </LazyModalErrorBoundary>
   );
 }

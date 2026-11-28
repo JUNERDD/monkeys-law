@@ -53,6 +53,7 @@ import {
   isModalBlockingPhase,
   isWalkableTownPhase,
 } from '../ui/app/phaseFlags.js';
+import { shouldSyncCampaignProgressInPhase } from '../ui/app/pveSessionHelpers.js';
 import { CutsceneSkipOverlay } from '../ui/banners/CutsceneSkipOverlay.js';
 import { PveHeroPortrait } from '../ui/banners/PveHeroPortrait.js';
 import { PveHeroStatusStrip } from '../ui/banners/PveHeroStatusStrip.js';
@@ -69,6 +70,7 @@ import {
   resolveTownBackdrop,
 } from '../ui/story/storyCgCatalog.js';
 import { RiftCrucibleGateModal } from '../ui/town/RiftCrucibleGateModal.js';
+import { TownHubOverlay } from '../ui/town/TownHubOverlay.js';
 import { WalkableTownHud } from '../ui/town/WalkableTownHud.js';
 import { WalkableTownPropDrawer } from '../ui/town/WalkableTownPropDrawer.js';
 import {
@@ -824,6 +826,46 @@ describe('Direct helper unit coverage (fighterUnlockHelpers, walkableTownHelpers
       }),
     );
     expect(offlineGateHtml).toContain('data-testid="rift-gate-deck-input" disabled=""');
+
+    // #53 Finding #2: TownHubOverlay propagates isLocalSolo to RiftCrucibleGateModal
+    const offlineTownHubHtml = renderLocale(
+      'en',
+      createElement(TownHubOverlay, {
+        isHost: true,
+        isLocalSolo: true,
+        initialRiftGateOpen: true,
+        onTalkNpc: vi.fn(),
+        onOrderMeal: vi.fn(),
+        onAcceptBounty: vi.fn(),
+        onClaimBounty: vi.fn(),
+        onBuyCurio: vi.fn(),
+        onLeaveTown: vi.fn(),
+        onEnterPvpMode: vi.fn(),
+        onOpenDeckReplay: vi.fn(),
+      }),
+    );
+    expect(offlineTownHubHtml).toContain('data-testid="rift-crucible-gate-modal"');
+    expect(offlineTownHubHtml).toContain('data-testid="rift-gate-deck-input" disabled=""');
+
+    // #53 Finding #3: Fresh empty-progress host still syncs profileId in LOBBY_WARMUP
+    const emptyProgress = {
+      completedChapters: [],
+      completedSideQuests: [],
+      discoveredSecrets: [],
+    };
+    expect(shouldSyncCampaignProgressInPhase(true, true, 'LOBBY_WARMUP', emptyProgress)).toBe(
+      false,
+    );
+    expect(
+      shouldSyncCampaignProgressInPhase(true, true, 'LOBBY_WARMUP', emptyProgress, profileId),
+    ).toBe(true);
+    expect(
+      shouldSyncCampaignProgressInPhase(true, true, 'ROUND_ACTIVE', emptyProgress, profileId),
+    ).toBe(false);
+    const emptySyncMsg = buildV4SyncCampaignProgressMessage(emptyProgress, 0, profileId) as {
+      readonly profileId?: string;
+    };
+    expect(emptySyncMsg.profileId).toBe(profileId);
   });
 
   it('parses, merges, and diffs ConservedEpochState and activeCutscene via epochProgressMerge', () => {

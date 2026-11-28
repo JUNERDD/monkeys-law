@@ -5,6 +5,7 @@ import {
   incrementSketchBrawlMatchCount,
   loadOrCreateEpochProfileId,
   loadSketchBrawlMatchCount,
+  saveSketchBrawlMatchCount,
 } from '../../storage.js';
 import type { GameTransport } from '../../transport/GameTransport.js';
 import {
@@ -18,6 +19,7 @@ import {
 import type { IncomingCampaignProgress, LocalCampaignProgress } from './campaignProgressStorage.js';
 import {
   buildV4SyncCampaignProgressMessage,
+  parseConservedEpochState,
   withSketchBrawlVesperUnlock,
 } from './epochProgressMerge.js';
 import { shouldSyncCampaignProgressInPhase } from './pveSessionHelpers.js';
@@ -37,6 +39,7 @@ export interface UseCampaignProgressResult {
 export function useCampaignProgress(
   transport: Pick<GameTransport, 'syncCampaignProgress'> & {
     readonly send?: GameTransport['send'];
+    readonly isLocalSolo?: GameTransport['isLocalSolo'];
   },
   isInRoom: boolean,
   isHost: boolean,
@@ -122,6 +125,52 @@ export function useCampaignProgress(
   }, []);
 
   useEffect(() => {
+    const isSolo = typeof transport.isLocalSolo === 'function' && transport.isLocalSolo();
+    if (!isInRoom || !isHost || isSolo || !epochProfileId || typeof fetch !== 'function') {
+      return undefined;
+    }
+    const controller = new AbortController();
+    void fetch(`/api/epoch/${encodeURIComponent(epochProfileId)}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: unknown) => {
+        if (!body || typeof body !== 'object') return;
+        const record = body as {
+          readonly epochState?: unknown;
+          readonly sketchBrawlMatches?: unknown;
+        };
+        const remoteEpoch = parseConservedEpochState(record.epochState);
+        const remoteSketch =
+          typeof record.sketchBrawlMatches === 'number' &&
+          Number.isFinite(record.sketchBrawlMatches)
+            ? Math.max(0, Math.min(9999, Math.floor(record.sketchBrawlMatches)))
+            : 0;
+        if (remoteSketch > 0) {
+          setSketchBrawlMatches((prev) => {
+            const next = Math.max(prev, remoteSketch);
+            if (next !== prev) saveSketchBrawlMatchCount(next);
+            return next;
+          });
+        }
+        if (remoteEpoch) {
+          setCampaignProgress((prev) => {
+            const merged = mergeAndPersistCampaignProgress(prev, {
+              completedChapters: [],
+              completedSideQuests: [],
+              discoveredSecrets: [],
+              schemaVersion: 4,
+              epochState: remoteEpoch,
+            });
+            return merged.changed ? merged.progress : prev;
+          });
+        }
+      })
+      .catch(() => {
+        // Best-effort profile hydration; local storage & live room sync remain authoritative.
+      });
+    return () => controller.abort();
+  }, [isInRoom, isHost, epochProfileId, transport]);
+
+  useEffect(() => {
     const merged = mergeCampaignProgress(campaignProgress, loadLocalCampaignProgress()).progress;
     const syncedEpoch = withSketchBrawlVesperUnlock(merged.epochState, sketchBrawlMatches);
     const withSketchUnlock: LocalCampaignProgress = syncedEpoch
@@ -131,7 +180,15 @@ export function useCampaignProgress(
           epochState: syncedEpoch,
         }
       : merged;
-    if (!shouldSyncCampaignProgressInPhase(isInRoom, isHost, activePhase, withSketchUnlock)) {
+    if (
+      !shouldSyncCampaignProgressInPhase(
+        isInRoom,
+        isHost,
+        activePhase,
+        withSketchUnlock,
+        epochProfileId,
+      )
+    ) {
       return;
     }
     if (isHost) {

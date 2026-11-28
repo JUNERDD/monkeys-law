@@ -169,6 +169,7 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
         pveState={pveState}
         localPlayerId={localPlayerId}
         isHost={isHost}
+        isLocalSolo={isLocalSolo}
         fallbackPartyGold={partyGold}
         fallbackHeroProgress={heroProgress}
         fallbackForgedGear={forgedGear}
@@ -205,7 +206,7 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
       role="region"
       aria-label={wtText.hudAria}
       data-testid="walkable-town-hud"
-      className="pointer-events-none fixed inset-0 z-35 flex flex-col justify-between px-3 pb-12 pt-11 sm:px-4"
+      className="pointer-events-none fixed inset-0 z-35 flex flex-col justify-between px-3 pb-12 pt-12 sm:px-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">

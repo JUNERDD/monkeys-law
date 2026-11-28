@@ -43,7 +43,9 @@ export interface TownHubOverlayProps {
   readonly pveState?: PackedPveState | null;
   readonly localPlayerId?: string | null;
   readonly isHost: boolean;
+  readonly isLocalSolo?: boolean;
   readonly initialTab?: TownDistrictTab;
+  readonly initialRiftGateOpen?: boolean;
   readonly sketchBrawlMatches?: number;
   readonly fallbackTownId?: PveTownId;
   readonly fallbackPartyGold?: number;
@@ -91,7 +93,9 @@ function TownHubOverlayInner({
   pveState = null,
   localPlayerId = null,
   isHost,
+  isLocalSolo = false,
   initialTab = 'npcs',
+  initialRiftGateOpen = false,
   sketchBrawlMatches = 0,
   fallbackTownId = 'town_oakhaven',
   fallbackPartyGold = 0,
@@ -118,7 +122,7 @@ function TownHubOverlayInner({
   const { locale, messages } = useI18n();
   const [activeTab, setActiveTab] = useState<TownDistrictTab>(initialTab);
   const [statsOpen, setStatsOpen] = useState(false);
-  const [riftGateOpen, setRiftGateOpen] = useState(false);
+  const [riftGateOpen, setRiftGateOpen] = useState(initialRiftGateOpen);
   const [armoryState, setArmoryState] = useState<{ open: boolean; tab: ArmoryTab }>({
     open: false,
     tab: 'weapons',
@@ -301,6 +305,7 @@ function TownHubOverlayInner({
       {riftGateOpen && onEnterPvpMode && onOpenDeckReplay && (
         <RiftCrucibleGateModal
           isHost={isHost}
+          isLocalSolo={isLocalSolo}
           sketchBrawlMatches={sketchBrawlMatches}
           onEnterPvpMode={onEnterPvpMode}
           onOpenDeckReplay={onOpenDeckReplay}
