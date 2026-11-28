@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n/index.js';
 import { getNextCameraMode } from '../cameraMode.js';
 import type { CameraMode } from '../cameraMode.js';
 import { ArenaIcon } from '../icons.js';
+import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
 
 export type MediaControlVariant = 'toolbar' | 'rail' | 'compact';
 
@@ -128,8 +129,14 @@ export function MuteToggleButton({
   muted,
   onToggleMute,
   variant,
-}: MuteToggleButtonProps): JSX.Element {
+}: MuteToggleButtonProps): JSX.Element | null {
   const { messages } = useI18n();
+  const { isCompactViewport } = useDeviceCapabilities();
+
+  if (variant === 'mobileFab' && !isCompactViewport) {
+    return null;
+  }
+
   const label = muted ? messages.common.unmuteTitle : messages.common.muteTitle;
 
   const className =
@@ -140,7 +147,7 @@ export function MuteToggleButton({
             muted ? 'va-hardware-switch' : 'va-hardware-switch-active'
           }`
         : variant === 'mobileFab'
-          ? 'va-hardware-switch fixed bottom-3 left-3 z-35 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl md:hidden'
+          ? 'va-hardware-switch fixed z-35 inline-flex min-h-12 min-w-12 h-12 w-12 cursor-pointer items-center justify-center rounded-xl'
           : `relative inline-flex h-8 w-[29px] cursor-pointer items-center justify-center rounded-[10px] 2xl:h-10 2xl:w-10 2xl:rounded-[11px] ${
               muted ? 'va-hardware-switch' : 'va-hardware-switch-active'
             }`;
@@ -148,9 +155,19 @@ export function MuteToggleButton({
   const iconSize =
     variant === 'mobileFab' ? 18 : variant === 'toolbar' ? 17 : variant === 'rail' ? 15 : 14;
 
+  const mobileFabStyle =
+    variant === 'mobileFab'
+      ? {
+          bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+          left: 'calc(env(safe-area-inset-left, 0px) + 12px)',
+        }
+      : undefined;
+
   return (
     <button
       type="button"
+      data-testid={variant === 'mobileFab' ? 'mobile-mute-fab' : undefined}
+      style={mobileFabStyle}
       onClick={(ev) => {
         onToggleMute();
         ev.currentTarget.blur();

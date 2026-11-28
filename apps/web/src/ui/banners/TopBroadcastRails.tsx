@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/index.js';
 import type { CameraMode } from '../cameraMode.js';
 import { ArenaIcon, FighterAvatar } from '../icons.js';
 import { LanguageToggle } from '../LanguageToggle.js';
+import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
 import {
   CameraCycleButton,
   MusicToggleButton,
@@ -64,6 +65,7 @@ function TopBroadcastRailsInner({
   onOpenCodex,
 }: TopBroadcastRailsProps): JSX.Element {
   const { messages } = useI18n();
+  const { isCompactViewport } = useDeviceCapabilities();
   const isDangerClock = suddenDeath || shrinkWarning;
   const showMatchTimer = !(isPveActive && phase === 'ROUND_ACTIVE');
 
@@ -74,7 +76,11 @@ function TopBroadcastRailsInner({
         <aside
           aria-label={messages.phaseBanners.matchStandingsAria}
           data-testid="pvp-standings-crest"
-          className="va-crest-plaque fixed left-3 top-2 z-30 hidden h-12 items-center gap-2 rounded-[14px] px-2.5 xl:flex"
+          style={{
+            top: 'calc(env(safe-area-inset-top, 0px) + 8px)',
+            left: 'calc(env(safe-area-inset-left, 0px) + 12px)',
+          }}
+          className="va-crest-plaque fixed z-30 hidden h-12 items-center gap-2 rounded-[14px] px-2.5 xl:flex"
         >
           <PlaqueCornerRivets />
 
@@ -140,8 +146,15 @@ function TopBroadcastRailsInner({
       )}
 
       {/* Top-Right Lobby Hardware Switch Rail */}
-      {isLobbyPhase && (
-        <div className="fixed right-2 top-2 z-30 hidden h-11 items-center gap-1.5 md:flex 2xl:right-3">
+      {isLobbyPhase && !isCompactViewport && (
+        <div
+          data-testid="lobby-desktop-hardware-rail"
+          style={{
+            top: 'calc(env(safe-area-inset-top, 0px) + 8px)',
+            right: 'calc(env(safe-area-inset-right, 0px) + 8px)',
+          }}
+          className="fixed z-30 flex h-11 items-center gap-1.5"
+        >
           {onOpenCodex && (
             <button
               type="button"
@@ -177,7 +190,11 @@ function TopBroadcastRailsInner({
       {isMatchActivePhase && !isBeltScrollHud && (
         <div
           data-testid="pvp-match-banner"
-          className="pointer-events-none fixed right-2 top-[58px] z-30 flex items-center gap-1.5 xl:right-3 xl:top-2"
+          style={{
+            right: 'calc(env(safe-area-inset-right, 0px) + 8px)',
+            paddingTop: 'env(safe-area-inset-top, 0px)',
+          }}
+          className="pointer-events-none fixed top-[58px] z-30 flex items-center gap-1.5 xl:top-2"
         >
           {isPveActive && onOpenCodex && (
             <button

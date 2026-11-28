@@ -32,7 +32,14 @@ export function LobbyFighterPickerTray({
       />
       <section
         aria-label={messages.lobby.fighterRosterAria}
-        className="va-medieval-panel va-pop-in va-scrollbar pointer-events-auto fixed inset-x-3 bottom-4 z-45 mx-auto max-h-[calc(100dvh-2rem)] max-w-4xl overflow-y-auto rounded-2xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] p-4 shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 sm:bottom-6"
+        style={{
+          bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+          left: 'calc(env(safe-area-inset-left, 0px) + 12px)',
+          right: 'calc(env(safe-area-inset-right, 0px) + 12px)',
+          maxHeight:
+            'calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
+        }}
+        className="va-medieval-panel va-pop-in va-scrollbar pointer-events-auto fixed z-45 mx-auto max-w-4xl overflow-y-auto rounded-2xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] p-4 shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45"
       >
         <div className="flex items-center justify-between gap-3 border-b-2 border-[#181412]/70 pb-3">
           <div className="min-w-0">
@@ -47,7 +54,7 @@ export function LobbyFighterPickerTray({
             type="button"
             aria-label={messages.common.close}
             onClick={onClose}
-            className="va-btn-brawler-utility inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg"
+            className="va-btn-brawler-utility inline-flex min-h-10 min-w-10 h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg"
           >
             <ArenaIcon name="close" size={16} />
           </button>

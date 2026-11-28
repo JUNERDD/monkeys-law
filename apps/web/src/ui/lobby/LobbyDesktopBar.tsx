@@ -11,6 +11,7 @@ import { useI18n } from '../../i18n/index.js';
 import { PlaqueCornerRivets } from '../banners/HeroDockArtwork.js';
 import { ArenaIcon, FighterAvatar } from '../icons.js';
 import type { LobbyActiveDrawer, LobbyModeGroup } from '../LobbyOverlay.js';
+import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
 import { LobbyDesktopMapStrip } from './LobbyDesktopMapStrip.js';
 
 export interface LobbyDesktopBarProps {
@@ -61,8 +62,14 @@ export function LobbyDesktopBar({
   onSelectMap,
   onOpenCodex,
   onStartMatch,
-}: LobbyDesktopBarProps): JSX.Element {
+}: LobbyDesktopBarProps): JSX.Element | null {
   const { messages } = useI18n();
+  const { isCompactViewport } = useDeviceCapabilities();
+
+  if (isCompactViewport) {
+    return null;
+  }
+
   const activeFighterDef = FIGHTER_BY_ID[activeFighterId];
   const activeFighterText = messages.fighters[activeFighterId];
   const activeDiffPreset = getDifficultyPreset(activeDifficulty);
@@ -74,7 +81,12 @@ export function LobbyDesktopBar({
   return (
     <div
       data-testid="lobby-staging-banner"
-      className="va-lobby-stage-banner pointer-events-auto fixed inset-x-3 bottom-2.5 z-30 mx-auto hidden h-[60px] max-w-[1440px] items-center justify-between gap-2 rounded-[16px] px-3.5 md:flex"
+      style={{
+        bottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)',
+        left: 'calc(env(safe-area-inset-left, 0px) + 12px)',
+        right: 'calc(env(safe-area-inset-right, 0px) + 12px)',
+      }}
+      className="va-lobby-stage-banner pointer-events-auto fixed z-30 mx-auto flex h-[60px] max-w-[1440px] items-center justify-between gap-2 rounded-[16px] px-3.5"
     >
       <PlaqueCornerRivets gilded />
 

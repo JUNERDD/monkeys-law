@@ -16,10 +16,12 @@ import type {
 import { memo, useMemo, useState } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
+import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
+import { useTouchPanZoom } from '../mobile/useTouchPanZoom.js';
 import { useModalEscape } from '../shared/modalStack.js';
 import { BlacksmithArmoryModal } from './BlacksmithArmoryModal.js';
-import { HeroStatsPanel } from './HeroStatsPanel.js';
-import { WorldMapHeader, WorldMapNodeDetailCard } from './WorldMapDock.js';
+import { WorldMapBottomDock, WorldMapZoomControls } from './WorldMapBottomDrawer.js';
+import { WorldMapHeader } from './WorldMapDock.js';
 import { WorldMapNodes } from './WorldMapNodes.js';
 
 export interface WorldMapOverlayProps {
@@ -102,7 +104,10 @@ function WorldMapOverlayInner({
   onClose,
 }: WorldMapOverlayProps): JSX.Element {
   const { messages } = useI18n();
+  const { isCompactViewport } = useDeviceCapabilities();
+  const panZoom = useTouchPanZoom();
   const [armoryOpen, setArmoryOpen] = useState(false);
+  const [compactDrawerOpen, setCompactDrawerOpen] = useState(true);
 
   useModalEscape(variant === 'drawer' && !armoryOpen && Boolean(onClose), 'modal', () => {
     onClose?.();
@@ -184,6 +189,7 @@ function WorldMapOverlayInner({
 
   const handleSelectPin = (nodeId: PveWorldMapNodeId) => {
     setSelectedNodeId(nodeId);
+    setCompactDrawerOpen(true);
     if (!isHost || !unlockedNodeSet.has(nodeId)) return;
     if (serverUnlockedNodeSet.has(nodeId)) onSelectNode?.(nodeId);
     const def = PVE_WORLD_MAP_NODE_BY_ID[nodeId];
@@ -221,23 +227,39 @@ function WorldMapOverlayInner({
       aria-modal="true"
       aria-label={messages.pve.worldMapTitle}
       data-testid="pve-world-map-overlay"
-      className="va-scrollbar fixed inset-0 z-45 flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-y-auto bg-[#07100a] min-[1152px]:flex-row min-[1152px]:items-center min-[1152px]:justify-center min-[1152px]:overflow-hidden"
+      className="fixed inset-0 z-45 flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden bg-[#07100a] min-[1152px]:flex-row min-[1152px]:items-center min-[1152px]:justify-center"
     >
-      {/* Full-Bleed Edge-to-Edge Storybook War-Table Map Stage (>=1152px) / In-Flow Stage (<1152px) */}
+      {/* Full-Stage Interactive Map Viewport (Touch Pan / Pinch-Zoom / Double-Tap Reset) */}
       <div
+        ref={panZoom.stageRef}
         data-testid="pve-world-map-stage"
-        className="relative order-2 flex aspect-[16/9] w-full shrink-0 items-center justify-center overflow-hidden [container-type:size] min-[1152px]:order-none min-[1152px]:aspect-auto min-[1152px]:h-full"
+        onPointerDown={panZoom.onPointerDown}
+        onPointerMove={panZoom.onPointerMove}
+        onPointerUp={panZoom.onPointerUp}
+        onPointerCancel={panZoom.onPointerCancel}
+        onClickCapture={panZoom.onClickCapture}
+        className="relative order-2 flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden touch-none [container-type:size] min-[1152px]:order-none min-[1152px]:h-full"
       >
         <WorldMapNodes
           currentNodeId={currentNodeId}
           selectedNodeId={selectedNodeId}
           unlockedNodeSet={unlockedNodeSet}
           completedNodeSet={completedNodeSet}
+          mapPlaneStyle={panZoom.mapPlaneStyle}
           onSelectNode={handleSelectPin}
+        />
+
+        <WorldMapZoomControls
+          scale={panZoom.transform.scale}
+          isCompactViewport={isCompactViewport}
+          isZoomedOrPanned={panZoom.isZoomedOrPanned}
+          onZoomIn={panZoom.zoomIn}
+          onZoomOut={panZoom.zoomOut}
+          onReset={panZoom.reset}
         />
       </div>
 
-      {/* Floating Top War-Table Crests (>=1152px) / In-Flow Header (<1152px so 22 nodes stay unobstructed) */}
+      {/* Floating Top War-Table Crests (>=1152px) / In-Flow Header (<1152px) */}
       <WorldMapHeader
         partyGold={partyGold}
         potions={heroProgress.potions}
@@ -247,27 +269,24 @@ function WorldMapOverlayInner({
         {...(onClose ? { onClose } : {})}
       />
 
-      {/* Two Sculpted Bottom Corner Game Plaques (Floating at >=1152px with open center; In-Flow <1152px) */}
-      <div className="order-3 z-30 flex shrink-0 flex-col items-stretch gap-2 px-2 pb-2 pt-2 md:flex-row md:items-end md:justify-between min-[1152px]:pointer-events-none min-[1152px]:order-none min-[1152px]:absolute min-[1152px]:inset-x-3 min-[1152px]:bottom-3 min-[1152px]:p-0">
-        <WorldMapNodeDetailCard
-          selectedNode={selectedNode}
-          isHost={isHost}
-          isSelectedUnlocked={isSelectedUnlocked}
-          isSelectedCompleted={isSelectedCompleted}
-          canMarchHere={canMarchHere}
-          kindLabel={kindLabel}
-          enterLabel={enterLabel}
-          onMarchHere={() => onSelectNode?.(selectedNode.id)}
-          onEnterSelected={handleEnterSelected}
-        />
-
-        <HeroStatsPanel
-          heroProgress={heroProgress}
-          partyGold={partyGold}
-          canAllocate={Boolean(onAllocateStat)}
-          onAllocateStat={(stat) => onAllocateStat?.(stat)}
-        />
-      </div>
+      <WorldMapBottomDock
+        isCompactViewport={isCompactViewport}
+        compactDrawerOpen={compactDrawerOpen}
+        onSetCompactDrawerOpen={setCompactDrawerOpen}
+        selectedNode={selectedNode}
+        isHost={isHost}
+        isSelectedUnlocked={isSelectedUnlocked}
+        isSelectedCompleted={isSelectedCompleted}
+        canMarchHere={canMarchHere}
+        kindLabel={kindLabel}
+        enterLabel={enterLabel}
+        heroProgress={heroProgress}
+        partyGold={partyGold}
+        canAllocate={Boolean(onAllocateStat)}
+        onMarchHere={() => onSelectNode?.(selectedNode.id)}
+        onEnterSelected={handleEnterSelected}
+        onAllocateStat={(stat) => onAllocateStat?.(stat)}
+      />
 
       {armoryOpen && (
         <BlacksmithArmoryModal

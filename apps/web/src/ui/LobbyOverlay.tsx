@@ -15,7 +15,6 @@ import type { JSX } from 'react';
 import { useI18n } from '../i18n/index.js';
 import type { GraphicsQualityTier, GraphicsSettings } from '../render/graphicsSettings.js';
 import type { LocalCampaignProgress } from './app/campaignProgressStorage.js';
-import { LazyWorldMapOverlay } from './app/lazyModals.js';
 import { DEFAULT_CAMERA_MODE } from './cameraMode.js';
 import type { CameraMode } from './cameraMode.js';
 import { LobbyDesktopBar } from './lobby/LobbyDesktopBar.js';
@@ -23,6 +22,7 @@ import { LobbyFighterPickerTray } from './lobby/LobbyFighterPickerTray.js';
 import { LobbyMissionPickerPopover } from './lobby/LobbyMissionPickerPopover.js';
 import { LobbyMobileBars } from './lobby/LobbyMobileBars.js';
 import { LobbySetupDrawer } from './lobby/LobbySetupDrawer.js';
+import { LobbyWorldMapDrawer } from './lobby/LobbyWorldMapDrawer.js';
 import {
   canStartLobbyMatch,
   deriveLobbyRoomView,
@@ -30,7 +30,7 @@ import {
 } from './lobby/lobbyRoomView.js';
 import type { LobbyActiveDrawer, LobbyModeGroup } from './lobby/lobbyRoomView.js';
 import { resolveEffectiveLobbyDrawer, useLobbyController } from './lobby/useLobbyController.js';
-import { LazyModalErrorBoundary } from './shared/LazyModalErrorBoundary.js';
+import { useDeviceCapabilities } from './mobile/useDeviceCapabilities.js';
 
 export { canStartLobbyMatch, resolveEffectiveLobbyDrawer, resolveLobbyModeGroup };
 export type { LobbyActiveDrawer, LobbyModeGroup };
@@ -110,6 +110,7 @@ function LobbyOverlayInner({
   onLeaveRoom,
 }: LobbyOverlayProps): JSX.Element {
   const { messages } = useI18n();
+  const { isCompactViewport } = useDeviceCapabilities();
   const [worldMapDrawerOpen, setWorldMapDrawerOpen] = useState(false);
   const roomView = deriveLobbyRoomView(roomState, messages);
   const {
@@ -190,99 +191,81 @@ function LobbyOverlayInner({
       )}
 
       {worldMapDrawerOpen && isPve && (
-        <LazyModalErrorBoundary
-          zIndex="top"
+        <LobbyWorldMapDrawer
+          roomState={roomState}
+          localPlayerId={localPlayerId}
+          isHost={isHost}
+          activeMissionId={activeMissionId}
+          {...(campaignProgress ? { campaignProgress } : {})}
+          onSelectMission={controller.handleSelectMission}
+          {...(onSelectNode ? { onSelectNode } : {})}
+          {...(onEnterNode ? { onEnterNode } : {})}
+          {...(onAllocateStat ? { onAllocateStat } : {})}
+          {...(onEquipLoadout ? { onEquipLoadout } : {})}
+          {...(onBuyItem ? { onBuyItem } : {})}
+          {...(onOpenCodex ? { onOpenCodex } : {})}
           onClose={() => {
             setWorldMapDrawerOpen(false);
             onDrawerOpenChange?.(false);
           }}
-        >
-          <LazyWorldMapOverlay
-            pveState={roomState.pveState ?? null}
-            localPlayerId={localPlayerId}
-            isHost={isHost}
-            variant="drawer"
-            activeMissionId={activeMissionId}
-            {...(campaignProgress?.unlockedNodeIds
-              ? { fallbackUnlockedNodeIds: campaignProgress.unlockedNodeIds }
-              : {})}
-            {...(campaignProgress?.completedNodeIds
-              ? { fallbackCompletedNodeIds: campaignProgress.completedNodeIds }
-              : {})}
-            {...(campaignProgress?.partyGold !== undefined
-              ? { fallbackPartyGold: campaignProgress.partyGold }
-              : {})}
-            {...(campaignProgress?.heroProgress
-              ? { fallbackHeroProgress: campaignProgress.heroProgress }
-              : {})}
-            {...(campaignProgress?.forgedGear
-              ? { fallbackForgedGear: campaignProgress.forgedGear }
-              : {})}
-            onSelectMission={controller.handleSelectMission}
-            {...(onSelectNode ? { onSelectNode } : {})}
-            {...(onEnterNode
-              ? {
-                  onEnterNode: (nodeId) => {
-                    onEnterNode(nodeId);
-                    setWorldMapDrawerOpen(false);
-                    onDrawerOpenChange?.(false);
-                  },
-                }
-              : {})}
-            {...(onAllocateStat ? { onAllocateStat } : {})}
-            {...(onEquipLoadout ? { onEquipLoadout } : {})}
-            {...(onBuyItem ? { onBuyItem } : {})}
-            {...(onOpenCodex ? { onOpenCodex } : {})}
-            onClose={() => {
-              setWorldMapDrawerOpen(false);
-              onDrawerOpenChange?.(false);
-            }}
-          />
-        </LazyModalErrorBoundary>
+        />
       )}
 
-      <LobbyDesktopBar
-        roomState={roomState}
-        isHost={isHost}
-        isPve={isPve}
-        canStart={canStart}
-        hasDeck={hasDeck}
-        copied={controller.copied}
-        effectiveDrawer={controller.effectiveDrawer}
-        modeGroup={modeGroup}
-        modeOptions={modeOptions}
-        activeFighterId={activeFighterId}
-        activeMission={activeMission}
-        activeMapId={activeMapId}
-        activeDifficulty={activeDifficulty}
-        discoveredSecretsCount={discoveredSecretsSet.size}
-        startButtonLabel={startButtonLabel}
-        onCopyInvite={() => {
-          void controller.handleCopyInvite();
-        }}
-        onLeaveRoom={onLeaveRoom}
-        onToggleDrawer={controller.toggleDrawer}
-        onSelectModeGroup={controller.handleSelectModeGroup}
-        onSelectMap={controller.handleSelectMap}
-        onOpenCodex={onOpenCodex}
-        onStartMatch={onStartMatch}
-      />
-
-      <LobbyMobileBars
-        roomState={roomState}
-        isHost={isHost}
-        canStart={canStart}
-        copied={controller.copied}
-        setupOpen={controller.effectiveDrawer === 'setup'}
-        activeFighterId={activeFighterId}
-        startButtonLabel={startButtonLabel}
-        onCopyInvite={() => {
-          void controller.handleCopyInvite();
-        }}
-        onToggleDrawer={controller.toggleDrawer}
-        onLeaveRoom={onLeaveRoom}
-        onStartMatch={onStartMatch}
-      />
+      {!isCompactViewport ? (
+        <LobbyDesktopBar
+          roomState={roomState}
+          isHost={isHost}
+          isPve={isPve}
+          canStart={canStart}
+          hasDeck={hasDeck}
+          copied={controller.copied}
+          effectiveDrawer={controller.effectiveDrawer}
+          modeGroup={modeGroup}
+          modeOptions={modeOptions}
+          activeFighterId={activeFighterId}
+          activeMission={activeMission}
+          activeMapId={activeMapId}
+          activeDifficulty={activeDifficulty}
+          discoveredSecretsCount={discoveredSecretsSet.size}
+          startButtonLabel={startButtonLabel}
+          onCopyInvite={() => {
+            void controller.handleCopyInvite();
+          }}
+          onLeaveRoom={onLeaveRoom}
+          onToggleDrawer={controller.toggleDrawer}
+          onSelectModeGroup={controller.handleSelectModeGroup}
+          onSelectMap={controller.handleSelectMap}
+          onOpenCodex={onOpenCodex}
+          onStartMatch={onStartMatch}
+        />
+      ) : (
+        <LobbyMobileBars
+          roomState={roomState}
+          isHost={isHost}
+          isPve={isPve}
+          canStart={canStart}
+          copied={controller.copied}
+          setupOpen={controller.effectiveDrawer === 'setup'}
+          fighterOpen={controller.effectiveDrawer === 'fighter'}
+          activeFighterId={activeFighterId}
+          startButtonLabel={startButtonLabel}
+          onCopyInvite={() => {
+            void controller.handleCopyInvite();
+          }}
+          onToggleDrawer={controller.toggleDrawer}
+          onOpenWorldMap={
+            isPve
+              ? () => {
+                  controller.closeDrawer();
+                  setWorldMapDrawerOpen(true);
+                  onDrawerOpenChange?.(true);
+                }
+              : undefined
+          }
+          onLeaveRoom={onLeaveRoom}
+          onStartMatch={onStartMatch}
+        />
+      )}
 
       {controller.effectiveDrawer === 'setup' && (
         <LobbySetupDrawer

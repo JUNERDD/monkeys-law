@@ -5,6 +5,7 @@ import type { FormEvent, JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
 import { ArenaIcon } from '../icons.js';
+import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
 import { ArtImage } from '../primitives.js';
 import { CrossroadsResolutionCard } from './CrossroadsResolutionCard.js';
 
@@ -33,6 +34,7 @@ function CrossroadsBargainModalInner({
   onContinueFromCrossroads,
 }: CrossroadsBargainModalProps): JSX.Element | null {
   const { locale, messages } = useI18n();
+  const { isShortLandscape } = useDeviceCapabilities();
   const [wishText, setWishText] = useState('');
   const crossroads = pveState.crossroads;
   if (!crossroads) return null;
@@ -56,16 +58,30 @@ function CrossroadsBargainModalInner({
       role="dialog"
       aria-modal="true"
       aria-label={messages.pve.crossroadsTitle}
-      className="fixed inset-0 z-45 flex items-center justify-center overflow-y-auto bg-[var(--surface-scrim-matte)] p-4"
+      data-testid="crossroads-bargain-overlay"
+      style={{
+        paddingTop: 'max(12px, env(safe-area-inset-top, 0px))',
+        paddingBottom: 'max(12px, env(safe-area-inset-bottom, 0px))',
+        paddingLeft: 'max(12px, env(safe-area-inset-left, 0px))',
+        paddingRight: 'max(12px, env(safe-area-inset-right, 0px))',
+      }}
+      className="va-scrollbar fixed inset-0 z-45 flex flex-col items-center overflow-y-auto bg-[var(--surface-scrim-matte)] p-3 sm:p-4"
     >
-      <div className="va-pop-in relative w-full max-w-3xl overflow-hidden rounded-3xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#a855f7]/60">
+      <div
+        data-testid="crossroads-bargain-card"
+        className="va-pop-in relative my-auto w-full max-w-3xl shrink-0 overflow-hidden rounded-3xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#a855f7]/60"
+      >
         <div
           aria-hidden="true"
           className="h-1 w-full bg-gradient-to-r from-[#7e22ce] via-[#f4c430] to-[#7e22ce]"
         />
 
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#181412] bg-gradient-to-r from-[#1c102b] via-[#221633] to-[#1a1324] px-6 py-3.5">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#181412] bg-gradient-to-r from-[#1c102b] via-[#221633] to-[#1a1324] px-4 sm:px-6 ${
+            isShortLandscape ? 'py-2.5' : 'py-3.5'
+          }`}
+        >
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#181412] bg-[#2a210a] px-2.5 py-0.5 text-[11px] font-extrabold text-[#f4c430]">
               <ArenaIcon name="flame" size={12} className="shrink-0 text-[#fb923c]" />
@@ -86,10 +102,16 @@ function CrossroadsBargainModalInner({
         </div>
 
         {/* Chronicler Portrait + NPC Prompt */}
-        <div className="grid grid-cols-1 gap-5 px-6 py-5 sm:grid-cols-[148px_1fr] sm:items-center">
+        <div
+          className={`grid grid-cols-1 gap-4 px-4 sm:grid-cols-[148px_1fr] sm:items-center sm:px-6 ${
+            isShortLandscape ? 'py-3' : 'py-5'
+          }`}
+        >
           <div className="mx-auto flex flex-col items-center sm:mx-0">
             <div
-              className="relative h-36 w-36 overflow-hidden rounded-2xl border-[2.5px] border-[#181412] shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#a855f7]/60"
+              className={`relative overflow-hidden rounded-2xl border-[2.5px] border-[#181412] shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#a855f7]/60 ${
+                isShortLandscape ? 'h-24 w-24' : 'h-36 w-36'
+              }`}
               style={{
                 background:
                   'radial-gradient(circle at 50% 34%, #581c8755 0%, #1c102b 65%, #0e0916 100%)',
@@ -184,7 +206,7 @@ function CrossroadsBargainModalInner({
                     type="submit"
                     data-testid="crossroads-strike-deal-btn"
                     disabled={!isHost || wishText.trim().length === 0}
-                    className="va-btn-brawler-gold va-text-sm inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 font-extrabold disabled:cursor-default disabled:opacity-45"
+                    className="va-btn-brawler-gold va-text-sm inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 font-extrabold disabled:cursor-default disabled:opacity-45"
                   >
                     <ArenaIcon name="spark" size={14} />
                     <span>{messages.pve.crossroadsStrikeDeal}</span>

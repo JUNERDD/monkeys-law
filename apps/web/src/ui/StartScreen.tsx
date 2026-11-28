@@ -4,6 +4,7 @@ import type { FormEvent, JSX } from 'react';
 import { resolveAssetImgProps } from '../render/assetUrl.js';
 import type { GraphicsQualityTier, GraphicsSettings } from '../render/graphicsSettings.js';
 import type { CameraMode } from './cameraMode.js';
+import { useDeviceCapabilities } from './mobile/useDeviceCapabilities.js';
 import type { PlayNetworkMode } from './playNetworkMode.js';
 import { useModalEscape } from './shared/modalStack.js';
 import { ChallengerFighterCard } from './start/ChallengerFighterCard.js';
@@ -79,6 +80,7 @@ export function StartScreen({
   playNetworkMode = 'online',
   onChangePlayNetworkMode,
 }: StartScreenProps): JSX.Element {
+  const { isShortLandscape } = useDeviceCapabilities();
   const [joinExpanded, setJoinExpanded] = useState<boolean>(() => joinCodeInput.trim().length > 0);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [displaySettingsOpen, setDisplaySettingsOpen] = useState(false);
@@ -128,8 +130,25 @@ export function StartScreen({
         className="va-start-scrim-mobile pointer-events-none fixed inset-0 z-20 lg:hidden"
       />
 
-      <main className="va-scrollbar pointer-events-none fixed inset-0 z-30 overflow-x-hidden overflow-y-auto lg:overflow-hidden">
-        <div className="relative mx-auto flex min-h-full w-full max-w-[1600px] flex-col justify-between px-4 pb-6 pt-4 sm:px-6 lg:h-full lg:flex-row lg:items-stretch lg:px-8 lg:py-7">
+      <main
+        className={`va-scrollbar pointer-events-none fixed inset-0 z-30 overflow-x-hidden overflow-y-auto ${
+          isShortLandscape ? '' : 'lg:overflow-hidden'
+        }`}
+      >
+        <div
+          data-testid="start-screen-layout"
+          style={{
+            paddingTop: 'max(12px, env(safe-area-inset-top, 0px))',
+            paddingBottom: 'max(16px, env(safe-area-inset-bottom, 0px))',
+            paddingLeft: 'max(16px, env(safe-area-inset-left, 0px))',
+            paddingRight: 'max(16px, env(safe-area-inset-right, 0px))',
+          }}
+          className={`relative mx-auto flex min-h-full w-full max-w-[1600px] flex-col ${
+            isShortLandscape
+              ? 'gap-2.5'
+              : 'justify-between sm:px-6 lg:h-full lg:flex-row lg:items-stretch lg:px-8 lg:py-7'
+          }`}
+        >
           <StartSystemToolbar
             canOpenServerProviders={canOpenServerProviders}
             onOpenServerProviders={onOpenServerProviders}
@@ -144,35 +163,70 @@ export function StartScreen({
             onToggleMusic={onToggleMusic}
           />
 
-          <StartMenuColumn
-            joinCodeInput={joinCodeInput}
-            onChangeJoinCode={onChangeJoinCode}
-            joinExpanded={joinExpanded}
-            onSetJoinExpanded={setJoinExpanded}
-            joinInputRef={joinInputRef}
-            onLaunchArena={onLaunchArena}
-            onLaunchCoopStory={onLaunchCoopStory}
-            onJoinByCode={onJoinByCode}
-            onOpenCodex={onOpenCodex}
-            onOpenControls={() => setControlsOpen(true)}
-            connectingAction={connectingAction}
-            errorBanner={errorBanner}
-            onDismissError={onDismissError}
-            completedChaptersCount={completedChaptersCount}
-            totalChaptersCount={totalChaptersCount}
-            playNetworkMode={playNetworkMode}
-            {...(onChangePlayNetworkMode ? { onChangePlayNetworkMode } : {})}
-          />
+          {isShortLandscape ? (
+            <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] items-start gap-3">
+              <StartMenuColumn
+                joinCodeInput={joinCodeInput}
+                onChangeJoinCode={onChangeJoinCode}
+                joinExpanded={joinExpanded}
+                onSetJoinExpanded={setJoinExpanded}
+                joinInputRef={joinInputRef}
+                onLaunchArena={onLaunchArena}
+                onLaunchCoopStory={onLaunchCoopStory}
+                onJoinByCode={onJoinByCode}
+                onOpenCodex={onOpenCodex}
+                onOpenControls={() => setControlsOpen(true)}
+                connectingAction={connectingAction}
+                errorBanner={errorBanner}
+                onDismissError={onDismissError}
+                completedChaptersCount={completedChaptersCount}
+                totalChaptersCount={totalChaptersCount}
+                playNetworkMode={playNetworkMode}
+                compactLandscape
+                {...(onChangePlayNetworkMode ? { onChangePlayNetworkMode } : {})}
+              />
 
-          <div className="hidden flex-1 lg:block" aria-hidden="true" />
+              <ChallengerFighterCard
+                playerName={playerName}
+                onChangePlayerName={onChangePlayerName}
+                onRandomizePlayerName={onRandomizePlayerName}
+                selectedFighterId={selectedFighterId}
+                onSelectFighter={onSelectFighter}
+              />
+            </div>
+          ) : (
+            <>
+              <StartMenuColumn
+                joinCodeInput={joinCodeInput}
+                onChangeJoinCode={onChangeJoinCode}
+                joinExpanded={joinExpanded}
+                onSetJoinExpanded={setJoinExpanded}
+                joinInputRef={joinInputRef}
+                onLaunchArena={onLaunchArena}
+                onLaunchCoopStory={onLaunchCoopStory}
+                onJoinByCode={onJoinByCode}
+                onOpenCodex={onOpenCodex}
+                onOpenControls={() => setControlsOpen(true)}
+                connectingAction={connectingAction}
+                errorBanner={errorBanner}
+                onDismissError={onDismissError}
+                completedChaptersCount={completedChaptersCount}
+                totalChaptersCount={totalChaptersCount}
+                playNetworkMode={playNetworkMode}
+                {...(onChangePlayNetworkMode ? { onChangePlayNetworkMode } : {})}
+              />
 
-          <ChallengerFighterCard
-            playerName={playerName}
-            onChangePlayerName={onChangePlayerName}
-            onRandomizePlayerName={onRandomizePlayerName}
-            selectedFighterId={selectedFighterId}
-            onSelectFighter={onSelectFighter}
-          />
+              <div className="hidden flex-1 lg:block" aria-hidden="true" />
+
+              <ChallengerFighterCard
+                playerName={playerName}
+                onChangePlayerName={onChangePlayerName}
+                onRandomizePlayerName={onRandomizePlayerName}
+                selectedFighterId={selectedFighterId}
+                onSelectFighter={onSelectFighter}
+              />
+            </>
+          )}
         </div>
       </main>
 

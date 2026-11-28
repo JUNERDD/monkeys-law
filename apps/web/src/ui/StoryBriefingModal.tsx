@@ -6,6 +6,8 @@ import { useI18n } from '../i18n/index.js';
 import { pickBilingualText } from '../i18n/serverText.js';
 import { resolveAssetImgProps } from '../render/assetUrl.js';
 import { ArenaIcon } from './icons.js';
+import { getMobileCopy } from './mobile/mobileCopy.js';
+import { useDeviceCapabilities } from './mobile/useDeviceCapabilities.js';
 import {
   STORY_CG_FALLBACK_PATH,
   resolveStoryCgBackdrop,
@@ -36,6 +38,9 @@ export function StoryBriefingModal({
   onStopNarration,
 }: StoryBriefingModalProps): JSX.Element {
   const { locale, messages } = useI18n();
+  const { isShortLandscape, viewportHeight } = useDeviceCapabilities();
+  const isShortViewport = isShortLandscape || viewportHeight < 500;
+  const tapToContinueLabel = getMobileCopy(messages, locale, 'storyTapToContinue');
   const [failedCgSrc, setFailedCgSrc] = useState<string | null>(null);
   const [failedPortraitSrc, setFailedPortraitSrc] = useState<string | null>(null);
 
@@ -64,22 +69,23 @@ export function StoryBriefingModal({
   const resolvedCgSrc = failedCgSrc === primaryCgSrc ? STORY_CG_FALLBACK_PATH : primaryCgSrc;
   const portraitBroken = failedPortraitSrc === portrait.src;
 
-  useEffect(() => {
-    return () => {
-      onStopNarration?.();
-    };
-  }, [onStopNarration]);
+  useEffect(() => () => onStopNarration?.(), [onStopNarration]);
 
   const handleNext = () => {
-    if (isFinalLine) {
-      onStopNarration?.();
-    }
+    if (isFinalLine) onStopNarration?.();
     onAdvanceStory();
   };
 
   const handleSkip = () => {
     onStopNarration?.();
     onSkipStory();
+  };
+
+  const handleDialogueKeyDown = (ev: { key: string; preventDefault: () => void }) => {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      handleNext();
+    }
   };
 
   return (
@@ -113,7 +119,14 @@ export function StoryBriefingModal({
       />
 
       {/* Top Cinematic Letterbox HUD Strip */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-7 sm:py-4">
+      <div
+        style={{
+          paddingTop: 'max(10px, env(safe-area-inset-top, 0px))',
+          paddingLeft: 'max(14px, env(safe-area-inset-left, 0px))',
+          paddingRight: 'max(14px, env(safe-area-inset-right, 0px))',
+        }}
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 pb-2 sm:px-7 sm:py-4"
+      >
         <div className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border-[2.5px] border-[#181412] bg-[#0d1711]/92 px-3.5 py-1.5 shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/45">
           <span className="inline-flex items-center gap-1.5 rounded-lg border-[1.5px] border-[#181412] bg-[#2b210a] px-2 py-0.5 text-[11px] font-extrabold tracking-wider text-[#f4c430]">
             <ArenaIcon name="star" size={11} />
@@ -171,21 +184,41 @@ export function StoryBriefingModal({
                 {...resolveAssetImgProps(portrait.src)}
                 alt={speakerName}
                 onError={() => setFailedPortraitSrc(portrait.src)}
-                className="h-52 w-auto max-w-[44vw] object-contain object-bottom select-none sm:h-64 md:h-72"
+                className={`w-auto object-contain object-bottom select-none ${
+                  isShortViewport
+                    ? 'h-28 max-h-[34dvh] max-w-[36vw]'
+                    : 'h-52 max-w-[44vw] sm:h-64 md:h-72'
+                }`}
               />
             ) : (
               <div
-                className="mb-5 flex h-44 w-44 items-center justify-center rounded-3xl border-[3px] border-[#181412] bg-[#132219] shadow-[0_6px_0_#12100e] sm:mb-6 md:mb-7"
+                className={`mb-5 flex items-center justify-center rounded-3xl border-[3px] border-[#181412] bg-[#132219] shadow-[0_6px_0_#12100e] sm:mb-6 md:mb-7 ${
+                  isShortViewport ? 'h-24 w-24' : 'h-44 w-44'
+                }`}
                 style={{ color: portrait.accentColor }}
               >
-                <ArenaIcon name={portrait.kind === 'oracle' ? 'spark' : 'paw'} size={56} />
+                <ArenaIcon
+                  name={portrait.kind === 'oracle' ? 'spark' : 'paw'}
+                  size={isShortViewport ? 36 : 56}
+                />
               </div>
             )}
           </div>
         </div>
 
-        <div className="relative z-20 border-t-[3px] border-[#181412] bg-[#0a130d]/98 shadow-[0_-10px_30px_rgba(4,8,6,0.72)] ring-1 ring-inset ring-[#d4a44a]/45">
-          <div className="relative mx-auto w-full max-w-6xl px-5 pb-4 pt-5 sm:px-8 sm:pb-5">
+        <div
+          style={{
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+            paddingLeft: 'env(safe-area-inset-left, 0px)',
+            paddingRight: 'env(safe-area-inset-right, 0px)',
+          }}
+          className="relative z-20 border-t-[3px] border-[#181412] bg-[#0a130d]/98 shadow-[0_-10px_30px_rgba(4,8,6,0.72)] ring-1 ring-inset ring-[#d4a44a]/45"
+        >
+          <div
+            className={`relative mx-auto w-full max-w-6xl px-5 sm:px-8 ${
+              isShortViewport ? 'pb-3 pt-4' : 'pb-4 pt-5 sm:pb-5'
+            }`}
+          >
             {/* Perched Gilded Warm-Ink Speaker Nameplate Tab */}
             <div
               className={`absolute -top-5 z-30 flex items-center gap-2 rounded-xl border-[2.5px] border-[#181412] bg-[#15241b] px-4 py-1 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/50 ${
@@ -205,16 +238,39 @@ export function StoryBriefingModal({
               </span>
             </div>
 
-            {/* Crisp Cinematic Subtitle Text (zero wasted dead whitespace) */}
-            <blockquote
-              key={`${pveState.missionId}:line:${clampedIdx}`}
-              className="va-pop-in max-w-[78ch] text-[17px] leading-snug font-semibold text-[#fffdf5] sm:text-[19px]"
+            {/* Crisp Cinematic Subtitle Text — tap body to advance when host */}
+            <div
+              data-testid="story-dialogue-box"
+              role={isHost ? 'button' : undefined}
+              tabIndex={isHost ? 0 : undefined}
+              aria-label={isHost ? tapToContinueLabel : undefined}
+              onClick={isHost ? handleNext : undefined}
+              onKeyDown={isHost ? handleDialogueKeyDown : undefined}
+              className={
+                isHost
+                  ? 'cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4c430]'
+                  : undefined
+              }
             >
-              {dialogueBody}
-            </blockquote>
+              <blockquote
+                key={`${pveState.missionId}:line:${clampedIdx}`}
+                className={`va-pop-in max-w-[78ch] leading-snug font-semibold text-[#fffdf5] ${
+                  isShortViewport ? 'text-[15px]' : 'text-[17px] sm:text-[19px]'
+                }`}
+              >
+                {dialogueBody}
+              </blockquote>
+              {isHost && (
+                <p className="mt-1 text-[11px] font-bold text-[#d4a44a]/80">{tapToContinueLabel}</p>
+              )}
+            </div>
 
             {/* Bottom Controls Row: Beat Progress Pips + VO / Skip / Next */}
-            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-[#d4a44a]/20 pt-3">
+            <div
+              className={`flex flex-wrap items-center justify-between gap-2 border-t border-[#d4a44a]/20 ${
+                isShortViewport ? 'mt-2 pt-2' : 'mt-3.5 pt-3'
+              }`}
+            >
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-1.5" aria-hidden="true">
                   {Array.from({ length: totalLines }, (_, idx) => (
@@ -242,7 +298,7 @@ export function StoryBriefingModal({
                   <button
                     type="button"
                     onClick={() => onPlayNarration(activeClipId)}
-                    className="va-btn-brawler-slate va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 font-bold"
+                    className="va-btn-brawler-slate va-text-sm inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 font-bold"
                   >
                     <ArenaIcon name="soundOn" size={14} className="text-[var(--tone-info)]" />
                     <span>
@@ -256,14 +312,14 @@ export function StoryBriefingModal({
                     <button
                       type="button"
                       onClick={handleSkip}
-                      className="va-btn-brawler-utility va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 font-bold"
+                      className="va-btn-brawler-utility va-text-sm inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 font-bold"
                     >
                       <span>{messages.pve.skipStory}</span>
                     </button>
                     <button
                       type="button"
                       onClick={handleNext}
-                      className="va-btn-brawler-gold va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl px-5 py-1.5 font-extrabold"
+                      className="va-btn-brawler-gold va-text-body inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl px-5 py-1.5 font-extrabold"
                     >
                       <span>{isFinalLine ? messages.pve.beginBattle : messages.pve.nextLine}</span>
                       <ArenaIcon name={isFinalLine ? 'play' : 'chevronRight'} size={15} />

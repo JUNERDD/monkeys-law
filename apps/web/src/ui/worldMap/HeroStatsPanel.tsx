@@ -104,8 +104,8 @@ function HeroStatsPanelInner({
         )}
       </div>
 
-      {/* Bottom Strip: 4 Compact Tactile Attribute Rune Tiles (STR / MAG / DEF / AGI) */}
-      <div className="relative z-10 grid grid-cols-4 gap-1.5">
+      {/* Bottom Strip: 4 Tactile Attribute Rune Tiles (STR / MAG / DEF / AGI) with >=40px tap targets */}
+      <div className="relative z-10 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
         {PVE_STAT_KEYS.map((statKey) => {
           const val = heroProgress.stats[statKey];
           const meta = STAT_META[statKey];
@@ -118,7 +118,7 @@ function HeroStatsPanelInner({
             <div
               key={statKey}
               title={`${label.name} — ${label.desc}`}
-              className="va-stat-rune-tile flex flex-col gap-[2px] rounded-[9px] px-1.5 py-[3px]"
+              className="va-stat-rune-tile flex flex-col gap-[3px] rounded-[9px] px-1.5 py-[4px]"
             >
               <div className="flex items-center gap-1">
                 <span style={{ color: meta.color }} className="shrink-0">
@@ -143,9 +143,9 @@ function HeroStatsPanelInner({
                   aria-label={`+1 ${label.name}`}
                   title={`+1 ${label.name} (${label.desc})`}
                   onClick={() => onAllocateStat(statKey)}
-                  className="va-stat-plus-stud inline-flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-[5px] disabled:cursor-default"
+                  className="va-stat-plus-stud inline-flex min-h-10 min-w-10 h-10 w-10 cursor-pointer items-center justify-center rounded-lg disabled:cursor-default"
                 >
-                  <ArenaIcon name="plus" size={10} />
+                  <ArenaIcon name="plus" size={14} />
                 </button>
               </div>
 
@@ -182,7 +182,7 @@ function HeroStatsPanelInner({
             type="button"
             data-testid="open-armory-btn"
             onClick={onOpenArmory}
-            className="va-btn-brawler-gold inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[11.5px] font-black"
+            className="va-btn-brawler-gold inline-flex min-h-10 h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-[12px] font-black"
           >
             <ArenaIcon name="anvil" size={12} className="shrink-0" />
             <span>{messages.pve.armoryButton}</span>

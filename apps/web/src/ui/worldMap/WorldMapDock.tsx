@@ -48,7 +48,12 @@ export function WorldMapHeader({
   return (
     <div
       data-testid="world-map-top-bar"
-      className="order-1 z-30 flex shrink-0 flex-wrap items-start justify-between gap-2 px-2 pb-1.5 pt-2 min-[1152px]:pointer-events-none min-[1152px]:order-none min-[1152px]:absolute min-[1152px]:inset-x-3 min-[1152px]:top-3 min-[1152px]:p-0"
+      style={{
+        paddingTop: 'max(8px, env(safe-area-inset-top, 0px))',
+        paddingLeft: 'max(8px, env(safe-area-inset-left, 0px))',
+        paddingRight: 'max(8px, env(safe-area-inset-right, 0px))',
+      }}
+      className="order-1 z-30 flex shrink-0 flex-wrap items-start justify-between gap-2 pb-1.5 min-[1152px]:pointer-events-none min-[1152px]:order-none min-[1152px]:absolute min-[1152px]:inset-x-3 min-[1152px]:top-3 min-[1152px]:p-0"
     >
       {/* Top-Left Royal Heraldic Campaign Ribbon */}
       <div
@@ -121,7 +126,7 @@ export function WorldMapHeader({
             type="button"
             data-testid="world-map-codex-btn"
             onClick={onOpenCodex}
-            className="va-hardware-switch-active inline-flex h-[40px] cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12.5px] font-black"
+            className="va-hardware-switch-active inline-flex min-h-10 h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12.5px] font-black"
           >
             <ArenaIcon name="star" size={14} className="shrink-0 text-[#F4C430]" />
             <span>{messages.pve.codexShort}</span>
@@ -132,7 +137,7 @@ export function WorldMapHeader({
           type="button"
           data-testid="world-map-armory-btn"
           onClick={onOpenArmory}
-          className="va-btn-brawler-gold inline-flex h-[40px] cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12.5px] font-black"
+          className="va-btn-brawler-gold inline-flex min-h-10 h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12.5px] font-black"
         >
           <ArenaIcon name="anvil" size={14} className="shrink-0" />
           <span>{messages.pve.armoryButton}</span>
@@ -144,7 +149,7 @@ export function WorldMapHeader({
             data-testid="world-map-close-btn"
             aria-label={messages.common.close}
             onClick={onClose}
-            className="va-overworld-close-seal inline-flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-[11px]"
+            className="va-overworld-close-seal inline-flex min-h-10 min-w-10 h-10 w-10 cursor-pointer items-center justify-center rounded-[11px]"
           >
             <ArenaIcon name="close" size={16} />
           </button>
@@ -164,6 +169,8 @@ export interface WorldMapNodeDetailCardProps {
   readonly enterLabel: string;
   readonly onMarchHere: () => void;
   readonly onEnterSelected: () => void;
+  readonly collapseDrawerLabel?: string;
+  readonly onCollapseDrawer?: () => void;
 }
 
 export function WorldMapNodeDetailCard({
@@ -176,6 +183,8 @@ export function WorldMapNodeDetailCard({
   enterLabel,
   onMarchHere,
   onEnterSelected,
+  collapseDrawerLabel,
+  onCollapseDrawer,
 }: WorldMapNodeDetailCardProps): JSX.Element {
   const { locale, messages } = useI18n();
   const sealStyle = NODE_KIND_SEAL_STYLE[selectedNode.kind];
@@ -220,6 +229,18 @@ export function WorldMapNodeDetailCard({
               <span>{messages.pve.nodeLocked}</span>
             </span>
           )}
+          {onCollapseDrawer && (
+            <button
+              type="button"
+              data-testid="world-map-collapse-drawer-btn"
+              aria-label={collapseDrawerLabel ?? messages.common.close}
+              title={collapseDrawerLabel ?? messages.common.close}
+              onClick={onCollapseDrawer}
+              className="va-hardware-switch inline-flex min-h-10 min-w-10 h-10 cursor-pointer items-center justify-center rounded-lg px-2 text-[11px] font-extrabold text-[#D7CAB4]"
+            >
+              <ArenaIcon name="chevronRight" size={14} className="rotate-90" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -251,12 +272,12 @@ export function WorldMapNodeDetailCard({
         )}
       </div>
 
-      {/* Row 3: Studded Gilded-Vermilion Game CTA Banner */}
+      {/* Row 3: Studded Gilded-Vermilion Game CTA Banner (>= 40px tap targets) */}
       <div className="relative z-10 mt-1.5 flex items-center gap-2">
         {!isHost && selectedNode.kind !== 'shop' ? (
           <div
             title={messages.pve.hostControlsMap}
-            className="flex h-[28px] w-full items-center gap-1.5 rounded-[8px] border-[1.5px] border-[#181412] bg-[#13100c] px-2.5 text-[11px] font-bold text-[#D7CAB4] shadow-[inset_0_1px_2px_rgba(0,0,0,0.6)]"
+            className="flex min-h-10 w-full items-center gap-1.5 rounded-[8px] border-[1.5px] border-[#181412] bg-[#13100c] px-2.5 text-[11px] font-bold text-[#D7CAB4] shadow-[inset_0_1px_2px_rgba(0,0,0,0.6)]"
           >
             <ArenaIcon name="shield" size={12} className="shrink-0 text-[#D4A44A]" />
             <span className="truncate">{messages.pve.hostControlsMap}</span>
@@ -268,9 +289,9 @@ export function WorldMapNodeDetailCard({
                 type="button"
                 data-testid="world-map-march-btn"
                 onClick={onMarchHere}
-                className="va-hardware-switch inline-flex h-[28px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[9px] px-2.5 text-[11.5px] font-extrabold"
+                className="va-hardware-switch inline-flex min-h-10 h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[9px] px-3 text-[12px] font-extrabold"
               >
-                <ArenaIcon name="flag" size={12} className="shrink-0 text-[#F4C430]" />
+                <ArenaIcon name="flag" size={13} className="shrink-0 text-[#F4C430]" />
                 <span>{messages.pve.marchHere}</span>
               </button>
             )}
@@ -279,10 +300,10 @@ export function WorldMapNodeDetailCard({
               data-testid="world-map-enter-btn"
               disabled={!isSelectedUnlocked || (!isHost && selectedNode.kind !== 'shop')}
               onClick={onEnterSelected}
-              className="va-btn-start-brawl inline-flex h-[28px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] px-3.5 text-[12px] font-black uppercase tracking-[0.03em] disabled:cursor-default disabled:opacity-45"
+              className="va-btn-start-brawl inline-flex min-h-10 h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] px-3.5 text-[12px] font-black uppercase tracking-[0.03em] disabled:cursor-default disabled:opacity-45"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              <ArenaIcon name="play" size={12} />
+              <ArenaIcon name="play" size={13} />
               <span className="va-cel-ink-text-sm">{enterLabel}</span>
             </button>
           </>
