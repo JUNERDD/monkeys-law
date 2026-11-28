@@ -24,6 +24,7 @@ export interface SoloRouterHost {
   readonly emitLlmStatus: () => void;
   readonly handleJoinRoom: (msg: Extract<ClientMessage, { type: 'JOIN_ROOM' }>) => void;
   readonly handleLeaveRoom: (playerId: string) => void;
+  readonly handleClientVisibility: (hidden: boolean) => void;
 }
 
 function sendError(host: SoloRouterHost, code: ServerErrorCode, message: string): void {
@@ -46,6 +47,11 @@ export function routeSoloClientMessage(host: SoloRouterHost, msg: ClientMessage)
 
   if (msg.type === 'JOIN_ROOM') {
     host.handleJoinRoom(msg);
+    return;
+  }
+
+  if (msg.type === 'CLIENT_VISIBILITY') {
+    host.handleClientVisibility(msg.hidden);
     return;
   }
 

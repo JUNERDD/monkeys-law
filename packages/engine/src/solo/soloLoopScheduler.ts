@@ -31,6 +31,15 @@ export class SoloLoopScheduler {
     this.nowMs = nowMs;
   }
 
+  isRunning(): boolean {
+    return this.running;
+  }
+
+  resetTiming(): void {
+    this.lastMs = this.nowMs();
+    this.accumulatorMs = 0;
+  }
+
   start(tickMs?: number): void {
     if (this.isDisposed() || this.running) return;
     this.stepMs = tickMs !== undefined && Number.isFinite(tickMs) && tickMs > 0 ? tickMs : TICK_MS;
@@ -44,6 +53,8 @@ export class SoloLoopScheduler {
   stop(): void {
     this.running = false;
     this.generation += 1;
+    this.lastMs = 0;
+    this.accumulatorMs = 0;
     if (this.timer !== null) {
       getTimerHost().clearTimeout?.(this.timer);
       this.timer = null;

@@ -107,6 +107,7 @@ export function enterPvpRoundIntro(bridge: PvpRoundFlowBridge, state: PvpRoundFl
   const from = world.phase;
   world.round += 1;
   world.phase = 'ROUND_INTRO';
+  bridge.roster.clampDisconnectGraceForCombat();
   world.phaseTimeLeftSec = PHASE_DURATIONS.ROUND_INTRO;
   world.roundTick = 0;
   world.roundStocks = config.stocks;
@@ -139,6 +140,7 @@ export function enterRoundActivePhase(bridge: PvpRoundFlowBridge): void {
   const world = bridge.world;
   const from = world.phase;
   world.phase = 'ROUND_ACTIVE';
+  bridge.roster.clampDisconnectGraceForCombat();
   world.roundTick = 0;
   world.koBeatTimer = null;
   for (let i = 0; i < world.players.length; i++) {
@@ -214,6 +216,7 @@ export function enterPvpRoundEnd(bridge: PvpRoundFlowBridge, state: PvpRoundFlow
 
   state.lastRoundSummary = { round: world.round, winnerIds, scoreDeltas, koCounts };
   world.phase = 'ROUND_END';
+  bridge.roster.clampDisconnectGraceForCombat();
   world.phaseTimeLeftSec = PHASE_DURATIONS.ROUND_END;
   world.koBeatTimer = null;
 

@@ -8,23 +8,23 @@ import {
 } from '@monkeys-law/shared';
 import { createLocalSoloSocket } from './localWorker/localSoloSocket.js';
 import { PacketLossMonitor } from './packetLossMonitor.js';
-import {
-  clearStoredReconnectToken,
-  getStoredReconnectToken,
-  setStoredReconnectToken,
-} from './reconnectStorage.js';
+import { clearStoredReconnectToken, getStoredReconnectToken } from './reconnectStorage.js';
 import { RoomClientCommands } from './roomClientCommands.js';
+import {
+  bindTransportSocketHandlers,
+  createTransportSessionState,
+  handleRemoteVisibilityTransition,
+  handleRemoteWakeTransition,
+  handleTransportHeartbeatTimeout,
+  type TransportSessionHost,
+} from './transportSessionLifecycle.js';
 import { VisibilityController, getVisibilityDocument } from './visibilityMonitor.js';
 import {
-  ReconnectScheduler,
-  buildJoinRoomMessage,
-  buildTerminalDisconnectInfo,
-  dispatchParsedServerMessage,
-  normalizeConnectParams,
-  parseServerFrameWithMeta,
-  resolveRequestedWireEncoding,
-  serializeClientFrame,
-} from './wsProtocol.js';
+  DEFAULT_WS_CLIENT_PING_INTERVAL_MS,
+  DEFAULT_WS_CLIENT_PONG_TIMEOUT_MS,
+  WsHeartbeatController,
+} from './wsHeartbeat.js';
+import { ReconnectScheduler, normalizeConnectParams, serializeClientFrame } from './wsProtocol.js';
 import {
   closeSocketQuietly,
   deriveDefaultWsUrl,
@@ -34,9 +34,7 @@ import {
   type GameTransportCallbacks,
   type GameTransportOptions,
   type LocalSoloConnectParams,
-  type WebSocketCloseEventLike,
   type WebSocketFactory,
-  type WebSocketLike,
 } from './wsTypes.js';
 
 export { ApiClientError, parseErrorResponse, readJsonResponse } from './httpJson.js';
@@ -51,6 +49,11 @@ export {
   setHostLlmConfig,
   verifyHostLlmConfig,
 } from './roomRestApi.js';
+export {
+  DEFAULT_WS_CLIENT_PING_INTERVAL_MS,
+  DEFAULT_WS_CLIENT_PONG_TIMEOUT_MS,
+  WsHeartbeatController,
+} from './wsHeartbeat.js';
 export { deriveDefaultWsUrl } from './wsTypes.js';
 export type {
   ConnectParams,
@@ -65,89 +68,126 @@ export type {
 } from './wsTypes.js';
 
 const WS_OPEN = 1;
+const MIN_DEFAULT_RECONNECT_WINDOW_MS = 45_000;
 
 export class GameTransport extends RoomClientCommands {
   private readonly wsUrl: string;
   private readonly storage: Storage | null | undefined;
+  private readonly fallbackStorage: Storage | null | undefined;
   private readonly createWebSocket: WebSocketFactory;
   private readonly nowMs: () => number;
   private readonly preferredWireEncoding: WireEncoding | undefined;
   private readonly reconnect: ReconnectScheduler;
+  private readonly heartbeat: WsHeartbeatController;
   private readonly packetLoss = new PacketLossMonitor();
   private readonly binaryDecoder = new BinarySnapshotDecoder();
   private readonly visibility = new VisibilityController();
+  private readonly session = createTransportSessionState();
+  private readonly sessionHost: TransportSessionHost;
   private callbacks: GameTransportCallbacks;
-  private ws: WebSocketLike | null = null;
-  private state: ConnectionState = 'idle';
-  private wireEncoding: WireEncoding = 'json';
-  private localSoloMode = false;
-  private hasJoinedRoom = false;
-  private intentionalDisconnect = false;
-  private lastConnectParams: ConnectParams | null = null;
-  private playerId: string | null = null;
-  private roomCode: string | null = null;
-  private roomId: string | null = null;
-  private reconnectToken: string | null = null;
 
   constructor(callbacks: GameTransportCallbacks = {}, options: GameTransportOptions = {}) {
     super(options.apiBaseUrl ?? '', options.fetchImpl);
     this.callbacks = callbacks;
     this.wsUrl = options.wsUrl ?? deriveDefaultWsUrl();
     this.storage = options.storage;
+    this.fallbackStorage = options.fallbackStorage;
     this.createWebSocket =
       options.createWebSocket ?? ((url) => wrapBrowserWebSocket(new WebSocket(url)));
     this.nowMs = options.nowMs ?? (() => Date.now());
     this.preferredWireEncoding = options.wireEncoding;
+    const defaultWindowMs = Math.max(MIN_DEFAULT_RECONNECT_WINDOW_MS, RECONNECT_GRACE_SEC * 1000);
     this.reconnect = new ReconnectScheduler(
       this.nowMs,
-      options.reconnectWindowMs ?? RECONNECT_GRACE_SEC * 1000,
+      options.reconnectWindowMs ?? defaultWindowMs,
       options.baseBackoffMs ?? 300,
       options.maxBackoffMs ?? 3000,
     );
+    this.heartbeat = new WsHeartbeatController(
+      {
+        sendPing: () => this.sendPing(),
+        onTimeout: () => handleTransportHeartbeatTimeout(this.sessionHost),
+      },
+      options.heartbeatIntervalMs ?? DEFAULT_WS_CLIENT_PING_INTERVAL_MS,
+      options.heartbeatTimeoutMs ?? DEFAULT_WS_CLIENT_PONG_TIMEOUT_MS,
+    );
+    this.sessionHost = {
+      session: this.session,
+      storage: this.storage,
+      fallbackStorage: this.fallbackStorage,
+      preferredWireEncoding: this.preferredWireEncoding,
+      nowMs: this.nowMs,
+      reconnect: this.reconnect,
+      heartbeat: this.heartbeat,
+      packetLoss: this.packetLoss,
+      binaryDecoder: this.binaryDecoder,
+      getCallbacks: () => this.callbacks,
+      setState: (next) => this.setState(next),
+      detachVisibility: () => this.visibility.detach(),
+      syncSoloVisibility: (force) => this.syncSoloVisibility(force),
+      sendMessage: (msg) => this.send(msg),
+      closeCurrentSocket: () => this.closeCurrentSocket(),
+      openReconnectSocket: () => this.openSocket(true),
+    };
   }
 
   setCallbacks = (callbacks: GameTransportCallbacks): void => {
     this.callbacks = callbacks;
   };
-  getConnectionState = (): ConnectionState => this.state;
-  getWireEncoding = (): WireEncoding => this.wireEncoding;
+  getConnectionState = (): ConnectionState => this.session.state;
+  getWireEncoding = (): WireEncoding => this.session.wireEncoding;
   getPacketLossPct = (): number | null => this.packetLoss.getLossPct();
   getProtocolErrorCount = (): number => this.packetLoss.getProtocolErrorCount();
-  isLocalSolo = (): boolean => this.localSoloMode;
-  isJoined = (): boolean => this.state === 'connected' && this.hasJoinedRoom;
+  isLocalSolo = (): boolean => this.session.localSoloMode;
+  isJoined = (): boolean => this.session.state === 'connected' && this.session.hasJoinedRoom;
   getSessionInfo = () => ({
-    playerId: this.playerId,
-    roomCode: this.roomCode,
-    roomId: this.roomId,
-    reconnectToken: this.reconnectToken,
+    playerId: this.session.playerId,
+    roomCode: this.session.roomCode,
+    roomId: this.session.roomId,
+    reconnectToken: this.session.reconnectToken,
   });
+
+  setSoloMenuPaused = (paused: boolean): void => {
+    this.session.soloMenuPaused = Boolean(paused);
+    this.syncSoloVisibility();
+  };
 
   connect(params: ConnectParams): void {
     this.resetTransportBeforeConnect(false);
-    this.lastConnectParams = normalizeConnectParams(params, (code) =>
-      getStoredReconnectToken(code, this.storage),
+    const normalized = normalizeConnectParams(params, (code) =>
+      getStoredReconnectToken(code, this.storage, this.fallbackStorage, this.nowMs),
     );
-    if (this.lastConnectParams.roomCode) this.roomCode = this.lastConnectParams.roomCode;
-    if (this.lastConnectParams.reconnectToken) {
-      this.reconnectToken = this.lastConnectParams.reconnectToken;
-    }
-    this.visibility.attach((hidden) => {
-      if (!hidden) this.packetLoss.resetWindow();
-      if (this.isJoined() && !this.localSoloMode) {
-        this.send({ type: 'CLIENT_VISIBILITY', hidden });
-      }
-    });
+    this.session.lastConnectParams = normalized;
+    if (normalized.roomCode) this.session.roomCode = normalized.roomCode;
+    if (normalized.reconnectToken) this.session.reconnectToken = normalized.reconnectToken;
+    this.visibility.attach(
+      (hidden) => handleRemoteVisibilityTransition(this.sessionHost, hidden),
+      () => handleRemoteWakeTransition(this.sessionHost),
+    );
     this.openSocket(false);
   }
 
   connectLocalSolo(params: LocalSoloConnectParams): void {
     this.resetTransportBeforeConnect(true);
-    this.visibility.detach();
-    this.playerId = this.roomCode = this.roomId = this.reconnectToken = null;
-    this.lastConnectParams = {
+    this.session.playerId =
+      this.session.roomCode =
+      this.session.roomId =
+      this.session.reconnectToken =
+        null;
+    this.session.lastConnectParams = {
       playerName: params.playerName,
       ...(params.fighterId ? { fighterId: params.fighterId } : {}),
     };
+    this.visibility.attach(
+      (hidden) => {
+        if (!hidden) this.packetLoss.resetWindow();
+        this.syncSoloVisibility();
+      },
+      () => {
+        this.packetLoss.resetWindow();
+        this.syncSoloVisibility();
+      },
+    );
     this.setState('connecting');
     const socket = createLocalSoloSocket({
       ...(params.initialConfig !== undefined ? { initialConfig: params.initialConfig } : {}),
@@ -155,13 +195,17 @@ export class GameTransport extends RoomClientCommands {
       ...(params.tickMs !== undefined ? { tickMs: params.tickMs } : {}),
       nowMs: this.nowMs,
     });
-    this.attachSocketHandlers(socket, true);
+    bindTransportSocketHandlers(this.sessionHost, socket, true);
   }
 
   disconnect(): void {
-    this.intentionalDisconnect = true;
-    this.localSoloMode = false;
-    this.hasJoinedRoom = false;
+    this.session.intentionalDisconnect = true;
+    this.session.localSoloMode = false;
+    this.session.soloMenuPaused = false;
+    this.session.lastSentSoloHidden = null;
+    this.session.resumeReconnectOnForeground = false;
+    this.session.hasJoinedRoom = false;
+    this.heartbeat.stop();
     this.visibility.detach();
     this.binaryDecoder.reset();
     this.packetLoss.reset();
@@ -172,17 +216,21 @@ export class GameTransport extends RoomClientCommands {
 
   leaveRoom(): void {
     this.send({ type: 'LEAVE_ROOM' });
-    if (!this.localSoloMode && this.roomCode) {
-      clearStoredReconnectToken(this.roomCode, this.storage);
+    if (!this.session.localSoloMode && this.session.roomCode) {
+      clearStoredReconnectToken(this.session.roomCode, this.storage, this.fallbackStorage);
     }
-    this.reconnectToken = this.playerId = this.roomCode = this.roomId = null;
-    this.lastConnectParams = null;
+    this.session.reconnectToken =
+      this.session.playerId =
+      this.session.roomCode =
+      this.session.roomId =
+        null;
+    this.session.lastConnectParams = null;
     this.disconnect();
   }
 
   override send(msg: ClientMessage): boolean {
-    if (!this.ws || this.ws.readyState !== WS_OPEN) return false;
-    this.ws.send(serializeClientFrame(msg, this.wireEncoding));
+    if (!this.session.ws || this.session.ws.readyState !== WS_OPEN) return false;
+    this.session.ws.send(serializeClientFrame(msg, this.session.wireEncoding));
     return true;
   }
 
@@ -190,7 +238,9 @@ export class GameTransport extends RoomClientCommands {
     return this.isJoined() ? this.send({ type: 'INPUT', ...frame }) : false;
   }
   selectFighter(fighterId: FighterId): boolean {
-    if (this.lastConnectParams) this.lastConnectParams = { ...this.lastConnectParams, fighterId };
+    if (this.session.lastConnectParams) {
+      this.session.lastConnectParams = { ...this.session.lastConnectParams, fighterId };
+    }
     return this.send({ type: 'SELECT_FIGHTER', fighterId });
   }
   sendPing(): boolean {
@@ -198,139 +248,49 @@ export class GameTransport extends RoomClientCommands {
   }
 
   private resetTransportBeforeConnect(localSolo: boolean): void {
+    this.heartbeat.stop();
     this.reconnect.clear();
     this.closeCurrentSocket();
     this.binaryDecoder.reset();
     this.packetLoss.reset();
-    this.intentionalDisconnect = false;
-    this.localSoloMode = localSolo;
-    this.hasJoinedRoom = false;
-    this.wireEncoding = 'json';
+    this.session.intentionalDisconnect = false;
+    this.session.localSoloMode = localSolo;
+    this.session.soloMenuPaused = false;
+    this.session.lastSentSoloHidden = null;
+    this.session.resumeReconnectOnForeground = false;
+    this.session.hasJoinedRoom = false;
+    this.session.wireEncoding = 'json';
     this.reconnect.reset();
   }
 
   private openSocket(isReconnect: boolean): void {
-    this.hasJoinedRoom = false;
-    this.wireEncoding = 'json';
+    this.heartbeat.stop();
+    this.session.hasJoinedRoom = false;
+    this.session.wireEncoding = 'json';
     this.binaryDecoder.reset();
     this.setState(isReconnect ? 'reconnecting' : 'connecting');
-    this.attachSocketHandlers(this.createWebSocket(this.wsUrl), false);
+    bindTransportSocketHandlers(this.sessionHost, this.createWebSocket(this.wsUrl), false);
   }
 
-  private attachSocketHandlers(socket: WebSocketLike, isLocalSolo: boolean): void {
-    this.ws = socket;
-    socket.onopen = () => {
-      if (this.ws !== socket) return;
-      this.setState('connected');
-      if (!this.lastConnectParams) return;
-      const reqEnc: WireEncoding = isLocalSolo
-        ? 'json'
-        : resolveRequestedWireEncoding(socket, this.preferredWireEncoding);
-      this.send(
-        buildJoinRoomMessage(
-          this.lastConnectParams,
-          isLocalSolo ? null : this.roomCode,
-          isLocalSolo ? null : this.reconnectToken,
-          reqEnc,
-        ),
-      );
-    };
-    socket.onmessage = (ev) => {
-      if (this.ws !== socket) return;
-      const parsed = parseServerFrameWithMeta(
-        ev.data,
-        this.callbacks.onProtocolError,
-        this.binaryDecoder,
-      );
-      if (!parsed) {
-        this.packetLoss.recordProtocolError();
-        return;
-      }
-      const { message: msg, wireMeta } = parsed;
-      if (msg.type === 'SNAPSHOT') {
-        this.packetLoss.recordSnapshotTick(msg.snapshot.tick, wireMeta, msg.snapshot.phase);
-      }
-      dispatchParsedServerMessage(msg, this.callbacks, {
-        onWelcomeAccepted: (welcome) => {
-          this.reconnect.reset();
-          this.binaryDecoder.reset();
-          this.packetLoss.markConnected();
-          this.hasJoinedRoom = true;
-          this.wireEncoding = !isLocalSolo && welcome.wireEncoding === 'bin_v1' ? 'bin_v1' : 'json';
-          this.playerId = welcome.playerId;
-          this.roomCode = welcome.roomCode;
-          this.roomId = welcome.roomId;
-          this.reconnectToken = welcome.reconnectToken;
-          if (!isLocalSolo) {
-            setStoredReconnectToken(welcome.roomCode, welcome.reconnectToken, this.storage);
-            if (getVisibilityDocument()?.hidden) {
-              this.send({ type: 'CLIENT_VISIBILITY', hidden: true });
-            }
-          }
-        },
-        onRoomNotFound: () => {
-          if (!isLocalSolo && this.roomCode) {
-            clearStoredReconnectToken(this.roomCode, this.storage);
-          }
-        },
-      });
-    };
-    socket.onerror = () => {};
-    socket.onclose = (ev) => this.handleSocketClose(socket, ev, isLocalSolo);
-  }
-
-  private handleSocketClose(
-    socket: WebSocketLike,
-    ev: WebSocketCloseEventLike | undefined,
-    isLocalSolo: boolean,
-  ): void {
-    if (this.ws !== socket) return;
-    this.ws = null;
-    this.hasJoinedRoom = false;
-    this.binaryDecoder.reset();
-    this.packetLoss.reset();
-    this.wireEncoding = 'json';
-    if (isLocalSolo || this.intentionalDisconnect) {
-      this.localSoloMode = false;
-      this.visibility.detach();
-      this.setState('disconnected');
-      return;
-    }
-    const terminal = buildTerminalDisconnectInfo(
-      typeof ev?.code === 'number' ? ev.code : undefined,
-      typeof ev?.reason === 'string' ? ev.reason : undefined,
-    );
-    if (terminal) {
-      if (this.roomCode) clearStoredReconnectToken(this.roomCode, this.storage);
-      this.reconnectToken = null;
-      this.reconnect.clear();
-      this.visibility.detach();
-      this.setState('disconnected');
-      this.callbacks.onTerminalDisconnect?.(terminal);
-      return;
-    }
-    this.reconnect.schedule(
-      () => this.intentionalDisconnect,
-      () => this.setState('reconnecting'),
-      () => this.openSocket(true),
-      () => {
-        this.visibility.detach();
-        this.setState('disconnected');
-      },
-    );
+  private syncSoloVisibility(force = false): void {
+    if (!this.session.localSoloMode || !this.isJoined()) return;
+    const hidden = Boolean(getVisibilityDocument()?.hidden) || this.session.soloMenuPaused;
+    if (!force && this.session.lastSentSoloHidden === hidden) return;
+    this.session.lastSentSoloHidden = hidden;
+    this.send({ type: 'CLIENT_VISIBILITY', hidden });
   }
 
   private closeCurrentSocket(): void {
-    this.hasJoinedRoom = false;
-    this.wireEncoding = 'json';
-    const sock = this.ws;
-    this.ws = null;
+    this.session.hasJoinedRoom = false;
+    this.session.wireEncoding = 'json';
+    const sock = this.session.ws;
+    this.session.ws = null;
     closeSocketQuietly(sock);
   }
 
   private setState(next: ConnectionState): void {
-    if (this.state !== next) {
-      this.state = next;
+    if (this.session.state !== next) {
+      this.session.state = next;
       this.callbacks.onConnectionState?.(next);
     }
   }

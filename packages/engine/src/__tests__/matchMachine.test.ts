@@ -6,6 +6,8 @@ import {
   PHASE_DURATIONS,
   PVE_PHASE_DURATIONS,
   R_BASE,
+  RECONNECT_GRACE_COMBAT_SEC,
+  RECONNECT_GRACE_LOBBY_SEC,
   RECONNECT_GRACE_SEC,
   RoomStatePayloadSchema,
   SUDDEN_DEATH_DAMAGE_PCT,
@@ -488,7 +490,7 @@ describe('MatchMachine 8-Phase Lifecycle, Fighter Selection, Stocks, Sudden Deat
     ).toBe(true);
   });
 
-  it('handles 15s disconnect grace, reconnect restoration, deterministic host migration, and fallback compile budget', () => {
+  it('handles 25s combat disconnect grace, reconnect restoration, deterministic host migration, and fallback compile budget', () => {
     const runtime = createMockModRuntime({
       fb_0: { onTick() {} },
       fb_1: { onTick() {} },
@@ -515,8 +517,14 @@ describe('MatchMachine 8-Phase Lifecycle, Fighter Selection, Stocks, Sudden Deat
     expect(machine.reconnectPlayer('h2', 'tok_2')).toBe(true);
 
     expect(machine.disconnectPlayer('h1')).toBe(true);
-    const { effects } = advanceTicks(machine, RECONNECT_GRACE_SEC * TICK_RATE + 1);
+    expect(machine.isHostConnected()).toBe(false);
+    // 1 tick before 25s combat grace expires -> still held in room
+    advanceTicks(machine, RECONNECT_GRACE_COMBAT_SEC * TICK_RATE - 1);
+    expect(machine.getHostPlayerId()).toBe('h1');
+
+    const { effects } = advanceTicks(machine, 1);
     expect(machine.getHostPlayerId()).toBe('h2');
+    expect(machine.isHostConnected()).toBe(true);
     expect(
       effects.some(
         (e) => e.type === 'HOST_MIGRATED' && e.previousHostId === 'h1' && e.newHostId === 'h2',
@@ -534,6 +542,87 @@ describe('MatchMachine 8-Phase Lifecycle, Fighter Selection, Stocks, Sudden Deat
     const { last } = advanceTicks(machine, PHASE_DURATIONS.COMPILING_BUDGET * TICK_RATE);
     expect(last.currentPhase).toBe('CARD_REVEAL');
     expect(machine.getActiveRules().map((r) => r.rule.id)).toEqual(['fb_0', 'fb_1']);
+  });
+
+  it('enforces deterministic 45s lobby/intermission vs 25s combat grace and clamps lobby disconnect grace on combat transition', () => {
+    expect(RECONNECT_GRACE_LOBBY_SEC).toBe(45);
+    expect(RECONNECT_GRACE_COMBAT_SEC).toBe(25);
+    expect(RECONNECT_GRACE_SEC).toBe(45);
+
+    // 1. Lobby disconnect gets full 45s (1350 ticks) grace
+    const lobbyMachine = new MatchMachine({
+      config: { totalRounds: 2, autoFillBots: false },
+    });
+    lobbyMachine.addPlayer({ id: 'h1', name: 'Host', reconnectToken: 't1' });
+    lobbyMachine.addPlayer({ id: 'h2', name: 'Guest', reconnectToken: 't2' });
+    expect(lobbyMachine.disconnectPlayer('h2')).toBe(true);
+    const h2Lobby = lobbyMachine.world.players.find((p) => p.id === 'h2')!;
+    expect(h2Lobby.disconnectGraceTicks).toBe(45 * TICK_RATE);
+
+    advanceTicks(lobbyMachine, 25 * TICK_RATE);
+    expect(lobbyMachine.world.players.some((p) => p.id === 'h2')).toBe(true);
+    advanceTicks(lobbyMachine, 20 * TICK_RATE - 1);
+    expect(lobbyMachine.world.players.some((p) => p.id === 'h2')).toBe(true);
+    advanceTicks(lobbyMachine, 1);
+    expect(lobbyMachine.world.players.some((p) => p.id === 'h2')).toBe(false);
+
+    // 2. Lobby disconnect transitioning INTO active combat clamps remaining grace to <= 25s (750 ticks)
+    const clampMachine = new MatchMachine({
+      config: { totalRounds: 2, autoFillBots: false, pureDeckReplay: true },
+    });
+    clampMachine.addPlayer({ id: 'h1', name: 'Host', reconnectToken: 't1' });
+    clampMachine.addPlayer({ id: 'h2', name: 'LongGrace', reconnectToken: 't2' });
+    clampMachine.addPlayer({ id: 'h3', name: 'ShortGrace', reconnectToken: 't3' });
+
+    // h3 disconnects early (35s elapses in lobby -> 10s / 300 ticks left)
+    expect(clampMachine.disconnectPlayer('h3')).toBe(true);
+    advanceTicks(clampMachine, 30 * TICK_RATE);
+    // h2 disconnects later (5s elapses in lobby -> 40s / 1200 ticks left)
+    expect(clampMachine.disconnectPlayer('h2')).toBe(true);
+    advanceTicks(clampMachine, 5 * TICK_RATE);
+
+    const h2BeforeStart = clampMachine.world.players.find((p) => p.id === 'h2')!;
+    const h3BeforeStart = clampMachine.world.players.find((p) => p.id === 'h3')!;
+    expect(h2BeforeStart.disconnectGraceTicks).toBe(40 * TICK_RATE);
+    expect(h3BeforeStart.disconnectGraceTicks).toBe(10 * TICK_RATE);
+
+    // Start match -> enters ROUND_INTRO -> h2 clamped immediately to 25s, h3 NOT extended!
+    expect(clampMachine.startMatch().ok).toBe(true);
+    expect(clampMachine.getPhase()).toBe('ROUND_INTRO');
+    expect(h2BeforeStart.disconnectGraceTicks).toBe(25 * TICK_RATE);
+    expect(h3BeforeStart.disconnectGraceTicks).toBe(10 * TICK_RATE);
+
+    // h3 expires after its remaining 10s; h2 survives until 25s total in combat
+    advanceTicks(clampMachine, 10 * TICK_RATE);
+    expect(clampMachine.world.players.some((p) => p.id === 'h3')).toBe(false);
+    expect(clampMachine.world.players.some((p) => p.id === 'h2')).toBe(true);
+
+    advanceTicks(clampMachine, 15 * TICK_RATE - 1);
+    expect(clampMachine.world.players.some((p) => p.id === 'h2')).toBe(true);
+    advanceTicks(clampMachine, 1);
+    expect(clampMachine.world.players.some((p) => p.id === 'h2')).toBe(false);
+
+    // 3. PvE STORY_BRIEFING (intermission: 45s) -> skipStory() into ROUND_INTRO clamps to 25s
+    const pveMachine = new MatchMachine({
+      config: {
+        matchMode: 'pve_campaign',
+        campaignMissionId: 'ch1_crownhold_keep',
+        autoFillBots: false,
+      },
+    });
+    pveMachine.addPlayer({ id: 'h1', name: 'Host', reconnectToken: 'p1' });
+    pveMachine.addPlayer({ id: 'h2', name: 'Ally', reconnectToken: 'p2' });
+    expect(pveMachine.startMatch().ok).toBe(true);
+    expect(pveMachine.getPhase()).toBe('STORY_BRIEFING');
+    expect(pveMachine.disconnectPlayer('h2')).toBe(true);
+    const pveAlly = pveMachine.world.players.find((p) => p.id === 'h2')!;
+    expect(pveAlly.disconnectGraceTicks).toBe(45 * TICK_RATE);
+
+    advanceTicks(pveMachine, 30);
+    expect(pveAlly.disconnectGraceTicks).toBe(45 * TICK_RATE - 30);
+    expect(pveMachine.skipStory('h1').ok).toBe(true);
+    expect(pveMachine.getPhase()).toBe('ROUND_INTRO');
+    expect(pveAlly.disconnectGraceTicks).toBe(25 * TICK_RATE);
   });
 
   it('aligns auto-filled bot display names with their assigned fighterId and suffixes duplicates (#43 P3)', () => {

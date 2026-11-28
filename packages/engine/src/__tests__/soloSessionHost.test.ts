@@ -386,6 +386,72 @@ describe('SoloSessionHost — Protocol, Loopback & Phase-Adaptive Snapshots', ()
 
     host.dispose();
   });
+
+  it('pauses simulation on CLIENT_VISIBILITY hidden=true, resets timing on resume with zero catch-up burst, and respects stopLoop', () => {
+    vi.useFakeTimers();
+    let clockMs = 10_000;
+    const { host, messages } = createTestSoloHost({
+      tickMs: 50,
+      nowMs: () => clockMs,
+    });
+
+    // Pre-join CLIENT_VISIBILITY is accepted without UNAUTHORIZED and keeps loop paused until visible
+    host.handleClientMessage({ type: 'CLIENT_VISIBILITY', hidden: true });
+    expect(messages).toHaveLength(0);
+    expect(host.isPaused()).toBe(true);
+
+    host.handleClientMessage({ type: 'JOIN_ROOM', playerName: 'PauseHero' });
+    expect(messages[0]?.type).toBe('WELCOME');
+    messages.length = 0;
+
+    const tickBeforeResume = host.getMachine().world.matchTick;
+    clockMs += 5_000;
+    vi.advanceTimersByTime(5_000);
+    expect(host.getMachine().world.matchTick).toBe(tickBeforeResume);
+    expect(messages.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(0);
+
+    // Resume -> resets lastMs & accumulatorMs -> ZERO immediate catch-up ticks!
+    host.handleClientMessage({ type: 'CLIENT_VISIBILITY', hidden: false });
+    expect(host.isPaused()).toBe(false);
+    expect(host.getMachine().world.matchTick).toBe(tickBeforeResume);
+
+    clockMs += 49;
+    vi.advanceTimersByTime(49);
+    expect(host.getMachine().world.matchTick).toBe(tickBeforeResume);
+
+    clockMs += 1;
+    vi.advanceTimersByTime(1);
+    expect(host.getMachine().world.matchTick).toBe(tickBeforeResume + 1);
+    expect(messages.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(1);
+
+    // Mid-session pause for 12 seconds -> 0 ticks while paused, exactly 1 tick after 50ms post-resume
+    messages.length = 0;
+    const tickAtPause = host.getMachine().world.matchTick;
+    host.handleClientMessage({ type: 'CLIENT_VISIBILITY', hidden: true });
+    expect(host.isPaused()).toBe(true);
+
+    clockMs += 12_000;
+    vi.advanceTimersByTime(12_000);
+    expect(host.getMachine().world.matchTick).toBe(tickAtPause);
+    expect(messages.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(0);
+
+    host.handleClientMessage({ type: 'CLIENT_VISIBILITY', hidden: false });
+    clockMs += 50;
+    vi.advanceTimersByTime(50);
+    expect(host.getMachine().world.matchTick).toBe(tickAtPause + 1);
+    expect(messages.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(1);
+
+    // Explicit stopLoop() is never overridden by CLIENT_VISIBILITY hidden=false
+    host.stopLoop();
+    const tickStopped = host.getMachine().world.matchTick;
+    host.handleClientMessage({ type: 'CLIENT_VISIBILITY', hidden: true });
+    host.handleClientMessage({ type: 'CLIENT_VISIBILITY', hidden: false });
+    clockMs += 500;
+    vi.advanceTimersByTime(500);
+    expect(host.getMachine().world.matchTick).toBe(tickStopped);
+
+    host.dispose();
+  });
 });
 
 describe('SoloSessionHost — Full Solo PvP Lifecycle', () => {

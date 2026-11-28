@@ -34,7 +34,7 @@ export type CredentialBackendMode = (typeof CREDENTIAL_BACKEND_MODES)[number];
 export const DEFAULT_WS_MAX_CONNECTIONS = 128;
 export const DEFAULT_WS_MAX_CONNECTIONS_PER_IP = 16;
 export const DEFAULT_WS_UNJOINED_TIMEOUT_MS = 15_000;
-export const DEFAULT_WS_HEARTBEAT_INTERVAL_MS = 30_000;
+export const DEFAULT_WS_HEARTBEAT_INTERVAL_MS = 15_000;
 
 export interface ServerConfig {
   readonly host: string;
@@ -56,6 +56,7 @@ export interface ServerConfig {
   readonly credentialBackendMode: CredentialBackendMode;
   readonly providerMasterKey: string | undefined;
   readonly staticWebDir: string;
+  readonly staticCorsOrigin?: string | undefined;
   readonly compileWorkerCount: number;
   readonly idleRoomGcMs: number;
   readonly unjoinedRoomGcMs: number;
@@ -256,6 +257,7 @@ export function loadServerConfig(
     ),
     providerMasterKey,
     staticWebDir: env['STATIC_WEB_DIR']?.trim() || DEFAULT_STATIC_WEB_DIR,
+    staticCorsOrigin: parseOptionalStringEnv(env['STATIC_CORS_ORIGIN']),
     compileWorkerCount,
     idleRoomGcMs: IDLE_ROOM_GC_SEC * 1000,
     unjoinedRoomGcMs: parsePositiveIntEnv(env['UNJOINED_ROOM_GC_MS'], 15_000),

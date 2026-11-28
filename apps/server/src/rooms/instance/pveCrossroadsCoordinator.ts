@@ -59,6 +59,7 @@ export function launchCrossroadsBargain(
           roomId: host.roomId,
           matchId,
           getHostIp: () => initialHostIp,
+          isHostConnected: () => host.isHostConnected(),
           vault: host.llmKeyVault,
         },
         { category: 'forge' },

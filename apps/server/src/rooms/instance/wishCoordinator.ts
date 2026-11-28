@@ -14,6 +14,7 @@ export interface WishCoordinatorHost {
   readonly llmKeyVault: RoomLlmKeyVault;
   readonly isDisposed: () => boolean;
   readonly getHostIp: () => string | null;
+  readonly isHostConnected: () => boolean;
   readonly nextModId: (prefix: string) => string;
   readonly trackInFlight: (promise: Promise<void>) => void;
   readonly broadcastUpdatedLlmStatusAfterCompile: () => void;
@@ -119,6 +120,7 @@ export class WishCompileCoordinator {
       roomId: this.host.roomId,
       matchId,
       getHostIp: () => this.host.getHostIp(),
+      isHostConnected: () => this.host.isHostConnected(),
       vault: this.host.llmKeyVault,
     });
 

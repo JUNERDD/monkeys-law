@@ -74,6 +74,7 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     llmKeyVault: input.llmKeyVault,
     isDisposed: input.isDisposed,
     getHostIp: () => clients.getHostIp(),
+    isHostConnected: () => input.machine.isHostConnected(),
     nextModId: input.nextModId,
     trackInFlight: input.trackInFlight,
     broadcastUpdatedLlmStatusAfterCompile: () => llmStatus.broadcastAfterCompile(),

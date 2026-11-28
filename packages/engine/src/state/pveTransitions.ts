@@ -140,6 +140,7 @@ export function enterPveWaveIntro(ctx: PveTransitionContext, waveIndex: number):
   const from = world.phase;
   world.round = waveIndex;
   world.phase = 'ROUND_INTRO';
+  ctx.roster.clampDisconnectGraceForCombat();
   world.phaseTimeLeftSec = PHASE_DURATIONS.ROUND_INTRO;
   world.roundTick = 0;
   world.koBeatTimer = null;
@@ -166,6 +167,7 @@ export function enterPveWaveClear(ctx: PveTransitionContext): void {
   cleanupPveEnemyHazards(world);
   reviveDownedHeroesOnWaveClear(world);
   world.phase = 'WAVE_CLEAR';
+  ctx.roster.clampDisconnectGraceForCombat();
   world.phaseTimeLeftSec = PVE_PHASE_DURATIONS.WAVE_CLEAR;
   world.koBeatTimer = null;
 

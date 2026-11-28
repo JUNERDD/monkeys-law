@@ -81,6 +81,9 @@ export class SoloSessionHost {
   private reconnectToken: string | null = null;
   private playerSeq = 0;
   private modalSnapshotCounter = 0;
+  private loopWanted = false;
+  private activeLoopTickMs: number | undefined;
+  private clientHidden = false;
   private disposed = false;
 
   constructor(options: SoloSessionHostOptions) {
@@ -130,6 +133,7 @@ export class SoloSessionHost {
       emitLlmStatus: () => this.emitLlmStatus(),
       handleJoinRoom: (msg) => this.handleJoinRoom(msg),
       handleLeaveRoom: (pid) => this.handleLeaveRoom(pid),
+      handleClientVisibility: (hidden) => this.handleClientVisibility(hidden),
     };
   }
 
@@ -197,18 +201,45 @@ export class SoloSessionHost {
   }
 
   startLoop(tickMs?: number): void {
-    this.scheduler.start(tickMs ?? this.defaultTickMs);
+    if (this.disposed) return;
+    this.loopWanted = true;
+    this.activeLoopTickMs = tickMs ?? this.defaultTickMs;
+    if (!this.clientHidden) {
+      this.scheduler.start(this.activeLoopTickMs);
+    }
   }
 
   stopLoop(): void {
+    this.loopWanted = false;
     this.scheduler.stop();
+  }
+
+  isPaused(): boolean {
+    return this.clientHidden;
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.loopWanted = false;
+    this.clientHidden = false;
     this.scheduler.stop();
     this.modRuntime.disposeAll();
+  }
+
+  private handleClientVisibility(hidden: boolean): void {
+    const nextHidden = Boolean(hidden);
+    if (this.clientHidden === nextHidden) {
+      return;
+    }
+    this.clientHidden = nextHidden;
+    if (nextHidden) {
+      this.scheduler.stop();
+      return;
+    }
+    if (this.loopWanted && !this.disposed) {
+      this.scheduler.start(this.activeLoopTickMs ?? this.defaultTickMs);
+    }
   }
 
   private emit(msg: ServerMessage): void {
@@ -307,6 +338,7 @@ export class SoloSessionHost {
     this.sideEffects.dispatch(this.machine.drainPendingSideEffects());
     this.playerId = null;
     this.reconnectToken = null;
+    this.clientHidden = false;
     this.stopLoop();
     this.emitRoomState();
   }

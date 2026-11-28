@@ -73,6 +73,8 @@ export function bindSoloWorkerScope(scope: DedicatedWorkerScopeLike): {
     host.handleClientMessage(clientMsg);
   };
 
+  scope.postMessage({ type: 'ready' });
+
   return {
     dispose: () => {
       host?.dispose();

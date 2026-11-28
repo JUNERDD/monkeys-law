@@ -41,6 +41,7 @@ export interface LiveRoomQuotaContext {
   readonly roomId: string;
   readonly matchId: string;
   readonly getHostIp: () => string | null;
+  readonly isHostConnected?: () => boolean;
   readonly vault: RoomLlmKeyVault;
 }
 

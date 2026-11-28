@@ -78,12 +78,15 @@ export interface GameTransportOptions {
   wsUrl?: string;
   apiBaseUrl?: string;
   storage?: Storage | null;
+  fallbackStorage?: Storage | null;
   fetchImpl?: FetchLike;
   createWebSocket?: WebSocketFactory;
   nowMs?: () => number;
   reconnectWindowMs?: number;
   baseBackoffMs?: number;
   maxBackoffMs?: number;
+  heartbeatIntervalMs?: number;
+  heartbeatTimeoutMs?: number;
   wireEncoding?: WireEncoding;
 }
 

@@ -4,6 +4,7 @@ import {
   TICK_MS,
   isFastValidClientVisibilityMessage,
   isFastValidInputMessage,
+  isPlainRecord,
   type ClientMessage,
   type RoomConfigPatch,
   type ServerMessage,
@@ -15,6 +16,8 @@ const WS_CONNECTING = 0;
 const WS_OPEN = 1;
 const WS_CLOSED = 3;
 
+export const WORKER_READY_TIMEOUT_MS = 2_000;
+
 let cachedSoloHostCtor: typeof SoloSessionHost | null = null;
 
 export interface LocalSoloSocketOptions {
@@ -25,6 +28,11 @@ export interface LocalSoloSocketOptions {
   readonly tickMs?: number;
   readonly nowMs?: () => number;
   readonly forceInThread?: boolean;
+  readonly workerReadyTimeoutMs?: number;
+}
+
+function isWorkerReadyEnvelope(data: unknown): boolean {
+  return isPlainRecord(data) && data.type === 'ready';
 }
 
 function parseOutgoingClientPayload(data: string | Uint8Array | ArrayBuffer): ClientMessage | null {
@@ -65,6 +73,34 @@ function createWorkerBackedSocket(options: LocalSoloSocketOptions): WebSocketLik
 
   let readyState = WS_CONNECTING;
   let closed = false;
+  let settled = false;
+  let activeMode: 'pending' | 'worker' | 'in_thread' = 'pending';
+  let fallbackSocket: WebSocketLike | null = null;
+  let readyTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearReadyTimer = (): void => {
+    if (readyTimer !== null) {
+      clearTimeout(readyTimer);
+      readyTimer = null;
+    }
+  };
+
+  const terminateWorkerQuietly = (sendDispose: boolean): void => {
+    worker.onmessage = null;
+    worker.onerror = null;
+    if (sendDispose) {
+      try {
+        worker.postMessage({ kind: 'dispose' });
+      } catch {
+        // Ignore teardown postMessage failures
+      }
+    }
+    try {
+      worker.terminate();
+    } catch {
+      // Ignore terminate failures
+    }
+  };
 
   const socket: WebSocketLike = {
     get readyState() {
@@ -76,6 +112,11 @@ function createWorkerBackedSocket(options: LocalSoloSocketOptions): WebSocketLik
     onerror: null,
     send(data: string | Uint8Array | ArrayBuffer) {
       if (closed || readyState !== WS_OPEN) return;
+      if (activeMode === 'in_thread') {
+        fallbackSocket?.send(data);
+        return;
+      }
+      if (activeMode !== 'worker') return;
       const clientMsg = parseOutgoingClientPayload(data);
       if (!clientMsg) return;
       worker.postMessage(clientMsg);
@@ -83,30 +124,92 @@ function createWorkerBackedSocket(options: LocalSoloSocketOptions): WebSocketLik
     close(code?: number, reason?: string) {
       if (closed) return;
       closed = true;
+      settled = true;
       readyState = WS_CLOSED;
-      worker.onmessage = null;
-      worker.onerror = null;
-      try {
-        worker.postMessage({ kind: 'dispose' });
-      } catch {
-        // Ignore teardown postMessage failures
-      }
-      worker.terminate();
+      clearReadyTimer();
+
       const closeEv: WebSocketCloseEventLike = {
         code: code ?? 1000,
         reason: reason ?? 'client_close',
       };
+
+      if (activeMode === 'in_thread' && fallbackSocket) {
+        const delegate = fallbackSocket;
+        fallbackSocket = null;
+        delegate.onopen = null;
+        delegate.onmessage = null;
+        delegate.onerror = null;
+        delegate.onclose = null;
+        delegate.close(closeEv.code, closeEv.reason);
+      } else {
+        terminateWorkerQuietly(activeMode === 'worker');
+      }
+
       socket.onclose?.(closeEv);
     },
   };
 
+  const fallbackToInThread = (): void => {
+    if (settled || closed) return;
+    settled = true;
+    activeMode = 'in_thread';
+    clearReadyTimer();
+    // Atomic split-brain guard: terminate the failed/timed-out worker FIRST!
+    terminateWorkerQuietly(false);
+
+    const delegate = createInThreadSoloSocket(options);
+    fallbackSocket = delegate;
+    delegate.onopen = (ev) => {
+      if (closed) return;
+      readyState = WS_OPEN;
+      socket.onopen?.(ev);
+    };
+    delegate.onmessage = (ev) => {
+      if (closed) return;
+      socket.onmessage?.(ev);
+    };
+    delegate.onerror = (ev) => {
+      if (closed) return;
+      socket.onerror?.(ev);
+    };
+    delegate.onclose = (ev) => {
+      if (closed) return;
+      closed = true;
+      readyState = WS_CLOSED;
+      fallbackSocket = null;
+      socket.onclose?.(ev);
+    };
+  };
+
   worker.onmessage = (ev: MessageEvent<unknown>) => {
     if (closed) return;
+    if (isWorkerReadyEnvelope(ev.data)) {
+      if (settled) return;
+      settled = true;
+      activeMode = 'worker';
+      clearReadyTimer();
+      readyState = WS_OPEN;
+      socket.onopen?.({});
+      return;
+    }
+    if (activeMode !== 'worker') return;
     socket.onmessage?.({ data: ev.data });
   };
+
   worker.onerror = (ev: ErrorEvent) => {
     if (closed) return;
+    if (!settled) {
+      fallbackToInThread();
+      return;
+    }
+    if (activeMode !== 'worker') return;
+    // Post-ready runtime error: NEVER fall back to a second host; close cleanly with 1011.
+    closed = true;
+    readyState = WS_CLOSED;
+    clearReadyTimer();
+    terminateWorkerQuietly(false);
     socket.onerror?.(ev);
+    socket.onclose?.({ code: 1011, reason: 'solo_worker_runtime_error' });
   };
 
   const initEnvelope: SoloWorkerInitEnvelope = {
@@ -119,11 +222,14 @@ function createWorkerBackedSocket(options: LocalSoloSocketOptions): WebSocketLik
   };
   worker.postMessage(initEnvelope);
 
-  queueMicrotask(() => {
-    if (closed) return;
-    readyState = WS_OPEN;
-    socket.onopen?.({});
-  });
+  const timeoutMs = Math.max(
+    1,
+    Math.trunc(options.workerReadyTimeoutMs ?? WORKER_READY_TIMEOUT_MS),
+  );
+  readyTimer = setTimeout(() => {
+    readyTimer = null;
+    fallbackToInThread();
+  }, timeoutMs);
 
   return socket;
 }

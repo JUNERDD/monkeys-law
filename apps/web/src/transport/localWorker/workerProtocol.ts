@@ -1,4 +1,4 @@
-import type { ClientMessage, RoomConfigPatch } from '@monkeys-law/shared';
+import type { ClientMessage, RoomConfigPatch, ServerMessage } from '@monkeys-law/shared';
 
 export interface SoloWorkerInitEnvelope {
   readonly kind: 'init';
@@ -13,7 +13,13 @@ export interface SoloWorkerDisposeEnvelope {
   readonly kind: 'dispose';
 }
 
+export interface SoloWorkerReadyEnvelope {
+  readonly type: 'ready';
+}
+
 export type SoloWorkerInboundMessage =
   | SoloWorkerInitEnvelope
   | SoloWorkerDisposeEnvelope
   | ClientMessage;
+
+export type SoloWorkerOutboundMessage = SoloWorkerReadyEnvelope | ServerMessage;

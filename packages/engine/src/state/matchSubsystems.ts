@@ -249,6 +249,9 @@ export function runMatchMachineTick(ctx: RunMatchTickContext): MatchTickResult {
   }
 
   const phaseChanged = world.phase !== previousPhase;
+  if (phaseChanged) {
+    ctx.subsystems.roster.clampDisconnectGraceForCombat();
+  }
   const dirty = ctx.isRoomStateDirty();
   const snapshot = assemblePostTickSnapshot(
     world,

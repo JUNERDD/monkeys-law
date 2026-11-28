@@ -16,11 +16,13 @@ import {
 import type { WebSocket } from 'ws';
 import type { CompileQueue } from '../api/compileQueue.js';
 import { RoomLlmKeyVault, type LlmQuotaManager } from '../api/llmQuota.js';
-import {
-  MODAL_PHASE_SNAPSHOT_STRIDE,
-  isFullRateSnapshotPhase,
-} from './instance/clientStreamPacer.js';
 import { executeRoomJoin, type RoomJoinParams } from './instance/joinHandler.js';
+import {
+  executeRoomTick,
+  handleRoomSocketDisconnect,
+  runZeroHumanIdleCheck,
+  type RoomTickLifecycleHost,
+} from './instance/lifecycleHelpers.js';
 import { routeRoomClientMessage } from './instance/messageRouter.js';
 import { dispatchRoomSideEffects } from './instance/sideEffects.js';
 import { createRoomSubsystems, type RoomSubsystems } from './instance/subsystems.js';
@@ -148,6 +150,9 @@ export class RoomInstance {
   getHostIp(): string | null {
     return this.subsystems.clients.getHostIp();
   }
+  isHostConnected(): boolean {
+    return this.machine.isHostConnected();
+  }
   getConnectedClientCount(): number {
     return this.subsystems.clients.getConnectedClientCount();
   }
@@ -199,17 +204,7 @@ export class RoomInstance {
   }
 
   handleSocketDisconnect(socket: WebSocket): void {
-    const playerId = this.subsystems.clients.disconnectSocket(socket);
-    if (!playerId || this.disposed) {
-      return;
-    }
-    this.machine.disconnectPlayer(playerId);
-    this.handleSideEffects(this.machine.drainPendingSideEffects());
-    this.broadcastRoomState();
-    if (this.machine.getConnectedHumanCount() === 0) {
-      this.scheduleIdleEviction(this.idleGcMs);
-    }
-    this.checkZeroHumanIdleState();
+    handleRoomSocketDisconnect(this.lifecycleHost(), socket, () => this.checkZeroHumanIdleState());
   }
 
   startLoop(): void {
@@ -220,38 +215,7 @@ export class RoomInstance {
   }
 
   stepOneTick(): ServerSnapshot | null {
-    if (this.disposed) {
-      return null;
-    }
-    const tickResult = this.machine.tick();
-    const snapshot: ServerSnapshot =
-      this.pendingExtraSensoryEvents.length > 0
-        ? {
-            ...tickResult.snapshot,
-            events: [
-              ...tickResult.snapshot.events,
-              ...this.pendingExtraSensoryEvents.splice(0, this.pendingExtraSensoryEvents.length),
-            ],
-          }
-        : tickResult.snapshot;
-
-    this.lastSnapshot = snapshot;
-    if (tickResult.sideEffects.length > 0) {
-      this.handleSideEffects(tickResult.sideEffects);
-    }
-    if (tickResult.roomStateChanged) {
-      this.broadcastRoomState();
-    }
-    if (
-      isFullRateSnapshotPhase(snapshot.phase) ||
-      tickResult.phaseChanged ||
-      tickResult.roomStateChanged ||
-      snapshot.events.length > 0 ||
-      snapshot.tick % MODAL_PHASE_SNAPSHOT_STRIDE === 0
-    ) {
-      this.broadcast({ type: 'SNAPSHOT', snapshot });
-    }
-    return snapshot;
+    return executeRoomTick(this.lifecycleHost());
   }
 
   stepTicks(count: number): void {
@@ -313,18 +277,29 @@ export class RoomInstance {
   }
 
   private checkZeroHumanIdleState(): void {
-    if (this.disposed || this.machine.getHumanCount() !== 0) {
-      return;
-    }
-    this.compileQueue.abortRoomJobs(this.roomId, 'zero_humans');
-    this.subsystems.pveDirector.abortJobs('zero_humans');
-    this.subsystems.pveDirector.rotateHostSession('zero_humans');
-    this.llmKeyVault.wipe('zero_humans');
-    this.subsystems.clients.setHostIp(null);
-    this.stopLoop();
-    this.scheduleIdleEviction(
-      this.subsystems.clients.hasHadHuman() ? this.idleGcMs : this.unjoinedGcMs,
-    );
+    runZeroHumanIdleCheck(this.lifecycleHost());
+  }
+
+  private lifecycleHost(): RoomTickLifecycleHost {
+    return {
+      roomId: this.roomId,
+      machine: this.machine,
+      llmKeyVault: this.llmKeyVault,
+      compileQueue: this.compileQueue,
+      subsystems: this.subsystems,
+      pendingExtraSensoryEvents: this.pendingExtraSensoryEvents,
+      idleGcMs: this.idleGcMs,
+      unjoinedGcMs: this.unjoinedGcMs,
+      isDisposed: () => this.disposed,
+      setLastSnapshot: (snapshot) => {
+        this.lastSnapshot = snapshot;
+      },
+      handleSideEffects: (effects) => this.handleSideEffects(effects),
+      broadcast: (message) => this.broadcast(message),
+      broadcastRoomState: () => this.broadcastRoomState(),
+      stopLoop: () => this.stopLoop(),
+      scheduleIdleEviction: (delayMs) => this.scheduleIdleEviction(delayMs),
+    };
   }
 
   private scheduleIdleEviction(delayMs: number): void {

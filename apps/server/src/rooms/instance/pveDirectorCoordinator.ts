@@ -26,6 +26,7 @@ export interface PveDirectorHost {
   readonly llmKeyVault: RoomLlmKeyVault;
   readonly isDisposed: () => boolean;
   readonly getHostIp: () => string | null;
+  readonly isHostConnected: () => boolean;
   readonly nextModId: (prefix: string) => string;
   readonly trackInFlight: (promise: Promise<void>) => void;
   readonly broadcastUpdatedLlmStatusAfterCompile: () => void;
@@ -133,6 +134,7 @@ export class PveDirectorCoordinator {
       roomId: this.host.roomId,
       matchId: this.host.machine.getMatchId(),
       getHostIp: () => initialHostIp,
+      isHostConnected: () => this.host.isHostConnected(),
       vault: this.host.llmKeyVault,
     });
     if (authorizer.fallbackOnly || !authorizer.beforeAttempt) {

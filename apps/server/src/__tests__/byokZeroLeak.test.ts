@@ -1,5 +1,10 @@
 import { GeminiFlashAdapter, ProviderRequestError, compileWish } from '@monkeys-law/compiler';
-import type { LlmStatusMessage, WelcomeMessage } from '@monkeys-law/shared';
+import {
+  RECONNECT_GRACE_LOBBY_SEC,
+  TICK_RATE,
+  type LlmStatusMessage,
+  type WelcomeMessage,
+} from '@monkeys-law/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createMonkeysLawServer, type MonkeysLawServerInstance } from '../index.js';
 import {
@@ -286,8 +291,9 @@ describe('T-TOK-02: Worker Env Isolation, BYOK Immediate Wipe/Abort & Zero Secre
     expect(savedDeckJson).not.toContain(SECRET_KEY_2);
 
     // -----------------------------------------------------------------------
-    // Case D: Host disconnects -> 15s grace expires -> migration immediately aborts
-    // in-flight BYOK compile, wipes BYOK vault, updates hostIp & recomputes LlmStatusSummary
+    // Case D: Host disconnects in lobby -> vault stays in RAM during 45s grace ->
+    // 45s grace expires -> migration immediately aborts in-flight BYOK compile,
+    // wipes BYOK vault, updates hostIp & recomputes LlmStatusSummary
     // -----------------------------------------------------------------------
     const sigBeforeMigrate = room.llmKeyVault.getAbortSignal();
     const callsKey2BeforeMigrate = callsByKey.get(SECRET_KEY_2) ?? 0;
@@ -297,6 +303,7 @@ describe('T-TOK-02: Worker Env Isolation, BYOK Immediate Wipe/Abort & Zero Secre
       roomId: room.roomId,
       matchId: room.machine.getMatchId(),
       getHostIp: () => room.getHostIp(),
+      isHostConnected: () => room.isHostConnected(),
       vault: room.llmKeyVault,
     });
     const attempt1StartedD = new Promise<void>((resolve) => {
@@ -323,8 +330,14 @@ describe('T-TOK-02: Worker Env Isolation, BYOK Immediate Wipe/Abort & Zero Secre
         room.machine.world.players.find((p) => p.id === hostWelcome.playerId)?.connected === false,
     );
 
-    // Advance 15s reconnect grace (450 ticks + margin)
-    room.stepTicks(15 * 30 + 5);
+    // At 15s (450 ticks) in LOBBY_WARMUP, 45s grace has NOT expired yet: vault remains in RAM
+    room.stepTicks(15 * TICK_RATE);
+    expect(room.isHostConnected()).toBe(false);
+    expect(room.llmKeyVault.hasKey()).toBe(true);
+    expect(sigBeforeMigrate.aborted).toBe(false);
+
+    // Advance remaining lobby grace past 45s (1350 ticks + margin) -> HOST_MIGRATED wipes vault
+    room.stepTicks((RECONNECT_GRACE_LOBBY_SEC - 15) * TICK_RATE + 5);
 
     expect(sigBeforeMigrate.aborted).toBe(true);
     expect(room.llmKeyVault.hasKey()).toBe(false);
@@ -530,5 +543,183 @@ describe('T-TOK-02: Worker Env Isolation, BYOK Immediate Wipe/Abort & Zero Secre
 
     await hostWs.close();
     await nextHostWs.close();
+  });
+
+  it('blocks disconnected-host BYOK billing across guest-delegated PvE, WISH_PHASE, and beforeAttempt while keeping RAM vault for reconnect resume', async () => {
+    const BYOK_SECRET = 'sk-byok-disconnect-guard-776655';
+    const callsByKey = new Map<string, number>();
+
+    const server = createMonkeysLawServer({
+      config: {
+        port: 0,
+        decksDbPath: ':memory:',
+        llmApiKey: 'platform-pool-key-guard',
+        trustProxyHops: 0,
+      },
+      providerFactory: (cfg) =>
+        createMockProvider(async () => {
+          callsByKey.set(cfg.apiKey, (callsByKey.get(cfg.apiKey) ?? 0) + 1);
+          return {
+            httpStatus: 200,
+            rawText: JSON.stringify(makeValidModCandidate('host_resume')),
+          };
+        }),
+    });
+    activeServers.push(server);
+    const bound = await server.listen(0);
+
+    // Create a PvE campaign room with Host + Guest
+    const createRes = await fetch(`${bound.baseUrl}/api/rooms`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        matchMode: 'pve_campaign',
+        campaignMissionId: 'ch1_crownhold_keep',
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()) as { roomCode: string };
+
+    const hostWs = await TestWsClient.connect(bound.wsUrl);
+    hostWs.send({ type: 'JOIN_ROOM', playerName: 'HostVault', roomCode: created.roomCode });
+    const hostW = await hostWs.waitFor<WelcomeMessage>((m) => m.type === 'WELCOME');
+
+    const guestWs = await TestWsClient.connect(bound.wsUrl);
+    guestWs.send({ type: 'JOIN_ROOM', playerName: 'GuestDelegated', roomCode: created.roomCode });
+    await guestWs.waitFor<WelcomeMessage>((m) => m.type === 'WELCOME');
+
+    const room = server.roomManager.getRoomByCode(created.roomCode)!;
+    room.stopLoop();
+
+    // Configure Host BYOK key & sync world-map progress so crossroads node is unlocked
+    room.setHostLlmConfig({ provider: 'gemini', apiKey: BYOK_SECRET });
+    expect(room.llmKeyVault.hasKey()).toBe(true);
+    expect(room.isHostConnected()).toBe(true);
+
+    hostWs.send({
+      type: 'SYNC_CAMPAIGN_PROGRESS',
+      completedChapters: ['ch1_crownhold_keep'],
+      completedSideQuests: [],
+      discoveredSecrets: [],
+      schemaVersion: 2,
+      partyGold: 250,
+      unlockedNodeIds: ['node_ch1_keep', 'node_crossroads_1'],
+      completedNodeIds: ['node_ch1_keep'],
+    });
+    await waitUntil(
+      () =>
+        room.machine.getRoomStatePayload(room.getLlmStatusSummary()).pveState?.partyGold === 250,
+    );
+
+    // Enter PvE campaign -> jump to WORLD_MAP intermission
+    hostWs.send({ type: 'START_MATCH' });
+    await waitUntil(() => room.machine.getPhase() === 'STORY_BRIEFING');
+    await room.waitForInFlightCompiles();
+    const callsWhileConnected = callsByKey.get(BYOK_SECRET) ?? 0;
+    expect(callsWhileConnected).toBeGreaterThanOrEqual(1);
+
+    room.machine.world.phase = 'WORLD_MAP';
+
+    // Capture an authorizer BEFORE host disconnects to verify beforeAttempt(1/2) guard too
+    const preDisconnectAuth = server.quotaManager.createCompileAuthorizer({
+      roomId: room.roomId,
+      matchId: room.machine.getMatchId(),
+      getHostIp: () => room.getHostIp(),
+      isHostConnected: () => room.isHostConnected(),
+      vault: room.llmKeyVault,
+    });
+    expect(preDisconnectAuth.tier).toBe('byok');
+    expect(preDisconnectAuth.fallbackOnly).toBe(false);
+
+    // Host disconnects -> enters 45s intermission grace; vault stays in RAM!
+    await hostWs.close();
+    await waitUntil(() => !room.isHostConnected());
+    expect(room.llmKeyVault.hasKey()).toBe(true);
+
+    // 1. Direct entry check blocks BYOK while host is disconnected
+    const disconnectedAuth = server.quotaManager.createCompileAuthorizer({
+      roomId: room.roomId,
+      matchId: room.machine.getMatchId(),
+      getHostIp: () => room.getHostIp(),
+      isHostConnected: () => room.isHostConnected(),
+      vault: room.llmKeyVault,
+    });
+    expect(disconnectedAuth.tier).toBe('fallback_only');
+    expect(disconnectedAuth.fallbackOnly).toBe(true);
+    expect(disconnectedAuth.fallbackReason).toBe('host_disconnected');
+
+    // 2. Pre-created authorizer beforeAttempt(1) & (2) reject when host is now disconnected
+    expect(preDisconnectAuth.beforeAttempt?.(1)).toEqual({
+      ok: false,
+      reason: 'host_disconnected',
+    });
+    expect(preDisconnectAuth.beforeAttempt?.(2)).toEqual({
+      ok: false,
+      reason: 'host_disconnected',
+    });
+
+    // 3. Guest-delegated PvE ENTER_MAP_NODE + SUBMIT_CROSSROADS_BARGAIN runs cleanly with ZERO BYOK calls!
+    guestWs.send({ type: 'ENTER_MAP_NODE', nodeId: 'node_crossroads_1' });
+    await waitUntil(() => room.machine.getPhase() === 'PVE_CROSSROADS');
+    guestWs.send({
+      type: 'SUBMIT_CROSSROADS_BARGAIN',
+      customWishText: 'Turn the whole fortress into bouncy jelly!',
+    });
+    await waitUntil(() => room.machine.world.pve?.crossroads?.status === 'resolved');
+    await room.waitForInFlightCompiles();
+    expect(room.machine.world.pve?.crossroads?.resolution?.source).toBe('fallback');
+    expect(callsByKey.get(BYOK_SECRET)).toBe(callsWhileConnected);
+
+    // 3b. Boss mutator requested while host is disconnected also falls back with ZERO BYOK calls!
+    room.machine.world.phase = 'ROUND_ACTIVE';
+    room.machine.world.pve!.waveIndex = 1;
+    room.machine.world.pve!.pendingEffects.push({
+      type: 'PVE_BOSS_MUTATOR_REQUESTED',
+      bossId: 'warden_crag',
+      bossName: 'Warden Crag',
+    });
+    room.stepTicks(1);
+    await room.waitForInFlightCompiles();
+    expect(callsByKey.get(BYOK_SECRET)).toBe(callsWhileConnected);
+
+    // 4. Host reconnects within 45s grace with original reconnectToken -> BYOK resumes seamlessly!
+    const reconnectedHostWs = await TestWsClient.connect(bound.wsUrl);
+    reconnectedHostWs.send({
+      type: 'JOIN_ROOM',
+      playerName: 'HostVault',
+      roomCode: created.roomCode,
+      reconnectToken: hostW.reconnectToken,
+    });
+    await reconnectedHostWs.waitFor<WelcomeMessage>((m) => m.type === 'WELCOME');
+    room.stopLoop();
+
+    expect(room.isHostConnected()).toBe(true);
+    expect(room.llmKeyVault.hasKey()).toBe(true);
+
+    const resumedAuth = server.quotaManager.createCompileAuthorizer({
+      roomId: room.roomId,
+      matchId: room.machine.getMatchId(),
+      getHostIp: () => room.getHostIp(),
+      isHostConnected: () => room.isHostConnected(),
+      vault: room.llmKeyVault,
+    });
+    expect(resumedAuth.tier).toBe('byok');
+    expect(resumedAuth.fallbackOnly).toBe(false);
+
+    const resumedOutcome = await server.compileQueue.enqueueWishCompile({
+      roomId: room.roomId,
+      matchId: room.machine.getMatchId(),
+      round: 9,
+      wishEpoch: `${room.machine.getMatchId()}:9`,
+      playerId: hostW.playerId,
+      wishText: 'Resume host BYOK after reconnect',
+      beforeAttempt: resumedAuth.beforeAttempt,
+      byokSignal: resumedAuth.byokSignal,
+    });
+    expect(resumedOutcome.result.status).toBe('compiled');
+    expect(callsByKey.get(BYOK_SECRET)).toBe(callsWhileConnected + 1);
+
+    await reconnectedHostWs.close();
+    await guestWs.close();
   });
 });

@@ -74,12 +74,13 @@ pnpm --filter @monkeys-law/server start
 | `ALLOW_CUSTOM_LLM_BASE_URL` | `false` | When `false` (recommended), `openai_compat` only allows the 6 built-in HTTPS providers (`api.openai.com`, `generativelanguage.googleapis.com`, `api.deepseek.com`, `api.groq.com`, `openrouter.ai`, `api.siliconflow.cn`). When `true`, allows custom HTTPS `:443` hostnames protected by pre-fetch IP-literal blocking and connection-time `undici` global-unicast DNS SSRF enforcement. |
 | `DECKS_DB_PATH` | `apps/server/data/decks.sqlite` (`/app/data/decks.sqlite` in Docker) | Path to shared `node:sqlite` WAL database storing playable rule decks (max 5,000 LRU) and UTC daily quotas. |
 | `STATIC_WEB_DIR` | `apps/web/dist` | Directory containing built `@monkeys-law/web` static SPA files. |
+| `STATIC_CORS_ORIGIN` | *(unset)* | Optional `Access-Control-Allow-Origin` value for read-only static asset paths (`/assets/*`, `/art/*`, `/audio/*`) when pairing with `VITE_ASSET_BASE_URL` / CDN delivery. Always emits `Vary: Origin` and supports `OPTIONS` preflight; never applied to SPA HTML, `/manifest.webmanifest`, `/ws`, or `/api/*`. |
 | `MONKEYS_LAW_CREDENTIAL_BACKEND` | `auto` | Credential storage backend (`auto`, `keyring`, `encrypted-file`, or `memory`). |
 | `COMPILE_WORKER_COUNT` | `1` | Number of isolated `worker_threads` verification workers (`1` or `2`). |
 | `WS_MAX_CONNECTIONS` | `128` | Global concurrent `/ws` connection cap (rejects excess upgrades with HTTP `503`). |
 | `WS_MAX_CONNECTIONS_PER_IP` | `16` | Concurrent `/ws` connection cap per verified client IP (rejects excess upgrades with HTTP `429`). |
 | `WS_UNJOINED_TIMEOUT_MS` | `15000` | Max time a `/ws` socket may remain open without joining a room before closing with `1008` (`join_timeout`). Set `0` to disable. |
-| `WS_HEARTBEAT_INTERVAL_MS` | `30000` | Server WebSocket `ping`/`pong` sweep interval to keep proxy connections alive and terminate dead TCP peers. Set `0` to disable. |
+| `WS_HEARTBEAT_INTERVAL_MS` | `15000` | Server WebSocket `ping`/`pong` sweep interval to keep mobile/proxy connections alive and terminate dead TCP peers. Set `0` to disable. |
 
 ---
 
@@ -112,7 +113,21 @@ location / {
 
 ---
 
-## 5. Security & Operational Checklist
+## 5. Optional CDN Assets (`VITE_ASSET_BASE_URL`), `STATIC_CORS_ORIGIN` & `og:image`
+
+- **External CDN for static media (`VITE_ASSET_BASE_URL`)**:
+  - By default `VITE_ASSET_BASE_URL` is unset (same-origin `/art/*` and `/audio/*`). To serve static art and audio from a CDN, set `VITE_ASSET_BASE_URL=https://cdn.example.com` at `@monkeys-law/web` build time (`pnpm --filter @monkeys-law/web build`).
+  - Keep Vite `base: '/'` unchanged so module Web Workers (`soloEngine.worker.ts`) remain same-origin and never trigger cross-origin `SecurityError`.
+- **Cross-origin headers (`STATIC_CORS_ORIGIN` & `Vary: Origin`)**:
+  - Because Canvas/WebGL2 image bitmaps and Web Audio `fetch()` use `crossOrigin = 'anonymous'` when loading cross-origin media, configure `STATIC_CORS_ORIGIN` (on the origin server or CDN edge) to your web origin (or `*` for public read-only assets).
+  - The server always pairs `STATIC_CORS_ORIGIN` with `Vary: Origin` and `OPTIONS` preflight support on `/assets/*`, `/art/*`, and `/audio/*`, while keeping CORS headers strictly off SPA HTML fallbacks, `/manifest.webmanifest`, `/ws`, and `/api/*`.
+- **Absolute `og:image` URL for social & messenger link previews**:
+  - Social crawlers and in-app browsers (WeChat, iMessage, Slack, X) expect an **absolute HTTPS URL** in `<meta property="og:image" content="https://your-domain.example/art/brand/og-cover.png">`.
+  - When deploying publicly, rewrite or configure the `og:image` meta tag to your canonical public origin (e.g. via build-time HTML replacement or reverse-proxy `sub_filter`) pointing to `/art/brand/og-cover.png`.
+
+---
+
+## 6. Security & Operational Checklist
 
 - Keep `ALLOW_LOCAL_OLLAMA=false` and `ALLOW_CUSTOM_LLM_BASE_URL=false` in public deployments.
 - Mount `/app/data` on persistent local disk (avoid network filesystems for SQLite WAL).

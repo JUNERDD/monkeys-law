@@ -136,7 +136,10 @@ export const PVE_PHASE_DURATIONS = {
   CAMPAIGN_DEFEAT: 25,
 } as const;
 
-export const RECONNECT_GRACE_SEC = 15;
+export const RECONNECT_GRACE_LOBBY_SEC = 45;
+export const RECONNECT_GRACE_COMBAT_SEC = 25;
+/** Maximum reconnect grace window (lobby/intermission); client reconnect budget aligns to this. */
+export const RECONNECT_GRACE_SEC = RECONNECT_GRACE_LOBBY_SEC;
 export const IDLE_ROOM_GC_SEC = 60;
 
 // ---------------------------------------------------------------------------

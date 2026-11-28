@@ -137,6 +137,9 @@ export class MatchMachine {
   getHostPlayerId(): string | null {
     return this.subsystems.roster.getHostPlayerId();
   }
+  isHostConnected(): boolean {
+    return this.subsystems.roster.isHostConnected();
+  }
   getConfig(): Readonly<RoomConfig> {
     return { ...this.config };
   }
