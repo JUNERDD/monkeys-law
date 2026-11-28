@@ -6,8 +6,13 @@ import type {
   ServerSnapshot,
 } from '@monkeys-law/shared';
 import type { CompileQueue } from '../../api/compileQueue.js';
+import type { EpochStore } from '../../api/epochStore.js';
 import type { LlmQuotaManager, RoomLlmKeyVault } from '../../api/llmQuota.js';
 import { RoomClientRegistry } from './clientRegistry.js';
+import {
+  persistRoomEpochState,
+  recordRoomSketchBrawlCompletion,
+} from './epochPersistenceBridge.js';
 import type { RoomJoinContext } from './joinHandler.js';
 import { RoomLlmStatusTracker } from './llmStatus.js';
 import type { MessageRouterContext } from './messageRouter.js';
@@ -22,6 +27,7 @@ export interface RoomSubsystemsInput {
   readonly machine: MatchMachine;
   readonly quotaManager: LlmQuotaManager;
   readonly compileQueue: CompileQueue;
+  readonly epochStore?: EpochStore;
   readonly llmKeyVault: RoomLlmKeyVault;
   readonly pendingExtraSensoryEvents: SensoryEvent[];
   readonly isDisposed: () => boolean;
@@ -110,6 +116,16 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     broadcastRoomState: input.broadcastRoomState,
   };
 
+  const persistEpochState = (): void => {
+    persistRoomEpochState(input.machine, input.epochStore, input.roomId);
+  };
+
+  const onMatchAwardsReached = (): void => {
+    if (input.machine.getConfig().matchMode === 'sketch_brawl') {
+      recordRoomSketchBrawlCompletion(input.machine, input.epochStore, input.roomId);
+    }
+  };
+
   const messageCtx: MessageRouterContext = {
     roomId: input.roomId,
     machine: input.machine,
@@ -127,6 +143,7 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     checkZeroHumanIdleState: input.checkZeroHumanIdleState,
     clearMatchRamCounters: (matchId) =>
       input.quotaManager.clearMatchRamCounters(input.roomId, matchId),
+    persistEpochState,
   };
 
   const sideEffectCtx: SideEffectDispatchContext = {
@@ -141,6 +158,8 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     broadcast: input.broadcast,
     broadcastRoomState: input.broadcastRoomState,
     checkZeroHumanIdleState: input.checkZeroHumanIdleState,
+    onMatchAwardsReached,
+    persistEpochState,
   };
 
   return {

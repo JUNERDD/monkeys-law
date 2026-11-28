@@ -22,6 +22,7 @@ import {
 } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
 import type { CompileQueue } from '../../api/compileQueue.js';
+import type { EpochStore } from '../../api/epochStore.js';
 import type { LlmQuotaManager } from '../../api/llmQuota.js';
 
 // ---------------------------------------------------------------------------
@@ -34,6 +35,7 @@ export interface RoomInstanceOptions {
   readonly matchSeed?: number;
   readonly quotaManager: LlmQuotaManager;
   readonly compileQueue: CompileQueue;
+  readonly epochStore?: EpochStore;
   readonly modRuntime: QuickJsModRuntime;
   readonly mapId?: MapId | string;
   readonly stocks?: number;

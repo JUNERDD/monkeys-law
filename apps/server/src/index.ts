@@ -17,7 +17,20 @@ export {
   type CredentialBackendMode,
   type ServerConfig,
 } from './config.js';
-export { openSharedSqliteDb, runImmediateTransaction } from './api/sqliteDb.js';
+export {
+  ensureEpochProfilesTable,
+  openSharedSqliteDb,
+  runImmediateTransaction,
+} from './api/sqliteDb.js';
+export {
+  EPOCH_PROFILE_SCHEMA_VERSION,
+  EPOCH_STORE_MAX_ENTRIES,
+  EpochStore,
+  VESPER_SKETCH_BRAWL_UNLOCK_THRESHOLD,
+  isValidEpochProfileId,
+  type EpochProfileRecord,
+  type EpochStoreOptions,
+} from './api/epochStore.js';
 export {
   LlmQuotaManager,
   RoomLlmKeyVault,

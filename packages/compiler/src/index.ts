@@ -124,6 +124,7 @@ export {
   BOSS_BANTER_MAX_OUTPUT_TOKENS,
   BOSS_BANTER_TEMPLATES,
   BOSS_BANTER_TEXT_MAX_LEN,
+  BOSS_BANTER_TONES,
   generateBossBanter,
   getFallbackBossBanter,
   type BossBanterInput,
@@ -140,6 +141,8 @@ export {
   CROSSROADS_BARGAIN_SYSTEM_PROMPT,
   generateCrossroadsBargain,
   getFallbackCrossroadsBargain,
+  getVisibleCrossroadsChoices,
+  isCrossroadsChoiceAvailable,
   type CrossroadsBargainInput,
   type CrossroadsBargainOutput,
   type CrossroadsDirectorOptions,
@@ -158,11 +161,14 @@ export {
 } from './oracleDirector.js';
 
 export {
+  ALLOWED_PORTRAIT_ID_SET,
   STORY_BRIEFING_DEFAULT_TIMEOUT_MS,
   STORY_BRIEFING_JSON_SCHEMA,
   STORY_BRIEFING_MAX_OUTPUT_TOKENS,
+  STORY_BRIEFING_SYSTEM_PROMPT,
   generateStoryBriefing,
   getFallbackStoryBriefing,
+  getStoryBriefingSystemPrompt,
   type StoryBriefingInput,
   type StoryBriefingOutput,
   type StoryDirectorOptions,

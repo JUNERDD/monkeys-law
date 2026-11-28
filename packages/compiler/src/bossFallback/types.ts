@@ -20,7 +20,13 @@ export type BossMutatorFlavor =
   | 'abyss_undertow'
   | 'drumstick_pinata'
   | 'giant_head_brawl'
-  | 'cursed_tax_rain';
+  | 'cursed_tax_rain'
+  | 'barge_barrage'
+  | 'jade_mirage_haze'
+  | 'golden_scale_toll'
+  | 'ledger_debt_ring'
+  | 'blindfold_verdict'
+  | 'unwritten_erasure';
 
 export interface BossFallbackMutator extends FallbackCard {
   readonly flavor: BossMutatorFlavor;

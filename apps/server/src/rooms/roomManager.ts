@@ -13,6 +13,7 @@ import {
 } from '@monkeys-law/shared';
 import type { CompileQueue } from '../api/compileQueue.js';
 import type { DeckStore } from '../api/deckStore.js';
+import type { EpochStore } from '../api/epochStore.js';
 import type { LlmQuotaManager } from '../api/llmQuota.js';
 import { loadAndVerifyDeckForRoom } from './manager/deckLoader.js';
 import { RoomCreationRateLimiter } from './manager/rateLimiter.js';
@@ -41,6 +42,7 @@ export class RoomManager {
   private readonly quotaManager: LlmQuotaManager;
   private readonly compileQueue: CompileQueue;
   private readonly deckStore: DeckStore;
+  private readonly epochStore: EpochStore | undefined;
   private readonly trustProxyHops: number;
   private readonly idleRoomGcMs: number | undefined;
   private readonly unjoinedRoomGcMs: number | undefined;
@@ -57,6 +59,7 @@ export class RoomManager {
     this.quotaManager = options.quotaManager;
     this.compileQueue = options.compileQueue;
     this.deckStore = options.deckStore;
+    this.epochStore = options.epochStore;
     this.maxRooms = Math.max(1, Math.trunc(options.maxRooms ?? MAX_ACTIVE_ROOMS_PER_PROCESS));
     this.trustProxyHops = Math.max(0, Math.trunc(options.trustProxyHops ?? 0));
     this.idleRoomGcMs = options.idleRoomGcMs;
@@ -219,6 +222,7 @@ export class RoomManager {
         roomCode,
         quotaManager: this.quotaManager,
         compileQueue: this.compileQueue,
+        ...(this.epochStore ? { epochStore: this.epochStore } : {}),
         creatorIp: options.clientIp ?? null,
         ...(options.mapId !== undefined ? { mapId: normalizeMapId(options.mapId) } : {}),
         ...(clampedStocks !== undefined ? { stocks: clampedStocks } : {}),

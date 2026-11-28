@@ -538,7 +538,7 @@ describe('generateOracleProphecy (Gemini 4 live-mocked + seeded deterministic fa
   });
 });
 
-describe('Boss Chaos Mutator Prompts & 16 Pre-Verified BOSS_FALLBACK_MUTATORS', () => {
+describe('Boss Chaos Mutator Prompts & 22 Pre-Verified BOSS_FALLBACK_MUTATORS', () => {
   it('builds sanitized bilingual boss mutator prompts referencing boss, chapter, map, and difficulty', () => {
     expect(BOSS_MUTATOR_SYSTEM_PROMPT).toContain('titleZh');
     expect(BOSS_MUTATOR_SYSTEM_PROMPT).toContain('monkeyPawNoteZh');
@@ -570,9 +570,9 @@ describe('Boss Chaos Mutator Prompts & 16 Pre-Verified BOSS_FALLBACK_MUTATORS', 
   });
 
   it('selects boss-affinity & counterStyle fallback mutators deterministically and honors excludeIds', () => {
-    expect(BOSS_FALLBACK_MUTATORS).toHaveLength(16);
+    expect(BOSS_FALLBACK_MUTATORS).toHaveLength(22);
     const ids = new Set(BOSS_FALLBACK_MUTATORS.map((m) => m.id));
-    expect(ids.size).toBe(16);
+    expect(ids.size).toBe(22);
 
     const glitchPick1 = selectBossFallbackMutator('glitch_nine', 'seed_1', undefined, 'anti_magic');
     const glitchPick2 = selectBossFallbackMutator('glitch_nine', 'seed_1', undefined, 'anti_magic');
@@ -588,7 +588,7 @@ describe('Boss Chaos Mutator Prompts & 16 Pre-Verified BOSS_FALLBACK_MUTATORS', 
     expect(excludedPick.id).not.toBe(archonPick.id);
   });
 
-  it('verifies ALL 16 BOSS_FALLBACK_MUTATORS pass runStaticGate and 20-tick PvE verifyCompiledModCandidate cleanly', async () => {
+  it('verifies ALL 22 BOSS_FALLBACK_MUTATORS pass runStaticGate and 20-tick PvE verifyCompiledModCandidate cleanly', async () => {
     for (const card of BOSS_FALLBACK_MUTATORS) {
       expect(card.title.length).toBeGreaterThanOrEqual(2);
       expect(card.titleZh && card.titleZh.length).toBeGreaterThanOrEqual(2);

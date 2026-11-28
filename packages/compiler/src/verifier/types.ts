@@ -1,4 +1,10 @@
-import type { CampaignMissionId, EnemyArchetypeId, ModHookName } from '@monkeys-law/shared';
+import type {
+  CampaignMissionId,
+  EnemyArchetypeId,
+  ExpandedPveTownId,
+  FighterId,
+  ModHookName,
+} from '@monkeys-law/shared';
 import type { CompiledMod } from '../schema.js';
 
 // ---------------------------------------------------------------------------
@@ -43,6 +49,10 @@ export interface DryRunVerifyOptions {
   readonly missionId?: CampaignMissionId;
   readonly bossId?: EnemyArchetypeId | string;
   readonly bossPhase?: number;
+  readonly fighterIds?: readonly FighterId[];
+  readonly enemyArchetypeIds?: readonly EnemyArchetypeId[];
+  readonly stageStyle?: 'arena' | 'belt_scroll' | 'walkable_town';
+  readonly townId?: ExpandedPveTownId;
   /**
    * When true (default), performs immediate confirmation passes if the ONLY failure
    * in pass 1 was a wall-clock CPU/timeout jitter spike (prevents host GC/OS preemption
