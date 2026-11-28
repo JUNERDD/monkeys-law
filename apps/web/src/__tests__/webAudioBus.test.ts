@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BgmPlayer } from '../audio/bgmPlayer.js';
-import { configureAmbientAudioSession } from '../audio/mobileAudioUnlock.js';
+import { MobileAudioLifecycle, configureAmbientAudioSession } from '../audio/mobileAudioUnlock.js';
 import { SfxEngine } from '../audio/sfxEngine.js';
 import type {
   AudioBufferLike,
@@ -969,5 +969,117 @@ describe('Pure Web Audio Sibling-Bus Pipeline, PCM Budget, Race Safety & Mobile 
     expect(engine.isBgmDucked()).toBe(false);
 
     engine.dispose();
+  });
+
+  it('settles never-resolving ctx.resume() on background/dispose, cleans up AbortSignal listeners, and prevents duplicate onContextRunning across raw1/raw2 races', async () => {
+    const winTarget = new MockEventBusTarget();
+    const docTarget = new MockEventBusTarget();
+    vi.stubGlobal('window', winTarget);
+    vi.stubGlobal('document', docTarget);
+
+    const onContextRunning = vi.fn();
+    const onBackgroundHide = vi.fn();
+    const onForegroundResume = vi.fn();
+
+    // Counterexample A & B: never-settling ctx.resume() across enterBackground() and dispose()
+    const neverSettlingAudio = createWebAudioMockContext({
+      initialState: 'suspended',
+      resumeTransitionsToRunning: false,
+    });
+    neverSettlingAudio.resume.mockImplementation(() => new Promise<void>(() => {}));
+
+    const lifecycle = new MobileAudioLifecycle({
+      onUnlockGesture: vi.fn(),
+      onContextRunning,
+      onContextBlocked: vi.fn(),
+      onBackgroundHide,
+      onForegroundResume,
+    });
+    lifecycle.attachContext(neverSettlingAudio.ctx);
+
+    // A: waitForContextRunning without signal & resumeContext settle immediately to false on pagehide
+    const noSignalWait = lifecycle.waitForContextRunning(neverSettlingAudio.ctx);
+    const ctrlB = new AbortController();
+    const removeAbortSpy = vi.spyOn(ctrlB.signal, 'removeEventListener');
+    const unAbortedSignalWait = lifecycle.waitForContextRunning(
+      neverSettlingAudio.ctx,
+      ctrlB.signal,
+    );
+    // C1: aborted signal immediately detaches its waiter from pendingResume while raw is unsettled
+    const ctrlC1 = new AbortController();
+    const abortedWait = lifecycle.waitForContextRunning(neverSettlingAudio.ctx, ctrlC1.signal);
+    expect(lifecycle.getPendingResumeWaiterCount()).toBe(3);
+    ctrlC1.abort();
+    await expect(abortedWait).resolves.toBe(false);
+    expect(lifecycle.getPendingResumeWaiterCount()).toBe(2);
+
+    // Firing pagehide enters background -> immediately settles both remaining promises & removes abort listener
+    winTarget.dispatch('pagehide');
+    await expect(noSignalWait).resolves.toBe(false);
+    await expect(unAbortedSignalWait).resolves.toBe(false);
+    expect(removeAbortSpy).toHaveBeenCalledWith('abort', expect.any(Function));
+    expect(lifecycle.getPendingResumeWaiterCount()).toBe(0);
+
+    // Return to foreground, start another never-settling wait, and dispose() -> settles immediately & cleans listener
+    winTarget.dispatch('pageshow');
+    const ctrlDispose = new AbortController();
+    const disposeRemoveSpy = vi.spyOn(ctrlDispose.signal, 'removeEventListener');
+    const resumeBeforeDispose = lifecycle.resumeContext(neverSettlingAudio.ctx);
+    const waitBeforeDispose = lifecycle.waitForContextRunning(
+      neverSettlingAudio.ctx,
+      ctrlDispose.signal,
+    );
+    lifecycle.dispose();
+    await expect(resumeBeforeDispose).resolves.toBe(false);
+    await expect(waitBeforeDispose).resolves.toBe(false);
+    expect(disposeRemoveSpy).toHaveBeenCalledWith('abort', expect.any(Function));
+    expect(lifecycle.getPendingResumeWaiterCount()).toBe(0);
+
+    // Counterexample C2: pre-background raw1 resolving after foreground raw2 MUST NOT fire duplicate onContextRunning
+    const raw1 = createDeferred<void>();
+    const raw2 = createDeferred<void>();
+    const raceAudio = createWebAudioMockContext({
+      initialState: 'suspended',
+      resumeTransitionsToRunning: false,
+    });
+    raceAudio.resume
+      .mockImplementationOnce(() => raw1.promise)
+      .mockImplementationOnce(() => raw2.promise);
+
+    const onRaceRunning = vi.fn();
+    const raceLifecycle = new MobileAudioLifecycle({
+      onUnlockGesture: vi.fn(),
+      onContextRunning: onRaceRunning,
+      onContextBlocked: vi.fn(),
+      onBackgroundHide: vi.fn(),
+      onForegroundResume: () => {
+        void raceLifecycle.resumeContext(raceAudio.ctx);
+      },
+    });
+    raceLifecycle.attachContext(raceAudio.ctx);
+
+    const firstResumePromise = raceLifecycle.resumeContext(raceAudio.ctx);
+    // Enter background -> settles firstResumePromise(false) and bumps resumeGen, invalidating raw1
+    docTarget.hidden = true;
+    docTarget.dispatch('visibilitychange');
+    await expect(firstResumePromise).resolves.toBe(false);
+
+    // Return to foreground -> onForegroundResume launches raw2
+    docTarget.hidden = false;
+    docTarget.dispatch('visibilitychange');
+    const secondWait = raceLifecycle.waitForContextRunning(raceAudio.ctx);
+
+    // Both raw1 (stale pre-background) and raw2 (current foreground) resolve with ctx running
+    raceAudio.setState('running', false);
+    raw1.resolve();
+    await flushMicrotasks();
+    expect(onRaceRunning).toHaveBeenCalledTimes(0);
+
+    raw2.resolve();
+    await expect(secondWait).resolves.toBe(true);
+    await flushMicrotasks();
+    expect(onRaceRunning).toHaveBeenCalledTimes(1);
+
+    raceLifecycle.dispose();
   });
 });

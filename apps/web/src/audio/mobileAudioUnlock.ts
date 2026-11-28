@@ -1,23 +1,16 @@
-import { disconnectAudioNode } from './audioBufferLoader.js';
-import type {
-  AudioContextFactory,
-  AudioContextLike,
-  AudioContextStateLike,
-  GainNodeLike,
-} from './types.js';
+import {
+  configureAmbientAudioSession,
+  createSiblingAudioBuses,
+  teardownSiblingAudioBuses,
+  type SiblingAudioBuses,
+} from './audioBusHelpers.js';
+import type { AudioContextLike, AudioContextStateLike } from './types.js';
 
-export interface SiblingAudioBuses {
-  readonly ctx: AudioContextLike;
-  readonly sfxGain: GainNodeLike;
-  readonly bgmGain: GainNodeLike;
-  readonly voiceGain: GainNodeLike;
-}
+export { configureAmbientAudioSession, createSiblingAudioBuses, teardownSiblingAudioBuses };
+export type { SiblingAudioBuses };
 
-interface AudioSessionNavigatorLike {
-  readonly audioSession?: { type: string };
-}
-
-interface UnlockEventTargetLike {
+interface EventTargetLike {
+  readonly hidden?: boolean;
   addEventListener(type: string, listener: () => void, options?: AddEventListenerOptions): void;
   removeEventListener(
     type: string,
@@ -26,16 +19,18 @@ interface UnlockEventTargetLike {
   ): void;
 }
 
-interface DocumentLifecycleTargetLike extends UnlockEventTargetLike {
-  readonly hidden?: boolean;
-}
-
 export interface MobileAudioLifecycleCallbacks {
   readonly onUnlockGesture: () => void;
   readonly onContextRunning: () => void;
   readonly onContextBlocked: (state: 'suspended' | 'interrupted') => void;
   readonly onBackgroundHide: () => void;
   readonly onForegroundResume: () => void;
+}
+
+interface PendingResumeState {
+  readonly gen: number;
+  readonly ctx: AudioContextLike;
+  readonly waiters: Set<(running: boolean) => void>;
 }
 
 const GESTURE_EVENTS = ['pointerdown', 'touchend', 'keydown'] as const;
@@ -49,81 +44,14 @@ export function isAudioContextBlockedState(
 }
 
 /**
- * Creates an `AudioContext` wired with three sibling `GainNode` buses (`sfxGain`, `bgmGain`,
- * `voiceGain`) connected directly to `ctx.destination` so BGM and voice never suffer double
- * attenuation underneath `sfxGain` (`volume * 0.55`).
- */
-export function createSiblingAudioBuses(
-  createAudioContext: AudioContextFactory,
-): SiblingAudioBuses | null {
-  let created: AudioContextLike | null = null;
-  let sfxGain: GainNodeLike | null = null;
-  let bgmGain: GainNodeLike | null = null;
-  let voiceGain: GainNodeLike | null = null;
-  try {
-    created = createAudioContext();
-    if (!created) return null;
-    sfxGain = created.createGain();
-    bgmGain = created.createGain();
-    voiceGain = created.createGain();
-    sfxGain.connect(created.destination);
-    bgmGain.connect(created.destination);
-    voiceGain.connect(created.destination);
-    return { ctx: created, sfxGain, bgmGain, voiceGain };
-  } catch {
-    disconnectAudioNode(sfxGain);
-    disconnectAudioNode(bgmGain);
-    disconnectAudioNode(voiceGain);
-    try {
-      void created?.close?.()?.catch(() => {});
-    } catch {
-      // Ignore close errors on partially initialized AudioContext
-    }
-    return null;
-  }
-}
-
-export function teardownSiblingAudioBuses(buses: SiblingAudioBuses | null): void {
-  if (!buses) return;
-  disconnectAudioNode(buses.sfxGain);
-  disconnectAudioNode(buses.bgmGain);
-  disconnectAudioNode(buses.voiceGain);
-  try {
-    void buses.ctx.close?.()?.catch(() => {});
-  } catch {
-    // Ignore AudioContext close errors during teardown
-  }
-}
-
-/**
- * Safely configures Safari's `navigator.audioSession.type = 'ambient'` so playback respects the
- * iOS hardware mute switch without throwing on non-Safari browsers or read-only environments.
- */
-export function configureAmbientAudioSession(
-  nav: AudioSessionNavigatorLike | undefined = typeof navigator !== 'undefined'
-    ? (navigator as unknown as AudioSessionNavigatorLike)
-    : undefined,
-): boolean {
-  try {
-    const session = nav?.audioSession;
-    if (session && typeof session === 'object') {
-      session.type = 'ambient';
-      return true;
-    }
-  } catch {
-    // Ignore unsupported or read-only navigator.audioSession implementations
-  }
-  return false;
-}
-
-/**
  * Manages re-arming iOS Safari / WeChat audio unlock listeners via `ctx.onstatechange`
- * (never `{ once: true }`), coalesced async `ctx.resume()` waits, and page visibility lifecycle.
+ * (never `{ once: true }`), cancellable `ctx.resume()` waits, and page visibility lifecycle.
  */
 export class MobileAudioLifecycle {
   private readonly callbacks: MobileAudioLifecycleCallbacks;
   private ctx: AudioContextLike | null = null;
-  private pendingResume: { ctx: AudioContextLike; promise: Promise<boolean> } | null = null;
+  private pendingResume: PendingResumeState | null = null;
+  private resumeGen = 0;
   private unlockListenersArmed = false;
   private pageListenersAttached = false;
   private backgroundPaused = false;
@@ -137,7 +65,7 @@ export class MobileAudioLifecycle {
 
   private readonly handleVisibilityChange = (): void => {
     if (this.disposed) return;
-    if (getDocumentTarget()?.hidden) this.enterBackground();
+    if (getDomTarget('document')?.hidden) this.enterBackground();
     else this.leaveBackground();
   };
 
@@ -146,38 +74,49 @@ export class MobileAudioLifecycle {
   };
 
   private readonly handlePageShow = (): void => {
-    if (!this.disposed && !getDocumentTarget()?.hidden) this.leaveBackground();
+    if (!this.disposed && !getDomTarget('document')?.hidden) this.leaveBackground();
   };
 
   private readonly handleContextStateChange = (): void => {
     if (this.disposed || !this.ctx) return;
     const state = this.ctx.state;
     if (isAudioContextBlockedState(state)) {
+      this.resumeGen += 1;
+      this.settlePendingResume(false);
       this.armUnlockListeners();
       this.callbacks.onContextBlocked(state);
       return;
     }
     this.disarmUnlockListeners();
-    if (state === 'running' && !this.backgroundPaused) this.callbacks.onContextRunning();
+    if (state === 'running' && !this.backgroundPaused) {
+      this.resumeGen += 1;
+      this.settlePendingResume(true);
+      this.callbacks.onContextRunning();
+    } else if (state === 'closed') {
+      this.resumeGen += 1;
+      this.settlePendingResume(false);
+    }
   };
 
   constructor(callbacks: MobileAudioLifecycleCallbacks) {
     this.callbacks = callbacks;
   }
 
-  isUnlockArmed(): boolean {
-    return this.unlockListenersArmed;
-  }
-  isBackgroundPaused(): boolean {
-    return this.backgroundPaused;
-  }
+  isUnlockArmed = (): boolean => this.unlockListenersArmed;
+  isBackgroundPaused = (): boolean => this.backgroundPaused;
+  getPendingResumeWaiterCount = (): number => this.pendingResume?.waiters.size ?? 0;
+
   clearBackgroundPauseIfVisible(): void {
-    if (this.backgroundPaused && !getDocumentTarget()?.hidden) this.backgroundPaused = false;
+    if (this.backgroundPaused && !getDomTarget('document')?.hidden) this.backgroundPaused = false;
   }
 
   attachContext(ctx: AudioContextLike): void {
     if (this.disposed) return;
-    if (this.ctx && this.ctx !== ctx) this.ctx.onstatechange = null;
+    if (this.ctx && this.ctx !== ctx) {
+      this.ctx.onstatechange = null;
+      this.resumeGen += 1;
+      this.settlePendingResume(false);
+    }
     this.ctx = ctx;
     configureAmbientAudioSession();
     this.ensurePageLifecycleListeners();
@@ -187,8 +126,8 @@ export class MobileAudioLifecycle {
 
   ensurePageLifecycleListeners(): void {
     if (this.disposed || this.pageListenersAttached) return;
-    const win = getWindowTarget();
-    const doc = getDocumentTarget();
+    const win = getDomTarget('window');
+    const doc = getDomTarget('document');
     if (!win && !doc) return;
     this.pageListenersAttached = true;
     doc?.addEventListener('visibilitychange', this.handleVisibilityChange);
@@ -200,50 +139,77 @@ export class MobileAudioLifecycle {
     const isRunning = (): boolean => ctx.state === 'running';
     if (this.disposed || ctx.state === 'closed') return Promise.resolve(false);
     if (isRunning()) return Promise.resolve(!this.backgroundPaused);
+    const pending = this.startPendingResume(ctx);
+    if (!pending) return Promise.resolve(isRunning() && !this.backgroundPaused);
+    return new Promise<boolean>((resolve) => {
+      pending.waiters.add(resolve);
+    });
+  }
+
+  waitForContextRunning(ctx: AudioContextLike, signal?: AbortSignal): Promise<boolean> {
+    const isRunning = (): boolean => ctx.state === 'running';
+    if (this.disposed || this.backgroundPaused || signal?.aborted || ctx.state === 'closed') {
+      return Promise.resolve(false);
+    }
+    if (isRunning()) return Promise.resolve(true);
+    const pending =
+      this.pendingResume?.ctx === ctx ? this.pendingResume : this.startPendingResume(ctx);
+    if (!pending) return Promise.resolve(isRunning() && !this.backgroundPaused);
+    if (!signal) {
+      return new Promise<boolean>((resolve) => {
+        pending.waiters.add(resolve);
+      });
+    }
+    return new Promise<boolean>((resolve) => {
+      const onSettle = (running: boolean) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(!signal.aborted && running);
+      };
+      const onAbort = () => {
+        pending.waiters.delete(onSettle);
+        resolve(false);
+      };
+      pending.waiters.add(onSettle);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  private startPendingResume(ctx: AudioContextLike): PendingResumeState | null {
+    const isRunning = (): boolean => ctx.state === 'running';
+    const waiters =
+      this.pendingResume?.ctx === ctx
+        ? this.pendingResume.waiters
+        : new Set<(running: boolean) => void>();
+    if (this.pendingResume && this.pendingResume.ctx !== ctx) this.settlePendingResume(false);
+    const gen = ++this.resumeGen;
+    const pending: PendingResumeState = { gen, ctx, waiters };
+    this.pendingResume = pending;
     try {
       const raw = ctx.resume?.();
       if (!raw || typeof raw.then !== 'function') {
         this.syncContextState();
-        return Promise.resolve(isRunning() && !this.backgroundPaused);
+        this.settlePendingResume(isRunning() && !this.backgroundPaused);
+        return null;
       }
-      const wrapped: Promise<boolean> = raw.then(
+      void raw.then(
         () => {
-          if (this.pendingResume?.promise === wrapped) this.pendingResume = null;
-          if (this.disposed || this.ctx !== ctx) return false;
+          if (this.disposed || this.ctx !== ctx || this.resumeGen !== gen) return;
           this.syncContextState();
           const running = !this.backgroundPaused && isRunning();
+          this.settlePendingResume(running);
           if (running) this.callbacks.onContextRunning();
-          return running;
         },
         () => {
-          if (this.pendingResume?.promise === wrapped) this.pendingResume = null;
-          if (!this.disposed && this.ctx === ctx) this.syncContextState();
-          return false;
+          if (this.disposed || this.ctx !== ctx || this.resumeGen !== gen) return;
+          this.syncContextState();
+          this.settlePendingResume(false);
         },
       );
-      this.pendingResume = { ctx, promise: wrapped };
-      return wrapped;
+      return pending;
     } catch {
-      return Promise.resolve(false);
+      this.settlePendingResume(false);
+      return null;
     }
-  }
-
-  waitForContextRunning(ctx: AudioContextLike, signal?: AbortSignal): Promise<boolean> {
-    if (this.disposed || this.backgroundPaused || signal?.aborted || ctx.state === 'closed') {
-      return Promise.resolve(false);
-    }
-    if (ctx.state === 'running') return Promise.resolve(true);
-    const resumePromise =
-      this.pendingResume?.ctx === ctx ? this.pendingResume.promise : this.resumeContext(ctx);
-    if (!signal) return resumePromise;
-    return new Promise<boolean>((resolve) => {
-      const onAbort = () => resolve(false);
-      signal.addEventListener('abort', onAbort, { once: true });
-      void resumePromise.then((running) => {
-        signal.removeEventListener('abort', onAbort);
-        resolve(!signal.aborted && running);
-      });
-    });
   }
 
   syncContextState(): void {
@@ -255,12 +221,16 @@ export class MobileAudioLifecycle {
   dispose(): void {
     this.disposed = true;
     this.backgroundPaused = false;
-    this.pendingResume = null;
+    this.resumeGen += 1;
+    this.settlePendingResume(false);
     this.disarmUnlockListeners();
     if (this.pageListenersAttached) {
       this.pageListenersAttached = false;
-      getDocumentTarget()?.removeEventListener('visibilitychange', this.handleVisibilityChange);
-      const win = getWindowTarget();
+      getDomTarget('document')?.removeEventListener(
+        'visibilitychange',
+        this.handleVisibilityChange,
+      );
+      const win = getDomTarget('window');
       win?.removeEventListener('pagehide', this.handlePageHide);
       win?.removeEventListener('pageshow', this.handlePageShow);
     }
@@ -270,10 +240,19 @@ export class MobileAudioLifecycle {
     }
   }
 
+  private settlePendingResume(running: boolean): void {
+    const pending = this.pendingResume;
+    if (!pending) return;
+    this.pendingResume = null;
+    for (const notify of pending.waiters) notify(running);
+    pending.waiters.clear();
+  }
+
   private enterBackground(): void {
     if (this.backgroundPaused) return;
     this.backgroundPaused = true;
-    this.pendingResume = null;
+    this.resumeGen += 1;
+    this.settlePendingResume(false);
     this.callbacks.onBackgroundHide();
     if (this.ctx && this.ctx.state === 'running') {
       try {
@@ -292,13 +271,13 @@ export class MobileAudioLifecycle {
 
   private armUnlockListeners(): void {
     if (this.disposed || this.unlockListenersArmed) return;
-    const win = getWindowTarget();
-    const doc = getDocumentTarget();
+    const win = getDomTarget('window');
+    const doc = getDomTarget('document');
     if (!win && !doc) return;
     this.unlockListenersArmed = true;
     if (win) {
-      for (const eventType of GESTURE_EVENTS) {
-        win.addEventListener(eventType, this.handleUnlockGesture, GESTURE_ADD_OPTIONS);
+      for (const type of GESTURE_EVENTS) {
+        win.addEventListener(type, this.handleUnlockGesture, GESTURE_ADD_OPTIONS);
       }
     }
     doc?.addEventListener('WeixinJSBridgeReady', this.handleUnlockGesture);
@@ -307,34 +286,31 @@ export class MobileAudioLifecycle {
   private disarmUnlockListeners(): void {
     if (!this.unlockListenersArmed) return;
     this.unlockListenersArmed = false;
-    const win = getWindowTarget();
+    const win = getDomTarget('window');
     if (win) {
-      for (const eventType of GESTURE_EVENTS) {
-        win.removeEventListener(eventType, this.handleUnlockGesture, GESTURE_REMOVE_OPTIONS);
+      for (const type of GESTURE_EVENTS) {
+        win.removeEventListener(type, this.handleUnlockGesture, GESTURE_REMOVE_OPTIONS);
       }
     }
-    getDocumentTarget()?.removeEventListener('WeixinJSBridgeReady', this.handleUnlockGesture);
+    getDomTarget('document')?.removeEventListener('WeixinJSBridgeReady', this.handleUnlockGesture);
   }
 }
 
-function getWindowTarget(): UnlockEventTargetLike | null {
+function getDomTarget(kind: 'window' | 'document'): EventTargetLike | null {
+  const raw =
+    kind === 'window'
+      ? typeof window !== 'undefined'
+        ? window
+        : null
+      : typeof document !== 'undefined'
+        ? document
+        : null;
   if (
-    typeof window === 'undefined' ||
-    typeof window.addEventListener !== 'function' ||
-    typeof window.removeEventListener !== 'function'
+    !raw ||
+    typeof raw.addEventListener !== 'function' ||
+    typeof raw.removeEventListener !== 'function'
   ) {
     return null;
   }
-  return window as unknown as UnlockEventTargetLike;
-}
-
-function getDocumentTarget(): DocumentLifecycleTargetLike | null {
-  if (
-    typeof document === 'undefined' ||
-    typeof document.addEventListener !== 'function' ||
-    typeof document.removeEventListener !== 'function'
-  ) {
-    return null;
-  }
-  return document as unknown as DocumentLifecycleTargetLike;
+  return raw as unknown as EventTargetLike;
 }
