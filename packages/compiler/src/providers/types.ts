@@ -8,6 +8,7 @@ import {
   MOD_NOTE_MIN_LEN,
   MOD_TITLE_MAX_LEN,
   MOD_TITLE_MIN_LEN,
+  redactSecrets,
   type LlmProvider,
 } from '@monkeys-law/shared';
 import type { RequestInit as UndiciRequestInit, Response as UndiciResponse } from 'undici';
@@ -116,38 +117,10 @@ export interface ProviderRequestErrorOptions {
 }
 
 /**
- * Redacts full URLs, auth headers, query keys, and explicit API key strings so no
- * secret or raw upstream error payload can ever leak into logs, error messages, or broadcasts.
+ * Re-exported from `@monkeys-law/shared` so compiler, server, and web share one
+ * canonical secret-redaction implementation with zero duplication.
  */
-export function redactSecrets(text: string, secrets?: readonly string[]): string {
-  let out = text;
-
-  if (secrets) {
-    for (const secret of secrets) {
-      if (secret.length === 0) {
-        continue;
-      }
-      out = out.split(secret).join('[REDACTED]');
-      const encoded = encodeURIComponent(secret);
-      if (encoded !== secret) {
-        out = out.split(encoded).join('[REDACTED]');
-      }
-    }
-  }
-
-  out = out
-    .replace(/https?:\/\/[^\s"'<>)\]]+/gi, '[REDACTED_URL]')
-    .replace(/(authorization\s*[:=]\s*)(?:bearer\s+)?[^\s,;'"}\]]+/gi, '$1[REDACTED]')
-    .replace(/(x-goog-api-key\s*[:=]\s*)[^\s,;'"}\]]+/gi, '$1[REDACTED]')
-    .replace(/(x-api-key\s*[:=]\s*)[^\s,;'"}\]]+/gi, '$1[REDACTED]')
-    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{4,}/gi, 'Bearer [REDACTED]')
-    .replace(/\bsk-ant-[A-Za-z0-9_-]{8,}/g, '[REDACTED]')
-    .replace(/\bsk-[A-Za-z0-9_-]{12,}/g, '[REDACTED]')
-    .replace(/\bAIza[0-9A-Za-z_-]{16,}/g, '[REDACTED]')
-    .replace(/([?&](?:key|api_key|apikey|token)=)[^&\s"'<>]+/gi, '$1[REDACTED]');
-
-  return out;
-}
+export { redactSecrets };
 
 export class ProviderRequestError extends Error {
   readonly kind: ProviderErrorKind;

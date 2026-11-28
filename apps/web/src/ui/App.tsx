@@ -19,6 +19,8 @@ import { useRoomActions } from './app/useRoomActions.js';
 import { useSketchInputBridge } from './app/useSketchInputBridge.js';
 import { useSoloPauseSync } from './app/useSoloPauseSync.js';
 import { getNextCameraMode } from './cameraMode.js';
+import { MobileShellOverlays } from './mobile/OrientationGuardOverlay.js';
+import { InputModeProvider, useMobileShellEffects } from './mobile/useMobileShellEffects.js';
 import { LazyModalErrorBoundary } from './shared/LazyModalErrorBoundary.js';
 import { StartScreen } from './StartScreen.js';
 
@@ -41,6 +43,7 @@ export {
 export type { DedupedVoiceDispatch } from './app/pveSessionHelpers.js';
 
 const EMPTY_RELIC_IDS: readonly CampaignRelicId[] = [];
+const EMPTY_WISH_SLOTS: readonly WishSlotStatus[] = [];
 
 export function App(): JSX.Element {
   return (
@@ -62,10 +65,7 @@ function ArenaApp(): JSX.Element {
   );
   const activeRelicKey = (activePveState?.activeRelicIds ?? EMPTY_RELIC_IDS).join('|');
   const stableActiveRelicIds = useMemo<readonly CampaignRelicId[]>(
-    () =>
-      activeRelicKey.length === 0
-        ? EMPTY_RELIC_IDS
-        : (activeRelicKey.split('|') as CampaignRelicId[]),
+    () => (activeRelicKey ? (activeRelicKey.split('|') as CampaignRelicId[]) : EMPTY_RELIC_IDS),
     [activeRelicKey],
   );
   const { hasBossBar, activeChapterBoss } = useMemo(
@@ -90,10 +90,9 @@ function ArenaApp(): JSX.Element {
 
   const hasTopOverlayOpen =
     s.codexOpen || s.byokOpen || s.serverProvidersOpen || s.previewDeckId !== null;
-  const isLocalSoloSession = s.isInRoom && s.transport.isLocalSolo();
   useSoloPauseSync({
     transport: s.transport,
-    isLocalSolo: isLocalSoloSession,
+    isLocalSolo: s.isInRoom && s.transport.isLocalSolo(),
     isInRoom: s.isInRoom,
     activePhase: s.activePhase,
     matchMenuOpen: s.matchMenuOpen,
@@ -107,14 +106,11 @@ function ArenaApp(): JSX.Element {
     hasTopOverlayOpen ||
     (s.activePhase === 'LOBBY_WARMUP' && s.lobbyDrawerOpen) ||
     isModalBlockingPhase(s.activePhase);
-
   const isBeltScrollCombat =
     Boolean(activePveState) &&
     (activePveState?.stageStyle === 'belt_scroll' || Boolean(s.hudSnapshot?.arena.beltPlane)) &&
     isMatchActivePhase(s.activePhase);
-
   const isStartScreenVisible = !s.isInRoom && s.previewDeckId === null;
-  const pauseCanvasRender = isStartScreenVisible && startBackdropOpaque;
 
   useArenaCanvasLoop({
     canvasRef: s.canvasRef,
@@ -137,39 +133,35 @@ function ArenaApp(): JSX.Element {
     hasBossBar,
     isBeltScrollCombat,
     modalBlocking,
-    pauseCanvasRender,
+    pauseCanvasRender: isStartScreenVisible && startBackdropOpaque,
   });
 
   useSketchInputBridge(s, modalBlocking);
+
+  const mobileShell = useMobileShellEffects({
+    inputRef: s.inputRef,
+    sfx: s.sfx,
+    isInRoom: s.isInRoom,
+    roomId: s.roomState?.roomId ?? null,
+    roomCode: s.roomState?.roomCode ?? null,
+    activePhase: s.activePhase,
+    connectionState: s.connectionState,
+    hardwareTier: s.graphics.detectedHardwareTier,
+    activeTier: s.graphics.autoEffectiveTier,
+    muted: audio.muted,
+    musicMuted: audio.musicMuted,
+  });
 
   const canOpenServerProviders = Boolean(
     s.providerAccess && (s.providerAccess.canManage || s.providerAccess.requiresToken),
   );
 
   const actions = useRoomActions({
-    initialRoute: s.initialRoute,
+    ...s,
     locale,
     messages,
-    messagesRef: s.messagesRef,
-    rendererRef: s.rendererRef,
-    playerName: s.playerName,
-    selectedFighterId: s.selectedFighterId,
-    joinCodeInput: s.joinCodeInput,
-    playNetworkMode: s.playNetworkMode,
-    transport: s.transport,
-    sfx: s.sfx,
-    interpolator: s.interpolator,
-    setPendingDeckConfig: s.setPendingDeckConfig,
     onResetSession: s.resetSession,
     onSyncCameraMode: s.syncCameraMode,
-    setCustomPlayerName: s.setCustomPlayerName,
-    setDefaultNickIndices: s.setDefaultNickIndices,
-    setSelectedFighterId: s.setSelectedFighterId,
-    setPreviewDeckId: s.setPreviewDeckId,
-    setErrorBanner: s.setErrorBanner,
-    setConnectingAction: s.setConnectingAction,
-    setRoomState: s.setRoomState,
-    pushToast: s.pushToast,
   });
 
   const roomActiveRules = s.roomState?.activeRules;
@@ -184,157 +176,169 @@ function ArenaApp(): JSX.Element {
         : null,
     [s.hudSnapshot, s.localPlayerId],
   );
-  const emptyWishSlots = useMemo<readonly WishSlotStatus[]>(() => [], []);
-  const effectiveWishSlots = s.wishSlotsOverride ?? s.roomState?.wishSlots ?? emptyWishSlots;
+  const effectiveWishSlots = s.wishSlotsOverride ?? s.roomState?.wishSlots ?? EMPTY_WISH_SLOTS;
   const effectiveTimeLeft = s.hudSnapshot?.phaseTimeLeftSec ?? s.roomState?.phaseTimeLeftSec ?? 0;
 
   const { setErrorBanner, sfx, setCodexOpen, setServerProvidersOpen, cameraMode } = s;
   const { handleQuickPlayOrCreate, handleChangeCameraMode } = actions;
 
-  const handleDismissError = useCallback(() => {
-    setErrorBanner(null);
-  }, [setErrorBanner]);
-  const handleLaunchArena = useCallback(() => {
-    void handleQuickPlayOrCreate(false);
-  }, [handleQuickPlayOrCreate]);
-  const handleLaunchCoopStory = useCallback(() => {
-    void handleQuickPlayOrCreate(true);
-  }, [handleQuickPlayOrCreate]);
+  const handleDismissError = useCallback(() => setErrorBanner(null), [setErrorBanner]);
+  const handleLaunchArena = useCallback(
+    () => void handleQuickPlayOrCreate(false),
+    [handleQuickPlayOrCreate],
+  );
+  const handleLaunchCoopStory = useCallback(
+    () => void handleQuickPlayOrCreate(true),
+    [handleQuickPlayOrCreate],
+  );
   const handleOpenCodexFromStart = useCallback(() => {
     sfx.unlock();
     setCodexOpen(true);
   }, [sfx, setCodexOpen]);
-  const handleOpenServerProviders = useCallback(() => {
-    setServerProvidersOpen(true);
-  }, [setServerProvidersOpen]);
-  const handleCycleCameraMode = useCallback(() => {
-    handleChangeCameraMode(getNextCameraMode(cameraMode));
-  }, [handleChangeCameraMode, cameraMode]);
+  const handleOpenServerProviders = useCallback(
+    () => setServerProvidersOpen(true),
+    [setServerProvidersOpen],
+  );
+  const handleCycleCameraMode = useCallback(
+    () => handleChangeCameraMode(getNextCameraMode(cameraMode)),
+    [handleChangeCameraMode, cameraMode],
+  );
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[var(--bg-stage)]">
-      <canvas
-        ref={s.canvasRef}
-        className="relative z-0 block h-full w-full cursor-crosshair touch-none"
-      />
-
-      {isStartScreenVisible && (
-        <StartScreen
-          playerName={s.playerName}
-          onChangePlayerName={s.setCustomPlayerName}
-          onRandomizePlayerName={actions.handleRandomizePlayerName}
-          selectedFighterId={s.selectedFighterId}
-          onSelectFighter={actions.handleSelectFighter}
-          joinCodeInput={s.joinCodeInput}
-          onChangeJoinCode={s.setJoinCodeInput}
-          onLaunchArena={handleLaunchArena}
-          onLaunchCoopStory={handleLaunchCoopStory}
-          onJoinByCode={actions.handleJoinByCode}
-          onOpenCodex={handleOpenCodexFromStart}
-          connectingAction={s.connectingAction}
-          errorBanner={s.errorBanner}
-          onDismissError={handleDismissError}
-          completedChaptersCount={s.campaignProgress.completedChapters.length}
-          totalChaptersCount={MAIN_CHAPTER_IDS.length}
-          canOpenServerProviders={canOpenServerProviders}
-          onOpenServerProviders={handleOpenServerProviders}
-          cameraMode={s.cameraMode}
-          onCycleCameraMode={handleCycleCameraMode}
-          muted={audio.muted}
-          musicMuted={audio.musicMuted}
-          onToggleMute={audio.handleToggleMute}
-          onToggleMusic={audio.handleToggleMusic}
-          graphicsSettings={s.graphics.graphicsSettings}
-          autoEffectiveTier={s.graphics.autoEffectiveTier}
-          detectedHardwareTier={s.graphics.detectedHardwareTier}
-          onChangeGraphicsSettings={s.graphics.handleChangeGraphicsSettings}
-          onOpaqueBackdropChange={setStartBackdropOpaque}
-          playNetworkMode={s.playNetworkMode}
-          onChangePlayNetworkMode={s.setPlayNetworkMode}
+    <InputModeProvider value={mobileShell.inputMode}>
+      <div className="relative h-full w-full overflow-hidden bg-[var(--bg-stage)]">
+        <canvas
+          ref={s.canvasRef}
+          className="relative z-0 block h-full w-full cursor-crosshair touch-none"
         />
-      )}
 
-      {s.roomState && (
-        <LazyModalErrorBoundary
-          zIndex="modal"
-          resetKey={s.roomState.roomId}
-          onClose={actions.handleLeaveRoom}
-          blockEscapeWhileLoading
-        >
-          <LazyArenaModalsAndHud
-            transport={s.transport}
-            sfx={s.sfx}
-            roomState={s.roomState}
-            hudSnapshot={s.hudSnapshot}
-            activePhase={s.activePhase}
-            activePveState={activePveState}
-            localPlayerId={s.localPlayerId}
-            localPackedPlayer={localPackedPlayer}
-            isHost={s.isHost}
-            canControlPve={canControlPve}
+        {isStartScreenVisible && (
+          <StartScreen
+            playerName={s.playerName}
+            onChangePlayerName={s.setCustomPlayerName}
+            onRandomizePlayerName={actions.handleRandomizePlayerName}
             selectedFighterId={s.selectedFighterId}
-            campaignProgress={s.campaignProgress}
-            displayedRevealCards={displayedRevealCards}
-            evictedRules={s.evictedRules}
-            effectiveWishSlots={effectiveWishSlots}
-            effectiveTimeLeft={effectiveTimeLeft}
-            toasts={s.toasts}
-            connectionState={s.connectionState}
+            onSelectFighter={actions.handleSelectFighter}
+            joinCodeInput={s.joinCodeInput}
+            onChangeJoinCode={s.setJoinCodeInput}
+            onLaunchArena={handleLaunchArena}
+            onLaunchCoopStory={handleLaunchCoopStory}
+            onJoinByCode={actions.handleJoinByCode}
+            onOpenCodex={handleOpenCodexFromStart}
+            connectingAction={s.connectingAction}
             errorBanner={s.errorBanner}
+            onDismissError={handleDismissError}
+            completedChaptersCount={s.campaignProgress.completedChapters.length}
+            totalChaptersCount={MAIN_CHAPTER_IDS.length}
+            canOpenServerProviders={canOpenServerProviders}
+            onOpenServerProviders={handleOpenServerProviders}
+            cameraMode={s.cameraMode}
+            onCycleCameraMode={handleCycleCameraMode}
             muted={audio.muted}
             musicMuted={audio.musicMuted}
-            cameraMode={s.cameraMode}
-            matchMenuOpen={s.matchMenuOpen}
+            onToggleMute={audio.handleToggleMute}
+            onToggleMusic={audio.handleToggleMusic}
             graphicsSettings={s.graphics.graphicsSettings}
             autoEffectiveTier={s.graphics.autoEffectiveTier}
             detectedHardwareTier={s.graphics.detectedHardwareTier}
-            canOpenServerProviders={canOpenServerProviders}
-            onSelectFighter={actions.handleSelectFighter}
-            onUpdateConfig={actions.handleUpdateConfig}
-            onChangeCameraMode={actions.handleChangeCameraMode}
             onChangeGraphicsSettings={s.graphics.handleChangeGraphicsSettings}
-            onToggleMute={audio.handleToggleMute}
-            onToggleMusic={audio.handleToggleMusic}
-            onDismissError={handleDismissError}
-            onLeaveRoom={actions.handleLeaveRoom}
-            onSetLobbyDrawerOpen={s.setLobbyDrawerOpen}
-            onSetMatchMenuOpen={s.setMatchMenuOpen}
-            onSetByokOpen={s.setByokOpen}
-            onSetCodexOpen={s.setCodexOpen}
-            onSetServerProvidersOpen={s.setServerProvidersOpen}
-            onCardFlipSfx={audio.handleCardFlipSfx}
-            onEvictShredSfx={audio.handleEvictShredSfx}
-            onPlayStoryNarration={audio.handlePlayStoryNarration}
-            onStopStoryNarration={audio.handleStopStoryNarration}
+            onOpaqueBackdropChange={setStartBackdropOpaque}
+            playNetworkMode={s.playNetworkMode}
+            onChangePlayNetworkMode={s.setPlayNetworkMode}
           />
-        </LazyModalErrorBoundary>
-      )}
+        )}
 
-      <ArenaOverlayModals
-        transport={s.transport}
-        hasRoom={s.isInRoom}
-        llmStatus={s.roomState?.llmStatus}
-        activeRelicIds={stableActiveRelicIds}
-        isHost={s.isHost}
-        campaignProgress={s.campaignProgress}
-        byokOpen={s.byokOpen}
-        codexOpen={s.codexOpen}
-        serverProvidersOpen={s.serverProvidersOpen}
-        previewDeckId={s.previewDeckId}
-        providerAccess={s.providerAccess}
-        providerAdminToken={s.providerAdminToken}
-        onSetByokOpen={s.setByokOpen}
-        onSetCodexOpen={s.setCodexOpen}
-        onSetServerProvidersOpen={s.setServerProvidersOpen}
-        onSetProviderAdminToken={s.setProviderAdminToken}
-        onSetProviderAccess={s.setProviderAccess}
-        onSetPreviewDeckId={s.setPreviewDeckId}
-        onByokSubmit={actions.handleByokSubmit}
-        onByokRevoke={actions.handleByokRevoke}
-        onByokVerify={actions.handleByokVerify}
-        onByokRefresh={actions.handleByokRefresh}
-        onLaunchDeck={actions.handleLaunchDeck}
-      />
-    </div>
+        {s.roomState && (
+          <LazyModalErrorBoundary
+            zIndex="modal"
+            resetKey={s.roomState.roomId}
+            onClose={actions.handleLeaveRoom}
+            blockEscapeWhileLoading
+          >
+            <LazyArenaModalsAndHud
+              transport={s.transport}
+              sfx={s.sfx}
+              roomState={s.roomState}
+              hudSnapshot={s.hudSnapshot}
+              activePhase={s.activePhase}
+              activePveState={activePveState}
+              localPlayerId={s.localPlayerId}
+              localPackedPlayer={localPackedPlayer}
+              isHost={s.isHost}
+              canControlPve={canControlPve}
+              selectedFighterId={s.selectedFighterId}
+              campaignProgress={s.campaignProgress}
+              displayedRevealCards={displayedRevealCards}
+              evictedRules={s.evictedRules}
+              effectiveWishSlots={effectiveWishSlots}
+              effectiveTimeLeft={effectiveTimeLeft}
+              toasts={s.toasts}
+              connectionState={s.connectionState}
+              errorBanner={s.errorBanner}
+              muted={audio.muted}
+              musicMuted={audio.musicMuted}
+              cameraMode={s.cameraMode}
+              matchMenuOpen={s.matchMenuOpen}
+              graphicsSettings={s.graphics.graphicsSettings}
+              autoEffectiveTier={s.graphics.autoEffectiveTier}
+              detectedHardwareTier={s.graphics.detectedHardwareTier}
+              canOpenServerProviders={canOpenServerProviders}
+              onSelectFighter={actions.handleSelectFighter}
+              onUpdateConfig={actions.handleUpdateConfig}
+              onChangeCameraMode={actions.handleChangeCameraMode}
+              onChangeGraphicsSettings={s.graphics.handleChangeGraphicsSettings}
+              onToggleMute={audio.handleToggleMute}
+              onToggleMusic={audio.handleToggleMusic}
+              onDismissError={handleDismissError}
+              onLeaveRoom={actions.handleLeaveRoom}
+              onSetLobbyDrawerOpen={s.setLobbyDrawerOpen}
+              onSetMatchMenuOpen={s.setMatchMenuOpen}
+              onSetByokOpen={s.setByokOpen}
+              onSetCodexOpen={s.setCodexOpen}
+              onSetServerProvidersOpen={s.setServerProvidersOpen}
+              onCardFlipSfx={audio.handleCardFlipSfx}
+              onEvictShredSfx={audio.handleEvictShredSfx}
+              onPlayStoryNarration={audio.handlePlayStoryNarration}
+              onStopStoryNarration={audio.handleStopStoryNarration}
+              inputMode={mobileShell.inputMode}
+              getDiagnosticsSnapshot={mobileShell.getDiagnosticsSnapshot}
+            />
+          </LazyModalErrorBoundary>
+        )}
+
+        <ArenaOverlayModals
+          transport={s.transport}
+          hasRoom={s.isInRoom}
+          llmStatus={s.roomState?.llmStatus}
+          activeRelicIds={stableActiveRelicIds}
+          isHost={s.isHost}
+          campaignProgress={s.campaignProgress}
+          byokOpen={s.byokOpen}
+          codexOpen={s.codexOpen}
+          serverProvidersOpen={s.serverProvidersOpen}
+          previewDeckId={s.previewDeckId}
+          providerAccess={s.providerAccess}
+          providerAdminToken={s.providerAdminToken}
+          onSetByokOpen={s.setByokOpen}
+          onSetCodexOpen={s.setCodexOpen}
+          onSetServerProvidersOpen={s.setServerProvidersOpen}
+          onSetProviderAdminToken={s.setProviderAdminToken}
+          onSetProviderAccess={s.setProviderAccess}
+          onSetPreviewDeckId={s.setPreviewDeckId}
+          onByokSubmit={actions.handleByokSubmit}
+          onByokRevoke={actions.handleByokRevoke}
+          onByokVerify={actions.handleByokVerify}
+          onByokRefresh={actions.handleByokRefresh}
+          onLaunchDeck={actions.handleLaunchDeck}
+        />
+
+        <MobileShellOverlays
+          isStartScreenVisible={isStartScreenVisible}
+          isInRoom={s.isInRoom}
+          activePhase={s.activePhase}
+          shell={mobileShell}
+        />
+      </div>
+    </InputModeProvider>
   );
 }

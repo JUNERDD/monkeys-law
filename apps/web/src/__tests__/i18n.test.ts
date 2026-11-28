@@ -875,11 +875,80 @@ describe('i18n server/engine dynamic text localization', () => {
       expect(msg.mobile.storyTapToContinue.length).toBeGreaterThan(0);
       expect(msg.mobile.lobbyOpenSetup.length).toBeGreaterThan(0);
       expect(msg.mobile.lobbyOpenFighters.length).toBeGreaterThan(0);
+
+      // PR4 mobile HUD, touch controls, Ink Forge touch, orientation guard, diagnostics & dynamic prompts
+      const pr4Keys = [
+        'hudRulesBadge',
+        'hudSpectating',
+        'hudSwitchCamera',
+        'hudReviveAlly',
+        'touchAttack',
+        'touchJump',
+        'touchSpecial',
+        'touchDownSkill',
+        'touchShield',
+        'touchUltimate',
+        'touchItem',
+        'touchInverted',
+        'touchSettingsTitle',
+        'touchFloatingStick',
+        'touchLeftHanded',
+        'touchButtonScale',
+        'touchButtonOpacity',
+        'touchHaptics',
+        'sketchBtnLabel',
+        'sketchHoldWheelHint',
+        'sketchFreehandBarTitle',
+        'sketchColorCycle',
+        'sketchCommitDone',
+        'sketchCancel',
+        'sketchAttachNone',
+        'sketchAttachScope',
+        'sketchAttachHeavy',
+        'sketchAttachMine',
+        'rotateLandscapeTitle',
+        'rotateLandscapeDesc',
+        'continuePortrait',
+        'installHomeScreenHint',
+        'enterFullscreen',
+        'copyDiagnostics',
+        'diagnosticsCopied',
+        'diagnosticsHeading',
+        'diagnosticsCopyFailed',
+        'controlsTouchLegendTitle',
+        'controlsGamepadLegendTitle',
+        'chalkDrawHintGamepad',
+        'ultimateReadyGamepad',
+        'ultimateReadyTouch',
+        'touchStickLabel',
+        'touchDropKey',
+        'touchSpecialKey',
+        'touchSpecialLabel',
+        'gamepadSpecialLabel',
+        'fighterSpecialGamepad',
+        'fighterRecoveryGamepad',
+        'fighterDownSpecialGamepad',
+        'fighterUltimateGamepad',
+        'fighterSpecialTouch',
+        'fighterRecoveryTouch',
+        'fighterDownSpecialTouch',
+        'fighterUltimateTouch',
+      ] as const;
+      for (const key of pr4Keys) {
+        expect(msg.mobile[key].length, `Missing mobile.${key} for ${locale}`).toBeGreaterThan(0);
+      }
     }
 
     expect(Object.keys(ZH_CN_MESSAGES.mobile).sort()).toEqual(
       Object.keys(EN_MESSAGES.mobile).sort(),
     );
+    for (const [key, value] of Object.entries(ZH_CN_MESSAGES.mobile)) {
+      if (typeof value === 'string') {
+        expect(value, `Expected CJK translation for zh-CN mobile.${key}`).toMatch(
+          /[\u3400-\u9fff]/,
+        );
+      }
+    }
     expect(Object.keys(ZH_CN_MESSAGES.mobile.lazyModal).sort()).toEqual(
       Object.keys(EN_MESSAGES.mobile.lazyModal).sort(),
     );

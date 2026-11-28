@@ -12,13 +12,15 @@ import type {
   WishSlotStatus,
 } from '@monkeys-law/shared';
 import { memo, useCallback } from 'react';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import type { SfxEngine } from '../../audio/sfxEngine.js';
+import type { InputMode } from '../../input/touchCapabilities.js';
 import type { GraphicsQualityTier, GraphicsSettings } from '../../render/graphicsSettings.js';
 import type { ConnectionState, GameTransport } from '../../transport/GameTransport.js';
 import type { CameraMode } from '../cameraMode.js';
 import { CardReveal } from '../CardReveal.js';
 import { LobbyOverlay } from '../LobbyOverlay.js';
+import type { MobileDiagnosticsSnapshot } from '../mobile/mobileDiagnostics.js';
 import { PhaseBanners } from '../PhaseBanners.js';
 import type { AnnouncementToast } from '../PhaseBanners.js';
 import { LazyModalErrorBoundary } from '../shared/LazyModalErrorBoundary.js';
@@ -26,6 +28,7 @@ import { TopRuleBar } from '../TopRuleBar.js';
 import type { LocalCampaignProgress } from './campaignProgressStorage.js';
 import { LazyMatchAwardsModal, LazyWishModal } from './lazyModals.js';
 import { MatchMenuOverlay } from './MatchMenuOverlay.js';
+import { isMatchActivePhase } from './phaseFlags.js';
 import { PveCampaignModals } from './PveCampaignModals.js';
 
 export interface ArenaRoomHudProps {
@@ -73,6 +76,9 @@ export interface ArenaRoomHudProps {
   readonly onEvictShredSfx: () => void;
   readonly onPlayStoryNarration: (clipId: string) => void;
   readonly onStopStoryNarration: () => void;
+  readonly inputMode?: InputMode;
+  readonly touchSettingsSlot?: ReactNode;
+  readonly getDiagnosticsSnapshot?: () => MobileDiagnosticsSnapshot;
 }
 
 const EMPTY_PACKED_PLAYERS: readonly PackedPlayer[] = [];
@@ -124,6 +130,9 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
   onEvictShredSfx,
   onPlayStoryNarration,
   onStopStoryNarration,
+  inputMode,
+  touchSettingsSlot,
+  getDiagnosticsSnapshot,
 }: ArenaRoomHudProps): JSX.Element {
   const handleStartMatch = useCallback(() => {
     sfx.unlock();
@@ -142,15 +151,10 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
     onSetMatchMenuOpen(false);
   }, [onSetMatchMenuOpen, transport]);
 
-  const isMatchActivePhase =
-    activePhase === 'ROUND_ACTIVE' ||
-    activePhase === 'ROUND_INTRO' ||
-    activePhase === 'ROUND_END' ||
-    activePhase === 'WAVE_CLEAR';
   const isBeltScrollCombat =
     Boolean(activePveState) &&
     (activePveState?.stageStyle === 'belt_scroll' || Boolean(hudSnapshot?.arena.beltPlane)) &&
-    isMatchActivePhase;
+    isMatchActivePhase(activePhase);
 
   const isLocalSolo = typeof transport.isLocalSolo === 'function' && transport.isLocalSolo();
 
@@ -327,6 +331,9 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
         autoEffectiveTier={autoEffectiveTier}
         detectedHardwareTier={detectedHardwareTier}
         onChangeGraphicsSettings={onChangeGraphicsSettings}
+        {...(inputMode ? { inputMode } : {})}
+        {...(touchSettingsSlot !== undefined ? { touchSettingsSlot } : {})}
+        {...(getDiagnosticsSnapshot ? { getDiagnosticsSnapshot } : {})}
       />
     </>
   );

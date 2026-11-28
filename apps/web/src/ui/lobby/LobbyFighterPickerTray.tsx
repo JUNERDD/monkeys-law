@@ -2,7 +2,9 @@ import { FIGHTER_CATALOG } from '@monkeys-law/shared';
 import type { FighterId } from '@monkeys-law/shared';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
+import type { InputMode } from '../../input/touchCapabilities.js';
 import { ArenaIcon } from '../icons.js';
+import { useInputMode } from '../mobile/useMobileShellEffects.js';
 import { ArtImage } from '../primitives.js';
 import { computeFighterStatBars } from '../shared/fighterStats.js';
 import { useModalEscape } from '../shared/modalStack.js';
@@ -11,15 +13,40 @@ export interface LobbyFighterPickerTrayProps {
   readonly activeFighterId: FighterId;
   readonly onSelectFighter: (fighterId: FighterId) => void;
   readonly onClose: () => void;
+  readonly inputMode?: InputMode;
 }
 
 export function LobbyFighterPickerTray({
   activeFighterId,
   onSelectFighter,
   onClose,
+  inputMode,
 }: LobbyFighterPickerTrayProps): JSX.Element {
   const { messages } = useI18n();
+  const activeInputMode = useInputMode(inputMode);
   const activeFighterText = messages.fighters[activeFighterId];
+
+  const skillLabels =
+    activeInputMode === 'gamepad'
+      ? {
+          special: messages.mobile.fighterSpecialGamepad,
+          recovery: messages.mobile.fighterRecoveryGamepad,
+          downSpecial: messages.mobile.fighterDownSpecialGamepad,
+          ultimate: messages.mobile.fighterUltimateGamepad,
+        }
+      : activeInputMode === 'touch'
+        ? {
+            special: messages.mobile.fighterSpecialTouch,
+            recovery: messages.mobile.fighterRecoveryTouch,
+            downSpecial: messages.mobile.fighterDownSpecialTouch,
+            ultimate: messages.mobile.fighterUltimateTouch,
+          }
+        : {
+            special: messages.lobby.specialStatLabel,
+            recovery: messages.lobby.recoveryStatLabel,
+            downSpecial: messages.lobby.downSpecialStatLabel,
+            ultimate: messages.lobby.ultimateStatLabel,
+          };
 
   useModalEscape(true, 'modal', onClose);
 
@@ -145,10 +172,13 @@ export function LobbyFighterPickerTray({
           })}
         </div>
 
-        <div className="mt-3 grid grid-cols-1 gap-2 border-t-2 border-[#181412]/70 pt-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div
+          data-input-mode={activeInputMode}
+          className="mt-3 grid grid-cols-1 gap-2 border-t-2 border-[#181412]/70 pt-3 sm:grid-cols-2 lg:grid-cols-4"
+        >
           <div className="rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-2.5 shadow-[0_2.5px_0_#12100e]">
             <div className="text-[11px] font-extrabold text-[var(--tone-info)]">
-              {messages.lobby.specialStatLabel}
+              {skillLabels.special}
             </div>
             <div className="va-text-sm mt-0.5 font-extrabold text-[var(--ink-primary)]">
               {activeFighterText.specialName}
@@ -160,7 +190,7 @@ export function LobbyFighterPickerTray({
 
           <div className="rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-2.5 shadow-[0_2.5px_0_#12100e]">
             <div className="text-[11px] font-extrabold text-[var(--tone-success)]">
-              {messages.lobby.recoveryStatLabel}
+              {skillLabels.recovery}
             </div>
             <div className="va-text-sm mt-0.5 font-extrabold text-[var(--ink-primary)]">
               {activeFighterText.upSpecialName}
@@ -172,7 +202,7 @@ export function LobbyFighterPickerTray({
 
           <div className="rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-2.5 shadow-[0_2.5px_0_#12100e]">
             <div className="text-[11px] font-extrabold text-[var(--cat-chaos)]">
-              {messages.lobby.downSpecialStatLabel}
+              {skillLabels.downSpecial}
             </div>
             <div className="va-text-sm mt-0.5 font-extrabold text-[var(--ink-primary)]">
               {activeFighterText.downSpecialName}
@@ -185,7 +215,7 @@ export function LobbyFighterPickerTray({
           <div className="rounded-xl border-2 border-[#f4c430]/75 bg-[#2a210c]/92 p-2.5 shadow-[0_2.5px_0_#12100e] ring-1 ring-[#181412]">
             <div className="flex items-center gap-1 text-[11px] font-extrabold text-[#f4c430]">
               <ArenaIcon name="spark" size={12} className="shrink-0" />
-              <span>{messages.lobby.ultimateStatLabel}</span>
+              <span>{skillLabels.ultimate}</span>
             </div>
             <div className="va-text-sm mt-0.5 font-extrabold text-[var(--ink-primary)]">
               {activeFighterText.ultimateName}

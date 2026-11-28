@@ -14,3 +14,4 @@ export * from './sensory.js';
 export * from './sketch.js';
 export * from './weapons.js';
 export * from './kinematics/index.js';
+export * from './utils/redactSecrets.js';
