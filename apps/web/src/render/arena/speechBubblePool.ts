@@ -1,8 +1,26 @@
 import { clamp } from '@monkeys-law/shared';
 import type { PackedPlayer } from '@monkeys-law/shared';
 import { CANVAS_FONT_NAMEPLATE, CANVAS_INK } from '../arenaTheme.js';
-import { isOutsideViewport, measureCachedTextWidth } from '../canvasRenderUtils.js';
+import {
+  isOutsideViewport,
+  layoutWrappedBubbleText,
+  type WrappedBubbleLayout,
+} from '../canvasRenderUtils.js';
 import type { WorldBounds } from './types.js';
+
+export const WORLD_BUBBLE_HORIZONTAL_PAD = 32;
+export const WORLD_BUBBLE_MAX_WIDTH = 320;
+
+export function layoutWorldSpeechBubble(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+): WrappedBubbleLayout {
+  return layoutWrappedBubbleText(ctx, CANVAS_FONT_NAMEPLATE, text, {
+    horizontalPad: WORLD_BUBBLE_HORIZONTAL_PAD,
+    minBoxW: 72,
+    maxBoxW: WORLD_BUBBLE_MAX_WIDTH,
+  });
+}
 
 export const MAX_SPEECH_BUBBLES = 8;
 
@@ -100,7 +118,7 @@ export class SpeechBubblePool {
     const durationMs = clamp(ev.ms ?? ev.durationMs ?? 2400, 600, 6500);
     slot.active = true;
     slot.actorId = actorId;
-    slot.text = text.length > 44 ? `${text.slice(0, 43)}…` : text;
+    slot.text = text.length > 88 ? `${text.slice(0, 87)}…` : text;
     slot.x = Number.isFinite(ev.x) ? ev.x! : fallbackX;
     slot.y = Number.isFinite(ev.y) ? ev.y! : fallbackY;
     slot.age = 0;
@@ -169,9 +187,9 @@ export class SpeechBubblePool {
             : 1;
       const alpha = progress < 0.78 ? 1 : (1 - progress) / 0.22;
 
-      const textW = measureCachedTextWidth(ctx, CANVAS_FONT_NAMEPLATE, b.text);
-      const boxW = clamp(textW + 24, 64, 240);
-      const boxH = 30;
+      const layout = layoutWorldSpeechBubble(ctx, b.text);
+      const boxW = layout.boxW;
+      const boxH = layout.line2 ? 44 : 30;
       const halfW = boxW * 0.5;
       const halfH = boxH * 0.5;
 
@@ -208,8 +226,14 @@ export class SpeechBubblePool {
       ctx.fillStyle = b.accentColor;
       ctx.fillRect(-halfW + 8, -halfH + 2, boxW - 16, 3);
 
+      ctx.font = CANVAS_FONT_NAMEPLATE;
       ctx.fillStyle = CANVAS_INK;
-      ctx.fillText(b.text, 0, 1);
+      if (layout.line2) {
+        ctx.fillText(layout.line1, 0, -6);
+        ctx.fillText(layout.line2, 0, 9);
+      } else {
+        ctx.fillText(layout.line1, 0, 1);
+      }
       ctx.restore();
     }
 

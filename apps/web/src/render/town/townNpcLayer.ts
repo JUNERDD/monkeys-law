@@ -7,7 +7,11 @@ import type {
 } from '@monkeys-law/shared';
 import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_FONT_BADGE, CEL_INK } from '../arenaTheme.js';
-import { isOutsideViewport, measureCachedTextWidth } from '../canvasRenderUtils.js';
+import {
+  isOutsideViewport,
+  layoutWrappedBubbleText,
+  type WrappedBubbleLayout,
+} from '../canvasRenderUtils.js';
 import { CEL_GROUND_SHADOW } from '../mascot/celArtStyle.js';
 
 interface NpcVisualSpec {
@@ -249,20 +253,26 @@ export function drawTownNpcRig(
   ctx.restore();
 }
 
+export function layoutNpcBarkBubble(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+): WrappedBubbleLayout {
+  return layoutWrappedBubbleText(ctx, CANVAS_FONT_BADGE, text, {
+    horizontalPad: 32,
+    minBoxW: 96,
+    maxBoxW: 320,
+  });
+}
+
 function drawNpcBarkBubble(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   text: string,
 ): void {
-  const shortText = text.length > 52 ? `${text.slice(0, 51)}…` : text;
   ctx.save();
-  ctx.font = CANVAS_FONT_BADGE;
-  const w = Math.min(
-    270,
-    Math.max(92, measureCachedTextWidth(ctx, CANVAS_FONT_BADGE, shortText) + 20),
-  );
-  const h = 24;
+  const { line1, line2, boxW: w } = layoutNpcBarkBubble(ctx, text);
+  const h = line2 ? 40 : 26;
   ctx.fillStyle = '#FFFDF5';
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 2.4;
@@ -277,10 +287,16 @@ function drawNpcBarkBubble(
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  ctx.font = CANVAS_FONT_BADGE;
   ctx.fillStyle = CEL_INK;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(shortText, x, y - h * 0.5 + 0.5);
+  if (line2) {
+    ctx.fillText(line1, x, y - h + 13);
+    ctx.fillText(line2, x, y - h + 27);
+  } else {
+    ctx.fillText(line1, x, y - h * 0.5 + 0.5);
+  }
   ctx.restore();
 }
 

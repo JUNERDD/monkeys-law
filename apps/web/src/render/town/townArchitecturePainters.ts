@@ -130,8 +130,44 @@ export function paintTownBackdropChunk(
       ctx.fill();
       ctx.stroke();
     } else {
-      ctx.fillRect(bx, h - bh, 148, bh);
-      ctx.strokeRect(bx, h - bh, 148, bh);
+      // Rich cel-vector town street house: stone plinth, timber pilasters, pitched gable roof & warm windows
+      const topY = h - bh;
+      ctx.fillStyle = pal.farSilhouette;
+      ctx.fillRect(bx, topY, 152, bh);
+      ctx.fillStyle = 'rgba(24, 20, 18, 0.16)';
+      ctx.fillRect(bx + 114, topY, 38, bh);
+      ctx.strokeRect(bx, topY, 152, bh);
+      // Stone plinth & timber frame beams
+      ctx.fillStyle = '#3F3A36';
+      ctx.fillRect(bx, h - 18, 152, 18);
+      ctx.strokeRect(bx, h - 18, 152, 18);
+      ctx.fillStyle = pal.roofFill;
+      ctx.beginPath();
+      ctx.moveTo(bx - 12, topY + 2);
+      ctx.lineTo(bx + 76, topY - 26);
+      ctx.lineTo(bx + 164, topY + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Warm glowing multi-pane cel windows
+      ctx.fillStyle = cycleLayer === 'cycle2_crisis' ? '#F59E0B' : '#FDE68A';
+      for (const wx of [bx + 26, bx + 98]) {
+        ctx.fillRect(wx, topY + 22, 26, 28);
+        ctx.strokeRect(wx, topY + 22, 26, 28);
+        ctx.beginPath();
+        ctx.moveTo(wx + 13, topY + 22);
+        ctx.lineTo(wx + 13, topY + 50);
+        ctx.moveTo(wx, topY + 36);
+        ctx.lineTo(wx + 26, topY + 36);
+        ctx.stroke();
+      }
+      // Hanging street lantern bracket beside house
+      ctx.fillStyle = '#FDE047';
+      ctx.beginPath();
+      ctx.arc(bx + 162, topY + 26, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = pal.farSilhouette;
     }
   }
 

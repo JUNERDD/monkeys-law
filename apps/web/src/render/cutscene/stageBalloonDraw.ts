@@ -8,6 +8,9 @@ export interface ActiveStageBalloon {
   speakerName: string;
   fullText: string;
   visibleText: string;
+  revealedChars: number;
+  line1: string;
+  line2: string | null;
   style: StageBeatBalloonStyle;
   anchorX: number;
   anchorY: number;
@@ -68,19 +71,6 @@ function getBalloonColors(style: StageBeatBalloonStyle): BalloonColors {
   }
 }
 
-export function splitBalloonTwoLines(
-  text: string,
-  maxChars: number,
-): readonly [string, string | null] {
-  if (text.length <= maxChars) return [text, null];
-  let splitIdx = maxChars;
-  const spaceBack = text.lastIndexOf(' ', maxChars);
-  if (spaceBack >= Math.floor(maxChars * 0.55)) {
-    splitIdx = spaceBack;
-  }
-  return [text.slice(0, splitIdx).trim(), text.slice(splitIdx).trim()];
-}
-
 function drawSpikyShoutPath(ctx: CanvasRenderingContext2D, halfW: number, halfH: number): void {
   const spikes = 16;
   ctx.beginPath();
@@ -107,8 +97,16 @@ export function drawSingleStageBalloon(
   const cols = getBalloonColors(b.style);
   const halfW = b.boxW * 0.5;
   const halfH = b.boxH * 0.5;
-  const maxLineChars = /[\u4e00-\u9fff]/.test(b.fullText) ? 24 : 44;
-  const [line1, line2] = splitBalloonTwoLines(b.visibleText, maxLineChars);
+  const fullyRevealed = b.revealedChars >= b.fullText.length;
+  const line1Vis = fullyRevealed ? b.line1 : b.line1.slice(0, b.revealedChars);
+  const line2Vis =
+    b.line2 === null
+      ? null
+      : fullyRevealed
+        ? b.line2
+        : b.revealedChars > b.line1.length
+          ? b.line2.slice(0, b.revealedChars - b.line1.length)
+          : null;
 
   ctx.save();
   ctx.globalAlpha = b.alpha;
@@ -156,7 +154,7 @@ export function drawSingleStageBalloon(
   ctx.font = CANVAS_FONT_BADGE;
   const tagW = Math.min(
     b.boxW - 16,
-    measureCachedTextWidth(ctx, CANVAS_FONT_BADGE, b.speakerName) + 16,
+    measureCachedTextWidth(ctx, CANVAS_FONT_BADGE, b.speakerName) + 20,
   );
   ctx.fillStyle = cols.tagFill;
   ctx.strokeStyle = CEL_INK;
@@ -174,11 +172,13 @@ export function drawSingleStageBalloon(
   ctx.fillStyle = cols.text;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  if (line2) {
-    ctx.fillText(line1, 0, -6);
-    ctx.fillText(line2, 0, 11);
+  if (b.line2) {
+    ctx.fillText(line1Vis, 0, -7);
+    if (line2Vis) {
+      ctx.fillText(line2Vis, 0, 10);
+    }
   } else {
-    ctx.fillText(line1, 0, 3);
+    ctx.fillText(line1Vis, 0, 3);
   }
   ctx.restore();
 }

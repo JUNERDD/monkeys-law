@@ -267,7 +267,8 @@ export class CanvasArenaRenderer implements ArenaRenderer {
       this.particleSystem.stepParticles(particleDt);
       this.particleSystem.stepFloatingTexts(safeDt);
       this.groundDecals.step(safeDt);
-      this.speechBubbles.step(safeDt, players, arena.beltPlane !== undefined);
+      if (effectiveFrame.pveState?.activeCutscene != null) this.speechBubbles.clear();
+      else this.speechBubbles.step(safeDt, players, arena.beltPlane !== undefined);
       this.camera.update(
         arena,
         players,

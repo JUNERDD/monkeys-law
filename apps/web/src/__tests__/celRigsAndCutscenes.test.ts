@@ -32,8 +32,9 @@ import {
   clearBeltScrollRoadCache,
   drawBeltScrollRoad,
 } from '../render/arena/beltScrollBackdrop.js';
+import { SpeechBubblePool, layoutWorldSpeechBubble } from '../render/arena/speechBubblePool.js';
 import { CanvasArenaRenderer } from '../render/arenaRenderer.js';
-import { resolveMapTheme } from '../render/arenaTheme.js';
+import { CANVAS_FONT_BADGE, CANVAS_FONT_NAMEPLATE, resolveMapTheme } from '../render/arenaTheme.js';
 import { StageCutsceneCameraController } from '../render/cutscene/stageCutsceneCamera.js';
 import {
   drawActiveCutsceneTransforms,
@@ -41,8 +42,10 @@ import {
   drawStageTransformVfx,
 } from '../render/cutscene/stageGlitchOverlay.js';
 import {
+  CUTSCENE_BALLOON_HORIZONTAL_PAD,
   collectActiveCutsceneBalloons,
   drawCutsceneSpeechBalloons,
+  layoutCutsceneBalloonBox,
   resolveCutsceneBalloonLocale,
 } from '../render/cutscene/stageSpeechBubbles.js';
 import { DEFAULT_GRAPHICS_SETTINGS, resolveGraphicsProfile } from '../render/graphicsSettings.js';
@@ -86,6 +89,7 @@ import {
 import {
   drawTownNpcRig,
   drawWalkableTownNpcs,
+  layoutNpcBarkBubble,
   selectTownNpcBark,
 } from '../render/town/townNpcLayer.js';
 import { drawTownPropShape } from '../render/town/townPropPainters.js';
@@ -941,6 +945,105 @@ describe('M2 Cel Rigs, Challengers, Awakening, M1 Cutscenes & M3 Walkable Towns'
         expect(surface.width).toBe(0);
         expect(surface.height).toBe(0);
       }
+
+      renderer.dispose();
+    });
+
+    it('sizes NPC, cutscene, and legacy world speech bubbles >= measured text width + padding and suppresses legacy bubbles during activeCutscene', () => {
+      const bundle = createMockCtx();
+      const longEn =
+        'Six realms hold these bridges together! Keep pushing forward across the span!';
+      const longZh = '六界星桥由众人同心撑起，绝不让伪造的空白敕令覆盖任何一座家园！';
+
+      // 1) NPC ambient bark bubble wraps cleanly within 320px with >= 32px horizontal padding
+      const npcEn = layoutNpcBarkBubble(bundle.ctx, longEn);
+      expect(bundle.ctx.font).toBe(CANVAS_FONT_BADGE);
+      expect(npcEn.line2).not.toBeNull();
+      expect(npcEn.boxW).toBeLessThanOrEqual(320);
+      expect(npcEn.boxW).toBeGreaterThanOrEqual(npcEn.maxLineWidth + 32);
+
+      const npcZh = layoutNpcBarkBubble(bundle.ctx, longZh);
+      expect(npcZh.boxW).toBeLessThanOrEqual(320);
+      expect(npcZh.boxW).toBeGreaterThanOrEqual(npcZh.maxLineWidth + 32);
+
+      // 2) Cutscene speech balloon sets font before measuring and guarantees >= 28px padding (36px)
+      const cutEn = layoutCutsceneBalloonBox(bundle.ctx, longEn, 'Warden Crag', 1280);
+      expect(bundle.ctx.font).toBe(CANVAS_FONT_NAMEPLATE);
+      expect(cutEn.boxW).toBeGreaterThanOrEqual(
+        cutEn.maxLineWidth + CUTSCENE_BALLOON_HORIZONTAL_PAD,
+      );
+      expect(CUTSCENE_BALLOON_HORIZONTAL_PAD).toBeGreaterThanOrEqual(28);
+      expect(`${cutEn.line1} ${cutEn.line2 ?? ''}`).toContain('together!');
+
+      // 3) Legacy world speech bubble wraps cleanly within 320px with >= 32px padding
+      const worldLayout = layoutWorldSpeechBubble(bundle.ctx, longEn);
+      expect(worldLayout.line2).not.toBeNull();
+      expect(worldLayout.boxW).toBeLessThanOrEqual(320);
+      expect(worldLayout.boxW).toBeGreaterThanOrEqual(worldLayout.maxLineWidth + 32);
+
+      const pool = new SpeechBubblePool();
+      pool.push({ text: longEn, x: 400, y: 300, tone: 'boss' }, 'en');
+      pool.draw(bundle.ctx, { left: 0, right: 1280, top: 0, bottom: 720 });
+      expect(bundle.saveCount()).toBe(bundle.restoreCount());
+
+      // 4) Legacy world speech bubbles are suppressed & cleared during activeCutscene (and after Skip)
+      const renderBundle = createMockCtx();
+      const canvas = {
+        clientWidth: 1280,
+        clientHeight: 720,
+        width: 1280,
+        height: 720,
+        getContext: () => renderBundle.ctx,
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }),
+      } as unknown as HTMLCanvasElement;
+      const renderer = new CanvasArenaRenderer(canvas);
+      const firstScript = ALL_STAGE_BEAT_SCRIPTS[0]!;
+      const legacyText = 'LEGACY_DUPLICATE_CUTSCENE_ECHO';
+      renderer.ingestSensoryEvents([
+        {
+          kind: 'speech_bubble',
+          text: legacyText,
+          x: 420,
+          y: 480,
+          tone: 'boss',
+        } as unknown as Parameters<CanvasArenaRenderer['ingestSensoryEvents']>[0][number],
+      ]);
+
+      const cutsceneFrame = makeSnapshot({
+        pveState: makePveState({
+          missionId: 'ch1_crownhold_keep',
+          activeCutscene: {
+            scriptId: firstScript.id,
+            elapsedTicks: 10,
+            skippable: true,
+            mode: firstScript.mode,
+          },
+        }),
+      });
+      renderer.render(cutsceneFrame, 1000, 1 / 60, 'p1');
+      expect(renderBundle.fillTexts.some((t) => t.includes(legacyText))).toBe(false);
+
+      // Next frame immediately after Skip (activeCutscene undefined) must have ZERO lingering legacy bubble
+      const afterSkipCount = renderBundle.fillTexts.length;
+      renderer.render(makeSnapshot(), 1016, 1 / 60, 'p1');
+      expect(renderBundle.fillTexts.slice(afterSkipCount).some((t) => t.includes(legacyText))).toBe(
+        false,
+      );
+
+      // 5) Town backdrop covers x < 0 seamlessly with zero left-edge seam
+      const seamBundle = createMockCtx();
+      const oakhaven = getWalkableTownStage('town_oakhaven')!;
+      drawWalkableTownBackdrop(
+        seamBundle.ctx,
+        oakhaven,
+        'act5_convergence',
+        { left: -240, right: 1040, top: 0, bottom: 720 },
+        2,
+      );
+      const drawImageXs = (
+        seamBundle.ctx.drawImage as unknown as ReturnType<typeof vi.fn>
+      ).mock.calls.map((c: unknown[]) => c[1] as number);
+      expect(drawImageXs.some((x: number) => x < 0)).toBe(true);
 
       renderer.dispose();
     });

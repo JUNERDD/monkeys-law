@@ -6,20 +6,37 @@ import type {
   StageBeatScript,
 } from '@monkeys-law/shared';
 import type { ArenaCamera } from '../arena/arenaCamera.js';
-import { CANVAS_FONT_NAMEPLATE } from '../arenaTheme.js';
-import { measureCachedTextWidth } from '../canvasRenderUtils.js';
+import { CANVAS_FONT_BADGE, CANVAS_FONT_NAMEPLATE } from '../arenaTheme.js';
 import {
-  drawSingleStageBalloon,
-  splitBalloonTwoLines,
-  type ActiveStageBalloon,
-} from './stageBalloonDraw.js';
+  layoutWrappedBubbleText,
+  measureCachedTextWidth,
+  type WrappedBubbleLayout,
+} from '../canvasRenderUtils.js';
+import { drawSingleStageBalloon, type ActiveStageBalloon } from './stageBalloonDraw.js';
 import { findCutsceneActor, resolveActiveStageBeatScript } from './stageCutsceneCamera.js';
 
 export type { ActiveStageBalloon };
 
+export const CUTSCENE_BALLOON_HORIZONTAL_PAD = 36;
 const MAX_ACTIVE_BALLOONS = 8;
 const VIEWPORT_PAD = 24;
 const REPULSION_GAP = 10;
+
+export function layoutCutsceneBalloonBox(
+  ctx: CanvasRenderingContext2D,
+  fullText: string,
+  speakerName: string,
+  viewportWidth: number,
+): WrappedBubbleLayout {
+  const maxBoxW = Math.min(440, Math.max(180, viewportWidth - VIEWPORT_PAD * 2));
+  ctx.font = CANVAS_FONT_BADGE;
+  const minForSpeaker = Math.ceil(measureCachedTextWidth(ctx, CANVAS_FONT_BADGE, speakerName)) + 44;
+  return layoutWrappedBubbleText(ctx, CANVAS_FONT_NAMEPLATE, fullText, {
+    horizontalPad: CUTSCENE_BALLOON_HORIZONTAL_PAD,
+    minBoxW: Math.max(156, Math.min(maxBoxW, minForSpeaker)),
+    maxBoxW,
+  });
+}
 
 // Pre-allocated collision repulsion scratch buffers (zero hot-path GC!)
 const scratchLeft = new Float32Array(MAX_ACTIVE_BALLOONS);
@@ -45,7 +62,7 @@ export function collectActiveCutsceneBalloons(
 ): ActiveStageBalloon[] {
   const result: ActiveStageBalloon[] = [];
   const isZh = locale === 'zh-CN';
-  const charsPerSec = isZh ? 18 : 35;
+  const charsPerSec = isZh ? 24 : 46;
 
   for (let i = 0; i < script.cues.length && result.length < MAX_ACTIVE_BALLOONS; i++) {
     const cue = script.cues[i]!;
@@ -59,7 +76,7 @@ export function collectActiveCutsceneBalloons(
     const speakerName = isZh ? balloon.line.speakerZh : balloon.line.speaker;
     const revealedChars = Math.max(
       1,
-      Math.min(fullText.length, Math.ceil((ageSec + 0.12) * charsPerSec)),
+      Math.min(fullText.length, Math.ceil((ageSec + 0.18) * charsPerSec)),
     );
     const visibleText = fullText.slice(0, revealedChars);
 
@@ -77,6 +94,9 @@ export function collectActiveCutsceneBalloons(
       speakerName,
       fullText,
       visibleText,
+      revealedChars,
+      line1: fullText,
+      line2: null,
       style: balloon.style,
       anchorX: 0,
       anchorY: 0,
@@ -139,12 +159,11 @@ export function drawCutsceneSpeechBalloons(
       hasBeltPlane,
       i,
     );
-    const maxLineChars = /[\u4e00-\u9fff]/.test(b.fullText) ? 24 : 44;
-    const [l1, l2] = splitBalloonTwoLines(b.fullText, maxLineChars);
-    const w1 = measureCachedTextWidth(ctx, CANVAS_FONT_NAMEPLATE, l1);
-    const w2 = l2 ? measureCachedTextWidth(ctx, CANVAS_FONT_NAMEPLATE, l2) : 0;
-    b.boxW = clamp(Math.max(w1, w2) + 32, 148, Math.min(360, camera.width - VIEWPORT_PAD * 2));
-    b.boxH = l2 ? 56 : 40;
+    const layout = layoutCutsceneBalloonBox(ctx, b.fullText, b.speakerName, camera.width);
+    b.line1 = layout.line1;
+    b.line2 = layout.line2;
+    b.boxW = layout.boxW;
+    b.boxH = layout.line2 ? 58 : 42;
 
     const halfW = b.boxW * 0.5;
     const halfH = b.boxH * 0.5;

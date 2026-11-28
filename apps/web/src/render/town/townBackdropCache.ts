@@ -93,13 +93,13 @@ export function drawWalkableTownBackdrop(
 ): void {
   const roadTop = town.groundY + town.minZ - 12;
   const wallTop = roadTop - TOWN_BACKDROP_H + 14;
-  const left = viewport ? Math.max(0, Math.floor(viewport.left / TOWN_CHUNK_W) * TOWN_CHUNK_W) : 0;
+  // Extend cleanly past left (x < 0) and right edges so zero backdrop seam ever appears at x=0
+  const left = viewport
+    ? Math.floor((viewport.left - TOWN_CHUNK_W * 0.25) / TOWN_CHUNK_W) * TOWN_CHUNK_W
+    : -TOWN_CHUNK_W;
   const right = viewport
-    ? Math.min(
-        town.stageWidth + TOWN_CHUNK_W,
-        Math.ceil(viewport.right / TOWN_CHUNK_W) * TOWN_CHUNK_W,
-      )
-    : town.stageWidth;
+    ? Math.ceil((viewport.right + TOWN_CHUNK_W * 0.25) / TOWN_CHUNK_W) * TOWN_CHUNK_W
+    : town.stageWidth + TOWN_CHUNK_W;
 
   const rawScale = resolveCelContextScale(ctx);
   const rasterScale = quantizeEntityRasterScale(
@@ -109,7 +109,7 @@ export function drawWalkableTownBackdrop(
     maxSpriteScale,
   );
 
-  const startIdx = Math.max(0, Math.floor(left / TOWN_CHUNK_W));
+  const startIdx = Math.floor(left / TOWN_CHUNK_W);
   const endIdx = Math.max(startIdx + 1, Math.ceil(right / TOWN_CHUNK_W));
 
   for (let idx = startIdx; idx < endIdx; idx++) {
@@ -169,17 +169,55 @@ export function drawWalkableTownCutawayFacades(
     ctx.strokeStyle = CEL_INK;
     ctx.lineWidth = 3.0;
     ctx.lineJoin = 'round';
+    // Stone base + exterior facade wall + right cel shadow band
     ctx.fillStyle = wallCol;
     ctx.fillRect(zone.x, topY, zone.width, zone.height);
+    ctx.fillStyle = 'rgba(24, 20, 18, 0.16)';
+    ctx.fillRect(zone.x + zone.width - 28, topY, 28, zone.height);
+    ctx.fillRect(zone.x, topY, zone.width, 14);
     ctx.strokeRect(zone.x, topY, zone.width, zone.height);
+    // Half-timber vertical & cross-brace beams
+    ctx.fillStyle = '#3B2314';
+    ctx.fillRect(zone.x + 8, topY, 10, zone.height);
+    ctx.strokeRect(zone.x + 8, topY, 10, zone.height);
+    ctx.fillRect(zone.x + zone.width - 18, topY, 10, zone.height);
+    ctx.strokeRect(zone.x + zone.width - 18, topY, 10, zone.height);
+    ctx.fillRect(zone.x, topY + zone.height * 0.44, zone.width, 9);
+    ctx.strokeRect(zone.x, topY + zone.height * 0.44, zone.width, 9);
+    // Flanking warm-lit cel leaded windows
     ctx.fillStyle = '#FDE68A';
-    ctx.fillRect(zone.x + zone.width * 0.44, topY + zone.height - 64, 48, 64);
-    ctx.strokeRect(zone.x + zone.width * 0.44, topY + zone.height - 64, 48, 64);
+    for (const wx of [zone.x + zone.width * 0.14, zone.x + zone.width * 0.72]) {
+      ctx.fillRect(wx, topY + 26, 38, 34);
+      ctx.strokeRect(wx, topY + 26, 38, 34);
+      ctx.beginPath();
+      ctx.moveTo(wx + 19, topY + 26);
+      ctx.lineTo(wx + 19, topY + 60);
+      ctx.moveTo(wx, topY + 43);
+      ctx.lineTo(wx + 38, topY + 43);
+      ctx.stroke();
+    }
+    // Framed arched doorway + hanging brass porch lantern
+    const doorX = zone.x + zone.width * 0.44;
+    const doorY = topY + zone.height - 68;
+    ctx.fillStyle = '#FDE68A';
+    ctx.beginPath();
+    ctx.roundRect(doorX, doorY, 50, 68, [12, 12, 0, 0]);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.arc(doorX - 14, doorY + 14, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Pitched shingled cel roof overhang + chimney
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(zone.x + zone.width * 0.76, topY - 42, 22, 34);
+    ctx.strokeRect(zone.x + zone.width * 0.76, topY - 42, 22, 34);
     ctx.fillStyle = roofCol;
     ctx.beginPath();
-    ctx.moveTo(zone.x - 16, topY + 6);
-    ctx.lineTo(zone.x + zone.width * 0.5, topY - 34);
-    ctx.lineTo(zone.x + zone.width + 16, topY + 6);
+    ctx.moveTo(zone.x - 18, topY + 6);
+    ctx.lineTo(zone.x + zone.width * 0.5, topY - 38);
+    ctx.lineTo(zone.x + zone.width + 18, topY + 6);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();

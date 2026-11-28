@@ -259,7 +259,9 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   if (!isAttractMode) {
     drawSketchWorldOverlays(ctx, localPlayer, nowMs, locale);
   }
-  speechBubbles.draw(ctx, viewport);
+  if (frame.pveState?.activeCutscene == null) {
+    speechBubbles.draw(ctx, viewport);
+  }
   ctx.restore();
 
   if (!isAttractMode) {
