@@ -1,9 +1,15 @@
 import type { MapPickupKind } from '../maps/types.js';
 import { clamp } from '../prng.js';
-import { computeStrokeLength, computeStrokesBounds, simplifyStrokeRdp } from './rdpSimplify.js';
+import {
+  computeSingleStrokeBounds,
+  computeStrokeLength,
+  computeStrokesBounds,
+  simplifyStrokeRdp,
+} from './rdpSimplify.js';
 import {
   SKETCH_MIN_SPAN_PX,
   type SketchAttachment,
+  type SketchBounds,
   type SketchGamepadPreset,
   type SketchKind,
   type SketchPoint,
@@ -63,9 +69,7 @@ function analyzePrimaryStroke(stroke: readonly SketchPoint[]): StrokeMetrics {
     const dy = coarse[i]!.y - coarse[i - 1]!.y;
     if (Math.abs(dy) >= 10) {
       const signY = dy > 0 ? 1 : -1;
-      if (prevSignY !== 0 && signY !== prevSignY) {
-        verticalReversals++;
-      }
+      if (prevSignY !== 0 && signY !== prevSignY) verticalReversals++;
       prevSignY = signY;
     }
   }
@@ -116,17 +120,12 @@ function analyzePrimaryStroke(stroke: readonly SketchPoint[]): StrokeMetrics {
 
 function detectSecondaryAttachment(
   kind: SketchKind,
-  primaryBounds: SketchRecognitionResult['bounds'],
-  secondary: readonly SketchPoint[] | undefined,
+  primaryBounds: SketchBounds,
+  secBounds: SketchBounds | null,
 ): SketchAttachment {
-  if (!secondary || secondary.length < 2) {
-    return 'none';
-  }
-  const secBounds = computeStrokesBounds([secondary]);
+  if (!secBounds) return 'none';
   const secSpan = Math.max(secBounds.width, secBounds.height);
-  if (secSpan < 10) {
-    return 'none';
-  }
+  if (secSpan < 10) return 'none';
 
   if (kind === 'ranged') {
     // Small mark or loop drawn above/near top of the gun barrel = scope
@@ -142,9 +141,7 @@ function detectSecondaryAttachment(
       secBounds.centerY - primaryBounds.centerY,
     );
     const primarySpan = Math.max(primaryBounds.width, primaryBounds.height, 1);
-    if (distFromCenter >= primarySpan * 0.18 || secSpan >= primarySpan * 0.28) {
-      return 'heavy_head';
-    }
+    if (distFromCenter >= primarySpan * 0.18 || secSpan >= primarySpan * 0.28) return 'heavy_head';
   }
   if (kind === 'explosive') {
     // Crossing line inside the circle = snap mine; outside tip line = normal bomb fuse
@@ -154,9 +151,7 @@ function detectSecondaryAttachment(
     const insideY =
       secBounds.centerY >= primaryBounds.minY + primaryBounds.height * 0.15 &&
       secBounds.centerY <= primaryBounds.maxY - primaryBounds.height * 0.15;
-    if (insideX && insideY) {
-      return 'fuse_mine';
-    }
+    if (insideX && insideY) return 'fuse_mine';
   }
   return 'none';
 }
@@ -192,15 +187,14 @@ export function recognizeSketchStrokes(
   strokes: readonly (readonly SketchPoint[])[],
 ): SketchRecognitionResult | null {
   const primary = strokes[0];
-  if (!primary || primary.length < 2) {
-    return null;
-  }
-  const allBounds = computeStrokesBounds(strokes);
-  const primaryBounds = computeStrokesBounds([primary]);
+  if (!primary || primary.length < 2) return null;
+  const primaryBounds = computeSingleStrokeBounds(primary);
   const primarySpan = Math.max(primaryBounds.width, primaryBounds.height);
-  if (primarySpan < SKETCH_MIN_SPAN_PX) {
-    return null;
-  }
+  if (primarySpan < SKETCH_MIN_SPAN_PX) return null;
+  const secondary = strokes[1];
+  const secondaryBounds =
+    secondary && secondary.length >= 2 ? computeSingleStrokeBounds(secondary) : null;
+  const allBounds = strokes.length === 1 ? primaryBounds : computeStrokesBounds(strokes);
 
   const m = analyzePrimaryStroke(primary);
   const aspectRatio = clamp(primaryBounds.width / Math.max(12, primaryBounds.height), 0.15, 6.0);
@@ -258,10 +252,10 @@ export function recognizeSketchStrokes(
       primaryBounds.width >= 30 &&
       primaryBounds.height >= 24) ||
     (strokes.length === 2 &&
+      secondaryBounds !== null &&
       primaryBounds.width >= primaryBounds.height * 1.15 &&
-      computeStrokesBounds([strokes[1]!]).height >
-        computeStrokesBounds([strokes[1]!]).width * 0.85 &&
-      computeStrokesBounds([strokes[1]!]).centerY > primaryBounds.centerY)
+      secondaryBounds.height > secondaryBounds.width * 0.85 &&
+      secondaryBounds.centerY > primaryBounds.centerY)
   ) {
     kind = 'ranged';
     confidence = 0.86;
@@ -270,7 +264,7 @@ export function recognizeSketchStrokes(
     confidence = 0.8;
   }
 
-  const attachment = detectSecondaryAttachment(kind, primaryBounds, strokes[1]);
+  const attachment = detectSecondaryAttachment(kind, primaryBounds, secondaryBounds);
   const weaponKind = resolveWeaponKindForSketch(kind, attachment, sizeRatio, aspectRatio);
 
   return {
@@ -302,17 +296,26 @@ export function recognizeGamepadSketchPreset(
   const cx = anchorX + (preset.offsetX ?? 0);
   const cy = anchorY + (preset.offsetY ?? 0);
 
-  let [width, height, aspectRatio, curvature] = [span, span * 0.36, 2.6, 0];
+  let width = span;
+  let height = span * 0.36;
+  let aspectRatio = 2.6;
+  let curvature = 0;
   if (preset.kind === 'wall') {
-    [width, height, aspectRatio, curvature] = [24, span, 0.25, sizeRatio >= 0.45 ? 0.18 : 0.08];
+    width = 24;
+    height = span;
+    aspectRatio = 0.25;
+    curvature = sizeRatio >= 0.45 ? 0.18 : 0.08;
   } else if (preset.kind === 'spring') {
-    [width, height] = [64 + sizeRatio * 56, 38 + sizeRatio * 34];
+    width = 64 + sizeRatio * 56;
+    height = 38 + sizeRatio * 34;
     aspectRatio = width / height;
   } else if (preset.kind === 'explosive') {
     width = 48 + sizeRatio * 96;
-    [height, aspectRatio] = [width, 1.0];
+    height = width;
+    aspectRatio = 1.0;
   } else if (preset.kind === 'ranged') {
-    [width, height] = [64 + sizeRatio * 120, 36 + sizeRatio * 48];
+    width = 64 + sizeRatio * 120;
+    height = 36 + sizeRatio * 48;
     aspectRatio = width / height;
   } else if (preset.kind === 'melee') {
     width = 58 + sizeRatio * 140;

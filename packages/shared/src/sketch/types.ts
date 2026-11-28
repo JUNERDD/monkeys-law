@@ -99,7 +99,16 @@ export type SketchStroke = z.infer<typeof SketchStrokeSchema>;
 export const SketchNormalizedStrokeSchema = z
   .array(SketchNormalizedPointSchema)
   .min(2)
-  .max(SKETCH_MAX_POINTS_PER_STROKE);
+  .max(SKETCH_MAX_POINTS_PER_STROKE)
+  .readonly();
+
+export const SketchStrokesSchema = z
+  .array(SketchStrokeSchema)
+  .min(1)
+  .max(SKETCH_MAX_STROKES)
+  .refine((strokes) => strokes.reduce((sum, s) => sum + s.length, 0) <= SKETCH_MAX_TOTAL_POINTS, {
+    message: `COMMIT_SKETCH strokes exceed maximum ${SKETCH_MAX_TOTAL_POINTS} total points`,
+  });
 
 export const SketchGamepadPresetSchema = z
   .object({
@@ -126,7 +135,7 @@ export type SketchGamepadPreset = z.infer<typeof SketchGamepadPresetSchema>;
 
 export const SketchCommitPayloadSchema = z
   .object({
-    strokes: z.array(SketchStrokeSchema).min(1).max(SKETCH_MAX_STROKES).optional(),
+    strokes: SketchStrokesSchema.optional(),
     gamepadPreset: SketchGamepadPresetSchema.optional(),
     color: z
       .string()
@@ -154,7 +163,7 @@ export const SketchVectorDefSchema = z
     sizeRatio: z.number().finite().min(0).max(1),
     aspectRatio: z.number().finite().min(0.1).max(10),
     peeledFromWall: z.boolean(),
-    strokes: z.array(SketchNormalizedStrokeSchema).min(1).max(SKETCH_MAX_STROKES),
+    strokes: z.array(SketchNormalizedStrokeSchema).min(1).max(SKETCH_MAX_STROKES).readonly(),
   })
   .strict();
 

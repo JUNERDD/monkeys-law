@@ -2,11 +2,7 @@ import { z } from 'zod';
 import { WISH_WIRE_MAX_LEN } from '../constants/modLimits.js';
 import { FighterIdSchema } from '../fighters.js';
 import { SafeEmojiSchema } from '../rules.js';
-import {
-  SKETCH_MAX_STROKES,
-  SketchGamepadPresetSchema,
-  SketchStrokeSchema,
-} from '../sketch/types.js';
+import { SketchGamepadPresetSchema, SketchStrokesSchema } from '../sketch/types.js';
 import { RoomConfigPatchSchema } from './common.js';
 import {
   AdvanceStoryMessageSchema,
@@ -145,7 +141,7 @@ export const ClientVisibilityMessageSchema = z
 export const CommitSketchMessageSchema = z
   .object({
     type: z.literal('COMMIT_SKETCH'),
-    strokes: z.array(SketchStrokeSchema).min(1).max(SKETCH_MAX_STROKES).optional(),
+    strokes: SketchStrokesSchema.optional(),
     gamepadPreset: SketchGamepadPresetSchema.optional(),
     color: z
       .string()

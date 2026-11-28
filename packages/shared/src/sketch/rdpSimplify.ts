@@ -2,14 +2,14 @@ import { clamp } from '../prng.js';
 import {
   SKETCH_MAX_POINTS_PER_STROKE,
   SKETCH_MAX_TOTAL_POINTS,
-  type SketchAttachment,
   type SketchBounds,
-  type SketchKind,
   type SketchPoint,
 } from './types.js';
 
+export { buildCanonicalSketchStrokes, type ReadonlySketchStrokes } from './canonicalStrokes.js';
+
 // ---------------------------------------------------------------------------
-// Deterministic Polyline Simplification, Normalization & Stylized Templates
+// Deterministic Polyline Simplification, Normalization & Bounds
 // ---------------------------------------------------------------------------
 
 function quantize2(v: number): number {
@@ -46,11 +46,12 @@ export function simplifyStrokeRdp(
   const keep = new Uint8Array(points.length);
   keep[0] = 1;
   keep[points.length - 1] = 1;
-  const stack: [number, number][] = [[0, points.length - 1]];
+  const stack: number[] = [0, points.length - 1];
   const epsSq = epsilon * epsilon;
 
   while (stack.length > 0) {
-    const [start, end] = stack.pop()!;
+    const end = stack.pop()!;
+    const start = stack.pop()!;
     if (end - start <= 1) continue;
     let maxDistSq = -1;
     let maxIdx = -1;
@@ -65,7 +66,7 @@ export function simplifyStrokeRdp(
     }
     if (maxIdx !== -1 && maxDistSq > epsSq) {
       keep[maxIdx] = 1;
-      stack.push([start, maxIdx], [maxIdx, end]);
+      stack.push(start, maxIdx, maxIdx, end);
     }
   }
 
@@ -99,25 +100,29 @@ export function resampleStroke(points: readonly SketchPoint[], targetCount: numb
   }
 
   const step = totalLen / (count - 1);
-  const out: SketchPoint[] = [{ x: points[0]!.x, y: points[0]!.y }];
+  const first = points[0]!;
+  const out: SketchPoint[] = [{ x: first.x, y: first.y }];
   let acc = 0;
-  let prev = points[0]!;
+  let prevX = first.x;
+  let prevY = first.y;
 
   for (let i = 1; i < points.length; i++) {
     const curr = points[i]!;
-    let segLen = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+    let segLen = Math.hypot(curr.x - prevX, curr.y - prevY);
     while (acc + segLen >= step && out.length < count - 1) {
       const remain = step - acc;
       const ratio = segLen > 1e-6 ? remain / segLen : 0;
-      const nx = prev.x + (curr.x - prev.x) * ratio;
-      const ny = prev.y + (curr.y - prev.y) * ratio;
+      const nx = prevX + (curr.x - prevX) * ratio;
+      const ny = prevY + (curr.y - prevY) * ratio;
       out.push({ x: nx, y: ny });
-      prev = { x: nx, y: ny };
-      segLen = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+      prevX = nx;
+      prevY = ny;
+      segLen = Math.hypot(curr.x - prevX, curr.y - prevY);
       acc = 0;
     }
     acc += segLen;
-    prev = curr;
+    prevX = curr.x;
+    prevY = curr.y;
   }
 
   const last = points[points.length - 1]!;
@@ -135,19 +140,7 @@ export function computeStrokeLength(points: readonly SketchPoint[]): number {
   return len;
 }
 
-export function computeStrokesBounds(strokes: readonly (readonly SketchPoint[])[]): SketchBounds {
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const stroke of strokes) {
-    for (const p of stroke) {
-      if (p.x < minX) minX = p.x;
-      if (p.x > maxX) maxX = p.x;
-      if (p.y < minY) minY = p.y;
-      if (p.y > maxY) maxY = p.y;
-    }
-  }
+function finalizeBounds(minX: number, maxX: number, minY: number, maxY: number): SketchBounds {
   if (!Number.isFinite(minX)) {
     return { minX: 0, maxX: 0, minY: 0, maxY: 0, width: 0, height: 0, centerX: 0, centerY: 0 };
   }
@@ -163,6 +156,40 @@ export function computeStrokesBounds(strokes: readonly (readonly SketchPoint[])[
     centerX: (minX + maxX) * 0.5,
     centerY: (minY + maxY) * 0.5,
   };
+}
+
+export function computeSingleStrokeBounds(stroke: readonly SketchPoint[]): SketchBounds {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < stroke.length; i++) {
+    const p = stroke[i]!;
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  return finalizeBounds(minX, maxX, minY, maxY);
+}
+
+export function computeStrokesBounds(strokes: readonly (readonly SketchPoint[])[]): SketchBounds {
+  if (strokes.length === 1) {
+    return computeSingleStrokeBounds(strokes[0]!);
+  }
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const stroke of strokes) {
+    for (const p of stroke) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+  }
+  return finalizeBounds(minX, maxX, minY, maxY);
 }
 
 /**
@@ -187,119 +214,4 @@ export function normalizeStrokesForStorage(
       y: quantize2(clamp((p.y - bounds.centerY) / halfExtent, -1, 1)),
     }));
   });
-}
-
-/**
- * Generates clean hand-drawn-feel canonical normalized strokes (`[-1, 1]`) for
- * gamepad presets and `'stylized'` public-room safe rendering.
- */
-export function buildCanonicalSketchStrokes(
-  kind: SketchKind,
-  attachment: SketchAttachment = 'none',
-): SketchPoint[][] {
-  switch (kind) {
-    case 'platform':
-      return [
-        [
-          { x: -0.95, y: 0.04 },
-          { x: -0.45, y: -0.04 },
-          { x: 0.1, y: 0.02 },
-          { x: 0.95, y: -0.02 },
-        ],
-      ];
-    case 'wall':
-      return [
-        [
-          { x: -0.06, y: -0.95 },
-          { x: 0.12, y: -0.35 },
-          { x: 0.14, y: 0.32 },
-          { x: -0.05, y: 0.95 },
-        ],
-      ];
-    case 'spring':
-      return [
-        [
-          { x: -0.85, y: 0.55 },
-          { x: -0.35, y: -0.55 },
-          { x: 0, y: 0.35 },
-          { x: 0.35, y: -0.55 },
-          { x: 0.85, y: 0.55 },
-        ],
-      ];
-    case 'ranged': {
-      const body: SketchPoint[] = [
-        { x: -0.78, y: 0.65 },
-        { x: -0.62, y: -0.1 },
-        { x: 0.92, y: -0.14 },
-        { x: 0.92, y: 0.14 },
-        { x: -0.34, y: 0.14 },
-        { x: -0.48, y: 0.68 },
-      ];
-      if (attachment === 'scope') {
-        return [
-          body,
-          [
-            { x: -0.18, y: -0.46 },
-            { x: 0.18, y: -0.54 },
-            { x: 0.36, y: -0.34 },
-            { x: 0.14, y: -0.22 },
-            { x: -0.18, y: -0.24 },
-            { x: -0.18, y: -0.46 },
-          ],
-        ];
-      }
-      return [body];
-    }
-    case 'explosive': {
-      const orb: SketchPoint[] = [];
-      const steps = 12;
-      for (let i = 0; i <= steps; i++) {
-        const a = (i / steps) * Math.PI * 2;
-        orb.push({ x: quantize2(Math.cos(a) * 0.72), y: quantize2(Math.sin(a) * 0.72 + 0.1) });
-      }
-      if (attachment === 'fuse_mine') {
-        return [
-          orb,
-          [
-            { x: -0.45, y: -0.32 },
-            { x: 0.45, y: 0.52 },
-          ],
-        ];
-      }
-      return [
-        orb,
-        [
-          { x: 0.08, y: -0.62 },
-          { x: 0.32, y: -0.92 },
-          { x: 0.56, y: -0.82 },
-        ],
-      ];
-    }
-    case 'melee': {
-      if (attachment === 'heavy_head') {
-        return [
-          [
-            { x: -0.92, y: 0.05 },
-            { x: 0.48, y: -0.02 },
-          ],
-          [
-            { x: 0.34, y: -0.62 },
-            { x: 0.92, y: -0.58 },
-            { x: 0.92, y: 0.58 },
-            { x: 0.34, y: 0.62 },
-            { x: 0.34, y: -0.62 },
-          ],
-        ];
-      }
-      return [
-        [
-          { x: -0.92, y: 0.18 },
-          { x: -0.42, y: 0.12 },
-          { x: 0.92, y: -0.24 },
-          { x: 0.72, y: 0.08 },
-          { x: -0.42, y: 0.24 },
-        ],
-      ];
-    }
-  }
 }

@@ -65,6 +65,7 @@ export interface RoomClientRecord {
   lastVibeReactMs: number;
   lastVoteEvictMs: number;
   lastSketchCommitMs?: number;
+  lastSketchErrorMs?: number;
   configUpdateTokens: number;
   lastConfigUpdateRefillMs: number;
 }
@@ -75,6 +76,7 @@ export const DEFAULT_UNJOINED_GC_MS = 15_000;
 export const VIBE_REACT_COOLDOWN_MS = 400;
 export const VOTE_EVICT_COOLDOWN_MS = 250;
 export const SKETCH_COMMIT_COOLDOWN_MS = 280;
+export const SKETCH_ERROR_COOLDOWN_MS = 250;
 export const CONFIG_UPDATE_BURST = 4;
 export const CONFIG_UPDATE_REFILL_PER_SEC = 5;
 export const MAX_MATCH_HISTORY_SNAPSHOTS = 6;
