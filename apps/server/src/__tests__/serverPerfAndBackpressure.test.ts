@@ -6,35 +6,58 @@ import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { MatchMachine, buildServerSnapshot } from '@monkeys-law/engine';
 import {
+  BinarySnapshotDecoder,
+  BinarySnapshotEncoder,
   MAX_CATCHUP_STEPS as SHARED_MAX_CATCHUP_STEPS,
+  type GamePhase,
+  type SensoryEvent,
   type ServerMessage,
+  type SnapshotMessage,
 } from '@monkeys-law/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
+import { CompileQueue } from '../api/compileQueue.js';
+import { LlmQuotaManager } from '../api/llmQuota.js';
+import { openSharedSqliteDb } from '../index.js';
 import { DEFAULT_STATIC_ROOT_CACHE_TTL_MS, createStaticSpaHandler } from '../net/ws/staticSpa.js';
 import {
+  MAX_PENDING_SENSORY_EVENTS,
   RoomClientRegistry,
   SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES,
+  SNAPSHOT_PACING_TIER1_BYTES,
+  SNAPSHOT_PACING_TIER2_BYTES,
 } from '../rooms/instance/clientRegistry.js';
+import {
+  CLIENT_VISIBILITY_SUSTAINED_HIDDEN_MS,
+  CLIENT_VISIBILITY_WAKE_COOLDOWN_MS,
+  HIDDEN_CLIENT_PACING_STRIDE,
+  applyClientVisibilityTransition,
+  broadcastSnapshotFrames,
+  bufferSensoryEvents,
+  buildEffectiveSnapshotMessage,
+  resolveSnapshotPacingStride,
+  sendSnapshotToClient,
+} from '../rooms/instance/clientStreamPacer.js';
 import { MAX_CATCHUP_STEPS, RoomScheduler } from '../rooms/instance/tickLoop.js';
-import { STEP_NS, WS_OPEN } from '../rooms/instance/types.js';
+import { STEP_NS, WS_OPEN, type RoomClientRecord } from '../rooms/instance/types.js';
+import { RoomInstance, isFullRateSnapshotPhase } from '../rooms/roomInstance.js';
 import { removeTempDir } from './testHelpers.js';
 
 interface FakeWsSocket {
   readyState: number;
   bufferedAmount: number;
-  readonly sent: string[];
-  send: (payload: string) => void;
+  readonly sent: Array<string | Uint8Array>;
+  send: (payload: string | Uint8Array) => void;
   close: () => void;
 }
 
 function createFakeSocket(bufferedAmount = 0): FakeWsSocket {
-  const sent: string[] = [];
+  const sent: Array<string | Uint8Array> = [];
   return {
     readyState: WS_OPEN,
     bufferedAmount,
     sent,
-    send(payload: string) {
+    send(payload: string | Uint8Array) {
       sent.push(payload);
     },
     close() {
@@ -125,11 +148,9 @@ describe('Server Performance, Backpressure, TickLoop & Async Static SPA', () => 
 
       expect(healthyWs.sent).toHaveLength(4);
       expect(stalledWs.sent).toHaveLength(3);
-      expect(stalledWs.sent.map((raw) => (JSON.parse(raw) as ServerMessage).type)).toEqual([
-        'ROOM_STATE',
-        'ERROR',
-        'LLM_STATUS',
-      ]);
+      expect(
+        stalledWs.sent.map((raw) => (JSON.parse(raw as string) as ServerMessage).type),
+      ).toEqual(['ROOM_STATE', 'ERROR', 'LLM_STATUS']);
       expect(registry.getDroppedSnapshotCount()).toBe(1);
 
       // 3. Once stalled client drains below high-water mark, SNAPSHOT delivery resumes
@@ -137,7 +158,7 @@ describe('Server Performance, Backpressure, TickLoop & Async Static SPA', () => 
       registry.broadcast(snapshotMsg, false);
       expect(healthyWs.sent).toHaveLength(5);
       expect(stalledWs.sent).toHaveLength(4);
-      expect((JSON.parse(stalledWs.sent[3]!) as ServerMessage).type).toBe('SNAPSHOT');
+      expect((JSON.parse(stalledWs.sent[3] as string) as ServerMessage).type).toBe('SNAPSHOT');
       expect(registry.getDroppedSnapshotCount()).toBe(1);
     });
 
@@ -158,6 +179,509 @@ describe('Server Performance, Backpressure, TickLoop & Async Static SPA', () => 
       expect(stalledB.sent).toHaveLength(0);
       expect(registry.getDroppedSnapshotCount()).toBe(2);
       expect(stringifySpy).not.toHaveBeenCalled();
+    });
+
+    it('applies 4-tier adaptive pacing (30Hz / 15Hz / 10Hz / 64KB hard drop) and 1Hz hidden throttling without false drop counts', () => {
+      expect(SNAPSHOT_PACING_TIER1_BYTES).toBe(8 * 1024);
+      expect(SNAPSHOT_PACING_TIER2_BYTES).toBe(24 * 1024);
+      expect(SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES).toBe(64 * 1024);
+
+      const registry = new RoomClientRegistry();
+      const wsBin = createFakeSocket(0);
+      const record = registry.registerNewClient(
+        'p1',
+        'tok_pace',
+        wsBin as unknown as WebSocket,
+        null,
+        true,
+        'bin_v1',
+      );
+      const decoder = new BinarySnapshotDecoder();
+      const machine = new MatchMachine({ roomId: 'r_pace', roomCode: 'PACE1', matchSeed: 11 });
+
+      // Consume initial keyframe
+      registry.broadcast({ type: 'SNAPSHOT', snapshot: buildServerSnapshot(machine.world) }, false);
+      expect(wsBin.sent).toHaveLength(1);
+      expect(decoder.decode(wsBin.sent[0] as Uint8Array)?.wireMeta).toEqual({
+        wireSeq: 1,
+        serverDropped: 0,
+      });
+
+      // Tier 1 (>= 8KB): stride 2 (15Hz) -> 30 ticks deliver 15 frames, 0 dropped
+      wsBin.bufferedAmount = SNAPSHOT_PACING_TIER1_BYTES;
+      const beforeTier1 = wsBin.sent.length;
+      const encodeSpy = vi.spyOn(record.deltaEncoder, 'encode');
+      for (let i = 0; i < 30; i++) {
+        registry.broadcast({ type: 'SNAPSHOT', snapshot: machine.tick().snapshot }, false);
+      }
+      expect(wsBin.sent.length - beforeTier1).toBe(15);
+      expect(encodeSpy).toHaveBeenCalledTimes(15);
+      expect(registry.getDroppedSnapshotCount()).toBe(0);
+      for (let i = beforeTier1; i < wsBin.sent.length; i++) {
+        expect(decoder.decode(wsBin.sent[i] as Uint8Array)?.wireMeta?.serverDropped).toBe(0);
+      }
+
+      // Tier 2 (>= 24KB): stride 3 (10Hz) -> 30 ticks deliver 10 frames, 0 dropped
+      encodeSpy.mockClear();
+      wsBin.bufferedAmount = SNAPSHOT_PACING_TIER2_BYTES;
+      const beforeTier2 = wsBin.sent.length;
+      for (let i = 0; i < 30; i++) {
+        registry.broadcast({ type: 'SNAPSHOT', snapshot: machine.tick().snapshot }, false);
+      }
+      expect(wsBin.sent.length - beforeTier2).toBe(10);
+      expect(encodeSpy).toHaveBeenCalledTimes(10);
+      expect(registry.getDroppedSnapshotCount()).toBe(0);
+      for (let i = beforeTier2; i < wsBin.sent.length; i++) {
+        expect(decoder.decode(wsBin.sent[i] as Uint8Array)?.wireMeta?.serverDropped).toBe(0);
+      }
+
+      // Tier 3 (>= 64KB): hard drop -> 5 ticks deliver 0 frames, 5 dropped; recovery reports serverDropped: 5
+      encodeSpy.mockClear();
+      wsBin.bufferedAmount = SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES;
+      const beforeTier3 = wsBin.sent.length;
+      for (let i = 0; i < 5; i++) {
+        registry.broadcast({ type: 'SNAPSHOT', snapshot: machine.tick().snapshot }, false);
+      }
+      expect(wsBin.sent.length - beforeTier3).toBe(0);
+      expect(encodeSpy).not.toHaveBeenCalled();
+      expect(registry.getDroppedSnapshotCount()).toBe(5);
+
+      wsBin.bufferedAmount = 0;
+      registry.broadcast({ type: 'SNAPSHOT', snapshot: machine.tick().snapshot }, false);
+      expect(wsBin.sent.length - beforeTier3).toBe(1);
+      const recovered = decoder.decode(wsBin.sent.at(-1) as Uint8Array)!;
+      expect(recovered.wireMeta?.serverDropped).toBe(5);
+
+      // Next healthy frame clears serverDropped back to 0
+      registry.broadcast({ type: 'SNAPSHOT', snapshot: machine.tick().snapshot }, false);
+      expect(decoder.decode(wsBin.sent.at(-1) as Uint8Array)?.wireMeta?.serverDropped).toBe(0);
+
+      // Hidden tab: stride 30 (1Hz) -> 60 ticks deliver 2 frames, 0 new drops
+      expect(registry.setClientVisibility('p1', true)).toBe(false);
+      const beforeHidden = wsBin.sent.length;
+      for (let i = 0; i < 60; i++) {
+        registry.broadcast({ type: 'SNAPSHOT', snapshot: machine.tick().snapshot }, false);
+      }
+      expect(wsBin.sent.length - beforeHidden).toBe(2);
+      expect(registry.getDroppedSnapshotCount()).toBe(5);
+      for (let i = beforeHidden; i < wsBin.sent.length; i++) {
+        expect(decoder.decode(wsBin.sent[i] as Uint8Array)?.wireMeta?.serverDropped).toBe(0);
+      }
+    });
+
+    it('carries forward sensory events across paced/dropped ticks with a 24-event cap without leaking to healthy clients', () => {
+      const registry = new RoomClientRegistry();
+      const healthyJson = createFakeSocket(0);
+      const pacedJson = createFakeSocket(0);
+      const stalledBin = createFakeSocket(0);
+
+      registry.registerNewClient('p1', 't1', healthyJson as unknown as WebSocket, null, true);
+      registry.registerNewClient('p2', 't2', pacedJson as unknown as WebSocket, null, false);
+      registry.registerNewClient(
+        'p3',
+        't3',
+        stalledBin as unknown as WebSocket,
+        null,
+        false,
+        'bin_v1',
+      );
+
+      const machine = new MatchMachine({ roomId: 'r_sfx', roomCode: 'SFX01', matchSeed: 21 });
+      const binDecoder = new BinarySnapshotDecoder();
+
+      // Seed initial keyframes for all 3 clients
+      registry.broadcast({ type: 'SNAPSHOT', snapshot: buildServerSnapshot(machine.world) }, false);
+      binDecoder.decode(stalledBin.sent[0] as Uint8Array);
+
+      // Put pacedJson in Tier 1 (15Hz) and stalledBin in Tier 3 (hard drop)
+      pacedJson.bufferedAmount = SNAPSHOT_PACING_TIER1_BYTES;
+      stalledBin.bufferedAmount = SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES;
+
+      // Broadcast 1 (pacingCounter becomes 2 -> wait: consume one tick so next is odd!)
+      const pacedEv1: SensoryEvent = { k: 'sfx', id: 'bonk', vol: 0.7 };
+      const pacedEv2: SensoryEvent = { k: 'sfx', id: 'boom', vol: 0.9 };
+      // Tick A: pacingCounter goes from 1 -> 2 (sends for stride 2). First consume tick A cleanly:
+      registry.broadcast({ type: 'SNAPSHOT', snapshot: machine.tick().snapshot }, false);
+      // Tick B: pacingCounter goes from 2 -> 3 (SKIPPED for stride 2!) with pacedEv1
+      const tickB = machine.tick().snapshot;
+      registry.broadcast({ type: 'SNAPSHOT', snapshot: { ...tickB, events: [pacedEv1] } }, false);
+      expect(pacedJson.sent).toHaveLength(2);
+
+      // Tick C: pacingCounter goes from 3 -> 4 (SENT for stride 2!) with pacedEv2
+      const tickC = machine.tick().snapshot;
+      registry.broadcast({ type: 'SNAPSHOT', snapshot: { ...tickC, events: [pacedEv2] } }, false);
+      expect(pacedJson.sent).toHaveLength(3);
+      const pacedDelivered = JSON.parse(pacedJson.sent[2] as string) as SnapshotMessage;
+      const healthyDelivered = JSON.parse(healthyJson.sent.at(-1) as string) as SnapshotMessage;
+      // Carried-forward event precedes current tick's event for pacedJson, never duplicated to healthyJson
+      expect(pacedDelivered.snapshot.events).toEqual([pacedEv1, pacedEv2]);
+      expect(healthyDelivered.snapshot.events).toEqual([pacedEv2]);
+
+      // Overflow stalledBin with 30 sensory events across dropped ticks -> bounded to 24 most recent
+      const droppedBurst: SensoryEvent[] = Array.from({ length: 30 }, (_, idx) => ({
+        k: 'sfx' as const,
+        id: 'boing' as const,
+        x: idx,
+        vol: 0.5,
+      }));
+      for (const ev of droppedBurst) {
+        const snap = machine.tick().snapshot;
+        registry.broadcast({ type: 'SNAPSHOT', snapshot: { ...snap, events: [ev] } }, false);
+      }
+      stalledBin.bufferedAmount = 0;
+      const finalEv: SensoryEvent = { k: 'sfx', id: 'zap', vol: 1 };
+      const recoveryTick = machine.tick().snapshot;
+      registry.broadcast(
+        { type: 'SNAPSHOT', snapshot: { ...recoveryTick, events: [finalEv] } },
+        false,
+      );
+      const decodedBin = binDecoder.decode(stalledBin.sent.at(-1) as Uint8Array)!;
+      const binEvents = (decodedBin.message as SnapshotMessage).snapshot.events;
+      expect(binEvents).toHaveLength(MAX_PENDING_SENSORY_EVENTS + 1);
+      expect(binEvents[0]).toEqual(droppedBurst[6]); // oldest 6 evicted; most recent 24 kept
+      expect(binEvents.at(-2)).toEqual(droppedBurst[29]);
+      expect(binEvents.at(-1)).toEqual(finalEv);
+    });
+
+    it('broadcasts SNAPSHOT at 30Hz in combat phases and 5Hz (with immediate event/phase flushes) in modal phases', async () => {
+      const fullRatePhases: readonly GamePhase[] = [
+        'LOBBY_WARMUP',
+        'ROUND_INTRO',
+        'ROUND_ACTIVE',
+        'WAVE_CLEAR',
+      ];
+      const modalPhases: readonly GamePhase[] = [
+        'ROUND_END',
+        'WISH_PHASE',
+        'COMPILING',
+        'CARD_REVEAL',
+        'MATCH_AWARDS',
+        'WORLD_MAP',
+        'PVE_TOWN',
+        'PVE_CROSSROADS',
+        'STORY_BRIEFING',
+        'CHAPTER_COMPLETE',
+        'CAMPAIGN_VICTORY',
+        'CAMPAIGN_DEFEAT',
+      ];
+      for (const phase of fullRatePhases) {
+        expect(isFullRateSnapshotPhase(phase)).toBe(true);
+      }
+      for (const phase of modalPhases) {
+        expect(isFullRateSnapshotPhase(phase)).toBe(false);
+      }
+
+      const db = openSharedSqliteDb(':memory:');
+      const quotaManager = new LlmQuotaManager({ db });
+      const compileQueue = new CompileQueue({ workerCount: 1 });
+      const room = await RoomInstance.create({
+        roomId: 'r_phase_cadence',
+        roomCode: 'CAD01',
+        matchSeed: 31,
+        quotaManager,
+        compileQueue,
+      });
+      try {
+        const ws = createFakeSocket(0);
+        room.handleJoin(ws as unknown as WebSocket, {
+          playerName: 'CadenceHost',
+          clientIp: '127.0.0.1',
+        });
+        room.stopLoop();
+
+        const countSnapshots = (): number =>
+          ws.sent.filter((raw) => (JSON.parse(raw as string) as ServerMessage).type === 'SNAPSHOT')
+            .length;
+
+        // 1. LOBBY_WARMUP (combat/full-rate): 12 ticks -> 12 SNAPSHOT broadcasts (30Hz)
+        const beforeLobby = countSnapshots();
+        room.stepTicks(12);
+        expect(countSnapshots() - beforeLobby).toBe(12);
+
+        // 2. Modal phase (WISH_PHASE): 18 quiet ticks -> 3 SNAPSHOT broadcasts (5Hz on tick % 6 === 0)
+        room.machine.world.phase = 'WISH_PHASE';
+        room.machine.world.phaseTimeLeftSec = 20;
+        const beforeModal = countSnapshots();
+        room.stepTicks(18);
+        expect(countSnapshots() - beforeModal).toBe(3);
+
+        // 3. Sensory event on a non-multiple-of-6 modal tick flushes SNAPSHOT immediately
+        const beforeEvent = countSnapshots();
+        room.handleClientMessage(ws as unknown as WebSocket, { type: 'VIBE_REACT', emoji: '🔥' });
+        const evSnap = room.stepOneTick()!;
+        expect(evSnap.tick % 6).not.toBe(0);
+        expect(countSnapshots() - beforeEvent).toBe(1);
+      } finally {
+        room.dispose('test_cleanup');
+        await compileQueue.dispose();
+        db.close();
+      }
+    });
+
+    it('enforces 64KB hard backpressure and wake cooldown across rapid CLIENT_VISIBILITY toggles without losing keyframe recovery or sensory events', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(10_000);
+
+      const db = openSharedSqliteDb(':memory:');
+      const quotaManager = new LlmQuotaManager({ db });
+      const compileQueue = new CompileQueue({ workerCount: 1 });
+      const room = await RoomInstance.create({
+        roomId: 'r_vis_flood',
+        roomCode: 'VISF1',
+        matchSeed: 41,
+        quotaManager,
+        compileQueue,
+      });
+
+      try {
+        const ws = createFakeSocket(0);
+        room.handleJoin(ws as unknown as WebSocket, {
+          playerName: 'FloodTester',
+          clientIp: '127.0.0.1',
+          wireEncoding: 'bin_v1',
+        });
+        room.stopLoop();
+
+        const decoder = new BinarySnapshotDecoder();
+        // Step one tick so lastSnapshot exists and initial keyframe is delivered cleanly
+        room.stepOneTick();
+        const binFramesBeforeStall = ws.sent.filter(
+          (f): f is Uint8Array => f instanceof Uint8Array,
+        );
+        for (const frame of binFramesBeforeStall) {
+          expect(decoder.decode(frame)).not.toBeNull();
+        }
+        ws.sent.length = 0;
+
+        // Stall socket at the 64KB hard backpressure ceiling and accumulate 3 real drops + a sensory event
+        ws.bufferedAmount = SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES;
+        room.handleClientMessage(ws as unknown as WebSocket, { type: 'VIBE_REACT', emoji: '⚡' });
+        room.stepTicks(3);
+        expect(ws.sent.filter((f) => f instanceof Uint8Array)).toHaveLength(0);
+
+        // Rapid CLIENT_VISIBILITY toggle flood (20 pairs in 200ms) while >= 64KB MUST emit 0 SNAPSHOT frames!
+        for (let i = 0; i < 20; i++) {
+          vi.advanceTimersByTime(5);
+          room.handleClientMessage(ws as unknown as WebSocket, {
+            type: 'CLIENT_VISIBILITY',
+            hidden: true,
+          });
+          vi.advanceTimersByTime(5);
+          room.handleClientMessage(ws as unknown as WebSocket, {
+            type: 'CLIENT_VISIBILITY',
+            hidden: false,
+          });
+        }
+        expect(ws.sent.filter((f) => f instanceof Uint8Array)).toHaveLength(0);
+
+        // Even after waiting past the 1_000ms wake cooldown while STILL >= 64KB, 0 SNAPSHOT frames are queued
+        room.handleClientMessage(ws as unknown as WebSocket, {
+          type: 'CLIENT_VISIBILITY',
+          hidden: true,
+        });
+        vi.advanceTimersByTime(CLIENT_VISIBILITY_WAKE_COOLDOWN_MS + 250);
+        room.handleClientMessage(ws as unknown as WebSocket, {
+          type: 'CLIENT_VISIBILITY',
+          hidden: false,
+        });
+        expect(ws.sent.filter((f) => f instanceof Uint8Array)).toHaveLength(0);
+
+        // Drain socket below 64KB -> next tick immediately delivers a full keyframe carrying
+        // accumulated serverDropped (3 broadcast + 2 backpressure-blocked wakes = 5) AND preserved sensory event!
+        ws.bufferedAmount = 0;
+        room.stepOneTick();
+        const recoveryFrames = ws.sent.filter((f): f is Uint8Array => f instanceof Uint8Array);
+        expect(recoveryFrames).toHaveLength(1);
+        const recoveryFrame = recoveryFrames[0]!;
+        const decodedRecovery = decoder.decode(recoveryFrame)!;
+        expect(decodedRecovery.wireMeta?.serverDropped).toBe(5);
+        expect(
+          (decodedRecovery.message as SnapshotMessage).snapshot.events.some(
+            (ev) => ev.k === 'fx' && ev.preset === 'emoji' && ev.emoji === '⚡',
+          ),
+        ).toBe(true);
+
+        // Read flags byte of 0x93 frame to confirm forceNextKeyframe was preserved for recovery
+        let flagPos = 1;
+        while (flagPos < recoveryFrame.byteLength && (recoveryFrame[flagPos]! & 0x80) !== 0) {
+          flagPos += 1;
+        }
+        flagPos += 1;
+        while (flagPos < recoveryFrame.byteLength && (recoveryFrame[flagPos]! & 0x80) !== 0) {
+          flagPos += 1;
+        }
+        flagPos += 1;
+        expect((recoveryFrame[flagPos]! & 1) !== 0).toBe(true);
+
+        // On a healthy socket, rapid toggles within wake cooldown emit at most 1 immediate wake snapshot
+        ws.sent.length = 0;
+        vi.advanceTimersByTime(CLIENT_VISIBILITY_WAKE_COOLDOWN_MS + 10);
+        for (let i = 0; i < 15; i++) {
+          room.handleClientMessage(ws as unknown as WebSocket, {
+            type: 'CLIENT_VISIBILITY',
+            hidden: true,
+          });
+          vi.advanceTimersByTime(10);
+          room.handleClientMessage(ws as unknown as WebSocket, {
+            type: 'CLIENT_VISIBILITY',
+            hidden: false,
+          });
+          vi.advanceTimersByTime(10);
+        }
+        expect(ws.sent.filter((f) => f instanceof Uint8Array)).toHaveLength(1);
+      } finally {
+        room.dispose('test_cleanup');
+        await compileQueue.dispose();
+        db.close();
+      }
+    });
+
+    it('directly exercises clientStreamPacer helpers (stride, sensory buffer, visibility transitions, and hard-ceiling sendSnapshotToClient)', () => {
+      const machine = new MatchMachine({ roomId: 'r_pacer', roomCode: 'PACER', matchSeed: 55 });
+      const baseSnap: SnapshotMessage = {
+        type: 'SNAPSHOT',
+        snapshot: buildServerSnapshot(machine.world),
+      };
+
+      const makeClient = (
+        socket: FakeWsSocket,
+        wireEncoding: 'json' | 'bin_v1' = 'bin_v1',
+      ): RoomClientRecord => ({
+        playerId: 'p_direct',
+        reconnectToken: 'tok_direct',
+        ip: '127.0.0.1',
+        socket: socket as unknown as WebSocket,
+        wireEncoding,
+        deltaEncoder: new BinarySnapshotEncoder(),
+        pacingCounter: 0,
+        pendingDroppedSnapshots: 0,
+        pendingSensoryEvents: [],
+        isHidden: false,
+        hiddenSinceMs: null,
+        lastVisibilityWakeMs: Number.NEGATIVE_INFINITY,
+        forceNextKeyframe: false,
+        lastVibeReactMs: 0,
+        lastVoteEvictMs: 0,
+        configUpdateTokens: 4,
+        lastConfigUpdateRefillMs: 0,
+      });
+
+      const sock = createFakeSocket(0);
+      const client = makeClient(sock, 'bin_v1');
+
+      // 1. resolveSnapshotPacingStride across all tiers & hidden override
+      expect(resolveSnapshotPacingStride(client, 0)).toBe(1);
+      expect(resolveSnapshotPacingStride(client, SNAPSHOT_PACING_TIER1_BYTES - 1)).toBe(1);
+      expect(resolveSnapshotPacingStride(client, SNAPSHOT_PACING_TIER1_BYTES)).toBe(2);
+      expect(resolveSnapshotPacingStride(client, SNAPSHOT_PACING_TIER2_BYTES)).toBe(3);
+      client.isHidden = true;
+      expect(resolveSnapshotPacingStride(client, 0)).toBe(HIDDEN_CLIENT_PACING_STRIDE);
+      expect(resolveSnapshotPacingStride(client, SNAPSHOT_PACING_TIER2_BYTES)).toBe(
+        HIDDEN_CLIENT_PACING_STRIDE,
+      );
+      client.isHidden = false;
+
+      // 2. bufferSensoryEvents & buildEffectiveSnapshotMessage
+      bufferSensoryEvents(client, []);
+      expect(client.pendingSensoryEvents).toHaveLength(0);
+      expect(buildEffectiveSnapshotMessage(baseSnap, [])).toBe(baseSnap);
+
+      const burst: SensoryEvent[] = Array.from({ length: 28 }, (_, idx) => ({
+        k: 'sfx' as const,
+        id: 'bonk' as const,
+        x: idx,
+        vol: 0.6,
+      }));
+      bufferSensoryEvents(client, burst);
+      expect(client.pendingSensoryEvents).toHaveLength(MAX_PENDING_SENSORY_EVENTS);
+      expect(client.pendingSensoryEvents[0]).toEqual(burst[4]);
+      expect(client.pendingSensoryEvents.at(-1)).toEqual(burst[27]);
+
+      const curEv: SensoryEvent = { k: 'sfx', id: 'zap', vol: 1 };
+      const effective = buildEffectiveSnapshotMessage(
+        { type: 'SNAPSHOT', snapshot: { ...baseSnap.snapshot, events: [curEv] } },
+        client.pendingSensoryEvents,
+      );
+      expect(effective.snapshot.events).toHaveLength(MAX_PENDING_SENSORY_EVENTS + 1);
+      expect(effective.snapshot.events[0]).toEqual(burst[4]);
+      expect(effective.snapshot.events.at(-1)).toEqual(curEv);
+
+      // 3. applyClientVisibilityTransition: preserves sensory events, gates rapid wakes, and only clears drops on sustained healthy hide
+      client.pendingDroppedSnapshots = 4;
+      expect(applyClientVisibilityTransition(client, true, 1_000)).toBe(false);
+      expect(client.hiddenSinceMs).toBe(1_000);
+      // Duplicate hidden=true does not overwrite hiddenSinceMs
+      expect(applyClientVisibilityTransition(client, true, 1_500)).toBe(false);
+      expect(client.hiddenSinceMs).toBe(1_000);
+
+      // Brief wake while stalled >= 64KB: returns true (first wake), preserves pendingDroppedSnapshots & pendingSensoryEvents
+      sock.bufferedAmount = SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES;
+      expect(applyClientVisibilityTransition(client, false, 1_100)).toBe(true);
+      expect(client.forceNextKeyframe).toBe(true);
+      expect(client.pendingDroppedSnapshots).toBe(4);
+      expect(client.pendingSensoryEvents).toHaveLength(MAX_PENDING_SENSORY_EVENTS);
+
+      // sendSnapshotToClient enforces 64KB hard ceiling: returns 'dropped', increments pendingDroppedSnapshots, preserves forceNextKeyframe & sensory queue
+      expect(sendSnapshotToClient(client, sock as unknown as WebSocket, baseSnap)).toBe('dropped');
+      expect(sock.sent).toHaveLength(0);
+      expect(client.pendingDroppedSnapshots).toBe(5);
+      expect(client.forceNextKeyframe).toBe(true);
+      expect(client.pendingSensoryEvents).toHaveLength(MAX_PENDING_SENSORY_EVENTS);
+
+      // Second toggle inside 1_000ms cooldown returns false without clearing anything
+      expect(applyClientVisibilityTransition(client, true, 1_200)).toBe(false);
+      expect(applyClientVisibilityTransition(client, false, 1_500)).toBe(false);
+      expect(client.pendingDroppedSnapshots).toBe(5);
+      expect(client.forceNextKeyframe).toBe(true);
+
+      // Sustained hidden >= 1_000ms on a healthy socket (< 64KB) clears stale drops but STILL preserves sensory events!
+      sock.bufferedAmount = 0;
+      expect(applyClientVisibilityTransition(client, true, 2_000)).toBe(false);
+      expect(
+        applyClientVisibilityTransition(
+          client,
+          false,
+          2_000 + CLIENT_VISIBILITY_SUSTAINED_HIDDEN_MS,
+        ),
+      ).toBe(true);
+      expect(client.pendingDroppedSnapshots).toBe(0);
+      expect(client.pendingSensoryEvents).toHaveLength(MAX_PENDING_SENSORY_EVENTS);
+      expect(client.forceNextKeyframe).toBe(true);
+
+      // Healthy sendSnapshotToClient delivers frame, clears pending events & forceNextKeyframe
+      expect(sendSnapshotToClient(client, sock as unknown as WebSocket, baseSnap)).toBe('sent');
+      expect(sock.sent).toHaveLength(1);
+      expect(client.pendingSensoryEvents).toHaveLength(0);
+      expect(client.forceNextKeyframe).toBe(false);
+
+      // Closed socket returns 'closed' without counting drops
+      const closedSock = createFakeSocket(SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES);
+      closedSock.close();
+      expect(sendSnapshotToClient(client, closedSock as unknown as WebSocket, baseSnap)).toBe(
+        'closed',
+      );
+      expect(client.pendingDroppedSnapshots).toBe(0);
+
+      // broadcastSnapshotFrames directly counts hard drops while delivering to healthy peers
+      const jsonSock = createFakeSocket(0);
+      const jsonClient = makeClient(jsonSock, 'json');
+      sock.bufferedAmount = SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES;
+      expect(
+        broadcastSnapshotFrames(
+          [client, jsonClient],
+          baseSnap,
+          SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES,
+        ),
+      ).toBe(1);
+      expect(jsonSock.sent).toHaveLength(1);
+      expect(client.pendingDroppedSnapshots).toBe(1);
+
+      // RoomClientRegistry.sendToSocket also enforces high-water ceiling for unregistered & registered sockets
+      const reg = new RoomClientRegistry({ snapshotBackpressureHighWaterBytes: 1024 });
+      const unregStalled = createFakeSocket(2048);
+      reg.sendToSocket(unregStalled as unknown as WebSocket, baseSnap);
+      expect(unregStalled.sent).toHaveLength(0);
+      expect(reg.getDroppedSnapshotCount()).toBe(1);
     });
   });
 

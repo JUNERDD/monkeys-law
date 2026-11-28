@@ -12,6 +12,10 @@ export const STAGE_PARALLAX_BY_ID: Readonly<Record<MapId, string>> = {
   sky_citadel: '/art/stages/parallax-citadel.png',
   sunken_abyss: '/art/stages/parallax-citadel.png',
   astral_colosseum: '/art/stages/parallax-citadel.png',
+  sunspire_bazaar: '/art/stages/parallax-ramparts.png',
+  clockwork_harbor: '/art/stages/parallax-foundry.png',
+  whispering_bamboo: '/art/stages/parallax-wilds.png',
+  obsidian_throne: '/art/stages/parallax-citadel.png',
 };
 
 export const FIGHTER_PATH_BY_ID = new Map<FighterId, string>(

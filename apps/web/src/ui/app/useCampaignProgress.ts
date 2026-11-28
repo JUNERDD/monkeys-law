@@ -9,7 +9,7 @@ import {
   mergeCampaignProgress,
   parseCampaignProgressJson,
 } from './campaignProgressStorage.js';
-import type { LocalCampaignProgress } from './campaignProgressStorage.js';
+import type { IncomingCampaignProgress, LocalCampaignProgress } from './campaignProgressStorage.js';
 import { shouldSyncCampaignProgressInPhase } from './pveSessionHelpers.js';
 
 export interface UseCampaignProgressResult {
@@ -17,6 +17,8 @@ export interface UseCampaignProgressResult {
   readonly mergeServerPveProgress: (
     pveState: PackedPveState | undefined,
     localPlayerId?: string | null,
+    phase?: GamePhase,
+    clearActiveTownBuff?: boolean,
   ) => void;
 }
 
@@ -31,9 +33,27 @@ export function useCampaignProgress(
   );
 
   const mergeServerPveProgress = useCallback(
-    (pveState: PackedPveState | undefined, localPlayerId?: string | null) => {
-      if (!pveState) return;
-      const incoming = extractIncomingFromPveState(pveState, localPlayerId);
+    (
+      pveState: PackedPveState | undefined,
+      localPlayerId?: string | null,
+      phase?: GamePhase,
+      clearActiveTownBuff = false,
+    ) => {
+      if (!pveState && !clearActiveTownBuff) return;
+      const incoming: IncomingCampaignProgress = pveState
+        ? {
+            ...extractIncomingFromPveState(pveState, localPlayerId, phase),
+            ...(clearActiveTownBuff && pveState.activeTownBuff === undefined
+              ? { activeTownBuff: null, authoritativeTownBuffClear: true }
+              : {}),
+          }
+        : {
+            completedChapters: [],
+            completedSideQuests: [],
+            discoveredSecrets: [],
+            activeTownBuff: null,
+            authoritativeTownBuffClear: true,
+          };
       setCampaignProgress((prev) => {
         const merged = mergeAndPersistCampaignProgress(prev, incoming);
         return merged.changed ? merged.progress : prev;
@@ -71,7 +91,7 @@ export function useCampaignProgress(
       transport.syncCampaignProgress(merged);
     } else if (merged.heroProgress) {
       transport.syncCampaignProgress({
-        schemaVersion: 2,
+        schemaVersion: merged.schemaVersion === 3 ? 3 : 2,
         completedChapters: [],
         completedSideQuests: [],
         discoveredSecrets: [],

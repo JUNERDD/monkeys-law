@@ -11,6 +11,7 @@ import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
 import { ArenaIcon } from '../icons.js';
 import type { ArenaIconName } from '../icons.js';
+import { TownBastionGlyph } from '../icons/townEmblems.js';
 import { OverworldCornerBrackets } from './WorldMapArtwork.js';
 
 export interface WorldMapNodesProps {
@@ -28,11 +29,13 @@ const KINGDOM_COLOR: Readonly<Record<string, string>> = Object.fromEntries(
 const KINGDOM_SCROLL_INK: Readonly<Record<PveKingdomId, string>> = {
   crownlands: '#4ADE80',
   highpeaks: '#7DD3FC',
+  sunspire: '#FCD34D',
   ironcrypt: '#FDBA74',
+  brassharbor: '#5EEAD4',
   astralrealm: '#D8B4FE',
 };
 
-const NODE_KIND_ICON_NAME: Readonly<Record<PveWorldMapNodeKind, ArenaIconName>> = {
+const NODE_KIND_ICON_NAME: Readonly<Record<Exclude<PveWorldMapNodeKind, 'town'>, ArenaIconName>> = {
   stage: 'sword',
   shop: 'anvil',
   crossroads: 'flame',
@@ -123,17 +126,17 @@ function WorldMapNodesInner({
       />
       <OverworldCornerBrackets />
 
-      {/* 4 Hand-Inked Cartography Realm Scroll Banners tucked cleanly below top war-table crests */}
+      {/* 6 Hand-Inked Cartography Realm Scroll Banners tucked cleanly below top war-table crests */}
       <div
         data-testid="world-map-realm-banners"
-        className="pointer-events-none absolute inset-x-3 top-[60px] z-15 flex flex-wrap items-center justify-between gap-1.5"
+        className="pointer-events-none absolute inset-x-3 top-[58px] z-15 flex flex-wrap items-center justify-between gap-1"
       >
         {PVE_KINGDOMS.map((kingdom) => {
           const inkColor = KINGDOM_SCROLL_INK[kingdom.id] ?? kingdom.accentHex;
           return (
             <div
               key={kingdom.id}
-              className="va-realm-scroll-banner relative inline-flex items-center gap-1.5 rounded-[5px] px-2.5 py-[3px]"
+              className="va-realm-scroll-banner relative inline-flex items-center gap-1 rounded-[5px] px-2 py-[2px]"
             >
               <span
                 aria-hidden="true"
@@ -142,7 +145,7 @@ function WorldMapNodesInner({
               />
               <span
                 style={{ color: inkColor, fontFamily: 'var(--font-display)' }}
-                className="va-cel-ink-text-sm whitespace-nowrap text-[10px] font-black uppercase tracking-[0.04em] sm:text-[10.5px]"
+                className="va-cel-ink-text-sm whitespace-nowrap text-[9.5px] font-black uppercase tracking-[0.03em] sm:text-[10px]"
               >
                 {pickBilingualText(kingdom.name, kingdom.nameZh, locale)}
               </span>
@@ -213,7 +216,7 @@ function WorldMapNodesInner({
         <span className="-mt-[1px] h-0 w-0 border-x-[5px] border-t-[6px] border-x-transparent border-t-[#181412]" />
       </div>
 
-      {/* All 22 Interactive Cel-Vector Map Medallions */}
+      {/* All 32 Interactive Cel-Vector Map Medallions */}
       {PVE_WORLD_MAP_NODES.map((node: PveWorldMapNodeDef) => {
         const unlocked = unlockedNodeSet.has(node.id);
         const completed = completedNodeSet.has(node.id);
@@ -222,6 +225,7 @@ function WorldMapNodesInner({
         const accent = KINGDOM_COLOR[node.kingdom] ?? '#F4C430';
         const title = pickBilingualText(node.title, node.titleZh, locale);
         const isBigStage = node.kind === 'stage';
+        const isTown = node.kind === 'town';
 
         return (
           <button
@@ -229,7 +233,7 @@ function WorldMapNodesInner({
             type="button"
             data-testid={`map-node-${node.id}`}
             aria-pressed={isSelected}
-            aria-label={`${title} (${completed ? messages.pve.nodeCompleted : unlocked ? messages.pve.enterStage : messages.pve.nodeLocked})`}
+            aria-label={`${title} (${completed ? messages.pve.nodeCompleted : unlocked ? (isTown ? messages.pve.enterTown : messages.pve.enterStage) : messages.pve.nodeLocked})`}
             title={title}
             onClick={() => onSelectNode(node.id)}
             style={{
@@ -237,39 +241,51 @@ function WorldMapNodesInner({
               top: `${node.y * 100}%`,
               borderColor: isSelected
                 ? '#FFFDF5'
-                : completed
+                : isTown && unlocked
                   ? '#F4C430'
-                  : unlocked
-                    ? accent
-                    : '#94A3B8',
+                  : completed
+                    ? '#F4C430'
+                    : unlocked
+                      ? accent
+                      : '#94A3B8',
               boxShadow: isSelected
                 ? '0 0 0 2.5px #181412, 0 0 0 5px #F4C430, 0 4px 0 3px #12100e'
                 : isCurrent
                   ? '0 0 0 2.5px #181412, 0 0 0 4.5px #F4C430, 0 3px 0 2px #12100e'
                   : '0 0 0 2px #181412, 0 3px 0 #12100e',
             }}
-            className={`group absolute flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-[2.5px] transition-transform duration-150 hover:z-30 hover:scale-115 ${
-              isSelected ? 'z-25 scale-110' : 'z-20'
-            } ${isBigStage ? 'h-8 w-8 sm:h-9 sm:w-9' : 'h-7 w-7 sm:h-8 sm:w-8'} ${
-              completed
-                ? 'bg-gradient-to-b from-[#3d2d0d] to-[#231907] text-[#FDE047]'
-                : unlocked
-                  ? 'bg-gradient-to-b from-[#1e3325] to-[#0f1d14] text-[#FFFDF5]'
-                  : 'bg-gradient-to-b from-[#2b3748] to-[#1a2230] text-[#CBD5E1]'
+            className={`group absolute flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center border-[2.5px] transition-transform duration-150 hover:z-30 hover:scale-115 ${
+              isTown ? 'rounded-[10px]' : 'rounded-full'
+            } ${isSelected ? 'z-25 scale-110' : 'z-20'} ${
+              isBigStage || isTown ? 'h-8 w-8 sm:h-9 sm:w-9' : 'h-7 w-7 sm:h-8 sm:w-8'
+            } ${
+              isTown && unlocked
+                ? 'bg-gradient-to-b from-[#4c3410] to-[#231807] text-[#FEF08A]'
+                : completed
+                  ? 'bg-gradient-to-b from-[#3d2d0d] to-[#231907] text-[#FDE047]'
+                  : unlocked
+                    ? 'bg-gradient-to-b from-[#1e3325] to-[#0f1d14] text-[#FFFDF5]'
+                    : 'bg-gradient-to-b from-[#2b3748] to-[#1a2230] text-[#CBD5E1]'
             }`}
           >
             {isSelected && (
               <span
                 aria-hidden="true"
-                className="va-node-beacon-ring pointer-events-none absolute -inset-2 rounded-full border-[2.5px] border-[#FEF08A]"
+                className={`va-node-beacon-ring pointer-events-none absolute -inset-2 border-[2.5px] border-[#FEF08A] ${
+                  isTown ? 'rounded-[13px]' : 'rounded-full'
+                }`}
               />
             )}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-[2px] rounded-full border border-white/15"
+              className={`pointer-events-none absolute inset-[2px] border border-white/15 ${
+                isTown ? 'rounded-[7px]' : 'rounded-full'
+              }`}
             />
             {!unlocked ? (
               <ArenaIcon name="lock" size={13} />
+            ) : node.kind === 'town' ? (
+              <TownBastionGlyph size={18} />
             ) : (
               <ArenaIcon name={NODE_KIND_ICON_NAME[node.kind]} size={isBigStage ? 15 : 13} />
             )}

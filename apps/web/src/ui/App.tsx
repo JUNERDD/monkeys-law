@@ -14,6 +14,7 @@ import {
   saveLocalCampaignProgress,
 } from './app/campaignProgressStorage.js';
 import type { LocalCampaignProgress } from './app/campaignProgressStorage.js';
+import { isMatchActivePhase, isModalBlockingPhase } from './app/phaseFlags.js';
 import {
   canControlPveIntermission,
   collectDedupedSnapshotVoices,
@@ -114,26 +115,12 @@ function ArenaApp(): JSX.Element {
     s.serverProvidersOpen ||
     s.previewDeckId !== null ||
     (s.activePhase === 'LOBBY_WARMUP' && s.lobbyDrawerOpen) ||
-    s.activePhase === 'WISH_PHASE' ||
-    s.activePhase === 'COMPILING' ||
-    s.activePhase === 'CARD_REVEAL' ||
-    s.activePhase === 'MATCH_AWARDS' ||
-    s.activePhase === 'WORLD_MAP' ||
-    s.activePhase === 'PVE_CROSSROADS' ||
-    s.activePhase === 'STORY_BRIEFING' ||
-    s.activePhase === 'CHAPTER_COMPLETE' ||
-    s.activePhase === 'CAMPAIGN_VICTORY' ||
-    s.activePhase === 'CAMPAIGN_DEFEAT';
+    isModalBlockingPhase(s.activePhase);
 
-  const isMatchActivePhase =
-    s.activePhase === 'ROUND_ACTIVE' ||
-    s.activePhase === 'ROUND_INTRO' ||
-    s.activePhase === 'ROUND_END' ||
-    s.activePhase === 'WAVE_CLEAR';
   const isBeltScrollCombat =
     Boolean(activePveState) &&
     (activePveState?.stageStyle === 'belt_scroll' || Boolean(s.hudSnapshot?.arena.beltPlane)) &&
-    isMatchActivePhase;
+    isMatchActivePhase(s.activePhase);
 
   const isStartScreenVisible = !s.isInRoom && s.previewDeckId === null;
   const pauseCanvasRender = isStartScreenVisible && startBackdropOpaque;
@@ -175,6 +162,7 @@ function ArenaApp(): JSX.Element {
     playerName: s.playerName,
     selectedFighterId: s.selectedFighterId,
     joinCodeInput: s.joinCodeInput,
+    playNetworkMode: s.playNetworkMode,
     transport: s.transport,
     sfx: s.sfx,
     interpolator: s.interpolator,
@@ -265,6 +253,8 @@ function ArenaApp(): JSX.Element {
           detectedHardwareTier={s.graphics.detectedHardwareTier}
           onChangeGraphicsSettings={s.graphics.handleChangeGraphicsSettings}
           onOpaqueBackdropChange={setStartBackdropOpaque}
+          playNetworkMode={s.playNetworkMode}
+          onChangePlayNetworkMode={s.setPlayNetworkMode}
         />
       )}
 

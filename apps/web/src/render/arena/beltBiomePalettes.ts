@@ -1,5 +1,11 @@
 import type { MapThemeStyle } from '@monkeys-law/shared';
 import {
+  BIOME_ASTRAL,
+  BIOME_CITADEL,
+  BIOME_GAUNTLET,
+  resolveExpansionBeltBiome,
+} from './beltBiomePalettesExpansion.js';
+import {
   createOffscreen2d,
   drawInkCrossHatch,
   fillStrokeClosed,
@@ -27,7 +33,11 @@ export type BeltBiomeId =
   | 'foundry'
   | 'arcade'
   | 'abyss'
-  | 'citadel';
+  | 'citadel'
+  | 'sunspire'
+  | 'bamboo'
+  | 'harbor'
+  | 'obsidian';
 
 export type BeltLandmarkKind =
   | 'brazier'
@@ -37,7 +47,11 @@ export type BeltLandmarkKind =
   | 'forge_cauldron'
   | 'holo_pylon'
   | 'abyss_lantern'
-  | 'astral_brazier';
+  | 'astral_brazier'
+  | 'bazaar_brazier'
+  | 'shrine_lantern'
+  | 'harbor_beacon'
+  | 'decree_obelisk';
 
 export interface BeltBiomeSpec {
   readonly id: BeltBiomeId;
@@ -252,91 +266,38 @@ const BIOME_CRYPT: BeltBiomeSpec = {
   flame: ['#7AE0B8', '#D9FFE8'],
 };
 
-const BIOME_CITADEL: BeltBiomeSpec = {
-  id: 'citadel',
-  variant: 'citadel',
-  landmarkKind: 'astral_brazier',
-  isSnowy: false,
-  isNight: false,
-  sky: ['#5D7F9C', '#83A3BA', '#B8CAD4'],
-  cloud: ['#E6EEF2', '#C2D2DB'],
-  celestial: ['#FBF2D4', '#D9BE77'],
-  farInk: 'rgba(28, 36, 48, 0.42)',
-  farHill: ['#52697D', '#6A8396'],
-  wall: ['#9C988E', '#78746B', '#BDB9AE'],
-  accent: ['#C9A457', '#7EB5C7'],
-  wood: ['#6E5E4E', '#504338'],
-  ground: ['#686E6B', '#5A605E'],
-  curb: ['#8F8B82', '#69665E'],
-  patch: ['#757B77', '#5C6360'],
-  tuft: ['#60826D', '#435E4E'],
-  pebble: ['#878A85', '#616661'],
-  fg: ['#2B3338', '#3F4A52'],
-  flame: ['#F0B848', '#FFF3BD'],
+const CORE_BIOME_BY_KEY: Readonly<Record<string, BeltBiomeSpec>> = {
+  siege: BIOME_SIEGE,
+  river: BIOME_RIVER,
+  canopy: BIOME_CANOPY,
+  wilds: BIOME_CANOPY,
+  glacier: BIOME_GLACIER,
+  highpeaks: BIOME_GLACIER,
+  foundry: BIOME_FOUNDRY,
+  arcade: BIOME_ARCADE,
+  crypt: BIOME_CRYPT,
+  abyss: BIOME_ABYSS,
+  gauntlet: BIOME_GAUNTLET,
+  astral: BIOME_ASTRAL,
+  citadel: BIOME_CITADEL,
+  keep: BIOME_RAMPARTS,
+  ramparts: BIOME_RAMPARTS,
 };
 
-const BIOME_ASTRAL: BeltBiomeSpec = {
-  ...BIOME_CITADEL,
-  variant: 'astral',
-  isNight: true,
-  sky: ['#282138', '#3A3052', '#50426E'],
-  cloud: ['#5C4D7A', '#42365C'],
-  celestial: ['#F5DF98', '#AD8EE0'],
-  farInk: 'rgba(18, 14, 28, 0.48)',
-  farHill: ['#2C2440', '#3F3459'],
-  wall: ['#554E6B', '#3E3952', '#7A7094'],
-  accent: ['#CCA552', '#9D80D9'],
-  ground: ['#423D54', '#373347'],
-  curb: ['#635C7A', '#464159'],
-  patch: ['#4D4861', '#3A354A'],
-  tuft: ['#625A80', '#413B57'],
-  pebble: ['#6B6482', '#49445C'],
-  fg: ['#201C2E', '#322C47'],
-  flame: ['#A97AE8', '#F2E3FF'],
-};
-
-const BIOME_GAUNTLET: BeltBiomeSpec = {
-  ...BIOME_ASTRAL,
-  variant: 'gauntlet',
-  sky: ['#332436', '#4A3248', '#664358'],
-  celestial: ['#F5C982', '#C76D8A'],
-  farHill: ['#382638', '#4F364C'],
-  wall: ['#5C4E5E', '#433847', '#826F85'],
-  accent: ['#D9994A', '#B86A9C'],
-  flame: ['#E88A48', '#FFE49E'],
+const CORE_BIOME_BY_STYLE: Readonly<Record<MapThemeStyle, BeltBiomeSpec>> = {
+  keep: BIOME_RAMPARTS,
+  citadel: BIOME_CITADEL,
+  foundry: BIOME_FOUNDRY,
+  arcade: BIOME_ARCADE,
+  canopy: BIOME_CANOPY,
+  glacier: BIOME_GLACIER,
+  abyss: BIOME_ABYSS,
+  astral: BIOME_ASTRAL,
 };
 
 export function resolveBeltBiome(themeStyle: MapThemeStyle, biomeTheme?: string): BeltBiomeSpec {
   const key = (biomeTheme ?? '').toLowerCase();
-  if (key === 'siege') return BIOME_SIEGE;
-  if (key === 'river') return BIOME_RIVER;
-  if (key === 'canopy' || key === 'wilds') return BIOME_CANOPY;
-  if (key === 'glacier' || key === 'highpeaks') return BIOME_GLACIER;
-  if (key === 'foundry') return BIOME_FOUNDRY;
-  if (key === 'arcade') return BIOME_ARCADE;
-  if (key === 'crypt') return BIOME_CRYPT;
-  if (key === 'abyss') return BIOME_ABYSS;
-  if (key === 'gauntlet') return BIOME_GAUNTLET;
-  if (key === 'astral') return BIOME_ASTRAL;
-  if (key === 'citadel') return BIOME_CITADEL;
-  if (key === 'keep' || key === 'ramparts') return BIOME_RAMPARTS;
-
-  switch (themeStyle) {
-    case 'foundry':
-      return BIOME_FOUNDRY;
-    case 'arcade':
-      return BIOME_ARCADE;
-    case 'glacier':
-      return BIOME_GLACIER;
-    case 'canopy':
-      return BIOME_CANOPY;
-    case 'abyss':
-      return BIOME_ABYSS;
-    case 'astral':
-      return BIOME_ASTRAL;
-    case 'citadel':
-      return BIOME_CITADEL;
-    default:
-      return BIOME_RAMPARTS;
-  }
+  const expansion = resolveExpansionBeltBiome(key);
+  if (expansion) return expansion;
+  return CORE_BIOME_BY_KEY[key] ?? CORE_BIOME_BY_STYLE[themeStyle] ?? BIOME_RAMPARTS;
 }

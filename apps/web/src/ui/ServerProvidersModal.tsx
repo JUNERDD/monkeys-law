@@ -152,16 +152,16 @@ export function ServerProvidersModal({
             <button
               type="button"
               onClick={handleLockSession}
-              className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-input)] px-2.5 py-1.5 font-semibold text-[var(--ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+              className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 font-extrabold"
             >
-              <ArenaIcon name="lock" size={14} />
+              <ArenaIcon name="lock" size={14} className="text-[#f4c430]" />
               <span>{messages.providers.lockSession}</span>
             </button>
           )}
           <button
             type="button"
             onClick={handleClose}
-            className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-input)] px-2.5 py-1.5 font-semibold text-[var(--ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+            className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 font-extrabold"
           >
             <ArenaIcon name="close" size={15} />
             <span>{messages.common.close}</span>
@@ -185,7 +185,7 @@ export function ServerProvidersModal({
           <button
             type="button"
             onClick={() => setView('list')}
-            className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-input)] px-2.5 py-1 font-semibold text-[var(--ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+            className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 font-extrabold"
           >
             <ArenaIcon name="arrowLeft" size={14} />
             <span>{messages.providers.backToList}</span>

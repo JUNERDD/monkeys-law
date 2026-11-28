@@ -54,10 +54,10 @@ export function ProviderPlanSwitcher({
                 }
                 ev.currentTarget.blur();
               }}
-              className={`flex flex-col rounded-xl border px-3 py-2 text-left transition-[border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`flex flex-col rounded-xl border-2 border-[#181412] px-3 py-2 text-left shadow-[0_2.5px_0_#12100e] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 selected
-                  ? 'border-[var(--accent-bright)] bg-[var(--surface-elevated)] text-[var(--ink-primary)] ring-1 ring-[var(--accent-bright)]'
-                  : 'border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
+                  ? 'bg-[#223529] text-[var(--ink-primary)] ring-2 ring-inset ring-[#f4c430]'
+                  : 'bg-[#121c16] text-[var(--ink-muted)] ring-1 ring-inset ring-[#d4a44a]/20 hover:bg-[#1a2920] hover:text-[var(--ink-primary)]'
               } ${disabled ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'}`}
             >
               <span className="va-text-sm font-bold text-[var(--ink-primary)]">

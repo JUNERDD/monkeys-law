@@ -233,6 +233,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@monkeys-law/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@monkeys-law/shared':
         specifier: workspace:*
         version: link:../../packages/shared

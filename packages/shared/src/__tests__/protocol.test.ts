@@ -560,7 +560,7 @@ describe('HTTP payload schemas & strict non-leakage invariants', () => {
 });
 
 describe('Arena Stages, Platforms, BlastZones & ModApi contract', () => {
-  it('validates all 8 multi-tiered stages, legacy map normalization, platforms, and pickups', () => {
+  it('validates all 12 multi-tiered stages, legacy map normalization, platforms, and pickups', () => {
     expect(DEFAULT_ROOM_CONFIG.mapId).toBe(DEFAULT_MAP_ID);
     expect(DEFAULT_MAP_ID).toBe('crownhold_keep');
     expect(DEFAULT_ROOM_CONFIG.stocks).toBe(3);
@@ -576,6 +576,10 @@ describe('Arena Stages, Platforms, BlastZones & ModApi contract', () => {
       'frostpeak_glacier',
       'sunken_abyss',
       'astral_colosseum',
+      'sunspire_bazaar',
+      'clockwork_harbor',
+      'whispering_bamboo',
+      'obsidian_throne',
     ]);
     expect(PLATFORM_KINDS).toEqual([
       'solid',

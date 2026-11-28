@@ -1,0 +1,155 @@
+import type { BeltBiomeSpec } from './beltBiomePalettes.js';
+
+export const BIOME_CITADEL: BeltBiomeSpec = {
+  id: 'citadel',
+  variant: 'citadel',
+  landmarkKind: 'astral_brazier',
+  isSnowy: false,
+  isNight: false,
+  sky: ['#5D7F9C', '#83A3BA', '#B8CAD4'],
+  cloud: ['#E6EEF2', '#C2D2DB'],
+  celestial: ['#FBF2D4', '#D9BE77'],
+  farInk: 'rgba(28, 36, 48, 0.42)',
+  farHill: ['#52697D', '#6A8396'],
+  wall: ['#9C988E', '#78746B', '#BDB9AE'],
+  accent: ['#C9A457', '#7EB5C7'],
+  wood: ['#6E5E4E', '#504338'],
+  ground: ['#686E6B', '#5A605E'],
+  curb: ['#8F8B82', '#69665E'],
+  patch: ['#757B77', '#5C6360'],
+  tuft: ['#60826D', '#435E4E'],
+  pebble: ['#878A85', '#616661'],
+  fg: ['#2B3338', '#3F4A52'],
+  flame: ['#F0B848', '#FFF3BD'],
+};
+
+export const BIOME_ASTRAL: BeltBiomeSpec = {
+  ...BIOME_CITADEL,
+  variant: 'astral',
+  isNight: true,
+  sky: ['#282138', '#3A3052', '#50426E'],
+  cloud: ['#5C4D7A', '#42365C'],
+  celestial: ['#F5DF98', '#AD8EE0'],
+  farInk: 'rgba(18, 14, 28, 0.48)',
+  farHill: ['#2C2440', '#3F3459'],
+  wall: ['#554E6B', '#3E3952', '#7A7094'],
+  accent: ['#CCA552', '#9D80D9'],
+  ground: ['#423D54', '#373347'],
+  curb: ['#635C7A', '#464159'],
+  patch: ['#4D4861', '#3A354A'],
+  tuft: ['#625A80', '#413B57'],
+  pebble: ['#6B6482', '#49445C'],
+  fg: ['#201C2E', '#322C47'],
+  flame: ['#A97AE8', '#F2E3FF'],
+};
+
+export const BIOME_GAUNTLET: BeltBiomeSpec = {
+  ...BIOME_ASTRAL,
+  variant: 'gauntlet',
+  sky: ['#332436', '#4A3248', '#664358'],
+  celestial: ['#F5C982', '#C76D8A'],
+  farHill: ['#382638', '#4F364C'],
+  wall: ['#5C4E5E', '#433847', '#826F85'],
+  accent: ['#D9994A', '#B86A9C'],
+  flame: ['#E88A48', '#FFE49E'],
+};
+
+export const BIOME_SUNSPIRE: BeltBiomeSpec = {
+  id: 'sunspire',
+  variant: 'sunspire',
+  landmarkKind: 'bazaar_brazier',
+  isSnowy: false,
+  isNight: false,
+  sky: ['#7E6B7A', '#C28A62', '#DFB882'],
+  cloud: ['#F2DEC0', '#CFB18E'],
+  celestial: ['#FFF0BE', '#E8AE5B'],
+  farInk: 'rgba(42, 28, 18, 0.44)',
+  farHill: ['#856046', '#A67D5B'],
+  wall: ['#B89267', '#8F6D48', '#D4B284'],
+  accent: ['#48A39E', '#D99E46'],
+  wood: ['#7A5337', '#593A25'],
+  ground: ['#8A7355', '#756046'],
+  curb: ['#B0936A', '#856B49'],
+  patch: ['#99805F', '#786248'],
+  tuft: ['#8A965E', '#606B3E'],
+  pebble: ['#A88D68', '#7D6547'],
+  fg: ['#3B2B1E', '#523C2A'],
+  flame: ['#F0872E', '#FFE07A'],
+};
+
+export const BIOME_BAMBOO: BeltBiomeSpec = {
+  id: 'bamboo',
+  variant: 'bamboo',
+  landmarkKind: 'shrine_lantern',
+  isSnowy: false,
+  isNight: false,
+  sky: ['#527068', '#78968B', '#B0C4B8'],
+  cloud: ['#DFEBE2', '#B7CBBF'],
+  celestial: ['#FAF4D6', '#D9C98E'],
+  farInk: 'rgba(24, 38, 32, 0.42)',
+  farHill: ['#3F5C4E', '#557865'],
+  wall: ['#5C8063', '#42614A', '#82A685'],
+  accent: ['#B8533E', '#E3B459'],
+  wood: ['#6E513B', '#4F3828'],
+  ground: ['#546656', '#475749'],
+  curb: ['#758074', '#566156'],
+  patch: ['#617562', '#495C4C'],
+  tuft: ['#678F64', '#436342'],
+  pebble: ['#7A877A', '#586459'],
+  fg: ['#223026', '#334739'],
+  flame: ['#F0A83C', '#FFF0A8'],
+};
+
+export const BIOME_HARBOR: BeltBiomeSpec = {
+  id: 'harbor',
+  variant: 'harbor',
+  landmarkKind: 'harbor_beacon',
+  isSnowy: false,
+  isNight: true,
+  sky: ['#273545', '#3E5263', '#617685'],
+  cloud: ['#627687', '#495A6B'],
+  celestial: ['#F2D8A2', '#BD8E4A'],
+  farInk: 'rgba(16, 24, 32, 0.5)',
+  farHill: ['#2C3B4A', '#3E5163'],
+  wall: ['#52606E', '#3A4652', '#758594'],
+  accent: ['#C9923E', '#6DAAB8'],
+  wood: ['#634D3B', '#453528'],
+  ground: ['#47525E', '#3C4652'],
+  curb: ['#66727E', '#48525C'],
+  patch: ['#525F6C', '#3F4A57'],
+  tuft: ['#4D6E6B', '#344F4D'],
+  pebble: ['#6A7682', '#4A545E'],
+  fg: ['#1D252E', '#2D3845'],
+  flame: ['#F2A138', '#FFE899'],
+};
+
+export const BIOME_OBSIDIAN: BeltBiomeSpec = {
+  id: 'obsidian',
+  variant: 'obsidian',
+  landmarkKind: 'decree_obelisk',
+  isSnowy: false,
+  isNight: true,
+  sky: ['#1B1626', '#2C233D', '#413357'],
+  cloud: ['#4B3E63', '#362B4A'],
+  celestial: ['#F2D37E', '#9672C9'],
+  farInk: 'rgba(12, 10, 20, 0.54)',
+  farHill: ['#241E33', '#352C4A'],
+  wall: ['#3C3847', '#282530', '#5B546B'],
+  accent: ['#CFA544', '#9A78CC'],
+  wood: ['#4A4052', '#332C38'],
+  ground: ['#34313D', '#2B2833'],
+  curb: ['#4E4959', '#363240'],
+  patch: ['#3F3B4A', '#2E2B38'],
+  tuft: ['#594D73', '#3C3352'],
+  pebble: ['#575263', '#3B3745'],
+  fg: ['#17141F', '#252133'],
+  flame: ['#D9A438', '#FFF0A6'],
+};
+
+export function resolveExpansionBeltBiome(key: string): BeltBiomeSpec | null {
+  if (key === 'sunspire') return BIOME_SUNSPIRE;
+  if (key === 'bamboo') return BIOME_BAMBOO;
+  if (key === 'harbor') return BIOME_HARBOR;
+  if (key === 'obsidian') return BIOME_OBSIDIAN;
+  return null;
+}

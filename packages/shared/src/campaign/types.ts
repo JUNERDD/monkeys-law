@@ -112,11 +112,15 @@ export const MAIN_CHAPTER_IDS = [
   'ch3_sky_citadel',
   'ch_2b_goblin_siege',
   'ch4_frostpeak_glacier',
+  'ch_2c_sunspire_caravan',
+  'ch_2d_mirage_citadel',
   'ch5_magma_foundry',
   'ch6_neon_arcade',
+  'ch_3c_clockwork_docks',
   'ch_3b_necromancer_crypt',
   'ch7_sunken_abyss',
   'ch_4a_astral_gauntlet',
+  'ch_4b_obsidian_tribunal',
   'ch8_astral_colosseum',
 ] as const;
 export type MainChapterId = (typeof MAIN_CHAPTER_IDS)[number];
@@ -127,6 +131,8 @@ export const SIDE_QUEST_IDS = [
   'sq_forge_trials',
   'sq_sprite_sanctuary',
   'sq_shadow_mirror',
+  'sq_caravan_escort',
+  'sq_harbor_automaton',
 ] as const;
 export type SideQuestId = (typeof SIDE_QUEST_IDS)[number];
 export const SideQuestIdSchema = z.enum(SIDE_QUEST_IDS);
@@ -166,6 +172,8 @@ export const LEGENDARY_RELIC_IDS = [
   'relic_molten_edge',
   'relic_paw_blessing',
   'relic_astral_aegis',
+  'relic_sunspire_compass',
+  'relic_brass_chronometer',
 ] as const;
 export type LegendaryRelicId = (typeof LEGENDARY_RELIC_IDS)[number];
 
@@ -295,7 +303,7 @@ export interface PveSideObjectiveDef {
 export interface CampaignMissionDef {
   readonly id: CampaignMissionId;
   readonly isSideQuest: boolean;
-  readonly chapterNumber: number; // 1..12 for main chapters, 0 for side quests
+  readonly chapterNumber: number; // 1..16 for main chapters, 0 for side quests
   readonly title: string;
   readonly titleZh: string;
   readonly subtitle: string;

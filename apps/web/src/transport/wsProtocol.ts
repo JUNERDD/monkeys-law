@@ -4,22 +4,31 @@ import {
   decodeBinaryServerFrame,
   encodeBinaryInput,
   encodeBinaryPing,
+  isFastValidClientVisibilityMessage,
   isFastValidInputMessage,
   isFastValidSnapshotMessage,
   isPlainRecord,
 } from '@monkeys-law/shared';
 import type {
+  BinarySnapshotDecoder,
   ClientMessage,
   EasterEggId,
   ForgedPveGear,
   HeroPveProgress,
   MainChapterId,
+  PackedPveBountyProgress,
+  PveBountyId,
+  PveCurioOfferId,
+  PveNpcId,
+  PveTownBuffId,
   ServerMessage,
   SideQuestId,
+  SnapshotWireMeta,
   SyncCampaignProgressMessage,
   WelcomeMessage,
   WireEncoding,
 } from '@monkeys-law/shared';
+import { ReconnectScheduler } from './reconnectScheduler.js';
 import { isSessionReplacedClose, isTerminalCloseCode } from './wsTypes.js';
 import type {
   ConnectParams,
@@ -28,24 +37,42 @@ import type {
   WebSocketLike,
 } from './wsTypes.js';
 
-export { isFastValidInputMessage, isFastValidSnapshotMessage };
+export { ReconnectScheduler, isFastValidInputMessage, isFastValidSnapshotMessage };
+
+export interface ParsedServerFrame {
+  readonly message: ServerMessage;
+  readonly wireMeta?: SnapshotWireMeta;
+}
 
 export interface SyncCampaignProgressPayload {
   readonly completedChapters: readonly MainChapterId[];
   readonly completedSideQuests: readonly SideQuestId[];
   readonly discoveredSecrets: readonly EasterEggId[];
-  readonly schemaVersion?: 1 | 2;
+  readonly schemaVersion?: 1 | 2 | 3;
   readonly partyGold?: number;
   readonly unlockedNodeIds?: readonly string[];
   readonly completedNodeIds?: readonly string[];
   readonly heroProgress?: HeroPveProgress;
   readonly forgedGear?: readonly ForgedPveGear[];
+  readonly talkedNpcIds?: readonly PveNpcId[];
+  readonly activeTownBuff?: PveTownBuffId;
+  readonly activeBounties?: readonly PackedPveBountyProgress[];
+  readonly completedBountyIds?: readonly PveBountyId[];
+  readonly purchasedCurioIds?: readonly PveCurioOfferId[];
 }
 
 export function buildSyncCampaignProgressMessage(
   progress: SyncCampaignProgressPayload,
 ): SyncCampaignProgressMessage {
+  const hasV3 =
+    progress.schemaVersion === 3 ||
+    progress.talkedNpcIds !== undefined ||
+    progress.activeTownBuff !== undefined ||
+    progress.activeBounties !== undefined ||
+    progress.completedBountyIds !== undefined ||
+    progress.purchasedCurioIds !== undefined;
   const hasV2 =
+    hasV3 ||
     progress.schemaVersion === 2 ||
     progress.partyGold !== undefined ||
     progress.unlockedNodeIds !== undefined ||
@@ -57,7 +84,7 @@ export function buildSyncCampaignProgressMessage(
     completedChapters: [...progress.completedChapters],
     completedSideQuests: [...progress.completedSideQuests],
     discoveredSecrets: [...progress.discoveredSecrets],
-    ...(hasV2 ? { schemaVersion: 2 as const } : {}),
+    ...(hasV3 ? { schemaVersion: 3 as const } : hasV2 ? { schemaVersion: 2 as const } : {}),
     ...(progress.partyGold !== undefined ? { partyGold: progress.partyGold } : {}),
     ...(progress.unlockedNodeIds !== undefined
       ? { unlockedNodeIds: [...progress.unlockedNodeIds] }
@@ -67,6 +94,17 @@ export function buildSyncCampaignProgressMessage(
       : {}),
     ...(progress.heroProgress !== undefined ? { heroProgress: progress.heroProgress } : {}),
     ...(progress.forgedGear !== undefined ? { forgedGear: [...progress.forgedGear] } : {}),
+    ...(progress.talkedNpcIds !== undefined ? { talkedNpcIds: [...progress.talkedNpcIds] } : {}),
+    ...(progress.activeTownBuff !== undefined ? { activeTownBuff: progress.activeTownBuff } : {}),
+    ...(progress.activeBounties !== undefined
+      ? { activeBounties: progress.activeBounties.map((b) => ({ ...b })) }
+      : {}),
+    ...(progress.completedBountyIds !== undefined
+      ? { completedBountyIds: [...progress.completedBountyIds] }
+      : {}),
+    ...(progress.purchasedCurioIds !== undefined
+      ? { purchasedCurioIds: [...progress.purchasedCurioIds] }
+      : {}),
   };
 }
 
@@ -119,7 +157,11 @@ export function serializeClientFrame(
   wireEncoding: WireEncoding,
 ): string | Uint8Array {
   const validated =
-    msg.type === 'INPUT' && isFastValidInputMessage(msg) ? msg : ClientMessageSchema.parse(msg);
+    msg.type === 'INPUT' && isFastValidInputMessage(msg)
+      ? msg
+      : msg.type === 'CLIENT_VISIBILITY' && isFastValidClientVisibilityMessage(msg)
+        ? msg
+        : ClientMessageSchema.parse(msg);
   if (wireEncoding === 'bin_v1') {
     if (validated.type === 'INPUT' && validated.seq <= 0xffffffff) {
       return encodeBinaryInput(validated);
@@ -131,22 +173,56 @@ export function serializeClientFrame(
   return JSON.stringify(validated);
 }
 
-export function parseServerFrame(
+function validateParsedServerObject(
+  value: unknown,
+  onProtocolError?: GameTransportCallbacks['onProtocolError'],
+): ParsedServerFrame | null {
+  if (isPlainRecord(value) && value.type === 'SNAPSHOT') {
+    if (isFastValidSnapshotMessage(value)) {
+      return { message: value };
+    }
+    onProtocolError?.('Invalid ServerMessage schema', 'PROTOCOL_ERROR');
+    return null;
+  }
+
+  const parsed = ServerMessageSchema.safeParse(value);
+  if (!parsed.success) {
+    onProtocolError?.('Invalid ServerMessage schema', 'PROTOCOL_ERROR');
+    return null;
+  }
+  return { message: parsed.data };
+}
+
+export function parseServerFrameWithMeta(
   data: unknown,
   onProtocolError?: GameTransportCallbacks['onProtocolError'],
-): ServerMessage | null {
+  binaryDecoder?: BinarySnapshotDecoder,
+): ParsedServerFrame | null {
   if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
     const bytes =
       data instanceof ArrayBuffer
         ? new Uint8Array(data)
         : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    if (binaryDecoder) {
+      const decoded = binaryDecoder.decode(bytes);
+      if (!decoded) {
+        onProtocolError?.('Invalid binary server frame', 'PROTOCOL_ERROR');
+        return null;
+      }
+      return decoded;
+    }
     const decoded = decodeBinaryServerFrame(bytes);
     if (!decoded) {
       onProtocolError?.('Invalid binary server frame', 'PROTOCOL_ERROR');
       return null;
     }
-    return decoded;
+    return { message: decoded };
   }
+
+  if (isPlainRecord(data)) {
+    return validateParsedServerObject(data, onProtocolError);
+  }
+
   if (typeof data !== 'string') {
     onProtocolError?.('Non-text WebSocket frame received', 'PROTOCOL_ERROR');
     return null;
@@ -158,21 +234,15 @@ export function parseServerFrame(
     onProtocolError?.('Malformed JSON from server', 'PROTOCOL_ERROR');
     return null;
   }
+  return validateParsedServerObject(parsedJson, onProtocolError);
+}
 
-  if (isPlainRecord(parsedJson) && parsedJson.type === 'SNAPSHOT') {
-    if (isFastValidSnapshotMessage(parsedJson)) {
-      return parsedJson;
-    }
-    onProtocolError?.('Invalid ServerMessage schema', 'PROTOCOL_ERROR');
-    return null;
-  }
-
-  const parsed = ServerMessageSchema.safeParse(parsedJson);
-  if (!parsed.success) {
-    onProtocolError?.('Invalid ServerMessage schema', 'PROTOCOL_ERROR');
-    return null;
-  }
-  return parsed.data;
+export function parseServerFrame(
+  data: unknown,
+  onProtocolError?: GameTransportCallbacks['onProtocolError'],
+  binaryDecoder?: BinarySnapshotDecoder,
+): ServerMessage | null {
+  return parseServerFrameWithMeta(data, onProtocolError, binaryDecoder)?.message ?? null;
 }
 
 export function dispatchParsedServerMessage(
@@ -237,70 +307,4 @@ export function buildTerminalDisconnectInfo(
     replaced,
     message,
   };
-}
-
-export class ReconnectScheduler {
-  private readonly nowMs: () => number;
-  private readonly reconnectWindowMs: number;
-  private readonly baseBackoffMs: number;
-  private readonly maxBackoffMs: number;
-
-  private timer: ReturnType<typeof setTimeout> | null = null;
-  private attempt = 0;
-  private startedAtMs: number | null = null;
-
-  constructor(
-    nowMs: () => number,
-    reconnectWindowMs: number,
-    baseBackoffMs: number,
-    maxBackoffMs: number,
-  ) {
-    this.nowMs = nowMs;
-    this.reconnectWindowMs = reconnectWindowMs;
-    this.baseBackoffMs = baseBackoffMs;
-    this.maxBackoffMs = maxBackoffMs;
-  }
-
-  reset(): void {
-    this.attempt = 0;
-    this.startedAtMs = null;
-  }
-
-  clear(): void {
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
-  }
-
-  schedule(
-    isCancelled: () => boolean,
-    onReconnecting: () => void,
-    onRetry: () => void,
-    onExhausted: () => void,
-  ): void {
-    const now = this.nowMs();
-    if (this.startedAtMs === null) {
-      this.startedAtMs = now;
-    }
-    const elapsed = now - this.startedAtMs;
-    if (elapsed >= this.reconnectWindowMs) {
-      onExhausted();
-      return;
-    }
-    const delay = Math.min(this.maxBackoffMs, this.baseBackoffMs * Math.pow(2, this.attempt));
-    const waitMs = Math.min(delay, this.reconnectWindowMs - elapsed);
-    this.attempt += 1;
-    onReconnecting();
-    this.clear();
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      if (isCancelled()) return;
-      if (this.startedAtMs !== null && this.nowMs() - this.startedAtMs >= this.reconnectWindowMs) {
-        onExhausted();
-        return;
-      }
-      onRetry();
-    }, waitMs);
-  }
 }

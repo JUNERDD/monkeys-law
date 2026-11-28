@@ -22,7 +22,7 @@ export function computeArenaSafeInsets(params: {
   }
   const wide = params.viewportWidth >= 768;
   if (params.isBeltScrollCombat) {
-    return { top: wide ? 86 : 96, bottom: params.hasBossBar ? 76 : 24, left: 16, right: 16 };
+    return { top: wide ? 108 : 114, bottom: params.hasBossBar ? 76 : 24, left: 16, right: 16 };
   }
   if (wide) {
     return {

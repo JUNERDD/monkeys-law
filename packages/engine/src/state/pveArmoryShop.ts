@@ -104,6 +104,7 @@ export function equipPveLoadoutAction(
   if (
     world.phase !== 'LOBBY_WARMUP' &&
     world.phase !== 'WORLD_MAP' &&
+    world.phase !== 'PVE_TOWN' &&
     world.phase !== 'CHAPTER_COMPLETE' &&
     world.phase !== 'STORY_BRIEFING' &&
     world.phase !== 'PVE_CROSSROADS'
@@ -162,13 +163,17 @@ export function buyShopItemAction(
   if (
     world.phase !== 'LOBBY_WARMUP' &&
     world.phase !== 'WORLD_MAP' &&
+    world.phase !== 'PVE_TOWN' &&
     world.phase !== 'CHAPTER_COMPLETE' &&
     world.phase !== 'PVE_CROSSROADS'
   ) {
     return { ok: false, reason: 'INVALID_PHASE' };
   }
   const player = findPlayer(world, playerId);
-  if (!player) {
+  if (
+    !player ||
+    (player.lifecycle === 'SPECTATOR_QUEUED' && playerId !== ctx.roster.getHostPlayerId())
+  ) {
     return { ok: false, reason: 'UNAUTHORIZED' };
   }
   const pve: PveWorldRuntimeState | null = world.pve;

@@ -5,6 +5,7 @@ import {
   hasPackedPveStateChanged,
   reconcileHudSnapshotWithRoomState,
   resolveActivePveState,
+  sameStringArray,
 } from '../ui/app/roomSnapshotReconciler.js';
 import { createTransportCallbacks } from '../ui/app/transportCallbacks.js';
 import type { ArenaSessionRefs, TransportCallbackDeps } from '../ui/app/transportCallbacks.js';
@@ -290,5 +291,324 @@ describe('roomSnapshotReconciler & reliable ROOM_STATE HUD reconciliation', () =
     // Non-hero PvE boss combatant is preserved while PvE remains active
     expect(reconciledPve?.players.some((p) => p.id === 'boss1')).toBe(true);
     expect(hasPackedPveStateChanged(pveSnap.pveState, hardState.pveState)).toBe(true);
+  });
+
+  it('reconciles all 6 Sanctuary Town fields in idle LOBBY_WARMUP v3 sync and backpressured PVE_TOWN ROOM_STATE updates', () => {
+    const p1 = makePlayer({ id: 'p1', name: 'Host', isHost: true });
+    const basePve = makePveState({
+      partyGold: 0,
+      talkedNpcIds: [],
+      activeBounties: [],
+      completedBountyIds: [],
+      purchasedCurioIds: [],
+    });
+
+    // Individual field change detection across all 6 Sanctuary Town fields
+    expect(hasPackedPveStateChanged(basePve, { ...basePve })).toBe(false);
+    expect(hasPackedPveStateChanged(basePve, { ...basePve, currentTownId: 'town_oakhaven' })).toBe(
+      true,
+    );
+    expect(hasPackedPveStateChanged({ ...basePve, currentTownId: 'town_oakhaven' }, basePve)).toBe(
+      true,
+    );
+    expect(hasPackedPveStateChanged(basePve, { ...basePve, talkedNpcIds: ['elder_rowan'] })).toBe(
+      true,
+    );
+    expect(hasPackedPveStateChanged(basePve, { ...basePve, activeTownBuff: 'ember_roast' })).toBe(
+      true,
+    );
+    expect(hasPackedPveStateChanged({ ...basePve, activeTownBuff: 'ember_roast' }, basePve)).toBe(
+      true,
+    );
+    expect(
+      hasPackedPveStateChanged(basePve, {
+        ...basePve,
+        activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 0, completed: false }],
+      }),
+    ).toBe(true);
+    expect(
+      hasPackedPveStateChanged(
+        {
+          ...basePve,
+          activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 1, completed: false }],
+        },
+        {
+          ...basePve,
+          activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 2, completed: false }],
+        },
+      ),
+    ).toBe(true);
+    expect(
+      hasPackedPveStateChanged(
+        {
+          ...basePve,
+          activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 20, completed: false }],
+        },
+        {
+          ...basePve,
+          activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 20, completed: true }],
+        },
+      ),
+    ).toBe(true);
+    expect(
+      hasPackedPveStateChanged(basePve, {
+        ...basePve,
+        completedBountyIds: ['bounty_canopy_culling'],
+      }),
+    ).toBe(true);
+    expect(
+      hasPackedPveStateChanged(basePve, {
+        ...basePve,
+        purchasedCurioIds: ['curio_training_tome'],
+      }),
+    ).toBe(true);
+
+    // Counterexample (a): Idle LOBBY_WARMUP v3 SYNC_CAMPAIGN_PROGRESS with partyGold unchanged (0)
+    const lobbySnap = makeSnapshot({
+      phase: 'LOBBY_WARMUP',
+      players: [p1],
+      pveState: basePve,
+    });
+    const syncedLobbyRoom = makeRoomState({
+      phase: 'LOBBY_WARMUP',
+      players: [
+        {
+          id: 'p1',
+          name: 'Host',
+          color: p1.color,
+          fighterId: p1.fighterId,
+          isBot: false,
+          isHost: true,
+          connected: true,
+          score: p1.score,
+          lifecycle: 'ALIVE',
+        },
+      ],
+      pveState: {
+        ...basePve,
+        talkedNpcIds: ['elder_rowan'],
+        activeTownBuff: 'ember_roast',
+        activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 5, completed: false }],
+        completedBountyIds: ['bounty_canopy_culling'],
+        purchasedCurioIds: ['curio_training_tome'],
+      },
+    });
+    const reconciledLobby = reconcileHudSnapshotWithRoomState(lobbySnap, syncedLobbyRoom);
+    expect(reconciledLobby).not.toBe(lobbySnap);
+    const activeLobbyPve = resolveActivePveState(reconciledLobby, syncedLobbyRoom);
+    expect(activeLobbyPve?.activeTownBuff).toBe('ember_roast');
+    expect(activeLobbyPve?.talkedNpcIds).toEqual(['elder_rowan']);
+    expect(activeLobbyPve?.activeBounties).toEqual([
+      { bountyId: 'bounty_ironpaw_sweep', progress: 5, completed: false },
+    ]);
+    expect(activeLobbyPve?.completedBountyIds).toEqual(['bounty_canopy_culling']);
+    expect(activeLobbyPve?.purchasedCurioIds).toEqual(['curio_training_tome']);
+
+    // Counterexample (b): Backpressured PVE_TOWN ROOM_STATE where TOWN_ACCEPT_BOUNTY only mutates activeBounties + timer sync
+    const townSnap = makeSnapshot({
+      phase: 'PVE_TOWN',
+      phaseTimeLeftSec: 45,
+      players: [p1],
+      pveState: {
+        ...basePve,
+        currentTownId: 'town_oakhaven',
+      },
+    });
+    const townAcceptedRoom = makeRoomState({
+      phase: 'PVE_TOWN',
+      phaseTimeLeftSec: 45,
+      players: syncedLobbyRoom.players,
+      pveState: {
+        ...basePve,
+        currentTownId: 'town_oakhaven',
+        activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 0, completed: false }],
+      },
+    });
+    const reconciledTown = reconcileHudSnapshotWithRoomState(townSnap, townAcceptedRoom);
+    expect(reconciledTown).not.toBe(townSnap);
+    expect(reconciledTown?.pveState?.activeBounties).toEqual([
+      { bountyId: 'bounty_ironpaw_sweep', progress: 0, completed: false },
+    ]);
+
+    // PVE_TOWN is included in INTERMISSION_PHASES so phaseTimeLeftSec drift reconciles even with identical pveState
+    const townTimerDrift = makeRoomState({
+      ...townAcceptedRoom,
+      phaseTimeLeftSec: 40,
+    });
+    const reconciledTimer = reconcileHudSnapshotWithRoomState(reconciledTown, townTimerDrift);
+    expect(reconciledTimer).not.toBe(reconciledTown);
+    expect(reconciledTimer?.phaseTimeLeftSec).toBe(40);
+  });
+
+  it('treats undefined and empty [] as equivalent across optional town arrays and forwards phase to mergeServerPveProgress', () => {
+    expect(sameStringArray(undefined, undefined)).toBe(true);
+    expect(sameStringArray(undefined, [])).toBe(true);
+    expect(sameStringArray([], undefined)).toBe(true);
+    expect(sameStringArray([], [])).toBe(true);
+    expect(sameStringArray(undefined, ['elder_rowan'])).toBe(false);
+    expect(sameStringArray(['elder_rowan'], undefined)).toBe(false);
+
+    // Wire-canonical empty PackedPveState (buildPackedPveState omits empty optional town arrays)
+    const wireEmptyPve = makePveState({ partyGold: 0 });
+    expect(wireEmptyPve.talkedNpcIds).toBeUndefined();
+    expect(wireEmptyPve.completedBountyIds).toBeUndefined();
+    expect(wireEmptyPve.purchasedCurioIds).toBeUndefined();
+    expect(wireEmptyPve.activeBounties).toBeUndefined();
+
+    // All 4 optional town array fields treat undefined <-> [] symmetrically as unchanged (matching forgedGear)
+    const emptyTownKeys = [
+      'talkedNpcIds',
+      'completedBountyIds',
+      'purchasedCurioIds',
+      'activeBounties',
+    ] as const;
+    for (const key of emptyTownKeys) {
+      const withEmptyArray = { ...wireEmptyPve, [key]: [] };
+      expect(hasPackedPveStateChanged(wireEmptyPve, withEmptyArray)).toBe(false);
+      expect(hasPackedPveStateChanged(withEmptyArray, wireEmptyPve)).toBe(false);
+    }
+    const allEmptyArrays = {
+      ...wireEmptyPve,
+      talkedNpcIds: [],
+      completedBountyIds: [],
+      purchasedCurioIds: [],
+      activeBounties: [],
+    };
+    expect(hasPackedPveStateChanged(wireEmptyPve, allEmptyArrays)).toBe(false);
+    expect(hasPackedPveStateChanged(allEmptyArrays, wireEmptyPve)).toBe(false);
+
+    // Non-empty arrays vs undefined MUST still register as changed in both directions
+    expect(
+      hasPackedPveStateChanged(wireEmptyPve, { ...wireEmptyPve, talkedNpcIds: ['elder_rowan'] }),
+    ).toBe(true);
+    expect(
+      hasPackedPveStateChanged({ ...wireEmptyPve, talkedNpcIds: ['elder_rowan'] }, wireEmptyPve),
+    ).toBe(true);
+    expect(
+      hasPackedPveStateChanged(wireEmptyPve, {
+        ...wireEmptyPve,
+        activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 0, completed: false }],
+      }),
+    ).toBe(true);
+    expect(
+      hasPackedPveStateChanged(
+        {
+          ...wireEmptyPve,
+          activeBounties: [{ bountyId: 'bounty_ironpaw_sweep', progress: 0, completed: false }],
+        },
+        wireEmptyPve,
+      ),
+    ).toBe(true);
+
+    // reconcileHudSnapshotWithRoomState preserves prev snapshot reference when only difference is undefined vs []
+    const p1 = makePlayer({ id: 'p1', name: 'Host', isHost: true });
+    const snapWithUndefined = makeSnapshot({
+      phase: 'WORLD_MAP',
+      phaseTimeLeftSec: 0,
+      players: [p1],
+      pveState: wireEmptyPve,
+    });
+    const roomWithEmptyArrays = makeRoomState({
+      phase: 'WORLD_MAP',
+      phaseTimeLeftSec: 0,
+      players: [
+        {
+          id: 'p1',
+          name: 'Host',
+          color: p1.color,
+          fighterId: p1.fighterId,
+          isBot: false,
+          isHost: true,
+          connected: true,
+          score: p1.score,
+          lifecycle: 'ALIVE',
+        },
+      ],
+      pveState: allEmptyArrays,
+    });
+    expect(reconcileHudSnapshotWithRoomState(snapWithUndefined, roomWithEmptyArrays)).toBe(
+      snapWithUndefined,
+    );
+
+    // onRoomState and onSnapshot forward the authoritative phase to mergeServerPveProgress
+    const mergeServerPveProgress = vi.fn();
+    const refs: ArenaSessionRefs = {
+      localPlayerIdRef: { current: 'p1' },
+      latestLocalPlayerRef: { current: null },
+      sampledLocalPlayerRef: { current: null },
+      lastProcessedEventTickRef: { current: -1 },
+      lastCountdownSecRef: { current: null },
+      pendingDeckConfigRef: { current: null },
+      lastNarrationKeyRef: { current: null },
+      currentPhaseRef: { current: 'PVE_TOWN' },
+      isPveModeRef: { current: true },
+      rendererRef: { current: null },
+      localeRef: { current: 'en' },
+      messagesRef: { current: getMessages('en') },
+    };
+    const callbacks = createTransportCallbacks({
+      refs,
+      transport: { updateRoomConfig: vi.fn() },
+      sfx: {
+        play: vi.fn(),
+        playAnnouncer: vi.fn(),
+        stopStoryNarration: vi.fn(),
+        setBgmForPhase: vi.fn(),
+        clearListenerPosition: vi.fn(),
+      },
+      interpolator: { push: vi.fn(), reset: vi.fn() },
+      mergeServerPveProgress,
+      pushToast: vi.fn(),
+      setLocalPlayerId: vi.fn(),
+      setRoomState: vi.fn(),
+      setHudSnapshot: vi.fn(),
+      setWishSlotsOverride: vi.fn(),
+      setRevealCards: vi.fn(),
+      setEvictedRules: vi.fn(),
+      setByokOpen: vi.fn(),
+      setCodexOpen: vi.fn(),
+      setLobbyDrawerOpen: vi.fn(),
+      setConnectionState: vi.fn(),
+      setConnectingAction: vi.fn(),
+      setErrorBanner: vi.fn(),
+      setSelectedFighterId: vi.fn(),
+    } as unknown as TransportCallbackDeps);
+
+    const defeatRoom = makeRoomState({ phase: 'CAMPAIGN_DEFEAT', pveState: wireEmptyPve });
+    callbacks.onRoomState?.({ type: 'ROOM_STATE', state: defeatRoom });
+    expect(mergeServerPveProgress).toHaveBeenCalledWith(
+      wireEmptyPve,
+      'p1',
+      'CAMPAIGN_DEFEAT',
+      false,
+    );
+
+    const defeatSnap = makeSnapshot({ phase: 'CHAPTER_COMPLETE', pveState: wireEmptyPve });
+    callbacks.onSnapshot?.({ type: 'SNAPSHOT', snapshot: defeatSnap });
+    expect(mergeServerPveProgress).toHaveBeenCalledWith(wireEmptyPve, 'p1', 'CHAPTER_COMPLETE');
+
+    // PLAY_AGAIN / ABORT_MATCH SNAPSHOT transitioning non-lobby PvE -> LOBBY_WARMUP (pveState: undefined) clears activeTownBuff before ROOM_STATE
+    const playAgainSnap = makeSnapshot({ phase: 'LOBBY_WARMUP' });
+    callbacks.onSnapshot?.({ type: 'SNAPSHOT', snapshot: playAgainSnap });
+    expect(mergeServerPveProgress).toHaveBeenCalledWith(undefined, 'p1', 'LOBBY_WARMUP', true);
+
+    // ROOM_STATE directly transitioning non-lobby PvE -> LOBBY_WARMUP also flags clearActiveTownBuff=true,
+    // whereas initial LOBBY_WARMUP -> LOBBY_WARMUP keeps clearActiveTownBuff=false
+    refs.currentPhaseRef.current = 'PVE_TOWN';
+    refs.isPveModeRef.current = true;
+    const playAgainRoom = makeRoomState({
+      phase: 'LOBBY_WARMUP',
+      config: { ...makeRoomState().config, matchMode: 'pve_campaign' },
+      pveState: wireEmptyPve,
+    });
+    callbacks.onRoomState?.({ type: 'ROOM_STATE', state: playAgainRoom });
+    expect(mergeServerPveProgress).toHaveBeenCalledWith(wireEmptyPve, 'p1', 'LOBBY_WARMUP', true);
+    callbacks.onRoomState?.({ type: 'ROOM_STATE', state: playAgainRoom });
+    expect(mergeServerPveProgress).toHaveBeenLastCalledWith(
+      wireEmptyPve,
+      'p1',
+      'LOBBY_WARMUP',
+      false,
+    );
   });
 });

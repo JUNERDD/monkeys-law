@@ -17,6 +17,7 @@ import {
   type WorldState,
 } from '../world.js';
 import { activateTitanMode } from './mountsAndConsumables.js';
+import { getTownBuffGoldMult } from './pveTownBuffsAndBounties.js';
 import {
   HERO_MAX_POCKET_CONSUMABLES,
   ensureHeroProgress,
@@ -82,7 +83,7 @@ function getSquadGoldBonusMult(world: WorldState): number {
     if (p.companionId === 'glint_fox') mult = Math.max(mult, 1.25);
     if (p.companionId === 'golden_paw') mult = Math.max(mult, 1.15);
   }
-  return mult;
+  return mult * getTownBuffGoldMult(world.pve?.activeTownBuff);
 }
 
 export function collectPveLootEntity(

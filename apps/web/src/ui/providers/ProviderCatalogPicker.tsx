@@ -85,7 +85,7 @@ export function ProviderCatalogPicker({
             aria-label={messages.providers.searchAria}
             autoComplete="off"
             spellCheck={false}
-            className="va-text-sm w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-input)] py-2 pl-9 pr-3 text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]/65 transition-[border-color] duration-150 focus:border-[var(--accent-bright)] focus:outline-none"
+            className="va-text-sm w-full rounded-xl border-2 border-[#181412] bg-[#0c1510] py-2 pl-9 pr-3 text-[var(--ink-primary)] shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-[#d4a44a]/22 placeholder:text-[var(--ink-muted)]/65 transition-[border-color] duration-150 focus:border-[#f4c430] focus:outline-none focus:ring-[#f4c430]/55"
           />
         </div>
 
@@ -100,7 +100,7 @@ export function ProviderCatalogPicker({
       </div>
 
       {filteredServices.length === 0 ? (
-        <div className="va-text-sm rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] px-4 py-6 text-center text-[var(--ink-muted)]">
+        <div className="va-text-sm rounded-xl border-2 border-[#181412] bg-[#101813] px-4 py-6 text-center text-[var(--ink-muted)] shadow-[inset_0_2px_3px_rgba(0,0,0,0.45)]">
           {messages.providers.noMatchingProviders}
         </div>
       ) : (
@@ -127,24 +127,24 @@ export function ProviderCatalogPicker({
                   onSelectService(service);
                   ev.currentTarget.blur();
                 }}
-                className={`group flex cursor-pointer flex-col justify-between rounded-xl border p-3 text-left transition-[border-color,background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] ${
+                className={`group flex cursor-pointer flex-col justify-between rounded-xl border-2 border-[#181412] p-3 text-left shadow-[0_3px_0_#12100e] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:translate-y-0.5 ${
                   isSelected
-                    ? 'border-[var(--accent-bright)] bg-[var(--surface-elevated)] ring-1 ring-[var(--accent-bright)]'
-                    : 'border-[var(--border-hairline)] bg-[var(--surface-input)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)]'
+                    ? 'bg-[#223529] ring-2 ring-inset ring-[#f4c430]'
+                    : 'bg-[#121c16] ring-1 ring-inset ring-[#d4a44a]/22 hover:-translate-y-0.5 hover:bg-[#1a2920] hover:ring-[#d4a44a]/60'
                 }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <span className="va-text-body inline-flex items-center gap-1.5 font-bold text-[var(--ink-primary)]">
+                    <span className="va-text-body inline-flex items-center gap-1.5 font-extrabold text-[var(--ink-primary)]">
                       <ArenaIcon
                         name={isLocal ? 'cpu' : 'key'}
                         size={14}
                         className={
                           isSelected
-                            ? 'shrink-0 text-[var(--accent-bright)]'
+                            ? 'shrink-0 text-[#f4c430]'
                             : isLocal
                               ? 'shrink-0 text-[var(--tone-info)]'
-                              : 'shrink-0 text-[var(--ink-muted)]'
+                              : 'shrink-0 text-[#d4a44a]'
                         }
                       />
                       <span>{service.name[locale]}</span>
@@ -152,7 +152,7 @@ export function ProviderCatalogPicker({
 
                     <div className="flex shrink-0 items-center gap-1">
                       {service.plans.length > 1 && (
-                        <span className="rounded-md border border-[var(--tone-info)]/40 bg-[var(--surface-panel)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--tone-info)]">
+                        <span className="rounded-[5px] border-[1.5px] border-[#181412] bg-[#0e2a23] px-1.5 py-0.5 text-[11px] font-extrabold text-[var(--tone-info)] shadow-[0_1px_0_#12100e]">
                           {messages.providers.multiPlanBadge(service.plans.length)}
                         </span>
                       )}
@@ -170,11 +170,11 @@ export function ProviderCatalogPicker({
                 </div>
 
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--ink-subtle)]">
+                  <span className="rounded-[5px] border-[1.5px] border-[#181412] bg-[#0e1712] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ink-subtle)]">
                     {isLocal ? messages.providers.categoryLocal : messages.providers.categoryApi}
                   </span>
                   {protocolLabel && (
-                    <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--ink-muted)]">
+                    <span className="rounded-[5px] border-[1.5px] border-[#181412] bg-[#0e1712] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ink-muted)]">
                       {protocolLabel}
                     </span>
                   )}

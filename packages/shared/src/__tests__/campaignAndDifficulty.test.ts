@@ -78,10 +78,10 @@ import {
   normalizeMapId,
 } from '../index.js';
 
-describe('8-Map Spatial, Camera & Visual Contracts', () => {
-  it('validates all 8 maps, strict bounds nesting (playableBounds inside blastZone inside worldBounds), and locked art paths', () => {
-    expect(MAP_IDS).toHaveLength(8);
-    expect(MAP_CATALOG).toHaveLength(8);
+describe('12-Map Spatial, Camera & Visual Contracts', () => {
+  it('validates all 12 maps, strict bounds nesting (playableBounds inside blastZone inside worldBounds), and locked art paths', () => {
+    expect(MAP_IDS).toHaveLength(12);
+    expect(MAP_CATALOG).toHaveLength(12);
     expect(MAP_SIZE_TIERS).toEqual(['standard', 'large', 'grand', 'colossal']);
     expect(MAP_THEME_STYLES).toEqual([
       'keep',
@@ -142,10 +142,15 @@ describe('8-Map Spatial, Camera & Visual Contracts', () => {
 
     expect(getMapCatalogEntry('emerald_canopy').sizeTier).toBe('large');
     expect(getMapCatalogEntry('frostpeak_glacier').sizeTier).toBe('large');
+    expect(getMapCatalogEntry('sunspire_bazaar').sizeTier).toBe('large');
+    expect(getMapCatalogEntry('whispering_bamboo').sizeTier).toBe('standard');
     expect(getMapCatalogEntry('sunken_abyss').sizeTier).toBe('grand');
     expect(getMapCatalogEntry('sunken_abyss').defaultGravityY).toBe(1180);
+    expect(getMapCatalogEntry('clockwork_harbor').sizeTier).toBe('grand');
     expect(getMapCatalogEntry('astral_colosseum').sizeTier).toBe('colossal');
     expect(getMapCatalogEntry('astral_colosseum').cameraMinZoom).toBe(0.24);
+    expect(getMapCatalogEntry('obsidian_throne').sizeTier).toBe('colossal');
+    expect(getMapCatalogEntry('obsidian_throne').cameraMinZoom).toBe(0.24);
 
     // Legacy map aliases still resolve cleanly
     expect(Object.keys(LEGACY_MAP_ID_ALIASES)).toHaveLength(4);
@@ -233,7 +238,7 @@ describe('4 Selectable Difficulty Tiers (PvP + PvE)', () => {
   });
 });
 
-describe('Co-op PvE Campaign Catalog: 12 Chapters, 4 Side Quests, 12 Relics, 6 Easter Eggs & 19 Archetypes', () => {
+describe('Co-op PvE Campaign Catalog: 16 Chapters, 6 Side Quests, 14 Relics, 6 Easter Eggs & 19 Archetypes', () => {
   it('validates all 19 enemy/boss archetypes with valid base fighters and locked portrait paths', () => {
     expect(ENEMY_ARCHETYPE_IDS).toHaveLength(19);
     expect(ENEMY_ARCHETYPE_CATALOG).toHaveLength(19);
@@ -269,26 +274,32 @@ describe('Co-op PvE Campaign Catalog: 12 Chapters, 4 Side Quests, 12 Relics, 6 E
     expect(getEnemyArchetype('archon_null').portraitPath).toBe('/art/bosses/boss-archon-null.png');
   });
 
-  it('validates all 12 main chapters and 4 side-quest missions, bilingual dialogue scripts, and cross-references', () => {
-    expect(MAIN_CHAPTER_IDS).toHaveLength(12);
-    expect(SIDE_QUEST_IDS).toHaveLength(4);
-    expect(CAMPAIGN_MISSION_IDS).toHaveLength(16);
-    expect(MAIN_CAMPAIGN_CHAPTERS).toHaveLength(12);
-    expect(SIDE_QUEST_MISSIONS).toHaveLength(4);
-    expect(CAMPAIGN_MISSIONS).toHaveLength(16);
+  it('validates all 16 main chapters and 6 side-quest missions, bilingual dialogue scripts, and cross-references', () => {
+    expect(MAIN_CHAPTER_IDS).toHaveLength(16);
+    expect(SIDE_QUEST_IDS).toHaveLength(6);
+    expect(CAMPAIGN_MISSION_IDS).toHaveLength(22);
+    expect(MAIN_CAMPAIGN_CHAPTERS).toHaveLength(16);
+    expect(SIDE_QUEST_MISSIONS).toHaveLength(6);
+    expect(CAMPAIGN_MISSIONS).toHaveLength(22);
     expect(DEFAULT_CAMPAIGN_MISSION_ID).toBe('ch1_crownhold_keep');
     expect(PVE_ENCOUNTER_KINDS).toHaveLength(7);
 
     expect(isMainChapterId('ch1_crownhold_keep')).toBe(true);
     expect(isMainChapterId('ch_1b_river_rapids')).toBe(true);
     expect(isMainChapterId('ch_2b_goblin_siege')).toBe(true);
+    expect(isMainChapterId('ch_2c_sunspire_caravan')).toBe(true);
+    expect(isMainChapterId('ch_2d_mirage_citadel')).toBe(true);
+    expect(isMainChapterId('ch_3c_clockwork_docks')).toBe(true);
     expect(isMainChapterId('ch_3b_necromancer_crypt')).toBe(true);
     expect(isMainChapterId('ch_4a_astral_gauntlet')).toBe(true);
+    expect(isMainChapterId('ch_4b_obsidian_tribunal')).toBe(true);
     expect(isSideQuestId('sq_monkey_archive')).toBe(true);
+    expect(isSideQuestId('sq_caravan_escort')).toBe(true);
+    expect(isSideQuestId('sq_harbor_automaton')).toBe(true);
     expect(isCampaignMissionId('ch8_astral_colosseum')).toBe(true);
     expect(normalizeCampaignMissionId('bogus')).toBe('ch1_crownhold_keep');
 
-    // Main chapters cover all 8 unique maps and link sequentially ch1 -> ch12
+    // Main chapters cover all 12 unique maps and link sequentially ch1 -> ch16
     const coveredMaps = new Set<string>();
     const introClipSet = new Set<string>(STORY_INTRO_CLIP_IDS);
     for (let i = 0; i < MAIN_CAMPAIGN_CHAPTERS.length; i++) {
@@ -306,11 +317,11 @@ describe('Co-op PvE Campaign Catalog: 12 Chapters, 4 Side Quests, 12 Relics, 6 E
       expect(ch.bossEnrageDialogue.length).toBeGreaterThanOrEqual(1);
       expect(ch.chapterClearDialogue.length).toBeGreaterThanOrEqual(1);
 
-      const expectedNext = i < 11 ? MAIN_CHAPTER_IDS[i + 1] : null;
+      const expectedNext = i < 15 ? MAIN_CHAPTER_IDS[i + 1] : null;
       expect(ch.nextChapterId).toBe(expectedNext);
       expect(getNextMainChapterId(ch.id as (typeof MAIN_CHAPTER_IDS)[number])).toBe(expectedNext);
     }
-    expect(coveredMaps.size).toBe(8);
+    expect(coveredMaps.size).toBe(12);
 
     // Chapter 8 has 5 waves + Phase 3 + Awakened Phase 3B + True Ending dialogue
     const ch8 = getCampaignMission('ch8_astral_colosseum');
@@ -358,11 +369,11 @@ describe('Co-op PvE Campaign Catalog: 12 Chapters, 4 Side Quests, 12 Relics, 6 E
     }
   });
 
-  it('validates all 12 squad relics, computeSquadRelicBonuses clamping, and all 6 Easter eggs', () => {
+  it('validates all 14 squad relics, computeSquadRelicBonuses clamping, and all 6 Easter eggs', () => {
     expect(STANDARD_RELIC_IDS).toHaveLength(8);
-    expect(LEGENDARY_RELIC_IDS).toHaveLength(4);
-    expect(CAMPAIGN_RELIC_IDS).toHaveLength(12);
-    expect(CAMPAIGN_RELICS).toHaveLength(12);
+    expect(LEGENDARY_RELIC_IDS).toHaveLength(6);
+    expect(CAMPAIGN_RELIC_IDS).toHaveLength(14);
+    expect(CAMPAIGN_RELICS).toHaveLength(14);
 
     for (const relic of CAMPAIGN_RELICS) {
       expect(getCampaignRelic(relic.id)).toBe(relic);
@@ -509,6 +520,7 @@ describe('Audio Paths, Protocol Extensions & Zod .default() Trap Invariant', () 
     expect(GAME_PHASES).toEqual(
       expect.arrayContaining([
         'WORLD_MAP',
+        'PVE_TOWN',
         'PVE_CROSSROADS',
         'STORY_BRIEFING',
         'WAVE_CLEAR',

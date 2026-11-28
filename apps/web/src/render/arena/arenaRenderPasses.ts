@@ -99,6 +99,7 @@ export interface ArenaRenderPassInput {
   readonly viewport: WorldBounds;
   readonly profile: ResolvedGraphicsProfile;
   readonly currentFps: number | null;
+  readonly packetLossPct: number | null;
 }
 
 export function renderArenaPasses(input: ArenaRenderPassInput): void {
@@ -125,6 +126,7 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     viewport,
     profile,
     currentFps,
+    packetLossPct,
   } = input;
   const { arena, players, entities, zones } = frame;
   const props = arena.props ?? [];
@@ -280,8 +282,18 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   );
   sensory.drawScreenImpactFlash(ctx, camera.width, camera.height, profile.enableScreenShake);
 
-  if (profile.showFps && currentFps !== null) {
-    drawCanvasFpsBadge(ctx, camera, currentFps, profile.tier);
+  const fpsToShow = profile.showFps && currentFps !== null ? currentFps : null;
+  const lossToShow = profile.showPacketLoss ? (packetLossPct ?? 0) : null;
+  if (fpsToShow !== null || lossToShow !== null) {
+    drawCanvasFpsBadge(
+      ctx,
+      camera,
+      fpsToShow,
+      profile.tier,
+      lossToShow,
+      locale,
+      packetLossPct !== null,
+    );
   }
 
   ctx.restore();

@@ -117,6 +117,7 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     pveDirector,
     wishCoordinator,
     pendingExtraSensoryEvents: input.pendingExtraSensoryEvents,
+    getLastSnapshot: input.getLastSnapshot,
     getLlmStatusSummary,
     dispatchSideEffects: input.dispatchSideEffects,
     broadcast: input.broadcast,

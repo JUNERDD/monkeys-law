@@ -1,4 +1,6 @@
+import type { CompanionId } from '@monkeys-law/shared';
 import type { JSX } from 'react';
+import { CompanionGlyph } from '../icons/hudEmblems.js';
 
 export { PveHeroPortrait, type PveHeroPortraitProps } from './PveHeroPortrait.js';
 
@@ -49,15 +51,18 @@ export interface ActiveItemMedallionProps {
   readonly kind: HeroMedallionKind;
   readonly accentColor: string;
   readonly count?: number;
+  readonly companionId?: CompanionId | null;
   readonly companionEmoji?: string | null;
   readonly label: string;
 }
 
 function MedallionInnerArt({
   kind,
+  companionId,
   companionEmoji,
 }: {
   readonly kind: HeroMedallionKind;
+  readonly companionId?: CompanionId | null;
   readonly companionEmoji?: string | null;
 }): JSX.Element {
   if (kind === 'titan' || kind === 'tonic') {
@@ -134,11 +139,14 @@ function MedallionInnerArt({
     );
   }
 
-  if (kind === 'companion' && companionEmoji) {
+  if (kind === 'companion') {
     return (
-      <span aria-hidden="true" className="text-[13px] leading-none [text-shadow:0_1.5px_0_#141110]">
-        {companionEmoji}
-      </span>
+      <CompanionGlyph
+        companionId={companionId ?? null}
+        fallbackEmoji={companionEmoji ?? null}
+        size={17}
+        className="h-[17px] w-[17px]"
+      />
     );
   }
 
@@ -190,6 +198,7 @@ export function ActiveItemMedallion({
   kind,
   accentColor,
   count = 0,
+  companionId = null,
   companionEmoji = null,
   label,
 }: ActiveItemMedallionProps): JSX.Element {
@@ -224,7 +233,7 @@ export function ActiveItemMedallion({
         />
       </svg>
       <div className="relative z-10 flex h-[22px] w-[22px] items-center justify-center rounded-full border-[2px] border-[#181412] bg-[#261E19]">
-        <MedallionInnerArt kind={kind} companionEmoji={companionEmoji} />
+        <MedallionInnerArt kind={kind} companionId={companionId} companionEmoji={companionEmoji} />
       </div>
       {count > 1 && (
         <span className="absolute -bottom-1 -right-1 z-20 flex h-[14px] min-w-[14px] items-center justify-center rounded-full border-[1.5px] border-[#181412] bg-[#FFD54F] px-0.5 text-[8.5px] font-black leading-none tabular-nums text-[#181412]">

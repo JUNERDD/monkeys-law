@@ -13,6 +13,7 @@ import { pickBilingualText } from '../../i18n/serverText.js';
 import type { ConnectionState } from '../../transport/GameTransport.js';
 import { ArenaIcon } from '../icons.js';
 import type { ArenaIconName } from '../icons.js';
+import { ArenaEventFallbackGlyph, ToastGlyph } from '../icons/hudEmblems.js';
 import { ArtImage } from '../primitives.js';
 import { ArcadeComboBadge } from './ArcadeComboBadge.js';
 
@@ -134,10 +135,14 @@ function CombatAlertOverlaysInner({
     <>
       {hasOracleProphecy && pveState?.oracleProphecy && (
         <div className="pointer-events-none fixed right-3 top-[116px] z-35 max-w-sm">
-          <div className="va-pop-in rounded-2xl border-2 border-[#38BDF8]/75 bg-[#0a2232]/92 px-3.5 py-2.5 shadow-[var(--shadow-modal)] ring-1 ring-[#09120c]">
+          <div className="va-pop-in relative overflow-hidden rounded-xl border-[2.5px] border-[#181412] bg-[#0e2230] px-3.5 py-2.5 shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#38BDF8]/65">
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#0284C7] via-[#7DD3FC] to-[#0284C7]"
+            />
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#7dd3fc]">
-                <ArenaIcon name="spark" size={12} />
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#7dd3fc]">
+                <ArenaIcon name="spark" size={13} />
                 <span>
                   {pickBilingualText(
                     pveState.oracleProphecy.title,
@@ -147,12 +152,12 @@ function CombatAlertOverlaysInner({
                 </span>
               </span>
               {pveState.oracleProphecy.source === 'gemini' && (
-                <span className="rounded-full bg-[#38BDF8]/20 px-1.5 py-0.5 text-[9px] font-extrabold text-[#bae6fd]">
+                <span className="rounded-[5px] border-[1.5px] border-[#181412] bg-[#16364d] px-1.5 py-0.5 text-[9px] font-extrabold text-[#bae6fd] shadow-[0_1px_0_#12100e]">
                   {messages.pve.oracleGeminiBadge}
                 </span>
               )}
             </div>
-            <p className="mt-1 text-[12px] leading-snug font-medium text-[#e0f2fe]">
+            <p className="mt-1 text-[12px] leading-snug font-semibold text-[#e0f2fe]">
               {pickBilingualText(
                 pveState.oracleProphecy.text,
                 pveState.oracleProphecy.textZh,
@@ -179,9 +184,9 @@ function CombatAlertOverlaysInner({
             isBeltScrollHud ? 'top-[96px]' : hasTopBossBar ? 'top-[130px]' : 'top-[62px]'
           }`}
         >
-          <div className="va-pop-in flex items-center gap-2.5 rounded-xl border-2 border-[#ff4d4f] bg-[#3b0b0c]/95 px-4 py-1.5 shadow-[var(--shadow-panel)] ring-1 ring-[#09120c]">
-            <ArenaIcon name="bolt" size={16} className="animate-pulse text-[#ff6e4a]" />
-            <span className="va-text-sm font-extrabold tracking-wide text-[#ffd15c]">
+          <div className="va-pop-in va-crest-plaque-danger flex items-center gap-2.5 rounded-xl px-4 py-1.5">
+            <ArenaIcon name="bolt" size={16} className="animate-pulse text-[#ffd15c]" />
+            <span className="va-text-sm va-cel-ink-text-sm font-extrabold tracking-wide text-[#ffd15c]">
               {messages.phaseBanners.suddenDeath}
             </span>
             <span className="hidden text-[12px] font-bold text-[#ffcccc] sm:inline">
@@ -213,22 +218,15 @@ function CombatAlertOverlaysInner({
             return (
               <div
                 key={ev.id}
-                style={{ borderColor: def.color }}
-                className="va-pop-in relative flex w-full max-w-md items-center gap-3 overflow-hidden rounded-xl border-2 bg-[var(--surface-panel-glass)] px-3 py-2 shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)]"
+                style={{ borderLeftColor: def.color }}
+                className="va-pop-in va-crest-plaque relative flex w-full max-w-md items-center gap-3 overflow-hidden rounded-xl border-l-4 px-3 py-2"
               >
                 <ArtImage
                   src={def.artPath}
                   alt={eventText.name}
                   aspectClassName="h-10 w-10 shrink-0 aspect-square rounded-lg"
-                  className="border-2 bg-[#101d15] ring-1 ring-[#09120c]"
-                  fallback={
-                    <span
-                      aria-hidden="true"
-                      className="flex h-full w-full items-center justify-center bg-[#101d15] text-lg leading-none"
-                    >
-                      {def.emoji}
-                    </span>
-                  }
+                  className="border-2 border-[#181412] bg-[#121915] shadow-[0_2px_0_#12100e]"
+                  fallback={<ArenaEventFallbackGlyph kind={ev.kind} color={def.accentColor} />}
                 />
 
                 <div className="min-w-0 flex-1">
@@ -239,11 +237,11 @@ function CombatAlertOverlaysInner({
                       </span>
                       <span
                         style={{
-                          borderColor: isTelegraph ? def.accentColor : def.color,
-                          color: isTelegraph ? def.accentColor : '#f5f7f0',
-                          backgroundColor: isTelegraph ? 'rgba(16, 29, 21, 0.92)' : def.color,
+                          borderColor: '#181412',
+                          color: isTelegraph ? def.accentColor : '#fffdf5',
+                          backgroundColor: isTelegraph ? '#141d17' : def.color,
                         }}
-                        className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-extrabold leading-none tracking-wide ${
+                        className={`shrink-0 rounded-[5px] border-[1.5px] px-1.5 py-0.5 text-[10px] font-extrabold leading-none tracking-wide shadow-[0_1px_0_#12100e] ${
                           isTelegraph ? 'animate-pulse' : ''
                         }`}
                       >
@@ -252,16 +250,16 @@ function CombatAlertOverlaysInner({
                           : messages.phaseBanners.eventActive}
                       </span>
                     </div>
-                    <span className="shrink-0 text-[11px] font-bold tabular-nums text-[var(--ink-muted)]">
+                    <span className="shrink-0 rounded-[5px] border border-[#181412] bg-[#121a15] px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums text-[#f4c430]">
                       {messages.common.secondsShort(remainingSec)}
                     </span>
                   </div>
-                  <p className="truncate text-[11px] font-semibold text-[var(--ink-muted)]">
+                  <p className="mt-0.5 truncate text-[11px] font-semibold text-[var(--ink-muted)]">
                     {eventText.subtitle}
                   </p>
                 </div>
 
-                <div className="absolute inset-x-0 bottom-0 h-1 bg-[#09120c]/75">
+                <div className="absolute inset-x-0 bottom-0 h-1.5 border-t border-[#181412] bg-[#0e1510]">
                   <div
                     className="h-full w-full origin-left transition-transform duration-150 ease-linear"
                     style={{
@@ -281,23 +279,23 @@ function CombatAlertOverlaysInner({
           className={`pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-4 ${topAlertOffsetClass}`}
         >
           {connectionState === 'reconnecting' && (
-            <div className="va-text-sm inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] border-l-4 border-l-[var(--tone-warning)] bg-[var(--surface-panel-glass)] px-3.5 py-2 font-semibold text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)]">
+            <div className="va-crest-plaque va-text-sm inline-flex items-center gap-2 rounded-xl border-l-4 border-l-[var(--tone-warning)] px-3.5 py-2 font-bold text-[var(--ink-primary)]">
               <ArenaIcon name="bolt" size={15} className="shrink-0 text-[var(--tone-warning)]" />
               <span>{messages.phaseBanners.reconnecting}</span>
             </div>
           )}
 
           {errorBanner && (
-            <div className="va-text-sm pointer-events-auto flex items-center gap-2.5 rounded-xl border border-[var(--border-strong)] border-l-4 border-l-[var(--tone-danger)] bg-[var(--surface-panel-glass)] px-3.5 py-2 font-semibold text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)]">
+            <div className="va-crest-plaque-danger va-text-sm pointer-events-auto flex items-center gap-2.5 rounded-xl border-l-4 border-l-[var(--tone-danger)] px-3.5 py-2 font-bold text-[var(--ink-primary)]">
               <ArenaIcon name="alert" size={15} className="shrink-0 text-[var(--tone-danger)]" />
               <span>{errorBanner}</span>
               <button
                 type="button"
                 onClick={onDismissError}
                 aria-label={messages.app.dismissErrorAria}
-                className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[var(--surface-elevated)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                className="va-hardware-switch inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
               >
-                <ArenaIcon name="close" size={14} />
+                <ArenaIcon name="close" size={13} />
               </button>
             </div>
           )}
@@ -309,19 +307,13 @@ function CombatAlertOverlaysInner({
                 <div
                   key={latestToast.id}
                   data-testid="combat-toast-banner"
-                  className={`va-toast-banner va-text-sm flex max-w-lg items-center gap-2.5 rounded-full border border-[#d4a44a]/65 border-l-4 bg-[var(--surface-panel-glass)] px-4 py-1.5 font-bold text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] ${toneStyle.railClass}`}
+                  className={`va-toast-banner va-crest-plaque va-text-sm flex max-w-lg items-center gap-2.5 rounded-xl border-l-4 px-3.5 py-1.5 font-extrabold text-[var(--ink-primary)] ${toneStyle.railClass}`}
                 >
-                  {latestToast.icon ? (
-                    <span aria-hidden="true" className="shrink-0">
-                      {latestToast.icon}
-                    </span>
-                  ) : (
-                    <ArenaIcon
-                      name={toneStyle.iconName}
-                      size={15}
-                      className={`shrink-0 ${toneStyle.iconClass}`}
-                    />
-                  )}
+                  <ToastGlyph
+                    {...(latestToast.icon ? { icon: latestToast.icon } : {})}
+                    fallbackIcon={toneStyle.iconName}
+                    fallbackClassName={toneStyle.iconClass}
+                  />
                   <span className="truncate">{latestToast.text}</span>
                 </div>
               );

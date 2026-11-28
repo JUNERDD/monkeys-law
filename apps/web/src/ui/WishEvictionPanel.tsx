@@ -1,10 +1,9 @@
 import type { ActiveRuleSlot } from '@monkeys-law/shared';
 import type { JSX } from 'react';
 import { localizeRuleCard, useI18n } from '../i18n/index.js';
-import { CategoryGlyph } from './icons.js';
+import { ArenaIcon, CategoryGlyph } from './icons.js';
+import { VIBE_EMOJIS, VibeEmoteGlyph } from './icons/cardEmblems.js';
 import { CATEGORY_META, getCategoryLabel } from './primitives.js';
-
-const VIBE_EMOJIS = ['😂', '🔥', '💀', '🤯', '👑', '🍌'] as const;
 
 export interface WishEvictionPanelProps {
   readonly showLockedNotice: boolean;
@@ -26,14 +25,15 @@ export function WishEvictionPanel({
   return (
     <div className="mt-4 space-y-5">
       {showLockedNotice && (
-        <p className="va-text-body border-l-2 border-[var(--tone-success)] bg-[var(--surface-tint)] py-2.5 pl-3.5 pr-3 text-[var(--ink-primary)]">
-          {messages.wishModal.lockedNotice}
-        </p>
+        <div className="flex items-center gap-2.5 rounded-xl border-2 border-[#181412] bg-gradient-to-r from-[#133223] to-[#10241a] px-3.5 py-2.5 shadow-[0_3px_0_#0d0a08] ring-1 ring-inset ring-[#5ee08d]/45">
+          <ArenaIcon name="check" size={16} className="shrink-0 text-[#5ee08d]" />
+          <p className="va-text-body font-bold text-[#ecfdf5]">{messages.wishModal.lockedNotice}</p>
+        </div>
       )}
 
       <div>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="va-text-body font-bold text-[var(--ink-primary)]">
+          <h3 className="va-text-body font-extrabold text-[#fff8e6]">
             {messages.wishModal.evictionVote}
           </h3>
           <span className="va-text-sm text-[var(--ink-muted)]">
@@ -55,50 +55,56 @@ export function WishEvictionPanel({
                   type="button"
                   aria-pressed={isVoted}
                   onClick={() => onVoteEvict(slot.rule.id)}
-                  style={{ borderLeftColor: meta.accentHex }}
-                  className={`flex flex-col items-start rounded-xl border border-l-[3px] p-3 text-left transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99] ${
+                  className={`relative flex cursor-pointer flex-col items-start overflow-hidden rounded-xl border-[2.5px] border-[#181412] text-left shadow-[0_3.5px_0_#0d0a08] transition-[transform,box-shadow,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0.5 ${
                     isVoted
-                      ? 'border-[var(--tone-danger)] bg-[var(--surface-elevated)] ring-1 ring-[var(--tone-danger)]'
-                      : 'border-[var(--border-hairline)] bg-[var(--surface-input)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)]'
+                      ? 'bg-gradient-to-b from-[#3d1718] to-[#230e0f] ring-2 ring-inset ring-[#ff6e4a]/80'
+                      : 'bg-gradient-to-b from-[#251d16] to-[#16110d] ring-1 ring-inset ring-[#d4a44a]/35 hover:ring-[#f4c430]/65'
                   }`}
                 >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <span className={`inline-flex items-center gap-1.5 ${meta.inkOnPanelClass}`}>
-                      <CategoryGlyph category={localizedRule.category} size={15} />
-                      <span className="va-text-sm font-bold">
+                  <div
+                    className="flex w-full items-center justify-between gap-2 border-b-2 border-[#181412] px-3 py-1.5"
+                    style={{
+                      background: `linear-gradient(180deg, ${meta.enamelFrom} 0%, ${meta.enamelTo} 100%)`,
+                    }}
+                  >
+                    <span className="inline-flex items-center gap-1 text-[#fffdf5] [text-shadow:0_1px_0_#181412]">
+                      <CategoryGlyph category={localizedRule.category} size={13} />
+                      <span className="text-[11px] font-extrabold">
                         {getCategoryLabel(localizedRule.category, locale)}
                       </span>
                     </span>
                     <span
-                      className={`va-text-sm tabular-nums font-bold ${
+                      className={`rounded-[5px] border border-[#181412] px-1.5 py-0.5 text-[10.5px] tabular-nums font-black ${
                         isVoted || slot.evictVotes > 0
-                          ? 'text-[var(--tone-danger)]'
-                          : 'text-[var(--ink-muted)]'
+                          ? 'bg-[#4f1114] text-[#fca5a5]'
+                          : 'bg-[#140f0b]/80 text-[#fde68a]'
                       }`}
                     >
                       {messages.wishModal.votesCount(slot.evictVotes)}
                     </span>
                   </div>
-                  <div className="va-text-body mt-1.5 line-clamp-1 font-bold text-[var(--ink-primary)]">
-                    {localizedRule.title}
+                  <div className="w-full p-3">
+                    <div className="va-text-body line-clamp-1 font-extrabold text-[#fff8e6]">
+                      {localizedRule.title}
+                    </div>
+                    <p className="va-text-sm mt-1 line-clamp-2 text-[#cbb996]">
+                      {localizedRule.monkeyPawNote}
+                    </p>
                   </div>
-                  <p className="va-text-sm mt-1 line-clamp-2 text-[var(--ink-muted)]">
-                    {localizedRule.monkeyPawNote}
-                  </p>
                 </button>
               );
             })}
           </div>
         ) : (
-          <p className="va-text-body mt-2.5 border-l-2 border-[var(--border-strong)] pl-3 text-[var(--ink-muted)]">
-            {messages.wishModal.firstRulesForging}
-          </p>
+          <div className="va-edict-scroll-well mt-2.5 rounded-xl px-3.5 py-2.5">
+            <p className="va-text-body text-[#cbb996]">{messages.wishModal.firstRulesForging}</p>
+          </div>
         )}
       </div>
 
-      <div className="border-t border-[var(--border-hairline)] pt-4">
+      <div className="border-t border-[#d4a44a]/25 pt-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="va-text-body font-bold text-[var(--ink-primary)]">
+          <h3 className="va-text-body font-extrabold text-[#fff8e6]">
             {messages.wishModal.crowdReactions}
           </h3>
           <span className="va-text-sm text-[var(--ink-muted)]">{messages.wishModal.tapToSend}</span>
@@ -110,11 +116,9 @@ export function WishEvictionPanel({
               type="button"
               aria-label={messages.wishModal.sendReactionAria(emoji)}
               onClick={() => onVibeReact(emoji)}
-              className="flex h-11 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[var(--accent-bright)] hover:bg-[var(--surface-elevated)] active:scale-95"
+              className="va-hardware-switch flex h-12 cursor-pointer items-center justify-center rounded-xl hover:-translate-y-0.5"
             >
-              <span aria-hidden="true" style={{ fontSize: '1.35rem', lineHeight: 1 }}>
-                {emoji}
-              </span>
+              <VibeEmoteGlyph emoji={emoji} size={26} />
             </button>
           ))}
         </div>

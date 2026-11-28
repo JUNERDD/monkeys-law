@@ -129,7 +129,9 @@ export function dispatchRoomSideEffects(
         } else if (
           effect.from === 'STORY_BRIEFING' ||
           effect.from === 'PVE_CROSSROADS' ||
+          effect.from === 'PVE_TOWN' ||
           effect.to === 'WORLD_MAP' ||
+          effect.to === 'PVE_TOWN' ||
           effect.to === 'PVE_CROSSROADS' ||
           effect.to === 'WAVE_CLEAR' ||
           effect.to === 'CHAPTER_COMPLETE' ||

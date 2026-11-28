@@ -9,12 +9,14 @@ import {
   type SensoryEvent,
   type ServerErrorCode,
   type ServerMessage,
+  type ServerSnapshot,
 } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
 import type { CompileQueue } from '../../api/compileQueue.js';
 import type { RoomClientRegistry } from './clientRegistry.js';
 import type { PveDirectorCoordinator } from './pveDirectorCoordinator.js';
 import { routePveClientMessage } from './pveMessageHandlers.js';
+import { routePveTownClientMessage } from './pveTownMessageHandlers.js';
 import { VIBE_REACT_COOLDOWN_MS, VOTE_EVICT_COOLDOWN_MS } from './types.js';
 import type { WishCompileCoordinator } from './wishCoordinator.js';
 
@@ -26,6 +28,7 @@ export interface MessageRouterContext {
   readonly pveDirector: PveDirectorCoordinator;
   readonly wishCoordinator: WishCompileCoordinator;
   readonly pendingExtraSensoryEvents: SensoryEvent[];
+  readonly getLastSnapshot?: () => ServerSnapshot | null;
   readonly getLlmStatusSummary: () => LlmStatusSummary;
   readonly dispatchSideEffects: (effects: readonly MatchSideEffect[]) => void;
   readonly broadcast: (message: ServerMessage) => void;
@@ -57,6 +60,16 @@ export function routeRoomClientMessage(
         serverTimeMs: Date.now(),
       });
       return;
+
+    case 'CLIENT_VISIBILITY': {
+      if (ctx.clients.setClientVisibility(playerId, msg.hidden)) {
+        const snap = ctx.getLastSnapshot?.();
+        if (snap) {
+          ctx.clients.sendToSocket(socket, { type: 'SNAPSHOT', snapshot: snap });
+        }
+      }
+      return;
+    }
 
     case 'SELECT_FIGHTER': {
       if (!isFighterId(msg.fighterId)) {
@@ -172,6 +185,15 @@ export function routeRoomClientMessage(
     case 'SUBMIT_CROSSROADS_BARGAIN':
     case 'SYNC_CAMPAIGN_PROGRESS':
       routePveClientMessage(ctx, socket, playerId, msg);
+      return;
+
+    case 'TOWN_TALK_NPC':
+    case 'TOWN_ORDER_MEAL':
+    case 'TOWN_ACCEPT_BOUNTY':
+    case 'TOWN_CLAIM_BOUNTY':
+    case 'TOWN_BUY_CURIO':
+    case 'LEAVE_TOWN':
+      routePveTownClientMessage(ctx, socket, playerId, msg);
       return;
 
     case 'SUBMIT_WISH': {

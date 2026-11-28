@@ -81,6 +81,7 @@ export class RoomRosterManager {
     const phase = this.bridge.world.phase;
     const isIntermission =
       phase === 'WORLD_MAP' ||
+      phase === 'PVE_TOWN' ||
       phase === 'PVE_CROSSROADS' ||
       phase === 'STORY_BRIEFING' ||
       phase === 'CHAPTER_COMPLETE' ||

@@ -74,7 +74,7 @@ export function ServerProviderFormView({
         <button
           type="button"
           onClick={onBack}
-          className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-input)] px-2.5 py-1 font-semibold text-[var(--ink-muted)] transition-[border-color,color] duration-150 hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+          className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 font-extrabold"
         >
           <ArenaIcon name="arrowLeft" size={14} />
           <span>
@@ -82,16 +82,16 @@ export function ServerProviderFormView({
           </span>
         </button>
 
-        <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 py-0.5 text-[12px] font-semibold text-[var(--ink-muted)]">
+        <span className="rounded-[6px] border-[1.5px] border-[#181412] bg-[#121a15] px-2 py-0.5 text-[12px] font-extrabold text-[#e2d4b7] shadow-[0_1.5px_0_#12100e]">
           {messages.providers.protocolNames[activeProtocol]}
         </span>
       </div>
 
       {formConflict && (
-        <div className="rounded-xl border border-[var(--tone-warning)]/60 bg-[var(--surface-tint)] p-3">
+        <div className="rounded-xl border-2 border-[#181412] border-l-4 border-l-[var(--tone-warning)] bg-[#251d0e] p-3 shadow-[0_2.5px_0_#12100e]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="va-text-sm flex items-center gap-1.5 font-bold text-[var(--tone-warning)]">
+              <div className="va-text-sm flex items-center gap-1.5 font-extrabold text-[var(--tone-warning)]">
                 <ArenaIcon name="alert" size={15} />
                 <span>{messages.providers.conflictBannerTitle}</span>
               </div>
@@ -103,7 +103,7 @@ export function ServerProviderFormView({
               type="button"
               disabled={formBusy}
               onClick={() => void handleReloadEditingConnection()}
-              className="va-text-sm inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--tone-warning)]/70 bg-[var(--surface-elevated)] px-3 py-1.5 font-bold text-[var(--tone-warning)] hover:bg-[var(--surface-panel)]"
+              className="va-hardware-switch-active va-text-sm inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 font-extrabold"
             >
               <ArenaIcon name="refresh" size={14} />
               <span>{messages.providers.reloadLatest}</span>
@@ -137,7 +137,7 @@ export function ServerProviderFormView({
           onChange={(ev) => setName(ev.target.value)}
           placeholder={messages.providers.connectionNamePlaceholder}
           required
-          className="va-text-body mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-input)] px-3.5 py-2.5 text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]/60 focus:border-[var(--accent-bright)] focus:outline-none"
+          className="va-text-body mt-1.5 w-full rounded-xl border-2 border-[#181412] bg-[#0c1510] px-3.5 py-2.5 text-[var(--ink-primary)] shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-[#d4a44a]/22 placeholder:text-[var(--ink-muted)]/60 focus:border-[#f4c430] focus:outline-none focus:ring-[#f4c430]/55"
         />
       </div>
 
@@ -175,7 +175,7 @@ export function ServerProviderFormView({
             placeholder={selectedPreset?.baseUrlPlaceholder ?? 'https://api.example.com/v1'}
             autoComplete="off"
             spellCheck={false}
-            className="va-text-body mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-input)] px-3.5 py-2.5 font-mono text-[var(--ink-primary)] placeholder:font-sans placeholder:text-[var(--ink-muted)]/60 focus:border-[var(--accent-bright)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65"
+            className="va-text-body mt-1.5 w-full rounded-xl border-2 border-[#181412] bg-[#0c1510] px-3.5 py-2.5 font-mono text-[var(--ink-primary)] shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-[#d4a44a]/22 placeholder:font-sans placeholder:text-[var(--ink-muted)]/60 focus:border-[#f4c430] focus:outline-none focus:ring-[#f4c430]/55 disabled:cursor-not-allowed disabled:opacity-65"
           />
           {!canEditBaseUrl && (
             <p className="mt-1 text-[12px] text-[var(--ink-muted)]">
@@ -184,7 +184,7 @@ export function ServerProviderFormView({
           )}
         </div>
       ) : (
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] px-3.5 py-2.5">
+        <div className="rounded-xl border-2 border-[#181412] bg-[#101813] px-3.5 py-2.5 shadow-[inset_0_2px_3px_rgba(0,0,0,0.45)]">
           <div className="va-text-sm font-bold text-[var(--ink-primary)]">
             {messages.providers.baseUrlLabel}
           </div>
@@ -195,7 +195,7 @@ export function ServerProviderFormView({
       )}
 
       {baseUrlChanged && (
-        <div className="va-text-sm flex items-start gap-2 rounded-xl border border-[var(--tone-warning)]/60 bg-[var(--surface-tint)] px-3.5 py-2.5 font-semibold text-[var(--tone-warning)]">
+        <div className="va-text-sm flex items-start gap-2 rounded-xl border-2 border-[#181412] border-l-4 border-l-[var(--tone-warning)] bg-[#251d0e] px-3.5 py-2.5 font-bold text-[var(--tone-warning)] shadow-[0_2px_0_#12100e]">
           <ArenaIcon name="alert" size={16} className="mt-0.5 shrink-0" />
           <span>{messages.providers.baseUrlChangedWarning}</span>
         </div>
@@ -238,7 +238,7 @@ export function ServerProviderFormView({
         inputId="provider-default-model"
       />
 
-      <div className="border-t border-[var(--border-hairline)] pt-3">
+      <div className="border-t-2 border-[#181412] pt-3">
         {editingConnection !== null && editingConnection.connected ? (
           <div className="space-y-2">
             <ProviderVerifyStatus
@@ -258,17 +258,17 @@ export function ServerProviderFormView({
       </div>
 
       {formError && (
-        <div className="va-text-sm border-l-2 border-[var(--tone-danger)] bg-[var(--surface-tint)] px-3 py-2 font-semibold text-[var(--tone-danger)]">
+        <div className="va-text-sm rounded-xl border-2 border-[#181412] border-l-4 border-l-[var(--tone-danger)] bg-[#2b1313] px-3 py-2 font-bold text-[var(--tone-danger)] shadow-[0_2px_0_#12100e]">
           {formError}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--border-hairline)] pt-4">
+      <div className="flex flex-wrap items-center justify-end gap-2.5 border-t-2 border-[#181412] pt-4">
         <button
           type="button"
           disabled={formBusy}
           onClick={onCancel}
-          className="va-text-sm cursor-pointer rounded-xl border border-[var(--border-strong)] bg-[var(--surface-input)] px-3.5 py-2 font-bold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] disabled:opacity-45"
+          className="va-hardware-switch va-text-sm cursor-pointer rounded-xl px-3.5 py-2 font-extrabold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] disabled:opacity-45"
         >
           {messages.providers.cancel}
         </button>
@@ -279,7 +279,7 @@ export function ServerProviderFormView({
             name.trim().length === 0 ||
             (activeProtocol === 'anthropic' && isAnthropicOAuthToken(apiKey))
           }
-          className="va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2 font-bold text-[var(--accent-ink)] shadow-[var(--shadow-cta)] transition-[background-color,opacity] duration-150 hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+          className="va-btn-brawler-primary va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 font-extrabold disabled:cursor-not-allowed disabled:opacity-45"
         >
           <ArenaIcon name="check" size={16} />
           <span>

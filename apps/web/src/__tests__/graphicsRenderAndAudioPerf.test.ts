@@ -257,7 +257,7 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
       makePlayer({ id: 'far', x: 3200, y: 0 }),
     ]);
 
-    // Trigger trauma shake & disable screen shake + shadows + minimap + show FPS badge
+    // Trigger trauma shake & disable screen shake + shadows + minimap + show FPS & Packet Loss badge
     renderer.ingestSensoryEvents([{ k: 'shake', intensity: 1.0, ms: 200 }]);
     const lowWithFps = resolveGraphicsProfile(
       {
@@ -267,29 +267,55 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
         screenShake: false,
         showMinimap: false,
         showFps: true,
+        showPacketLoss: true,
       },
       'low',
     );
     renderer.setGraphicsProfile(lowWithFps);
     renderer.setCurrentFps(59.6);
+    renderer.setPacketLossPct(2.4);
     ctx.fillText.mockClear();
     ctx.ellipse.mockClear();
     ctx.translate.mockClear();
     renderer.render(snap, 1000, 1 / 60, 'p1');
 
-    // FPS badge rendered cleanly on Canvas
+    // FPS & Packet Loss telemetry plaque rendered cleanly on Canvas
     const fpsCalls = ctx.fillText.mock.calls.filter((c) => String(c[0]).includes('60 FPS · LOW'));
     expect(fpsCalls).toHaveLength(1);
+    const lossCalls = ctx.fillText.mock.calls.filter((c) => String(c[0]).includes('LOSS 2.4%'));
+    expect(lossCalls).toHaveLength(1);
     // Screen shake disabled -> first world translate uses exact camera center without shake offset
     const firstWorldTranslate = ctx.translate.mock.calls[0];
     expect(firstWorldTranslate?.[0]).toBe(640);
     expect(firstWorldTranslate?.[1]).toBe(360);
 
-    // Clearing FPS hides badge
+    // Clearing FPS hides FPS segment while keeping Packet Loss segment (and localized zh-CN label)
     renderer.setCurrentFps(null);
+    renderer.setPacketLossPct(null);
+    renderer.setLocale('zh-CN');
     ctx.fillText.mockClear();
     renderer.render(snap, 1016, 1 / 60, 'p1');
     expect(ctx.fillText.mock.calls.some((c) => String(c[0]).includes('FPS'))).toBe(false);
+    expect(ctx.fillText.mock.calls.some((c) => String(c[0]).includes('丢包 0.0%'))).toBe(true);
+
+    // Disabling showPacketLoss hides the loss segment too
+    renderer.setGraphicsProfile({ ...lowWithFps, showPacketLoss: false });
+    ctx.fillText.mockClear();
+    renderer.render(snap, 1032, 1 / 60, 'p1');
+    expect(ctx.fillText.mock.calls.some((c) => String(c[0]).includes('丢包'))).toBe(false);
+
+    // Belt-scroll top safe inset (108px) positions telemetry plaque cleanly below ~106px PvePartyHudCards
+    renderer.setSafeInsets({ top: 108, bottom: 24, left: 16, right: 16 });
+    renderer.setGraphicsProfile(lowWithFps);
+    renderer.setCurrentFps(60);
+    renderer.setPacketLossPct(0);
+    renderer.setLocale('en');
+    ctx.roundRect.mockClear();
+    renderer.render(snap, 1048, 1 / 60, 'p1');
+    const plaqueRoundRects = ctx.roundRect.mock.calls.filter(
+      (c) => Number(c[0]) === 28 && Number(c[3]) === 24,
+    );
+    expect(plaqueRoundRects.map((c) => Number(c[1]))).toEqual([118, 116]);
     renderer.dispose();
 
     // Backdrop overdraw elimination: loaded stageImg skips sky gradient fillRect & motes/vignette gate

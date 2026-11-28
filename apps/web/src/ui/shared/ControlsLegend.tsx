@@ -95,19 +95,19 @@ export function ControlsLegend({ variant }: ControlsLegendProps): JSX.Element {
         {MANUAL_GROUP_ORDER.map((group, idx) => (
           <section
             key={group.id}
-            className={idx > 0 ? 'border-t border-[var(--border-hairline)] pt-4' : undefined}
+            className={idx > 0 ? 'border-t-2 border-[#181412] pt-4' : undefined}
           >
             <h3 className={`va-text-body font-extrabold ${group.headingClass}`}>
               {messages.startScreen[group.headingKey]}
             </h3>
-            <ul className="mt-2.5 divide-y divide-[var(--border-hairline)]">
+            <ul className="mt-2.5 space-y-1.5">
               {group.bindingIds.map((bindingId) => {
                 const entry = BINDING_BY_ID.get(bindingId);
                 if (!entry) return null;
                 return (
                   <li
                     key={entry.id}
-                    className="flex items-center justify-between gap-4 py-2.5 first:pt-1 last:pb-1"
+                    className="va-stat-rune-tile flex items-center justify-between gap-4 rounded-xl px-3.5 py-2"
                   >
                     <span className="va-text-body font-semibold text-[var(--ink-primary)]">
                       {messages.controls[entry.labelField]}
@@ -133,11 +133,11 @@ export function ControlsLegend({ variant }: ControlsLegendProps): JSX.Element {
           return (
             <li
               key={entry.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)]/75 px-3.5 py-2.5"
+              className="va-stat-rune-tile flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5"
             >
               <span
                 title={label}
-                className="va-text-sm min-w-0 font-medium leading-snug text-[var(--ink-primary)]/90"
+                className="va-text-sm min-w-0 font-semibold leading-snug text-[var(--ink-primary)]"
               >
                 {label}
               </span>
@@ -152,10 +152,10 @@ export function ControlsLegend({ variant }: ControlsLegendProps): JSX.Element {
   }
 
   return (
-    <div className="va-pop-in pointer-events-none fixed bottom-[92px] left-3 z-35 hidden max-w-[92vw] flex-wrap items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel-glass)] px-3 py-2 text-[12px] font-semibold text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] sm:flex">
+    <div className="va-pop-in va-crest-plaque pointer-events-none fixed bottom-[92px] left-3 z-35 hidden max-w-[92vw] flex-wrap items-center gap-2 rounded-xl px-3.5 py-2 text-[12px] font-bold text-[var(--ink-primary)] sm:flex">
       {CONTROL_BINDINGS.map((entry, idx) => (
         <Fragment key={entry.id}>
-          {idx > 0 && <span className="text-[var(--border-strong)]">·</span>}
+          {idx > 0 && <span className="text-[#d4a44a]/65">·</span>}
           <span className="inline-flex items-center gap-1">
             <Keycap {...(entry.accent ? { accent: entry.accent } : {})}>
               {messages.controls[entry.keyField]}

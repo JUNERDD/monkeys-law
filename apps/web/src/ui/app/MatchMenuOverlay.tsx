@@ -78,11 +78,11 @@ function MatchMenuOverlayInner({
           }}
           title={messages.matchMenu.buttonTitle}
           aria-label={messages.matchMenu.buttonTitle}
-          className="pointer-events-auto fixed bottom-3 left-3 z-[48] inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-panel)]/95 px-3 text-[12px] font-extrabold text-[var(--ink-primary)] shadow-[var(--shadow-panel)] ring-1 ring-[var(--border-ink)] transition-[border-color,background-color] duration-150 hover:border-[var(--accent-bright)] hover:bg-[var(--surface-elevated)]"
+          className="va-hardware-switch pointer-events-auto fixed bottom-3 left-3 z-[48] inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-black tracking-wide"
         >
-          <ArenaIcon name="menu" size={15} className="shrink-0 text-[var(--tone-warning)]" />
+          <ArenaIcon name="menu" size={15} className="shrink-0 text-[#F4C430]" />
           <span>{messages.matchMenu.buttonLabel}</span>
-          <span className="hidden rounded border border-[var(--border-hairline)] bg-[var(--surface-input)] px-1 py-0.5 text-[10px] font-bold leading-none text-[var(--ink-muted)] sm:inline">
+          <span className="hidden rounded-[4px] border-[1.5px] border-[#181412] bg-[#121915] px-1.5 py-0.5 text-[9.5px] font-black leading-none text-[#F4D474] shadow-[inset_0_1px_0_rgba(244,196,48,0.2)] sm:inline">
             Esc
           </span>
         </button>

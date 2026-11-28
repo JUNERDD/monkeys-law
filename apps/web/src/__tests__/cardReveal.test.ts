@@ -1,3 +1,4 @@
+import { CAMPAIGN_RELICS } from '@monkeys-law/shared';
 import type { ActiveRuleSlot, RuleEvictedMessage } from '@monkeys-law/shared';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -11,6 +12,9 @@ import {
   isLegendaryRevealFairness,
 } from '../ui/CardReveal.js';
 import type { CardRevealProps } from '../ui/CardReveal.js';
+import { WishEvictionPanel } from '../ui/WishEvictionPanel.js';
+import { RelicGlyph, VIBE_EMOJIS, VibeEmoteGlyph } from '../ui/icons/cardEmblems.js';
+import { GuaranteedRelicTag, RelicIconTile } from '../ui/shared/RelicBadge.js';
 
 function makeSlot(
   id: string,
@@ -155,6 +159,72 @@ describe('CardReveal component rendering', () => {
     expect(html).toContain('重力风暴');
     expect(html).toContain('全员失重坠落。');
     expect(html).toContain('/art/card-back-legendary.jpg');
+    expect(html).toContain('va-edict-tablet-legendary');
     expect(html).not.toContain('va-shred-evict');
+  });
+
+  it('uses forged obsidian-lacquer edict tablet classes and renders cel-vector SVG glyphs without raw Unicode emojis in relics and vibe buttons', () => {
+    const cards = [
+      makeSlot('r1', 'symmetric', { title: 'Bouncy Floor', category: 'physics' }, 0),
+      makeSlot('r2', 'monkey_paw_twist', { title: 'Anvil Rain', category: 'hazard' }, 1),
+    ];
+    const html = renderCardReveal('en', {
+      round: 2,
+      cards,
+      evictedRules: [
+        {
+          type: 'RULE_EVICTED',
+          ruleId: 'old',
+          title: 'Old Law',
+          slotIndex: 0,
+          reason: 'slot_limit',
+        },
+      ],
+    });
+    expect(html).toContain('va-edict-tablet');
+    expect(html).toContain('va-edict-tablet-legendary');
+    expect(html).toContain('va-edict-shred-strip');
+    expect(html).toContain('va-stamped-tag');
+
+    for (const relic of CAMPAIGN_RELICS) {
+      const glyphHtml = renderToStaticMarkup(createElement(RelicGlyph, { relicId: relic.id }));
+      expect(glyphHtml, relic.id).toContain('<svg');
+      expect(glyphHtml, relic.id).not.toContain(relic.iconEmoji);
+
+      const tileHtml = renderToStaticMarkup(
+        createElement(
+          I18nProvider,
+          { initialLocale: 'en' },
+          createElement(RelicIconTile, { relicId: relic.id }),
+          createElement(GuaranteedRelicTag, { relicId: relic.id }),
+        ),
+      );
+      expect(tileHtml, relic.id).toContain('<svg');
+      expect(tileHtml, relic.id).not.toContain(relic.iconEmoji);
+    }
+
+    for (const emoji of VIBE_EMOJIS) {
+      const emoteHtml = renderToStaticMarkup(createElement(VibeEmoteGlyph, { emoji }));
+      expect(emoteHtml, emoji).toContain('<svg');
+      expect(emoteHtml, emoji).not.toContain(emoji);
+    }
+
+    const panelHtml = renderToStaticMarkup(
+      createElement(
+        I18nProvider,
+        { initialLocale: 'en' },
+        createElement(WishEvictionPanel, {
+          showLockedNotice: true,
+          activeRules: cards,
+          votedRuleId: null,
+          onVoteEvict: () => {},
+          onVibeReact: () => {},
+        }),
+      ),
+    );
+    expect(panelHtml).toContain('<svg');
+    for (const emoji of VIBE_EMOJIS) {
+      expect(panelHtml).not.toContain(`>${emoji}<`);
+    }
   });
 });

@@ -69,7 +69,7 @@ export function executeStartMatch(ctx: MatchLifecycleContext): {
     }
 
     ctx.rules.unloadAllActiveRules();
-    ctx.pve.resetRunState();
+    ctx.pve.resetRunState({ preserveActiveTownBuff: true });
     ctx.wishFlow.resetForNewMatch(false);
     ctx.setAwards(undefined);
     world.round = 0;
@@ -220,6 +220,7 @@ export function advanceMatchPhase(
   switch (world.phase) {
     case 'LOBBY_WARMUP':
     case 'WORLD_MAP':
+    case 'PVE_TOWN':
       break;
     case 'PVE_CROSSROADS':
       ctx.pve.handleCrossroadsTick();

@@ -6,10 +6,11 @@ import {
   markActionReleased,
 } from './actionLatch.js';
 import type { ActionLatchState } from './actionLatch.js';
-import { buildSampledInputFrame, isFrameActive, recomputeAimFromPointer } from './frameSampler.js';
+import { buildSampledInputFrame, recomputeAimFromPointer } from './frameSampler.js';
 import type { AimTrackerState } from './frameSampler.js';
 import { createGamepadState, resetGamepadState } from './gamepad.js';
 import type { GamepadButtonState } from './gamepad.js';
+import { IdleInputGate } from './idleThrottle.js';
 import {
   applyKeyboardPress,
   applyKeyboardRelease,
@@ -27,11 +28,13 @@ export type { InputControllerOptions, InputFramePayload, LocalAimSnapshot };
 const MIN_IMMEDIATE_FLUSH_MS = 8;
 
 /**
- * Event-driven + 30Hz heartbeat platform-fighter input controller merging keyboard, mouse, and Gamepad API.
+ * Event-driven + 30Hz active / 4Hz idle-keepalive platform-fighter input controller
+ * merging keyboard, mouse, and Gamepad API.
  */
 export class InputController {
   private readonly options: InputControllerOptions;
   private readonly tickMs: number;
+  private readonly idleGate: IdleInputGate;
   private readonly pressedKeys = new Set<string>();
   private readonly latches: ActionLatchState = createActionLatchState();
   private readonly gamepadState: GamepadButtonState = createGamepadState();
@@ -48,8 +51,6 @@ export class InputController {
   private paused = false;
   private beltScrollMode = false;
   private composing = false;
-  private lastEmittedActive = false;
-  private lastEmitMs = Number.NEGATIVE_INFINITY;
 
   private targetWindow: Window | null = null;
   private targetDocument: Document | null = null;
@@ -60,6 +61,7 @@ export class InputController {
   constructor(options: InputControllerOptions) {
     this.options = options;
     this.tickMs = options.tickMs ?? TICK_MS;
+    this.idleGate = new IdleInputGate(options.idleKeepaliveMs);
   }
 
   setPaused(paused: boolean): void {
@@ -136,8 +138,7 @@ export class InputController {
       this.canvasEl.removeEventListener('contextmenu', this.handleContextMenu);
       this.canvasEl = null;
     }
-    this.lastEmittedActive = false;
-    this.lastEmitMs = Number.NEGATIVE_INFINITY;
+    this.idleGate.reset();
     this.clearTransientState();
   }
 
@@ -149,19 +150,16 @@ export class InputController {
   }
 
   private canTransmit(): boolean {
-    if (this.timer === null) {
-      return false;
-    }
+    if (this.timer === null) return false;
     if (this.options.canEmitInput && !this.options.canEmitInput()) {
-      this.lastEmittedActive = false;
+      this.idleGate.lastEmittedActive = false;
       return false;
     }
     return true;
   }
 
   private dispatchFrame(frame: InputFramePayload, nowMs: number): void {
-    this.lastEmitMs = nowMs;
-    this.lastEmittedActive = isFrameActive(frame);
+    this.idleGate.recordEmitted(frame, nowMs);
     this.options.onInputFrame(frame);
   }
 
@@ -174,28 +172,22 @@ export class InputController {
   }
 
   private flushStopFrameIfNeeded(): void {
-    if (!this.canTransmit() || !this.lastEmittedActive) {
-      return;
-    }
+    if (!this.canTransmit() || !this.idleGate.lastEmittedActive) return;
     this.clearDeferredFlush();
     this.dispatchFrame(this.sampleFrame(), Date.now());
-    this.lastEmittedActive = false;
+    this.idleGate.lastEmittedActive = false;
   }
 
   private emitImmediateNow(): void {
-    if (!this.canTransmit() || this.isPaused()) {
-      return;
-    }
+    if (!this.canTransmit() || this.isPaused()) return;
     this.clearDeferredFlush();
     this.dispatchWithRisingEdge(Date.now());
   }
 
   private scheduleImmediateFlush(): void {
-    if (!this.canTransmit() || this.isPaused()) {
-      return;
-    }
+    if (!this.canTransmit() || this.isPaused()) return;
     const nowMs = Date.now();
-    const elapsedMs = nowMs - this.lastEmitMs;
+    const elapsedMs = nowMs - this.idleGate.lastEmitMs;
     if (elapsedMs >= MIN_IMMEDIATE_FLUSH_MS) {
       this.emitImmediateNow();
       return;
@@ -210,15 +202,30 @@ export class InputController {
   }
 
   private emitScheduledFrame(): void {
-    if (!this.canTransmit()) {
-      return;
-    }
+    if (!this.canTransmit()) return;
     if (this.isPaused()) {
       this.flushStopFrameIfNeeded();
       return;
     }
     const nowMs = Date.now();
-    if (nowMs - this.lastEmitMs < this.tickMs * 0.5 && !hasPendingRisingEdge(this.latches)) {
+    if (
+      nowMs - this.idleGate.lastEmitMs < this.tickMs * 0.5 &&
+      !hasPendingRisingEdge(this.latches)
+    ) {
+      return;
+    }
+    if (
+      this.idleGate.shouldSuppress(
+        nowMs,
+        this.pressedKeys,
+        this.mouseLeftDown,
+        this.latches,
+        this.gamepadState,
+        this.aim,
+        this.options,
+        this.deferredFlushTimer !== null,
+      )
+    ) {
       return;
     }
     this.clearDeferredFlush();
@@ -226,16 +233,10 @@ export class InputController {
   }
 
   handleKeyDown = (ev: KeyDownEventLike): void => {
-    if (ev.isComposing || ev.keyCode === 229 || ev.key === 'Process' || this.composing) {
-      return;
-    }
-    if (ev.metaKey || ev.ctrlKey || ev.altKey) {
-      return;
-    }
+    if (ev.isComposing || ev.keyCode === 229 || ev.key === 'Process' || this.composing) return;
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
     this.options.onUserGesture?.();
-    if (this.paused || isEditableElement(ev.target) || this.isInputElementFocused()) {
-      return;
-    }
+    if (this.paused || isEditableElement(ev.target) || this.isInputElementFocused()) return;
     const result = applyKeyboardPress(
       ev.code,
       ev.repeat,
@@ -244,12 +245,8 @@ export class InputController {
       this.options,
       this.beltScrollMode,
     );
-    if (result.handled) {
-      ev.preventDefault();
-    }
-    if (result.actionTriggered || result.changed) {
-      this.scheduleImmediateFlush();
-    }
+    if (result.handled) ev.preventDefault();
+    if (result.actionTriggered || result.changed) this.scheduleImmediateFlush();
   };
 
   handleKeyUp = (ev: Pick<KeyboardEvent, 'code'>): void => {
@@ -268,19 +265,13 @@ export class InputController {
     ev: Pick<MouseEvent, 'button' | 'clientX' | 'clientY'> & { preventDefault?: () => void },
   ): void => {
     this.options.onUserGesture?.();
-    if (this.isPaused()) {
-      return;
-    }
+    if (this.isPaused()) return;
     this.aim.pointerX = ev.clientX;
     this.aim.pointerY = ev.clientY;
     recomputeAimFromPointer(this.aim, this.options);
     const res = applyMouseButtonPress(ev, this.pressedKeys, this.latches, this.options);
-    if (res.setMouseLeftDown) {
-      this.mouseLeftDown = true;
-    }
-    if (res.triggered) {
-      this.scheduleImmediateFlush();
-    }
+    if (res.setMouseLeftDown) this.mouseLeftDown = true;
+    if (res.triggered) this.scheduleImmediateFlush();
   };
 
   handleMouseUp = (ev: Pick<MouseEvent, 'button'>): void => {

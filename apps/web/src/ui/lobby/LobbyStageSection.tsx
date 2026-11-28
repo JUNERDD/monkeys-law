@@ -34,20 +34,17 @@ export function LobbyStageSection({
 
   if (isPve) {
     return (
-      <section
-        data-testid="pve-mission-stage-preview"
-        className="border-t border-[var(--border-hairline)] pt-5"
-      >
+      <section data-testid="pve-mission-stage-preview" className="border-t-2 border-[#181412] pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="va-text-body font-bold text-[var(--ink-primary)]">
             {messages.pve.missionStageLabel}
           </h4>
-          <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-input)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ink-muted)]">
+          <span className="rounded-[6px] border-[1.5px] border-[#181412] bg-[#121a15] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--ink-muted)] shadow-[0_1.5px_0_#12100e]">
             {messages.pve.missionStageLockedBadge}
           </span>
         </div>
 
-        <div className="mt-3 grid grid-cols-1 overflow-hidden rounded-xl border-2 border-[#d4a44a]/65 bg-[var(--surface-input)] shadow-[0_4px_0_#09120c] sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="mt-3 grid grid-cols-1 overflow-hidden rounded-xl border-[2.5px] border-[#181412] bg-[#121c16] shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/45 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
           <div className="relative w-full">
             <ArtImage
               src={activeMapEntry.artPath}
@@ -86,7 +83,7 @@ export function LobbyStageSection({
   }
 
   return (
-    <section className="border-t border-[var(--border-hairline)] pt-5">
+    <section className="border-t-2 border-[#181412] pt-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="va-text-body font-bold text-[var(--ink-primary)]">
           {messages.lobby.arenaMap}
@@ -145,14 +142,14 @@ export function LobbyStageSection({
         })}
       </div>
 
-      <p className="va-text-sm mt-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)]/75 px-3 py-2 text-[var(--ink-muted)]">
+      <p className="va-text-sm mt-3 rounded-xl border-2 border-[#181412] bg-[#101813] px-3 py-2 text-[var(--ink-muted)] shadow-[inset_0_2px_3px_rgba(0,0,0,0.45)]">
         <span className="font-bold text-[var(--ink-primary)]">{activeMapText.name}: </span>
         {activeMapText.featureSummary}
       </p>
 
       {roomState.loadedDeck && (
-        <div className="mt-3 rounded-xl border border-[var(--tone-warning)]/40 border-l-[3px] border-l-[var(--tone-warning)] bg-[var(--surface-input)]/90 px-3.5 py-2.5">
-          <div className="va-text-sm font-bold text-[var(--ink-primary)]">
+        <div className="mt-3 rounded-xl border-2 border-[#181412] border-l-4 border-l-[#f4c430] bg-[#211a0d] px-3.5 py-2.5 shadow-[0_2.5px_0_#12100e]">
+          <div className="va-text-sm font-extrabold text-[var(--ink-primary)]">
             {messages.lobby.deckTitle(roomState.loadedDeck.title ?? roomState.loadedDeck.deckId)}
           </div>
           <p className="va-text-sm mt-0.5 text-[var(--ink-muted)]">

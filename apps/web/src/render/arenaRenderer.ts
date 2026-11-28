@@ -65,6 +65,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     'high',
   );
   private currentFps: number | null = null;
+  private packetLossPct: number | null = null;
 
   private readonly camera = new ArenaCamera();
   private readonly particleSystem = new ParticleSystem();
@@ -150,6 +151,10 @@ export class CanvasArenaRenderer implements ArenaRenderer {
   }
   setCurrentFps(fps: number | null): void {
     this.currentFps = fps !== null && Number.isFinite(fps) ? Math.max(0, Math.round(fps)) : null;
+  }
+  setPacketLossPct(lossPct: number | null): void {
+    this.packetLossPct =
+      lossPct !== null && Number.isFinite(lossPct) ? clamp(lossPct, 0, 100) : null;
   }
   setSafeInsets(insets: ViewportSafeInsets): void {
     this.camera.setSafeInsets(insets);
@@ -318,6 +323,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
       viewport: this.camera.getWorldViewportBounds(140),
       profile: this.graphicsProfile,
       currentFps: this.currentFps,
+      packetLossPct: this.packetLossPct,
     });
   }
 

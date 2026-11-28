@@ -1,5 +1,6 @@
 import {
   ANNOUNCE_MAX_LEN,
+  DT,
   MAX_ACTIVE_COMBATANTS,
   clamp,
   getDifficultyPreset,
@@ -17,6 +18,14 @@ import {
   spawnSingleZoneMinion,
   stepBeltZoneHazard,
 } from './scrollZoneHazards.js';
+import {
+  awardOutpostDefenseClearBonus,
+  countZoneTotalExpectedEnemies,
+  ensureBeltZonePropsSpawned,
+  stepOutpostDefenseTimer,
+  stepZoneReinforcementWaves,
+  triggerWayfarerCampEncounter,
+} from './scrollZoneMechanics.js';
 import { drainPendingWaveSpawns, spawnPveActor } from './spawner.js';
 
 export { spawnSingleZoneMinion };
@@ -33,26 +42,48 @@ export function activateScrollZone(world: WorldState, zoneIndex: number): void {
     return;
   }
 
+  ensureBeltZonePropsSpawned(world, spec, zoneIndex);
+  ensureBeltZonePropsSpawned(world, spec, zoneIndex + 1);
+
   pve.scrollZoneIndex = zoneIndex;
   pve.scrollZoneActive = true;
+  pve.scrollZoneElapsedSec = 0;
+  pve.scrollZoneTriggeredReinforcements = (zone.reinforcementWaves ?? []).map(() => false);
+  pve.scrollZoneHoldoutRemainingSec =
+    zone.kind === 'outpost_defense' ? Math.max(1, zone.holdoutSeconds ?? 18) : 0;
+  pve.scrollZoneCampCompleted = false;
   pve.scrollZoneHazardTimer = 3.5;
   pve.waveIndex = zoneIndex + 1;
   world.round = pve.waveIndex;
   pve.enemiesDefeatedInWave = 0;
   pve.waveElapsedSec = 0;
-  pve.waveKind = zone.kind === 'boss_arena' ? 'boss_battle' : 'elimination';
+  pve.waveKind =
+    zone.kind === 'boss_arena'
+      ? 'boss_battle'
+      : zone.kind === 'outpost_defense'
+        ? 'beacon_holdout'
+        : 'elimination';
+  pve.waveTimeLeftSec = zone.kind === 'outpost_defense' ? pve.scrollZoneHoldoutRemainingSec : null;
   pve.waveObjectiveLabel =
     zone.kind === 'boss_arena'
       ? 'Defeat the Chapter Boss'
       : zone.kind === 'gate_breach'
         ? 'Breach the Castle Gate & Clear Foes'
-        : `Clear Zone ${zoneIndex + 1}/${spec.zones.length}`;
+        : zone.kind === 'outpost_defense'
+          ? 'Hold the Outpost & Repel Waves'
+          : zone.kind === 'wayfarer_camp'
+            ? 'Secure the Wayfarer Camp'
+            : `Clear Zone ${zoneIndex + 1}/${spec.zones.length}`;
   pve.waveObjectiveLabelZh =
     zone.kind === 'boss_arena'
       ? '击败章节首领'
       : zone.kind === 'gate_breach'
         ? '轰碎城门并消灭守军'
-        : `清空第 ${zoneIndex + 1}/${spec.zones.length} 战区`;
+        : zone.kind === 'outpost_defense'
+          ? '坚守前哨据点并击退援军'
+          : zone.kind === 'wayfarer_camp'
+            ? '肃清伏兵并解救旅人营地'
+            : `清空第 ${zoneIndex + 1}/${spec.zones.length} 战区`;
 
   pve.scrollBounds = {
     minX: zone.lockMinX,
@@ -82,7 +113,6 @@ export function activateScrollZone(world: WorldState, zoneIndex: number): void {
   const laneMin = bp.minZ + 22;
   const laneMax = bp.maxZ - 22;
   const laneSpan = Math.max(20, laneMax - laneMin);
-  let queued = 0;
   for (const entry of zone.spawns) {
     const count =
       entry.role === 'minion' ? Math.max(1, entry.count + preset.pve.waveSizeBonus) : entry.count;
@@ -99,14 +129,13 @@ export function activateScrollZone(world: WorldState, zoneIndex: number): void {
         spawnMaxX: zone.lockMaxX - 80,
         spawnZ: zLane,
       });
-      queued += 1;
     }
   }
 
   if (zoneIndex === 0) {
     applyCrossroadsWaveTwistIfPending(world, zone);
   }
-  pve.waveObjectiveTarget = Math.max(1, queued);
+  pve.waveObjectiveTarget = countZoneTotalExpectedEnemies(zone, preset.pve.waveSizeBonus);
   pve.waveObjectiveProgress = 0;
 
   drainPendingWaveSpawns(world, 0);
@@ -188,7 +217,9 @@ export function stepBeltScrollZones(world: WorldState): boolean {
     return true;
   }
 
-  // 2. Active locked zone: tick zone hazards & check completion
+  // 2. Active locked zone: tick elapsed time, reinforcements, hazards & holdout timer
+  pve.scrollZoneElapsedSec += DT;
+  const hasPendingReinforcements = stepZoneReinforcementWaves(world, currentZone);
   stepBeltZoneHazard(world, currentZone);
 
   let activeEnemies = pve.pendingSpawns.length;
@@ -198,6 +229,22 @@ export function stepBeltScrollZones(world: WorldState): boolean {
       activeEnemies += 1;
     }
   }
+  const holdoutActive = stepOutpostDefenseTimer(
+    world,
+    currentZone,
+    activeEnemies,
+    hasPendingReinforcements,
+  );
+  if (holdoutActive) {
+    activeEnemies = pve.pendingSpawns.length;
+    for (let i = 0; i < world.players.length; i++) {
+      const p = world.players[i];
+      if (p && p.team === 'enemies' && (p.lifecycle === 'ALIVE' || p.lifecycle === 'FALLING')) {
+        activeEnemies += 1;
+      }
+    }
+  }
+
   const hasBlockingGate = world.arena.props.some(
     (pr) =>
       pr.kind === 'castle_gate' &&
@@ -223,6 +270,7 @@ export function stepBeltScrollZones(world: WorldState): boolean {
         }
       }
       pve.pendingSpawns.length = 0;
+      pve.scrollZoneTriggeredReinforcements = pve.scrollZoneTriggeredReinforcements.map(() => true);
       pve.waveObjectiveProgress = pve.waveObjectiveTarget;
       pve.scrollZoneClearedFlags[pve.scrollZoneIndex] = true;
       pve.scrollZoneActive = false;
@@ -233,9 +281,22 @@ export function stepBeltScrollZones(world: WorldState): boolean {
   }
 
   pve.waveObjectiveProgress = Math.min(pve.waveObjectiveTarget, pve.enemiesDefeatedInWave);
-  if (activeEnemies === 0 && !hasBlockingGate && !hasCorruptedCrystal) {
+  if (
+    !hasPendingReinforcements &&
+    !holdoutActive &&
+    activeEnemies === 0 &&
+    !hasBlockingGate &&
+    !hasCorruptedCrystal
+  ) {
+    if (currentZone.kind === 'outpost_defense') {
+      awardOutpostDefenseClearBonus(world);
+    } else if (currentZone.kind === 'wayfarer_camp' && currentZone.campEncounter) {
+      triggerWayfarerCampEncounter(world, currentZone.campEncounter);
+    }
+
     pve.scrollZoneClearedFlags[pve.scrollZoneIndex] = true;
     pve.scrollZoneActive = false;
+    pve.waveTimeLeftSec = null;
     cleanupPveEnemyHazards(world);
     reviveDownedHeroesOnWaveClear(world);
 
@@ -246,6 +307,7 @@ export function stepBeltScrollZones(world: WorldState): boolean {
       return true;
     }
 
+    ensureBeltZonePropsSpawned(world, spec, nextIdx);
     pve.scrollZoneIndex = nextIdx;
     pve.waveIndex = nextIdx + 1;
     world.round = pve.waveIndex;

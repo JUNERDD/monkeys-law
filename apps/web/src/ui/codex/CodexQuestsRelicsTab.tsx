@@ -3,8 +3,10 @@ import type { CampaignRelicId, SideQuestId } from '@monkeys-law/shared';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
+import { RelicCrestGlyph } from '../icons/hudEmblems.js';
 import { CampaignMissionCard } from '../shared/CampaignMissionCard.js';
 import { RelicRarityPill } from '../shared/RelicBadge.js';
+import { CodexTownsBountiesSection } from './CodexTownsBountiesSection.js';
 
 export interface CodexQuestsRelicsTabProps {
   readonly clearedQuestsSet: ReadonlySet<SideQuestId>;
@@ -35,30 +37,32 @@ export function CodexQuestsRelicsTab({
         </div>
       </section>
 
-      <section className="border-t border-[var(--border-hairline)] pt-4">
-        <h3 className="va-text-body font-bold text-[var(--ink-primary)]">
+      <section className="border-t-2 border-[#181412] pt-4">
+        <h3 className="va-text-body font-extrabold text-[var(--ink-primary)]">
           {messages.pve.relicsSubheading}
         </h3>
-        <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {CAMPAIGN_RELICS.map((relic) => {
             const isActive = activeRelicsSet.has(relic.id);
             const isLegendary = relic.rarity === 'legendary';
             return (
               <div
                 key={relic.id}
-                className={`flex items-start gap-2.5 rounded-xl border p-2.5 ${
+                className={`flex items-start gap-2.5 rounded-xl border-2 border-[#181412] p-2.5 shadow-[0_3px_0_#12100e] ${
                   isActive
-                    ? 'border-[var(--accent-bright)] bg-[var(--surface-elevated)] ring-1 ring-[var(--accent-bright)]'
+                    ? 'bg-[#223529] ring-1 ring-inset ring-[var(--accent-bright)]'
                     : isLegendary
-                      ? 'border-[#f4c430]/40 bg-[#231b0b]/55'
-                      : 'border-[var(--border-hairline)] bg-[var(--surface-input)]'
+                      ? 'bg-[#261d0d] ring-1 ring-inset ring-[#f4c430]/55'
+                      : 'bg-[#131d17] ring-1 ring-inset ring-[#d4a44a]/22'
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-stage)] text-lg leading-none"
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-[#181412] shadow-[0_2px_0_#12100e] ${
+                    isLegendary ? 'bg-[#1b1409]' : 'bg-[#0e1712]'
+                  }`}
                 >
-                  {relic.iconEmoji}
+                  <RelicCrestGlyph relicId={relic.id} size={22} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1.5">
@@ -81,6 +85,8 @@ export function CodexQuestsRelicsTab({
           })}
         </div>
       </section>
+
+      <CodexTownsBountiesSection />
     </div>
   );
 }

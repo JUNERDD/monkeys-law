@@ -46,13 +46,17 @@ function clearPveMissionToPhase(
   opts?: { readonly assertUntimed?: boolean },
 ): { readonly sawGoArrowAdvance: boolean } {
   let sawGoArrowAdvance = false;
-  for (let guard = 0; guard < 40 && room.machine.getPhase() !== targetPhase; guard++) {
+  for (let guard = 0; guard < 60 && room.machine.getPhase() !== targetPhase; guard++) {
     const phase = room.machine.getPhase();
     if (phase === 'ROUND_ACTIVE') {
       const pve = room.machine.world.pve;
+      const curBeltZone =
+        pve && pve.stageStyle === 'belt_scroll' && isMainChapterId(pve.missionId)
+          ? getPveScrollStage(pve.missionId).zones[pve.scrollZoneIndex]
+          : undefined;
       if (opts?.assertUntimed) {
         expect(room.machine.world.phaseTimeLeftSec).toBe(0);
-        if (pve) {
+        if (pve && curBeltZone?.kind !== 'outpost_defense') {
           expect(pve.waveTimeLeftSec).toBeNull();
         }
       }
@@ -85,6 +89,8 @@ function clearPveMissionToPhase(
             room.machine.world.arena.props.splice(i, 1);
           }
         }
+        pve.scrollZoneHoldoutRemainingSec = 0;
+        pve.scrollZoneTriggeredReinforcements.fill(true);
       } else {
         for (let i = room.machine.world.arena.props.length - 1; i >= 0; i--) {
           if (room.machine.world.arena.props[i]?.corrupted) {
@@ -154,6 +160,7 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     room.stopLoop();
 
     expect(room.machine.getConfig().matchMode).toBe('pve_campaign');
+    expect(room.machine.getConfig().autoFillBots).toBe(false);
     expect(room.machine.getConfig().difficulty).toBe('hard');
     expect(room.machine.getConfig().campaignMissionId).toBe('ch2_emerald_canopy');
     expect(room.machine.getConfig().mapId).toBe('emerald_canopy');
@@ -327,10 +334,11 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     );
     expect(guestBriefing.state.pveState?.completedChapters).toContain('ch1_crownhold_keep');
     expect(guestBriefing.state.pveState?.discoveredSecrets).toContain('easter_golden_paw');
-    // Default autoFillBots=true fills to 4 squad heroes (2 humans + 2 ally bots, always <= MAX_PLAYERS)
+    // Default PvE autoFillBots=false keeps the exact 2 human heroes with zero unsolicited bot allies
+    expect(guestBriefing.state.config.autoFillBots).toBe(false);
     const squadHeroCount = guestBriefing.state.players.length;
-    expect(squadHeroCount).toBeGreaterThanOrEqual(2);
-    expect(squadHeroCount).toBeLessThanOrEqual(MAX_PLAYERS);
+    expect(squadHeroCount).toBe(2);
+    expect(guestBriefing.state.players.every((p) => !p.isBot)).toBe(true);
     await room.waitForInFlightCompiles();
 
     // Host skips story -> enters Wave 1 combat

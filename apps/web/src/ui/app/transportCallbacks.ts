@@ -105,7 +105,9 @@ export function resetRoomSessionState(
 }
 
 export interface TransportCallbackDeps extends RoomSessionResetDeps {
-  readonly transport: Pick<GameTransport, 'updateRoomConfig'>;
+  readonly transport: Pick<GameTransport, 'updateRoomConfig'> & {
+    readonly isLocalSolo?: () => boolean;
+  };
   readonly sfx: Pick<
     SfxEngine,
     'play' | 'playAnnouncer' | 'stopStoryNarration' | 'setBgmForPhase' | 'clearListenerPosition'
@@ -114,6 +116,8 @@ export interface TransportCallbackDeps extends RoomSessionResetDeps {
   readonly mergeServerPveProgress: (
     pveState: PackedPveState | undefined,
     localPlayerId?: string | null,
+    phase?: GamePhase,
+    clearActiveTownBuff?: boolean,
   ) => void;
   readonly pushToast: (
     text: string,
@@ -151,7 +155,7 @@ export function createTransportCallbacks(deps: TransportCallbackDeps): GameTrans
       deps.setLocalPlayerId(msg.playerId);
       deps.setErrorBanner(null);
       deps.setConnectingAction(false);
-      if (typeof window !== 'undefined') {
+      if (typeof window !== 'undefined' && !transport.isLocalSolo?.()) {
         window.history.replaceState(null, '', `/room/${encodeURIComponent(msg.roomCode)}`);
       }
       if (refs.pendingDeckConfigRef.current) {
@@ -167,6 +171,8 @@ export function createTransportCallbacks(deps: TransportCallbackDeps): GameTrans
       }
     },
     onRoomState: (msg) => {
+      const prevPhase = refs.currentPhaseRef.current;
+      const wasPve = refs.isPveModeRef.current;
       refs.currentPhaseRef.current = msg.state.phase;
       refs.isPveModeRef.current = isPveMatchMode(msg.state.config.matchMode);
       if (msg.state.phase !== 'ROUND_INTRO') {
@@ -175,7 +181,16 @@ export function createTransportCallbacks(deps: TransportCallbackDeps): GameTrans
       deps.setRoomState(msg.state);
       deps.setHudSnapshot((prev) => reconcileHudSnapshotWithRoomState(prev, msg.state));
       deps.setWishSlotsOverride(null);
-      mergeServerPveProgress(msg.state.pveState, refs.localPlayerIdRef.current);
+      const returnedFromActivePveRun =
+        (wasPve || refs.isPveModeRef.current) &&
+        prevPhase !== 'LOBBY_WARMUP' &&
+        msg.state.phase === 'LOBBY_WARMUP';
+      mergeServerPveProgress(
+        msg.state.pveState,
+        refs.localPlayerIdRef.current,
+        msg.state.phase,
+        returnedFromActivePveRun,
+      );
       const localSummary = msg.state.players.find((p) => p.id === refs.localPlayerIdRef.current);
       if (localSummary) {
         deps.setSelectedFighterId(localSummary.fighterId);

@@ -52,7 +52,7 @@ export function HostByokModal({
         <button
           type="button"
           onClick={controller.handleClose}
-          className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-input)] px-2.5 py-1.5 font-semibold text-[var(--ink-muted)] transition-[border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+          className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 font-extrabold"
         >
           <ArenaIcon name="close" size={15} />
           <span>{messages.common.close}</span>
@@ -60,8 +60,8 @@ export function HostByokModal({
       }
     >
       {/* Preserved Green RAM-Only Zero-Persistence Security Guarantee Banner */}
-      <div className="border-l-2 border-[var(--tone-success)] bg-[var(--surface-tint)] py-2.5 pl-3.5 pr-3">
-        <div className="va-text-sm flex items-center gap-1.5 font-bold text-[var(--tone-success)]">
+      <div className="rounded-xl border-2 border-[#181412] border-l-4 border-l-[var(--tone-success)] bg-[#102419] py-2.5 pl-3.5 pr-3 shadow-[0_2.5px_0_#12100e]">
+        <div className="va-text-sm flex items-center gap-1.5 font-extrabold text-[var(--tone-success)]">
           <ArenaIcon name="shield" size={15} />
           <span>{messages.byokModal.securityTitle}</span>
         </div>
@@ -73,7 +73,7 @@ export function HostByokModal({
           <button
             type="button"
             onClick={() => controller.setShowCatalog(false)}
-            className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-input)] px-2.5 py-1 font-semibold text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+            className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 font-extrabold"
           >
             <ArenaIcon name="arrowLeft" size={14} />
             <span>{messages.byokModal.backToConfig}</span>

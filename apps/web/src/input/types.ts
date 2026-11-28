@@ -26,6 +26,7 @@ export interface InputControllerOptions {
   readonly onLocalThrowItem?: (ctx?: LocalActionContext) => void;
   readonly onUserGesture?: () => void;
   readonly tickMs?: number;
+  readonly idleKeepaliveMs?: number;
 }
 
 export type RisingEdgeAction =

@@ -1,4 +1,8 @@
-import { DEFAULT_FIGHTER_ID } from '@monkeys-law/shared';
+import {
+  CLIENT_INTERP_DELAY_MS,
+  CLIENT_SNAPSHOT_BUFFER_SIZE,
+  DEFAULT_FIGHTER_ID,
+} from '@monkeys-law/shared';
 import type {
   ActiveRuleSlot,
   FighterId,
@@ -22,6 +26,8 @@ import { fetchProviderAccess } from '../../transport/providerApi.js';
 import type { AnnouncementToast } from '../banners/CombatAlertOverlays.js';
 import { readStoredCameraMode } from '../cameraMode.js';
 import type { CameraMode } from '../cameraMode.js';
+import { readStoredPlayNetworkMode, writeStoredPlayNetworkMode } from '../playNetworkMode.js';
+import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { useTimeoutRegistry } from '../shared/timeoutRegistry.js';
 import { parseCurrentRoute, pickDefaultNicknameIndices } from './pveSessionHelpers.js';
 import { createTransportCallbacks, resetRoomSessionState } from './transportCallbacks.js';
@@ -37,7 +43,12 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<ArenaRenderer | null>(null);
   const inputRef = useRef<InputController | null>(null);
-  const [interpolator] = useState(() => new SnapshotInterpolator());
+  const [interpolator] = useState(
+    () =>
+      new SnapshotInterpolator(CLIENT_SNAPSHOT_BUFFER_SIZE, CLIENT_INTERP_DELAY_MS, {
+        adaptiveDelay: true,
+      }),
+  );
   const [sfx] = useState(() => {
     const engine = new SfxEngine();
     engine.setLocale(locale);
@@ -87,6 +98,13 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
   const [providerAdminToken, setProviderAdminToken] = useState('');
   const [cameraMode, setCameraMode] = useState<CameraMode>(() => readStoredCameraMode());
   const cameraModeRef = useRef<CameraMode>(cameraMode);
+  const [playNetworkMode, setPlayNetworkModeState] = useState<PlayNetworkMode>(() =>
+    readStoredPlayNetworkMode(),
+  );
+  const setPlayNetworkMode = useCallback((nextMode: PlayNetworkMode) => {
+    setPlayNetworkModeState(nextMode);
+    writeStoredPlayNetworkMode(nextMode);
+  }, []);
   const graphics = useGraphicsSettings(rendererRef);
   const [connectingAction, setConnectingAction] = useState<boolean>(
     Boolean(initialRoute.roomCode && !initialRoute.deckId),
@@ -247,6 +265,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
     providerAccess,
     providerAdminToken,
     cameraMode,
+    playNetworkMode,
     graphics,
     connectingAction,
     activePhase,
@@ -256,6 +275,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
     setPendingDeckConfig,
     resetSession,
     syncCameraMode,
+    setPlayNetworkMode,
     pushToast,
     setDefaultNickIndices,
     setCustomPlayerName,

@@ -42,7 +42,7 @@ export function ProviderVerifyStatus({
             ev.currentTarget.blur();
             void onVerify();
           }}
-          className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3 py-1.5 font-bold text-[var(--ink-primary)] transition-[border-color,background-color,opacity] duration-150 hover:border-[var(--tone-success)] hover:bg-[var(--surface-panel)] disabled:cursor-not-allowed disabled:opacity-45"
+          className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 font-extrabold disabled:cursor-not-allowed disabled:opacity-45"
         >
           <ArenaIcon
             name={verifying ? 'refresh' : 'bolt'}
@@ -57,7 +57,7 @@ export function ProviderVerifyStatus({
         </button>
 
         {result?.ok && (
-          <span className="va-text-sm inline-flex items-center gap-1.5 rounded-lg border border-[var(--tone-success)]/45 bg-[var(--surface-tint)] px-2.5 py-1 font-semibold tabular-nums text-[var(--tone-success)]">
+          <span className="va-text-sm inline-flex items-center gap-1.5 rounded-lg border-2 border-[#181412] bg-[#10261a] px-2.5 py-1 font-bold tabular-nums text-[var(--tone-success)] shadow-[0_2px_0_#12100e]">
             <ArenaIcon name="check" size={14} className="shrink-0" />
             <span>{messages.providers.verifyOk(result.model, result.latencyMs)}</span>
           </span>
@@ -69,7 +69,7 @@ export function ProviderVerifyStatus({
       </div>
 
       {failureMessage && (
-        <div className="va-text-sm flex items-start gap-2 border-l-2 border-[var(--tone-danger)] bg-[var(--surface-tint)] px-3 py-2 font-semibold text-[var(--tone-danger)]">
+        <div className="va-text-sm flex items-start gap-2 rounded-xl border-2 border-[#181412] border-l-4 border-l-[var(--tone-danger)] bg-[#2b1313] px-3 py-2 font-bold text-[var(--tone-danger)] shadow-[0_2px_0_#12100e]">
           <ArenaIcon name="alert" size={15} className="mt-0.5 shrink-0" />
           <span className="min-w-0 break-words">{failureMessage}</span>
         </div>

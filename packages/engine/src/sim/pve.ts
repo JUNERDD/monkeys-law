@@ -64,6 +64,17 @@ export {
 export { stepSpiritCompanions, triggerScavengerOnEnemyKo } from './pve/spiritCompanions.js';
 export { emitBossBanterIfEligible, stepBossChoreography } from './pve/bossBehaviors.js';
 export { recordPveMissionComplete, rollChapterRelicChoices } from './pve/rewards.js';
+export {
+  clearActiveTownBuff,
+  cloneBountyProgress,
+  getTownBuffAttackDamageMult,
+  getTownBuffGoldMult,
+  getTownBuffManaRegenMult,
+  getTownBuffMaxHpMult,
+  getTownBuffMoveSpeedMult,
+  recordBountyProgress,
+  resolveMissionKingdomId,
+} from './pve/pveTownBuffsAndBounties.js';
 export { unlockEasterEgg } from './pve/easterEggs.js';
 export { onPvePropDamaged, onPvePropDestroyed } from './pve/propHooks.js';
 export { finalizePveEnemyDefeat } from './pve/enemyDefeat.js';

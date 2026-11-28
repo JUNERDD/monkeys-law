@@ -1,11 +1,22 @@
 import { redactSecrets } from '@monkeys-law/compiler';
 import {
-  encodeBinarySnapshot,
+  BinarySnapshotEncoder,
   type ServerErrorCode,
   type ServerMessage,
   type WireEncoding,
 } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
+import {
+  CLIENT_VISIBILITY_SUSTAINED_HIDDEN_MS,
+  CLIENT_VISIBILITY_WAKE_COOLDOWN_MS,
+  MAX_PENDING_SENSORY_EVENTS,
+  SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES,
+  SNAPSHOT_PACING_TIER1_BYTES,
+  SNAPSHOT_PACING_TIER2_BYTES,
+  applyClientVisibilityTransition,
+  broadcastSnapshotFrames,
+  sendSnapshotToClient,
+} from './clientStreamPacer.js';
 import {
   CONFIG_UPDATE_BURST,
   CONFIG_UPDATE_REFILL_PER_SEC,
@@ -14,13 +25,14 @@ import {
   type RoomClientRecord,
 } from './types.js';
 
-/**
- * Outbound WebSocket buffer threshold (bytes) above which lossy 30Hz `SNAPSHOT`
- * frames are dropped for a stalled/slow client to prevent unbounded server RAM
- * growth. Reliable control/lifecycle messages (`ROOM_STATE`, `PHASE_CHANGE`,
- * `ERROR`, `WELCOME`, `LLM_STATUS`, etc.) are NEVER dropped.
- */
-export const SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES = 256 * 1024;
+export {
+  CLIENT_VISIBILITY_SUSTAINED_HIDDEN_MS,
+  CLIENT_VISIBILITY_WAKE_COOLDOWN_MS,
+  MAX_PENDING_SENSORY_EVENTS,
+  SNAPSHOT_BACKPRESSURE_HIGH_WATER_BYTES,
+  SNAPSHOT_PACING_TIER1_BYTES,
+  SNAPSHOT_PACING_TIER2_BYTES,
+};
 
 export interface RoomClientRegistryOptions {
   readonly snapshotBackpressureHighWaterBytes?: number;
@@ -117,6 +129,14 @@ export class RoomClientRegistry {
       ip: clientIp,
       socket,
       wireEncoding,
+      deltaEncoder: new BinarySnapshotEncoder(),
+      pacingCounter: 0,
+      pendingDroppedSnapshots: 0,
+      pendingSensoryEvents: [],
+      isHidden: false,
+      hiddenSinceMs: null,
+      lastVisibilityWakeMs: Number.NEGATIVE_INFINITY,
+      forceNextKeyframe: true,
       lastVibeReactMs: 0,
       lastVoteEvictMs: 0,
       configUpdateTokens: CONFIG_UPDATE_BURST,
@@ -149,8 +169,29 @@ export class RoomClientRegistry {
     record.socket = socket;
     record.ip = clientIp;
     record.wireEncoding = wireEncoding;
+    record.deltaEncoder.reset();
+    record.pacingCounter = 0;
+    record.pendingDroppedSnapshots = 0;
+    record.pendingSensoryEvents.length = 0;
+    record.isHidden = false;
+    record.hiddenSinceMs = null;
+    record.lastVisibilityWakeMs = Number.NEGATIVE_INFINITY;
+    record.forceNextKeyframe = true;
     this.hasEverHadHuman = true;
     this.socketToPlayerId.set(socket, record.playerId);
+  }
+
+  /**
+   * Updates client tab visibility state with wake cooldown and hard-backpressure
+   * safety. Returns `true` when the caller should flush an immediate recovery
+   * snapshot.
+   */
+  setClientVisibility(playerId: string, hidden: boolean, nowMs = Date.now()): boolean {
+    const client = this.clients.get(playerId);
+    if (!client) {
+      return false;
+    }
+    return applyClientVisibilityTransition(client, hidden, nowMs, this.snapshotHighWaterBytes);
   }
 
   detachSocket(socket: WebSocket): void {
@@ -201,40 +242,27 @@ export class RoomClientRegistry {
     if (isDisposed || this.clients.size === 0) {
       return;
     }
-    const isLossySnapshot = message.type === 'SNAPSHOT';
+    if (message.type === 'SNAPSHOT') {
+      this.droppedSnapshotFrames += broadcastSnapshotFrames(
+        this.clients.values(),
+        message,
+        this.snapshotHighWaterBytes,
+      );
+      return;
+    }
     let serializedJson: string | null = null;
-    let serializedBin: Uint8Array | null = null;
     for (const client of this.clients.values()) {
       const socket = client.socket;
       if (!socket || socket.readyState !== WS_OPEN) {
         continue;
       }
-      if (
-        isLossySnapshot &&
-        typeof socket.bufferedAmount === 'number' &&
-        socket.bufferedAmount >= this.snapshotHighWaterBytes
-      ) {
-        this.droppedSnapshotFrames += 1;
-        continue;
+      if (serializedJson === null) {
+        serializedJson = JSON.stringify(message);
       }
-      if (isLossySnapshot && client.wireEncoding === 'bin_v1') {
-        if (serializedBin === null) {
-          serializedBin = encodeBinarySnapshot(message);
-        }
-        try {
-          socket.send(serializedBin);
-        } catch {
-          // Disconnect handler cleans up dead socket
-        }
-      } else {
-        if (serializedJson === null) {
-          serializedJson = JSON.stringify(message);
-        }
-        try {
-          socket.send(serializedJson);
-        } catch {
-          // Disconnect handler cleans up dead socket
-        }
+      try {
+        socket.send(serializedJson);
+      } catch {
+        // Disconnect handler cleans up dead socket
       }
     }
   }
@@ -255,8 +283,18 @@ export class RoomClientRegistry {
       if (message.type === 'SNAPSHOT') {
         const playerId = this.socketToPlayerId.get(socket);
         const client = playerId !== undefined ? this.clients.get(playerId) : undefined;
-        if (client?.wireEncoding === 'bin_v1') {
-          socket.send(encodeBinarySnapshot(message));
+        if (client) {
+          if (
+            sendSnapshotToClient(client, socket, message, this.snapshotHighWaterBytes) === 'dropped'
+          ) {
+            this.droppedSnapshotFrames += 1;
+          }
+          return;
+        }
+        const bufferedAmount =
+          typeof socket.bufferedAmount === 'number' ? socket.bufferedAmount : 0;
+        if (bufferedAmount >= this.snapshotHighWaterBytes) {
+          this.droppedSnapshotFrames += 1;
           return;
         }
       }

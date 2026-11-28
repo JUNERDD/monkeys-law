@@ -13,6 +13,11 @@ import type {
   MainChapterId,
   ModRuntimePort,
   PackedCrossroadsResolution,
+  PackedPveBountyProgress,
+  PveBountyId,
+  PveCurioOfferId,
+  PveNpcId,
+  PveTownBuffId,
   RoomConfig,
   RuleCardMeta,
   RuleEvictReason,
@@ -97,6 +102,11 @@ export interface CampaignProgressSyncInput {
   readonly completedNodeIds?: readonly string[];
   readonly heroProgress?: HeroPveProgress;
   readonly forgedGear?: readonly ForgedPveGear[];
+  readonly talkedNpcIds?: readonly PveNpcId[];
+  readonly activeTownBuff?: PveTownBuffId;
+  readonly activeBounties?: readonly PackedPveBountyProgress[];
+  readonly completedBountyIds?: readonly PveBountyId[];
+  readonly purchasedCurioIds?: readonly PveCurioOfferId[];
 }
 
 export interface DynamicStoryBriefingInput {

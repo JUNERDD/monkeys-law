@@ -45,7 +45,7 @@ export function GraphicsSettingsPanel({
           </span>
           <span
             data-testid="graphics-active-badge"
-            className="text-[12px] font-bold text-[var(--tone-info)]"
+            className="rounded-md border border-[#181412] bg-[var(--surface-elevated)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--tone-info)] shadow-[0_1.5px_0_#0c0e0c]"
           >
             {activeBadge}
           </span>
@@ -54,7 +54,7 @@ export function GraphicsSettingsPanel({
         <div
           role="radiogroup"
           aria-label={g.presetAria}
-          className="grid grid-cols-4 gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-input)] p-1"
+          className="grid grid-cols-4 gap-1.5 rounded-xl border-[2px] border-[#181412] bg-[var(--surface-input)] p-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45),0_2px_0_#0c0e0c] ring-1 ring-inset ring-[#d4a44a]/25"
         >
           {GRAPHICS_PRESETS.map((preset) => {
             const selected = settings.preset === preset;
@@ -69,10 +69,10 @@ export function GraphicsSettingsPanel({
                   handlePresetChange(preset);
                   ev.currentTarget.blur();
                 }}
-                className={`cursor-pointer rounded-lg px-2 py-1.5 text-[12px] font-extrabold transition-[background-color,color] duration-150 ${
+                className={`cursor-pointer rounded-lg px-2 py-1.5 text-[12px] font-extrabold transition-[background-color,color,transform] duration-150 ${
                   selected
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-sm'
-                    : 'text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink-primary)]'
+                    ? 'border border-[#181412] bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-[0_2px_0_#12100e]'
+                    : 'border border-transparent text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink-primary)]'
                 }`}
               >
                 {g.presets[preset]}
@@ -122,6 +122,13 @@ export function GraphicsSettingsPanel({
           description={compact ? undefined : g.showFpsDesc}
           checked={settings.showFps}
           onChange={(showFps) => onChangeSettings({ ...settings, showFps })}
+        />
+
+        <ToggleSwitch
+          label={g.showPacketLossLabel}
+          description={compact ? undefined : g.showPacketLossDesc}
+          checked={settings.showPacketLoss}
+          onChange={(showPacketLoss) => onChangeSettings({ ...settings, showPacketLoss })}
         />
       </div>
     </div>

@@ -1,17 +1,9 @@
 import { CLIENT_INTERP_DELAY_MS, CLIENT_SNAPSHOT_BUFFER_SIZE, clamp } from '@monkeys-law/shared';
-import type {
-  PackedArenaEvent,
-  PackedEntity,
-  PackedPlatform,
-  PackedPlayer,
-  PackedProp,
-  PackedZone,
-  ServerSnapshot,
-} from '@monkeys-law/shared';
+import type { PackedPlayer, ServerSnapshot } from '@monkeys-law/shared';
 import { applyLocalFeedbackToPlayer } from './arena/localInputFeedbackTracker.js';
 import type { LocalFeedbackState } from './arena/localInputFeedbackTracker.js';
+import { BracketIndexCache } from './interpolator/bracketIndexCache.js';
 import {
-  indexById,
   interpolateArenaEvent,
   interpolateEntity,
   interpolatePlatform,
@@ -21,6 +13,8 @@ import {
   lerp,
   mapIfChanged,
 } from './interpolator/entityLerp.js';
+import { JitterEstimator } from './interpolator/jitterEstimator.js';
+import type { SnapshotInterpolatorOptions } from './interpolator/jitterEstimator.js';
 import type { LocalPlayerPredictor } from './interpolator/localPredictor.js';
 import { TELEPORT_SNAP_THRESHOLD } from './interpolator/types.js';
 import type {
@@ -34,6 +28,7 @@ export type {
   InterpolatedFrame,
   LocalFeedbackState,
   SampleLocalFeedbackState,
+  SnapshotInterpolatorOptions,
   TimestampedSnapshot,
 };
 
@@ -46,8 +41,9 @@ interface MutableBracketPair {
 }
 
 /**
- * Snapshot ring buffer interpolating remote entities at ~75ms delay while sampling
- * the local player at low delay or via an attached `LocalPlayerPredictor`.
+ * Snapshot ring buffer interpolating remote entities at fixed or adaptive
+ * jitter-aware delay while sampling the local player at low delay or via an
+ * attached `LocalPlayerPredictor`.
  */
 export class SnapshotInterpolator {
   readonly capacity: number;
@@ -57,29 +53,36 @@ export class SnapshotInterpolator {
   private head = 0;
   private count = 0;
   private localPredictor: LocalPlayerPredictor | null = null;
-  private readonly scratchPrevPlayers = new Map<string, PackedPlayer>();
-  private readonly scratchPrevPlatforms = new Map<string, PackedPlatform>();
-  private readonly scratchPrevProps = new Map<string, PackedProp>();
-  private readonly scratchPrevEntities = new Map<string, PackedEntity>();
-  private readonly scratchPrevZones = new Map<string, PackedZone>();
-  private readonly scratchPrevArenaEvents = new Map<string, PackedArenaEvent>();
-  private cachedBracketPrevSnapshot: ServerSnapshot | null = null;
-  private cachedBracketPrevTick: number | null = null;
-  private cachedBracketNextTick: number | null = null;
-  private bracketReindexCount = 0;
+  private readonly bracketCache = new BracketIndexCache();
+  private readonly jitterEstimator: JitterEstimator | null;
 
-  constructor(capacity = CLIENT_SNAPSHOT_BUFFER_SIZE, delayMs = CLIENT_INTERP_DELAY_MS) {
+  constructor(
+    capacity = CLIENT_SNAPSHOT_BUFFER_SIZE,
+    delayMs = CLIENT_INTERP_DELAY_MS,
+    options?: SnapshotInterpolatorOptions,
+  ) {
     this.capacity = Math.max(2, Math.floor(capacity));
     this.delayMs = Math.max(0, delayMs);
     this.ring = Array.from<TimestampedSnapshot | undefined>({ length: this.capacity });
+    this.jitterEstimator = options?.adaptiveDelay
+      ? new JitterEstimator(this.delayMs, options)
+      : null;
   }
 
   get size(): number {
     return this.count;
   }
 
+  getEffectiveDelayMs(): number {
+    return this.jitterEstimator ? this.jitterEstimator.getEffectiveDelayMs() : this.delayMs;
+  }
+
+  getJitterMs(): number {
+    return this.jitterEstimator ? this.jitterEstimator.getJitterMs() : 0;
+  }
+
   getBracketReindexCount(): number {
-    return this.bracketReindexCount;
+    return this.bracketCache.getReindexCount();
   }
 
   attachLocalPredictor(predictor: LocalPlayerPredictor | null): void {
@@ -94,8 +97,8 @@ export class SnapshotInterpolator {
     this.ring.fill(undefined);
     this.head = 0;
     this.count = 0;
-    this.bracketReindexCount = 0;
-    this.clearScratchMaps();
+    this.bracketCache.reset();
+    this.jitterEstimator?.reset();
     this.localPredictor?.reset();
   }
 
@@ -103,6 +106,7 @@ export class SnapshotInterpolator {
     const latest = this.getLatest();
     const monotonicTime =
       latest !== null && receivedAtMs < latest.receivedAtMs ? latest.receivedAtMs : receivedAtMs;
+    this.jitterEstimator?.record(snapshot.tick, monotonicTime, snapshot.phase);
     const entry: TimestampedSnapshot = { receivedAtMs: monotonicTime, snapshot };
     if (this.count < this.capacity) {
       this.ring[(this.head + this.count) % this.capacity] = entry;
@@ -160,7 +164,7 @@ export class SnapshotInterpolator {
     let fallback: PackedPlayer | null = null;
     if (allowLowDelayBracket) {
       const localDelay = Math.min(
-        this.delayMs,
+        this.getEffectiveDelayMs(),
         Math.max(0, localFeedback.localDelayMs ?? LOCAL_PLAYER_INTERP_DELAY_MS),
       );
       const bracket = this.findBracket(nowMs - localDelay, oldest, newest);
@@ -187,41 +191,9 @@ export class SnapshotInterpolator {
       : null;
   }
 
-  private clearScratchMaps(): void {
-    this.scratchPrevPlayers.clear();
-    this.scratchPrevPlatforms.clear();
-    this.scratchPrevProps.clear();
-    this.scratchPrevEntities.clear();
-    this.scratchPrevZones.clear();
-    this.scratchPrevArenaEvents.clear();
-    this.cachedBracketPrevSnapshot = null;
-    this.cachedBracketPrevTick = null;
-    this.cachedBracketNextTick = null;
-  }
-
-  private ensureBracketIndexed(prevSnap: ServerSnapshot, nextSnap: ServerSnapshot): void {
-    if (
-      this.cachedBracketPrevSnapshot === prevSnap &&
-      this.cachedBracketPrevTick === prevSnap.tick &&
-      this.cachedBracketNextTick === nextSnap.tick
-    ) {
-      return;
-    }
-    indexById(this.scratchPrevPlayers, prevSnap.players);
-    indexById(this.scratchPrevPlatforms, prevSnap.arena.platforms);
-    indexById(this.scratchPrevProps, prevSnap.arena.props);
-    indexById(this.scratchPrevEntities, prevSnap.entities);
-    indexById(this.scratchPrevZones, prevSnap.zones);
-    indexById(this.scratchPrevArenaEvents, prevSnap.arenaEvents);
-    this.cachedBracketPrevSnapshot = prevSnap;
-    this.cachedBracketPrevTick = prevSnap.tick;
-    this.cachedBracketNextTick = nextSnap.tick;
-    this.bracketReindexCount += 1;
-  }
-
   sample(nowMs: number, localFeedback?: SampleLocalFeedbackState): InterpolatedFrame | null {
     if (this.count === 0) return null;
-    const renderTimeMs = nowMs - this.delayMs;
+    const renderTimeMs = nowMs - this.getEffectiveDelayMs();
     const oldest = this.getAt(0);
     const newest = this.getAt(this.count - 1);
     if (!oldest || !newest) return null;
@@ -253,7 +225,7 @@ export class SnapshotInterpolator {
     const localOverride = localFeedback?.playerId
       ? this.sampleLocalPlayer(nowMs, oldest, newest, localFeedback, true)
       : null;
-    this.ensureBracketIndexed(prev.snapshot, next.snapshot);
+    this.bracketCache.ensureIndexed(prev.snapshot, next.snapshot);
 
     const prevArena = prev.snapshot.arena;
     const nextArena = next.snapshot.arena;
@@ -270,22 +242,22 @@ export class SnapshotInterpolator {
         ? lerp(prevArena.lavaY, nextArena.lavaY, t)
         : nextArena.lavaY;
     const platforms = sameMap
-      ? mapIfChanged(nextArena.platforms, this.scratchPrevPlatforms, t, interpolatePlatform)
+      ? mapIfChanged(nextArena.platforms, this.bracketCache.platforms, t, interpolatePlatform)
       : nextArena.platforms;
     const props = sameMap
-      ? mapIfChanged(nextArena.props, this.scratchPrevProps, t, interpolateProp)
+      ? mapIfChanged(nextArena.props, this.bracketCache.props, t, interpolateProp)
       : nextArena.props;
     const entities = mapIfChanged(
       next.snapshot.entities,
-      this.scratchPrevEntities,
+      this.bracketCache.entities,
       t,
       interpolateEntity,
     );
-    const zones = mapIfChanged(next.snapshot.zones, this.scratchPrevZones, t, interpolateZone);
+    const zones = mapIfChanged(next.snapshot.zones, this.bracketCache.zones, t, interpolateZone);
     const arenaEvents = next.snapshot.arenaEvents
       ? mapIfChanged(
           next.snapshot.arenaEvents,
-          this.scratchPrevArenaEvents,
+          this.bracketCache.arenaEvents,
           t,
           interpolateArenaEvent,
         )
@@ -293,7 +265,7 @@ export class SnapshotInterpolator {
     const players = next.snapshot.players.map((p) =>
       localOverride && p.id === localOverride.id
         ? localOverride
-        : interpolatePlayer(this.scratchPrevPlayers.get(p.id), p, t, localFeedback),
+        : interpolatePlayer(this.bracketCache.players.get(p.id), p, t, localFeedback),
     );
     const arenaChanged =
       interpolatedRadius !== nextArena.radius ||

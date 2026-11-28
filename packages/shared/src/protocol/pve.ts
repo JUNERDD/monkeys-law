@@ -7,6 +7,12 @@ import {
   normalizeCampaignMissionId,
 } from '../campaign/missions.js';
 import {
+  PveBountyIdSchema,
+  PveCurioOfferIdSchema,
+  PveNpcIdSchema,
+  PveTownBuffIdSchema,
+} from '../campaign/townTypes.js';
+import {
   CampaignMissionIdSchema,
   CampaignRelicIdSchema,
   DEFAULT_CAMPAIGN_MISSION_ID,
@@ -21,12 +27,12 @@ import { DEFAULT_DIFFICULTY, normalizeDifficultyLevel } from '../difficulty.js';
 import { normalizeMapId } from '../maps/types.js';
 import { isPveMatchMode, type MatchMode } from '../rules.js';
 import type { RoomConfig, RoomConfigPatchInput } from './common.js';
-import { HeroPveProgressSchema } from './pveSchemas.js';
+import { HeroPveProgressSchema, PackedPveBountyProgressSchema } from './pveSchemas.js';
 
 export * from './pveSchemas.js';
 
 // ---------------------------------------------------------------------------
-// PvE Client -> Server WebSocket Messages (12 Messages)
+// PvE Client -> Server WebSocket Messages (18 Messages: Campaign + Town Hubs)
 // ---------------------------------------------------------------------------
 
 export const AdvanceStoryMessageSchema = z
@@ -123,19 +129,66 @@ export const SubmitCrossroadsBargainMessageSchema = z
     },
   );
 
+// Sanctuary Town Hub & NPC Messages
+export const TownTalkNpcMessageSchema = z
+  .object({
+    type: z.literal('TOWN_TALK_NPC'),
+    npcId: PveNpcIdSchema,
+  })
+  .strict();
+
+export const TownOrderMealMessageSchema = z
+  .object({
+    type: z.literal('TOWN_ORDER_MEAL'),
+    buffId: PveTownBuffIdSchema,
+  })
+  .strict();
+
+export const TownAcceptBountyMessageSchema = z
+  .object({
+    type: z.literal('TOWN_ACCEPT_BOUNTY'),
+    bountyId: PveBountyIdSchema,
+  })
+  .strict();
+
+export const TownClaimBountyMessageSchema = z
+  .object({
+    type: z.literal('TOWN_CLAIM_BOUNTY'),
+    bountyId: PveBountyIdSchema,
+  })
+  .strict();
+
+export const TownBuyCurioMessageSchema = z
+  .object({
+    type: z.literal('TOWN_BUY_CURIO'),
+    offerId: PveCurioOfferIdSchema,
+  })
+  .strict();
+
+export const LeaveTownMessageSchema = z
+  .object({
+    type: z.literal('LEAVE_TOWN'),
+  })
+  .strict();
+
 export const SyncCampaignProgressMessageSchema = z
   .object({
     type: z.literal('SYNC_CAMPAIGN_PROGRESS'),
-    completedChapters: z.array(MainChapterIdSchema).max(12),
-    completedSideQuests: z.array(SideQuestIdSchema).max(4),
-    discoveredSecrets: z.array(EasterEggIdSchema).max(6),
-    // v2 2.5D Belt-Scroll RPG & World Map Persistence (Optional for v1 backward compat)
-    schemaVersion: z.number().int().min(1).max(2).optional(),
+    completedChapters: z.array(MainChapterIdSchema).max(24),
+    completedSideQuests: z.array(SideQuestIdSchema).max(12),
+    discoveredSecrets: z.array(EasterEggIdSchema).max(12),
+    // v2/v3 2.5D Belt-Scroll RPG, World Map & Sanctuary Town Persistence
+    schemaVersion: z.number().int().min(1).max(3).optional(),
     partyGold: z.number().int().nonnegative().max(999999).optional(),
-    unlockedNodeIds: z.array(z.string().min(1).max(64)).max(32).optional(),
-    completedNodeIds: z.array(z.string().min(1).max(64)).max(32).optional(),
+    unlockedNodeIds: z.array(z.string().min(1).max(64)).max(48).optional(),
+    completedNodeIds: z.array(z.string().min(1).max(64)).max(48).optional(),
     heroProgress: HeroPveProgressSchema.optional(),
-    forgedGear: z.array(ForgedPveGearSchema).max(16).optional(),
+    forgedGear: z.array(ForgedPveGearSchema).max(24).optional(),
+    talkedNpcIds: z.array(PveNpcIdSchema).max(24).optional(),
+    activeTownBuff: PveTownBuffIdSchema.optional(),
+    activeBounties: z.array(PackedPveBountyProgressSchema).max(4).optional(),
+    completedBountyIds: z.array(PveBountyIdSchema).max(24).optional(),
+    purchasedCurioIds: z.array(PveCurioOfferIdSchema).max(16).optional(),
   })
   .strict();
 
@@ -150,6 +203,12 @@ export type AllocateStatPointMessage = z.infer<typeof AllocateStatPointMessageSc
 export type EquipPveLoadoutMessage = z.infer<typeof EquipPveLoadoutMessageSchema>;
 export type BuyShopItemMessage = z.infer<typeof BuyShopItemMessageSchema>;
 export type SubmitCrossroadsBargainMessage = z.infer<typeof SubmitCrossroadsBargainMessageSchema>;
+export type TownTalkNpcMessage = z.infer<typeof TownTalkNpcMessageSchema>;
+export type TownOrderMealMessage = z.infer<typeof TownOrderMealMessageSchema>;
+export type TownAcceptBountyMessage = z.infer<typeof TownAcceptBountyMessageSchema>;
+export type TownClaimBountyMessage = z.infer<typeof TownClaimBountyMessageSchema>;
+export type TownBuyCurioMessage = z.infer<typeof TownBuyCurioMessageSchema>;
+export type LeaveTownMessage = z.infer<typeof LeaveTownMessageSchema>;
 export type SyncCampaignProgressMessage = z.infer<typeof SyncCampaignProgressMessageSchema>;
 
 // ---------------------------------------------------------------------------

@@ -13,4 +13,5 @@ export * from './sim/pve.js';
 export * from './sim/snapshot.js';
 export * from './sim/step.js';
 export * from './state/matchMachine.js';
+export * from './solo/index.js';
 export * from './testing/soakHarness.js';

@@ -4,9 +4,13 @@ import {
   CLIENT_SNAPSHOT_BUFFER_SIZE,
   GRAVITY_Y,
 } from '@monkeys-law/shared';
-import type { PackedPlayer, ServerSnapshot } from '@monkeys-law/shared';
+import type { GamePhase, PackedPlayer, ServerSnapshot } from '@monkeys-law/shared';
 import { describe, expect, it } from 'vitest';
 import { SnapshotInterpolator, TELEPORT_SNAP_THRESHOLD } from '../render/interpolator.js';
+import {
+  JitterEstimator,
+  isFullRateSnapshotPhase,
+} from '../render/interpolator/jitterEstimator.js';
 import {
   makePlayer as makeBasePlayer,
   makeTickSnapshot as makeBaseTickSnapshot,
@@ -646,5 +650,271 @@ describe('SnapshotInterpolator (Arena Side-View)', () => {
       localMovingZ: true,
     });
     expect(localFrame?.snapshot.players[0]?.actionState).toBe('run');
+  });
+
+  describe('adaptive jitter buffer', () => {
+    it('preserves fixed delayMs verbatim when adaptiveDelay is omitted or false', () => {
+      const defaultInterp = new SnapshotInterpolator(20, 75);
+      const explicitOff = new SnapshotInterpolator(20, 75, { adaptiveDelay: false });
+
+      let t = 1000;
+      for (let i = 1; i <= 40; i++) {
+        t += i % 2 === 0 ? 15 : 85;
+        const snap = makeSnapshot(i, [makePlayer({ x: i * 10 })]);
+        defaultInterp.push(snap, t);
+        explicitOff.push(snap, t);
+      }
+
+      expect(defaultInterp.getEffectiveDelayMs()).toBe(75);
+      expect(defaultInterp.getJitterMs()).toBe(0);
+      expect(explicitOff.getEffectiveDelayMs()).toBe(75);
+      expect(explicitOff.getJitterMs()).toBe(0);
+    });
+
+    it('converges smoothly toward 45-55ms under steady 30Hz low-jitter arrivals and uses effective delay in sample()', () => {
+      const interp = new SnapshotInterpolator(20, 75, { adaptiveDelay: true });
+      expect(interp.getEffectiveDelayMs()).toBe(75);
+
+      let t = 1000;
+      let prevDelay = interp.getEffectiveDelayMs();
+      for (let i = 1; i <= 60; i++) {
+        const step = i % 2 === 0 ? 34.33 : 32.33;
+        t += step;
+        interp.push(makeSnapshot(i, [makePlayer({ x: i * 10 })]), t);
+        const currDelay = interp.getEffectiveDelayMs();
+        // Slow decay avoids playback warps (never drops abruptly in one sample)
+        expect(prevDelay - currDelay).toBeLessThan(3.5);
+        prevDelay = currDelay;
+      }
+
+      const settledDelay = interp.getEffectiveDelayMs();
+      expect(settledDelay).toBeGreaterThanOrEqual(45);
+      expect(settledDelay).toBeLessThanOrEqual(55);
+      expect(interp.getJitterMs()).toBeLessThan(3);
+
+      const frame = interp.sample(t);
+      expect(frame).not.toBeNull();
+      expect(frame!.renderTimeMs).toBeCloseTo(t - settledDelay, 5);
+    });
+
+    it('ramps up quickly into 90-115ms under 15Hz pacing and high network jitter', () => {
+      const paced15Hz = new SnapshotInterpolator(20, 75, { adaptiveDelay: true });
+      let t = 1000;
+      for (let i = 1; i <= 45; i++) {
+        t += 66.67 + (i % 2 === 0 ? 3 : -3);
+        paced15Hz.push(makeSnapshot(i * 2, [makePlayer({ x: i * 10 })]), t);
+      }
+      expect(paced15Hz.getEffectiveDelayMs()).toBeGreaterThanOrEqual(90);
+      expect(paced15Hz.getEffectiveDelayMs()).toBeLessThanOrEqual(115);
+
+      const jittery = new SnapshotInterpolator(20, 75, {
+        adaptiveDelay: true,
+        minDelayMs: 45,
+        maxDelayMs: 115,
+      });
+      // First settle at low delay
+      let jt = 1000;
+      let tick = 1;
+      for (let i = 0; i < 40; i++) {
+        jt += 33.33;
+        jittery.push(makeSnapshot(tick++, [makePlayer({ x: tick * 5 })]), jt);
+      }
+      const lowDelay = jittery.getEffectiveDelayMs();
+      expect(lowDelay).toBeLessThan(55);
+
+      // Sudden severe jitter spike -> fast ramp-up absorbs burst
+      for (let i = 0; i < 20; i++) {
+        jt += i % 2 === 0 ? 8 : 68;
+        jittery.push(makeSnapshot(tick++, [makePlayer({ x: tick * 5 })]), jt);
+      }
+      expect(jittery.getJitterMs()).toBeGreaterThan(15);
+      expect(jittery.getEffectiveDelayMs()).toBeGreaterThanOrEqual(90);
+      expect(jittery.getEffectiveDelayMs()).toBeLessThanOrEqual(115);
+    });
+
+    it('ignores duplicate-tick control snapshots, 0ms bursts, and 1s background-tab gaps without corrupting or freezing adaptation', () => {
+      const interp = new SnapshotInterpolator(20, 75, { adaptiveDelay: true });
+      let t = 1000;
+      let tick = 1;
+      for (let i = 0; i < 50; i++) {
+        t += 33.33;
+        interp.push(makeSnapshot(tick++, [makePlayer({ x: tick * 5 })]), t);
+      }
+      const delayBefore = interp.getEffectiveDelayMs();
+      const jitterBefore = interp.getJitterMs();
+
+      // Duplicate-tick control snapshots (deltaTick === 0) must not disturb estimator
+      const lastTick = tick - 1;
+      interp.push(makeSnapshot(lastTick, [makePlayer({ x: 0 })]), t + 6);
+      interp.push(makeSnapshot(lastTick, [makePlayer({ x: 0 })]), t + 14);
+      expect(interp.getEffectiveDelayMs()).toBe(delayBefore);
+      expect(interp.getJitterMs()).toBe(jitterBefore);
+
+      // Next real tick computes dt from last real tick (t + 33.33 - t = 33.33ms, NOT 19.33ms)
+      t += 33.33;
+      interp.push(makeSnapshot(tick++, [makePlayer({ x: tick * 5 })]), t);
+      expect(interp.getJitterMs()).toBeLessThan(jitterBefore + 0.5);
+
+      const delayBeforeGap = interp.getEffectiveDelayMs();
+      const jitterBeforeGap = interp.getJitterMs();
+
+      // 1-second background-tab pause (dtMs = 1000 > 400) must be ignored
+      t += 1000;
+      interp.push(makeSnapshot(tick++, [makePlayer({ x: tick * 5 })]), t);
+      expect(interp.getEffectiveDelayMs()).toBe(delayBeforeGap);
+      expect(interp.getJitterMs()).toBe(jitterBeforeGap);
+
+      // 0ms coalesced packet burst must also be ignored
+      interp.push(makeSnapshot(tick++, [makePlayer({ x: tick * 5 })]), t);
+      expect(interp.getEffectiveDelayMs()).toBe(delayBeforeGap);
+      expect(interp.getJitterMs()).toBe(jitterBeforeGap);
+
+      // Subsequent 15Hz pacing after the background gap MUST still adapt (estimator not frozen)
+      for (let i = 0; i < 30; i++) {
+        t += 66.67;
+        interp.push(makeSnapshot(tick++, [makePlayer({ x: tick * 5 })]), t);
+      }
+      expect(interp.getEffectiveDelayMs()).toBeGreaterThan(80);
+    });
+
+    it('resets adaptive jitter and delay state cleanly on reset()', () => {
+      const interp = new SnapshotInterpolator(20, 75, { adaptiveDelay: true });
+      let t = 1000;
+      for (let i = 1; i <= 30; i++) {
+        t += i % 2 === 0 ? 10 : 80;
+        interp.push(makeSnapshot(i, [makePlayer({ x: i * 10 })]), t);
+      }
+      expect(interp.getEffectiveDelayMs()).toBeGreaterThan(95);
+      expect(interp.getJitterMs()).toBeGreaterThan(15);
+
+      interp.reset();
+      expect(interp.size).toBe(0);
+      expect(interp.getEffectiveDelayMs()).toBe(75);
+      expect(interp.getJitterMs()).toBe(4);
+    });
+
+    it('ignores 5Hz modal/intermission snapshots (STORY_BRIEFING, PVE_TOWN, WISH_PHASE) so returning to 30Hz combat stays at 45-55ms with zero phantom jitter spike', () => {
+      const interp = new SnapshotInterpolator(20, 75, { adaptiveDelay: true });
+
+      // 1. Settle steady 30Hz Local Solo / clean server combat into 45-55ms
+      let t = 1_000;
+      let tick = 1;
+      for (let i = 0; i < 60; i++) {
+        t += 1000 / 30;
+        interp.push(
+          makeSnapshot(tick++, [makePlayer({ x: tick * 4 })], { phase: 'LOBBY_WARMUP' }),
+          t,
+        );
+      }
+      const settledDelay = interp.getEffectiveDelayMs();
+      expect(settledDelay).toBeGreaterThanOrEqual(45);
+      expect(settledDelay).toBeLessThanOrEqual(55);
+      expect(interp.getJitterMs()).toBeLessThan(2);
+
+      // 2. Spend 15 seconds across 5Hz (200ms) modal phases: STORY_BRIEFING, PVE_TOWN, WISH_PHASE
+      const modalPhases: readonly GamePhase[] = ['STORY_BRIEFING', 'PVE_TOWN', 'WISH_PHASE'];
+      for (const modalPhase of modalPhases) {
+        for (let i = 0; i < 25; i++) {
+          t += 200;
+          tick += 6;
+          interp.push(makeSnapshot(tick, [makePlayer({ x: 0 })], { phase: modalPhase }), t);
+        }
+        // Delay must NEVER creep up toward 115ms during 5Hz modal sync
+        expect(interp.getEffectiveDelayMs()).toBeCloseTo(settledDelay, 5);
+        expect(interp.getJitterMs()).toBeLessThan(2);
+      }
+
+      // 3. Return directly to 30Hz combat (LOBBY_WARMUP -> ROUND_INTRO -> ROUND_ACTIVE)
+      const combatPhases: readonly GamePhase[] = [
+        'LOBBY_WARMUP',
+        'ROUND_INTRO',
+        'ROUND_ACTIVE',
+        'WAVE_CLEAR',
+      ];
+      for (const combatPhase of combatPhases) {
+        for (let i = 0; i < 15; i++) {
+          t += 1000 / 30;
+          tick += 1;
+          interp.push(makeSnapshot(tick, [makePlayer({ x: tick * 4 })], { phase: combatPhase }), t);
+          expect(interp.getEffectiveDelayMs()).toBeGreaterThanOrEqual(45);
+          expect(interp.getEffectiveDelayMs()).toBeLessThanOrEqual(55);
+          expect(interp.getJitterMs()).toBeLessThan(3);
+        }
+      }
+
+      // 4. Genuine 15Hz network pacing during ROUND_ACTIVE still ramps up cleanly
+      for (let i = 0; i < 45; i++) {
+        t += 66.67;
+        tick += 2;
+        interp.push(
+          makeSnapshot(tick, [makePlayer({ x: tick * 4 })], { phase: 'ROUND_ACTIVE' }),
+          t,
+        );
+      }
+      expect(interp.getEffectiveDelayMs()).toBeGreaterThanOrEqual(90);
+      expect(interp.getEffectiveDelayMs()).toBeLessThanOrEqual(115);
+    });
+
+    it('directly validates JitterEstimator and isFullRateSnapshotPhase across all phases, match tick resets, and clearAnchor()', () => {
+      const fullRate: readonly GamePhase[] = [
+        'LOBBY_WARMUP',
+        'ROUND_INTRO',
+        'ROUND_ACTIVE',
+        'WAVE_CLEAR',
+      ];
+      const modal: readonly GamePhase[] = [
+        'ROUND_END',
+        'WISH_PHASE',
+        'COMPILING',
+        'CARD_REVEAL',
+        'MATCH_AWARDS',
+        'WORLD_MAP',
+        'PVE_TOWN',
+        'PVE_CROSSROADS',
+        'STORY_BRIEFING',
+        'CHAPTER_COMPLETE',
+        'CAMPAIGN_VICTORY',
+        'CAMPAIGN_DEFEAT',
+      ];
+      for (const p of fullRate) expect(isFullRateSnapshotPhase(p)).toBe(true);
+      for (const p of modal) expect(isFullRateSnapshotPhase(p)).toBe(false);
+
+      const est = new JitterEstimator(200, { minDelayMs: 45, maxDelayMs: 115 });
+      // Initial delay clamped to maxDelayMs
+      expect(est.getEffectiveDelayMs()).toBe(115);
+      // Non-finite inputs safely ignored
+      est.record(Number.NaN, 100, 'ROUND_ACTIVE');
+      est.record(1, Number.POSITIVE_INFINITY, 'ROUND_ACTIVE');
+      expect(est.getEffectiveDelayMs()).toBe(115);
+
+      let t = 5_000;
+      for (let i = 1; i <= 70; i++) {
+        t += 1000 / 30;
+        est.record(i, t, 'ROUND_ACTIVE');
+      }
+      expect(est.getEffectiveDelayMs()).toBeLessThan(55);
+
+      // Backward tick jump (e.g., PLAY_AGAIN / ABORT_MATCH matchTick reset to 1) re-anchors cleanly without freezing
+      t += 33.33;
+      est.record(1, t, 'LOBBY_WARMUP');
+      const delayOnReset = est.getEffectiveDelayMs();
+      expect(delayOnReset).toBeLessThan(55);
+      for (let i = 2; i <= 40; i++) {
+        t += 66.67;
+        est.record(i, t, 'ROUND_ACTIVE');
+      }
+      expect(est.getEffectiveDelayMs()).toBeGreaterThan(85);
+
+      // clearAnchor() drops timing anchor without wiping converged delay/jitter
+      const beforeClear = est.getEffectiveDelayMs();
+      est.clearAnchor();
+      t += 250;
+      est.record(100, t, 'ROUND_ACTIVE');
+      expect(est.getEffectiveDelayMs()).toBe(beforeClear);
+
+      est.reset();
+      expect(est.getEffectiveDelayMs()).toBe(115);
+      expect(est.getJitterMs()).toBe(4);
+    });
   });
 });

@@ -26,6 +26,7 @@ import {
   getActiveHeroPlayers,
   isTrueEndingEligible,
 } from './campaignState.js';
+import { recordBountyProgress, resolveMissionKingdomId } from './pveTownBuffsAndBounties.js';
 
 /**
  * Delegates hero ultimate-charge granting to `addPlayerUltimateCharge` while strictly
@@ -159,6 +160,7 @@ export function recordPveMissionComplete(world: WorldState): void {
   if (pve.chronicleEvents.length > 8) {
     pve.chronicleEvents.splice(0, pve.chronicleEvents.length - 8);
   }
+  recordBountyProgress(world, 'clear_kingdom_stage', 1, resolveMissionKingdomId(pve.missionId));
   pve.trueEndingUnlocked = isTrueEndingEligible(pve.completedSideQuests, pve.discoveredSecrets);
 
   recomputeAllModifiers(world);

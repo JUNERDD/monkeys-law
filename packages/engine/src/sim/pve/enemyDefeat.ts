@@ -18,6 +18,7 @@ import { triggerScavengerOnEnemyKo } from './spiritCompanions.js';
 import { getActiveHeroPlayers, isTrueEndingEligible } from './campaignState.js';
 import { unlockEasterEgg } from './easterEggs.js';
 import { dropBossLootFountain, dropEnemyDefeatLoot } from './lootAndMounts.js';
+import { recordBountyProgress } from './pveTownBuffsAndBounties.js';
 import { completeSideObjective, dropLootBundle, grantHeroUltCharge } from './rewards.js';
 import { grantHeroXp } from './rpgStats.js';
 
@@ -137,6 +138,10 @@ export function finalizePveEnemyDefeat(
   if (pve && enemy.team === 'enemies') {
     pve.enemiesDefeatedTotal += 1;
     pve.enemiesDefeatedInWave += 1;
+    recordBountyProgress(world, 'slay_enemies', 1);
+    if (enemy.role === 'elite' || enemy.role === 'miniboss' || enemy.role === 'boss') {
+      recordBountyProgress(world, 'slay_elites', 1);
+    }
 
     // Award RPG XP to squad heroes + drop belt-scroll loot
     const xpReward = resolveEnemyXpReward(enemy);

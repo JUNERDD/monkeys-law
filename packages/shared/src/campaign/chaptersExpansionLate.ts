@@ -5,15 +5,15 @@ import type { CampaignMissionDef } from './types.js';
 // ---------------------------------------------------------------------------
 
 export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
-  // Chapter 9 (3B): Necromancer's Crypt
+  // Chapter 12 (3B): Necromancer's Crypt
   {
     id: 'ch_3b_necromancer_crypt',
     isSideQuest: false,
-    chapterNumber: 9,
+    chapterNumber: 12,
     title: "Necromancer's Bone Crypt",
-    titleZh: '第九章：死灵法师的骸骨地窖',
-    subtitle: 'Kingdom III — Choir of the Cursed Crypt',
-    subtitleZh: '第三王国 · 亡灵大军复活夜',
+    titleZh: '第十二章：死灵法师的骸骨地窖',
+    subtitle: 'Kingdom V — Choir of the Cursed Crypt',
+    subtitleZh: '第五王国 · 亡灵大军复活夜',
     estimatedMinutes: 10,
     mapId: 'sunken_abyss',
     bossId: 'necromancer_adept',
@@ -136,19 +136,19 @@ export const EXPANSION_LATE_CHAPTERS: readonly CampaignMissionDef[] = [
     ],
   },
 
-  // Chapter 11 (4A): Astral Citadel Gauntlet
+  // Chapter 14 (4A): Astral Citadel Gauntlet
   {
     id: 'ch_4a_astral_gauntlet',
     isSideQuest: false,
-    chapterNumber: 11,
+    chapterNumber: 14,
     title: 'Astral Citadel Gauntlet',
-    titleZh: '第十一章：星穹要塞长廊试炼',
-    subtitle: 'Kingdom IV — The Wizard Tower Doorstep',
-    subtitleZh: '第四王国 · 巫师高塔突围战',
+    titleZh: '第十四章：星穹要塞长廊试炼',
+    subtitle: 'Kingdom VI — The Wizard Tower Doorstep',
+    subtitleZh: '第六王国 · 巫师高塔突围战',
     estimatedMinutes: 10,
     mapId: 'astral_colosseum',
     bossId: 'dark_clone',
-    nextChapterId: 'ch8_astral_colosseum',
+    nextChapterId: 'ch_4b_obsidian_tribunal',
     mutatorOnBossEnrage: true,
     easterEggIds: ['easter_oracle_prophecy'],
     sideObjective: {

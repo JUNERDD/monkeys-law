@@ -4,6 +4,7 @@ import { ZH_CN_CORE_MESSAGES } from './zh-CN/core.js';
 import { ZH_CN_GAMEPLAY_MESSAGES } from './zh-CN/gameplay.js';
 import { ZH_CN_PROVIDER_MESSAGES } from './zh-CN/providers.js';
 import { ZH_CN_PVE_MESSAGES } from './zh-CN/pve.js';
+import { ZH_CN_TOWN_MESSAGES } from './zh-CN/town.js';
 
 export const ZH_CN_MESSAGES: TranslationMessages = {
   ...ZH_CN_CORE_MESSAGES,
@@ -11,4 +12,5 @@ export const ZH_CN_MESSAGES: TranslationMessages = {
   ...ZH_CN_GAMEPLAY_MESSAGES,
   ...ZH_CN_PROVIDER_MESSAGES,
   ...ZH_CN_PVE_MESSAGES,
+  ...ZH_CN_TOWN_MESSAGES,
 };

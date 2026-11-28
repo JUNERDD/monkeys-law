@@ -93,9 +93,9 @@ export function MatchAwardsModal({
           src="/art/champion-trophy-crest.jpg"
           alt={messages.matchAwards.trophyAlt}
           aspectClassName="h-14 w-14 aspect-square"
-          className="shrink-0 overflow-hidden rounded-xl border border-[#f4c430]/55 bg-[var(--bg-stage)]"
+          className="shrink-0 overflow-hidden rounded-xl border-[2.5px] border-[#181412] bg-[#14100c] shadow-[0_3px_0_#0d0a08] ring-1 ring-inset ring-[#f4c430]/70"
           fallback={
-            <div className="flex h-full w-full items-center justify-center bg-[var(--bg-stage)] text-[#f4c430]">
+            <div className="flex h-full w-full items-center justify-center bg-[#14100c] text-[#f4c430]">
               <ArenaIcon name="trophy" size={26} />
             </div>
           }
@@ -119,10 +119,10 @@ export function MatchAwardsModal({
                     : 'sm:order-3'
                 : '';
             const pedestalStyle = isChampion
-              ? 'border-[2.5px] border-[#181412] bg-[var(--surface-elevated)] shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#f4c430]/55 sm:min-h-[196px]'
+              ? 'border-[3px] border-[#181412] bg-gradient-to-b from-[#312410] via-[#21180c] to-[#151009] shadow-[0_5px_0_#0d0a08] ring-1 ring-inset ring-[#f4c430]/70 sm:min-h-[200px]'
               : idx === 1
-                ? 'border-[2.5px] border-[#181412] bg-[var(--surface-input)]/95 shadow-[0_3px_0_#12100e] sm:min-h-[168px]'
-                : 'border-[2.5px] border-[#181412] bg-[var(--surface-input)]/95 shadow-[0_3px_0_#12100e] sm:min-h-[148px]';
+                ? 'border-[2.5px] border-[#181412] bg-gradient-to-b from-[#232b29] to-[#141918] shadow-[0_4px_0_#0d0a08] ring-1 ring-inset ring-[#cbd5e1]/35 sm:min-h-[172px]'
+                : 'border-[2.5px] border-[#181412] bg-gradient-to-b from-[#2a1e16] to-[#17110c] shadow-[0_4px_0_#0d0a08] ring-1 ring-inset ring-[#e88342]/38 sm:min-h-[152px]';
             const bevelGradient = isChampion
               ? 'from-[#fde68a] via-[#f4c430] to-[#b45309]'
               : idx === 1
@@ -137,14 +137,14 @@ export function MatchAwardsModal({
             return (
               <div
                 key={player.id}
-                className={`relative flex flex-col items-center justify-center overflow-hidden rounded-2xl px-4 pb-4 pt-5 text-center ${orderClass} ${pedestalStyle}`}
+                className={`va-modal-rivets relative flex flex-col items-center justify-center overflow-hidden rounded-2xl px-4 pb-4 pt-5 text-center ${orderClass} ${pedestalStyle}`}
               >
                 <span
                   aria-hidden="true"
                   className={`absolute inset-x-0 top-0 h-2 border-b-[1.5px] border-[#181412] bg-gradient-to-r ${bevelGradient}`}
                 />
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full border-2 border-[#181412] px-2.5 py-0.5 text-[11px] font-black shadow-[0_2px_0_#12100e] ${medallionStyle}`}
+                  className={`inline-flex items-center gap-1 rounded-[7px] border-2 border-[#181412] px-2.5 py-0.5 text-[11px] font-black shadow-[0_2px_0_#0d0a08] ${medallionStyle}`}
                 >
                   <span>#{idx + 1}</span>
                   <span>·</span>
@@ -160,12 +160,12 @@ export function MatchAwardsModal({
                     isLeader={isChampion}
                   />
                 </div>
-                <div className="va-text-body mt-2.5 max-w-full truncate font-bold text-[var(--ink-primary)]">
+                <div className="va-text-body mt-2.5 max-w-full truncate font-extrabold text-[#fff8e6]">
                   {player.name}
                 </div>
                 <div
                   className={`va-text-heading mt-0.5 tabular-nums ${
-                    isChampion ? 'text-[var(--tone-warning)]' : 'text-[var(--ink-primary)]'
+                    isChampion ? 'text-[#ffd15c]' : 'text-[var(--ink-primary)]'
                   }`}
                 >
                   {messages.common.points(player.score)}
@@ -177,11 +177,11 @@ export function MatchAwardsModal({
       )}
 
       {ranked.length > 3 && (
-        <ul className="mt-4 divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
+        <ul className="mt-4 divide-y divide-[#d4a44a]/20 rounded-xl border-2 border-[#181412] bg-[#131d17] px-4 shadow-[0_3px_0_#0d0a08] ring-1 ring-inset ring-[#d4a44a]/25">
           {ranked.slice(3).map((player, idx) => (
             <li key={player.id} className="flex items-center justify-between gap-3 py-2.5">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="va-text-sm w-6 tabular-nums font-bold text-[var(--ink-muted)]">
+                <span className="va-stamped-tag inline-flex h-6 w-7 shrink-0 items-center justify-center rounded-md text-[11px] tabular-nums font-extrabold text-[#cbb996]">
                   #{idx + 4}
                 </span>
                 <FighterAvatar
@@ -191,11 +191,11 @@ export function MatchAwardsModal({
                   size="sm"
                   isBot={player.isBot}
                 />
-                <span className="va-text-body truncate font-semibold text-[var(--ink-primary)]">
+                <span className="va-text-body truncate font-bold text-[var(--ink-primary)]">
                   {player.name}
                 </span>
               </div>
-              <span className="va-text-body shrink-0 tabular-nums font-bold text-[var(--ink-muted)]">
+              <span className="va-text-body shrink-0 tabular-nums font-extrabold text-[#fde68a]">
                 {messages.common.points(player.score)}
               </span>
             </li>
@@ -205,21 +205,19 @@ export function MatchAwardsModal({
 
       <AwardsGrid awards={awards} />
 
-      <section className="mt-5 border-t border-[var(--border-hairline)] pt-4">
+      <section className="mt-5 rounded-xl border-2 border-[#181412] bg-gradient-to-b from-[#211a14] to-[#15110d] p-4 shadow-[0_3px_0_#0d0a08] ring-1 ring-inset ring-[#d4a44a]/32">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h3 className="va-text-body font-bold text-[var(--ink-primary)]">
+            <h3 className="va-text-body font-extrabold text-[#fff8e6]">
               {messages.matchAwards.shareDeckTitle(activeRules.length)}
             </h3>
-            <p className="va-text-sm mt-0.5 text-[var(--ink-muted)]">
-              {messages.matchAwards.shareDeckDesc}
-            </p>
+            <p className="va-text-sm mt-0.5 text-[#cbb996]">{messages.matchAwards.shareDeckDesc}</p>
           </div>
           <button
             type="button"
             disabled={!canShareDeck || savingDeck}
             onClick={() => void handleShareDeck()}
-            className="va-text-sm inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-3.5 py-2 font-bold text-[var(--ink-primary)] transition-[border-color,background-color,color,opacity] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--tone-info)] hover:text-[var(--tone-info)] disabled:cursor-not-allowed disabled:opacity-45"
+            className="va-hardware-switch va-text-sm inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 font-extrabold text-[#fde68a] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <ArenaIcon name={copied ? 'check' : 'share'} size={15} />
             <span>
@@ -235,29 +233,36 @@ export function MatchAwardsModal({
         </div>
 
         {activeRules.length > 0 && (
-          <p className="va-text-sm mt-2.5 text-[var(--ink-muted)]">
-            {activeRules.map((slot) => localizeRuleCard(slot.rule, locale).title).join(' · ')}
-          </p>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {activeRules.map((slot) => (
+              <span
+                key={slot.rule.id}
+                className="va-stamped-tag rounded-[6px] px-2 py-0.5 text-[11px] font-bold text-[#f0e4cc]"
+              >
+                {localizeRuleCard(slot.rule, locale).title}
+              </span>
+            ))}
+          </div>
         )}
 
         {shareUrl && (
-          <div className="va-text-sm mt-2.5 truncate border-l-2 border-[var(--tone-info)] bg-[var(--surface-tint)] px-3 py-2 tabular-nums text-[var(--tone-info)]">
+          <div className="va-recessed-well va-text-sm mt-2.5 truncate rounded-lg px-3 py-2 tabular-nums font-semibold text-[#54d6b4]">
             {shareUrl}
           </div>
         )}
 
         {shareError && (
-          <p className="va-text-sm mt-2 font-semibold text-[var(--tone-danger)]">{shareError}</p>
+          <p className="va-text-sm mt-2 font-bold text-[var(--tone-danger)]">{shareError}</p>
         )}
       </section>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#d4a44a]/25 pt-4">
         {onLeaveRoom ? (
           <button
             type="button"
             data-testid="awards-leave-room"
             onClick={onLeaveRoom}
-            className="va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-input)] px-3.5 py-2.5 font-bold text-[var(--ink-muted)] transition-[border-color,color,background-color] duration-150 hover:border-[var(--tone-danger)] hover:text-[var(--tone-danger)]"
+            className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2.5 font-extrabold text-[#d4c4aa] hover:text-[#ff9c9c]"
           >
             <ArenaIcon name="leave" size={15} />
             <span>{messages.matchMenu.leaveRoomButton}</span>
@@ -271,7 +276,7 @@ export function MatchAwardsModal({
               <button
                 type="button"
                 onClick={() => onPlayAgain('remix')}
-                className="va-text-body inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-4 py-2.5 font-bold text-[var(--ink-primary)] transition-[border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--accent-bright)]"
+                className="va-btn-brawler-slate va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 font-extrabold"
               >
                 <ArenaIcon name="remix" size={16} />
                 <span>{messages.matchAwards.remixWithCurrentRules}</span>
@@ -279,7 +284,7 @@ export function MatchAwardsModal({
               <button
                 type="button"
                 onClick={() => onPlayAgain('replay')}
-                className="va-text-body inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-5 py-2.5 font-bold text-[var(--accent-ink)] shadow-[var(--shadow-cta)] transition-[transform,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--accent-hover)] active:translate-y-0.5"
+                className="va-btn-brawler-primary va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 font-extrabold"
               >
                 <ArenaIcon name="replay" size={16} />
                 <span>{messages.matchAwards.playAgain}</span>

@@ -354,6 +354,15 @@ function makePveState(overrides: Record<string, unknown> = {}): Record<string, u
         source: 'fallback',
       },
     },
+    currentTownId: 'town_oakhaven',
+    talkedNpcIds: ['elder_rowan', 'innkeeper_mira'],
+    activeTownBuff: 'hearth_stew',
+    activeBounties: [
+      { bountyId: 'bounty_ironpaw_sweep', progress: 8, completed: false },
+      { bountyId: 'bounty_prop_demolition', progress: 12, completed: true },
+    ],
+    completedBountyIds: ['bounty_canopy_culling'],
+    purchasedCurioIds: ['curio_training_tome'],
   };
   return { ...base, ...overrides };
 }
@@ -791,6 +800,24 @@ describe('Fast wire validators vs Zod .strict() contract parity', () => {
           },
         },
       ],
+      [
+        'PackedPveBountyProgress',
+        {
+          type: 'SNAPSHOT',
+          snapshot: {
+            ...baseSnap,
+            pveState: {
+              ...basePve,
+              activeBounties: [
+                {
+                  ...(basePve.activeBounties as Record<string, unknown>[])[0],
+                  extra: 1,
+                },
+              ],
+            },
+          },
+        },
+      ],
     ];
 
     for (const [label, payload] of extraKeyCases) {
@@ -998,7 +1025,74 @@ describe('Fast wire validators vs Zod .strict() contract parity', () => {
           },
         },
       ],
+      [
+        'invalid PVE currentTownId',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, pveState: { ...basePve, currentTownId: 'town_nowhere' } },
+        },
+      ],
+      [
+        'invalid PVE activeTownBuff',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, pveState: { ...basePve, activeTownBuff: 'mystery_soup' } },
+        },
+      ],
+      [
+        'invalid PVE activeBounties overflow (> 4)',
+        {
+          type: 'SNAPSHOT',
+          snapshot: {
+            ...baseSnap,
+            pveState: {
+              ...basePve,
+              activeBounties: Array.from({ length: 5 }, () => ({
+                bountyId: 'bounty_ironpaw_sweep',
+                progress: 1,
+                completed: false,
+              })),
+            },
+          },
+        },
+      ],
+      [
+        'invalid PVE bounty progress negative',
+        {
+          type: 'SNAPSHOT',
+          snapshot: {
+            ...baseSnap,
+            pveState: {
+              ...basePve,
+              activeBounties: [
+                { bountyId: 'bounty_ironpaw_sweep', progress: -1, completed: false },
+              ],
+            },
+          },
+        },
+      ],
+      [
+        'invalid PVE chapterNumber > 24',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, pveState: { ...basePve, chapterNumber: 25 } },
+        },
+      ],
     ];
+
+    // Also verify valid PVE_TOWN snapshot with expanded chapterNumber=16 and new mapId passes parity
+    assertSnapshotParity(
+      {
+        type: 'SNAPSHOT',
+        snapshot: makeSnapshot({
+          phase: 'PVE_TOWN',
+          arena: { ...baseArena, mapId: 'sunspire_bazaar' },
+          pveState: makePveState({ chapterNumber: 16, waveIndex: 7, totalWaves: 7 }),
+        }),
+      },
+      true,
+      'valid PVE_TOWN snapshot with expanded map and chapter caps',
+    );
 
     for (const [label, payload] of invalidCases) {
       assertSnapshotParity(payload, false, label);

@@ -10,6 +10,10 @@ import {
 } from '@monkeys-law/shared';
 import type { PlayerModKey, PlayerModValueMap } from '@monkeys-law/shared';
 import {
+  getTownBuffAttackDamageMult,
+  getTownBuffMoveSpeedMult,
+} from '../pve/pveTownBuffsAndBounties.js';
+import {
   computeEffectiveHeroBuild,
   computeHeroAgiSpeedMult,
   computeHeroStrDamageMult,
@@ -177,6 +181,10 @@ export function recomputePlayerModifiers(world: WorldState, player: PlayerState)
     }
     if (player.mountKind) {
       acc.speedMult *= getPveMountDef(player.mountKind).speedMult;
+    }
+    if (world.pve.activeTownBuff) {
+      acc.speedMult *= getTownBuffMoveSpeedMult(world.pve.activeTownBuff);
+      acc.damageDealtMult *= getTownBuffAttackDamageMult(world.pve.activeTownBuff);
     }
   }
 

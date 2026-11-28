@@ -52,6 +52,7 @@ export interface ArenaRenderer {
   setGraphicsProfile?(profile: ResolvedGraphicsProfile): void;
   getGraphicsProfile?(): ResolvedGraphicsProfile;
   setCurrentFps?(fps: number | null): void;
+  setPacketLossPct?(lossPct: number | null): void;
   setCameraMode(mode: CameraMode): void;
   getCameraMode(): CameraMode;
   getCameraWorldPosition(): { x: number; y: number };

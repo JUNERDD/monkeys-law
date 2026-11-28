@@ -3,6 +3,11 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StartScreen } from '../ui/StartScreen.js';
 import type { StartScreenProps } from '../ui/StartScreen.js';
+import {
+  PLAY_NETWORK_MODE_STORAGE_KEY,
+  readStoredPlayNetworkMode,
+  writeStoredPlayNetworkMode,
+} from '../ui/playNetworkMode.js';
 import { ModalEscapeStack } from '../ui/shared/modalStack.js';
 import { CONTROLS_MODAL_TITLE_ID, ControlsManualModal } from '../ui/start/ControlsManualModal.js';
 import { captureElementTree, findElements, renderWithLocale } from './uiTestUtils.js';
@@ -60,6 +65,10 @@ describe('StartScreen arcade title UI', () => {
     expect(enHtml).toContain('data-testid="start-hero-backdrop"');
     expect(enHtml).toContain('/art/referee-forge-medallion.jpg');
     expect(enHtml).toContain('Arena Brawl');
+    expect(enHtml).toContain('Online Room');
+    expect(enHtml).toContain('CO-OP / AI');
+    expect(enHtml).toContain('Local Solo');
+    expect(enHtml).toContain('0ms · 0% LOSS');
     expect(enHtml).toContain('PVP CHAOS');
     expect(enHtml).toContain('Co-op Story');
     expect(enHtml).toContain('EXPEDITION');
@@ -88,6 +97,9 @@ describe('StartScreen arcade title UI', () => {
     );
 
     expect(zhHtml).toContain('竞技场大乱斗');
+    expect(zhHtml).toContain('在线房间');
+    expect(zhHtml).toContain('本地单机');
+    expect(zhHtml).toContain('0ms · 零丢包');
     expect(zhHtml).toContain('乱斗竞技');
     expect(zhHtml).toContain('合作剧情战役');
     expect(zhHtml).toContain('远征战役');
@@ -99,6 +111,18 @@ describe('StartScreen arcade title UI', () => {
     expect(zhHtml).toContain('蜜桃舞姬');
     expect(zhHtml).toContain('繁花风暴华尔兹');
     expect(zhHtml).not.toContain('AI 模型服务');
+
+    // Fresh campaign (0 chapters cleared) shows updated 16-chapter subtitle copy in both EN and zh-CN
+    const freshEnHtml = renderWithLocale(
+      'en',
+      createElement(StartScreen, makeProps({ completedChaptersCount: 0, totalChaptersCount: 16 })),
+    );
+    expect(freshEnHtml).toContain('Shattered Crown · 16 chapters for 1-6 heroes');
+    const freshZhHtml = renderWithLocale(
+      'zh-CN',
+      createElement(StartScreen, makeProps({ completedChaptersCount: 0, totalChaptersCount: 16 })),
+    );
+    expect(freshZhHtml).toContain('碎冠纪元 · 16 大章节 1-6 人联机闯关');
   });
 
   it('auto-expands the Join Room form when joinCodeInput is prefilled and shows dismissible error banners', () => {
@@ -218,5 +242,48 @@ describe('StartScreen arcade title UI', () => {
     unregJoin();
 
     expect(stack.handleEscape()).toBe(false);
+  });
+
+  it('wires Online Room vs Local Solo mode switch and persists preference under monkeys-law:play-network-mode:v1', () => {
+    const onChangePlayNetworkMode = vi.fn();
+    const tree = captureElementTree('en', () =>
+      createElement(
+        StartScreen,
+        makeProps({
+          playNetworkMode: 'online',
+          onChangePlayNetworkMode,
+        }),
+      ),
+    );
+
+    const fakeEvent = { currentTarget: { blur: () => {} } };
+    const onlineBtn = findElements(
+      tree,
+      (el) => el.type === 'button' && el.props['data-testid'] === 'network-mode-online',
+    )[0];
+    const localSoloBtn = findElements(
+      tree,
+      (el) => el.type === 'button' && el.props['data-testid'] === 'network-mode-local-solo',
+    )[0];
+    expect(onlineBtn?.props['aria-pressed']).toBe(true);
+    expect(localSoloBtn?.props['aria-pressed']).toBe(false);
+
+    (localSoloBtn?.props['onClick'] as ((ev: typeof fakeEvent) => void) | undefined)?.(fakeEvent);
+    expect(onChangePlayNetworkMode).toHaveBeenCalledWith('local_solo');
+
+    const map = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
+      removeItem: (k: string) => {
+        map.delete(k);
+      },
+    };
+    expect(readStoredPlayNetworkMode(storage)).toBe('online');
+    writeStoredPlayNetworkMode('local_solo', storage);
+    expect(map.get(PLAY_NETWORK_MODE_STORAGE_KEY)).toBe('local_solo');
+    expect(readStoredPlayNetworkMode(storage)).toBe('local_solo');
   });
 });

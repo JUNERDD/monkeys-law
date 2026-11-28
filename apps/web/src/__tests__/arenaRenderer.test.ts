@@ -6,6 +6,7 @@ import {
   ENEMY_ARCHETYPE_IDS,
   ENTITY_VISUAL_KINDS,
   FIGHTER_IDS,
+  GAME_PHASES,
   GRAVITY_Y,
   MAP_IDS,
   MAP_PICKUP_KINDS,
@@ -17,6 +18,7 @@ import {
   PLATFORM_STYLE_TAGS,
   PLAYER_ACTION_STATES,
   PROP_STATS,
+  PVE_SCROLL_BIOMES,
   R_BASE,
   ZONE_MAX_ALPHA,
   ZONE_VISUAL_KINDS,
@@ -34,11 +36,13 @@ import type {
   ServerSnapshot,
 } from '@monkeys-law/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { resolveBgmTrackForPhase } from '../audio/types.js';
 import { computeBlastZoneInwardNormal } from '../render/arena/particlePresetsKo.js';
 import { ArenaCamera } from '../render/arena/arenaCamera.js';
 import { ArenaSensoryState } from '../render/arena/arenaSensoryState.js';
 import { resolveBeltBiome } from '../render/arena/beltBiomePalettes.js';
 import { drawStageMidgroundParallax } from '../render/arena/beltScrollBackdrop.js';
+import { STAGE_PARALLAX_BY_ID } from '../render/assetCatalogPaths.js';
 import { DEFAULT_GRAPHICS_SETTINGS, resolveGraphicsProfile } from '../render/graphicsSettings.js';
 import { CAMERA_MODES, CanvasArenaRenderer } from '../render/arenaRenderer.js';
 import type { CameraMode } from '../render/arenaRenderer.js';
@@ -1158,18 +1162,29 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     }
   });
 
-  it('defines bespoke themes for all 8 maps, supports getBossPortrait, and renders PvE bosses, minions, revive rings, and Easter egg props cleanly', () => {
-    expect(MAP_IDS).toHaveLength(8);
+  it('defines bespoke themes for all 12 maps, supports getBossPortrait, and renders PvE bosses, minions, revive rings, and Easter egg props cleanly', () => {
+    expect(MAP_IDS).toHaveLength(12);
     const seenStyles = new Set<string>();
+    const seenSkyPalettes = new Set<string>();
     for (const mapId of MAP_IDS) {
       const theme = MAP_VISUAL_THEMES[mapId];
       expect(theme).toBeDefined();
       expect(theme.id).toBe(mapId);
       expect(theme.themeStyle).toBe(getMapCatalogEntry(mapId).themeStyle);
       expect(theme.artPath).toBe(getMapCatalogEntry(mapId).artPath);
+      expect(STAGE_PARALLAX_BY_ID[mapId]).toMatch(/^\/art\/stages\/parallax-[a-z]+\.png$/);
       seenStyles.add(theme.themeStyle);
+      seenSkyPalettes.add(theme.skyStops.join(','));
     }
     expect(seenStyles.size).toBe(8);
+    expect(seenSkyPalettes.size).toBe(12);
+
+    // Exhaustive GamePhase -> BGM resolution including PVE_TOWN sanctuary track
+    expect(resolveBgmTrackForPhase('PVE_TOWN')).toBe('overworld');
+    for (const phase of GAME_PHASES) {
+      expect(typeof resolveBgmTrackForPhase(phase)).toBe('string');
+      expect(resolveBgmTrackForPhase(phase).length).toBeGreaterThan(0);
+    }
 
     // Gracefully returns null for all 15 enemy/boss archetypes in headless Node/SSR
     for (const enemyKind of ENEMY_ARCHETYPE_IDS) {
@@ -4221,8 +4236,9 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     }
   });
 
-  it('resolves all 8 distinct cel-vector biomes, bakes HiDPI OffscreenCanvas caches with VRAM cleanup, feathers PvP parallax seams, and avoids hot-path allocations', () => {
-    // 1) All 12 campaign biome themes map to 8 distinct cel-vector biome geometries (ch6 arcade != foundry!)
+  it('resolves all 12 distinct cel-vector biomes across all 16 PVE_SCROLL_BIOMES, bakes HiDPI OffscreenCanvas caches with VRAM cleanup, feathers PvP parallax seams, and avoids hot-path allocations', () => {
+    // 1) All 16 campaign biome themes map to 12 distinct cel-vector biome geometries
+    expect(PVE_SCROLL_BIOMES).toHaveLength(16);
     expect(resolveBeltBiome('arcade', 'arcade').id).toBe('arcade');
     expect(resolveBeltBiome('foundry', 'foundry').id).toBe('foundry');
     expect(resolveBeltBiome('keep', 'keep').id).toBe('ramparts');
@@ -4235,6 +4251,14 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(resolveBeltBiome('citadel', 'citadel').id).toBe('citadel');
     expect(resolveBeltBiome('astral', 'astral').variant).toBe('astral');
     expect(resolveBeltBiome('astral', 'gauntlet').variant).toBe('gauntlet');
+    expect(resolveBeltBiome('keep', 'sunspire').id).toBe('sunspire');
+    expect(resolveBeltBiome('canopy', 'bamboo').id).toBe('bamboo');
+    expect(resolveBeltBiome('foundry', 'harbor').id).toBe('harbor');
+    expect(resolveBeltBiome('astral', 'obsidian').id).toBe('obsidian');
+    expect(new Set(PVE_SCROLL_BIOMES.map((b) => resolveBeltBiome('keep', b).id)).size).toBe(12);
+    expect(new Set(PVE_SCROLL_BIOMES.map((b) => resolveBeltBiome('keep', b).variant)).size).toBe(
+      16,
+    );
 
     // 2) Zero per-frame object allocations in ArenaCamera.getImpulseOffset() & ArenaSensoryState
     const cam = new ArenaCamera();
@@ -4297,23 +4321,12 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       midSpy.mockRestore();
       expect(createdSurfaces.some((s) => s.compositeOps.includes('destination-in'))).toBe(true);
 
-      // Render all 8 belt biomes cleanly on high tier (dpr=2 -> 2.0x HiDPI), then switch to medium (1.0x) and dispose
+      // Render all 16 belt biomes cleanly on high tier (dpr=2 -> 2.0x HiDPI), then switch to medium (1.0x) and dispose
       const { canvas, ctx } = createMockCanvas();
       const renderer = new CanvasArenaRenderer(canvas);
       renderer.resize(1280, 720, 2);
 
-      const biomeThemes = [
-        'keep',
-        'river',
-        'canopy',
-        'glacier',
-        'foundry',
-        'arcade',
-        'abyss',
-        'citadel',
-      ] as const;
-
-      for (const biomeTheme of biomeThemes) {
+      for (const biomeTheme of PVE_SCROLL_BIOMES) {
         const snap = makeSnapshot({
           arena: {
             ...makeSnapshot().arena,
@@ -4513,5 +4526,150 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       strokesJustOutsideCenterThresh + 10,
     );
     renderer.dispose();
+  });
+
+  it('renders all 4 expansion Arena MapIds (sunspire_bazaar, clockwork_harbor, whispering_bamboo, obsidian_throne) across procedural and panoramic passes', () => {
+    const expansionMaps: readonly MapId[] = [
+      'sunspire_bazaar',
+      'clockwork_harbor',
+      'whispering_bamboo',
+      'obsidian_throne',
+    ];
+    const fakePanorama = { naturalWidth: 2560, naturalHeight: 1086 } as HTMLImageElement;
+    const fakeMid = { naturalWidth: 1280, naturalHeight: 360 } as HTMLImageElement;
+
+    for (const mapId of expansionMaps) {
+      const entry = getMapCatalogEntry(mapId);
+      const theme = resolveMapTheme(mapId);
+      expect(entry).toBeDefined();
+      expect(theme.id).toBe(mapId);
+      expect(MAP_VISUAL_THEMES[mapId]).toBe(theme);
+      expect(STAGE_PARALLAX_BY_ID[mapId]).toBeDefined();
+
+      const { canvas, ctx, drawOps } = createMockCanvas();
+      const renderer = new CanvasArenaRenderer(canvas);
+      renderer.resize(1440, 900, 1);
+      renderer.setSafeInsets({ top: 62, bottom: 96, left: 16, right: 16 });
+
+      const mapSnap = makeSnapshot({
+        phase: 'ROUND_ACTIVE',
+        arena: {
+          ...makeSnapshot().arena,
+          mapId,
+          lavaY: mapId === 'obsidian_throne' ? 420 : null,
+          platforms: [
+            {
+              id: `${mapId}:floor`,
+              x: 0,
+              y: 160,
+              w: 920,
+              h: 56,
+              kind: 'solid',
+              passThrough: false,
+              vx: 0,
+              vy: 0,
+              state: 'intact',
+              material: mapId === 'clockwork_harbor' ? 'steel' : 'stone',
+              styleTag: 'vault',
+            },
+            {
+              id: `${mapId}:upper`,
+              x: -260,
+              y: 10,
+              w: 220,
+              h: 20,
+              kind: mapId === 'clockwork_harbor' ? 'conveyor' : 'passthrough',
+              passThrough: mapId !== 'clockwork_harbor',
+              vx: 0,
+              vy: 0,
+              state: 'intact',
+              material: mapId === 'whispering_bamboo' ? 'wood' : 'stone',
+              ...(mapId === 'clockwork_harbor' ? { conveyorSpeed: 110 } : {}),
+            },
+            {
+              id: `${mapId}:wall`,
+              x: 320,
+              y: 80,
+              w: 28,
+              h: 110,
+              kind: 'breakable_wall',
+              passThrough: false,
+              vx: 0,
+              vy: 0,
+              state: 'cracked',
+              destructible: true,
+              hp: 15,
+              maxHp: 40,
+              material: 'stone',
+            },
+          ],
+          props: [
+            {
+              id: `${mapId}:crate`,
+              kind: 'crate',
+              x: -120,
+              y: 110,
+              vx: 0,
+              vy: 0,
+              w: PROP_STATS.crate.w,
+              h: PROP_STATS.crate.h,
+              hp: PROP_STATS.crate.hp,
+              maxHp: PROP_STATS.crate.hp,
+              state: 'intact',
+            },
+            {
+              id: `${mapId}:crystal`,
+              kind: 'crystal',
+              x: 180,
+              y: 110,
+              vx: 0,
+              vy: 0,
+              w: PROP_STATS.crystal.w,
+              h: PROP_STATS.crystal.h,
+              hp: PROP_STATS.crystal.hp,
+              maxHp: PROP_STATS.crystal.hp,
+              state: 'intact',
+            },
+          ],
+        },
+        players: [
+          makePlayer({ id: 'p1', name: 'HeroA', fighterId: 'bramble', x: -160, y: 110 }),
+          makePlayer({ id: 'p2', name: 'HeroB', fighterId: 'zestlock', x: 180, y: 110 }),
+        ],
+      });
+
+      // 1) Procedural cel-vector stage backdrop (no raster image loaded)
+      const stageSpy = vi.spyOn(arenaAssets, 'getStageImage').mockReturnValue(null);
+      const midSpy = vi.spyOn(arenaAssets, 'getStageParallaxMid').mockReturnValue(null);
+      try {
+        expect(() => renderer.render(mapSnap, 3000, 1 / 60, 'p1')).not.toThrow();
+        expect(drawOps.length).toBeGreaterThan(20);
+        expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length);
+        const translates = ctx.translate.mock.calls as [number, number][];
+        expect(translates.every(([tx, ty]) => Number.isFinite(tx) && Number.isFinite(ty))).toBe(
+          true,
+        );
+
+        // 2) Panoramic stage + midground parallax pass
+        stageSpy.mockReturnValue(fakePanorama);
+        midSpy.mockReturnValue(fakeMid);
+        ctx.drawImage.mockClear();
+        expect(() => renderer.render(mapSnap, 3032, 1 / 60, 'p1')).not.toThrow();
+        expect(ctx.drawImage).toHaveBeenCalled();
+        expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length);
+      } finally {
+        stageSpy.mockRestore();
+        midSpy.mockRestore();
+      }
+
+      // Camera zoom stays within catalog min/max bounds and coordinates round-trip accurately
+      expect(renderer.getCameraZoom()).toBeGreaterThanOrEqual((entry?.cameraMinZoom ?? 0.2) - 0.01);
+      expect(renderer.getCameraZoom()).toBeLessThanOrEqual((entry?.cameraMaxZoom ?? 1.2) + 0.01);
+      const screenPt = renderer.worldToScreen(-160, 110);
+      const worldPt = renderer.screenToWorld(screenPt.x, screenPt.y);
+      expect(worldPt.x).toBeCloseTo(-160, 4);
+      expect(worldPt.y).toBeCloseTo(110, 4);
+      renderer.dispose();
+    }
   });
 });
