@@ -20,6 +20,10 @@ export interface AimTrackerState {
   hasAim: boolean;
 }
 
+export function createAimTrackerState(): AimTrackerState {
+  return { pointerX: null, pointerY: null, aimX: 1, aimY: 0, hasAim: false };
+}
+
 export function recomputeAimFromPointer(
   aim: AimTrackerState,
   options: InputControllerOptions,

@@ -6,15 +6,25 @@ import {
   markActionReleased,
 } from './actionLatch.js';
 import type { ActionLatchState } from './actionLatch.js';
-import { buildSampledInputFrame, recomputeAimFromPointer } from './frameSampler.js';
+import {
+  buildSampledInputFrame,
+  createAimTrackerState,
+  recomputeAimFromPointer,
+} from './frameSampler.js';
 import type { AimTrackerState } from './frameSampler.js';
-import { createGamepadState, resetGamepadState } from './gamepad.js';
-import type { GamepadButtonState } from './gamepad.js';
+import {
+  createGamepadState,
+  resetGamepadState,
+  setGamepadSketchMode,
+  setGamepadSketchWheelSuppressed,
+} from './gamepad.js';
+import type { GamepadButtonState, SketchGamepadLatchMask } from './gamepad.js';
 import { IdleInputGate } from './idleThrottle.js';
 import {
   applyKeyboardPress,
   applyKeyboardRelease,
   applyMouseButtonPress,
+  bindInputDomListeners,
   isAttackHeld,
   isEditableElement,
 } from './keyBindings.js';
@@ -38,13 +48,7 @@ export class InputController {
   private readonly pressedKeys = new Set<string>();
   private readonly latches: ActionLatchState = createActionLatchState();
   private readonly gamepadState: GamepadButtonState = createGamepadState();
-  private readonly aim: AimTrackerState = {
-    pointerX: null,
-    pointerY: null,
-    aimX: 1,
-    aimY: 0,
-    hasAim: false,
-  };
+  private readonly aim: AimTrackerState = createAimTrackerState();
 
   private mouseLeftDown = false;
   private suppressMouseAttack = false;
@@ -85,6 +89,18 @@ export class InputController {
     }
   }
 
+  setSketchGamepadMode(active: boolean): void {
+    setGamepadSketchMode(this.gamepadState, active);
+  }
+
+  setSuppressGamepadWheel(open: boolean, heldButtons?: SketchGamepadLatchMask): void {
+    setGamepadSketchWheelSuppressed(this.gamepadState, open, heldButtons);
+    if (open && this.gamepadState.shield) {
+      this.gamepadState.shield = false;
+      markActionReleased(this.latches, 'shield');
+    }
+  }
+
   isBeltScrollMode(): boolean {
     return this.beltScrollMode;
   }
@@ -106,20 +122,8 @@ export class InputController {
       (typeof document !== 'undefined' ? document : null);
     this.canvasEl = canvas;
 
-    win.addEventListener('keydown', this.handleKeyDown, true);
-    win.addEventListener('keyup', this.handleKeyUp);
-    win.addEventListener('blur', this.handleBlur);
-    win.addEventListener('compositionstart', this.handleCompositionStart);
-    win.addEventListener('compositionend', this.handleCompositionEnd);
-    win.addEventListener('mousemove', this.handleMouseMove);
-    win.addEventListener('mouseup', this.handleMouseUp);
-    this.targetDocument?.addEventListener?.('visibilitychange', this.handleVisibilityChange);
-    canvas?.addEventListener('mousedown', this.handleMouseDown);
-    canvas?.addEventListener('contextmenu', this.handleContextMenu);
-
-    this.timer = setInterval(() => {
-      this.emitScheduledFrame();
-    }, this.tickMs);
+    bindInputDomListeners(win, this.targetDocument, canvas, this, true);
+    this.timer = setInterval(() => this.emitScheduledFrame(), this.tickMs);
   }
 
   detach(): void {
@@ -129,22 +133,9 @@ export class InputController {
     }
     this.clearDeferredFlush();
     if (this.targetWindow) {
-      this.targetWindow.removeEventListener('keydown', this.handleKeyDown, true);
-      this.targetWindow.removeEventListener('keyup', this.handleKeyUp);
-      this.targetWindow.removeEventListener('blur', this.handleBlur);
-      this.targetWindow.removeEventListener('compositionstart', this.handleCompositionStart);
-      this.targetWindow.removeEventListener('compositionend', this.handleCompositionEnd);
-      this.targetWindow.removeEventListener('mousemove', this.handleMouseMove);
-      this.targetWindow.removeEventListener('mouseup', this.handleMouseUp);
+      bindInputDomListeners(this.targetWindow, this.targetDocument, this.canvasEl, this, false);
       this.targetWindow = null;
-    }
-    if (this.targetDocument) {
-      this.targetDocument.removeEventListener?.('visibilitychange', this.handleVisibilityChange);
       this.targetDocument = null;
-    }
-    if (this.canvasEl) {
-      this.canvasEl.removeEventListener('mousedown', this.handleMouseDown);
-      this.canvasEl.removeEventListener('contextmenu', this.handleContextMenu);
       this.canvasEl = null;
     }
     this.idleGate.reset();
@@ -311,8 +302,7 @@ export class InputController {
   };
 
   handleVisibilityChange = (): void => {
-    const doc = this.targetDocument ?? (typeof document !== 'undefined' ? document : null);
-    if (doc?.visibilityState === 'hidden') {
+    if (this.getActiveDocument()?.visibilityState === 'hidden') {
       this.clearTransientState();
       this.flushStopFrameIfNeeded();
     }
@@ -332,9 +322,12 @@ export class InputController {
     });
   }
 
+  private getActiveDocument(): Document | null {
+    return this.targetDocument ?? (typeof document !== 'undefined' ? document : null);
+  }
+
   private isInputElementFocused(): boolean {
-    const doc = this.targetDocument ?? (typeof document !== 'undefined' ? document : null);
-    return isEditableElement(doc?.activeElement);
+    return isEditableElement(this.getActiveDocument()?.activeElement);
   }
 
   private clearTransientState(): void {

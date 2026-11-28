@@ -37,6 +37,7 @@ export function LobbyMatchSettings({
   onUpdateConfig,
 }: LobbyMatchSettingsProps): JSX.Element {
   const { messages } = useI18n();
+  const isSketchBrawl = isSketchBrawlMode(roomState.config.matchMode);
   const roundValues = ROUND_PRESETS.includes(roomState.config.totalRounds)
     ? ROUND_PRESETS
     : [...ROUND_PRESETS, roomState.config.totalRounds].sort((a, b) => a - b);
@@ -110,7 +111,7 @@ export function LobbyMatchSettings({
         </div>
       )}
 
-      {isSketchBrawlMode(roomState.config.matchMode) && (
+      {isSketchBrawl && (
         <div className="space-y-1.5 border-t-2 border-[#181412] pt-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="va-text-sm font-semibold text-[var(--ink-primary)]">
@@ -145,7 +146,7 @@ export function LobbyMatchSettings({
         </div>
       )}
 
-      {hasDeck && !isPve && (
+      {hasDeck && !isPve && !isSketchBrawl && (
         <div className="border-t-2 border-[#181412] pt-4">
           <ToggleSwitch
             label={messages.lobby.pureDeckReplay}

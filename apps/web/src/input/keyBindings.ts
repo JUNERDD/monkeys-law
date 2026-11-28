@@ -248,6 +248,53 @@ export function applyKeyboardRelease(
   return true;
 }
 
+export interface InputDomHandlerTarget {
+  readonly handleKeyDown: (ev: KeyDownEventLike) => void;
+  readonly handleKeyUp: (ev: Pick<KeyboardEvent, 'code'>) => void;
+  readonly handleBlur: () => void;
+  readonly handleCompositionStart: () => void;
+  readonly handleCompositionEnd: () => void;
+  readonly handleMouseMove: (ev: Pick<MouseEvent, 'clientX' | 'clientY'>) => void;
+  readonly handleMouseUp: (ev: Pick<MouseEvent, 'button'>) => void;
+  readonly handleVisibilityChange: () => void;
+  readonly handleMouseDown: (
+    ev: Pick<MouseEvent, 'button' | 'clientX' | 'clientY'> & { preventDefault?: () => void },
+  ) => void;
+  readonly handleContextMenu: (ev: Pick<MouseEvent, 'preventDefault'>) => void;
+}
+
+export function bindInputDomListeners(
+  win: Window,
+  doc: Document | null,
+  canvas: HTMLElement | null,
+  h: InputDomHandlerTarget,
+  attach: boolean,
+): void {
+  if (attach) {
+    win.addEventListener('keydown', h.handleKeyDown, true);
+    win.addEventListener('keyup', h.handleKeyUp);
+    win.addEventListener('blur', h.handleBlur);
+    win.addEventListener('compositionstart', h.handleCompositionStart);
+    win.addEventListener('compositionend', h.handleCompositionEnd);
+    win.addEventListener('mousemove', h.handleMouseMove);
+    win.addEventListener('mouseup', h.handleMouseUp);
+    doc?.addEventListener?.('visibilitychange', h.handleVisibilityChange);
+    canvas?.addEventListener('mousedown', h.handleMouseDown);
+    canvas?.addEventListener('contextmenu', h.handleContextMenu);
+  } else {
+    win.removeEventListener('keydown', h.handleKeyDown, true);
+    win.removeEventListener('keyup', h.handleKeyUp);
+    win.removeEventListener('blur', h.handleBlur);
+    win.removeEventListener('compositionstart', h.handleCompositionStart);
+    win.removeEventListener('compositionend', h.handleCompositionEnd);
+    win.removeEventListener('mousemove', h.handleMouseMove);
+    win.removeEventListener('mouseup', h.handleMouseUp);
+    doc?.removeEventListener?.('visibilitychange', h.handleVisibilityChange);
+    canvas?.removeEventListener('mousedown', h.handleMouseDown);
+    canvas?.removeEventListener('contextmenu', h.handleContextMenu);
+  }
+}
+
 export function applyMouseButtonPress(
   ev: Pick<MouseEvent, 'button'> & { preventDefault?: () => void },
   pressedKeys: ReadonlySet<string>,

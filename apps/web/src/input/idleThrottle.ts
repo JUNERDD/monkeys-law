@@ -2,6 +2,7 @@ import { hasPendingRisingEdge } from './actionLatch.js';
 import type { ActionLatchState } from './actionLatch.js';
 import { isFrameActive, recomputeAimFromPointer } from './frameSampler.js';
 import type { AimTrackerState } from './frameSampler.js';
+import { findConnectedGamepad, syncReleasedGamepadLatches } from './gamepad.js';
 import type { GamepadButtonState } from './gamepad.js';
 import type { InputControllerOptions, InputFramePayload } from './types.js';
 
@@ -11,8 +12,9 @@ const GAMEPAD_DEADZONE = 0.24;
 const GAMEPAD_ACTIVE_BUTTONS = [0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15] as const;
 
 /**
- * Read-only check for active gamepad axes or buttons without mutating
- * `GamepadButtonState` edge-detection flags.
+ * Checks for active gamepad axes or buttons without mutating edge-detection flags,
+ * while syncing released post-wheel / chord latches so idle-throttled neutral ticks
+ * cannot preserve stale suppression across a fast subsequent press.
  */
 export function hasActiveGamepadInput(state: GamepadButtonState): boolean {
   if (
@@ -27,29 +29,20 @@ export function hasActiveGamepadInput(state: GamepadButtonState): boolean {
   ) {
     return true;
   }
-  if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+  const pad = findConnectedGamepad();
+  syncReleasedGamepadLatches(state, pad);
+  if (!pad) {
     return false;
   }
-  let pads: ArrayLike<Gamepad | null>;
-  try {
-    pads = navigator.getGamepads();
-  } catch {
-    return false;
+  const axX = pad.axes[0] ?? 0;
+  const axY = pad.axes[1] ?? 0;
+  if (Math.abs(axX) >= GAMEPAD_DEADZONE || Math.abs(axY) >= GAMEPAD_DEADZONE) {
+    return true;
   }
-  for (let i = 0; i < pads.length; i++) {
-    const pad = pads[i];
-    if (!pad || !pad.connected) continue;
-    const axX = pad.axes[0] ?? 0;
-    const axY = pad.axes[1] ?? 0;
-    if (Math.abs(axX) >= GAMEPAD_DEADZONE || Math.abs(axY) >= GAMEPAD_DEADZONE) {
+  for (let j = 0; j < GAMEPAD_ACTIVE_BUTTONS.length; j++) {
+    if (pad.buttons[GAMEPAD_ACTIVE_BUTTONS[j]!]?.pressed) {
       return true;
     }
-    for (let j = 0; j < GAMEPAD_ACTIVE_BUTTONS.length; j++) {
-      if (pad.buttons[GAMEPAD_ACTIVE_BUTTONS[j]!]?.pressed) {
-        return true;
-      }
-    }
-    break;
   }
   return false;
 }

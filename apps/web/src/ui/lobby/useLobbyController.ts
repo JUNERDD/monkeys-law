@@ -161,7 +161,7 @@ export function useLobbyController({
       return;
     }
     if (nextGroup === 'sketch_brawl') {
-      onUpdateConfig({ matchMode: 'sketch_brawl' });
+      onUpdateConfig({ matchMode: 'sketch_brawl', pureDeckReplay: false });
       setActiveDrawer((curr) => (curr === 'mission' ? 'none' : curr));
       return;
     }

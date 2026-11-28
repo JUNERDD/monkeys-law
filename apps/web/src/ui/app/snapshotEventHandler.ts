@@ -38,7 +38,37 @@ function hasCriticalPlayerHudStateChanged(
   return false;
 }
 
-function hasLobbyWarmupCombatHudChanged(
+export function hasLobbyWarmupArenaChanged(
+  prevArena: ServerSnapshot['arena'],
+  nextArena: ServerSnapshot['arena'],
+): boolean {
+  if (prevArena.mapId !== nextArena.mapId) {
+    return true;
+  }
+  const prevPlats = prevArena.platforms;
+  const nextPlats = nextArena.platforms;
+  if (prevPlats.length !== nextPlats.length) {
+    return true;
+  }
+  for (let i = 0; i < nextPlats.length; i++) {
+    const prev = prevPlats[i];
+    const next = nextPlats[i];
+    if (
+      !prev ||
+      !next ||
+      prev.id !== next.id ||
+      prev.state !== next.state ||
+      prev.styleTag !== next.styleTag ||
+      prev.hp !== next.hp ||
+      prev.maxHp !== next.maxHp
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function hasLobbyWarmupCombatHudChanged(
   prevPlayers: ServerSnapshot['players'],
   nextPlayers: ServerSnapshot['players'],
   includeCooldownTicks: boolean,
@@ -49,6 +79,8 @@ function hasLobbyWarmupCombatHudChanged(
   for (let i = 0; i < nextPlayers.length; i++) {
     const prev = prevPlayers[i];
     const next = nextPlayers[i];
+    const prevChalk = prev?.chalk === undefined ? -1 : Math.round(prev.chalk);
+    const nextChalk = next?.chalk === undefined ? -1 : Math.round(next.chalk);
     if (
       !prev ||
       !next ||
@@ -64,7 +96,9 @@ function hasLobbyWarmupCombatHudChanged(
       prev.heldItem !== next.heldItem ||
       prev.heldItemUses !== next.heldItemUses ||
       prev.heldItemMaxUses !== next.heldItemMaxUses ||
-      Math.round(prev.ultimateCharge ?? 0) !== Math.round(next.ultimateCharge ?? 0)
+      Math.round(prev.ultimateCharge ?? 0) !== Math.round(next.ultimateCharge ?? 0) ||
+      prevChalk !== nextChalk ||
+      (prev.heldSketchId ?? '') !== (next.heldSketchId ?? '')
     ) {
       return true;
     }
@@ -192,12 +226,13 @@ export function handleIncomingSnapshot(deps: TransportCallbackDeps, snap: Server
   }
 
   deps.setHudSnapshot((prev) => {
-    // In LOBBY_WARMUP, stay at 0Hz when idle while keeping HeroDockCard live during sparring.
+    // In LOBBY_WARMUP, stay at 0Hz when idle while keeping HeroDockCard and sketch constructs live.
     if (snap.phase === 'LOBBY_WARMUP') {
       if (!prev || prev.phase !== 'LOBBY_WARMUP') {
         return snap;
       }
-      return hasLobbyWarmupCombatHudChanged(prev.players, snap.players, snap.tick % 3 === 0)
+      return hasLobbyWarmupArenaChanged(prev.arena, snap.arena) ||
+        hasLobbyWarmupCombatHudChanged(prev.players, snap.players, snap.tick % 3 === 0)
         ? snap
         : prev;
     }
