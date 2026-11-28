@@ -68,7 +68,17 @@ export function createHttpRequestHandler(
       })
     : null;
 
-  const serveStaticSpa = createStaticSpaHandler(deps.config.staticWebDir, { nowMs });
+  const configWithStaticCors = deps.config as typeof deps.config & {
+    readonly staticCorsOrigin?: string | undefined;
+  };
+  const staticCorsOrigin =
+    'staticCorsOrigin' in configWithStaticCors
+      ? configWithStaticCors.staticCorsOrigin
+      : process.env['STATIC_CORS_ORIGIN'];
+  const serveStaticSpa = createStaticSpaHandler(deps.config.staticWebDir, {
+    nowMs,
+    staticCorsOrigin,
+  });
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const method = (req.method ?? 'GET').toUpperCase();
@@ -234,7 +244,7 @@ export function createHttpRequestHandler(
     }
 
     // 7. Static Web SPA Serving (`apps/web/dist` when built)
-    if ((method === 'GET' || method === 'HEAD') && pathname !== '/ws') {
+    if ((method === 'GET' || method === 'HEAD' || method === 'OPTIONS') && pathname !== '/ws') {
       if (await serveStaticSpa(req, res, pathname)) {
         return;
       }

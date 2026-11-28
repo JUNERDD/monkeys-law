@@ -2,26 +2,27 @@ import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { sendApiError } from './httpUtils.js';
-
-const MIME_TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.mjs': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.mp3': 'audio/mpeg',
-  '.wav': 'audio/wav',
-  '.ogg': 'audio/ogg',
-  '.ico': 'image/x-icon',
-  '.wasm': 'application/wasm',
-  '.woff2': 'font/woff2',
-  '.txt': 'text/plain; charset=utf-8',
-};
+import {
+  isPathStrictlyInside,
+  resolveContainedPath,
+  resolvePrecompressedCandidate,
+} from './staticCompression.js';
+import {
+  buildFullResponseHeaders,
+  buildNotModifiedHeaders,
+  buildStaticOptionsHeaders,
+  formatStrongEtag,
+  isCorsEligibleStaticPath,
+  isIfNoneMatchMatched,
+  mergeVaryHeader,
+  normalizeCanonicalRelativePath,
+  parseStaticCorsPolicy,
+  resolveCacheControl,
+  resolveMimeType,
+  resolveStaticCorsHeaders,
+  type StaticCorsPolicy,
+} from './staticHeaders.js';
+import { evaluateSingleRangeRequest, pipeStaticStreamWithDeferredHead } from './staticRange.js';
 
 export const DEFAULT_STATIC_ROOT_CACHE_TTL_MS = 5_000;
 
@@ -40,6 +41,7 @@ export interface StaticSpaHandlerOptions {
   readonly createReadStream?: typeof fs.createReadStream;
   readonly rootCacheTtlMs?: number;
   readonly nowMs?: () => number;
+  readonly staticCorsOrigin?: string | undefined;
 }
 
 export type StaticSpaHandler = (
@@ -54,14 +56,14 @@ type CandidateResolution =
   | { readonly kind: 'asset_missing' }
   | { readonly kind: 'stale_root' };
 
-function isPathStrictlyInside(targetPath: string, rootDir: string): boolean {
-  return targetPath === rootDir || targetPath.startsWith(`${rootDir}${path.sep}`);
-}
-
 function isExplicitAssetPath(relativePath: string): boolean {
   return (
     relativePath === 'assets' ||
     relativePath.startsWith('assets/') ||
+    relativePath === 'art' ||
+    relativePath.startsWith('art/') ||
+    relativePath === 'audio' ||
+    relativePath.startsWith('audio/') ||
     path.extname(relativePath).length > 0
   );
 }
@@ -70,116 +72,69 @@ async function resolveFileForRoot(
   root: ResolvedStaticRoot,
   relativePath: string,
 ): Promise<CandidateResolution> {
-  const candidate = path.resolve(root.realRootDir, relativePath);
-  if (!isPathStrictlyInside(candidate, root.realRootDir)) {
+  const contained = await resolveContainedPath(root.realRootDir, relativePath);
+  if (contained.kind === 'forbidden') {
     return { kind: 'forbidden' };
   }
-
-  try {
-    const realCandidate = await fs.promises.realpath(candidate);
-    if (!isPathStrictlyInside(realCandidate, root.realRootDir)) {
-      // Symlink escapes STATIC_WEB_DIR -> reject cleanly without disclosure
-      return { kind: 'forbidden' };
-    }
-    const candidateStat = await fs.promises.stat(realCandidate);
-    if (candidateStat.isFile()) {
-      return { kind: 'file', filePath: realCandidate, stat: candidateStat };
-    }
-  } catch (err: unknown) {
-    const code = (err as NodeJS.ErrnoException | undefined)?.code;
-    if (code !== 'ENOENT' && code !== 'ENOTDIR') {
-      return { kind: 'forbidden' };
+  if (contained.kind === 'resolved') {
+    try {
+      const candidateStat = await fs.promises.stat(contained.filePath);
+      if (candidateStat.isFile()) {
+        return { kind: 'file', filePath: contained.filePath, stat: candidateStat };
+      }
+    } catch (err: unknown) {
+      const code = (err as NodeJS.ErrnoException | undefined)?.code;
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') {
+        return { kind: 'forbidden' };
+      }
     }
   }
 
-  // Explicit asset paths (file extensions or `/assets/*`) must NEVER fall back to
-  // `index.html`; signal a miss so a cached root can refresh once on release swaps.
+  // Explicit asset paths never fall back to index.html; signal miss for blue/green refresh.
   if (isExplicitAssetPath(relativePath)) {
     return { kind: 'asset_missing' };
   }
 
-  // SPA fallback for `/` and `/room/:code` (and any non-file client route)
   try {
     const indexStat = await fs.promises.stat(root.realIndexFile);
-    if (indexStat.isFile()) {
-      return { kind: 'file', filePath: root.realIndexFile, stat: indexStat };
-    }
-    return { kind: 'stale_root' };
+    return indexStat.isFile()
+      ? { kind: 'file', filePath: root.realIndexFile, stat: indexStat }
+      : { kind: 'stale_root' };
   } catch {
     return { kind: 'stale_root' };
   }
 }
 
-function pipeStreamWithDeferredHead(
+async function handleStaticOptionsPreflight(
+  req: IncomingMessage,
   res: ServerResponse,
-  stream: fs.ReadStream,
-  headers: Record<string, string | number>,
+  root: ResolvedStaticRoot,
+  relativePath: string,
+  corsPolicy: StaticCorsPolicy,
 ): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
-    let settled = false;
-    const finish = (): void => {
-      if (!settled) {
-        settled = true;
-        resolve(true);
-      }
-    };
+  if (corsPolicy.mode === 'disabled') {
+    return false;
+  }
+  const contained = await resolveContainedPath(root.realRootDir, relativePath);
+  if (contained.kind === 'forbidden') {
+    sendApiError(res, 403, 'FORBIDDEN', 'Access denied.');
+    return true;
+  }
+  const canonicalTarget =
+    contained.kind === 'resolved' ? contained.filePath : contained.candidatePath;
+  const canonicalRelPath = normalizeCanonicalRelativePath(root.realRootDir, canonicalTarget);
+  if (!isCorsEligibleStaticPath(canonicalRelPath, path.extname(canonicalRelPath))) {
+    return false;
+  }
 
-    const destroyStreamOnAbort = (): void => {
-      if (!stream.destroyed) {
-        stream.destroy();
-      }
-      finish();
-    };
-
-    const detachResListeners = (): void => {
-      res.off('close', destroyStreamOnAbort);
-      res.off('error', destroyStreamOnAbort);
-    };
-
-    res.once('close', destroyStreamOnAbort);
-    res.once('error', destroyStreamOnAbort);
-    stream.once('end', detachResListeners);
-    stream.once('close', () => {
-      detachResListeners();
-      finish();
-    });
-
-    stream.once('open', () => {
-      if (res.destroyed || res.writableEnded) {
-        if (!stream.destroyed) {
-          stream.destroy();
-        }
-        detachResListeners();
-        finish();
-        return;
-      }
-      res.writeHead(200, headers);
-      stream.pipe(res);
-      finish();
-    });
-
-    stream.once('error', (err: NodeJS.ErrnoException) => {
-      detachResListeners();
-      if (!res.headersSent && !res.writableEnded && !res.destroyed) {
-        if (err.code === 'ENOENT') {
-          sendApiError(res, 404, 'NOT_FOUND', 'Resource not found.');
-        } else {
-          sendApiError(res, 500, 'INTERNAL_ERROR', 'Failed to read static asset.');
-        }
-      } else if (!res.writableEnded && !res.destroyed) {
-        res.destroy();
-      }
-      finish();
-    });
-  });
+  res.writeHead(204, buildStaticOptionsHeaders(corsPolicy, req.headers?.['origin']));
+  res.end();
+  return true;
 }
 
 /**
  * Creates a per-server async static SPA handler owning a single cached `realpath` slot for
  * `staticWebDir` with short TTL + one-shot stale-root refresh on atomic symlink/directory swaps.
- *
- * Returns `true` when the request was handled (200/400/403/500), or `false` when `staticWebDir`
- * is unavailable or an explicit asset path does not exist (allowing `httpRoutes.ts` to emit 404).
  */
 export function createStaticSpaHandler(
   staticWebDir: string,
@@ -189,6 +144,7 @@ export function createStaticSpaHandler(
   const ttlMs = Math.max(0, options?.rootCacheTtlMs ?? DEFAULT_STATIC_ROOT_CACHE_TTL_MS);
   const nowMs = options?.nowMs ?? (() => Date.now());
   const createStream = options?.createReadStream ?? fs.createReadStream;
+  const corsPolicy = parseStaticCorsPolicy(options?.staticCorsOrigin);
   let cachedRoot: ResolvedStaticRoot | null = null;
 
   async function resolveStaticRoot(forceRefresh: boolean): Promise<ResolveRootResult | null> {
@@ -197,23 +153,19 @@ export function createStaticSpaHandler(
       return { root: cachedRoot, fromCache: true };
     }
 
-    let realRootDir: string;
-    let realIndexFile: string;
     try {
-      realRootDir = await fs.promises.realpath(rootDir);
-      realIndexFile = await fs.promises.realpath(path.join(realRootDir, 'index.html'));
+      const realRootDir = await fs.promises.realpath(rootDir);
+      const realIndexFile = await fs.promises.realpath(path.join(realRootDir, 'index.html'));
+      if (!isPathStrictlyInside(realIndexFile, realRootDir)) {
+        cachedRoot = null;
+        return null;
+      }
+      cachedRoot = { realRootDir, realIndexFile, cachedAtMs: now };
+      return { root: cachedRoot, fromCache: false };
     } catch {
       cachedRoot = null;
       return null;
     }
-
-    if (!isPathStrictlyInside(realIndexFile, realRootDir)) {
-      cachedRoot = null;
-      return null;
-    }
-
-    cachedRoot = { realRootDir, realIndexFile, cachedAtMs: now };
-    return { root: cachedRoot, fromCache: false };
   }
 
   return async (req: IncomingMessage, res: ServerResponse, pathname: string): Promise<boolean> => {
@@ -229,17 +181,18 @@ export function createStaticSpaHandler(
       sendApiError(res, 400, 'BAD_REQUEST', 'Malformed URL path.');
       return true;
     }
-
     if (decodedPath.includes('\0')) {
       sendApiError(res, 400, 'BAD_REQUEST', 'Malformed URL path.');
       return true;
     }
 
+    const method = (req.method ?? 'GET').toUpperCase();
     const relativePath = decodedPath === '/' ? 'index.html' : decodedPath.replace(/^\/+/, '');
-    let target = await resolveFileForRoot(resolved.root, relativePath);
+    if (method === 'OPTIONS') {
+      return await handleStaticOptionsPreflight(req, res, resolved.root, relativePath, corsPolicy);
+    }
 
-    // On a cached root, re-resolve once when either index.html disappeared OR an explicit
-    // asset missed (e.g. blue/green symlink swap where rel1 stays on disk alongside rel2).
+    let target = await resolveFileForRoot(resolved.root, relativePath);
     if (target.kind === 'stale_root' || target.kind === 'asset_missing') {
       if (resolved.fromCache) {
         resolved = await resolveStaticRoot(true);
@@ -260,28 +213,113 @@ export function createStaticSpaHandler(
     if (res.destroyed || res.writableEnded) {
       return true;
     }
-
     if (target.kind === 'forbidden') {
       sendApiError(res, 403, 'FORBIDDEN', 'Access denied.');
       return true;
     }
 
+    const reqHeaders = req.headers ?? {};
+    const canonicalRelPath = normalizeCanonicalRelativePath(
+      resolved.root.realRootDir,
+      target.filePath,
+    );
     const ext = path.extname(target.filePath).toLowerCase();
-    const contentType = MIME_TYPES[ext] ?? 'application/octet-stream';
-    const headers: Record<string, string | number> = {
-      'content-type': contentType,
-      'content-length': target.stat.size,
-      'x-content-type-options': 'nosniff',
-      'cache-control': ext === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable',
-    };
+    const contentType = resolveMimeType(ext);
+    const cacheControl = resolveCacheControl(canonicalRelPath, ext);
+    const cors = isCorsEligibleStaticPath(canonicalRelPath, ext)
+      ? resolveStaticCorsHeaders(corsPolicy, reqHeaders['origin'], false)
+      : { headers: {}, varyOrigin: false };
+    const hasRangeHeader = reqHeaders['range'] !== undefined;
 
-    if (req.method === 'HEAD') {
-      res.writeHead(200, headers);
+    const precompressed = await resolvePrecompressedCandidate({
+      origFilePath: target.filePath,
+      origStat: target.stat,
+      ext,
+      realRootDir: resolved.root.realRootDir,
+      acceptEncodingHeader: reqHeaders['accept-encoding'],
+      hasRangeHeader,
+    });
+    if (res.destroyed || res.writableEnded) {
+      return true;
+    }
+
+    const identityEtag = formatStrongEtag(target.stat, 'identity');
+    const etag =
+      precompressed.encoding === 'identity'
+        ? identityEtag
+        : formatStrongEtag(target.stat, precompressed.encoding);
+    const lastModified = target.stat.mtime.toUTCString();
+    const vary = mergeVaryHeader([
+      ...(precompressed.compressible ? ['Accept-Encoding'] : []),
+      ...(cors.varyOrigin ? ['Origin'] : []),
+    ]);
+
+    if (isIfNoneMatchMatched(reqHeaders['if-none-match'], etag)) {
+      res.writeHead(
+        304,
+        buildNotModifiedHeaders({
+          etag,
+          cacheControl,
+          lastModified,
+          vary,
+          corsHeaders: cors.headers,
+        }),
+      );
       res.end();
       return true;
     }
 
-    const stream = createStream(target.filePath);
-    return await pipeStreamWithDeferredHead(res, stream, headers);
+    const rangeOutcome = evaluateSingleRangeRequest({
+      rangeHeader: reqHeaders['range'],
+      ifRangeHeader: reqHeaders['if-range'],
+      totalSize: target.stat.size,
+      identityEtag,
+      lastModifiedMs: target.stat.mtimeMs,
+      lastModified,
+      contentType,
+      cacheControl,
+      vary,
+      corsHeaders: cors.headers,
+    });
+    if (rangeOutcome.kind === 'unsatisfiable') {
+      res.writeHead(416, rangeOutcome.headers);
+      res.end();
+      return true;
+    }
+    if (rangeOutcome.kind === 'partial') {
+      if (method === 'HEAD') {
+        res.writeHead(206, rangeOutcome.headers);
+        res.end();
+        return true;
+      }
+      const rangeStream = createStream(precompressed.filePath, {
+        start: rangeOutcome.range.start,
+        end: rangeOutcome.range.end,
+      });
+      return await pipeStaticStreamWithDeferredHead(res, rangeStream, 206, rangeOutcome.headers);
+    }
+
+    const fullHeaders = buildFullResponseHeaders({
+      contentType,
+      contentLength: precompressed.stat.size,
+      encoding: precompressed.encoding,
+      cacheControl,
+      etag,
+      lastModified,
+      vary,
+      corsHeaders: cors.headers,
+    });
+    if (method === 'HEAD') {
+      res.writeHead(200, fullHeaders);
+      res.end();
+      return true;
+    }
+
+    return await pipeStaticStreamWithDeferredHead(
+      res,
+      createStream(precompressed.filePath),
+      200,
+      fullHeaders,
+    );
   };
 }
