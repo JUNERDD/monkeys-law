@@ -11,6 +11,9 @@ import {
   MOBILE_MAX_OFFSCREEN_PIXEL_W,
   clampOffscreenDimensions,
   computeSurfaceBytes,
+  getActiveVramFrame,
+  isVramExplicitFrameActive,
+  onVramFrameClose,
   registerVramSurface,
   resolveMaxOffscreenPixels,
   touchVramSurface,
@@ -26,6 +29,7 @@ export interface CachedCelSprite {
   readonly height: number;
   readonly rasterScale: number;
   lastUsedSeq: number;
+  lastUsedFrame?: number;
 }
 
 export interface OffscreenSurface2D {
@@ -186,24 +190,49 @@ export class CelSpriteLruCache {
     return cache;
   }
 
-  private evictLru(ctx: CanvasRenderingContext2D, cache: Map<string, CachedCelSprite>): void {
+  private evictOldestEntry(
+    ctx: CanvasRenderingContext2D,
+    cache: Map<string, CachedCelSprite>,
+    protectFrame: number | null,
+  ): boolean {
     let oldestKey: string | undefined;
     let oldestSprite: CachedCelSprite | undefined;
     let oldestSeq = Infinity;
     for (const [key, sprite] of cache.entries()) {
+      if (protectFrame !== null && (sprite.lastUsedFrame ?? 0) >= protectFrame) continue;
       if (sprite.lastUsedSeq < oldestSeq) {
         oldestSeq = sprite.lastUsedSeq;
         oldestKey = key;
         oldestSprite = sprite;
       }
     }
-    if (oldestKey !== undefined) {
-      unregisterVramSurface(ctx, this.vramId(oldestKey));
-      if (oldestSprite) {
-        releaseCelSpriteSurface(oldestSprite);
-      }
-      cache.delete(oldestKey);
+    if (oldestKey === undefined) return false;
+    unregisterVramSurface(ctx, this.vramId(oldestKey));
+    if (oldestSprite) releaseCelSpriteSurface(oldestSprite);
+    cache.delete(oldestKey);
+    return true;
+  }
+
+  private trimToMaxEntries(ctx: CanvasRenderingContext2D): void {
+    const cache = this.cacheByCtx.get(ctx);
+    if (!cache) return;
+    while (cache.size > this.maxEntries) {
+      if (!this.evictOldestEntry(ctx, cache, null)) break;
     }
+  }
+
+  private evictLru(
+    ctx: CanvasRenderingContext2D,
+    cache: Map<string, CachedCelSprite>,
+    currentFrame: number,
+  ): void {
+    const protectSameFrame = isVramExplicitFrameActive(ctx);
+    if (this.evictOldestEntry(ctx, cache, protectSameFrame ? currentFrame : null)) {
+      return;
+    }
+    // Every entry in this cache was already touched in the active render pass: defer trimming
+    // until frame close so no surface drawn earlier in this pass is zeroed mid-frame.
+    onVramFrameClose(ctx, () => this.trimToMaxEntries(ctx));
   }
 
   getOrBake(
@@ -212,15 +241,14 @@ export class CelSpriteLruCache {
     spec: CelSpriteBakeSpec,
     bakeFn: (targetCtx: CanvasRenderingContext2D) => void,
   ): CachedCelSprite | null {
-    if (typeof ctx.drawImage !== 'function') {
-      return null;
-    }
+    if (typeof ctx.drawImage !== 'function') return null;
     const cache = this.getOrCreate(ctx);
     const entryVramId = this.vramId(key);
     const existing = cache.get(key);
     if (existing) {
       existing.lastUsedSeq = nextCelSpriteAccessSeq();
       touchVramSurface(ctx, entryVramId);
+      existing.lastUsedFrame = getActiveVramFrame(ctx);
       return existing;
     }
     const rawPixelW = Math.max(1, Math.ceil(spec.width * spec.rasterScale));
@@ -231,20 +259,21 @@ export class CelSpriteLruCache {
       dims.height,
       spec.requireFullCanvas2d ?? true,
     );
-    if (!offscreen) {
-      return null;
-    }
-    if (dims.clamped && typeof offscreen.ctx.scale === 'function') {
-      offscreen.ctx.scale(
-        dims.width / Math.max(1, spec.width),
-        dims.height / Math.max(1, spec.height),
-      );
-    } else if (spec.rasterScale !== 1 && typeof offscreen.ctx.scale === 'function') {
-      offscreen.ctx.scale(spec.rasterScale, spec.rasterScale);
+    if (!offscreen) return null;
+    if (typeof offscreen.ctx.scale === 'function') {
+      if (dims.clamped) {
+        offscreen.ctx.scale(
+          dims.width / Math.max(1, spec.width),
+          dims.height / Math.max(1, spec.height),
+        );
+      } else if (spec.rasterScale !== 1) {
+        offscreen.ctx.scale(spec.rasterScale, spec.rasterScale);
+      }
     }
     offscreen.ctx.translate(spec.originX, spec.originY);
     bakeFn(offscreen.ctx);
 
+    const currentFrame = getActiveVramFrame(ctx);
     const sprite: CachedCelSprite = {
       surface: offscreen.surface,
       offsetX: -spec.originX,
@@ -253,19 +282,16 @@ export class CelSpriteLruCache {
       height: spec.height,
       rasterScale: dims.clamped ? dims.width / Math.max(1, spec.width) : spec.rasterScale,
       lastUsedSeq: nextCelSpriteAccessSeq(),
+      lastUsedFrame: currentFrame,
     };
-    if (cache.size >= this.maxEntries) {
-      this.evictLru(ctx, cache);
-    }
+    if (cache.size >= this.maxEntries) this.evictLru(ctx, cache, currentFrame);
     cache.set(key, sprite);
     registerVramSurface(ctx, {
       id: entryVramId,
       surface: offscreen.surface,
       bytes: computeSurfaceBytes(dims.width, dims.height),
       onEvict: () => {
-        if (cache.get(key) === sprite) {
-          cache.delete(key);
-        }
+        if (cache.get(key) === sprite) cache.delete(key);
       },
     });
     return sprite;
@@ -278,9 +304,7 @@ export class CelSpriteLruCache {
     bakeFn: (targetCtx: CanvasRenderingContext2D) => void,
   ): boolean {
     const sprite = this.getOrBake(ctx, key, spec, bakeFn);
-    if (!sprite) {
-      return false;
-    }
+    if (!sprite) return false;
     ctx.drawImage(sprite.surface, sprite.offsetX, sprite.offsetY, sprite.width, sprite.height);
     return true;
   }
@@ -300,16 +324,12 @@ export class CelSpriteLruCache {
     }
     for (const ref of this.activeCtxRefs) {
       const trackedCtx = ref.deref();
-      if (trackedCtx) {
-        this.clear(trackedCtx);
-      }
+      if (trackedCtx) this.clear(trackedCtx);
     }
     this.activeCtxRefs.clear();
     const latest = this.lastCacheRef?.deref();
     if (latest) {
-      for (const sprite of latest.values()) {
-        releaseCelSpriteSurface(sprite);
-      }
+      for (const sprite of latest.values()) releaseCelSpriteSurface(sprite);
       latest.clear();
     }
     this.lastCacheRef = null;

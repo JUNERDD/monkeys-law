@@ -22,6 +22,7 @@ const MOBILE_GPU_RE = /(mali\b|adreno\b|powervr\b|immortalis\b|xclipse\b|tegra\b
 const MOBILE_UA_RE = /(iphone|ipad|ipod|android|mobile|harmonyos|micromessenger)/i;
 
 let cachedWebglRenderer: string | null | undefined;
+let cachedWebglDoc: unknown;
 
 function isPosNum(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -47,10 +48,13 @@ function probeCoarsePointer(): boolean | undefined {
 }
 
 function probeWebglRendererOnce(): string | null {
-  if (cachedWebglRenderer !== undefined) return cachedWebglRenderer;
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
-    return (cachedWebglRenderer = null);
+    return null;
   }
+  if (cachedWebglRenderer !== undefined && cachedWebglDoc === document) {
+    return cachedWebglRenderer;
+  }
+  cachedWebglDoc = document;
   let gl: WebGLRenderingContext | null = null;
   try {
     const canvas = document.createElement('canvas');

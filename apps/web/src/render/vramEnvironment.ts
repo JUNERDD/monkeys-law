@@ -1,3 +1,5 @@
+import { isMobileGraphicsDevice, type HardwareCapabilitySample } from './graphicsHardware.js';
+
 export const MOBILE_VRAM_BUDGET_BYTES = 40 * 1024 * 1024;
 export const DESKTOP_VRAM_BUDGET_BYTES = 128 * 1024 * 1024;
 export const MOBILE_MAX_OFFSCREEN_PIXEL_W = 1024;
@@ -20,45 +22,20 @@ export interface ClampedDimensions {
 }
 
 /**
- * Detects mobile/tablet touch environments (`maxTouchPoints > 0` combined with a primary coarse
- * pointer or mobile/tablet viewport) while keeping desktop browsers and touch-enabled desktop
- * monitors on the desktop VRAM budget.
+ * Delegates directly to `graphicsHardware.ts` (`isMobileGraphicsDevice`) so graphics tiering,
+ * VRAM byte caps, single-surface pixel clamps, and stage asset LRU limits share a single
+ * unified mobile vs desktop classification across touch laptops, iPads, and phones.
  */
-export function isMobileVramEnvironment(): boolean {
-  const maxTouchPoints =
-    typeof navigator !== 'undefined' && typeof navigator.maxTouchPoints === 'number'
-      ? navigator.maxTouchPoints
-      : 0;
-  if (maxTouchPoints <= 0 || typeof window === 'undefined') {
-    return false;
-  }
-  try {
-    if (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) {
-      return true;
-    }
-  } catch {
-    // Ignore restricted matchMedia environments
-  }
-  const w =
-    typeof window.innerWidth === 'number' && Number.isFinite(window.innerWidth)
-      ? window.innerWidth
-      : 0;
-  const h =
-    typeof window.innerHeight === 'number' && Number.isFinite(window.innerHeight)
-      ? window.innerHeight
-      : 0;
-  if (w > 0 && h > 0) {
-    return Math.min(w, h) <= 1024 && Math.max(w, h) <= 1366;
-  }
-  return w > 0 && w <= 1024;
+export function isMobileVramEnvironment(sample?: HardwareCapabilitySample): boolean {
+  return isMobileGraphicsDevice(sample);
 }
 
-export function resolveVramBudgetBytes(): number {
-  return isMobileVramEnvironment() ? MOBILE_VRAM_BUDGET_BYTES : DESKTOP_VRAM_BUDGET_BYTES;
+export function resolveVramBudgetBytes(sample?: HardwareCapabilitySample): number {
+  return isMobileVramEnvironment(sample) ? MOBILE_VRAM_BUDGET_BYTES : DESKTOP_VRAM_BUDGET_BYTES;
 }
 
-export function resolveMaxOffscreenPixels(): OffscreenPixelLimits {
-  if (isMobileVramEnvironment()) {
+export function resolveMaxOffscreenPixels(sample?: HardwareCapabilitySample): OffscreenPixelLimits {
+  if (isMobileVramEnvironment(sample)) {
     return {
       maxWidth: MOBILE_MAX_OFFSCREEN_PIXEL_W,
       maxHeight: MOBILE_MAX_OFFSCREEN_PIXEL_H,

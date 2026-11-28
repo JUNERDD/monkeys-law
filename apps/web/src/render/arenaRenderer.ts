@@ -44,6 +44,7 @@ import {
 } from './graphicsSettings.js';
 import { MascotSpringStore } from './mascotDraw.js';
 import { clearSketchSpriteCache } from './sketch/sketchSpriteCache.js';
+import { beginVramFrame, endVramFrame } from './vramBudget.js';
 
 export { CAMERA_MODES, DEFAULT_CAMERA_MODE };
 export type { ArenaRenderer, CameraMode, ResolvedGraphicsProfile, ViewportSafeInsets };
@@ -237,87 +238,92 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     dtSec: number,
     localPlayerId: string | null,
   ): void {
-    const safeDt = clamp(dtSec, 0, 0.05);
-    const { hitstopActive, particleDt } = this.sensory.stepTimers(safeDt);
+    beginVramFrame(this.ctx);
+    try {
+      const safeDt = clamp(dtSec, 0, 0.05);
+      const { hitstopActive, particleDt } = this.sensory.stepTimers(safeDt);
 
-    const isAttractMode = frame === null;
-    const reducedMotion = isAttractMode ? prefersReducedMotion() : false;
-    const effectiveFrame = isAttractMode
-      ? buildAttractSnapshot(nowMs, reducedMotion, this.locale)
-      : frame;
+      const isAttractMode = frame === null;
+      const reducedMotion = isAttractMode ? prefersReducedMotion() : false;
+      const effectiveFrame = isAttractMode
+        ? buildAttractSnapshot(nowMs, reducedMotion, this.locale)
+        : frame;
 
-    const { arena, players } = effectiveFrame;
-    this.lastArena = arena;
-    this.particleSystem.setBlastZone(arena.blastZone);
-    const theme = resolveMapTheme(arena.mapId);
-    const localPlayer =
-      !isAttractMode && localPlayerId !== null
-        ? (players.find((p) => p.id === localPlayerId) ?? null)
-        : null;
+      const { arena, players } = effectiveFrame;
+      this.lastArena = arena;
+      this.particleSystem.setBlastZone(arena.blastZone);
+      const theme = resolveMapTheme(arena.mapId);
+      const localPlayer =
+        !isAttractMode && localPlayerId !== null
+          ? (players.find((p) => p.id === localPlayerId) ?? null)
+          : null;
 
-    if (isAttractMode) {
-      const nowSec = nowMs * 0.001;
-      if (this.prevAttractTimeSec !== null) {
-        const bursts = collectAttractBurstEvents(this.prevAttractTimeSec, nowSec, reducedMotion);
-        if (bursts.length > 0) this.ingestSensoryEvents(bursts);
-      }
-      this.prevAttractTimeSec = nowSec;
-    } else this.prevAttractTimeSec = null;
+      if (isAttractMode) {
+        const nowSec = nowMs * 0.001;
+        if (this.prevAttractTimeSec !== null) {
+          const bursts = collectAttractBurstEvents(this.prevAttractTimeSec, nowSec, reducedMotion);
+          if (bursts.length > 0) this.ingestSensoryEvents(bursts);
+        }
+        this.prevAttractTimeSec = nowSec;
+      } else this.prevAttractTimeSec = null;
 
-    this.mascotSprings.step(players, safeDt, localPlayerId, hitstopActive);
-    const localActionOverride = isAttractMode
-      ? null
-      : this.localFeedback.step(safeDt, localPlayer, this.mascotSprings);
-    this.koDirector.observeAndStep(
-      effectiveFrame.phase,
-      effectiveFrame.round,
-      arena,
-      players,
-      safeDt,
-      isAttractMode,
-      this.particleSystem,
-      this.groundDecals,
-      this.sensory,
-      this.camera,
-    );
-    this.particleSystem.stepParticles(particleDt);
-    this.particleSystem.stepFloatingTexts(safeDt);
-    this.groundDecals.step(safeDt);
-    this.speechBubbles.step(safeDt, players, arena.beltPlane !== undefined);
-    this.camera.update(
-      arena,
-      players,
-      isAttractMode,
-      effectiveFrame.pveState !== undefined,
-      localPlayerId,
-      safeDt,
-      effectiveFrame.pveState?.scrollBounds ?? null,
-    );
-    renderArenaPasses({
-      ctx: this.ctx,
-      dpr: this.dpr,
-      camera: this.camera,
-      sensory: this.sensory,
-      mascotSprings: this.mascotSprings,
-      localFeedback: this.localFeedback,
-      particleSystem: this.particleSystem,
-      groundDecals: this.groundDecals,
-      koDirector: this.koDirector,
-      speechBubbles: this.speechBubbles,
-      frame: effectiveFrame,
-      theme,
-      localPlayer,
-      localPlayerId,
-      localActionOverride,
-      locale: this.locale,
-      isAttractMode,
-      reducedMotion,
-      nowMs,
-      viewport: this.camera.getWorldViewportBounds(140),
-      profile: this.graphicsProfile,
-      currentFps: this.currentFps,
-      packetLossPct: this.packetLossPct,
-    });
+      this.mascotSprings.step(players, safeDt, localPlayerId, hitstopActive);
+      const localActionOverride = isAttractMode
+        ? null
+        : this.localFeedback.step(safeDt, localPlayer, this.mascotSprings);
+      this.koDirector.observeAndStep(
+        effectiveFrame.phase,
+        effectiveFrame.round,
+        arena,
+        players,
+        safeDt,
+        isAttractMode,
+        this.particleSystem,
+        this.groundDecals,
+        this.sensory,
+        this.camera,
+      );
+      this.particleSystem.stepParticles(particleDt);
+      this.particleSystem.stepFloatingTexts(safeDt);
+      this.groundDecals.step(safeDt);
+      this.speechBubbles.step(safeDt, players, arena.beltPlane !== undefined);
+      this.camera.update(
+        arena,
+        players,
+        isAttractMode,
+        effectiveFrame.pveState !== undefined,
+        localPlayerId,
+        safeDt,
+        effectiveFrame.pveState?.scrollBounds ?? null,
+      );
+      renderArenaPasses({
+        ctx: this.ctx,
+        dpr: this.dpr,
+        camera: this.camera,
+        sensory: this.sensory,
+        mascotSprings: this.mascotSprings,
+        localFeedback: this.localFeedback,
+        particleSystem: this.particleSystem,
+        groundDecals: this.groundDecals,
+        koDirector: this.koDirector,
+        speechBubbles: this.speechBubbles,
+        frame: effectiveFrame,
+        theme,
+        localPlayer,
+        localPlayerId,
+        localActionOverride,
+        locale: this.locale,
+        isAttractMode,
+        reducedMotion,
+        nowMs,
+        viewport: this.camera.getWorldViewportBounds(140),
+        profile: this.graphicsProfile,
+        currentFps: this.currentFps,
+        packetLossPct: this.packetLossPct,
+      });
+    } finally {
+      endVramFrame(this.ctx);
+    }
   }
 
   private drawOffScreenMagnifiers(

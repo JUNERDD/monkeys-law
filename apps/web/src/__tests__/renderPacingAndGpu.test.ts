@@ -7,6 +7,7 @@ import { FpsGovernor } from '../render/fpsMonitor.js';
 import { MobileRafPacer, PACED_TARGET_60FPS_MS } from '../render/framePacing.js';
 import {
   DEFAULT_GRAPHICS_SETTINGS,
+  GRAPHICS_SETTINGS_STORAGE_KEY,
   detectHardwareQualityTier,
   isMobileAppleGpu,
   isMobileGraphicsDevice,
@@ -25,7 +26,7 @@ import {
   syncCanvasBackingSizeIfChanged,
 } from '../ui/app/arenaLoopHelpers.js';
 import { useArenaCanvasLoop } from '../ui/app/useArenaCanvasLoop.js';
-import { resolveGovernorMaxTier } from '../ui/app/useGraphicsSettings.js';
+import { resolveGovernorMaxTier, useGraphicsSettings } from '../ui/app/useGraphicsSettings.js';
 import { GraphicsSettingsPanel } from '../ui/shared/GraphicsSettingsPanel.js';
 import { captureElementTree, findElements } from './uiTestUtils.js';
 
@@ -37,10 +38,13 @@ const effectHarness = vi.hoisted(() => {
     pending?: EffectFn;
   }
   let active = false;
+  let stateful = false;
   let effectCursor = 0;
   let refCursor = 0;
+  let stateCursor = 0;
   let slots: EffectSlot[] = [];
   let refs: Array<{ current: unknown }> = [];
+  let states: unknown[] = [];
 
   const depsChanged = (
     prev: readonly unknown[] | undefined,
@@ -52,16 +56,34 @@ const effectHarness = vi.hoisted(() => {
     prev.some((v, idx) => !Object.is(v, next[idx]));
 
   return {
-    beginSession() {
+    beginSession(enableState = false) {
       active = true;
+      stateful = enableState;
       effectCursor = 0;
       refCursor = 0;
+      stateCursor = 0;
       slots = [];
       refs = [];
+      states = [];
     },
     beginRender() {
       effectCursor = 0;
       refCursor = 0;
+      stateCursor = 0;
+    },
+    isStateful() {
+      return active && stateful;
+    },
+    useStateImpl<T>(initial: T | (() => T)): [T, (next: T | ((prev: T) => T)) => void] {
+      const idx = stateCursor++;
+      if (!(idx in states)) {
+        states[idx] = typeof initial === 'function' ? (initial as () => T)() : initial;
+      }
+      const setState = (next: T | ((prev: T) => T)) => {
+        const prev = states[idx] as T;
+        states[idx] = typeof next === 'function' ? (next as (p: T) => T)(prev) : next;
+      };
+      return [states[idx] as T, setState];
     },
     useRefImpl<T>(initialValue: T): { current: T } {
       if (!active) return { current: initialValue };
@@ -98,10 +120,13 @@ const effectHarness = vi.hoisted(() => {
         slot.cleanup?.();
       }
       active = false;
+      stateful = false;
       effectCursor = 0;
       refCursor = 0;
+      stateCursor = 0;
       slots = [];
       refs = [];
+      states = [];
     },
   };
 });
@@ -110,6 +135,8 @@ vi.mock('react', async () => {
   const actual = await vi.importActual<typeof import('react')>('react');
   return {
     ...actual,
+    useState: <T>(initial: T | (() => T)) =>
+      effectHarness.isStateful() ? effectHarness.useStateImpl(initial) : actual.useState(initial),
     useRef: <T>(initialValue: T) => effectHarness.useRefImpl(initialValue),
     useEffect: (fn: () => void | (() => void), deps?: readonly unknown[]) =>
       effectHarness.useEffectImpl(fn, deps),
@@ -628,5 +655,108 @@ describe('Mobile GPU tiering, 120Hz 2:1 rAF pacing, layout resize & scratch disp
     renderer.dispose();
     expect(scratchSurface.width).toBe(0);
     expect(scratchSurface.height).toBe(0);
+  });
+
+  it('mounts useGraphicsSettings directly, applies mobile defaults without v2 storage, persists edits, syncs rendererRef, and resets governor on auto', () => {
+    const store = new Map<string, string>();
+    const fakeStorage = {
+      getItem: vi.fn((k: string) => store.get(k) ?? null),
+      setItem: vi.fn((k: string, v: string) => {
+        store.set(k, v);
+      }),
+      removeItem: vi.fn((k: string) => {
+        store.delete(k);
+      }),
+    };
+    vi.stubGlobal('localStorage', fakeStorage);
+    vi.stubGlobal('navigator', {
+      hardwareConcurrency: 8,
+      deviceMemory: 8,
+      maxTouchPoints: 5,
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)',
+    });
+    vi.stubGlobal('window', {
+      innerWidth: 390,
+      innerHeight: 844,
+      devicePixelRatio: 3,
+      localStorage: fakeStorage,
+      matchMedia: vi.fn((q: string) => ({ matches: q === '(pointer: coarse)' })),
+    });
+
+    const mockRenderer = {
+      setGraphicsProfile: vi.fn(),
+      setCurrentFps: vi.fn(),
+      setPacketLossPct: vi.fn(),
+    };
+    const rendererRef = {
+      current: mockRenderer as unknown as CanvasArenaRenderer,
+    };
+
+    let latestHook!: ReturnType<typeof useGraphicsSettings>;
+    effectHarness.beginSession(true);
+    function SettingsHarness() {
+      effectHarness.beginRender();
+      latestHook = useGraphicsSettings(rendererRef);
+      return null;
+    }
+
+    // 1) Initial mount on mobile with empty v2 storage -> defaults showMinimap/showFps=false, maxDpr<=1.5, medium tier
+    renderToStaticMarkup(createElement(SettingsHarness));
+    effectHarness.flushCommit();
+    expect(latestHook.isMobileDevice).toBe(true);
+    expect(latestHook.detectedHardwareTier).toBe('medium');
+    expect(latestHook.graphicsSettings.showMinimap).toBe(false);
+    expect(latestHook.graphicsSettings.showFps).toBe(false);
+    expect(latestHook.resolvedGraphicsProfile.tier).toBe('medium');
+    expect(latestHook.resolvedGraphicsProfile.maxDpr).toBeLessThanOrEqual(1.5);
+    expect(mockRenderer.setGraphicsProfile).toHaveBeenCalledWith(
+      latestHook.resolvedGraphicsProfile,
+    );
+    expect(mockRenderer.setCurrentFps).toHaveBeenCalledWith(null);
+
+    // 2) User changes settings to 'low' + highRefreshMode=true + showPacketLoss=false -> persists to localStorage & syncs renderer
+    const nextSettings: GraphicsSettings = {
+      ...latestHook.graphicsSettings,
+      preset: 'low',
+      highRefreshMode: true,
+      showFps: false,
+      showPacketLoss: false,
+    };
+    mockRenderer.setGraphicsProfile.mockClear();
+    mockRenderer.setPacketLossPct.mockClear();
+    latestHook.handleChangeGraphicsSettings(nextSettings);
+
+    expect(fakeStorage.setItem).toHaveBeenCalledWith(
+      GRAPHICS_SETTINGS_STORAGE_KEY,
+      expect.stringContaining('"preset":"low"'),
+    );
+    expect(store.get(GRAPHICS_SETTINGS_STORAGE_KEY)).toContain('"highRefreshMode":true');
+    expect(mockRenderer.setGraphicsProfile).toHaveBeenCalledWith(
+      expect.objectContaining({ tier: 'low', showPacketLoss: false }),
+    );
+    expect(mockRenderer.setPacketLossPct).toHaveBeenCalledWith(null);
+
+    // Re-render reflects persisted hook state
+    renderToStaticMarkup(createElement(SettingsHarness));
+    effectHarness.flushCommit();
+    expect(latestHook.graphicsSettings.preset).toBe('low');
+    expect(latestHook.graphicsSettings.highRefreshMode).toBe(true);
+    expect(latestHook.resolvedGraphicsProfile.tier).toBe('low');
+
+    // 3) Auto-tier downgrade + switching back to 'auto' resets fpsGovernor to detectedHardwareTier ('medium')
+    const govResetSpy = vi.spyOn(latestHook.fpsGovernor, 'reset');
+    latestHook.handleAutoTierChanged('low');
+    renderToStaticMarkup(createElement(SettingsHarness));
+    effectHarness.flushCommit();
+    expect(latestHook.autoEffectiveTier).toBe('low');
+
+    latestHook.handleChangeGraphicsSettings({ ...latestHook.graphicsSettings, preset: 'auto' });
+    renderToStaticMarkup(createElement(SettingsHarness));
+    effectHarness.flushCommit();
+    expect(govResetSpy).toHaveBeenCalledWith('medium', 'medium');
+    expect(latestHook.autoEffectiveTier).toBe('medium');
+    expect(latestHook.resolvedGraphicsProfile.tier).toBe('medium');
+
+    effectHarness.endSession();
   });
 });

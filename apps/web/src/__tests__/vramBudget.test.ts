@@ -1,6 +1,7 @@
 import { buildCanonicalSketchStrokes } from '@monkeys-law/shared';
 import type { PackedPlatform, PackedProp, SketchVectorDef } from '@monkeys-law/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CanvasArenaRenderer } from '../render/arenaRenderer.js';
 import { resolveMapTheme } from '../render/arenaTheme.js';
 import { ArenaAssetCache, arenaAssets } from '../render/arenaAssets.js';
 import { createLoadedImageRecord, resolveReadyImage } from '../render/assetLoadHelpers.js';
@@ -26,9 +27,11 @@ import {
 import { CanvasRectCache } from '../render/arena/canvasRectCache.js';
 import { installCanvasRoundRectPolyfill, roundRectPolyfill } from '../render/canvasPolyfills.js';
 import {
+  CelSpriteLruCache,
   clearAllEntitySpriteCaches,
   quantizeEntityRasterScale,
 } from '../render/celSpriteCacheUtils.js';
+import { detectHardwareQualityTier, isMobileGraphicsDevice } from '../render/graphicsSettings.js';
 import {
   HIT_FLASH_SCRATCH_SIZE,
   clearHitFlashScratch,
@@ -62,6 +65,7 @@ import {
   MOBILE_MAX_OFFSCREEN_PIXEL_W,
   MOBILE_VRAM_BUDGET_BYTES,
   beginVramFrame,
+  endVramFrame,
   getVramLedgerStats,
   installBackgroundVramPurge,
   isMobileVramEnvironment,
@@ -76,6 +80,7 @@ import {
   drawOrCacheWeaponSprite,
   getWeaponSpriteCacheSize,
 } from '../render/weapons/weaponSpriteCache.js';
+import { makePlayer, makeTickSnapshot } from './helpers/snapshotFixtures.js';
 
 function createRichMockCtx(scale = 2) {
   const grad = { addColorStop: vi.fn() };
@@ -88,6 +93,9 @@ function createRichMockCtx(scale = 2) {
     globalAlpha: 1,
     globalCompositeOperation: 'source-over',
     lineDashOffset: 0,
+    font: '',
+    textAlign: 'left',
+    textBaseline: 'alphabetic',
     save: vi.fn(),
     restore: vi.fn(),
     translate: vi.fn(),
@@ -110,6 +118,9 @@ function createRichMockCtx(scale = 2) {
     stroke: vi.fn(),
     fillRect: vi.fn(),
     strokeRect: vi.fn(),
+    fillText: vi.fn(),
+    strokeText: vi.fn(),
+    measureText: vi.fn((text: string) => ({ width: text.length * 7 })),
     setLineDash: vi.fn(),
     drawImage: vi.fn(),
     createLinearGradient: vi.fn(() => grad),
@@ -136,13 +147,23 @@ class TrackingOffscreenCanvas {
 }
 
 function stubMobileDevice(
-  opts: { maxTouchPoints?: number; width?: number; height?: number; coarse?: boolean } = {},
+  opts: {
+    maxTouchPoints?: number;
+    width?: number;
+    height?: number;
+    coarse?: boolean;
+    userAgent?: string;
+    webglRenderer?: string;
+  } = {},
 ) {
   const maxTouchPoints = opts.maxTouchPoints ?? 5;
   const width = opts.width ?? 390;
   const height = opts.height ?? 844;
   const coarse = opts.coarse ?? true;
-  vi.stubGlobal('navigator', { maxTouchPoints });
+  vi.stubGlobal('navigator', {
+    maxTouchPoints,
+    userAgent: opts.userAgent ?? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+  });
   vi.stubGlobal('window', {
     innerWidth: width,
     innerHeight: height,
@@ -150,6 +171,27 @@ function stubMobileDevice(
       matches: query === '(pointer: coarse)' ? coarse : false,
     })),
   });
+  if (opts.webglRenderer !== undefined) {
+    const rendererStr = opts.webglRenderer;
+    const fakeGl = {
+      RENDERER: 0x1f01,
+      getExtension: vi.fn((name: string) =>
+        name === 'WEBGL_debug_renderer_info'
+          ? { UNMASKED_RENDERER_WEBGL: 0x9246 }
+          : name === 'WEBGL_lose_context'
+            ? { loseContext: vi.fn() }
+            : null,
+      ),
+      getParameter: vi.fn(() => rendererStr),
+    };
+    vi.stubGlobal('document', {
+      createElement: vi.fn(() => ({
+        getContext: vi.fn(() => fakeGl),
+      })),
+    });
+  } else {
+    vi.stubGlobal('document', undefined);
+  }
 }
 
 function createFakeVisibilityDoc() {
@@ -201,7 +243,7 @@ describe('Per-context VRAM budget, mobile 1024x512 clamp, safe teardown, paralla
     vi.unstubAllGlobals();
   });
 
-  it('detects mobile vs desktop VRAM caps (40 MB / 1024x512 vs 128 MB / 2048x1024) accurately', () => {
+  it('unifies mobile vs desktop VRAM classification with graphicsHardware.ts across Windows touch laptops, iPad Pro More Space, Android tablets, and macOS Safari', () => {
     // Headless Node default -> desktop
     expect(isMobileVramEnvironment()).toBe(false);
     expect(resolveVramBudgetBytes()).toBe(DESKTOP_VRAM_BUDGET_BYTES);
@@ -213,23 +255,207 @@ describe('Per-context VRAM budget, mobile 1024x512 clamp, safe teardown, paralla
     // Mobile phone (coarse pointer + touch) -> 40 MB / 1024x512
     stubMobileDevice({ maxTouchPoints: 5, width: 390, height: 844, coarse: true });
     expect(isMobileVramEnvironment()).toBe(true);
+    expect(isMobileVramEnvironment()).toBe(isMobileGraphicsDevice());
     expect(resolveVramBudgetBytes()).toBe(MOBILE_VRAM_BUDGET_BYTES);
     expect(resolveMaxOffscreenPixels()).toEqual({
       maxWidth: MOBILE_MAX_OFFSCREEN_PIXEL_W,
       maxHeight: MOBILE_MAX_OFFSCREEN_PIXEL_H,
     });
 
-    // iPad with fine trackpad (maxTouchPoints > 0 + tablet viewport <= 1366x1024) -> mobile
-    stubMobileDevice({ maxTouchPoints: 5, width: 1366, height: 1024, coarse: false });
-    expect(isMobileVramEnvironment()).toBe(true);
+    // Finding 1A: Windows touch laptops at 1280x720 (150% DPI), 1366x768, and 960x1040 split-screen
+    // MUST stay desktop (128MB / 2048x1024 / maxStageCache=2) in agreement with graphicsHardware.ts
+    for (const [w, h] of [
+      [1280, 720],
+      [1366, 768],
+      [960, 1040],
+      [1920, 1080],
+    ] as const) {
+      stubMobileDevice({
+        maxTouchPoints: 10,
+        width: w,
+        height: h,
+        coarse: false,
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0',
+        webglRenderer: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4070)',
+      });
+      expect(isMobileGraphicsDevice()).toBe(false);
+      expect(isMobileVramEnvironment()).toBe(false);
+      expect(resolveVramBudgetBytes()).toBe(DESKTOP_VRAM_BUDGET_BYTES);
+      expect(resolveMaxOffscreenPixels()).toEqual({
+        maxWidth: DESKTOP_MAX_OFFSCREEN_PIXEL_W,
+        maxHeight: DESKTOP_MAX_OFFSCREEN_PIXEL_H,
+      });
+      expect(new ArenaAssetCache().getMaxStageCache()).toBe(2);
+    }
 
-    // Desktop touch-monitor laptop (1920x1080 + fine pointer) -> stays desktop 128 MB
-    stubMobileDevice({ maxTouchPoints: 10, width: 1920, height: 1080, coarse: false });
-    expect(isMobileVramEnvironment()).toBe(false);
+    // Finding 1B: iPad Pro w/ Magic Keyboard in More Space (1590x1192, fine pointer, Macintosh UA, Apple GPU)
+    // MUST classify as mobile (40MB / 1024x512 / maxStageCache=1) in agreement with graphicsHardware.ts
+    stubMobileDevice({
+      maxTouchPoints: 5,
+      width: 1590,
+      height: 1192,
+      coarse: false,
+      userAgent:
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15',
+      webglRenderer: 'Apple GPU',
+    });
+    expect(isMobileGraphicsDevice()).toBe(true);
+    expect(isMobileVramEnvironment()).toBe(true);
+    expect(resolveVramBudgetBytes()).toBe(MOBILE_VRAM_BUDGET_BYTES);
+    expect(resolveMaxOffscreenPixels()).toEqual({
+      maxWidth: MOBILE_MAX_OFFSCREEN_PIXEL_W,
+      maxHeight: MOBILE_MAX_OFFSCREEN_PIXEL_H,
+    });
+    expect(new ArenaAssetCache().getMaxStageCache()).toBe(1);
+
+    // Finding 1B: Large Android tablet (1480x924, fine pointer/mouse, Adreno/Mali GPU) -> mobile
+    stubMobileDevice({
+      maxTouchPoints: 10,
+      width: 1480,
+      height: 924,
+      coarse: false,
+      userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0.0.0',
+      webglRenderer: 'Adreno (TM) 740',
+    });
+    expect(isMobileGraphicsDevice()).toBe(true);
+    expect(isMobileVramEnvironment()).toBe(true);
+    expect(resolveVramBudgetBytes()).toBe(MOBILE_VRAM_BUDGET_BYTES);
+    expect(new ArenaAssetCache().getMaxStageCache()).toBe(1);
+
+    // M1-M4 macOS desktop Safari ("Apple GPU", maxTouchPoints=0) -> stays desktop 'high' + 128 MB
+    const macSample = {
+      hardwareConcurrency: 12,
+      deviceMemory: 16,
+      devicePixelRatio: 2,
+      maxTouchPoints: 0,
+      coarsePointer: false,
+      viewportWidth: 1512,
+      viewportHeight: 982,
+      webglRenderer: 'Apple GPU',
+    };
+    expect(detectHardwareQualityTier(macSample)).toBe('high');
+    expect(isMobileVramEnvironment(macSample)).toBe(false);
+    expect(resolveVramBudgetBytes(macSample)).toBe(DESKTOP_VRAM_BUDGET_BYTES);
 
     // Desktop narrow window (maxTouchPoints === 0) -> stays desktop 128 MB
     stubMobileDevice({ maxTouchPoints: 0, width: 390, height: 844, coarse: true });
     expect(isMobileVramEnvironment()).toBe(false);
+  });
+
+  it('reclaims over-budget VRAM on frame close across 100% cache-hit frames (2A), advances frames inside CanvasArenaRenderer.render (2B), and protects CelSpriteLruCache entries mid-frame (2C)', async () => {
+    stubMobileDevice();
+    vi.stubGlobal('OffscreenCanvas', TrackingOffscreenCanvas);
+    const MB = 1024 * 1024;
+    const makeSurface = (w = 512, h = 512) =>
+      ({ width: w, height: h }) as unknown as CanvasImageSource;
+
+    // Finding 2A (microtask & endVramFrame): Frame 1 allocates 48MB (> 40MB mobile cap);
+    // Frame 2 renders 100% from cache (only touchVramSurface on s2 & s3, ZERO registerVramSurface calls);
+    // closing Frame 2 immediately evicts off-screen s1 down to 32MB <= 40MB!
+    const ctx2A = createRichMockCtx(1);
+    const s1 = makeSurface();
+    const s2 = makeSurface();
+    const s3 = makeSurface();
+    const onEvictS1 = vi.fn();
+    const onEvictS2 = vi.fn();
+    const onEvictS3 = vi.fn();
+
+    registerVramSurface(ctx2A, { id: 's1', surface: s1, bytes: 16 * MB, onEvict: onEvictS1 });
+    registerVramSurface(ctx2A, { id: 's2', surface: s2, bytes: 16 * MB, onEvict: onEvictS2 });
+    registerVramSurface(ctx2A, { id: 's3', surface: s3, bytes: 16 * MB, onEvict: onEvictS3 });
+    expect(getVramLedgerStats(ctx2A).totalBytes).toBe(48 * MB);
+    expect(onEvictS1).not.toHaveBeenCalled();
+
+    // Microtask closes Frame 1 (active Frame-1 working set stays intact for Frame 2)
+    await Promise.resolve();
+    expect(onEvictS1).not.toHaveBeenCalled();
+
+    // Frame 2: 100% cache hits on s2 & s3 only (s1 scrolled off-screen; zero registerVramSurface)
+    expect(touchVramSurface(ctx2A, 's2')).toBe(true);
+    expect(touchVramSurface(ctx2A, 's3')).toBe(true);
+    // Closing Frame 2 via microtask immediately reclaims stale s1!
+    await Promise.resolve();
+    expect(onEvictS1).toHaveBeenCalledTimes(1);
+    expect((s1 as unknown as { width: number; height: number }).width).toBe(0);
+    expect((s1 as unknown as { width: number; height: number }).height).toBe(0);
+    expect(onEvictS2).not.toHaveBeenCalled();
+    expect(onEvictS3).not.toHaveBeenCalled();
+    expect(getVramLedgerStats(ctx2A).totalBytes).toBe(32 * MB);
+
+    // Finding 2B: Synchronous multi-frame CanvasArenaRenderer.render() advances frameSeq each call
+    // and reclaims stale prior-frame over-budget entries without needing microtasks between renders.
+    const renderCtx = createRichMockCtx(1);
+    const canvas = {
+      width: 844,
+      height: 390,
+      clientWidth: 844,
+      clientHeight: 390,
+      getContext: vi.fn(() => renderCtx),
+      getBoundingClientRect: vi.fn(() => ({ left: 0, top: 0, width: 844, height: 390 })),
+    } as unknown as HTMLCanvasElement;
+    const renderer = new CanvasArenaRenderer(canvas);
+    const snap = makeTickSnapshot(1, [makePlayer({ id: 'p1', x: 0, y: 0 })]);
+
+    const staleSurface = makeSurface();
+    const onEvictStale = vi.fn();
+    registerVramSurface(renderCtx, {
+      id: 'stale:giant',
+      surface: staleSurface,
+      bytes: 45 * MB,
+      onEvict: onEvictStale,
+    });
+    const frameBefore = getVramLedgerStats(renderCtx).currentFrame;
+
+    // Two synchronous renders in the SAME JS turn advance frameSeq twice and reclaim staleSurface
+    renderer.render(snap, 1000, 1 / 60, 'p1');
+    const frameAfter1 = getVramLedgerStats(renderCtx).currentFrame;
+    renderer.render(snap, 1016, 1 / 60, 'p1');
+    const frameAfter2 = getVramLedgerStats(renderCtx).currentFrame;
+
+    expect(frameAfter1).toBeGreaterThan(frameBefore);
+    expect(frameAfter2).toBeGreaterThan(frameAfter1);
+    expect(onEvictStale).toHaveBeenCalledTimes(1);
+    expect((staleSurface as unknown as { width: number; height: number }).width).toBe(0);
+    expect((staleSurface as unknown as { width: number; height: number }).height).toBe(0);
+    renderer.dispose();
+
+    // Finding 2C: CelSpriteLruCache.evictLru protects same-frame entries during an active render
+    // pass and trims cleanly on frame close.
+    const ctx2C = createRichMockCtx(1) as unknown as CanvasRenderingContext2D;
+    const lruCache = new CelSpriteLruCache(4, 'same-frame-test');
+    const spec = { width: 64, height: 64, originX: 32, originY: 32, rasterScale: 1 };
+
+    beginVramFrame(ctx2C);
+    const startIdx = TrackingOffscreenCanvas.instances.length;
+    for (let i = 0; i < 4; i++) {
+      expect(lruCache.drawOrBake(ctx2C, `k${i}`, spec, vi.fn())).toBe(true);
+    }
+    const k0Surface = TrackingOffscreenCanvas.instances[startIdx]!;
+    expect(k0Surface.width).toBe(64);
+    expect(lruCache.size(ctx2C)).toBe(4);
+
+    // Baking a 5th entry in the SAME active render pass MUST NOT zero k0 mid-frame
+    expect(lruCache.drawOrBake(ctx2C, 'k4', spec, vi.fn())).toBe(true);
+    expect(k0Surface.width).toBe(64);
+    expect(k0Surface.height).toBe(64);
+    expect(lruCache.size(ctx2C)).toBe(5);
+
+    // Closing the frame trims cleanly back to maxEntries (4) and zeroes evicted k0
+    endVramFrame(ctx2C);
+    expect(lruCache.size(ctx2C)).toBe(4);
+    expect(k0Surface.width).toBe(0);
+    expect(k0Surface.height).toBe(0);
+
+    // On a subsequent frame, a prior-frame entry (k1) IS evicted immediately on overflow
+    const k1Surface = TrackingOffscreenCanvas.instances[startIdx + 1]!;
+    expect(k1Surface.width).toBe(64);
+    beginVramFrame(ctx2C);
+    expect(lruCache.drawOrBake(ctx2C, 'k5', spec, vi.fn())).toBe(true);
+    expect(lruCache.size(ctx2C)).toBe(4);
+    expect(k1Surface.width).toBe(0);
+    expect(k1Surface.height).toBe(0);
+    endVramFrame(ctx2C);
+    lruCache.clear(ctx2C);
   });
 
   it('enforces per-ctx 40MB mobile / 128MB desktop eviction with width=0 zeroing, context isolation, global fallback, and same-frame guard', () => {
