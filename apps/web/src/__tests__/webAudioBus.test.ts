@@ -396,6 +396,7 @@ describe('Pure Web Audio Sibling-Bus Pipeline, PCM Budget, Race Safety & Mobile 
         volume: 0.8,
         muted: false,
         locale: 'en',
+        unlocked: true,
         backgroundPaused: false,
         webAudioBus: bus,
         fetchAudio,
@@ -823,5 +824,150 @@ describe('Pure Web Audio Sibling-Bus Pipeline, PCM Budget, Race Safety & Mobile 
     };
     expect(() => configureAmbientAudioSession(throwingNav)).not.toThrow();
     expect(configureAmbientAudioSession(throwingNav)).toBe(false);
+  });
+
+  it('awaits asynchronous AudioContext.resume() for story narration and uncached/cached callouts, with stale cancellation and locked drop', async () => {
+    const pendingResumes: Array<Deferred<void>> = [];
+    const resolveAllResumes = () => {
+      audio.setState('running', false);
+      while (pendingResumes.length > 0) pendingResumes.shift()!.resolve();
+    };
+    const audio = createWebAudioMockContext({
+      initialState: 'suspended',
+      resumeTransitionsToRunning: false,
+      decodeImpl: async (ab) => {
+        const tag = new Uint8Array(ab)[0] ?? 1;
+        return createMockAudioBuffer(tag === 1 ? 12 : 1.5);
+      },
+    });
+    audio.resume.mockImplementation(() => {
+      const d = createDeferred<void>();
+      pendingResumes.push(d);
+      return d.promise;
+    });
+    const fetchUrls: string[] = [];
+    const fetchAudio: FetchAudioFn = vi.fn(async (url) => {
+      fetchUrls.push(url);
+      return makeOkResponse(url.includes('/story/') ? 1 : 2);
+    });
+
+    let now = 1000;
+    const engine = new SfxEngine({
+      createAudioContext: () => audio.ctx,
+      createMediaAudio: () => null,
+      fetchAudio,
+      nowMs: () => now,
+    });
+
+    // 0. Locked (no unlock() gesture yet): drops immediately without hanging, fetching, or calling resume()
+    engine.playStoryNarration('ch1-intro', 'en');
+    expect(engine.playAnnouncer('announce_ready')).toBe(false);
+    await flushMicrotasks();
+    expect(fetchUrls).toHaveLength(0);
+    expect(audio.resume).not.toHaveBeenCalled();
+    expect(audio.sources).toHaveLength(0);
+
+    // 1. Counterexample A: sfx.unlock(); sfx.playStoryNarration(...) while ctx.resume() settles asynchronously
+    engine.unlock();
+    expect(audio.ctx.state).toBe('suspended'); // Still suspended synchronously!
+    const resumeAfterUnlock = audio.resume.mock.calls.length;
+    engine.playStoryNarration('ch1-intro', 'en');
+    await flushMicrotasks();
+    // Reuses the pending resume without duplicate ctx.resume() calls; waits before starting or ducking
+    expect(audio.resume).toHaveBeenCalledTimes(resumeAfterUnlock);
+    expect(audio.sources).toHaveLength(0);
+    expect(engine.isBgmDucked()).toBe(false);
+
+    // Now async ctx.resume() finishes -> state transitions to 'running' -> narration starts & ducks BGM
+    resolveAllResumes();
+    await flushMicrotasks();
+    expect(audio.sources).toHaveLength(1);
+    expect(engine.isBgmDucked()).toBe(true);
+    audio.sources[0]?.onended?.();
+    expect(engine.isBgmDucked()).toBe(false);
+
+    // Post-interruption tap: ctx becomes 'interrupted', unlock() + playStoryNarration() recovers asynchronously
+    audio.setState('interrupted', true);
+    engine.unlock();
+    expect(audio.ctx.state).toBe('interrupted');
+    engine.playStoryNarration('ch2-intro', 'en');
+    await flushMicrotasks();
+    expect(audio.sources).toHaveLength(1);
+    resolveAllResumes();
+    await flushMicrotasks();
+    expect(audio.sources).toHaveLength(2);
+    expect(engine.isBgmDucked()).toBe(true);
+    audio.sources[1]?.onended?.();
+
+    // Stale cancellation if stopStoryNarration() runs while async ctx.resume() is pending
+    audio.setState('interrupted', true);
+    engine.unlock();
+    engine.playStoryNarration('ch3-intro', 'en');
+    await flushMicrotasks();
+    engine.stopStoryNarration();
+    resolveAllResumes();
+    await flushMicrotasks();
+    expect(audio.sources).toHaveLength(2);
+    expect(engine.isBgmDucked()).toBe(false);
+
+    // 2. Counterexample B (uncached callout): unlock() + playAnnouncer() while async ctx.resume() is pending
+    audio.setState('suspended', true);
+    engine.unlock();
+    expect(audio.ctx.state).toBe('suspended');
+    const resumeCallsBeforeCallout = audio.resume.mock.calls.length;
+    expect(engine.playAnnouncer('announce_ready')).toBe(true);
+    await flushMicrotasks();
+    expect(audio.resume).toHaveBeenCalledTimes(resumeCallsBeforeCallout);
+    expect(audio.sources).toHaveLength(2);
+    expect(engine.isBgmDucked()).toBe(false);
+
+    resolveAllResumes();
+    await flushMicrotasks();
+    expect(audio.sources).toHaveLength(3);
+    expect(engine.isBgmDucked()).toBe(true);
+    audio.sources[2]?.onended?.();
+    expect(engine.isBgmDucked()).toBe(false);
+
+    // Counterexample B (cached LRU callout): replay after interruption awaits async resume with 0 extra fetch
+    now += 300;
+    const fetchesBeforeCachedReplay = fetchUrls.length;
+    audio.setState('interrupted', true);
+    engine.unlock();
+    expect(engine.playAnnouncer('announce_ready')).toBe(true);
+    await flushMicrotasks();
+    expect(fetchUrls.length).toBe(fetchesBeforeCachedReplay);
+    expect(audio.sources).toHaveLength(3);
+    expect(engine.isBgmDucked()).toBe(false);
+
+    resolveAllResumes();
+    await flushMicrotasks();
+    expect(audio.sources).toHaveLength(4);
+    expect(engine.isBgmDucked()).toBe(true);
+    audio.sources[3]?.onended?.();
+    expect(engine.isBgmDucked()).toBe(false);
+
+    // Stale cancellation of cached callout if muted/unmuted while async ctx.resume() is pending
+    now += 300;
+    audio.setState('interrupted', true);
+    engine.unlock();
+    expect(engine.playAnnouncer('announce_ready')).toBe(true);
+    engine.setMuted(true);
+    engine.setMuted(false);
+    resolveAllResumes();
+    await flushMicrotasks();
+    expect(audio.sources).toHaveLength(4);
+    expect(engine.isBgmDucked()).toBe(false);
+
+    // Rejected ctx.resume() drops cleanly without throwing or leaking duck leases
+    now += 300;
+    audio.setState('suspended', true);
+    engine.unlock();
+    expect(engine.playAnnouncer('announce_ready')).toBe(true);
+    while (pendingResumes.length > 0) pendingResumes.shift()!.reject(new Error('NotAllowedError'));
+    await flushMicrotasks();
+    expect(audio.sources).toHaveLength(4);
+    expect(engine.isBgmDucked()).toBe(false);
+
+    engine.dispose();
   });
 });

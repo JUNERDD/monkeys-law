@@ -123,8 +123,13 @@ export class SfxEngine {
       volume: this.volume,
       muted: this.muted,
       locale: this.locale,
+      unlocked: this.unlocked,
       backgroundPaused: this.lifecycle.isBackgroundPaused(),
       webAudioBus: this.getWebAudioBus(true),
+      waitForContextRunning: (signal?: AbortSignal) =>
+        this.buses
+          ? this.lifecycle.waitForContextRunning(this.buses.ctx, signal)
+          : Promise.resolve(false),
       fetchAudio: this.fetchAudio,
     }));
   }
@@ -138,30 +143,14 @@ export class SfxEngine {
   static getSupportedBgmTrackIds(): readonly BgmTrackId[] {
     return BGM_TRACK_IDS;
   }
-  isMuted(): boolean {
-    return this.muted;
-  }
-  isMusicMuted(): boolean {
-    return this.musicMuted;
-  }
-  getVolume(): number {
-    return this.volume;
-  }
-  getBgmVolume(): number {
-    return this.bgmVolume;
-  }
-  getActiveBgmTrack(): BgmTrackId | null {
-    return this.bgm.getActiveTrack();
-  }
-  isBgmDucked(): boolean {
-    return this.bgm.isDucked();
-  }
-  getLocale(): AudioLocale {
-    return this.locale;
-  }
-  getActiveVoiceCount(): number {
-    return this.voiceBudget.getActiveCount(this.nowMs());
-  }
+  isMuted = (): boolean => this.muted;
+  isMusicMuted = (): boolean => this.musicMuted;
+  getVolume = (): number => this.volume;
+  getBgmVolume = (): number => this.bgmVolume;
+  getActiveBgmTrack = (): BgmTrackId | null => this.bgm.getActiveTrack();
+  isBgmDucked = (): boolean => this.bgm.isDucked();
+  getLocale = (): AudioLocale => this.locale;
+  getActiveVoiceCount = (): number => this.voiceBudget.getActiveCount(this.nowMs());
 
   setMuted(muted: boolean): void {
     this.muted = muted;
