@@ -36,10 +36,13 @@ export interface WalkableTownPropDrawerProps {
   readonly localPlayer?: PackedPlayer | null;
   readonly sketchBrawlMatches?: number;
   readonly isHost: boolean;
+  readonly isLocalSolo?: boolean;
   readonly onOrderMeal: (buffId: PveTownBuffId) => void;
   readonly onAcceptBounty: (bountyId: PveBountyId) => void;
   readonly onClaimBounty: (bountyId: PveBountyId) => void;
   readonly onBuyCurio: (offerId: PveCurioOfferId) => void;
+  readonly onOpenArmory?: () => void;
+  readonly onToggleHeroStats?: () => void;
   readonly onEquipLoadout?: (payload: {
     readonly weaponId?: string;
     readonly companionId?: string | null;
@@ -65,10 +68,13 @@ export function WalkableTownPropDrawer({
   localPlayer,
   sketchBrawlMatches = 0,
   isHost,
+  isLocalSolo = false,
   onOrderMeal,
   onAcceptBounty,
   onClaimBounty,
   onBuyCurio,
+  onOpenArmory,
+  onToggleHeroStats,
   onEquipLoadout,
   onBuyItem,
   onEnterPvpMode,
@@ -97,6 +103,7 @@ export function WalkableTownPropDrawer({
     return (
       <RiftCrucibleGateModal
         isHost={isHost}
+        isLocalSolo={isLocalSolo}
         sketchBrawlMatches={sketchBrawlMatches}
         onEnterPvpMode={onEnterPvpMode}
         onOpenDeckReplay={onOpenDeckReplay}
@@ -161,8 +168,8 @@ export function WalkableTownPropDrawer({
             purchasedCurioIds={purchasedCurioIds}
             isHost={isHost}
             onBuyCurio={onBuyCurio}
-            onOpenArmory={() => {}}
-            onToggleHeroStats={() => {}}
+            onOpenArmory={() => onOpenArmory?.()}
+            onToggleHeroStats={() => onToggleHeroStats?.()}
           />
         )}
 

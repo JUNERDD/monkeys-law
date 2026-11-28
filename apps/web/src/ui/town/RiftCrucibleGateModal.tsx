@@ -7,6 +7,7 @@ import { ModalFrame } from '../primitives.js';
 
 export interface RiftCrucibleGateModalProps {
   readonly isHost: boolean;
+  readonly isLocalSolo?: boolean;
   readonly sketchBrawlMatches?: number;
   readonly onEnterPvpMode: (mode: 'standard' | 'sketch_brawl') => void;
   readonly onOpenDeckReplay: (deckId: string) => void;
@@ -16,6 +17,7 @@ export interface RiftCrucibleGateModalProps {
 
 export function RiftCrucibleGateModal({
   isHost,
+  isLocalSolo = false,
   sketchBrawlMatches = 0,
   onEnterPvpMode,
   onOpenDeckReplay,
@@ -28,6 +30,7 @@ export function RiftCrucibleGateModal({
 
   const handleDeckSubmit = (ev: FormEvent) => {
     ev.preventDefault();
+    if (isLocalSolo) return;
     const cleaned =
       deckInput
         .trim()
@@ -135,15 +138,16 @@ export function RiftCrucibleGateModal({
             <input
               type="text"
               data-testid="rift-gate-deck-input"
+              disabled={isLocalSolo}
               value={deckInput}
               onChange={(ev) => setDeckInput(ev.target.value)}
               placeholder={text.deckInputPlaceholder}
-              className="min-w-0 flex-1 rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] px-3.5 py-2 text-[12.5px] font-bold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[#a855f7] focus:outline-none"
+              className="min-w-0 flex-1 rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] px-3.5 py-2 text-[12.5px] font-bold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[#a855f7] focus:outline-none disabled:opacity-55"
             />
             <button
               type="submit"
               data-testid="rift-gate-deck-submit-btn"
-              disabled={deckInput.trim().length === 0}
+              disabled={isLocalSolo || deckInput.trim().length === 0}
               className="va-btn-brawler-gold inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-[12px] font-black disabled:cursor-default disabled:opacity-45"
             >
               <ArenaIcon name="chevronRight" size={14} />

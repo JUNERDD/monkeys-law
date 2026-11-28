@@ -32,6 +32,29 @@ export function parseConservedEpochState(raw: unknown): ConservedEpochState | un
   return parsed.success ? parsed.data : undefined;
 }
 
+function readEpochSketchBrawlMatches(epoch: ConservedEpochState | undefined): number {
+  const count = (epoch as { readonly sketchBrawlMatches?: unknown } | undefined)
+    ?.sketchBrawlMatches;
+  return typeof count === 'number' && Number.isFinite(count) && count > 0
+    ? Math.min(9999, Math.floor(count))
+    : 0;
+}
+
+export function isFreshDefaultEpochState(epoch: ConservedEpochState | undefined): boolean {
+  if (!epoch) return true;
+  return (
+    epoch.cycle === 'chronicle_1' &&
+    epoch.rewindCount === 0 &&
+    epoch.chronometerAnchorSource === 'none' &&
+    !epoch.chronometerMainspringSnapped &&
+    epoch.plantedSeals.length === 0 &&
+    epoch.blindSpotFlags.length === 0 &&
+    epoch.awakenedFighterIds.length === 0 &&
+    epoch.unlockedChallengerIds.length === 0 &&
+    readEpochSketchBrawlMatches(epoch) === 0
+  );
+}
+
 export function isFreshDefaultHeroProgress(hero: HeroPveProgress | undefined): boolean {
   if (!hero) return true;
   return (
@@ -157,6 +180,10 @@ export function mergeConservedEpochState(
     ]),
   ) as Record<PveKingdomId, number>;
 
+  const sketchBrawlMatches = Math.max(
+    readEpochSketchBrawlMatches(base),
+    readEpochSketchBrawlMatches(incoming),
+  );
   const next: ConservedEpochState = {
     cycle,
     rewindCount,
@@ -180,7 +207,8 @@ export function mergeConservedEpochState(
       4,
     ),
     realmVeilIntegrity,
-  };
+    ...(sketchBrawlMatches > 0 ? { sketchBrawlMatches } : {}),
+  } as ConservedEpochState;
   const changed = JSON.stringify(base) !== JSON.stringify(next);
   return { value: changed ? next : base, changed };
 }
@@ -223,19 +251,26 @@ export function withSketchBrawlVesperUnlock(
   epochState: ConservedEpochState | undefined,
   sketchBrawlMatches: number,
 ): ConservedEpochState | undefined {
-  if (sketchBrawlMatches < VESPER_SKETCH_BRAWL_MATCHES_REQUIRED) return epochState;
+  const existingMatches = readEpochSketchBrawlMatches(epochState);
+  const effectiveMatches = Math.max(existingMatches, Math.max(0, Math.floor(sketchBrawlMatches)));
+  if (effectiveMatches === 0 && !epochState) return undefined;
   const base = epochState ?? createInitialEpochState();
-  if (base.unlockedChallengerIds.includes('vesper_playable')) return base;
-  const nextChallengers: ChallengerFighterId[] = [
-    ...base.unlockedChallengerIds,
-    'vesper_playable' as const,
-  ].slice(0, 4);
-  return { ...base, unlockedChallengerIds: nextChallengers };
+  const unlockedChallengerIds: ChallengerFighterId[] =
+    effectiveMatches >= VESPER_SKETCH_BRAWL_MATCHES_REQUIRED &&
+    !base.unlockedChallengerIds.includes('vesper_playable')
+      ? [...base.unlockedChallengerIds, 'vesper_playable' as const].slice(0, 4)
+      : [...base.unlockedChallengerIds];
+  return {
+    ...base,
+    unlockedChallengerIds,
+    ...(effectiveMatches > 0 ? { sketchBrawlMatches: effectiveMatches } : {}),
+  } as ConservedEpochState;
 }
 
 export function buildV4SyncCampaignProgressMessage(
   progress: LocalCampaignProgress,
   sketchBrawlMatches = 0,
+  profileId?: string,
 ): SyncCampaignProgressMessage {
   const effectiveEpoch = withSketchBrawlVesperUnlock(progress.epochState, sketchBrawlMatches);
   const hasV4 = progress.schemaVersion === 4 || effectiveEpoch !== undefined;
@@ -268,6 +303,7 @@ export function buildV4SyncCampaignProgressMessage(
         : hasV2
           ? { schemaVersion: 2 }
           : {}),
+    ...(profileId ? { profileId } : {}),
     ...(progress.partyGold !== undefined ? { partyGold: progress.partyGold } : {}),
     ...(progress.unlockedNodeIds !== undefined
       ? { unlockedNodeIds: [...progress.unlockedNodeIds] }
@@ -289,5 +325,5 @@ export function buildV4SyncCampaignProgressMessage(
       ? { purchasedCurioIds: [...progress.purchasedCurioIds] }
       : {}),
     ...(effectiveEpoch !== undefined ? { epochState: effectiveEpoch } : {}),
-  };
+  } as SyncCampaignProgressMessage;
 }

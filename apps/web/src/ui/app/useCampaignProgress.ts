@@ -2,8 +2,8 @@ import type { GamePhase, PackedPveState } from '@monkeys-law/shared';
 import { useCallback, useEffect, useState } from 'react';
 import {
   SKETCH_BRAWL_MATCHES_STORAGE_KEY,
-  VESPER_SKETCH_BRAWL_MATCHES_REQUIRED,
   incrementSketchBrawlMatchCount,
+  loadOrCreateEpochProfileId,
   loadSketchBrawlMatchCount,
 } from '../../storage.js';
 import type { GameTransport } from '../../transport/GameTransport.js';
@@ -48,24 +48,23 @@ export function useCampaignProgress(
   const [sketchBrawlMatches, setSketchBrawlMatches] = useState<number>(() =>
     loadSketchBrawlMatchCount(),
   );
+  const [epochProfileId] = useState<string>(() => loadOrCreateEpochProfileId());
 
   const recordSketchBrawlMatchCompleted = useCallback(() => {
     const nextCount = incrementSketchBrawlMatchCount();
     setSketchBrawlMatches(nextCount);
-    if (nextCount >= VESPER_SKETCH_BRAWL_MATCHES_REQUIRED) {
-      setCampaignProgress((prev) => {
-        const nextEpoch = withSketchBrawlVesperUnlock(prev.epochState, nextCount);
-        if (!nextEpoch) return prev;
-        const merged = mergeAndPersistCampaignProgress(prev, {
-          completedChapters: [],
-          completedSideQuests: [],
-          discoveredSecrets: [],
-          schemaVersion: 4,
-          epochState: nextEpoch,
-        });
-        return merged.changed ? merged.progress : prev;
+    setCampaignProgress((prev) => {
+      const nextEpoch = withSketchBrawlVesperUnlock(prev.epochState, nextCount);
+      if (!nextEpoch) return prev;
+      const merged = mergeAndPersistCampaignProgress(prev, {
+        completedChapters: [],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        schemaVersion: 4,
+        epochState: nextEpoch,
       });
-    }
+      return merged.changed ? merged.progress : prev;
+    });
   }, []);
 
   const mergeServerPveProgress = useCallback(
@@ -124,20 +123,22 @@ export function useCampaignProgress(
 
   useEffect(() => {
     const merged = mergeCampaignProgress(campaignProgress, loadLocalCampaignProgress()).progress;
-    const withSketchUnlock: LocalCampaignProgress =
-      sketchBrawlMatches >= VESPER_SKETCH_BRAWL_MATCHES_REQUIRED
-        ? {
-            ...merged,
-            schemaVersion: 4,
-            epochState: withSketchBrawlVesperUnlock(merged.epochState, sketchBrawlMatches)!,
-          }
-        : merged;
+    const syncedEpoch = withSketchBrawlVesperUnlock(merged.epochState, sketchBrawlMatches);
+    const withSketchUnlock: LocalCampaignProgress = syncedEpoch
+      ? {
+          ...merged,
+          schemaVersion: 4,
+          epochState: syncedEpoch,
+        }
+      : merged;
     if (!shouldSyncCampaignProgressInPhase(isInRoom, isHost, activePhase, withSketchUnlock)) {
       return;
     }
     if (isHost) {
       if (typeof transport.send === 'function') {
-        transport.send(buildV4SyncCampaignProgressMessage(withSketchUnlock, sketchBrawlMatches));
+        transport.send(
+          buildV4SyncCampaignProgressMessage(withSketchUnlock, sketchBrawlMatches, epochProfileId),
+        );
       } else {
         transport.syncCampaignProgress({
           completedChapters: withSketchUnlock.completedChapters,
@@ -158,7 +159,15 @@ export function useCampaignProgress(
         heroProgress: withSketchUnlock.heroProgress,
       });
     }
-  }, [isInRoom, isHost, activePhase, campaignProgress, sketchBrawlMatches, transport]);
+  }, [
+    isInRoom,
+    isHost,
+    activePhase,
+    campaignProgress,
+    sketchBrawlMatches,
+    epochProfileId,
+    transport,
+  ]);
 
   return {
     campaignProgress,

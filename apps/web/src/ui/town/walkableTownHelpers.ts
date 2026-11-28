@@ -1,10 +1,12 @@
-import { DEFAULT_PVE_WEAPON_ID, PVE_KINGDOMS } from '@monkeys-law/shared';
+import { DEFAULT_PVE_WEAPON_ID, PVE_KINGDOMS, clamp } from '@monkeys-law/shared';
 import type {
   CampaignCycle,
   HeroPveProgress,
   TownCycleLayer,
   TownInteractivePropDef,
+  WalkableTownStageDef,
 } from '@monkeys-law/shared';
+import { useEffect } from 'react';
 
 export const DEFAULT_WALKABLE_HERO_PROGRESS: HeroPveProgress = {
   level: 1,
@@ -28,22 +30,140 @@ export function resolveTownCycleLayer(cycle?: CampaignCycle): TownCycleLayer {
   return 'cycle1_veiled';
 }
 
+export function isPlayerInPropRange(
+  prop: TownInteractivePropDef,
+  playerX: number | undefined,
+  playerZ: number | undefined,
+): boolean {
+  if (playerX === undefined || !Number.isFinite(playerX)) return false;
+  const pz = playerZ !== undefined && Number.isFinite(playerZ) ? playerZ : 0;
+  return Math.hypot(playerX - prop.x, pz - prop.z) <= prop.interactRadius;
+}
+
 export function findNearbyWalkableProp(
   props: readonly TownInteractivePropDef[],
   playerX: number | undefined,
+  playerZ: number | undefined,
   cycleLayer: TownCycleLayer,
 ): TownInteractivePropDef | null {
+  if (playerX === undefined || !Number.isFinite(playerX)) return null;
+  const pz = playerZ !== undefined && Number.isFinite(playerZ) ? playerZ : 0;
   const visible = props.filter((p) => !p.cycleMask || p.cycleMask.includes(cycleLayer));
-  if (visible.length === 0) return null;
-  if (playerX === undefined || !Number.isFinite(playerX)) return visible[0] ?? null;
   let best: TownInteractivePropDef | null = null;
   let bestDist = Infinity;
   for (const prop of visible) {
-    const dist = Math.abs(prop.x - playerX);
+    const dist = Math.hypot(playerX - prop.x, pz - prop.z);
     if (dist <= prop.interactRadius && dist < bestDist) {
       bestDist = dist;
       best = prop;
     }
   }
   return best;
+}
+
+export function mapCanvasClickToTownTarget(
+  clientX: number,
+  clientY: number,
+  rect: {
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+  },
+  stageDef: WalkableTownStageDef,
+  anchorX: number | undefined,
+): { readonly targetX: number; readonly targetZ: number } | null {
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  const normX = clamp((clientX - rect.left) / rect.width, 0, 1);
+  const normY = clamp((clientY - rect.top) / rect.height, 0, 1);
+  // Restrict ground walk clicks to the walkable street band (lower ~60% of viewport)
+  if (normY < 0.32 || normY > 0.92) return null;
+  const viewSpanX = Math.min(stageDef.stageWidth, 1200);
+  const center =
+    anchorX !== undefined && Number.isFinite(anchorX)
+      ? clamp(
+          anchorX,
+          viewSpanX * 0.5,
+          Math.max(viewSpanX * 0.5, stageDef.stageWidth - viewSpanX * 0.5),
+        )
+      : stageDef.spawnX;
+  const targetX = clamp(center + (normX - 0.5) * viewSpanX, 48, stageDef.stageWidth - 48);
+  const zRatio = clamp((normY - 0.45) / 0.42, 0, 1);
+  const targetZ = stageDef.minZ + zRatio * (stageDef.maxZ - stageDef.minZ);
+  return { targetX: Math.round(targetX), targetZ: Math.round(targetZ) };
+}
+
+export interface WalkableTownControlsParams {
+  readonly stageDef: WalkableTownStageDef;
+  readonly visibleProps: readonly TownInteractivePropDef[];
+  readonly nearbyProp: TownInteractivePropDef | null;
+  readonly playerX: number | undefined;
+  readonly playerZ: number | undefined;
+  readonly pendingPropId: string | null;
+  readonly disabled: boolean;
+  readonly onClearPendingProp: () => void;
+  readonly onActivateInRangeProp: (prop: TownInteractivePropDef) => void;
+  readonly onMoveToProp?: (targetX: number, targetZ: number) => void;
+}
+
+export function useWalkableTownControls({
+  stageDef,
+  visibleProps,
+  nearbyProp,
+  playerX,
+  playerZ,
+  pendingPropId,
+  disabled,
+  onClearPendingProp,
+  onActivateInRangeProp,
+  onMoveToProp,
+}: WalkableTownControlsParams): void {
+  useEffect(() => {
+    if (!pendingPropId || disabled) return;
+    const targetProp = visibleProps.find((p) => p.propId === pendingPropId);
+    if (!targetProp) {
+      onClearPendingProp();
+      return;
+    }
+    if (isPlayerInPropRange(targetProp, playerX, playerZ)) {
+      onClearPendingProp();
+      onActivateInRangeProp(targetProp);
+    }
+  }, [
+    disabled,
+    onActivateInRangeProp,
+    onClearPendingProp,
+    pendingPropId,
+    playerX,
+    playerZ,
+    visibleProps,
+  ]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !nearbyProp || disabled) return undefined;
+    const handleKey = (ev: KeyboardEvent) => {
+      const target = ev.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (ev.code === 'KeyE') {
+        ev.preventDefault();
+        onActivateInRangeProp(nearbyProp);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [disabled, nearbyProp, onActivateInRangeProp]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || disabled || !onMoveToProp) return undefined;
+    const handlePointerDown = (ev: PointerEvent) => {
+      if (ev.button !== 0 || !(ev.target instanceof HTMLCanvasElement)) return;
+      const rect = ev.target.getBoundingClientRect();
+      const target = mapCanvasClickToTownTarget(ev.clientX, ev.clientY, rect, stageDef, playerX);
+      if (!target) return;
+      onClearPendingProp();
+      onMoveToProp(target.targetX, target.targetZ);
+    };
+    window.addEventListener('pointerdown', handlePointerDown);
+    return () => window.removeEventListener('pointerdown', handlePointerDown);
+  }, [disabled, onClearPendingProp, onMoveToProp, playerX, stageDef]);
 }

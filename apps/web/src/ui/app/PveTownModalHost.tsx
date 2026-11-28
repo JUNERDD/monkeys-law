@@ -123,12 +123,19 @@ export function PveTownModalHost({
     onOpenCodex,
   };
 
+  const isLocalSolo = typeof transport.isLocalSolo === 'function' && transport.isLocalSolo();
+
   if (activePveState?.stageStyle === 'walkable_town') {
     return (
       <WalkableTownHud
         pveState={activePveState}
         localPlayer={localPackedPlayer}
+        isLocalSolo={isLocalSolo}
         {...sharedProps}
+        onMoveToProp={(targetX, targetZ) => {
+          sfx.unlock();
+          transport.send({ type: 'TOWN_MOVE_INTENT', targetX, targetZ });
+        }}
         onInteractProp={(propId) => {
           sfx.unlock();
           sfx.play('item_pickup', { vol: 0.5 });

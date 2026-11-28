@@ -28,21 +28,33 @@ import { SfxEngine } from '../audio/sfxEngine.js';
 import { I18nProvider } from '../i18n/index.js';
 import type { Locale } from '../i18n/index.js';
 import {
+  EPOCH_PROFILE_ID_RE,
   VESPER_SKETCH_BRAWL_MATCHES_REQUIRED,
   incrementSketchBrawlMatchCount,
+  loadOrCreateEpochProfileId,
   loadSketchBrawlMatchCount,
 } from '../storage.js';
 import { CampaignCodexModal } from '../ui/CampaignCodexModal.js';
 import { StoryBriefingModal } from '../ui/StoryBriefingModal.js';
 import {
+  isUninitializedIncomingProgress,
+  mergeCampaignProgress,
+} from '../ui/app/campaignProgressMerge.js';
+import {
   buildV4SyncCampaignProgressMessage,
+  isFreshDefaultEpochState,
   mergeConservedEpochState,
   parseConservedEpochState,
   sameEpochOrCutsceneState,
   withSketchBrawlVesperUnlock,
 } from '../ui/app/epochProgressMerge.js';
-import { isModalBlockingPhase, isWalkableTownPhase } from '../ui/app/phaseFlags.js';
+import {
+  isInteractiveCutsceneActive,
+  isModalBlockingPhase,
+  isWalkableTownPhase,
+} from '../ui/app/phaseFlags.js';
 import { CutsceneSkipOverlay } from '../ui/banners/CutsceneSkipOverlay.js';
+import { PveHeroPortrait } from '../ui/banners/PveHeroPortrait.js';
 import { PveHeroStatusStrip } from '../ui/banners/PveHeroStatusStrip.js';
 import { FighterAvatar } from '../ui/icons/FighterAvatar.js';
 import { LobbyFighterPickerTray } from '../ui/lobby/LobbyFighterPickerTray.js';
@@ -59,7 +71,11 @@ import {
 import { RiftCrucibleGateModal } from '../ui/town/RiftCrucibleGateModal.js';
 import { WalkableTownHud } from '../ui/town/WalkableTownHud.js';
 import { WalkableTownPropDrawer } from '../ui/town/WalkableTownPropDrawer.js';
-import { findNearbyWalkableProp, resolveTownCycleLayer } from '../ui/town/walkableTownHelpers.js';
+import {
+  findNearbyWalkableProp,
+  isPlayerInPropRange,
+  resolveTownCycleLayer,
+} from '../ui/town/walkableTownHelpers.js';
 import { CrossroadsBargainModal } from '../ui/worldMap/CrossroadsBargainModal.js';
 
 class MemoryStorage {
@@ -677,10 +693,15 @@ describe('Direct helper unit coverage (fighterUnlockHelpers, walkableTownHelpers
         cycleMask: ['cycle2_crisis', 'act5_convergence'],
       },
     ];
-    expect(findNearbyWalkableProp(props, 208, 'cycle1_veiled')?.propId).toBe('p_anvil');
-    expect(findNearbyWalkableProp(props, 208, 'cycle2_crisis')?.propId).toBe('p_alcove');
-    expect(findNearbyWalkableProp(props, 900, 'cycle2_crisis')).toBeNull();
-    expect(findNearbyWalkableProp(props, undefined, 'cycle1_veiled')?.propId).toBe('p_anvil');
+    expect(findNearbyWalkableProp(props, 208, 0, 'cycle1_veiled')?.propId).toBe('p_anvil');
+    expect(findNearbyWalkableProp(props, 208, 0, 'cycle2_crisis')?.propId).toBe('p_alcove');
+    // 2D Math.hypot check: X is identical to prop.x but Z is 120px away (> 80px radius)
+    expect(findNearbyWalkableProp(props, 200, 120, 'cycle1_veiled')).toBeNull();
+    expect(isPlayerInPropRange(props[0]!, 200, 120)).toBe(false);
+    expect(isPlayerInPropRange(props[0]!, 240, 40)).toBe(true);
+    expect(findNearbyWalkableProp(props, 900, 0, 'cycle2_crisis')).toBeNull();
+    // Never defaults to visible[0] when player position is unknown
+    expect(findNearbyWalkableProp(props, undefined, undefined, 'cycle1_veiled')).toBeNull();
 
     const walkableState = makeBasePveState({ stageStyle: 'walkable_town' });
     const menuTownState = makeBasePveState({ stageStyle: 'arena' });
@@ -688,6 +709,121 @@ describe('Direct helper unit coverage (fighterUnlockHelpers, walkableTownHelpers
     expect(isWalkableTownPhase('PVE_TOWN', menuTownState)).toBe(false);
     expect(isModalBlockingPhase('PVE_TOWN', walkableState)).toBe(false);
     expect(isModalBlockingPhase('PVE_TOWN', menuTownState)).toBe(true);
+
+    // Gate 3.4: playable_setpiece / non_blocking_overlay keep InputController live in CAMPAIGN_VICTORY / CHAPTER_COMPLETE
+    const rewindCutsceneState = makeBasePveState({
+      activeCutscene: {
+        scriptId: 'beat_ch16_c1_epochal_rewind',
+        mode: 'playable_setpiece',
+        elapsedTicks: 15,
+        skippable: true,
+      },
+    });
+    expect(isInteractiveCutsceneActive(rewindCutsceneState)).toBe(true);
+    expect(isModalBlockingPhase('CAMPAIGN_VICTORY', rewindCutsceneState)).toBe(false);
+    expect(isModalBlockingPhase('CHAPTER_COMPLETE', rewindCutsceneState)).toBe(false);
+    expect(isModalBlockingPhase('CAMPAIGN_VICTORY', makeBasePveState())).toBe(true);
+  });
+
+  it('Gate 3.2: treats fresh default epochState as uninitialized (preserving saved gold, heroProgress, bounties) and persists profileId', () => {
+    const storage = new MemoryStorage();
+    const profileId = loadOrCreateEpochProfileId(storage);
+    expect(profileId).toMatch(EPOCH_PROFILE_ID_RE);
+    expect(loadOrCreateEpochProfileId(storage)).toBe(profileId);
+
+    const freshEpoch = createInitialEpochState();
+    expect(isFreshDefaultEpochState(freshEpoch)).toBe(true);
+    expect(
+      isUninitializedIncomingProgress({
+        completedChapters: [],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        partyGold: 0,
+        epochState: freshEpoch,
+      }),
+    ).toBe(true);
+
+    const savedBase = {
+      schemaVersion: 4 as const,
+      completedChapters: ['ch1_crownhold_keep' as const],
+      completedSideQuests: [],
+      discoveredSecrets: [],
+      partyGold: 420,
+      heroProgress: {
+        level: 6,
+        xp: 75,
+        xpToNext: 200,
+        statPoints: 2,
+        stats: { str: 4, mag: 2, def: 3, agi: 2 },
+        equippedWeaponId: 'armory_iron_sword',
+        equippedCompanionId: null,
+        unlockedWeaponIds: ['armory_iron_sword'],
+        unlockedCompanionIds: [],
+        potions: 3,
+        tonics: 1,
+      },
+      activeBounties: [
+        { bountyId: 'bounty_ironpaw_sweep' as const, progress: 5, completed: false },
+      ],
+    };
+    const mergedOnFreshJoin = mergeCampaignProgress(savedBase, {
+      completedChapters: [],
+      completedSideQuests: [],
+      discoveredSecrets: [],
+      partyGold: 0,
+      heroProgress: {
+        level: 1,
+        xp: 0,
+        xpToNext: 100,
+        statPoints: 0,
+        stats: { str: 0, mag: 0, def: 0, agi: 0 },
+        equippedWeaponId: 'armory_iron_sword',
+        equippedCompanionId: null,
+        unlockedWeaponIds: ['armory_iron_sword'],
+        unlockedCompanionIds: [],
+        potions: 1,
+        tonics: 0,
+      },
+      activeBounties: [],
+      epochState: freshEpoch,
+    });
+    expect(mergedOnFreshJoin.progress.partyGold).toBe(420);
+    expect(mergedOnFreshJoin.progress.heroProgress?.level).toBe(6);
+    expect(mergedOnFreshJoin.progress.activeBounties).toHaveLength(1);
+
+    const syncMsg = buildV4SyncCampaignProgressMessage(savedBase, 3, profileId) as unknown as {
+      readonly profileId?: string;
+      readonly epochState?: { readonly sketchBrawlMatches?: number };
+    };
+    expect(syncMsg.profileId).toBe(profileId);
+    expect(syncMsg.epochState?.sketchBrawlMatches).toBe(3);
+
+    // Allied portrait polish: justiciar_vow resolves to boss-justiciar-vow.webp
+    const alliedPortraitHtml = renderLocale(
+      'en',
+      createElement(PveHeroPortrait, {
+        fighterId: 'solenne_playable',
+        enemyKind: 'justiciar_vow',
+        accentColor: '#38BDF8',
+        name: 'Justiciar Vow',
+      }),
+    );
+    expect(alliedPortraitHtml).toContain('data-testid="pve-allied-archetype-portrait"');
+    expect(alliedPortraitHtml).toContain('/art/bosses/boss-justiciar-vow.webp');
+
+    // Offline Solo guard on RiftCrucibleGateModal disables remote deck replay
+    const offlineGateHtml = renderLocale(
+      'en',
+      createElement(RiftCrucibleGateModal, {
+        isHost: true,
+        isLocalSolo: true,
+        onEnterPvpMode: vi.fn(),
+        onOpenDeckReplay: vi.fn(),
+        onReturnWorldMap: vi.fn(),
+        onClose: vi.fn(),
+      }),
+    );
+    expect(offlineGateHtml).toContain('data-testid="rift-gate-deck-input" disabled=""');
   });
 
   it('parses, merges, and diffs ConservedEpochState and activeCutscene via epochProgressMerge', () => {

@@ -29,21 +29,25 @@ import { TownBastionGlyph, TownMealGlyph } from '../icons/townEmblems.js';
 import { HeroStatsPanel } from '../worldMap/HeroStatsPanel.js';
 import { EpochCycleBanner } from './EpochCycleBanner.js';
 import { TownHubOverlay } from './TownHubOverlay.js';
+import { WalkableTownPropDock } from './WalkableTownPropDock.js';
 import { WalkableTownPropDrawer } from './WalkableTownPropDrawer.js';
 import {
   DEFAULT_WALKABLE_HERO_PROGRESS,
   TOWN_KINGDOM_BY_ID,
   findNearbyWalkableProp,
+  isPlayerInPropRange,
   resolveTownCycleLayer,
+  useWalkableTownControls,
 } from './walkableTownHelpers.js';
 
-export { findNearbyWalkableProp, resolveTownCycleLayer };
+export { findNearbyWalkableProp, isPlayerInPropRange, resolveTownCycleLayer };
 
 export interface WalkableTownHudProps {
   readonly pveState: PackedPveState;
   readonly localPlayerId?: string | null;
   readonly localPlayer?: PackedPlayer | null;
   readonly isHost: boolean;
+  readonly isLocalSolo?: boolean;
   readonly sketchBrawlMatches?: number;
   readonly fallbackPartyGold?: number;
   readonly fallbackHeroProgress?: HeroPveProgress;
@@ -53,6 +57,7 @@ export interface WalkableTownHudProps {
   readonly fallbackActiveBounties?: readonly PackedPveBountyProgress[];
   readonly fallbackCompletedBountyIds?: readonly PveBountyId[];
   readonly fallbackPurchasedCurioIds?: readonly PveCurioOfferId[];
+  readonly onMoveToProp?: (targetX: number, targetZ: number) => void;
   readonly onInteractProp: (propId: string) => void;
   readonly onTalkNpc: (npcId: AllTownNpcId) => void;
   readonly onOrderMeal: (buffId: PveTownBuffId) => void;
@@ -78,12 +83,15 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
     localPlayerId = null,
     localPlayer = null,
     isHost,
+    isLocalSolo = false,
+    onMoveToProp,
     onInteractProp,
     onOpenCodex,
     onDrawerOpenChange,
   } = props;
   const { locale, messages } = useI18n();
   const [activeDrawer, setActiveDrawer] = useState<WalkableTownDrawerServiceKind | null>(null);
+  const [pendingPropId, setPendingPropId] = useState<string | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
   const [fullDirectoryOpen, setFullDirectoryOpen] = useState(false);
   const resolvedTownId: PveTownId = pveState.currentTownId ?? 'town_oakhaven';
@@ -96,15 +104,16 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
     [stageDef.props, cycleLayer],
   );
   const nearbyProp = useMemo(
-    () => findNearbyWalkableProp(stageDef.props, localPlayer?.x, cycleLayer),
-    [stageDef.props, localPlayer?.x, cycleLayer],
+    () => findNearbyWalkableProp(stageDef.props, localPlayer?.x, localPlayer?.z, cycleLayer),
+    [stageDef.props, localPlayer?.x, localPlayer?.z, cycleLayer],
   );
   useEffect(() => {
     onDrawerOpenChange?.(activeDrawer !== null || fullDirectoryOpen);
     return () => onDrawerOpenChange?.(false);
   }, [activeDrawer, fullDirectoryOpen, onDrawerOpenChange]);
 
-  const handleActivateProp = useCallback(
+  const clearPendingProp = useCallback(() => setPendingPropId(null), []);
+  const handleActivateInRangeProp = useCallback(
     (prop: TownInteractivePropDef) => {
       onInteractProp(prop.propId);
       if (prop.serviceKind === 'chronicle') {
@@ -115,22 +124,31 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
     },
     [onInteractProp, onOpenCodex],
   );
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !nearbyProp || activeDrawer || fullDirectoryOpen) {
-      return undefined;
-    }
-    const handleKey = (ev: KeyboardEvent) => {
-      const target = ev.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-      if (ev.code === 'KeyE') {
-        ev.preventDefault();
-        handleActivateProp(nearbyProp);
+  const handleSelectPropChip = useCallback(
+    (prop: TownInteractivePropDef) => {
+      if (isPlayerInPropRange(prop, localPlayer?.x, localPlayer?.z)) {
+        setPendingPropId(null);
+        handleActivateInRangeProp(prop);
+        return;
       }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [activeDrawer, fullDirectoryOpen, handleActivateProp, nearbyProp]);
+      setPendingPropId(prop.propId);
+      onMoveToProp?.(prop.x, prop.z);
+    },
+    [handleActivateInRangeProp, localPlayer?.x, localPlayer?.z, onMoveToProp],
+  );
+
+  useWalkableTownControls({
+    stageDef,
+    visibleProps,
+    nearbyProp,
+    playerX: localPlayer?.x,
+    playerZ: localPlayer?.z,
+    pendingPropId,
+    disabled: activeDrawer !== null || fullDirectoryOpen,
+    onClearPendingProp: clearPendingProp,
+    onActivateInRangeProp: handleActivateInRangeProp,
+    ...(onMoveToProp ? { onMoveToProp } : {}),
+  });
 
   const partyGold = pveState.partyGold ?? props.fallbackPartyGold ?? 0;
   const forgedGear = pveState.forgedGear ?? props.fallbackForgedGear ?? [];
@@ -187,7 +205,7 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
       role="region"
       aria-label={wtText.hudAria}
       data-testid="walkable-town-hud"
-      className="pointer-events-none fixed inset-0 z-35 flex flex-col justify-between p-3 sm:p-4"
+      className="pointer-events-none fixed inset-0 z-35 flex flex-col justify-between px-3 pb-12 pt-11 sm:px-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
@@ -259,55 +277,15 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
         </div>
       )}
 
-      <div className="flex flex-col items-center gap-2">
-        {nearbyProp && (
-          <button
-            type="button"
-            data-testid="walkable-town-nearby-prompt"
-            onClick={() => handleActivateProp(nearbyProp)}
-            className="va-btn-brawler-gold pointer-events-auto inline-flex cursor-pointer items-center gap-2 rounded-2xl border-[2.5px] border-[#181412] px-4 py-2 text-[13px] font-black shadow-[0_4px_0_#12100e]"
-          >
-            <ArenaIcon name="spark" size={14} />
-            <span>
-              {wtText.promptInteract(
-                pickBilingualText(nearbyProp.label, nearbyProp.labelZh, locale),
-              )}
-            </span>
-          </button>
-        )}
-
-        <div
-          data-testid="walkable-town-prop-dock"
-          className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border-2 border-[#181412] bg-[#0e1712]/90 px-2.5 py-1.5 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/30"
-        >
-          {visibleProps.map((prop) => {
-            const label = pickBilingualText(prop.label, prop.labelZh, locale);
-            const isNear = nearbyProp?.propId === prop.propId;
-            return (
-              <button
-                key={prop.propId}
-                type="button"
-                data-testid={`town-prop-chip-${prop.kind}`}
-                onClick={() => handleActivateProp(prop)}
-                className={`cursor-pointer rounded-lg border px-2 py-1 text-[10.5px] font-extrabold transition-colors ${
-                  isNear
-                    ? 'border-[#f4c430] bg-[#2a210a] text-[#fde047]'
-                    : 'border-[#181412] bg-[#16221b] text-[#d7cab4] hover:border-[#d4a44a] hover:text-[#fffdf5]'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setStatsOpen((open) => !open)}
-            className="cursor-pointer rounded-lg border border-[#181412] bg-[#1a261f] px-2 py-1 text-[10.5px] font-extrabold text-[#5ee08d]"
-          >
-            {messages.pve.levelShort(heroProgress.level)}
-          </button>
-        </div>
-      </div>
+      <WalkableTownPropDock
+        visibleProps={visibleProps}
+        nearbyProp={nearbyProp}
+        pendingPropId={pendingPropId}
+        heroLevel={heroProgress.level}
+        onActivateInRangeProp={handleActivateInRangeProp}
+        onSelectPropChip={handleSelectPropChip}
+        onToggleStats={() => setStatsOpen((open) => !open)}
+      />
 
       {activeDrawer && (
         <WalkableTownPropDrawer
@@ -324,10 +302,16 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
           localPlayer={localPlayer}
           sketchBrawlMatches={props.sketchBrawlMatches ?? 0}
           isHost={isHost}
+          isLocalSolo={isLocalSolo}
           onOrderMeal={props.onOrderMeal}
           onAcceptBounty={props.onAcceptBounty}
           onClaimBounty={props.onClaimBounty}
           onBuyCurio={props.onBuyCurio}
+          onOpenArmory={() => setActiveDrawer('armory')}
+          onToggleHeroStats={() => {
+            setActiveDrawer(null);
+            setStatsOpen((open) => !open);
+          }}
           {...(props.onEquipLoadout ? { onEquipLoadout: props.onEquipLoadout } : {})}
           {...(props.onBuyItem ? { onBuyItem: props.onBuyItem } : {})}
           onEnterPvpMode={props.onEnterPvpMode}

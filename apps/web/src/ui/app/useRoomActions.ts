@@ -188,6 +188,10 @@ export function useRoomActions(params: UseRoomActionsParams) {
     async (deckId: string, pureDeckReplay: boolean, soloMode: boolean) => {
       const p = paramsRef.current;
       p.sfx.unlock();
+      if (p.transport.isJoined()) {
+        p.transport.leaveRoom();
+        p.onResetSession();
+      }
       manualJoinRef.current = true;
       autoJoinedRef.current = true;
       p.setErrorBanner(null);

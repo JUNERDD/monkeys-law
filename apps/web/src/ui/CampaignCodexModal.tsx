@@ -57,7 +57,7 @@ export function CampaignCodexModal({
 
   return (
     <ModalFrame
-      maxWidth="2xl"
+      maxWidth="3xl"
       zIndex="top"
       onClose={onClose}
       title={messages.pve.codexTitle}
@@ -80,7 +80,7 @@ export function CampaignCodexModal({
       <div
         role="tablist"
         aria-label={messages.pve.codexTitle}
-        className="flex flex-wrap gap-1.5 rounded-xl border-2 border-[#181412] bg-[#0d1611] p-1 shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)]"
+        className="flex flex-wrap gap-1 rounded-xl border-2 border-[#181412] bg-[#0d1611] p-1 shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)] sm:flex-nowrap"
       >
         {tabs.map((tab) => {
           const selected = activeTab === tab.id;
@@ -91,7 +91,7 @@ export function CampaignCodexModal({
               role="tab"
               aria-selected={selected}
               onClick={() => setActiveTab(tab.id)}
-              className={`va-text-sm flex-1 cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1.5 font-extrabold transition-[background-color,color,border-color] duration-150 ${
+              className={`flex-1 cursor-pointer whitespace-nowrap rounded-lg px-2 py-1.5 text-[12px] font-extrabold transition-[background-color,color,border-color] duration-150 ${
                 selected
                   ? 'border-[1.5px] border-[#181412] bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-[0_2px_0_#12100e,inset_0_1px_0_rgba(255,253,244,0.28)]'
                   : 'border-[1.5px] border-transparent text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink-primary)]'

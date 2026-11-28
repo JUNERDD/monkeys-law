@@ -18,6 +18,7 @@ import type {
 } from '@monkeys-law/shared';
 import type { IncomingCampaignProgress, LocalCampaignProgress } from './campaignProgressStorage.js';
 import {
+  isFreshDefaultEpochState,
   isFreshDefaultHeroProgress,
   mergeActiveBounties,
   mergeConservedEpochState,
@@ -53,7 +54,7 @@ export function isUninitializedIncomingProgress(incoming: IncomingCampaignProgre
     (incoming.activeBounties?.length ?? 0) === 0 &&
     (incoming.completedBountyIds?.length ?? 0) === 0 &&
     (incoming.purchasedCurioIds?.length ?? 0) === 0 &&
-    incoming.epochState === undefined &&
+    isFreshDefaultEpochState(incoming.epochState) &&
     isFreshDefaultHeroProgress(incoming.heroProgress)
   );
 }

@@ -152,15 +152,19 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
     Boolean(activePveState) &&
     (activePveState?.stageStyle === 'belt_scroll' || Boolean(hudSnapshot?.arena.beltPlane)) &&
     isMatchActivePhase(activePhase);
+  const isWalkableTown =
+    activePhase === 'PVE_TOWN' && activePveState?.stageStyle === 'walkable_town';
   const isLocalSolo = typeof transport.isLocalSolo === 'function' && transport.isLocalSolo();
 
   return (
     <>
-      <TopRuleBar
-        activeRules={roomState.activeRules}
-        isPve={Boolean(activePveState) || isPveMatchMode(roomState.config.matchMode)}
-        isBeltScrollCombat={isBeltScrollCombat}
-      />
+      {!isWalkableTown && (
+        <TopRuleBar
+          activeRules={roomState.activeRules}
+          isPve={Boolean(activePveState) || isPveMatchMode(roomState.config.matchMode)}
+          isBeltScrollCombat={isBeltScrollCombat}
+        />
+      )}
 
       {activePhase === 'LOBBY_WARMUP' && (
         <LobbyOverlay

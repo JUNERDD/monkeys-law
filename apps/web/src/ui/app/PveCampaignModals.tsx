@@ -228,7 +228,7 @@ function PveCampaignModalsInner({
         </LazyModalErrorBoundary>
       )}
 
-      {activePhase === 'CHAPTER_COMPLETE' && activePveState && (
+      {activePhase === 'CHAPTER_COMPLETE' && activePveState && !activePveState.activeCutscene && (
         <RelicDraftModal
           pveState={activePveState}
           timeLeftSec={effectiveTimeLeft}
@@ -250,25 +250,26 @@ function PveCampaignModalsInner({
         />
       )}
 
-      {(activePhase === 'CAMPAIGN_VICTORY' || activePhase === 'CAMPAIGN_DEFEAT') && (
-        <CampaignOutcomeModal
-          phase={activePhase}
-          timeLeftSec={effectiveTimeLeft}
-          players={roomState.players}
-          awards={roomState.awards ?? EMPTY_AWARDS}
-          pveState={activePveState}
-          isHost={isHost}
-          canRetryChapter={canControlPve}
-          onPlayAgain={(mode) => {
-            transport.playAgain(mode);
-          }}
-          onRetryChapter={() => {
-            sfx.unlock();
-            transport.retryChapter();
-          }}
-          onLeaveRoom={onLeaveRoom}
-        />
-      )}
+      {(activePhase === 'CAMPAIGN_VICTORY' || activePhase === 'CAMPAIGN_DEFEAT') &&
+        !activePveState?.activeCutscene && (
+          <CampaignOutcomeModal
+            phase={activePhase}
+            timeLeftSec={effectiveTimeLeft}
+            players={roomState.players}
+            awards={roomState.awards ?? EMPTY_AWARDS}
+            pveState={activePveState}
+            isHost={isHost}
+            canRetryChapter={canControlPve}
+            onPlayAgain={(mode) => {
+              transport.playAgain(mode);
+            }}
+            onRetryChapter={() => {
+              sfx.unlock();
+              transport.retryChapter();
+            }}
+            onLeaveRoom={onLeaveRoom}
+          />
+        )}
     </>
   );
 }
