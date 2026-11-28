@@ -31,6 +31,7 @@ export const ZH_CN_CORE_MESSAGES: CoreMessages = {
   },
   startScreen: {
     tagline: '多层浮空平台蓄力击飞，每回合用 AI 猴爪改写全场规则。',
+    soloTagline: '跃上竞技台挑战对手，或踏入碎冠纪元，探索六大王国。',
     mainMenuAria: '游戏主菜单',
     systemBarAria: '系统快捷设置',
     refereeMedallionAlt: "Monkey's Law 猴爪裁判徽章",
@@ -38,11 +39,14 @@ export const ZH_CN_CORE_MESSAGES: CoreMessages = {
     networkModeOnlineTitle: '在线房间',
     networkModeOnlineBadge: 'CO-OP / AI',
     networkModeLocalSoloTitle: '本地单机',
-    networkModeLocalSoloBadge: '0ms · 零丢包',
+    networkModeLocalSoloBadge: '离线可玩',
     arenaModeTitle: '竞技场大乱斗',
     arenaModeDesc: '多人浮空激战 · 回合间 AI 猴爪改规则',
+    soloArenaDesc: '与电脑对手交锋，每回合体验新的猴爪法则',
+    soloStoryTitle: '单人剧情战役',
+    soloStoryDesc: (total) => `碎冠纪元 · 独自探索 ${total} 章战役`,
     storyModeTitle: '合作剧情战役',
-    storyModeDesc: '碎冠纪元 · 16 大章节 1-6 人联机闯关',
+    storyModeDesc: (total) => `碎冠纪元 · ${total} 大章节 1-6 人联机闯关`,
     storyModeProgress: (cleared, total) => `碎冠纪元 · 已通关 ${cleared}/${total} 章`,
     joinRoomTitle: '加入好友房间',
     joinRoomDesc: '输入房间号，立即与好友同台开战',
@@ -60,7 +64,8 @@ export const ZH_CN_CORE_MESSAGES: CoreMessages = {
     fighterSelectHeading: '选择出战斗士',
     specialShortLabel: '招牌技',
     ultimateShortLabel: '终极大招',
-    footerHint: '支持 1-6 人实时联机 · 自动补齐电脑与 AI 规则',
+    playfieldLabel: '游戏场地',
+    footerHint: '方向键 / WASD 导航 · 回车选择 · Esc 返回',
   },
   common: {
     close: '关闭',
@@ -191,6 +196,7 @@ export const ZH_CN_CORE_MESSAGES: CoreMessages = {
     aiModeByokDesc:
       '当前使用房主自定义 API 密钥（仅保存在房间易失内存中），实时编译每回合猴爪规则。',
     aiModePlatformDesc: `当前由服务器托管的 AI 模型池驱动（支持 ${FEATURED_PROVIDERS}）。`,
+    aiModeLocalDesc: '单机模式使用内置猴爪法则。在线房间可以配置房主密钥和服务器 AI 服务商。',
     aiModeFallbackDesc:
       '当前尚未启用在线 AI 密钥，回合将使用内置裁判演示规则库；配置密钥或服务器模型池后即可开启实时 AI 改规则。',
     byokCardTitle: '房主自定义密钥 (BYOK)',

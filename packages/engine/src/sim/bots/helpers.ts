@@ -9,6 +9,8 @@ import type { MapPickupKind } from '@monkeys-law/shared';
 import { getLandablePlatforms, getPlatformSurfaceYAtX } from '../maps.js';
 import {
   areHostileCombatants,
+  isPveSquadHero,
+  stageDistance,
   type PlatformState,
   type PlayerInput,
   type PlayerState,
@@ -171,6 +173,7 @@ export function findRecoveryPlatform(
 export function findNearestHostile(
   world: WorldState,
   bot: PlayerState,
+  guide: PlayerState | null = null,
 ): { readonly nearest: PlayerState | null; readonly nearestDist: number } {
   let nearest: PlayerState | null = null;
   let nearestDist = Number.POSITIVE_INFINITY;
@@ -183,11 +186,29 @@ export function findNearestHostile(
     if (bot.team === 'heroes' && other.team === 'neutral') {
       continue;
     }
-    const d = Math.hypot(other.x - bot.x, other.y - bot.y);
+    if (guide && stageDistance(world, guide, other) > 500) continue;
+    const d = stageDistance(world, other, bot);
     if (d < nearestDist) {
       nearestDist = d;
       nearest = other;
     }
   }
   return { nearest, nearestDist };
+}
+
+/** Co-op allies stay with the closest living human when the party splits. */
+export function findBeltSquadGuide(world: WorldState, bot: PlayerState): PlayerState | null {
+  if (!world.arena.beltPlane || bot.team !== 'heroes') return null;
+  let guide: PlayerState | null = null;
+  let best = Infinity;
+  for (const hero of world.players) {
+    if (hero.isBot || !hero.connected || hero.lifecycle !== 'ALIVE' || !isPveSquadHero(hero))
+      continue;
+    const distance = stageDistance(world, hero, bot);
+    if (distance < best) {
+      best = distance;
+      guide = hero;
+    }
+  }
+  return guide;
 }

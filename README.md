@@ -7,7 +7,6 @@
 **Real-time AI-modding multiplayer platform fighter & co-op story brawler.**<br/>
 Wish absurd rules into existence between rounds — compiled live by the **Monkey's Paw AI Referee** into isolated **QuickJS WASM** sandboxes.
 
-[![Play Live](https://img.shields.io/badge/Play%20Live-monkeyslaw.cc-D43B18?style=for-the-badge)](https://monkeyslaw.cc)
 [![CI](https://github.com/JUNERDD/monkeys-law/actions/workflows/ci.yml/badge.svg)](https://github.com/JUNERDD/monkeys-law/actions/workflows/ci.yml)
 [![Node.js >= 24](https://img.shields.io/badge/Node.js-%3E%3D24-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![pnpm >= 12](https://img.shields.io/badge/pnpm-%3E%3D12-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
@@ -19,7 +18,7 @@ Wish absurd rules into existence between rounds — compiled live by the **Monke
 
 <img src="./docs/assets/start-screen.jpg" alt="Monkey's Law Arcade Start Screen" width="100%" />
 
-_Asymmetric arcade start screen with live attract-mode combat, mode selector, and interactive 6-fighter Challenger Card._
+_Desktop start screen with the mode selector, campaign progress and fighter roster._
 
 </div>
 
@@ -27,11 +26,11 @@ _Asymmetric arcade start screen with live attract-mode combat, mode selector, an
 
 ## What is Monkey's Law?
 
-**Monkey's Law** blends fast-paced 2D platform fighting with real-time AI rule modding and a 12-chapter online co-op campaign — running entirely in the browser with a single `30Hz` authoritative Node.js server and `60fps` Canvas 2D client.
+**Monkey's Law** pairs 2D platform fighting with live AI rule changes and a 20-chapter story campaign. The desktop client runs solo matches locally at `30Hz` and renders at up to `60fps`. Online rooms use an authoritative Node.js service.
 
 - **Arena Brawl (1–6 Players PvP):** Battle across sprawling multi-tier destructible stages with auto-filled tactical bots. Between rounds, players submit natural-language wishes (`<= 160` chars) and the **Monkey's Paw AI Referee** compiles them into live JavaScript mods in seconds — twisting greedy or "cheating" wishes into slapstick balance instead of refusing them. Up to **6 active rule slots** stack simultaneously with eviction voting and shareable playable Rule Deck links (`/?deck=...`).
-- **Co-op Story Campaign (_Chronicles of the Shattered Crown_):** Team up solo or with 1–6 players across **12 main chapters**, **4 optional side quests**, **12 persistent squad relics**, **6 hidden secrets**, and **4 difficulty tiers** (`Casual` → `Nightmare`), featuring a full-screen storybook Kingdom Overworld map, widescreen story CG briefings, an AI Story Director, and boss chaos mutators.
-- **Automatic Bilingual Support (`en` / `zh-CN`):** Automatically detects the visitor's browser language (`navigator.languages` / `navigator.language`, live `languagechange` updates, plus `?lang=` URL overrides) with instant manual switching. Even AI-compiled rule cards, canvas labels, combat announcements, and voiceovers localize dynamically for every player in the same lobby.
+- **Story Campaign (_Chronicles of the Shattered Crown_).** Explore **20 main chapters** and **10 optional side quests** alone or with a party of up to six. The kingdom map connects towns, combat encounters, hidden secrets and boss fights across four difficulty tiers.
+- **Automatic Bilingual Support (`en` / `zh-CN`):** Automatically detects the desktop runtime language (`navigator.languages` / `navigator.language`, live `languagechange` updates, plus `?lang=` URL overrides) with instant manual switching. Even AI-compiled rule cards, canvas labels, combat announcements, and voiceovers localize dynamically for every player in the same lobby.
 
 ---
 
@@ -50,12 +49,22 @@ _Asymmetric arcade start screen with live attract-mode combat, mode selector, an
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="./docs/assets/coop-story.jpg" alt="Co-op Story Campaign wave combat on Crownhold Keep with Meteor Shower event" width="100%" />
-      <p align="center"><b>Co-op Story Campaign (PvE)</b><br/>Untimed enemy waves, boss fights, incoming Meteor Shower impact reticles, squad allies, Ultimate spectacles, and persistent Campaign Codex tracking.</p>
+      <img src="./docs/assets/coop-story.jpg" alt="Desktop campaign combat at Crownhold Keep" width="100%" />
+      <p align="center"><b>Story campaign</b><br/>A fighter engages the first patrol on the open road at Crownhold Keep.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="./docs/assets/match-setup.jpg" alt="Match Setup modal with 8 battle stages and difficulty tiers" width="100%" />
-      <p align="center"><b>Match Setup &amp; 8 Multi-Tier Stages</b><br/>Configure PvP Arena, Co-op Story, Side Quests, 4 difficulty tiers, 8 stages from Standard to Colossal, and multi-provider AI Referee keys.</p>
+      <img src="./docs/assets/town-trader.jpg" alt="Centered merchant window in Oakhaven with three items for sale" width="100%" />
+      <p align="center"><b>Oakhaven merchant</b><br/>Browse items with the arrow keys, purchase with Enter and return to town with Esc.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="./docs/assets/armory.jpg" alt="In-engine detail view of fighters, contact poses, loot and 18 campaign weapons" width="100%" />
+      <p align="center"><b>Fighters and armory</b><br/>Detail view rendered with the same character, equipment and hit effects used in combat.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="./docs/assets/match-setup.jpg" alt="Arena match setup and difficulty options" width="100%" />
+      <p align="center"><b>Match setup</b><br/>Choose a stage and difficulty before entering the arena.</p>
     </td>
   </tr>
 </table>
@@ -106,10 +115,11 @@ _Asymmetric arcade start screen with live attract-mode combat, mode selector, an
 
 ## Architecture
 
-Monkey's Law enforces a strict **acyclic 6-package monorepo** with an authoritative `30Hz` server simulation and zero untrusted code execution on the client.
+Monkey's Law enforces a strict **acyclic seven-package monorepo** with an authoritative `30Hz` server simulation and zero untrusted code execution on the client.
 
 ```mermaid
 flowchart LR
+  desktop["@monkeys-law/desktop · installed game"] --> web
   web["@monkeys-law/web<br/>React 19 · Canvas 2D / WebGL2 (60fps) · Web Audio"] -->|"WS InputFrame + REST"| server["@monkeys-law/server<br/>Node 24 HTTP + /ws (30Hz)"]
   server -->|"ServerSnapshot + SensoryEvent"| web
   server --> engine["@monkeys-law/engine<br/>Deterministic Physics · PvP/PvE · Quotas · Breaker"]
@@ -129,6 +139,7 @@ flowchart LR
 | `@monkeys-law/compiler` | `packages/compiler` | Monkey's Paw Referee & Story Director prompts, SSRF-hardened LLM adapters, Acorn AST gate, 20-tick dry-run verifier, fallback decks                      |
 | `@monkeys-law/server`   | `apps/server`       | Authoritative HTTP/WebSocket server, WebSocket connection guard & heartbeat, compile worker pool, SQLite deck/quota store, provider admin & BYOK vault   |
 | `@monkeys-law/web`      | `apps/web`          | Vite 8 + React 19 + Tailwind 4 client, hand-inked cel-vector Canvas 2D / WebGL2 renderer, procedural Web Audio SFX/VO/BGM, auto-detecting bilingual i18n |
+| `@monkeys-law/desktop`  | `apps/desktop`      | Sandboxed Electron game window, bundled renderer and media, desktop invitations and installers                                                           |
 
 ---
 
@@ -139,28 +150,28 @@ flowchart LR
 - **Node.js `>= 24.0.0`** (uses built-in `node:sqlite`)
 - **pnpm `>= 12.0.0`**
 
-### Run Locally (Development)
+### Play and package the desktop client
 
 ```bash
-git clone https://github.com/JUNERDD/monkeys-law.git
-cd monkeys-law
 pnpm install --frozen-lockfile
-cp .env.example .env
-pnpm dev
+pnpm desktop
+pnpm desktop:package
 ```
 
-- Open the web client at `http://127.0.0.1:5173` (proxies `/api` and `/ws` to `http://127.0.0.1:3001`).
-- Works immediately **without an API key** using the built-in fallback rule deck. To enable live AI rule compilation, set `LLM_API_KEY` (or `OPENCODE_API_KEY`) in `.env` or configure providers directly from the **AI Providers / BYOK** UI.
+The first command prepares the workspace. `pnpm desktop` opens the game. The packaging command creates a macOS disk image, Windows installer or Linux AppImage for the build host in `apps/desktop/dist/`. A fresh installation starts in Local Solo. Game code, art, audio and the solo simulation ship together.
 
-### Run Locally (Production Build)
+### Bring a campaign over from the browser edition
+
+Open the original game address in its original browser profile. In the browser's developer tools, open Local Storage for that site and copy the value of `monkeys-law:campaign-progress:v3`. Older profiles may use the `v2`, `v1`, or `vibe-arena:campaign-progress:v1` key. In the desktop main menu, open **Codex → Import an older campaign save**, paste the value and preview the chapters and gold. Confirm the replacement to save it on this device.
+
+### Host multiplayer
 
 ```bash
-pnpm install --frozen-lockfile
-pnpm build
+pnpm exec turbo run build --filter=@monkeys-law/server
 pnpm --filter @monkeys-law/server start
 ```
 
-Serves both the built SPA and `/ws` backend on `http://127.0.0.1:3001`.
+The standard client connects to `https://monkeyslaw.cc` when Online Room is selected. To test a local server, launch the client with `MONKEYS_LAW_SERVER_URL=http://127.0.0.1:3001 pnpm desktop`. Room and deck invitations open the installed game and identify the hosting server. Joining a different server shows its address before connecting. Online rooms support live AI rules when a provider is configured on the server or by the room host. Solo play uses the built-in rules.
 
 ### Run with Docker
 
@@ -201,7 +212,8 @@ Full **keyboard + mouse** and **gamepad** support out of the box:
 ## Development Scripts
 
 ```bash
-pnpm dev           # Start server + Vite web client in parallel
+pnpm dev           # Build and open the desktop game
+pnpm desktop:package  # Package the game for the current OS
 pnpm build         # Build all 6 workspaces via Turborepo
 pnpm lint          # Run oxlint (enforces 350-line cap & package boundaries)
 pnpm format        # Format codebase with oxfmt

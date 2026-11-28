@@ -1,3 +1,4 @@
+import { gameMenuScope } from '../shared/gameKeyboard.js';
 import type { GamePhase } from '@monkeys-law/shared';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
@@ -83,9 +84,11 @@ export function OrientationGuardOverlay({
 
   return (
     <div
+      ref={gameMenuScope}
       role="dialog"
       aria-modal="true"
       aria-label={messages.mobile.rotateLandscapeTitle}
+      data-modal-layer="top"
       data-testid="orientation-guard-overlay"
       className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[#09120c]/92 p-5"
       style={{

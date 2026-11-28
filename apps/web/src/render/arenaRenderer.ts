@@ -6,7 +6,6 @@ import type {
   SensoryEvent,
   ServerSnapshot,
 } from '@monkeys-law/shared';
-import { clearAirWallBarrierState } from './arena/airWallBarrierDraw.js';
 import { ArenaCamera } from './arena/arenaCamera.js';
 import {
   acquireOpaque2dContext,
@@ -217,7 +216,6 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     this.lastArena = null;
     this.prevAttractTimeSec = null;
     this.camera.reset();
-    clearAirWallBarrierState(this.ctx);
     clearSketchSpriteCache(this.ctx);
   }
 
@@ -279,7 +277,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
         effectiveFrame.pveState !== undefined,
         localPlayerId,
         safeDt,
-        effectiveFrame.pveState?.scrollBounds ?? null,
+        this.graphicsProfile.enableScreenShake && !reducedMotion,
       );
       this.loreLayers.stepBeforeRender(
         this.camera,
@@ -287,6 +285,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
         localPlayer,
         safeDt,
         isAttractMode,
+        reducedMotion,
       );
       renderArenaPasses({
         ctx: this.ctx,

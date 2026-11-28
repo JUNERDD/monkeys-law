@@ -30,6 +30,7 @@ export function LobbyFighterCard({
   return (
     <button
       type="button"
+      data-game-initial={selected || undefined}
       role="radio"
       data-testid={`lobby-fighter-${fighter.id}`}
       aria-checked={selected}

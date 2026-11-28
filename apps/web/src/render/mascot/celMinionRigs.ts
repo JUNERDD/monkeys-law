@@ -10,6 +10,7 @@ import {
   drawCelArmoredTorso,
   drawCelBladeSheen,
   drawCelGlowingVisor,
+  drawCelGauntlet,
   drawCelPauldron,
 } from './celRigPrimitives.js';
 import {
@@ -65,6 +66,23 @@ function drawIronpawRaider(
     1.3,
     1.2,
     (c, qr) => {
+      // Ochre shoulder pennant with a split hem identifies the raiding party in silhouette.
+      c.fillStyle = '#B77642';
+      c.beginPath();
+      c.moveTo(-qr * 0.39, -qr * 0.22);
+      c.quadraticCurveTo(-qr * 0.75, -qr * 0.18, -qr * 1.06, qr * 0.36);
+      c.lineTo(-qr * 0.83, qr * 0.34);
+      c.lineTo(-qr * 1.06, qr * 0.67);
+      c.quadraticCurveTo(-qr * 0.64, qr * 0.72, -qr * 0.4, qr * 0.49);
+      c.closePath();
+      c.fill();
+      strokeCelContour(c, 2.6);
+      c.strokeStyle = '#E9AD6A';
+      c.lineWidth = 2.1;
+      c.beginPath();
+      c.moveTo(-qr * 0.53, -qr * 0.03);
+      c.lineTo(-qr * 0.79, qr * 0.25);
+      c.stroke();
       drawCelArmoredTorso(
         c,
         -qr * 0.56,
@@ -140,6 +158,23 @@ function drawIronpawRaider(
   ctx.closePath();
   ctx.fill();
   strokeCelContour(ctx, 2.3);
+  // The overlapping cheek plate leaves the ember eye-slit open toward the blade.
+  ctx.fillStyle = '#52606D';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.56, r * 0.05);
+  ctx.lineTo(-r * 0.16, r * 0.07);
+  ctx.lineTo(-r * 0.11, r * 0.3);
+  ctx.lineTo(-r * 0.27, r * 0.43);
+  ctx.lineTo(-r * 0.56, r * 0.29);
+  ctx.closePath();
+  ctx.fill();
+  strokeCelContour(ctx, 2.2);
+  ctx.strokeStyle = '#BBBCB0';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.47, r * 0.14);
+  ctx.lineTo(-r * 0.25, r * 0.18);
+  ctx.stroke();
   drawCelRivetRow(ctx, -r * 0.38, -r * 0.14, r * 0.38, -r * 0.14, 3, 1.5, '#D97706');
   drawCelGlowingVisor(ctx, -r * 0.02, -r * 0.04, r * 0.48, r * 0.13, '#F97316', deadEyes);
   ctx.restore();
@@ -179,6 +214,17 @@ function drawIronpawRaider(
   ctx.closePath();
   strokeCelContour(ctx, 2.7);
   drawCelBladeSheen(ctx, r * 0.2, -r * 0.14, r * 1.2, -r * 0.35, boost > 1.1 ? 2.6 : 1.9);
+  drawCelGauntlet(
+    ctx,
+    -r * 0.14,
+    r * 0.02,
+    r * 0.42,
+    r * 0.31,
+    '#938974',
+    '#544C45',
+    '#D8A960',
+    2.3,
+  );
   ctx.restore();
 }
 

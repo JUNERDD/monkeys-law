@@ -1,11 +1,11 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { precompressAssetsPlugin } from './viteCompressionPlugin.js';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   base: '/',
-  plugins: [react(), tailwindcss(), precompressAssetsPlugin()],
+  plugins: [react(), tailwindcss()],
+  define: command === 'build' ? { 'import.meta.env.VITE_ASSET_BASE_URL': JSON.stringify('') } : {},
   build: {
     rolldownOptions: {
       output: {
@@ -39,4 +39,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

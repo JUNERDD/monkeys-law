@@ -9,6 +9,7 @@ export function computeHandRig(
   r: number,
   visibleWeapon: MapPickupKind | null,
   time: number,
+  equipped = false,
 ): FighterHandRig {
   if (p.lifecycle === 'FALLING') {
     const flail = Math.sin(time * 24) * r * 0.2;
@@ -39,8 +40,8 @@ export function computeHandRig(
     style: 'fist',
   };
   let front: HandPose = {
-    x: r * 0.72,
-    y: r * 0.12 + idleBob,
+    x: r * 0.82,
+    y: r * 0.28 + idleBob,
     angle: -0.25,
     scale: 1,
     style: 'fist',
@@ -52,7 +53,7 @@ export function computeHandRig(
   } else if (state === 'run') {
     front = {
       x: r * 0.56 - runCycle * r * 0.38,
-      y: r * 0.12 - Math.abs(runCycle) * r * 0.12,
+      y: r * 0.24 - Math.abs(runCycle) * r * 0.12,
       angle: -0.35 - runCycle * 0.55,
       scale: 1,
       style: 'fist',
@@ -122,6 +123,12 @@ export function computeHandRig(
     back = attackHands.back;
   }
 
+  if (
+    front.style === 'fist' &&
+    (equipped || p.fighterId === 'bramble' || p.fighterId === 'zestlock')
+  ) {
+    front.style = 'grip';
+  }
   return {
     back,
     front,

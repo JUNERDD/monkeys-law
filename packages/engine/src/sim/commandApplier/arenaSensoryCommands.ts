@@ -132,6 +132,7 @@ export function applyPulseArenaShrink(
   if (!isFiniteNumber(deltaRadius)) {
     return 'violation';
   }
+  if (world.arena.beltPlane) return 'benign_drop';
   if (!quotaTracker.tryConsumePulseShrink(modId, matchTick)) {
     return 'rate_limited';
   }

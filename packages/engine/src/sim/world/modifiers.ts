@@ -317,7 +317,7 @@ export function recomputeArenaRules(world: WorldState): void {
     EFFECTIVE_GRAVITY_Y_MIN,
     EFFECTIVE_GRAVITY_Y_MAX,
   );
-  world.arena.bumpBorder = bumpBorder;
+  world.arena.bumpBorder = bumpBorder && !world.arena.beltPlane;
   world.arena.themeTint = themeTint;
 }
 

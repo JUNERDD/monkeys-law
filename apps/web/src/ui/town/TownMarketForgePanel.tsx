@@ -61,7 +61,7 @@ function TownMarketForgePanelInner({
       {/* Master Gorim Forge & Hero Attributes Quick Strip */}
       <div className="va-overworld-hero-plaque relative flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
         <PlaqueCornerRivets gilded />
-        <div className="relative z-10 flex min-w-0 flex-1 items-center gap-3">
+        <div className="relative z-10 flex min-w-0 flex-[1_1_18rem] items-center gap-3">
           <div
             className="flex h-14 w-14 shrink-0 items-end justify-center overflow-hidden rounded-xl border-2 border-[#181412] shadow-[0_2.5px_0_#12100e]"
             style={{
@@ -88,7 +88,7 @@ function TownMarketForgePanelInner({
           </div>
         </div>
 
-        <div className="relative z-10 flex flex-wrap items-center gap-2">
+        <div className="relative z-10 flex max-w-full flex-wrap items-center gap-2">
           <button
             type="button"
             data-testid="town-open-stats-btn"
@@ -138,7 +138,7 @@ function TownMarketForgePanelInner({
       </div>
 
       {/* Curio Offer Grid */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
         {offers.map((offer) => {
           const soldOut = offer.oneTimePerRun && purchasedSet.has(offer.id);
           const canBuy = isHost && !soldOut && partyGold >= offer.goldCost;

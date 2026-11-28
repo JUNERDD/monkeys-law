@@ -15,6 +15,7 @@ import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import type { WalkableTownDrawerServiceKind } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
+import { ModalFrame } from '../primitives.js';
 import { ArenaIcon } from '../icons.js';
 import { BlacksmithArmoryModal } from '../worldMap/BlacksmithArmoryModal.js';
 import { RiftCrucibleGateModal } from './RiftCrucibleGateModal.js';
@@ -119,34 +120,29 @@ export function WalkableTownPropDrawer({
   const discountPct = Math.round((1 - SKETCH_WALL_DISCOUNT_MULT) * 100);
 
   return (
-    <aside
-      role="dialog"
-      aria-label={wtText.drawerTitles[serviceKind]}
-      data-testid={`walkable-town-drawer-${serviceKind}`}
-      className={`va-scrollbar pointer-events-auto fixed right-3 z-40 flex w-[420px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl border-[2.5px] border-[#181412] bg-[#0e1712]/96 shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 ${
-        compact ? 'bottom-12 top-14' : 'bottom-16 top-16'
-      }`}
-    >
-      <div
-        className={`flex items-center justify-between gap-2 border-b-2 border-[#181412] bg-[#16221a] ${
-          compact ? 'px-3 py-2' : 'px-4 py-3'
-        }`}
-      >
-        <h3 className="truncate text-[14px] font-black text-[#fef08a]">
-          {wtText.drawerTitles[serviceKind]}
-        </h3>
+    <ModalFrame
+      key={serviceKind}
+      testId={`walkable-town-drawer-${serviceKind}`}
+      title={wtText.drawerTitles[serviceKind]}
+      maxWidth={
+        serviceKind === 'curios' || serviceKind === 'bounty_board' || serviceKind === 'inn'
+          ? '3xl'
+          : 'xl'
+      }
+      onClose={onClose}
+      headerRight={
         <button
           type="button"
           data-testid="walkable-town-drawer-close"
           onClick={onClose}
-          className="va-btn-brawler-utility inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold"
+          className="va-btn-brawler-utility inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-extrabold"
         >
-          <ArenaIcon name="close" size={12} />
+          <ArenaIcon name="close" size={14} />
           <span>{wtText.closeDrawer}</span>
         </button>
-      </div>
-
-      <div className={`va-scrollbar flex-1 overflow-y-auto ${compact ? 'p-2.5' : 'p-3.5'}`}>
+      }
+    >
+      <div className={compact ? 'space-y-2' : 'space-y-3'}>
         {serviceKind === 'inn' && (
           <TownTavernPanel
             townDef={townDef}
@@ -264,6 +260,6 @@ export function WalkableTownPropDrawer({
           </div>
         )}
       </div>
-    </aside>
+    </ModalFrame>
   );
 }

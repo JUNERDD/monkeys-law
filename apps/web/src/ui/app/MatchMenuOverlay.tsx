@@ -10,18 +10,9 @@ import { MatchMenuModal } from '../MatchMenuModal.js';
 import type { MobileDiagnosticsSnapshot } from '../mobile/mobileDiagnostics.js';
 import { useInputMode } from '../mobile/useMobileShellEffects.js';
 
-export function isBlockingMatchModalPhase(phase: GamePhase): boolean {
-  return (
-    phase === 'STORY_BRIEFING' ||
-    phase === 'CHAPTER_COMPLETE' ||
-    phase === 'WISH_PHASE' ||
-    phase === 'COMPILING' ||
-    phase === 'CARD_REVEAL' ||
-    phase === 'MATCH_AWARDS' ||
-    phase === 'CAMPAIGN_VICTORY' ||
-    phase === 'CAMPAIGN_DEFEAT'
-  );
-}
+import { isBlockingMatchModalPhase } from './phaseFlags.js';
+
+export { isBlockingMatchModalPhase } from './phaseFlags.js';
 
 export interface MatchMenuOverlayProps {
   readonly roomCode: string;
@@ -103,7 +94,7 @@ function MatchMenuOverlayInner({
             }}
             title={triggerTitle}
             aria-label={triggerTitle}
-            className={`va-hardware-switch pointer-events-auto fixed left-[calc(0.75rem+var(--sal))] z-[48] inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-black tracking-wide ${
+            className={`va-hardware-switch pointer-events-auto fixed left-[calc(0.75rem+var(--sal))] ${activePhase === 'STORY_BRIEFING' ? 'z-[51]' : 'z-[48]'} inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-black tracking-wide ${
               dockTriggerTopLeft
                 ? 'top-[calc(0.5rem+var(--sat))]'
                 : 'bottom-[calc(0.75rem+var(--sab))]'

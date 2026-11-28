@@ -44,6 +44,7 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
   musicMuted,
   cameraMode,
   matchMenuOpen,
+  hasTopOverlayOpen = false,
   graphicsSettings,
   autoEffectiveTier,
   detectedHardwareTier,
@@ -115,6 +116,7 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
 
       {activePhase === 'LOBBY_WARMUP' && (
         <LobbyOverlay
+          isLocalSolo={isLocalSolo}
           roomState={roomState}
           localPlayerId={localPlayerId}
           isHost={isHost}
@@ -273,7 +275,7 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
         isHost={isHost}
         matchMenuOpen={matchMenuOpen}
         isPlayableSetpiece={isPlayableSetpiece}
-        suppressFloatingTrigger={activePhase === 'PVE_CROSSROADS'}
+        suppressFloatingTrigger={hasTopOverlayOpen}
         onOpenMatchMenu={handleOpenMatchMenu}
         onCloseMatchMenu={handleCloseMatchMenu}
         onAbortMatch={handleAbortMatch}

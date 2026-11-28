@@ -22,6 +22,7 @@ import {
 } from './vramBudget.js';
 
 export interface CachedCelSprite {
+  readonly vramId: string;
   readonly surface: CanvasImageSource;
   readonly offsetX: number;
   readonly offsetY: number;
@@ -186,7 +187,7 @@ export class CelSpriteLruCache {
       }
       this.activeCtxRefs.add(new WeakRef(ctx));
     }
-    this.lastCacheRef = new WeakRef(cache);
+    if (this.lastCacheRef?.deref() !== cache) this.lastCacheRef = new WeakRef(cache);
     return cache;
   }
 
@@ -243,11 +244,10 @@ export class CelSpriteLruCache {
   ): CachedCelSprite | null {
     if (typeof ctx.drawImage !== 'function') return null;
     const cache = this.getOrCreate(ctx);
-    const entryVramId = this.vramId(key);
     const existing = cache.get(key);
     if (existing) {
       existing.lastUsedSeq = nextCelSpriteAccessSeq();
-      touchVramSurface(ctx, entryVramId);
+      touchVramSurface(ctx, existing.vramId);
       existing.lastUsedFrame = getActiveVramFrame(ctx);
       return existing;
     }
@@ -275,6 +275,7 @@ export class CelSpriteLruCache {
 
     const currentFrame = getActiveVramFrame(ctx);
     const sprite: CachedCelSprite = {
+      vramId: this.vramId(key),
       surface: offscreen.surface,
       offsetX: -spec.originX,
       offsetY: -spec.originY,
@@ -287,7 +288,7 @@ export class CelSpriteLruCache {
     if (cache.size >= this.maxEntries) this.evictLru(ctx, cache, currentFrame);
     cache.set(key, sprite);
     registerVramSurface(ctx, {
-      id: entryVramId,
+      id: sprite.vramId,
       surface: offscreen.surface,
       bytes: computeSurfaceBytes(dims.width, dims.height),
       onEvict: () => {

@@ -221,9 +221,6 @@ export function createPveRuntimeState(
     scrollZoneIndex: 0,
     scrollZoneActive: false,
     scrollZoneClearedFlags: scrollSpec ? scrollSpec.zones.map(() => false) : [],
-    scrollZonePropsSpawnedFlags: scrollSpec ? scrollSpec.zones.map((_, idx) => idx < 2) : [],
-    scrollPropSeq:
-      (scrollSpec?.zones[0]?.props.length ?? 0) + (scrollSpec?.zones[1]?.props.length ?? 0) + 1,
     scrollZoneElapsedSec: 0,
     scrollZoneTriggeredReinforcements: [],
     scrollZoneHoldoutRemainingSec: 0,

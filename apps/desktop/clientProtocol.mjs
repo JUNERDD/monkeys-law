@@ -1,0 +1,105 @@
+import path from 'node:path';
+
+const roomPath = /^\/room\/[A-Za-z0-9_-]{1,16}\/?$/;
+const deckId = /^[A-Za-z0-9_-]{3,64}$/;
+const assetPath = /^\/(?:assets|art|audio)\//;
+
+export function serverOrigin(value = 'https://monkeyslaw.cc') {
+  const url = new URL(value);
+  const local = ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname);
+  if (
+    (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) ||
+    url.username ||
+    url.password ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error('MONKEYS_LAW_SERVER_URL must be an HTTPS origin or a loopback HTTP origin.');
+  }
+  return url.origin;
+}
+
+export function parseInvitation(value) {
+  if (!URL.canParse(value)) return null;
+  const url = new URL(value);
+  if (url.protocol !== 'monkeyslaw:' || url.host !== 'game' || url.username || url.password)
+    return null;
+  const id = url.searchParams.get('deck');
+  const route = roomPath.test(url.pathname)
+    ? url.pathname
+    : url.pathname === '/' && id && deckId.test(id)
+      ? '/?deck=' + id
+      : null;
+  if (!route) return null;
+  if (!url.searchParams.has('server')) return { route };
+  try {
+    return { route, origin: serverOrigin(url.searchParams.get('server')) };
+  } catch {
+    return null;
+  }
+}
+
+export function isGameDocument(url, origin) {
+  return url.origin === origin && (url.pathname === '/' || roomPath.test(url.pathname));
+}
+
+// The renderer sees one origin for sharing, REST and WebSocket. All game files
+// at that origin are resolved from the installed bundle, without a listener.
+export function createClientHandler({ origin, assetRoot, readFile, requestApi }) {
+  const wsOrigin = origin.replace(/^http/, 'ws');
+  const csp = [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "media-src 'self' blob:",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "connect-src 'self' " + wsOrigin,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'none'",
+  ].join('; ');
+  return async (request) => {
+    const url = new URL(request.url);
+    if (url.origin !== origin) return new Response(null, { status: 403 });
+    if (url.pathname.startsWith('/api/')) {
+      // Main documents and scripts can only originate in the installed game.
+      if (request.destination && request.destination !== 'empty')
+        return new Response(null, { status: 403 });
+      return requestApi(request);
+    }
+    if (request.method !== 'GET' && request.method !== 'HEAD')
+      return new Response(null, { status: 405 });
+    const document = isGameDocument(url, origin);
+    if (!document && !assetPath.test(url.pathname) && url.pathname !== '/manifest.webmanifest') {
+      return new Response(null, { status: 404 });
+    }
+    let name;
+    try {
+      name = document ? '/index.html' : decodeURIComponent(url.pathname);
+    } catch {
+      return new Response(null, { status: 400 });
+    }
+    if (name.includes('\\') || name.includes('\0') || name.split('/').includes('..')) {
+      return new Response(null, { status: 400 });
+    }
+    const filePath = path.join(assetRoot, name);
+    try {
+      const asset = await readFile(filePath, request);
+      if (!asset.ok) return asset;
+      const headers = new Headers(asset.headers);
+      headers.set('X-Content-Type-Options', 'nosniff');
+      if (document) headers.set('Content-Security-Policy', csp);
+      return new Response(request.method === 'HEAD' ? null : asset.body, {
+        status: asset.status,
+        headers,
+      });
+    } catch {
+      return new Response(null, { status: 404 });
+    }
+  };
+}

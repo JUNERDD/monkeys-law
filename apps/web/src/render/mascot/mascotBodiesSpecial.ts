@@ -1,12 +1,10 @@
-import { clamp, isChallengerFighterId } from '@monkeys-law/shared';
+import { isChallengerFighterId } from '@monkeys-law/shared';
 import type { FighterId, PackedPlayer } from '@monkeys-law/shared';
 import { CANVAS_MINT } from '../arenaTheme.js';
 import type { RigRenderContext } from './bossRigCache.js';
 import {
   CEL_INK,
-  CEL_INNER_LINE,
   computePuppetStrideBob,
-  drawCartoonXEyes,
   drawCelSpecularDot,
   drawChunkyTunic,
   getContourWidth,
@@ -20,7 +18,7 @@ import {
   drawPeachySilhouette,
   drawVoltBeanSilhouette,
 } from './mascotBodiesCore.js';
-import { isAttackAction } from './mascotTypes.js';
+import { drawSideViewMascotFace } from './mascotFace.js';
 
 function drawZestlockSilhouette(
   ctx: CanvasRenderingContext2D,
@@ -171,81 +169,6 @@ function drawBotAntenna(ctx: CanvasRenderingContext2D, r: number, bob: number): 
   ctx.fill();
   ctx.stroke();
   ctx.restore();
-}
-
-function drawSideViewMascotFace(
-  ctx: CanvasRenderingContext2D,
-  p: PackedPlayer,
-  r: number,
-  edgePanic: boolean,
-  time: number,
-  forceDeadEyes = false,
-): void {
-  const bob = forceDeadEyes ? 0 : computePuppetStrideBob(p, r, time);
-  const eyeY = -r * 0.2 + bob;
-  const eyeR = clamp(r * 0.19, 3.8, 7.8);
-  const leftEyeX = r * 0.06;
-  const rightEyeX = r * 0.46;
-
-  if (
-    forceDeadEyes ||
-    p.lifecycle === 'FALLING' ||
-    p.actionState === 'hitstun' ||
-    p.actionState === 'dizzy'
-  ) {
-    drawCartoonXEyes(ctx, leftEyeX, rightEyeX, eyeY, eyeR * 0.84);
-    return;
-  }
-
-  for (const ex of [leftEyeX, rightEyeX]) {
-    ctx.fillStyle = '#FFFFFF';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = CEL_INNER_LINE + 0.3;
-    ctx.beginPath();
-    ctx.arc(ex, eyeY, edgePanic ? eyeR * 1.14 : eyeR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = CEL_INK;
-    ctx.beginPath();
-    ctx.arc(ex + eyeR * 0.28, eyeY, eyeR * (edgePanic ? 0.36 : 0.5), 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(ex + eyeR * 0.14, eyeY - eyeR * 0.2, Math.max(1, eyeR * 0.18), 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  if (
-    p.fighterId === 'aubergoliath' ||
-    isAttackAction(p.actionState) ||
-    p.actionState === 'smash_charge' ||
-    p.actionState === 'special' ||
-    p.actionState === 'down_special' ||
-    p.actionState === 'ultimate'
-  ) {
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.6;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(leftEyeX - eyeR * 0.82, eyeY - eyeR * 1.15);
-    ctx.lineTo(leftEyeX + eyeR * 0.6, eyeY - eyeR * 0.52);
-    ctx.moveTo(rightEyeX + eyeR * 0.82, eyeY - eyeR * 1.15);
-    ctx.lineTo(rightEyeX - eyeR * 0.6, eyeY - eyeR * 0.52);
-    ctx.stroke();
-  } else if (edgePanic) {
-    const dropBob = Math.sin(time * 16) * 2;
-    ctx.fillStyle = '#6EE0CE';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = CEL_INNER_LINE;
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.52, -r * 0.72 + dropBob);
-    ctx.quadraticCurveTo(-r * 0.34, -r * 0.42 + dropBob, -r * 0.52, -r * 0.3 + dropBob);
-    ctx.quadraticCurveTo(-r * 0.7, -r * 0.42 + dropBob, -r * 0.52, -r * 0.72 + dropBob);
-    ctx.fill();
-    ctx.stroke();
-  }
 }
 
 /**

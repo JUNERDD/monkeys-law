@@ -1,5 +1,5 @@
 import { clamp } from '@monkeys-law/shared';
-import type { MapId, PackedArena, PackedPlayer } from '@monkeys-law/shared';
+import type { MapId, PackedArena, PackedPlayer, PackedPveState } from '@monkeys-law/shared';
 import type { WorldBounds } from '../arena/types.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
@@ -7,6 +7,7 @@ import { resolveActorHandPalette } from './celArtStyle.js';
 import { drawAliveActorBackOverlays, drawAliveActorFrontOverlays } from './mascotActorOverlays.js';
 import { drawAwakeningBackOverlay, drawAwakeningFrontOverlay } from './mascotAwakeningOverlays.js';
 import { drawFighterMascotBody } from './mascotBodiesSpecial.js';
+import { applyAttackPose, drawActorContact } from './mascotCombatPose.js';
 import { drawSmashChargeAura } from './mascotCombatOverlays.js';
 import { computeHandRig } from './mascotHandRigUnarmed.js';
 import {
@@ -21,6 +22,7 @@ import type { MascotSpringStore } from './mascotSprings.js';
 import { drawVectorCelRimAccent, sortMascotBucketByDepth } from './mascotSpriteDraw.js';
 import { drawStatusRings } from './mascotStatusOverlays.js';
 import { drawHeroCompanion } from './pveCompanionAndLootDraw.js';
+import { drawEquippedArmoryWeapon, resolveArmoryArt } from '../weapons/armoryWeaponDraw.js';
 import { drawHeldSketchWeapon } from '../sketch/sketchSpriteCache.js';
 
 function getEffectiveVisualRadius(p: PackedPlayer): number {
@@ -36,6 +38,7 @@ function isPveCombatant(p: PackedPlayer, arena: PackedArena): boolean {
   );
 }
 
+const scratchOffset = { offsetX: 0, offsetY: 0 };
 const scratchFalling: PackedPlayer[] = [];
 const scratchStandard: PackedPlayer[] = [];
 const scratchBosses: PackedPlayer[] = [];
@@ -59,6 +62,8 @@ export function drawPlayersLayer(
   theme?: MapVisualTheme,
   maxSpriteScale?: number,
   isCycle2 = false,
+  reducedMotion = false,
+  campaign?: PackedPveState,
 ): void {
   const time = nowMs * 0.001;
   let highestScore = 0;
@@ -127,7 +132,13 @@ export function drawPlayersLayer(
         }
         const spring = springs.get(p.id);
         const edgePanic = p.lifecycle === 'ALIVE' && isPlayerInEdgePanic(p, arena);
-        const { offsetX, offsetY } = getActorVisualOffset(p, spring, nowMs);
+        const { offsetX, offsetY } = getActorVisualOffset(
+          p,
+          spring,
+          nowMs,
+          reducedMotion,
+          scratchOffset,
+        );
         const pveActor = isPveCombatant(p, arena);
         const depthScale = beltPlane ? clamp(1 + zOff * 0.00045, 0.88, 1.12) : 1;
 
@@ -141,7 +152,7 @@ export function drawPlayersLayer(
         }
 
         if (p.lifecycle === 'ALIVE') {
-          drawAliveActorBackOverlays(ctx, p, visualR, time, zOff, true);
+          drawAliveActorBackOverlays(ctx, p, visualR, time, zOff, true, reducedMotion);
           if ((p.awakenedTier ?? 0) > 0) {
             if (zOff !== 0) {
               ctx.save();
@@ -159,14 +170,19 @@ export function drawPlayersLayer(
           ctx.scale(depthScale, depthScale);
         }
 
-        if (p.lifecycle === 'ALIVE' && p.invulnTicks > 0 && Math.floor(nowMs / 65) % 2 === 0) {
+        if (
+          p.lifecycle === 'ALIVE' &&
+          p.invulnTicks > 0 &&
+          (reducedMotion || Math.floor(nowMs / 65) % 2 === 0)
+        ) {
           ctx.globalAlpha = 0.62;
         }
 
         if (p.lifecycle === 'ALIVE' && p.actionState === 'smash_charge') {
           const vib = 1.5 + p.chargeRatio * 3.5;
-          ctx.translate(Math.sin(nowMs * 0.14) * vib, Math.cos(nowMs * 0.17) * vib * 0.6);
-          drawSmashChargeAura(ctx, p, visualR, time);
+          if (!reducedMotion)
+            ctx.translate(Math.sin(nowMs * 0.14) * vib, Math.cos(nowMs * 0.17) * vib * 0.6);
+          drawSmashChargeAura(ctx, p, visualR, reducedMotion ? 0 : time);
         }
 
         if (p.lifecycle === 'FALLING') {
@@ -181,7 +197,7 @@ export function drawPlayersLayer(
             isStar ? 0.12 : 0.15,
             1,
           );
-          ctx.rotate(p.fallProgress * Math.PI * (isStar ? 8.5 : 4 * p.facing));
+          if (!reducedMotion) ctx.rotate(p.fallProgress * Math.PI * (isStar ? 8.5 : 4 * p.facing));
           ctx.scale(shrink, shrink);
         } else {
           const launchSpeed = Math.hypot(p.vx, p.vy);
@@ -199,21 +215,18 @@ export function drawPlayersLayer(
           }
 
           if (p.actionState === 'hitstun') {
-            ctx.rotate(Math.sin(time * 28) * 0.42 * p.facing);
+            const launchX = launchSpeed > 60 ? p.vx / launchSpeed : 0;
+            ctx.rotate(launchX * (reducedMotion ? 0.12 : 0.32));
           } else if (p.actionState === 'run') {
             ctx.rotate(p.facing * clamp(Math.abs(p.vx) / 4200 + 0.06, 0.06, 0.14));
-          } else if (p.actionState === 'forward_tilt' || p.actionState === 'forward_air') {
-            ctx.rotate(p.facing * 0.18);
-          } else if (p.actionState === 'up_tilt' || p.actionState === 'up_air') {
-            ctx.rotate(-p.facing * 0.16);
-          } else if (p.actionState === 'neutral_air') {
-            ctx.rotate(time * 16 * p.facing);
-          } else if (p.actionState === 'ultimate') {
-            ctx.rotate(p.facing * 0.12);
+          } else if (p.actionState === 'neutral_air' && !reducedMotion) {
+            ctx.rotate(p.actionTick * 0.52 * p.facing);
           } else if (p.actionState === 'ledge_hang') {
             ctx.rotate(-p.facing * 0.14);
           } else if (p.actionState === 'air_dodge') {
             ctx.globalAlpha *= 0.52;
+          } else {
+            applyAttackPose(ctx, p, visualR);
           }
           ctx.scale(spring.scaleX * p.facing, spring.scaleY);
         }
@@ -226,9 +239,18 @@ export function drawPlayersLayer(
               : p.heldItem
             : null;
         const handPalette = isEnemyRig ? undefined : resolveActorHandPalette(p);
+        const equippedId = p.pveWeaponId ?? campaign?.heroProgress?.[p.id]?.equippedWeaponId;
+        const armory =
+          visibleWeapon || isEnemyRig ? null : resolveArmoryArt(equippedId, campaign?.forgedGear);
         const handRig =
           !isEnemyRig || visibleWeapon
-            ? computeHandRig(p, visualR, visibleWeapon, time)
+            ? computeHandRig(
+                p,
+                visualR,
+                visibleWeapon,
+                reducedMotion && p.actionState === 'smash_charge' ? 0 : time,
+                armory !== null,
+              )
             : undefined;
 
         if (!isEnemyRig && handRig && handPalette) {
@@ -245,13 +267,14 @@ export function drawPlayersLayer(
             drawHeldWeaponInHand(ctx, visualR, visibleWeapon, handRig, time, maxSpriteScale);
           }
         } else if (p.lifecycle === 'ALIVE' && !isEnemyRig && handRig) {
-          drawDefaultFighterAccessory(ctx, p, visualR, handRig, time);
+          if (armory) drawEquippedArmoryWeapon(ctx, armory, handRig.front, visualR, maxSpriteScale);
+          else drawDefaultFighterAccessory(ctx, p, visualR, handRig, time);
         }
 
         if (!isEnemyRig && handRig && handPalette) {
           drawCartoonHand(ctx, handRig.front, visualR, handPalette, 'front');
         }
-        if (p.lifecycle === 'ALIVE' && spring.hitFlashMs > 0) {
+        if (p.lifecycle === 'ALIVE' && spring.hitFlashMs > 0 && !reducedMotion) {
           drawVictimHitFlashOverlay(
             ctx,
             p,
@@ -297,6 +320,7 @@ export function drawPlayersLayer(
         }
 
         ctx.restore();
+        if (p.lifecycle === 'ALIVE') drawActorContact(ctx, spring, visualR, reducedMotion);
       }
     }
   } finally {

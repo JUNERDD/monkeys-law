@@ -25,7 +25,6 @@ import type {
   StageBeatScript,
 } from '@monkeys-law/shared';
 import { ArenaCamera } from '../render/arena/arenaCamera.js';
-import { drawAirWallBarriers } from '../render/arena/airWallBarrierDraw.js';
 import { clearArenaQualityCaches } from '../render/arena/arenaCanvasLifecycle.js';
 import { paintBeltBiomeMidWall } from '../render/arena/beltBiomeMidWalls.js';
 import { resolveBeltBiome } from '../render/arena/beltBiomePalettes.js';
@@ -1091,7 +1090,7 @@ describe('M2 Cel Rigs, Challengers, Awakening, M1 Cutscenes & M3 Walkable Towns'
       renderer.dispose();
     });
 
-    it('keeps sky vista 1:1 vertical aspect on 128px bucket crossings, grounds belt air-wall posts inside upper curb, and softens mobile rift amplitude', () => {
+    it('keeps sky vista 1:1 vertical aspect on 128px bucket crossings and softens mobile rift amplitude', () => {
       // 1) Sky vista 9-arg bottom crop preserves 1:1 vertical scale across 256 -> 257 height bucket crossing
       const skyBundle = createMockCtx();
       const skyDrawSpy = skyBundle.ctx.drawImage as unknown as ReturnType<typeof vi.fn>;
@@ -1132,43 +1131,7 @@ describe('M2 Cel Rigs, Challengers, Awakening, M1 Cutscenes & M3 Walkable Towns'
       expect(dw).toBeGreaterThanOrEqual(844);
       clearBeltSkyVistaCache(skyBundle.ctx);
 
-      // 2) Belt-scroll encounter barrier curtains & unlocked pylons stay grounded at/below upperCurbY
-      const upperCurbY = 560 - 95 - 12;
-      const lockedBundle = createMockCtx();
-      const lockedRectSpy = lockedBundle.ctx.rect as unknown as ReturnType<typeof vi.fn>;
-      drawAirWallBarriers(
-        lockedBundle.ctx,
-        arena,
-        [makePlayer({ x: 300, y: 560, z: 0 })],
-        theme,
-        1200,
-        { minX: 200, maxX: 900, locked: true, goArrow: false, zoneIndex: 0, totalZones: 3 },
-        { left: 0, right: 1200, top: 0, bottom: 720 },
-      );
-      expect(lockedBundle.saveCount()).toBe(lockedBundle.restoreCount());
-      const clipTops = lockedRectSpy.mock.calls.map((c: unknown[]) => c[1] as number);
-      expect(clipTops.length).toBeGreaterThanOrEqual(2);
-      for (const top of clipTops) {
-        expect(top).toBe(upperCurbY);
-      }
-
-      const unlockedBundle = createMockCtx();
-      const unlockedLineSpy = unlockedBundle.ctx.lineTo as unknown as ReturnType<typeof vi.fn>;
-      drawAirWallBarriers(
-        unlockedBundle.ctx,
-        arena,
-        [makePlayer({ x: 550, y: 560, z: 0 })],
-        theme,
-        1200,
-        { minX: 200, maxX: 900, locked: false, goArrow: true, zoneIndex: 0, totalZones: 3 },
-        { left: 0, right: 1200, top: 0, bottom: 720 },
-      );
-      const minPylonY = Math.min(
-        ...unlockedLineSpy.mock.calls.map((c: unknown[]) => c[1] as number),
-      );
-      expect(minPylonY).toBeGreaterThanOrEqual(upperCurbY);
-
-      // 3) Cel worldline seam rift keeps parchment fill alpha <= 0.55 and scales compact/mobile vertical amplitude down ~40%
+      // 2) Cel worldline seam rift keeps parchment fill alpha <= 0.55 and scales compact/mobile vertical amplitude down ~40%
       const measureRift = (w: number, h: number) => {
         const b = createMockCtx();
         const fillAlphas: number[] = [];

@@ -17,6 +17,7 @@ import type {
   WalkableTownStageDef,
 } from '@monkeys-law/shared';
 import { useEffect } from 'react';
+import { isGameUiTarget } from '../../input/keyBindings.js';
 import type { InputMode } from '../../input/touchCapabilities.js';
 
 export interface WalkableTownHudProps {
@@ -190,15 +191,23 @@ export function useWalkableTownControls({
   useEffect(() => {
     if (typeof window === 'undefined' || !nearbyProp || disabled) return undefined;
     const handleKey = (ev: KeyboardEvent) => {
-      const target = ev.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (
+        ev.defaultPrevented ||
+        ev.repeat ||
+        ev.isComposing ||
+        ev.metaKey ||
+        ev.ctrlKey ||
+        ev.altKey ||
+        isGameUiTarget(ev.target)
+      )
+        return;
       if (ev.code === 'KeyE') {
         ev.preventDefault();
         onActivateInRangeProp(nearbyProp);
       }
     };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
   }, [disabled, nearbyProp, onActivateInRangeProp]);
 
   useEffect(() => {

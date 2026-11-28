@@ -252,7 +252,7 @@ export function WorldMapBottomDock({
   return (
     <div
       style={safeBottomStyle}
-      className="order-3 z-30 flex shrink-0 flex-col items-stretch gap-2 pt-2 md:flex-row md:items-end md:justify-between min-[1152px]:pointer-events-none min-[1152px]:order-none min-[1152px]:absolute min-[1152px]:inset-x-3 min-[1152px]:bottom-3 min-[1152px]:p-0"
+      className="va-desktop-scale order-3 z-30 flex shrink-0 flex-col items-stretch gap-2 pt-2 md:flex-row md:items-end md:justify-between min-[1152px]:pointer-events-none min-[1152px]:order-none min-[1152px]:absolute min-[1152px]:inset-x-3 min-[1152px]:bottom-3 min-[1152px]:p-0"
     >
       <WorldMapNodeDetailCard
         selectedNode={selectedNode}

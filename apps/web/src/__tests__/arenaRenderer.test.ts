@@ -39,6 +39,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { resolveBgmTrackForPhase } from '../audio/types.js';
 import { computeBlastZoneInwardNormal } from '../render/arena/particlePresetsKo.js';
 import { ArenaCamera } from '../render/arena/arenaCamera.js';
+import { drawBeltObjectiveMarker } from '../render/arena/beltObjectiveMarker.js';
+import { resolveArenaRenderFrame } from '../render/arena/arenaCanvasLifecycle.js';
 import { ArenaSensoryState } from '../render/arena/arenaSensoryState.js';
 import { resolveBeltBiome } from '../render/arena/beltBiomePalettes.js';
 import { drawStageMidgroundParallax } from '../render/arena/beltScrollBackdrop.js';
@@ -46,6 +48,7 @@ import { STAGE_PARALLAX_BY_ID } from '../render/assetCatalogPaths.js';
 import { DEFAULT_GRAPHICS_SETTINGS, resolveGraphicsProfile } from '../render/graphicsSettings.js';
 import { CAMERA_MODES, CanvasArenaRenderer } from '../render/arenaRenderer.js';
 import type { CameraMode } from '../render/arenaRenderer.js';
+import { computeWeaponHandRig } from '../render/mascot/mascotHandRigWeapons.js';
 import { MascotSpringStore, drawPlayersLayer, getActorVisualOffset } from '../render/mascotDraw.js';
 import { MAP_VISUAL_THEMES, arenaAssets, resolveMapTheme } from '../render/arenaTheme.js';
 import {
@@ -2281,9 +2284,8 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       springs.step([fighter], 1 / 60);
       drawPlayersLayer(tracker.ctx, [fighter], snap.arena, springs, 1000);
 
-      // Bramble hand palette: glove '#FFFDF5', cuff '#4CC947', cel ink contour '#181412'
-      expect(tracker.fillStyles).toContain('#FFFDF5');
-      expect(tracker.fillStyles).toContain('#4CC947');
+      expect(tracker.fillStyles).toContain('#B77E51');
+      expect(tracker.fillStyles).toContain('#587849');
       expect(tracker.strokeStyles).toContain('#181412');
       expect(tracker.scales.some(([sx]) => (facing === 1 ? sx > 0 : sx < 0))).toBe(true);
     }
@@ -2356,11 +2358,10 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
 
       const rigTracker = createStyleTrackingCtx();
       drawPlayersLayer(rigTracker.ctx, [shooterFire], snap.arena, rSprings, 1200);
-      // Every non-zero rotation inside the horizontal weapon hand rig stays within ±0.06 rad
-      const weaponRotates = rigTracker.rotates.filter((rad) => Math.abs(rad) > 1e-6);
-      expect(weaponRotates.length).toBeGreaterThan(0);
-      for (const rad of weaponRotates) {
-        expect(Math.abs(rad)).toBeLessThanOrEqual(0.065);
+      const pose = computeWeaponHandRig(shooterFire, shooterFire.radius, weapon, 1.2);
+      for (const rotation of [pose.weaponAngle, pose.front.angle, pose.back.angle]) {
+        expect(Math.abs(rotation)).toBeLessThanOrEqual(0.065);
+        expect(rigTracker.rotates).toContain(rotation);
       }
     }
   });
@@ -2837,7 +2838,9 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
 
       changeListeners[0]?.({ matches: true });
       expect(prefersReducedMotion()).toBe(true);
+      expect(resolveArenaRenderFrame(makeSnapshot(), 1000, 'en', null).reducedMotion).toBe(true);
       changeListeners[0]?.({ matches: false });
+      expect(resolveArenaRenderFrame(makeSnapshot(), 1016, 'en', null).reducedMotion).toBe(false);
       expect(prefersReducedMotion()).toBe(false);
       expect(matchMedia).toHaveBeenCalledTimes(1);
     } finally {
@@ -4027,7 +4030,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(ctx.createLinearGradient).not.toHaveBeenCalled();
   });
 
-  it('locks PvE belt-scroll camera in combat zones, enforces wide corridor deadzone with locked Y/zoom, and disables parallax on non-belt PvE side quests', () => {
+  it('tracks the hero across legacy encounter boundaries with a steady horizon and keeps side-quest scenery stable', () => {
     const { canvas, ctx } = createMockCanvas();
     const renderer = new CanvasArenaRenderer(canvas);
     renderer.resize(1280, 720, 1);
@@ -4067,7 +4070,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       },
     };
 
-    // 1) Locked combat zone: hero sprinting, jumping, and crossing full Z-lane causes ZERO X/Y/zoom shift!
+    // The legacy lock flag must never recenter on the encounter or restrain hero tracking.
     const lockedSnapA = makeSnapshot({
       pveState: basePve,
       arena: beltArena,
@@ -4079,14 +4082,14 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     renderer.render(lockedSnapA, 1000, 0, 'h1');
     const posLockedA = renderer.getCameraWorldPosition();
     const zoomLockedA = renderer.getCameraZoom();
-    expect(posLockedA.x).toBeCloseTo(1025, 3);
+    expect(posLockedA.x).toBeLessThan(850);
     expect(posLockedA.y).toBeCloseTo(180, 3); // beltPlane.groundY (220) - 40
 
     const lockedSnapB = makeSnapshot({
       pveState: basePve,
       arena: beltArena,
       players: [
-        makePlayer({ id: 'h1', team: 'heroes', x: 1480, y: 62, z: 135, vx: 600, vy: -420 }),
+        makePlayer({ id: 'h1', team: 'heroes', x: 2800, y: 62, z: 135, vx: 600, vy: -420 }),
         makePlayer({ id: 'e1', team: 'enemies', role: 'boss', x: 460, y: 198, z: -120, vx: 300 }),
       ],
     });
@@ -4094,7 +4097,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       renderer.render(lockedSnapB, 1020 + i * 16, 1 / 60, 'h1');
     }
     const posLockedB = renderer.getCameraWorldPosition();
-    expect(posLockedB.x).toBeCloseTo(1025, 3);
+    expect(posLockedB.x).toBeGreaterThan(1650);
     expect(posLockedB.y).toBeCloseTo(180, 3);
     expect(renderer.getCameraZoom()).toBeCloseTo(zoomLockedA, 4);
 
@@ -4145,13 +4148,13 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(renderer.getCameraWorldPosition().y).toBeCloseTo(180, 3);
     expect(renderer.getCameraZoom()).toBeCloseTo(corridorZoom, 4);
 
-    // Exiting deadzone smoothly pans right & clamps cleanly inside [minX + halfVisW, maxX - halfVisW]
+    // The next encounter footprint does not cap forward or backward camera travel.
     for (let i = 0; i < 90; i++) {
       renderer.render(
         makeSnapshot({
           pveState: corridorPve,
           arena: beltArena,
-          players: [makePlayer({ id: 'h1', team: 'heroes', x: 3300, y: 198, z: -100, vx: 200 })],
+          players: [makePlayer({ id: 'h1', team: 'heroes', x: 4600, y: 198, z: -100, vx: 200 })],
         }),
         2400 + i * 33,
         1 / 30,
@@ -4159,17 +4162,18 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       );
     }
     const clampedRightPos = renderer.getCameraWorldPosition();
-    expect(clampedRightPos.x).toBeGreaterThan(2400);
-    expect(clampedRightPos.x).toBeLessThanOrEqual(3350 - 600);
+    expect(clampedRightPos.x).toBeGreaterThan(3350);
+    expect(clampedRightPos.x).toBeLessThanOrEqual(5400 - 600);
     expect(clampedRightPos.y).toBeCloseTo(180, 3);
 
-    // 3) 'global' mode frames active scrollBounds instead of shrinking across full 5400px stage
+    // Manual global framing shows both ends of the road.
     renderer.setCameraMode('global');
     renderer.clearEffects();
     renderer.render(lockedSnapA, 5000, 0, 'h1');
-    expect(renderer.getCameraWorldPosition().x).toBeCloseTo(1025, 2);
+    expect(renderer.getCameraWorldPosition().x).toBeCloseTo(2700, 2);
     expect(renderer.getCameraWorldPosition().y).toBeCloseTo(180, 2);
-    expect(renderer.getCameraZoom()).toBeGreaterThan(0.55);
+    expect(renderer.worldToScreen(0, 180).x).toBeGreaterThanOrEqual(0);
+    expect(renderer.worldToScreen(5400, 180).x).toBeLessThanOrEqual(1280);
 
     // 4) 'personal' mode on PvE belt-scroll locks Y to beltPlane.groundY - 40 with zero velocity lookahead
     renderer.setCameraMode('personal');
@@ -4387,7 +4391,33 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     }
   });
 
-  it('renders visible cel-vector PvE air walls for locked zones, proximity flares, Z-curb shimmers, and unlock shatter without generic circles', () => {
+  it('marks the next encounter at its world coordinates when approached from either side', () => {
+    const { ctx } = createMockCanvas();
+    const view = { left: 0, top: 0, right: 2400, bottom: 720 };
+    const objective = { focusX: 940, focusY: 224 };
+    const state = { objective, scrollBounds: { goArrow: true } } as PackedPveState;
+    for (const [heroX, facing] of [
+      [1400, -1],
+      [820, 1],
+    ] as const) {
+      drawBeltObjectiveMarker(
+        ctx as unknown as CanvasRenderingContext2D,
+        state,
+        makePlayer({ x: heroX }),
+        view,
+      );
+      expect(ctx.translate).toHaveBeenLastCalledWith(940, 224);
+      expect(ctx.scale).toHaveBeenLastCalledWith(facing, 1);
+    }
+    ctx.translate.mockClear();
+    drawBeltObjectiveMarker(ctx as unknown as CanvasRenderingContext2D, state, makePlayer(), {
+      ...view,
+      right: 300,
+    });
+    expect(ctx.translate).not.toHaveBeenCalled();
+  });
+
+  it('leaves a legacy encounter footprint visually open when the hero crosses it', () => {
     const { canvas, ctx } = createMockCanvas();
     const renderer = new CanvasArenaRenderer(canvas);
     renderer.resize(1280, 720, 1);
@@ -4425,112 +4455,23 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       },
     };
 
-    // 1) Locked zone baseline (hero centered away from walls)
-    ctx.strokeRect.mockClear();
-    ctx.stroke.mockClear();
-    renderer.render(
-      makeSnapshot({
-        pveState: lockedPve,
-        arena: beltArena,
-        players: [makePlayer({ id: 'h1', team: 'heroes', x: 1025, y: 198, z: 0 })],
-        entities: [],
-        zones: [],
-      }),
-      1000,
-      1 / 60,
-      'h1',
-    );
-    const baselineStrokes = ctx.stroke.mock.calls.length;
-    // Locked ground caution threshold rects drawn at exact minX (400-5=395) and maxX (1650-5=1645)
-    const strokeRectCalls = ctx.strokeRect.mock.calls as unknown as number[][];
-    expect(strokeRectCalls.some((args) => args[0] === 395)).toBe(true);
-    expect(strokeRectCalls.some((args) => args[0] === 1645)).toBe(true);
-
-    // 2) Proximity flare + Z-curb shimmer when hero approaches maxX (within 140px) & bottom Z curb (within 30px)
-    ctx.stroke.mockClear();
-    renderer.render(
-      makeSnapshot({
-        pveState: lockedPve,
-        arena: beltArena,
-        players: [makePlayer({ id: 'h1', team: 'heroes', x: 1590, y: 198, z: 132 })],
-        entities: [],
-        zones: [],
-      }),
-      1032,
-      1 / 60,
-      'h1',
-    );
-    expect(ctx.stroke.mock.calls.length).toBeGreaterThan(baselineStrokes + 6);
-
-    // 3) Unlock transition (`locked: true -> false`) triggers cel-inked tumbling shard shatter at prevMaxX (1650)
-    const unlockedPve: PackedPveState = {
-      ...lockedPve,
-      scrollBounds: {
-        minX: 400,
-        maxX: 3350,
-        locked: false,
-        goArrow: true,
-        zoneIndex: 1,
-        totalZones: 3,
-      },
-    };
-    ctx.rotate.mockClear();
-    renderer.render(
-      makeSnapshot({
-        pveState: unlockedPve,
-        arena: beltArena,
-        players: [makePlayer({ id: 'h1', team: 'heroes', x: 1025, y: 198, z: 0 })],
-        entities: [],
-        zones: [],
-      }),
-      1064,
-      1 / 60,
-      'h1',
-    );
-    // 8 tumbling diamond shards apply distinct rotations during unlock shatter
-    expect(ctx.rotate.mock.calls.length).toBeGreaterThanOrEqual(8);
-    expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length);
-
-    // 4) When scrollBounds === null on a beltPlane stage, proximity distance uses center p.x (zero radius subtraction)
-    //    matching playerLocomotion.ts: at p.x = wb.left + 120 (radius = 22), center distance is 120 > 110 -> NO flare,
-    //    whereas at p.x = wb.left + 100 (center distance 100 <= 110) -> flare activates!
-    const freeBeltArena: ServerSnapshot['arena'] = {
-      ...beltArena,
-      worldBounds: { left: 0, right: 2400, top: -1100, bottom: 1000 },
-      blastZone: { left: 0, right: 2400, top: -1020, bottom: 920 },
-    };
-    ctx.stroke.mockClear();
-    renderer.render(
-      makeSnapshot({
-        pveState: { ...unlockedPve, scrollBounds: undefined },
-        arena: freeBeltArena,
-        players: [makePlayer({ id: 'h1', team: 'heroes', x: 120, y: 198, z: 0, radius: 22 })],
-        entities: [],
-        zones: [],
-      }),
-      2000,
-      1 / 60,
-      'h1',
-    );
-    const strokesJustOutsideCenterThresh = ctx.stroke.mock.calls.length;
-
-    ctx.stroke.mockClear();
-    renderer.render(
-      makeSnapshot({
-        pveState: { ...unlockedPve, scrollBounds: undefined },
-        arena: freeBeltArena,
-        players: [makePlayer({ id: 'h1', team: 'heroes', x: 100, y: 198, z: 0, radius: 22 })],
-        entities: [],
-        zones: [],
-      }),
-      2032,
-      1 / 60,
-      'h1',
-    );
-    // Proximity flare adds 2 diamond rings + 3 double-stroked chevrons + 4 sparks = 12 extra strokes
-    expect(ctx.stroke.mock.calls.length).toBeGreaterThanOrEqual(
-      strokesJustOutsideCenterThresh + 10,
-    );
+    for (const locked of [true, false]) {
+      ctx.strokeRect.mockClear();
+      renderer.render(
+        makeSnapshot({
+          pveState: { ...lockedPve, scrollBounds: { ...lockedPve.scrollBounds!, locked } },
+          arena: beltArena,
+          players: [makePlayer({ id: 'h1', team: 'heroes', x: 1652, y: 198, z: 0 })],
+          entities: [],
+          zones: [],
+        }),
+        locked ? 1000 : 1032,
+        1 / 60,
+        'h1',
+      );
+      const rects = ctx.strokeRect.mock.calls as unknown as number[][];
+      expect(rects.some(([x]) => x === 395 || x === 1645)).toBe(false);
+    }
     renderer.dispose();
   });
 

@@ -16,6 +16,7 @@ import type { ArenaEventKind } from '@monkeys-law/shared';
 import { getLandablePlatforms, getPlatformSurfaceYAtX } from '../maps.js';
 import {
   getWorldClampBounds,
+  isPveSquadHero,
   type ActiveArenaEventState,
   type PlatformState,
   type WorldState,
@@ -27,13 +28,27 @@ function pickPlatformTargets(
   count: number,
   rng: () => number,
 ): { xs: number[]; ys: number[] } {
-  const landable = getLandablePlatforms(world);
   const bounds = getWorldClampBounds(world);
   const pb = world.arena.playableBounds;
   const pbHalfW = (pb.right - pb.left) * 0.5;
   const xs: number[] = [];
   const ys: number[] = [];
+  const belt = world.arena.beltPlane;
+  if (belt && world.pve?.stageStyle === 'belt_scroll') {
+    const heroes = world.players.filter(
+      (p) => isPveSquadHero(p) && p.lifecycle === 'ALIVE' && p.connected,
+    );
+    const humans = heroes.filter((p) => !p.isBot);
+    const squad = humans.length ? humans : heroes;
+    const focus = squad[Math.floor(rng() * squad.length)]?.x ?? world.pve.waveFocusX ?? pb.left;
+    for (let i = 0; i < count; i++) {
+      xs.push(clamp(focus + (rng() * 2 - 1) * 420, pb.left + 48, pb.right - 48));
+      ys.push(belt.groundY);
+    }
+    return { xs, ys };
+  }
 
+  const landable = getLandablePlatforms(world);
   if (landable.length === 0) {
     for (let i = 0; i < count; i++) {
       const frac = count <= 1 ? 0 : (i / (count - 1)) * 2 - 1;

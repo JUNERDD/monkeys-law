@@ -32,6 +32,7 @@ export const EN_CORE_MESSAGES: CoreMessages = {
   },
   startScreen: {
     tagline: "Multi-tier platform brawler where AI Monkey's Paw rules rewrite every round.",
+    soloTagline: 'Take on arena rivals or venture through the kingdoms of the Shattered Crown.',
     mainMenuAria: 'Game main menu',
     systemBarAria: 'System controls',
     refereeMedallionAlt: "Monkey's Law Monkey's Paw Referee crest",
@@ -39,11 +40,14 @@ export const EN_CORE_MESSAGES: CoreMessages = {
     networkModeOnlineTitle: 'Online Room',
     networkModeOnlineBadge: 'CO-OP / AI',
     networkModeLocalSoloTitle: 'Local Solo',
-    networkModeLocalSoloBadge: '0ms · 0% LOSS',
+    networkModeLocalSoloBadge: 'Offline',
     arenaModeTitle: 'Arena Brawl',
     arenaModeDesc: "PvP chaos with live AI Monkey's Paw rule twists",
+    soloArenaDesc: "Battle bots under changing Monkey's Paw rules",
+    soloStoryTitle: 'Solo Story',
+    soloStoryDesc: (total) => `Shattered Crown · Explore ${total} chapters solo`,
     storyModeTitle: 'Co-op Story',
-    storyModeDesc: 'Shattered Crown · 16 chapters for 1-6 heroes',
+    storyModeDesc: (total) => `Shattered Crown · ${total} chapters for 1-6 heroes`,
     storyModeProgress: (cleared, total) => `Shattered Crown · ${cleared}/${total} chapters cleared`,
     joinRoomTitle: 'Join Room',
     joinRoomDesc: 'Enter a friend room code to jump right in',
@@ -62,7 +66,8 @@ export const EN_CORE_MESSAGES: CoreMessages = {
     fighterSelectHeading: 'Select fighter',
     specialShortLabel: 'Special',
     ultimateShortLabel: 'Ultimate',
-    footerHint: '1-6 players online · Instant bots & AI rules',
+    playfieldLabel: 'Arena playfield',
+    footerHint: 'Arrows / WASD to move · Enter to select · Esc to go back',
   },
   common: {
     close: 'Close',
@@ -193,6 +198,8 @@ export const EN_CORE_MESSAGES: CoreMessages = {
     aiModeByokDesc:
       "Using the host API key stored only in volatile room memory for live Monkey's Paw rule compilation.",
     aiModePlatformDesc: `Powered by the managed server AI provider pool (${FEATURED_PROVIDERS}).`,
+    aiModeLocalDesc:
+      "Local Solo uses the built-in Monkey's Paw rules. Online Rooms support a host key and server AI providers.",
     aiModeFallbackDesc:
       'No live AI key is active yet — rounds draw from the built-in Referee Demo Rule Vault until a key or server pool is configured.',
     byokCardTitle: 'Host API Key (BYOK)',

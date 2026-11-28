@@ -2,6 +2,7 @@ import type { FormEvent, JSX, RefObject } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
 import { ArenaIcon } from '../icons.js';
+import { DEFAULT_PLAY_NETWORK_MODE } from '../playNetworkMode.js';
 import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { ArtImage } from '../primitives.js';
 import { StartJoinRoomPanel } from './StartJoinRoomPanel.js';
@@ -44,20 +45,23 @@ export function StartMenuColumn({
   onDismissError,
   completedChaptersCount,
   totalChaptersCount,
-  playNetworkMode = 'online',
+  playNetworkMode = DEFAULT_PLAY_NETWORK_MODE,
   compactLandscape = false,
   onChangePlayNetworkMode,
 }: StartMenuColumnProps): JSX.Element {
   const { locale, messages } = useI18n();
+  const localSolo = playNetworkMode === 'local_solo';
   const storySubline =
     completedChaptersCount > 0
       ? messages.startScreen.storyModeProgress(completedChaptersCount, totalChaptersCount)
-      : messages.startScreen.storyModeDesc;
+      : localSolo
+        ? messages.startScreen.soloStoryDesc(totalChaptersCount)
+        : messages.startScreen.storyModeDesc(totalChaptersCount);
 
   return (
     <div
       className={`pointer-events-auto flex w-full flex-col justify-between ${
-        compactLandscape ? 'mt-0' : 'mt-3 lg:mt-0 lg:w-[408px] lg:shrink-0 xl:w-[432px]'
+        compactLandscape ? 'mt-0' : 'va-start-menu mt-3'
       }`}
     >
       <header className="va-pop-in pointer-events-auto lg:pt-2">
@@ -98,7 +102,7 @@ export function StartMenuColumn({
 
         {!compactLandscape && (
           <p className="va-text-body mt-2.5 max-w-[44ch] text-pretty font-bold text-[#f5f7f0] [text-shadow:0_2px_0_#09120c,0_4px_14px_rgba(4,10,6,0.78)] lg:w-[460px]">
-            {messages.startScreen.tagline}
+            {localSolo ? messages.startScreen.soloTagline : messages.startScreen.tagline}
           </p>
         )}
       </header>
@@ -110,7 +114,7 @@ export function StartMenuColumn({
       <section
         aria-label={messages.startScreen.mainMenuAria}
         className={`pointer-events-auto flex flex-col ${
-          compactLandscape ? 'mt-1.5 gap-1.5 py-0' : 'my-auto gap-3 py-4 lg:py-6'
+          compactLandscape ? 'mt-1.5 gap-1.5 py-0' : 'va-start-actions my-auto gap-3 py-4'
         }`}
       >
         {errorBanner && (
@@ -143,6 +147,7 @@ export function StartMenuColumn({
         <div className="px-1">
           <button
             type="button"
+            data-game-initial
             disabled={connectingAction}
             onClick={(ev) => {
               onLaunchArena();
@@ -180,7 +185,9 @@ export function StartMenuColumn({
                       : messages.startScreen.arenaModeTitle}
                   </span>
                   <span className="shrink-0 rounded-md border border-[#09120c] bg-[#09120c]/35 px-1.5 py-0.5 text-[9px] font-black tracking-wider text-[#fef08a]">
-                    {pickBilingualText('PVP CHAOS', '乱斗竞技', locale)}
+                    {localSolo
+                      ? pickBilingualText('VS BOTS', '对战电脑', locale)
+                      : pickBilingualText('PVP CHAOS', '乱斗竞技', locale)}
                   </span>
                 </span>
                 <span
@@ -188,7 +195,9 @@ export function StartMenuColumn({
                     compactLandscape ? 'text-[11px] leading-tight' : 'va-text-sm'
                   }`}
                 >
-                  {messages.startScreen.arenaModeDesc}
+                  {localSolo
+                    ? messages.startScreen.soloArenaDesc
+                    : messages.startScreen.arenaModeDesc}
                 </span>
               </span>
               <ArenaIcon
@@ -235,7 +244,9 @@ export function StartMenuColumn({
                       compactLandscape ? 'text-[14.5px] leading-tight' : 'va-text-heading'
                     }`}
                   >
-                    {messages.startScreen.storyModeTitle}
+                    {localSolo
+                      ? messages.startScreen.soloStoryTitle
+                      : messages.startScreen.storyModeTitle}
                   </span>
                   <span className="shrink-0 rounded-md border border-[#f4c430]/70 bg-[#2a210a] px-1.5 py-0.5 text-[9px] font-black tracking-wider text-[#f4c430]">
                     {pickBilingualText('EXPEDITION', '远征战役', locale)}

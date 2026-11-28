@@ -31,7 +31,7 @@ export function resolveArenaRenderFrame(
   if (frame !== null) {
     return {
       isAttractMode: false,
-      reducedMotion: false,
+      reducedMotion: prefersReducedMotion(),
       effectiveFrame: frame,
       nextAttractTimeSec: null,
       attractBursts: [],

@@ -1,3 +1,4 @@
+import { gameMenuScope } from './shared/gameKeyboard.js';
 import { DEFAULT_FIGHTER_ID } from '@monkeys-law/shared';
 import type {
   EasterEggId,
@@ -39,6 +40,7 @@ export interface LobbyOverlayProps {
   readonly roomState: RoomStatePayload;
   readonly localPlayerId: string | null;
   readonly isHost: boolean;
+  readonly isLocalSolo?: boolean;
   readonly selectedFighterId: FighterId;
   readonly completedChapters?: readonly MainChapterId[];
   readonly completedSideQuests?: readonly SideQuestId[];
@@ -79,6 +81,7 @@ function LobbyOverlayInner({
   roomState,
   localPlayerId,
   isHost,
+  isLocalSolo = false,
   selectedFighterId,
   completedChapters = [],
   completedSideQuests = [],
@@ -132,6 +135,8 @@ function LobbyOverlayInner({
     roomView,
     isHost,
     defaultSetupOpen,
+    isLocalSolo,
+    externalDrawerOpen: worldMapDrawerOpen,
     onUpdateConfig,
     onDrawerOpenChange,
   });
@@ -162,7 +167,7 @@ function LobbyOverlayInner({
         : messages.lobby.startMatch;
 
   return (
-    <>
+    <div ref={gameMenuScope} data-game-screen="lobby" className="contents">
       {controller.effectiveDrawer === 'fighter' && (
         <LobbyFighterPickerTray
           activeFighterId={activeFighterId}
@@ -175,7 +180,7 @@ function LobbyOverlayInner({
         />
       )}
 
-      {controller.effectiveDrawer === 'mission' && isPve && !worldMapDrawerOpen && (
+      {controller.effectiveDrawer === 'mission' && isPve && (
         <LobbyMissionPickerPopover
           modeGroup={modeGroup}
           modeOptions={modeOptions}
@@ -186,11 +191,7 @@ function LobbyOverlayInner({
           discoveredSecretsCount={discoveredSecretsSet.size}
           onSelectModeGroup={controller.handleSelectModeGroup}
           onSelectMission={controller.handleSelectMission}
-          onOpenWorldMap={() => {
-            controller.closeDrawer();
-            setWorldMapDrawerOpen(true);
-            onDrawerOpenChange?.(true);
-          }}
+          onOpenWorldMap={() => setWorldMapDrawerOpen(true)}
           onOpenCodex={onOpenCodex}
           onClose={controller.closeDrawer}
         />
@@ -212,13 +213,13 @@ function LobbyOverlayInner({
           {...(onOpenCodex ? { onOpenCodex } : {})}
           onClose={() => {
             setWorldMapDrawerOpen(false);
-            onDrawerOpenChange?.(false);
           }}
         />
       )}
 
       {!isCompactViewport ? (
         <LobbyDesktopBar
+          isLocalSolo={isLocalSolo}
           roomState={roomState}
           isHost={isHost}
           isPve={isPve}
@@ -246,6 +247,7 @@ function LobbyOverlayInner({
         />
       ) : (
         <LobbyMobileBars
+          isLocalSolo={isLocalSolo}
           roomState={roomState}
           isHost={isHost}
           isPve={isPve}
@@ -264,7 +266,6 @@ function LobbyOverlayInner({
               ? () => {
                   controller.closeDrawer();
                   setWorldMapDrawerOpen(true);
-                  onDrawerOpenChange?.(true);
                 }
               : undefined
           }
@@ -275,6 +276,7 @@ function LobbyOverlayInner({
 
       {controller.effectiveDrawer === 'setup' && (
         <LobbySetupDrawer
+          isLocalSolo={isLocalSolo}
           roomState={roomState}
           localPlayerId={localPlayerId}
           isHost={isHost}
@@ -303,7 +305,7 @@ function LobbyOverlayInner({
           onClose={controller.closeDrawer}
         />
       )}
-    </>
+    </div>
   );
 }
 

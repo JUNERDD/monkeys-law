@@ -10,14 +10,12 @@ import {
   type PveScrollCampEncounter,
   type PveScrollZoneDef,
 } from '@monkeys-law/shared';
-import type { WorldState } from '../world.js';
+import { isPveSquadHero, type WorldState } from '../world.js';
 import { getActiveHeroPlayers } from './campaignState.js';
 import { emitStoryDialogueBubbles, startMissionCutsceneTrigger } from './cutsceneRunner.js';
 import { getTownBuffGoldMult, recordBountyProgress } from './pveTownBuffsAndBounties.js';
 import { grantHeroXp, syncHeroCombatStats } from './rpgStats.js';
 import { drainPendingWaveSpawns } from './spawner.js';
-
-export { createBeltScrollProp, ensureBeltZonePropsSpawned } from './scrollZoneProps.js';
 
 export function countZoneTotalExpectedEnemies(
   zone: PveScrollZoneDef,
@@ -117,7 +115,16 @@ export function stepOutpostDefenseTimer(
     return false;
   }
 
-  if (pve.scrollZoneHoldoutRemainingSec > 0) {
+  if (
+    pve.scrollZoneHoldoutRemainingSec > 0 &&
+    world.players.some(
+      (p) =>
+        isPveSquadHero(p) &&
+        p.lifecycle === 'ALIVE' &&
+        p.x >= zone.lockMinX &&
+        p.x <= zone.lockMaxX,
+    )
+  ) {
     pve.scrollZoneHoldoutRemainingSec = Math.max(0, pve.scrollZoneHoldoutRemainingSec - DT);
   }
   pve.waveTimeLeftSec =

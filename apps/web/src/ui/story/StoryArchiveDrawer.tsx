@@ -3,6 +3,7 @@ import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
 import { resolveAssetImgProps } from '../../render/assetUrl.js';
+import { ModalFrame } from '../primitives.js';
 import { ArenaIcon } from '../icons.js';
 import { resolveStoryPortrait } from './storyCgCatalog.js';
 
@@ -26,25 +27,17 @@ export function StoryArchiveDrawer({
   const archiveText = messages.loreExpansion.cutscene;
 
   return (
-    <aside
-      role="region"
-      aria-label={archiveText.archiveTitle}
-      data-testid="story-archive-drawer"
-      data-story-mode="archive"
-      style={{
-        top: 'calc(env(safe-area-inset-top, 0px) + 92px)',
-        bottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)',
-        right: 'max(12px, env(safe-area-inset-right, 0px))',
+    <ModalFrame
+      title={archiveText.archiveTitle}
+      subtitle={chapterTitle}
+      testId="story-archive-drawer"
+      maxWidth="xl"
+      zIndex="top"
+      onClose={() => {
+        onStopNarration?.();
+        onClose();
       }}
-      className="va-scrollbar pointer-events-auto fixed z-40 flex w-[360px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl border-[2.5px] border-[#181412] bg-[#0b140f]/95 shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45"
-    >
-      <div className="flex items-center justify-between gap-2 border-b-2 border-[#181412] bg-[#132018] px-4 py-3">
-        <div className="min-w-0">
-          <h3 className="truncate text-[13px] font-black text-[#f4d474]">
-            {archiveText.archiveTitle}
-          </h3>
-          <p className="truncate text-[10.5px] text-[var(--ink-muted)]">{chapterTitle}</p>
-        </div>
+      headerRight={
         <button
           type="button"
           data-testid="story-archive-close"
@@ -52,14 +45,14 @@ export function StoryArchiveDrawer({
             onStopNarration?.();
             onClose();
           }}
-          className="va-btn-brawler-utility inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-extrabold"
+          className="va-btn-brawler-utility inline-flex min-h-9 items-center gap-1 rounded-lg px-3 text-sm font-extrabold"
         >
-          <ArenaIcon name="close" size={12} />
+          <ArenaIcon name="close" size={14} />
           <span>{archiveText.archiveClose}</span>
         </button>
-      </div>
-
-      <div className="va-scrollbar flex-1 space-y-2.5 overflow-y-auto p-3.5">
+      }
+    >
+      <div data-story-mode="archive" className="space-y-2.5">
         <p className="text-[11px] text-[var(--ink-muted)]">{archiveText.archiveSubtitle}</p>
         {lines.map((line, idx) => {
           const p = resolveStoryPortrait(line.portraitId, idx);
@@ -96,6 +89,6 @@ export function StoryArchiveDrawer({
           );
         })}
       </div>
-    </aside>
+    </ModalFrame>
   );
 }

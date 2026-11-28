@@ -55,8 +55,6 @@ export interface ServerConfig {
   readonly providerAdminToken: string | undefined;
   readonly credentialBackendMode: CredentialBackendMode;
   readonly providerMasterKey: string | undefined;
-  readonly staticWebDir: string;
-  readonly staticCorsOrigin?: string | undefined;
   readonly compileWorkerCount: number;
   readonly idleRoomGcMs: number;
   readonly unjoinedRoomGcMs: number;
@@ -69,7 +67,6 @@ export interface ServerConfig {
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SERVER_PKG_ROOT = path.resolve(THIS_DIR, '..');
 const DEFAULT_DECKS_DB_PATH = path.resolve(SERVER_PKG_ROOT, 'data', 'decks.sqlite');
-const DEFAULT_STATIC_WEB_DIR = path.resolve(SERVER_PKG_ROOT, '..', 'web', 'dist');
 
 function parseBoolEnv(raw: string | undefined, defaultValue: boolean): boolean {
   if (raw === undefined) {
@@ -256,8 +253,6 @@ export function loadServerConfig(
       env['MONKEYS_LAW_CREDENTIAL_BACKEND'] ?? env['VIBE_ARENA_CREDENTIAL_BACKEND'],
     ),
     providerMasterKey,
-    staticWebDir: env['STATIC_WEB_DIR']?.trim() || DEFAULT_STATIC_WEB_DIR,
-    staticCorsOrigin: parseOptionalStringEnv(env['STATIC_CORS_ORIGIN']),
     compileWorkerCount,
     idleRoomGcMs: IDLE_ROOM_GC_SEC * 1000,
     unjoinedRoomGcMs: parsePositiveIntEnv(env['UNJOINED_ROOM_GC_MS'], 15_000),

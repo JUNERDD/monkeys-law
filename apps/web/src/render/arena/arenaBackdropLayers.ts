@@ -229,18 +229,32 @@ export function drawLayer3PlatformShadows(
   }
 }
 
+const chevronOffset = { offsetX: 0, offsetY: 0 };
+
 export function drawLocalPlayerChevron(
   ctx: CanvasRenderingContext2D,
   p: PackedPlayer,
   springs: MascotSpringStore,
   nowMs: number,
   hasBeltPlane = false,
+  reducedMotion = false,
 ): void {
-  const { offsetX, offsetY } = getActorVisualOffset(p, springs.get(p.id), nowMs);
+  const { offsetX, offsetY } = getActorVisualOffset(
+    p,
+    springs.get(p.id),
+    nowMs,
+    reducedMotion,
+    chevronOffset,
+  );
   ctx.save();
   ctx.translate(
     p.x + offsetX,
-    p.y + readDepthZ(p, hasBeltPlane) + offsetY - p.radius - 46 + Math.sin(nowMs * 0.008) * 3,
+    p.y +
+      readDepthZ(p, hasBeltPlane) +
+      offsetY -
+      p.radius -
+      46 +
+      (reducedMotion ? 0 : Math.sin(nowMs * 0.008) * 3),
   );
   ctx.fillStyle = CANVAS_GOLD;
   ctx.strokeStyle = CEL_INK;

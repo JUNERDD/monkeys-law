@@ -9,6 +9,7 @@ import {
   getDifficultyPreset,
   getEnemyArchetype,
   getFighterDef,
+  getPveScrollStage,
 } from '@monkeys-law/shared';
 import type {
   CampaignMissionId,
@@ -124,9 +125,19 @@ export function spawnPveActor(world: WorldState, entry: PvePendingSpawn): Player
   let spawnPlatformId: string | null;
   let spawnZ = 0;
 
-  if (bp && (entry.spawnMinX !== undefined || entry.spawnMaxX !== undefined)) {
-    const lo = entry.spawnMinX ?? (pve.scrollBounds?.minX ?? 400) + 60;
-    const hi = entry.spawnMaxX ?? (pve.scrollBounds?.maxX ?? 1600) - 60;
+  if (bp) {
+    const encounter = getPveScrollStage(pve.missionId)?.zones[pve.scrollZoneIndex];
+    const { left, right } = world.arena.playableBounds;
+    const lo = clamp(
+      entry.spawnMinX ?? (encounter?.lockMinX ?? left) + 80,
+      left + scaledRadius,
+      right - scaledRadius,
+    );
+    const hi = clamp(
+      entry.spawnMaxX ?? (encounter?.lockMaxX ?? right) - 80,
+      lo,
+      right - scaledRadius,
+    );
     const mid = (lo + hi) * 0.5;
     if (entry.side === 1) spawnX = clamp(hi - 40 - (seq % 4) * 44, lo, hi);
     else if (entry.side === -1) spawnX = clamp(lo + 40 + (seq % 4) * 44, lo, hi);

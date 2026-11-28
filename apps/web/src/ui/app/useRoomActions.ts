@@ -23,6 +23,7 @@ import type { GameTransport } from '../../transport/GameTransport.js';
 import type { AnnouncementToast } from '../banners/CombatAlertOverlays.js';
 import { getNextCameraMode, writeStoredCameraMode } from '../cameraMode.js';
 import type { CameraMode } from '../cameraMode.js';
+import { DEFAULT_PLAY_NETWORK_MODE } from '../playNetworkMode.js';
 import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { pickDefaultNicknameIndices } from './pveSessionHelpers.js';
 import type { ParsedRoute } from './pveSessionHelpers.js';
@@ -119,7 +120,7 @@ export function useRoomActions(params: UseRoomActionsParams) {
       p.setConnectingAction(true);
       try {
         const name = cleanPlayerName();
-        if ((p.playNetworkMode ?? 'online') === 'local_solo') {
+        if ((p.playNetworkMode ?? DEFAULT_PLAY_NETWORK_MODE) === 'local_solo') {
           p.interpolator.reset();
           p.transport.connectLocalSolo({
             playerName: name,

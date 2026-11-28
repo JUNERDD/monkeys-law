@@ -17,6 +17,7 @@ import { LobbyDesktopMapStrip } from './LobbyDesktopMapStrip.js';
 export interface LobbyDesktopBarProps {
   readonly roomState: RoomStatePayload;
   readonly isHost: boolean;
+  readonly isLocalSolo?: boolean;
   readonly isPve: boolean;
   readonly canStart: boolean;
   readonly hasDeck: boolean;
@@ -42,6 +43,7 @@ export interface LobbyDesktopBarProps {
 export function LobbyDesktopBar({
   roomState,
   isHost,
+  isLocalSolo = false,
   isPve,
   canStart,
   hasDeck,
@@ -86,7 +88,7 @@ export function LobbyDesktopBar({
         left: 'calc(env(safe-area-inset-left, 0px) + 12px)',
         right: 'calc(env(safe-area-inset-right, 0px) + 12px)',
       }}
-      className="va-lobby-stage-banner pointer-events-auto fixed z-30 mx-auto flex h-[60px] max-w-[1440px] items-center justify-between gap-1.5 rounded-[16px] px-2.5 2xl:gap-2 2xl:px-3.5"
+      className="va-desktop-scale va-lobby-stage-banner pointer-events-auto fixed z-30 mx-auto flex h-[60px] max-w-[1440px] items-center justify-between gap-1.5 rounded-[16px] px-2.5 2xl:gap-2 2xl:px-3.5"
     >
       <PlaqueCornerRivets gilded />
 
@@ -120,24 +122,27 @@ export function LobbyDesktopBar({
             className="va-cel-ink-text-sm tabular-nums text-[15px] font-black tracking-[0.06em] text-[#F4D474] 2xl:text-[17px]"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            {roomState.roomCode}
+            {isLocalSolo ? messages.startScreen.networkModeLocalSoloTitle : roomState.roomCode}
           </h2>
         </div>
-        <button
-          type="button"
-          onClick={(ev) => {
-            ev.currentTarget.blur();
-            onCopyInvite();
-          }}
-          className="va-hardware-switch inline-flex h-10 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[11px] px-2 text-[11.5px] font-extrabold hover:text-[#FEF08A] 2xl:gap-1.5 2xl:px-2.5 2xl:text-[12.5px]"
-        >
-          <ArenaIcon
-            name={copied ? 'check' : 'copy'}
-            size={14}
-            className={copied ? 'text-[#5EE08D]' : 'text-[#D4A44A]'}
-          />
-          <span>{copied ? messages.common.copied : messages.common.copy}</span>
-        </button>
+        {!isLocalSolo && (
+          <button
+            type="button"
+            aria-label={messages.lobby.copyInviteAria}
+            onClick={(ev) => {
+              ev.currentTarget.blur();
+              onCopyInvite();
+            }}
+            className="va-hardware-switch inline-flex h-10 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[11px] px-2 text-[11.5px] font-extrabold hover:text-[#FEF08A] 2xl:gap-1.5 2xl:px-2.5 2xl:text-[12.5px]"
+          >
+            <ArenaIcon
+              name={copied ? 'check' : 'copy'}
+              size={14}
+              className={copied ? 'text-[#5EE08D]' : 'text-[#D4A44A]'}
+            />
+            <span>{copied ? messages.common.copied : messages.common.copy}</span>
+          </button>
+        )}
       </div>
 
       <div
@@ -272,6 +277,7 @@ export function LobbyDesktopBar({
         {isHost ? (
           <button
             type="button"
+            data-game-initial
             disabled={!canStart}
             onClick={(ev) => {
               ev.currentTarget.blur();

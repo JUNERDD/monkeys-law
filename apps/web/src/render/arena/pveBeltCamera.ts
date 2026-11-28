@@ -1,12 +1,11 @@
 import { clamp } from '@monkeys-law/shared';
-import type { CameraMode, PackedArena, PackedPlayer, PveScrollBounds } from '@monkeys-law/shared';
+import type { CameraMode, PackedArena, PackedPlayer } from '@monkeys-law/shared';
 import { resolvePersonalFocusTarget } from './arenaCameraFraming.js';
 
-const BELT_CORRIDOR_VIEW_W = 1320;
-const BELT_VIEW_H = 540;
+const BELT_CORRIDOR_VIEW_W = 1080;
+const BELT_VIEW_H = 480;
 const BELT_DEADZONE_FRAC = 0.19;
 const BELT_PERSONAL_ZOOM = 0.92;
-const BELT_GLOBAL_MIN_ZOOM = 0.24;
 
 export interface PveBeltCameraResult {
   x: number;
@@ -14,6 +13,7 @@ export interface PveBeltCameraResult {
   zoom: number;
   posRate: number;
   zoomRate: number;
+  focusX: number | null;
 }
 
 const scratchBeltResult: PveBeltCameraResult = {
@@ -22,6 +22,7 @@ const scratchBeltResult: PveBeltCameraResult = {
   zoom: 0.78,
   posRate: 4.0,
   zoomRate: 4.0,
+  focusX: null,
 };
 
 function resolveBeltCorridorAnchorX(
@@ -56,26 +57,19 @@ function resolveBeltCorridorAnchorX(
   return fallbackX;
 }
 
-function clampToScrollSpan(targetX: number, minX: number, maxX: number, halfVisW: number): number {
+function clampToStage(targetX: number, minX: number, maxX: number, halfVisW: number): number {
   const lo = minX + halfVisW;
   const hi = maxX - halfVisW;
   if (lo >= hi) return (minX + maxX) * 0.5;
   return clamp(targetX, lo, hi);
 }
 
-/**
- * Computes grounded, zero-dizziness camera targets for PvE 2.5D belt-scroll stages:
- * - Always locks Y to `beltPlane.groundY - 40` (zero jump or Z-lane horizon bobbing).
- * - Uses zero velocity lookahead across all camera modes.
- * - Locked combat zones (`scrollBounds.locked === true`) hold a stationary zone-centered frame.
- * - Advance corridors (`locked === false`) apply a wide ±19% horizontal deadzone with gentle damping.
- */
+/** Keeps the combat horizon steady while following heroes across the whole authored street. */
 export function computePveBeltCameraFrame(
   arena: PackedArena,
   players: readonly PackedPlayer[],
   cameraMode: CameraMode,
   localPlayerId: string | null,
-  scrollBounds: PveScrollBounds | null,
   camWorldX: number,
   camWorldY: number,
   camInitialized: boolean,
@@ -85,116 +79,34 @@ export function computePveBeltCameraFrame(
   minZoom: number,
   maxZoom: number,
 ): PveBeltCameraResult {
-  const belt = arena.beltPlane!;
-  const lockedY = belt.groundY - 40;
-  const invBaseScale = 1 / Math.max(0.001, baseScale);
-  const bz = arena.blastZone;
-  const spanMinX = scrollBounds ? scrollBounds.minX : (arena.playableBounds?.left ?? bz.left);
-  const spanMaxX = scrollBounds ? scrollBounds.maxX : (arena.playableBounds?.right ?? bz.right);
-
+  const bounds = arena.playableBounds ?? arena.blastZone;
+  const midX = (bounds.left + bounds.right) * 0.5;
+  scratchBeltResult.y = arena.beltPlane!.groundY - 40;
   if (cameraMode === 'global') {
-    const zoneSpanW = Math.max(980, spanMaxX - spanMinX + 60);
-    const desiredScale = Math.min(safeW / zoneSpanW, safeH / BELT_VIEW_H);
-    scratchBeltResult.x = (spanMinX + spanMaxX) * 0.5;
-    scratchBeltResult.y = lockedY;
-    scratchBeltResult.zoom = clamp(
-      desiredScale * invBaseScale,
-      Math.min(minZoom, BELT_GLOBAL_MIN_ZOOM),
-      maxZoom,
-    );
-    scratchBeltResult.posRate = 8.0;
-    scratchBeltResult.zoomRate = 6.0;
+    const stageWidth = Math.max(980, bounds.right - bounds.left + 60);
+    const fitScale = Math.min(safeW / stageWidth, safeH / BELT_VIEW_H);
+    scratchBeltResult.x = midX;
+    scratchBeltResult.zoom = clamp(fitScale / baseScale, 0.001, maxZoom);
+    scratchBeltResult.focusX = null;
+    scratchBeltResult.posRate = 8;
+    scratchBeltResult.zoomRate = 6;
     return scratchBeltResult;
   }
 
-  if (cameraMode === 'personal') {
-    const focus = resolvePersonalFocusTarget(
-      players,
-      localPlayerId,
-      true,
-      true,
-      camWorldX,
-      camWorldY,
-    );
-    const desiredZoom = clamp(BELT_PERSONAL_ZOOM, minZoom, maxZoom);
-    const halfVisW = (safeW * 0.5) / Math.max(0.001, baseScale * desiredZoom);
-    const focusX = focus ? focus.x : resolveBeltCorridorAnchorX(players, localPlayerId, camWorldX);
-    let targetX = focusX;
-    if (camInitialized) {
-      const deadzoneHalfW = halfVisW * 2 * BELT_DEADZONE_FRAC;
-      if (focusX > camWorldX + deadzoneHalfW) targetX = focusX - deadzoneHalfW;
-      else if (focusX < camWorldX - deadzoneHalfW) targetX = focusX + deadzoneHalfW;
-      else targetX = camWorldX;
-    }
-    scratchBeltResult.x = scrollBounds
-      ? clampToScrollSpan(targetX, scrollBounds.minX, scrollBounds.maxX, halfVisW)
-      : clamp(targetX, bz.left + 120, bz.right - 120);
-    scratchBeltResult.y = lockedY;
-    scratchBeltResult.zoom = desiredZoom;
-    scratchBeltResult.posRate = 4.5;
-    scratchBeltResult.zoomRate = 4.5;
-    return scratchBeltResult;
-  }
-
-  // Default `'auto'` mode on PvE belt-scroll
-  if (scrollBounds?.locked) {
-    const zoneW = Math.max(900, scrollBounds.maxX - scrollBounds.minX);
-    const desiredScale = Math.min(safeW / (zoneW + 40), safeH / BELT_VIEW_H);
-    const zoom = clamp(desiredScale * invBaseScale, minZoom, maxZoom);
-    const visW = safeW / Math.max(0.001, baseScale * zoom);
-    const halfVisW = visW * 0.5;
-    const zoneMidX = (scrollBounds.minX + scrollBounds.maxX) * 0.5;
-
-    let targetX = zoneMidX;
-    if (visW < zoneW - 1) {
-      // Wide locked combat zone (e.g. 1660-1880w on compact/mobile viewports): smoothly follow
-      // the living local player clamped within `[zoneMinX + halfVisW, zoneMaxX - halfVisW]`.
-      const anchorX = resolveBeltCorridorAnchorX(players, localPlayerId, zoneMidX);
-      targetX = anchorX;
-      if (camInitialized) {
-        const deadzoneHalfW = visW * 0.14;
-        if (anchorX > camWorldX + deadzoneHalfW) {
-          targetX = anchorX - deadzoneHalfW;
-        } else if (anchorX < camWorldX - deadzoneHalfW) {
-          targetX = anchorX + deadzoneHalfW;
-        } else {
-          targetX = camWorldX;
-        }
-      }
-      targetX = clampToScrollSpan(targetX, scrollBounds.minX, scrollBounds.maxX, halfVisW);
-    }
-
-    scratchBeltResult.x = targetX;
-    scratchBeltResult.y = lockedY;
-    scratchBeltResult.zoom = zoom;
-    scratchBeltResult.posRate = 5.5;
-    scratchBeltResult.zoomRate = 4.0;
-    return scratchBeltResult;
-  }
-
-  const corridorScale = Math.min(safeW / BELT_CORRIDOR_VIEW_W, safeH / BELT_VIEW_H);
-  const corridorZoom = clamp(corridorScale * invBaseScale, minZoom, maxZoom);
-  const visW = safeW / Math.max(0.001, baseScale * corridorZoom);
-  const halfVisW = visW * 0.5;
-  const anchorX = resolveBeltCorridorAnchorX(players, localPlayerId, (spanMinX + spanMaxX) * 0.5);
-  let targetX = anchorX;
-  if (camInitialized) {
-    const deadzoneHalfW = visW * BELT_DEADZONE_FRAC;
-    if (anchorX > camWorldX + deadzoneHalfW) {
-      targetX = anchorX - deadzoneHalfW;
-    } else if (anchorX < camWorldX - deadzoneHalfW) {
-      targetX = anchorX + deadzoneHalfW;
-    } else {
-      targetX = camWorldX;
-    }
-  }
-
-  scratchBeltResult.x = scrollBounds
-    ? clampToScrollSpan(targetX, scrollBounds.minX, scrollBounds.maxX, halfVisW)
-    : clampToScrollSpan(targetX, spanMinX, spanMaxX, halfVisW);
-  scratchBeltResult.y = lockedY;
-  scratchBeltResult.zoom = corridorZoom;
-  scratchBeltResult.posRate = 4.0;
-  scratchBeltResult.zoomRate = 4.0;
+  const personal = cameraMode === 'personal';
+  const autoScale = Math.min(safeW / BELT_CORRIDOR_VIEW_W, safeH / BELT_VIEW_H);
+  const zoom = clamp(personal ? BELT_PERSONAL_ZOOM : autoScale / baseScale, minZoom, maxZoom);
+  const halfView = (safeW * 0.5) / (baseScale * zoom);
+  const focus = personal
+    ? resolvePersonalFocusTarget(players, localPlayerId, true, true, camWorldX, camWorldY)
+    : null;
+  const anchor = focus?.x ?? resolveBeltCorridorAnchorX(players, localPlayerId, midX);
+  scratchBeltResult.focusX = anchor;
+  const deadzone = halfView * 2 * BELT_DEADZONE_FRAC;
+  const targetX = camInitialized ? clamp(camWorldX, anchor - deadzone, anchor + deadzone) : anchor;
+  scratchBeltResult.x = clampToStage(targetX, bounds.left, bounds.right, halfView);
+  scratchBeltResult.zoom = zoom;
+  scratchBeltResult.posRate = personal ? 4.5 : 4;
+  scratchBeltResult.zoomRate = scratchBeltResult.posRate;
   return scratchBeltResult;
 }

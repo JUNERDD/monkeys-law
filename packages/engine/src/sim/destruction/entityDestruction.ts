@@ -140,7 +140,6 @@ export function stepEntityVsTerrainAndProps(
         continue;
       }
       if (
-        prop.kind !== 'castle_gate' &&
         !isWithinZLane(
           world,
           ent.z,

@@ -45,6 +45,7 @@ export interface ArenaRoomHudProps {
   readonly musicMuted: boolean;
   readonly cameraMode: CameraMode;
   readonly matchMenuOpen: boolean;
+  readonly hasTopOverlayOpen?: boolean;
   readonly graphicsSettings: GraphicsSettings;
   readonly autoEffectiveTier: GraphicsQualityTier;
   readonly detectedHardwareTier: GraphicsQualityTier;

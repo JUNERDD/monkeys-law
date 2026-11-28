@@ -1,8 +1,10 @@
 import { ULTIMATE_CHARGE_MAX, clamp } from '@monkeys-law/shared';
 import { isWithinZLane } from '../pve/beltScroll.js';
+import { findScrollObjectiveProp } from '../pve/scrollZoneProps.js';
 import {
   findPlatform,
   isPveSquadHero,
+  stageDistance,
   type EntityState,
   type PlatformState,
   type PlayerState,
@@ -17,6 +19,7 @@ import {
 } from './helpers.js';
 
 export interface BotTargets {
+  readonly guide: PlayerState | null;
   readonly targetItem: EntityState | null;
   readonly targetProp: PropState | null;
   readonly downedAlly: PlayerState | null;
@@ -40,9 +43,11 @@ export function scanBotTargets(
   bot: PlayerState,
   ctx: BotContext,
   nearestDist: number,
+  guide: PlayerState | null,
 ): BotTargets {
   let targetItem: EntityState | null = null;
-  if (bot.team !== 'enemies') {
+  const gathering = !guide || stageDistance(world, bot, guide) < 300;
+  if (bot.team !== 'enemies' && gathering && (!ctx.isBeltPlane || nearestDist > 150)) {
     let bestItemScore = Number.NEGATIVE_INFINITY;
     const heldRarity = bot.heldItem ? weaponRarityScore(bot.heldItem) : 0;
     for (let ei = 0; ei < world.entities.length; ei++) {
@@ -51,7 +56,8 @@ export function scanBotTargets(
         continue;
       }
       if (ent.lootKind !== undefined || (ent.mountKind !== undefined && !bot.mountKind)) {
-        const d = Math.hypot(ent.x - bot.x, ent.y - bot.y);
+        if (!isPveSquadHero(bot)) continue;
+        const d = stageDistance(world, ent, bot);
         if (d < ctx.tuning.itemGreedRange) {
           const score = (ent.mountKind ? 520 : 280) - d;
           if (score > bestItemScore) {
@@ -77,7 +83,7 @@ export function scanBotTargets(
       if (!findPlatformBelow(world, ent.x, ent.y, 180)) {
         continue;
       }
-      const d = Math.hypot(ent.x - bot.x, ent.y - bot.y);
+      const d = stageDistance(world, ent, bot);
       if (d >= ctx.tuning.itemGreedRange) {
         continue;
       }
@@ -95,14 +101,21 @@ export function scanBotTargets(
     for (let i = 0; i < world.arena.props.length; i++) {
       const prop = world.arena.props[i];
       if (!prop || !prop.corrupted) continue;
-      const d = Math.hypot(prop.x - bot.x, prop.y - bot.y);
+      const d = stageDistance(world, prop, bot);
       if (d < bestCorruptDist) {
         bestCorruptDist = d;
         targetProp = prop;
       }
     }
   }
-  if (!targetProp && !targetItem && bot.team !== 'enemies' && nearestDist > 160) {
+  if (ctx.isBeltPlane && bot.team === 'heroes' && nearestDist > 160) {
+    const objective = findScrollObjectiveProp(world);
+    if (objective && (!guide || stageDistance(world, objective, guide) <= 500)) {
+      targetProp = objective;
+      targetItem = null;
+    }
+  }
+  if (!targetProp && !targetItem && gathering && bot.team !== 'enemies' && nearestDist > 160) {
     let bestPropDist = 200;
     for (let i = 0; i < world.arena.props.length; i++) {
       const prop = world.arena.props[i];
@@ -117,7 +130,7 @@ export function scanBotTargets(
       if (!wantsProp) {
         continue;
       }
-      const d = Math.hypot(prop.x - bot.x, prop.y - bot.y);
+      const d = stageDistance(world, prop, bot);
       if (d < bestPropDist && Math.abs(prop.y - bot.y) < 95) {
         bestPropDist = d;
         targetProp = prop;
@@ -137,7 +150,7 @@ export function scanBotTargets(
         p.lifecycle === 'ELIMINATED' &&
         p.stocks === 0
       ) {
-        const d = Math.hypot(p.x - bot.x, p.y - bot.y);
+        const d = stageDistance(world, p, bot);
         if (d < bestDownDist) {
           bestDownDist = d;
           downedAlly = p;
@@ -146,7 +159,7 @@ export function scanBotTargets(
     }
   }
 
-  return { targetItem, targetProp, downedAlly };
+  return { targetItem, targetProp, downedAlly, guide };
 }
 
 /** 9. Navigation target selection, gap jumping, platform traversal, and prop/wall breaking */
@@ -161,17 +174,29 @@ export function computeNavigationDraft(
   recoveryTopY: number,
   rng: () => number,
 ): BotActionDraft {
-  const { downedAlly, targetItem, targetProp } = targets;
+  const { downedAlly, targetItem, targetProp, guide } = targets;
   let moveX = 0;
   let moveY = 0;
   let jump = false;
   let attack = false;
 
-  let navX = downedAlly?.x ?? targetItem?.x ?? targetProp?.x ?? nearest?.x ?? recoveryPlat?.x ?? 0;
-  let navY = downedAlly?.y ?? targetItem?.y ?? targetProp?.y ?? nearest?.y ?? recoveryTopY - 24;
+  const destination = downedAlly ?? targetItem ?? targetProp ?? nearest;
+  const beltPlane = world.arena.beltPlane;
+  const formationSlot = (bot.joinedOrder % 3) - 1;
+  const roadGoal = (world.pve?.waveFocusX ?? bot.x) + (world.pve?.scrollBounds?.goArrow ? 32 : 0);
+  let navX =
+    destination?.x ??
+    (guide ? guide.x + formationSlot * 42 : beltPlane ? roadGoal : (recoveryPlat?.x ?? 0));
+  let navY = destination?.y ?? guide?.y ?? (beltPlane ? bot.y : recoveryTopY - 24);
 
   // Beacon Holdout objective awareness
-  if (world.pve && world.pve.waveKind === 'beacon_holdout' && !downedAlly && !targetItem) {
+  if (
+    world.pve &&
+    !beltPlane &&
+    world.pve.waveKind === 'beacon_holdout' &&
+    !downedAlly &&
+    !targetItem
+  ) {
     if (bot.team === 'enemies' && nearestDist > 260) {
       navX = world.pve.beaconX;
       navY = world.pve.beaconY;
@@ -190,7 +215,9 @@ export function computeNavigationDraft(
     ctx.aiStyle === 'zoning' &&
     nearest &&
     nearestDist < 130 &&
-    Math.abs(bot.x) < ctx.pbHalfW * 0.65
+    (beltPlane
+      ? bot.x > ctx.pb.left + 160 && bot.x < ctx.pb.right - 160
+      : Math.abs(bot.x) < ctx.pbHalfW * 0.65)
   ) {
     navX = bot.x + (bot.x >= nearest.x ? 160 : -160);
   }
@@ -204,35 +231,11 @@ export function computeNavigationDraft(
     }
   }
 
-  // Belt-scroller "GO! ➔" forward march & 2.5D z-lane flanking/alignment
-  const beltPlane = world.arena.beltPlane;
-  if (beltPlane !== undefined) {
-    const sb = world.pve?.scrollBounds;
-    if (
-      bot.team === 'heroes' &&
-      sb?.goArrow &&
-      !nearest &&
-      !downedAlly &&
-      !targetItem &&
-      !targetProp
-    ) {
-      navX = Math.min(sb.maxX - 80, bot.x + 260);
-    }
-  }
-
   const dxNav = navX - bot.x;
   const dyNav = navY - bot.y;
 
   if (beltPlane !== undefined) {
-    const rawNavZ = downedAlly
-      ? downedAlly.z
-      : targetItem
-        ? (targetItem.z ?? 0)
-        : targetProp
-          ? (targetProp.z ?? 0)
-          : nearest
-            ? nearest.z
-            : ((bot.joinedOrder % 3) - 1) * 42;
+    const rawNavZ = destination ? (destination.z ?? 0) : (guide?.z ?? 0) + formationSlot * 34;
     const flankOffset = Math.abs(dxNav) > 95 ? ((bot.joinedOrder % 3) - 1) * 18 : 0;
     const desiredZ = clamp(rawNavZ + flankOffset, beltPlane.minZ + 16, beltPlane.maxZ - 16);
     const dzNav = desiredZ - bot.z;
@@ -247,6 +250,7 @@ export function computeNavigationDraft(
 
   // Gap-jumping, broken-bridge caution & difficulty-driven off-stage edgeguarding
   const targetOffStage =
+    !beltPlane &&
     nearest !== null &&
     !nearest.grounded &&
     (Math.abs(nearest.x) > ctx.pbHalfW * 0.72 || nearest.y > recoveryTopY + 60);
@@ -294,7 +298,8 @@ export function computeNavigationDraft(
   // Swing to smash nearby target crate / crystal / corrupted crystal or a breakable wall blocking path
   if (
     targetProp &&
-    Math.hypot(targetProp.x - bot.x, targetProp.y - bot.y) < 76 &&
+    Math.abs(targetProp.x - bot.x) < targetProp.w / 2 + bot.radius + 32 &&
+    Math.abs(targetProp.y - bot.y) < targetProp.h / 2 + bot.radius &&
     isWithinZLane(world, bot.z, targetProp.z, 40) &&
     !bot.prevAttack
   ) {

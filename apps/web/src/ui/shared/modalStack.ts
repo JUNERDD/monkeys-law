@@ -73,7 +73,13 @@ export class ModalEscapeStack {
   }
 
   private readonly onWindowKeyDown = (ev: KeyboardEvent): void => {
-    if (ev.key !== 'Escape' || ev.defaultPrevented) {
+    if (
+      ev.key !== 'Escape' ||
+      ev.defaultPrevented ||
+      ev.repeat ||
+      ev.isComposing ||
+      ev.keyCode === 229
+    ) {
       return;
     }
     if (this.handleEscape()) {

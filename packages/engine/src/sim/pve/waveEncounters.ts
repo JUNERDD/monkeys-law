@@ -251,7 +251,7 @@ export function stepPveSimulation(world: WorldState, events?: TickPhysicsEvents)
     }
   }
 
-  // 6. Evaluate Belt-Scroll Lock-Zones OR Classic Arena Wave Encounter
+  // Resolve the current road encounter or arena wave.
   if (!stepBeltScrollZones(world)) {
     evaluateWaveEncounter(world);
   }

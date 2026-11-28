@@ -267,19 +267,19 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
     expect(enemy.hp).toBeLessThan(hpFar);
   });
 
-  it('progresses seamless lock-zones with immediate Zone 0 activation, castle_gate Titan 2-hit smash and GO! ➔ without WAVE_CLEAR freeze', () => {
+  it('progresses road encounters from the first ambush through the gate, camp and chapter boss', () => {
     const m = startBeltChapter('ch1_crownhold_keep');
     const h1 = findPlayer(m.world, 'h1')!;
     // Zone 0 activates immediately on tick 1 so vanguard enemies spawn right in front of the squad!
     expect(m.world.pve?.scrollZoneActive).toBe(true);
-    expect(m.world.pve?.scrollBounds?.locked).toBe(true);
+    expect(m.world.pve?.scrollBounds?.locked).toBe(false);
     expect(m.world.pve?.scrollBounds?.goArrow).toBe(false);
     expect(m.world.players.some((p) => p.team === 'enemies')).toBe(true);
 
     const sb0 = m.world.pve!.scrollBounds!;
     h1.x = sb0.maxX + 500;
     stepPhysics(m.world);
-    expect(h1.x).toBeLessThanOrEqual(sb0.maxX);
+    expect(h1.x).toBeGreaterThan(sb0.maxX + 400);
 
     // Clear Zone 0 -> emits go_arrow_horn + go_arrow voice & unlocks seamlessly WITHOUT WAVE_CLEAR!
     const z0Clear = clearActiveZone(m);
@@ -1240,7 +1240,7 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
     );
   });
 
-  it('supports elevatedPlatforms, timed reinforcementWaves, outpost_defense holdout, wayfarer_camp encounters, and dynamic prop budgeting', () => {
+  it('supports elevatedPlatforms, timed reinforcementWaves, outpost_defense holdout, wayfarer_camp encounters, and persistent authored props within the snapshot budget', () => {
     const m = startBeltChapter('ch1_crownhold_keep');
     const spec = getPveScrollStage('ch1_crownhold_keep');
     const h1 = findPlayer(m.world, 'h1')!;
@@ -1261,9 +1261,9 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
       finalizePveEnemyDefeat(m.world, enemy, h1, 'hp');
     }
     m.tick();
-    // Still locked because reinforcement wave has not spawned yet!
+    // The encounter stays active until its reinforcements arrive.
     expect(m.world.pve?.scrollZoneActive).toBe(true);
-    expect(m.world.pve?.scrollBounds?.locked).toBe(true);
+    expect(m.world.pve?.scrollBounds?.locked).toBe(false);
 
     // Clear Zone 0 & Zone 1 through reinforcements
     clearActiveZone(m);
@@ -1328,7 +1328,7 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
     triggerZone(m, outpostIdx);
     expect(m.world.pve?.scrollZoneHoldoutRemainingSec).toBeGreaterThan(0);
     expect(m.world.pve?.waveTimeLeftSec).toBeGreaterThan(0);
-    // Kill initial wave immediately while holdout > 2.5s -> zone stays locked & spawns flankers!
+    // The holdout timer keeps the encounter active and brings in flankers.
     for (const enemy of m.world.players.filter((p) => p.team === 'enemies')) {
       finalizePveEnemyDefeat(m.world, enemy, h1, 'hp');
     }
@@ -1353,22 +1353,16 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
     ).toBe(true);
     expect(outpostRes.events.some((e) => e.k === 'announce' && e.icon === '🛡️')).toBe(true);
 
-    // 5) Dynamic Prop Budgeting across 7-zone finale (`ch8_astral_colosseum`) never overflows MAX_STAGE_PROPS
+    // Every authored zone is populated even when a player explores ahead of the party.
     const ch8 = startBeltChapter('ch8_astral_colosseum');
     const ch8Spec = getPveScrollStage('ch8_astral_colosseum');
     expect(ch8Spec.zones.length).toBeGreaterThanOrEqual(6);
     expect(ch8.world.arena.props.length).toBeLessThanOrEqual(MAX_STAGE_PROPS);
-    // Initially only zones 0 and 1 have spawned props
-    expect(ch8.world.pve?.scrollZonePropsSpawnedFlags[0]).toBe(true);
-    expect(ch8.world.pve?.scrollZonePropsSpawnedFlags[1]).toBe(true);
-    expect(ch8.world.pve?.scrollZonePropsSpawnedFlags[ch8Spec.zones.length - 1]).toBe(false);
-    for (let zi = 0; zi < ch8Spec.zones.length; zi++) {
-      ch8.world.pve!.scrollZoneIndex = zi;
-      ch8.world.pve!.scrollZoneActive = false;
-      ch8.world.pve!.scrollBounds = null;
-      triggerZone(ch8, zi);
-      expect(ch8.world.arena.props.length).toBeLessThanOrEqual(MAX_STAGE_PROPS);
-      expect(ch8.world.pve?.scrollZonePropsSpawnedFlags[zi]).toBe(true);
+    for (const zone of ch8Spec.zones) {
+      const props = ch8.world.arena.props.filter((prop) => prop.pveZoneIndex === zone.zoneIndex);
+      expect(props.map((p) => [p.kind, p.x, p.z])).toEqual(
+        zone.props.map((p) => [p.kind, p.x, p.z]),
+      );
     }
   });
 

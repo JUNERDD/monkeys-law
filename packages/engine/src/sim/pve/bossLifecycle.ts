@@ -4,6 +4,7 @@ import {
   clamp,
   getCampaignMission,
   getEnemyArchetype,
+  getPveScrollStage,
   sanitizeText,
 } from '@monkeys-law/shared';
 import type { EnemyArchetypeId, KoType } from '@monkeys-law/shared';
@@ -298,12 +299,13 @@ export function handlePveBossRingOutBreak(
     checkBossPhaseTransitions(world, boss);
   }
 
-  // Slam boss cleanly back onto central boss dais (or locked belt-scroll arena center)
-  const sb = world.pve?.scrollBounds;
+  // Return a road boss to the dais of its encounter after a ring-out.
+  const pve = world.pve;
+  const zone = pve && getPveScrollStage(pve.missionId)?.zones[pve.scrollZoneIndex];
   const bp = world.arena.beltPlane;
   const dais =
-    sb && bp
-      ? { x: (sb.minX + sb.maxX) * 0.5, y: bp.groundY - boss.radius - 54 }
+    zone && bp
+      ? { x: zone.triggerX, y: bp.groundY - boss.radius - 54 }
       : findSafeSpawnPoint(world, 0, 1, boss.radius, 54, { preferredSide: 0 });
   boss.lifecycle = 'ALIVE';
   boss.koType = null;

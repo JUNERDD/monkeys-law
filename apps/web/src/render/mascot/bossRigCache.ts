@@ -5,6 +5,7 @@ import {
   quantizeEntityRasterScale,
   resolveCelContextScale,
 } from '../celSpriteCacheUtils.js';
+import { actorAttackDrive } from './mascotTypes.js';
 import { CEL_INK, CEL_INNER_LINE, getContourWidth } from './celArtStyle.js';
 import { isHitFlashScratchContext } from './hitFlashScratch.js';
 
@@ -157,43 +158,19 @@ export function drawScaledRigPart(
 }
 
 export function computeWeaponWindupBoost(p: PackedPlayer): number {
-  const st = p.actionState;
-  if (
-    st === 'jab_1' ||
-    st === 'jab_2' ||
-    st === 'jab_3' ||
-    st === 'forward_tilt' ||
-    st === 'up_tilt' ||
-    st === 'side_smash' ||
-    st === 'up_smash' ||
-    st === 'special' ||
-    st === 'down_special' ||
-    st === 'smash_charge'
-  ) {
-    return p.actionTick <= 14 ? 1.18 : 1.06;
-  }
-  return 1.0;
+  const drive = actorAttackDrive(p);
+  return 1 + (drive < 0 ? -drive * 0.18 : drive * 0.06);
 }
 
 export function computeWeaponWindupAngle(p: PackedPlayer): number {
-  const st = p.actionState;
-  if (st === 'smash_charge') return -1.35 - clamp(p.chargeRatio, 0, 1) * 0.45;
-  if (
-    st === 'jab_1' ||
-    st === 'jab_2' ||
-    st === 'jab_3' ||
-    st === 'forward_tilt' ||
-    st === 'side_smash' ||
-    st === 'special'
-  ) {
-    if (p.actionTick < 10) return -1.25;
-    if (p.actionTick < 18) return 0.55;
-    return 0.12;
-  }
-  if (st === 'up_tilt' || st === 'up_smash' || st === 'up_special') {
-    return p.actionTick < 10 ? 0.4 : -1.15;
-  }
-  return 0;
+  const drive = actorAttackDrive(p);
+  const up =
+    p.actionState === 'up_tilt' ||
+    p.actionState === 'up_smash' ||
+    p.actionState === 'up_special' ||
+    p.actionState === 'up_air';
+  if (up) return -drive * (drive < 0 ? 0.55 : 1.22);
+  return drive * (drive < 0 ? 1.48 : 0.52);
 }
 
 export function drawInkPoly(

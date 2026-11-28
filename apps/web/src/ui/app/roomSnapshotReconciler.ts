@@ -66,7 +66,7 @@ const CROSSROADS_KEYS = [
 ] as const;
 const ORACLE_KEYS = ['title', 'titleZh', 'text', 'textZh', 'source'] as const;
 const LINE_KEYS = ['speaker', 'speakerZh', 'portraitId', 'text', 'textZh', 'audioClipId'] as const;
-const OBJ_KEYS = ['kind', 'progress', 'target', 'label', 'labelZh'] as const;
+const OBJ_KEYS = ['kind', 'progress', 'target', 'label', 'labelZh', 'focusX', 'focusY'] as const;
 const SIDE_KEYS = ['id', 'status', 'progress', 'target'] as const;
 const PLAYER_K1 = ['name', 'color', 'fighterId', 'isBot', 'isHost'] as const;
 const PLAYER_K2 = ['connected', 'score', 'lifecycle'] as const;

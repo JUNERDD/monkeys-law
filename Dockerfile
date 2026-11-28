@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---------------------------------------------------------------------------
-# Stage 1: Build Monorepo (packages/* + apps/web + apps/server)
+# Stage 1: Build Monorepo (multiplayer service and simulation dependencies)
 # ---------------------------------------------------------------------------
 FROM node:24-slim AS builder
 
@@ -16,15 +16,14 @@ COPY packages/engine/package.json packages/engine/
 COPY packages/sandbox/package.json packages/sandbox/
 COPY packages/compiler/package.json packages/compiler/
 COPY apps/server/package.json apps/server/
-COPY apps/web/package.json apps/web/
 
 RUN pnpm install --frozen-lockfile
 
 # Copy workspace sources (node_modules, dist, .env, sqlite excluded via .dockerignore)
 COPY packages/ packages/
-COPY apps/ apps/
+COPY apps/server/ apps/server/
 
-RUN pnpm build
+RUN pnpm exec turbo run build --filter=@monkeys-law/server
 
 # Prune devDependencies for minimal runtime footprint
 RUN pnpm prune --prod
@@ -45,8 +44,7 @@ ENV NODE_ENV=production \
     PLATFORM_DAILY_COMPILES_PER_IP=24 \
     PLATFORM_DAILY_COMPILE_CAP=500 \
     BYOK_MATCH_COMPILE_CAP=12 \
-    DECKS_DB_PATH=/app/data/decks.sqlite \
-    STATIC_WEB_DIR=/app/apps/web/dist
+    DECKS_DB_PATH=/app/data/decks.sqlite
 
 COPY --from=builder /app/package.json /app/pnpm-workspace.yaml ./
 COPY --from=builder /app/node_modules ./node_modules
@@ -71,7 +69,6 @@ COPY --from=builder /app/packages/compiler/node_modules ./packages/compiler/node
 COPY --from=builder /app/apps/server/package.json ./apps/server/package.json
 COPY --from=builder /app/apps/server/node_modules ./apps/server/node_modules
 COPY --from=builder /app/apps/server/dist ./apps/server/dist
-COPY --from=builder /app/apps/web/dist ./apps/web/dist
 
 RUN mkdir -p /app/data && chown -R node:node /app/data
 

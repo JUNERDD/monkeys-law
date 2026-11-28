@@ -7,6 +7,7 @@ import {
   isPveSquadHero,
   recomputePlayerModifiers,
   setTimedMapPlayerMod,
+  stageDistance,
   type PlayerState,
   type WorldState,
 } from '../world.js';
@@ -27,12 +28,13 @@ function findNearestEnemyForCompanion(
     if (
       !other ||
       other.lifecycle !== 'ALIVE' ||
+      other.team !== 'enemies' ||
       !areHostileCombatants(hero, other) ||
       !isWithinZLane(world, hero.z, other.z, BELT_AOE_Z_TOLERANCE)
     ) {
       continue;
     }
-    const d = Math.hypot(other.x - hero.x, other.y - hero.y);
+    const d = stageDistance(world, other, hero);
     if (d > maxRange) continue;
     const score = preferHitstun && other.hitstunTicks > 0 ? d * 0.5 : d;
     if (score < bestScore) {
@@ -84,7 +86,7 @@ export function stepSpiritCompanions(world: WorldState, events: TickPhysicsEvent
             (e.lootKind === 'food_apple' ||
               e.lootKind === 'food_drumstick' ||
               e.lootKind === 'food_roast_feast') &&
-            Math.hypot(e.x - hero.x, e.y - hero.y) <= 460,
+            stageDistance(world, e, hero) <= 460,
         );
         if (food) {
           collectPveLootEntity(world, hero, food, removedIds);

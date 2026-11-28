@@ -103,8 +103,7 @@ export const ZH_CN_PROVIDER_MESSAGES: ProviderMessages = {
     adminTokenPlaceholder: '粘贴 PROVIDER_ADMIN_TOKEN...',
     unlockButton: '解锁管理',
     unlockingButton: '验证中...',
-    ramOnlyTokenNote:
-      '仅保存在当前标签页的浏览器内存中，绝不写入 localStorage、sessionStorage 或 Cookie。',
+    ramOnlyTokenNote: '令牌只保存在内存中。关闭窗口或锁定会话后即清除。',
     lockSession: '锁定',
     invalidAdminToken: '服务器拒绝了该管理员令牌。',
     accessDenied: '服务器模型管理仅限本地回环或已认证的管理员访问。',
@@ -159,7 +158,7 @@ export const ZH_CN_PROVIDER_MESSAGES: ProviderMessages = {
     credentialKeep: '保留原密钥',
     credentialReplace: '替换新密钥',
     credentialRemove: '移除密钥',
-    credentialStoredHint: 'API 密钥安全保存在服务端，永远不会回传到浏览器。',
+    credentialStoredHint: 'API 密钥仅保存在服务端。',
     credentialMissingHint: '当前连接尚未保存 API 密钥。',
     apiKeyLabel: 'API 密钥',
     apiKeyOptionalLabel: 'API 密钥（可选）',

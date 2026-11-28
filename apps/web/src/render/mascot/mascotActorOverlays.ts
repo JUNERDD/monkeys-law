@@ -178,6 +178,7 @@ export function drawAliveActorBackOverlays(
   time: number,
   zOff = 0,
   skipUnderRing = false,
+  reducedMotion = false,
 ): void {
   if (!skipUnderRing) drawTeamUnderRing(ctx, p, visualR, time);
   if (zOff !== 0) {
@@ -185,8 +186,9 @@ export function drawAliveActorBackOverlays(
     ctx.translate(0, zOff);
   }
   if (p.downedReviveProgress !== undefined) drawDownedReviveRing(ctx, p, time);
-  if (p.actionState === 'air_dodge' || p.dashing) drawMotionAfterimages(ctx, p, visualR);
-  if (p.actionState === 'hitstun' && p.damagePct >= 75) {
+  if (!reducedMotion && (p.actionState === 'air_dodge' || p.dashing))
+    drawMotionAfterimages(ctx, p, visualR);
+  if (!reducedMotion && p.actionState === 'hitstun' && p.damagePct >= 75) {
     drawHighDamageKnockbackTrail(ctx, p, visualR, time);
   }
   if (p.actionState === 'respawn') drawRespawnPlatform(ctx, p, visualR, time);

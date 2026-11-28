@@ -1,3 +1,4 @@
+import { gameMenuScope } from './shared/gameKeyboard.js';
 import type { PackedPveState } from '@monkeys-law/shared';
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
@@ -83,10 +84,14 @@ export function StoryBriefingModal({
     onSkipStory();
   };
 
-  const handleDialogueKeyDown = (ev: { key: string; preventDefault: () => void }) => {
+  const handleDialogueKeyDown = (ev: {
+    key: string;
+    repeat?: boolean;
+    preventDefault: () => void;
+  }) => {
     if (ev.key === 'Enter' || ev.key === ' ') {
       ev.preventDefault();
-      handleNext();
+      if (!ev.repeat) handleNext();
     }
   };
 
@@ -104,6 +109,7 @@ export function StoryBriefingModal({
 
   return (
     <div
+      ref={gameMenuScope}
       role="dialog"
       aria-modal="true"
       aria-label={messages.pve.storyBriefingAria}
@@ -213,6 +219,7 @@ export function StoryBriefingModal({
             {/* Crisp Cinematic Subtitle Text — tap body to advance when host */}
             <div
               data-testid="story-dialogue-box"
+              data-game-initial={isHost || undefined}
               role={isHost ? 'button' : undefined}
               tabIndex={isHost ? 0 : undefined}
               aria-label={isHost ? tapToContinueLabel : undefined}

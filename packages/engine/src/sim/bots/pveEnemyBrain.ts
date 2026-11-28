@@ -113,6 +113,9 @@ export function computePveEnemySpecialistInput(
   const dx = nearest.x - bot.x;
   const absDx = Math.abs(dx);
   const faceSign = dx >= 0 ? 1 : -1;
+  const retreatRoom =
+    !ctx.isBeltPlane ||
+    (faceSign > 0 ? bot.x - ctx.pb.left : ctx.pb.right - bot.x) > bot.radius + 130;
   const zSpread = ((bot.joinedOrder % 3) - 1) * 24;
   const moveY = computeZFlankMoveY(world, bot, nearest, absDx > 110 ? zSpread : 0);
   const zAligned = !world.arena.beltPlane || Math.abs(nearest.z - bot.z) <= 42;
@@ -158,7 +161,7 @@ export function computePveEnemySpecialistInput(
 
     case 'bomb_goblin': {
       // Hop back if rushed; otherwise kite at 180..360px and lob arcing goblin bombs!
-      if (absDx < 125) {
+      if (absDx < 125 && retreatRoom) {
         return makeBotInput(bot, {
           moveX: -faceSign,
           moveY,
@@ -208,7 +211,7 @@ export function computePveEnemySpecialistInput(
           },
         );
       }
-      if (absDx < 155) {
+      if (absDx < 155 && retreatRoom) {
         return makeBotInput(bot, {
           moveX: -faceSign * 0.85,
           moveY,
@@ -266,6 +269,7 @@ export function computePveEnemySpecialistInput(
         absDx,
         moveY,
         zAligned,
+        retreatRoom,
         rng,
       );
       if (expansionInput) {
@@ -279,7 +283,6 @@ export function computePveEnemySpecialistInput(
           aimX: faceSign,
         });
       }
-      void ctx;
       return null;
     }
   }

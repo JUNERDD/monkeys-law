@@ -134,7 +134,11 @@ export function processPropDetonationQueue(
     const snapshotProps = world.arena.props.slice();
     for (let i = 0; i < snapshotProps.length; i++) {
       const other = snapshotProps[i];
-      if (!other || detonatedIds.has(other.id)) {
+      if (
+        !other ||
+        detonatedIds.has(other.id) ||
+        !isWithinZLane(world, barrel.z, other.z, BELT_AOE_Z_TOLERANCE)
+      ) {
         continue;
       }
       if (

@@ -425,9 +425,9 @@ describe('Pure Web Audio Sibling-Bus Pipeline, PCM Budget, Race Safety & Mobile 
       'announce_ready',
       'announce_fight',
       'announce_ko',
-      'announce_double_ko',
-      'announce_combo',
-      'announce_ultimate',
+      'announce_wave_start',
+      'announce_chapter_clear',
+      'announce_boss_warning',
     ] as const;
     for (const id of sixIds) {
       expect(voice.playAnnouncer(id)).toBe(true);

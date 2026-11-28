@@ -100,7 +100,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
   const [cameraMode, setCameraMode] = useState<CameraMode>(() => readStoredCameraMode());
   const cameraModeRef = useRef<CameraMode>(cameraMode);
   const [playNetworkMode, setPlayNetworkModeState] = useState<PlayNetworkMode>(() =>
-    readStoredPlayNetworkMode(),
+    initialRoute.roomCode || initialRoute.deckId ? 'online' : readStoredPlayNetworkMode(),
   );
   const setPlayNetworkMode = useCallback((nextMode: PlayNetworkMode) => {
     setPlayNetworkModeState(nextMode);
@@ -149,6 +149,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
     campaignProgress,
     sketchBrawlMatches,
     recordSketchBrawlMatchCompleted,
+    replaceCampaignProgress,
     mergeServerPveProgress,
   } = useCampaignProgress(transport, isInRoom, isHost, activePhase);
 
@@ -226,6 +227,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
   }, [transport]);
 
   useEffect(() => {
+    if (playNetworkMode !== 'online') return;
     let active = true;
     void fetchProviderAccess()
       .then((res) => {
@@ -237,7 +239,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
     return () => {
       active = false;
     };
-  }, []);
+  }, [playNetworkMode]);
 
   return {
     initialRoute,
@@ -284,6 +286,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
     isHost,
     campaignProgress,
     sketchBrawlMatches,
+    replaceCampaignProgress,
     setPendingDeckConfig,
     resetSession,
     syncCameraMode,

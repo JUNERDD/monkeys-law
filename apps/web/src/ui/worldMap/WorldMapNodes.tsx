@@ -24,7 +24,7 @@ export interface WorldMapNodesProps {
   readonly isCompactViewport?: boolean;
   readonly isShortLandscape?: boolean;
   readonly mapPlaneStyle?: CSSProperties;
-  readonly onSelectNode: (nodeId: PveWorldMapNodeId) => void;
+  readonly onSelectNode: (nodeId: PveWorldMapNodeId, keyboard?: boolean) => void;
 }
 
 function WorldMapNodesInner({

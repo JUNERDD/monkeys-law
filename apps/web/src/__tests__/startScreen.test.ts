@@ -54,6 +54,7 @@ describe('StartScreen arcade title UI', () => {
         StartScreen,
         makeProps({
           selectedFighterId: 'voltbean',
+          playNetworkMode: 'online',
           completedChaptersCount: 3,
           canOpenServerProviders: true,
         }),
@@ -68,7 +69,7 @@ describe('StartScreen arcade title UI', () => {
     expect(enHtml).toContain('Online Room');
     expect(enHtml).toContain('CO-OP / AI');
     expect(enHtml).toContain('Local Solo');
-    expect(enHtml).toContain('0ms · 0% LOSS');
+    expect(enHtml).toContain('Offline');
     expect(enHtml).toContain('PVP CHAOS');
     expect(enHtml).toContain('Co-op Story');
     expect(enHtml).toContain('EXPEDITION');
@@ -90,6 +91,7 @@ describe('StartScreen arcade title UI', () => {
         StartScreen,
         makeProps({
           playerName: '弹弹骑士',
+          playNetworkMode: 'online',
           selectedFighterId: 'peachy',
           completedChaptersCount: 5,
         }),
@@ -99,7 +101,7 @@ describe('StartScreen arcade title UI', () => {
     expect(zhHtml).toContain('竞技场大乱斗');
     expect(zhHtml).toContain('在线房间');
     expect(zhHtml).toContain('本地单机');
-    expect(zhHtml).toContain('0ms · 零丢包');
+    expect(zhHtml).toContain('离线可玩');
     expect(zhHtml).toContain('乱斗竞技');
     expect(zhHtml).toContain('合作剧情战役');
     expect(zhHtml).toContain('远征战役');
@@ -112,17 +114,17 @@ describe('StartScreen arcade title UI', () => {
     expect(zhHtml).toContain('繁花风暴华尔兹');
     expect(zhHtml).not.toContain('AI 模型服务');
 
-    // Fresh campaign (0 chapters cleared) shows updated 16-chapter subtitle copy in both EN and zh-CN
+    // Fresh local campaigns use the actual chapter count and solo rules.
     const freshEnHtml = renderWithLocale(
       'en',
       createElement(StartScreen, makeProps({ completedChaptersCount: 0, totalChaptersCount: 16 })),
     );
-    expect(freshEnHtml).toContain('Shattered Crown · 16 chapters for 1-6 heroes');
+    expect(freshEnHtml).toContain('Shattered Crown · Explore 16 chapters solo');
     const freshZhHtml = renderWithLocale(
       'zh-CN',
       createElement(StartScreen, makeProps({ completedChaptersCount: 0, totalChaptersCount: 16 })),
     );
-    expect(freshZhHtml).toContain('碎冠纪元 · 16 大章节 1-6 人联机闯关');
+    expect(freshZhHtml).toContain('碎冠纪元 · 独自探索 16 章战役');
   });
 
   it('auto-expands the Join Room form when joinCodeInput is prefilled and shows dismissible error banners', () => {
@@ -281,6 +283,8 @@ describe('StartScreen arcade title UI', () => {
         map.delete(k);
       },
     };
+    expect(readStoredPlayNetworkMode(storage)).toBe('local_solo');
+    writeStoredPlayNetworkMode('online', storage);
     expect(readStoredPlayNetworkMode(storage)).toBe('online');
     writeStoredPlayNetworkMode('local_solo', storage);
     expect(map.get(PLAY_NETWORK_MODE_STORAGE_KEY)).toBe('local_solo');

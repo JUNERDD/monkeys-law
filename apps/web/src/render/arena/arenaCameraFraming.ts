@@ -1,10 +1,5 @@
 import { CAMERA_DEFAULT_ZOOM, PLAYER_BASE_RADIUS, clamp } from '@monkeys-law/shared';
-import type {
-  MapCatalogEntry,
-  PackedArena,
-  PackedPlayer,
-  PveScrollBounds,
-} from '@monkeys-law/shared';
+import type { MapCatalogEntry, PackedArena, PackedPlayer } from '@monkeys-law/shared';
 import { detectTouchCapabilities } from '../../input/touchCapabilities.js';
 
 const GLOBAL_CAMERA_MIN_ZOOM = 0.12;
@@ -106,23 +101,8 @@ export function computeGlobalCameraFrame(
   baseScale: number,
   minZoom: number,
   maxZoom: number,
-  scrollBounds?: PveScrollBounds | null,
 ): CameraTargetFrame {
   const bz = arena.blastZone;
-  if (arena.beltPlane && scrollBounds) {
-    const fL = scrollBounds.minX - 30;
-    const fR = scrollBounds.maxX + 30;
-    const desiredScale = Math.min(safeW / Math.max(480, fR - fL), safeH / 540);
-    scratchGlobalFrame.x = (fL + fR) * 0.5;
-    scratchGlobalFrame.y = arena.beltPlane.groundY - 40;
-    scratchGlobalFrame.zoom = clamp(
-      desiredScale / Math.max(0.001, baseScale),
-      Math.min(minZoom, GLOBAL_CAMERA_MIN_ZOOM),
-      maxZoom,
-    );
-    return scratchGlobalFrame;
-  }
-
   const baseBounds = arena.playableBounds ?? mapEntry?.playableBounds;
   let sL = baseBounds ? baseBounds.left : Infinity;
   let sR = baseBounds ? baseBounds.right : -Infinity;

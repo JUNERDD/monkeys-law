@@ -1027,7 +1027,7 @@ describe('GameTransport & REST BYOK/Deck helpers', () => {
     expect(listeners.size).toBe(0);
   });
 
-  it('runs full 0ms/0% packet-loss PvP and PvE Local Solo loopback sessions via connectLocalSolo and supports Web Worker scope binding', async () => {
+  it('runs local PvP and PvE sessions without network telemetry via connectLocalSolo and supports Web Worker scope binding', async () => {
     const flushMicrotasks = async (rounds = 6): Promise<void> => {
       for (let i = 0; i < rounds; i++) {
         await Promise.resolve();
@@ -1078,7 +1078,7 @@ describe('GameTransport & REST BYOK/Deck helpers', () => {
     expect(pvpWelcomes[0]?.isHost).toBe(true);
     expect(pvpRoomStates.length).toBeGreaterThanOrEqual(1);
     expect(pvpSnapshots.length).toBeGreaterThanOrEqual(1);
-    expect(pvpTransport.getPacketLossPct()).toBe(0);
+    expect(pvpTransport.getPacketLossPct()).toBeNull();
 
     // Ping & start PvP match + send input + step simulation loop
     expect(pvpTransport.sendPing()).toBe(true);
@@ -1100,13 +1100,13 @@ describe('GameTransport & REST BYOK/Deck helpers', () => {
     const latestPvpPhase = pvpRoomStates[pvpRoomStates.length - 1]?.state.phase;
     expect(latestPvpPhase).not.toBe('LOBBY_WARMUP');
 
-    // Step 10 ticks (~340ms) and assert 0.0% packet loss and zero protocol errors
+    // Step 10 ticks (~340ms) and check that local ticks leave network telemetry inactive
     for (let step = 0; step < 10; step++) {
       now += 34;
       vi.advanceTimersByTime(34);
       await flushMicrotasks(2);
     }
-    expect(pvpTransport.getPacketLossPct()).toBe(0);
+    expect(pvpTransport.getPacketLossPct()).toBeNull();
     expect(pvpTransport.getProtocolErrorCount()).toBe(0);
     expect(onProtocolError).not.toHaveBeenCalled();
 
@@ -1145,7 +1145,7 @@ describe('GameTransport & REST BYOK/Deck helpers', () => {
     expect(pveTransport.startMatch()).toBe(true);
     await flushMicrotasks();
     expect(pveRoomStates[pveRoomStates.length - 1]?.state.phase).not.toBe('LOBBY_WARMUP');
-    expect(pveTransport.getPacketLossPct()).toBe(0);
+    expect(pveTransport.getPacketLossPct()).toBeNull();
 
     pveTransport.leaveRoom();
     expect(pveTransport.isLocalSolo()).toBe(false);

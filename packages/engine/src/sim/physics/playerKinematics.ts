@@ -198,7 +198,6 @@ export function stepAlivePlayers(
         gravityY: world.arena.gravityY,
         beltPlane,
         worldBounds: bounds,
-        scrollBounds: world.pve?.scrollBounds ?? null,
       },
       zone: zoneInf,
     });

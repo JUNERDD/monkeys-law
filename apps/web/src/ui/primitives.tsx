@@ -1,3 +1,4 @@
+import { gameMenuScope } from './shared/gameKeyboard.js';
 import { useId, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { isCrossOriginAssetUrl, resolveAssetUrl } from '../render/assetUrl.js';
@@ -173,6 +174,7 @@ export type ModalMaxWidth = 'md' | 'lg' | 'xl' | '2xl' | '3xl';
 export interface ModalFrameProps {
   readonly title: string;
   readonly titleId?: string;
+  readonly testId?: string;
   readonly subtitle?: string;
   readonly headerRight?: ReactNode;
   readonly maxWidth?: ModalMaxWidth;
@@ -194,6 +196,7 @@ const MODAL_MAX_WIDTH: Readonly<Record<ModalMaxWidth, string>> = {
 export function ModalFrame({
   title,
   titleId,
+  testId,
   subtitle,
   headerRight,
   maxWidth = 'lg',
@@ -208,23 +211,21 @@ export function ModalFrame({
   useModalEscape(onClose !== undefined, zIndex, onClose);
 
   return (
-    <div
-      className={`fixed inset-0 flex items-center justify-center bg-[var(--surface-scrim-matte)] p-4 ${
-        zIndex === 'top' ? 'z-50' : 'z-40'
-      }`}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={resolvedTitleId}
-      data-modal-layer={zIndex}
-    >
+    <div className={`va-dialog-scrim ${zIndex === 'top' ? 'z-50' : 'z-40'}`}>
       <div
-        className={`va-pop-in flex max-h-[calc(100dvh-2.5rem)] w-full flex-col overflow-hidden rounded-2xl border-[3px] border-[#181412] bg-gradient-to-b from-[#1c2d22] via-[#17261d] to-[#111d16] shadow-[0_6px_0_#0d0b09,0_20px_42px_rgba(4,9,6,0.72),inset_0_1.5px_0_rgba(254,240,138,0.2)] ring-1 ring-inset ring-[#d4a44a]/50 ${MODAL_MAX_WIDTH[maxWidth]} ${className ?? ''}`}
+        ref={gameMenuScope}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={resolvedTitleId}
+        data-testid={testId}
+        data-modal-layer={zIndex}
+        className={`va-pop-in flex max-h-full w-full flex-col overflow-hidden rounded-2xl border-[3px] border-[#181412] bg-gradient-to-b from-[#1c2d22] via-[#17261d] to-[#111d16] shadow-[0_6px_0_#0d0b09,0_20px_42px_rgba(4,9,6,0.72),inset_0_1.5px_0_rgba(254,240,138,0.2)] ring-1 ring-inset ring-[#d4a44a]/50 ${MODAL_MAX_WIDTH[maxWidth]} ${className ?? ''}`}
       >
         <div
           aria-hidden="true"
           className="h-1.5 w-full shrink-0 border-b border-[#181412] bg-gradient-to-r from-[#6d4812] via-[#f4c430] to-[#6d4812]"
         />
-        <div className="va-cel-modal-header va-modal-rivets flex shrink-0 items-start justify-between gap-4 border-b-[2.5px] border-[#181412] px-6 py-4">
+        <div className="va-cel-modal-header va-modal-rivets flex shrink-0 items-start justify-between gap-3 border-b-[2.5px] border-[#181412] px-4 py-3 sm:px-6 sm:py-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span
@@ -244,7 +245,9 @@ export function ModalFrame({
           </div>
           {headerRight && <div className="shrink-0">{headerRight}</div>}
         </div>
-        <div className="va-scrollbar min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="va-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6 sm:py-5">
+          {children}
+        </div>
       </div>
     </div>
   );

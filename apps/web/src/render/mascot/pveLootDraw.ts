@@ -1,14 +1,13 @@
-import { PVE_LOOT_BY_ID } from '@monkeys-law/shared';
 import type { PackedEntity, PveLootKind } from '@monkeys-law/shared';
 import { CEL_GROUND_SHADOW, CEL_INK, CEL_INNER_LINE, drawCelSpecularDot } from './celArtStyle.js';
 import {
   drawCelFourPointStar,
-  drawCelGemFacets,
   drawCelHighlightRim,
   drawCelInkHatching,
   drawCelLiquidBottle,
   strokeCelContour,
 } from './celDetailPrimitives.js';
+import { drawArmoryDrop, drawCompanionEgg } from './relicLoot.js';
 import { drawOrCachePveLootSprite } from './pveLootSpriteCache.js';
 
 function drawRoastFeastPlatter(ctx: CanvasRenderingContext2D, s: number): void {
@@ -287,8 +286,8 @@ function drawLootCelIcon(ctx: CanvasRenderingContext2D, kind: PveLootKind, s: nu
     drawCelSpecularDot(ctx, -s * 0.28, -s * 0.12, s * 0.16, s * 0.1);
     return;
   }
-  const def = PVE_LOOT_BY_ID[kind];
-  drawCelGemFacets(ctx, 0, 0, s * 0.64, s * 0.78, def.color, '#1E293B', '#FFFDF5', 2.4);
+  if (kind === 'companion_egg') drawCompanionEgg(ctx, s);
+  else drawArmoryDrop(ctx, s);
 }
 
 /**

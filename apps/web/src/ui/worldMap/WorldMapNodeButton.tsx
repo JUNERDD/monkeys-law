@@ -16,7 +16,7 @@ export interface WorldMapNodeButtonProps {
   readonly isSelected: boolean;
   readonly compact?: boolean;
   readonly labelPlacement?: WorldMapLabelPlacement;
-  readonly onSelectNode: (nodeId: PveWorldMapNodeId) => void;
+  readonly onSelectNode: (nodeId: PveWorldMapNodeId, keyboard?: boolean) => void;
 }
 
 export function WorldMapNodeButton({
@@ -67,9 +67,12 @@ export function WorldMapNodeButton({
       type="button"
       data-testid={`map-node-${node.id}`}
       aria-pressed={isSelected}
+      data-game-initial={isSelected || undefined}
       aria-label={`${title} (${completed ? messages.pve.nodeCompleted : unlocked ? (isTown ? messages.pve.enterTown : messages.pve.enterStage) : messages.pve.nodeLocked})`}
       title={title}
-      onClick={() => onSelectNode(node.id)}
+      tabIndex={unlocked ? 0 : -1}
+      data-game-arrow-stop={!unlocked || undefined}
+      onClick={(event) => onSelectNode(node.id, event.detail === 0)}
       style={{
         left: `${node.x * 100}%`,
         top: `${node.y * 100}%`,
@@ -155,7 +158,7 @@ export function WorldMapNodeButton({
           compact
             ? 'max-w-[84px] truncate px-1 py-[1px] text-[8px] leading-tight'
             : 'px-2 py-[2px] text-[10px]'
-        } ${alwaysShowLabel ? 'z-30 opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+        } ${alwaysShowLabel ? 'z-30 opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'}`}
       >
         {title}
       </span>

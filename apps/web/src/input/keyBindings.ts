@@ -9,6 +9,7 @@ import type { InputControllerOptions, RisingEdgeAction } from './types.js';
 
 export type KeyDownEventLike = Pick<KeyboardEvent, 'code' | 'repeat' | 'preventDefault'> & {
   target?: EventTarget | null;
+  defaultPrevented?: boolean;
   metaKey?: boolean;
   ctrlKey?: boolean;
   altKey?: boolean;
@@ -109,6 +110,21 @@ export function isEditableElement(el: unknown): boolean {
     }
   }
   return Boolean(maybeEl.isContentEditable);
+}
+
+export function isGameUiTarget(target: unknown): boolean {
+  if (!target || typeof target !== 'object') return false;
+  const el = target as Partial<HTMLElement>;
+  if (!el.tagName || el.tagName === 'BODY' || el.tagName === 'CANVAS') return false;
+  return (
+    ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A', 'SUMMARY'].includes(el.tagName) ||
+    Boolean(
+      el.isContentEditable ||
+      el.closest?.(
+        '[role="dialog"], [role="alertdialog"], [role="button"], [data-game-screen], [contenteditable="true"]',
+      ),
+    )
+  );
 }
 
 export interface KeyboardPressResult {
@@ -296,10 +312,19 @@ export function handleGuardedKeyDown(params: {
 }): boolean {
   const { ev, composing, paused, isInputFocused, beltScrollMode, pressedKeys, latches, options } =
     params;
-  if (ev.isComposing || ev.keyCode === 229 || ev.key === 'Process' || composing) return false;
+  if (
+    ev.defaultPrevented ||
+    ev.isComposing ||
+    ev.keyCode === 229 ||
+    ev.key === 'Process' ||
+    composing
+  )
+    return false;
   if (ev.metaKey || ev.ctrlKey || ev.altKey) return false;
   options.onUserGesture?.();
-  if (paused || isEditableElement(ev.target) || isInputFocused) return false;
+  if (paused || isGameUiTarget(ev.target) || isInputFocused) return false;
+  // A held menu key can repeat on the playfield after a dialog or screen closes.
+  if (ev.repeat && !pressedKeys.has(ev.code)) return false;
   params.onActiveKeyboard();
   const res = applyKeyboardPress(ev.code, ev.repeat, pressedKeys, latches, options, beltScrollMode);
   if (res.handled) ev.preventDefault();

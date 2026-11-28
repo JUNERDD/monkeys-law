@@ -7,6 +7,7 @@ import { LlmStatusBadge } from '../LlmStatusBadge.js';
 export interface LobbyAiRefereeSectionProps {
   readonly llmStatus: LlmStatusSummary;
   readonly isHost: boolean;
+  readonly isLocalSolo?: boolean;
   readonly canManageServerProviders: boolean;
   readonly onOpenByok: () => void;
   readonly onOpenServerProviders?: () => void;
@@ -15,11 +16,20 @@ export interface LobbyAiRefereeSectionProps {
 export function LobbyAiRefereeSection({
   llmStatus,
   isHost,
+  isLocalSolo = false,
   canManageServerProviders,
   onOpenByok,
   onOpenServerProviders,
 }: LobbyAiRefereeSectionProps): JSX.Element {
   const { messages } = useI18n();
+
+  if (isLocalSolo) {
+    return (
+      <p className="va-text-body font-semibold text-[var(--ink-muted)]">
+        {messages.settings.aiModeLocalDesc}
+      </p>
+    );
+  }
 
   const statusDescription =
     llmStatus.llmMode === 'byok'

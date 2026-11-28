@@ -1,3 +1,4 @@
+import { gameMenuScope } from '../shared/gameKeyboard.js';
 import {
   DEFAULT_PVE_WEAPON_ID,
   PVE_KINGDOMS,
@@ -27,7 +28,8 @@ import { resolveAssetImgProps } from '../../render/assetUrl.js';
 import { ArenaIcon } from '../icons.js';
 import { BlacksmithArmoryModal } from '../worldMap/BlacksmithArmoryModal.js';
 import type { ArmoryTab } from '../worldMap/BlacksmithArmoryModal.js';
-import { HeroStatsPanel } from '../worldMap/HeroStatsPanel.js';
+import { HeroStatsDialog } from './HeroStatsDialog.js';
+import { useModalEscape } from '../shared/modalStack.js';
 import { OverworldCornerBrackets } from '../worldMap/WorldMapArtwork.js';
 import { EpochCycleBanner } from './EpochCycleBanner.js';
 import { RiftCrucibleGateModal } from './RiftCrucibleGateModal.js';
@@ -61,6 +63,7 @@ export interface TownHubOverlayProps {
   readonly onAcceptBounty: (bountyId: PveBountyId) => void;
   readonly onClaimBounty: (bountyId: PveBountyId) => void;
   readonly onBuyCurio: (offerId: PveCurioOfferId) => void;
+  readonly onClose?: () => void;
   readonly onLeaveTown: () => void;
   readonly onAllocateStat?: (stat: PveStatKey) => void;
   readonly onEquipLoadout?: (payload: {
@@ -111,6 +114,7 @@ function TownHubOverlayInner({
   onAcceptBounty,
   onClaimBounty,
   onBuyCurio,
+  onClose,
   onLeaveTown,
   onAllocateStat,
   onEquipLoadout,
@@ -120,6 +124,7 @@ function TownHubOverlayInner({
   onOpenCodex,
 }: TownHubOverlayProps): JSX.Element {
   const { locale, messages } = useI18n();
+  useModalEscape(Boolean(onClose), 'modal', onClose);
   const [activeTab, setActiveTab] = useState<TownDistrictTab>(initialTab);
   const [statsOpen, setStatsOpen] = useState(false);
   const [riftGateOpen, setRiftGateOpen] = useState(initialRiftGateOpen);
@@ -165,6 +170,7 @@ function TownHubOverlayInner({
 
   return (
     <div
+      ref={gameMenuScope}
       role="dialog"
       aria-modal="true"
       aria-label={messages.town.overlayAria}
@@ -191,6 +197,17 @@ function TownHubOverlayInner({
         className="va-overworld-vignette pointer-events-none absolute inset-0"
       />
       <OverworldCornerBrackets />
+
+      {statsOpen && (
+        <HeroStatsDialog
+          onClose={() => setStatsOpen(false)}
+          heroProgress={heroProgress}
+          partyGold={partyGold}
+          canAllocate={Boolean(onAllocateStat)}
+          onAllocateStat={(stat) => onAllocateStat?.(stat)}
+          onOpenArmory={() => setArmoryState({ open: true, tab: 'weapons' })}
+        />
+      )}
 
       <TownHubHeader
         townDef={townDef}
@@ -225,18 +242,6 @@ function TownHubOverlayInner({
                 <span>{messages.loreExpansion.riftGate.openButton}</span>
               </button>
             )}
-          </div>
-        )}
-
-        {statsOpen && (
-          <div className="flex justify-end">
-            <HeroStatsPanel
-              heroProgress={heroProgress}
-              partyGold={partyGold}
-              canAllocate={Boolean(onAllocateStat)}
-              onAllocateStat={(stat) => onAllocateStat?.(stat)}
-              onOpenArmory={() => setArmoryState({ open: true, tab: 'weapons' })}
-            />
           </div>
         )}
 

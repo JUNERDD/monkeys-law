@@ -23,7 +23,7 @@ import {
 } from '../world.js';
 import { getActiveHeroPlayers } from './campaignState.js';
 import { spawnPveMountEntity } from './lootAndMounts.js';
-import { createBeltScrollProp } from './scrollZoneMechanics.js';
+import { createBeltScrollProp } from './scrollZoneProps.js';
 
 export const BELT_MELEE_Z_TOLERANCE = 44;
 export const BELT_AOE_Z_TOLERANCE = 85;
@@ -137,9 +137,8 @@ function addChapterEasterEggFixtures(
 }
 
 /**
- * Configures `world.arena` into a 2.5D belt-scroll stage for any
- * of the 16 `MAIN_CHAPTER_IDS`, setting `beltPlane`, wide `worldBounds`, continuous road floor,
- * elevated zone platforms, Zone 0 interactive props (later zones spawn dynamically), and mounts.
+ * Builds each chapter's continuous 2.5D road with its elevated platforms,
+ * interactive props, and mounts at their authored locations.
  */
 export function populateBeltScrollStage(
   world: WorldState,
@@ -181,9 +180,8 @@ export function populateBeltScrollStage(
   removeModFromRegistry(world.modifiers, MAP_OWNER_MOD_ID);
 
   // Build continuous road floor + elevated vertical platforming catwalks per zone
-  const roadW = stageW + 400;
   const platforms: PlatformState[] = [
-    makeBeltPlatform('belt_road_floor', stageW * 0.5, groundY + 32, roadW, 64, false, {
+    makeBeltPlatform('belt_road_floor', stageW * 0.5, groundY + 32, stageW, 64, false, {
       material: 'stone',
       styleTag: 'deck',
     }),
@@ -208,50 +206,39 @@ export function populateBeltScrollStage(
     }
   }
 
-  // Place Easter eggs + initial 2-zone lookahead props (later zones spawn dynamically on activation)
+  // Keep authored landmarks and unopened loot in place when the squad splits or backtracks.
   const props: PropState[] = [];
   const anchors: PropAnchorBlueprint[] = [];
   addChapterEasterEggFixtures(missionId, groundY, platforms, props, anchors);
 
   let propSeq = 1;
-  let mountSeq = 0;
   const laneMinZ = spec.beltPlane.minZ + 22;
   const laneMaxZ = spec.beltPlane.maxZ - 22;
-  const initialPropZones = Math.min(2, spec.zones.length);
-  for (let zi = 0; zi < initialPropZones; zi++) {
+  for (let zi = 0; zi < spec.zones.length; zi++) {
     const zone = spec.zones[zi]!;
     for (const p of zone.props) {
       if (props.length >= MAX_STAGE_PROPS) {
         break;
       }
       const seq = propSeq++;
-      const rawZ =
-        p.z === 0 && p.kind !== 'castle_gate'
-          ? (seq % 2 === 0 ? 1 : -1) * (40 + (seq % 3) * 24)
-          : p.z;
       props.push(
         createBeltScrollProp(
           `belt_prop_z${zi}_${seq}`,
           p.kind,
           clamp(p.x, 60, stageW - 60),
           groundY,
-          clamp(rawZ, laneMinZ, laneMaxZ),
-          p.corrupted ? { corrupted: true } : undefined,
+          clamp(p.z, laneMinZ, laneMaxZ),
+          { zoneIndex: zi, ...(p.corrupted ? { corrupted: true } : {}) },
         ),
       );
     }
-  }
-  for (let zi = 0; zi < spec.zones.length; zi++) {
-    const zone = spec.zones[zi]!;
     for (const m of zone.mounts) {
-      const mSeq = mountSeq++;
-      const rawZ = m.z === 0 ? (mSeq % 2 === 0 ? 48 : -48) : m.z;
       spawnPveMountEntity(
         world,
         m.kind,
         clamp(m.x, 60, stageW - 60),
         groundY - 24,
-        clamp(rawZ, laneMinZ, laneMaxZ),
+        clamp(m.z, laneMinZ, laneMaxZ),
       );
     }
   }

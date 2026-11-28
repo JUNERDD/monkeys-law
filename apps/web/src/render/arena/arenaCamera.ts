@@ -6,7 +6,7 @@ import {
   clamp,
   getMapCatalogEntry,
 } from '@monkeys-law/shared';
-import type { CameraMode, PackedArena, PackedPlayer, PveScrollBounds } from '@monkeys-law/shared';
+import type { CameraMode, PackedArena, PackedPlayer } from '@monkeys-law/shared';
 import {
   computeAutoCameraFrame,
   computeGlobalCameraFrame,
@@ -139,7 +139,7 @@ export class ArenaCamera {
     isPve: boolean,
     localPlayerId: string | null,
     safeDt: number,
-    scrollBounds: PveScrollBounds | null = null,
+    enableImpulse = true,
   ): void {
     this.lastArena = arena;
     this.lastLocalPlayerId = localPlayerId;
@@ -180,9 +180,10 @@ export class ArenaCamera {
     let targetZoom = clamp(CAMERA_DEFAULT_ZOOM, minZoom, maxZoom);
     let posRate = 7.2;
     let zoomRate = 4.8;
+    let beltFocusX: number | null = null;
 
     const hasBeltPlane = arena.beltPlane !== undefined;
-    const useGroundedBeltCamera = hasBeltPlane && (isPve || scrollBounds !== null);
+    const useGroundedBeltCamera = hasBeltPlane && isPve;
 
     if (useGroundedBeltCamera) {
       const beltMinZoom = this.cameraMode === 'auto' ? autoMinZoom : minZoom;
@@ -192,7 +193,6 @@ export class ArenaCamera {
         players,
         this.cameraMode,
         localPlayerId,
-        scrollBounds,
         this.camWorldX,
         this.camWorldY,
         this.camInitialized,
@@ -205,6 +205,7 @@ export class ArenaCamera {
       targetX = beltFrame.x;
       targetY = beltFrame.y;
       targetZoom = beltFrame.zoom;
+      beltFocusX = beltFrame.focusX;
       posRate = beltFrame.posRate;
       zoomRate = beltFrame.zoomRate;
     } else {
@@ -218,7 +219,6 @@ export class ArenaCamera {
           baseScale,
           minZoom,
           maxZoom,
-          scrollBounds,
         );
         targetX = gf.x;
         targetY = gf.y;
@@ -295,6 +295,16 @@ export class ArenaCamera {
       this.camZoom += (targetZoom - this.camZoom) * zoomAlpha;
     }
 
+    if (beltFocusX !== null) {
+      // A respawn or snapshot correction can cross the entire screen in one frame.
+      const margin = (safeW * 0.42) / (baseScale * this.camZoom);
+      this.camWorldX = clamp(
+        this.camWorldX,
+        Math.min(targetX, beltFocusX - margin),
+        Math.max(targetX, beltFocusX + margin),
+      );
+    }
+
     if (
       safeDt > 0 &&
       (this.impulseZoom !== 0 || this.impulseKickX !== 0 || this.impulseKickY !== 0)
@@ -307,9 +317,9 @@ export class ArenaCamera {
         Math.abs(this.impulseKickY * decay) < 0.15 ? 0 : this.impulseKickY * decay;
     }
     const effectiveZoom =
-      this.cameraMode === 'global' || useGroundedBeltCamera
+      this.cameraMode === 'global' || useGroundedBeltCamera || !enableImpulse
         ? this.camZoom
         : this.camZoom + this.impulseZoom;
-    this.activeScale = baseScale * Math.max(0.1, effectiveZoom);
+    this.activeScale = baseScale * Math.max(0.001, effectiveZoom);
   }
 }

@@ -8,5 +8,6 @@ strictPeerDependencies: false
 
 allowBuilds:
   esbuild: true
+  electron-winstaller: false
 minimumReleaseAgeExclude:
   - '@types/react@19.3.1'

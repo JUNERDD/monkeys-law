@@ -115,6 +115,7 @@ export interface CoreMessages {
   };
   readonly startScreen: {
     readonly tagline: string;
+    readonly soloTagline: string;
     readonly mainMenuAria: string;
     readonly systemBarAria: string;
     readonly refereeMedallionAlt: string;
@@ -125,8 +126,11 @@ export interface CoreMessages {
     readonly networkModeLocalSoloBadge: string;
     readonly arenaModeTitle: string;
     readonly arenaModeDesc: string;
+    readonly soloArenaDesc: string;
+    readonly soloStoryTitle: string;
+    readonly soloStoryDesc: (total: number) => string;
     readonly storyModeTitle: string;
-    readonly storyModeDesc: string;
+    readonly storyModeDesc: (total: number) => string;
     readonly storyModeProgress: (cleared: number, total: number) => string;
     readonly joinRoomTitle: string;
     readonly joinRoomDesc: string;
@@ -144,6 +148,7 @@ export interface CoreMessages {
     readonly fighterSelectHeading: string;
     readonly specialShortLabel: string;
     readonly ultimateShortLabel: string;
+    readonly playfieldLabel: string;
     readonly footerHint: string;
   };
   readonly common: {
@@ -232,6 +237,7 @@ export interface CoreMessages {
     readonly aiStatusCardLabel: string;
     readonly aiModeByokDesc: string;
     readonly aiModePlatformDesc: string;
+    readonly aiModeLocalDesc: string;
     readonly aiModeFallbackDesc: string;
     readonly byokCardTitle: string;
     readonly byokCardDesc: string;

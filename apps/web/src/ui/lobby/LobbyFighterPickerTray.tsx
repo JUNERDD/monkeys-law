@@ -1,3 +1,4 @@
+import { gameMenuScope } from '../shared/gameKeyboard.js';
 import { FIGHTER_CATALOG } from '@monkeys-law/shared';
 import type { ConservedEpochState, FighterId } from '@monkeys-law/shared';
 import { useState } from 'react';
@@ -60,24 +61,21 @@ export function LobbyFighterPickerTray({
   useModalEscape(true, 'modal', onClose);
 
   return (
-    <>
-      <div
-        aria-hidden="true"
-        onClick={onClose}
-        className="fixed inset-0 z-40 bg-[var(--surface-scrim-matte)]"
-      />
+    <div
+      className="va-dialog-scrim z-45"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <section
+        ref={gameMenuScope}
+        role="dialog"
+        aria-modal="true"
         aria-label={messages.lobby.fighterRosterAria}
         data-testid="lobby-fighter-picker-tray"
         data-compact-landscape={compactLandscape ? 'true' : 'false'}
-        style={{
-          bottom: `calc(env(safe-area-inset-bottom, 0px) + ${compactLandscape ? 6 : 10}px)`,
-          left: `calc(env(safe-area-inset-left, 0px) + ${compactLandscape ? 6 : 12}px)`,
-          right: `calc(env(safe-area-inset-right, 0px) + ${compactLandscape ? 6 : 12}px)`,
-          maxHeight: `calc(100dvh - ${compactLandscape ? 12 : 20}px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`,
-        }}
-        className={`va-medieval-panel va-pop-in va-scrollbar pointer-events-auto fixed z-45 mx-auto overflow-y-auto rounded-2xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 ${
-          compactLandscape ? 'max-w-none p-2' : 'max-w-5xl p-3'
+        className={`va-medieval-panel va-pop-in va-scrollbar pointer-events-auto max-h-full w-full overflow-y-auto overscroll-contain rounded-2xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 ${
+          compactLandscape ? 'max-w-5xl p-2' : 'max-w-5xl p-4'
         }`}
       >
         <div
@@ -169,6 +167,6 @@ export function LobbyFighterPickerTray({
           compact={compactLandscape}
         />
       </section>
-    </>
+    </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   ANNOUNCER_AUDIO_PATHS,
   ANNOUNCER_AUDIO_PATHS_ZH,
   ANNOUNCER_VOICE_IDS,
+  PLAYABLE_ANNOUNCER_VOICE_IDS,
   APPLY_IMPULSE_MAX,
   APPLY_IMPULSE_MIN,
   APPLY_IMPULSE_RATE_PER_SEC,
@@ -669,7 +670,7 @@ describe('Arena 2D side-view platform fighter constants & contracts', () => {
         'level_up',
       ]),
     );
-    for (const voiceId of ANNOUNCER_VOICE_IDS) {
+    for (const voiceId of PLAYABLE_ANNOUNCER_VOICE_IDS) {
       expect(ANNOUNCER_AUDIO_PATHS[voiceId]).toMatch(/^\/audio\/announcer\/[a-z-]+\.mp3$/);
       expect(ANNOUNCER_AUDIO_PATHS_ZH[voiceId]).toMatch(/^\/audio\/announcer\/zh\/[a-z-]+\.mp3$/);
       expect(getAnnouncerAudioPath(voiceId)).toBe(ANNOUNCER_AUDIO_PATHS[voiceId]);

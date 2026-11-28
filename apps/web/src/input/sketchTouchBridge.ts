@@ -1,6 +1,6 @@
 import { CHALK_PALETTE, isSketchConstructKind, recognizeSketchStrokes } from '@monkeys-law/shared';
 import type { BlastZone, PackedPlayer, SketchPoint } from '@monkeys-law/shared';
-import { META_KEY_CODES, isEditableElement } from './keyBindings.js';
+import { META_KEY_CODES, isGameUiTarget } from './keyBindings.js';
 import {
   captureCameraFreezeSnapshot,
   computeFrozenStrokesShift,
@@ -284,7 +284,15 @@ export function handleSketchKeyDown(
     return;
   }
   if (!cb.isEnabled()) return;
-  if (ev.metaKey || ev.ctrlKey || ev.altKey || isEditableElement(ev.target)) return;
+  if (
+    ev.defaultPrevented ||
+    ev.isComposing ||
+    ev.metaKey ||
+    ev.ctrlKey ||
+    ev.altKey ||
+    isGameUiTarget(ev.target)
+  )
+    return;
   if (ev.repeat) {
     if (cb.isDrawTriggerCode(ev.code)) ev.preventDefault();
     return;

@@ -262,13 +262,14 @@ export function loadLocalCampaignProgress(storage?: StorageLike | null): LocalCa
 export function saveLocalCampaignProgress(
   progress: LocalCampaignProgress,
   storage?: StorageLike | null,
-): void {
+): boolean {
   const target = getSafeLocalStorage(storage);
-  if (!target) return;
+  if (!target) return false;
   try {
     target.setItem(CAMPAIGN_PROGRESS_STORAGE_KEY, JSON.stringify(progress));
+    return true;
   } catch {
-    // Ignore storage quota/privacy mode errors
+    return false;
   }
 }
 

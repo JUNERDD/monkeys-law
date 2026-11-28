@@ -254,19 +254,20 @@ export function respawnPlayerOnStage(
   player: PlayerState,
   slotIdx: number,
 ): void {
-  const spawn = findSafeSpawnPoint(
-    world,
-    slotIdx,
-    Math.max(1, world.players.length),
-    player.radius,
-    68,
-  );
+  const belt = world.arena.beltPlane;
+  const pb = world.arena.playableBounds;
+  const spawn = belt
+    ? {
+        x: clamp(player.x, pb.left + player.radius + 40, pb.right - player.radius - 40),
+        y: belt.groundY - player.radius - 68,
+      }
+    : findSafeSpawnPoint(world, slotIdx, Math.max(1, world.players.length), player.radius, 68);
   resetPlayerTransientCombatState(player, { invulnTicks: RESPAWN_INVULN_TICKS });
   recomputePlayerModifiers(world, player);
   player.lifecycle = 'ALIVE';
   player.x = spawn.x;
   player.y = spawn.y;
-  player.facing = spawn.x > 0 ? -1 : 1;
+  player.facing = spawn.x > (belt ? (pb.left + pb.right) / 2 : 0) ? -1 : 1;
   player.aimX = player.facing;
   player.aimY = 0;
   world.events.push(

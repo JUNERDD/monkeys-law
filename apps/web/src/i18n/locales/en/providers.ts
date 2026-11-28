@@ -105,8 +105,7 @@ export const EN_PROVIDER_MESSAGES: ProviderMessages = {
     adminTokenPlaceholder: 'Paste PROVIDER_ADMIN_TOKEN...',
     unlockButton: 'Unlock manager',
     unlockingButton: 'Checking...',
-    ramOnlyTokenNote:
-      'Held strictly in browser RAM for this tab. Never written to localStorage, sessionStorage, or cookies.',
+    ramOnlyTokenNote: 'The token stays in memory until this window closes or you lock the session.',
     lockSession: 'Lock',
     invalidAdminToken: 'Admin token was rejected by the server.',
     accessDenied: 'Server provider management is restricted to local or authenticated admins.',

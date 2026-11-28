@@ -41,10 +41,8 @@ export function onPveHeroStockLoss(world: WorldState, hero: PlayerState): void {
     pve.heroesDownedCount += 1;
     const bp = world.arena.beltPlane;
     if (bp) {
-      const sb = pve.scrollBounds;
-      hero.x = sb
-        ? clamp(hero.x, sb.minX + hero.radius + 20, sb.maxX - hero.radius - 20)
-        : clamp(hero.x, 40, Math.max(400, pve.scrollStageWidth - 40));
+      const bounds = world.arena.playableBounds;
+      hero.x = clamp(hero.x, bounds.left + hero.radius + 20, bounds.right - hero.radius - 20);
       hero.y = bp.groundY - hero.radius;
     } else {
       const safePos = clampToSafePlatform(world, hero.x, hero.y, hero.radius);

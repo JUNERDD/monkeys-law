@@ -1436,6 +1436,27 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
       }),
     );
     expect(goZh).toContain('全军突击！➔');
+    for (const [locale, text] of [
+      ['en', 'Head left to the next encounter!'],
+      ['zh-CN', '向左前往下一战区！'],
+    ] as const) {
+      const html = renderWithLocale(
+        locale,
+        createElement(GoArrowBanner, {
+          pointLeft: true,
+          scrollBounds: {
+            minX: -600,
+            maxX: 600,
+            locked: false,
+            goArrow: true,
+            zoneIndex: 1,
+            totalZones: 4,
+          },
+        }),
+      );
+      expect(html).toContain('data-direction="left"');
+      expect(html).toContain(text);
+    }
 
     const stripHtml = renderWithLocale(
       'en',

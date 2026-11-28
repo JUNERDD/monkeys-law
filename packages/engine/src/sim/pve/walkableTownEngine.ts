@@ -7,7 +7,9 @@ import {
   type PveScrollBiome,
   type TownCycleLayer,
 } from '@monkeys-law/shared';
+import { findBeltSquadGuide, makeBotInput } from '../bots/helpers.js';
 import { stepPhysics } from '../physics.js';
+import { ingestPlayerInputForPlayer } from '../physics/inputIngestion.js';
 import {
   MAP_OWNER_MOD_ID,
   findPlayer,
@@ -138,7 +140,7 @@ export function populateWalkableTownStage(
   world.arena.suddenDeathElapsedSec = 0;
 
   const platforms: PlatformState[] = [
-    makeTownPlatform('town_road_floor', stageW * 0.5, def.groundY + 32, stageW + 320, 64, false),
+    makeTownPlatform('town_road_floor', stageW * 0.5, def.groundY + 32, stageW, 64, false),
   ];
   for (let i = 0; i < (def.platforms?.length ?? 0); i++) {
     const plat = def.platforms![i]!;
@@ -234,9 +236,7 @@ export function populateWalkableTownStage(
   world.arena.themeTint = def.cycleVariants[layer].lightingTintHex;
 }
 
-/**
- * Sets a click/tap destination move intent for a hero inside the walkable town.
- */
+/** Sets a click/tap destination for a hero inside the walkable town. */
 export function setTownMoveIntent(
   world: WorldState,
   playerId: string,
@@ -274,11 +274,25 @@ export function stepWalkableTown(world: WorldState): void {
   const def = getWalkableTownStage(town.townId);
   const intentSteeredIds: string[] = [];
 
-  // 1. Apply synthetic TOWN_MOVE_INTENT steering ONLY during stepPhysics (restored after)
   for (let i = 0; i < world.players.length; i++) {
     const hero = world.players[i];
     if (!hero || !isPveSquadHero(hero) || hero.lifecycle !== 'ALIVE') continue;
     const intent = town.moveIntents[hero.id];
+    if (hero.isBot && !intent) {
+      const guide = findBeltSquadGuide(world, hero);
+      const slot = (hero.joinedOrder % 3) - 1;
+      const dx = guide ? clamp(guide.x + slot * 42, 32, def.stageWidth - 32) - hero.x : 0;
+      const dz = guide ? clamp(guide.z + slot * 34, def.minZ, def.maxZ) - hero.z : 0;
+      ingestPlayerInputForPlayer(
+        world,
+        hero,
+        makeBotInput(hero, {
+          moveX: Math.abs(dx) > 16 ? dx / 56 : 0,
+          moveY: Math.abs(dz) > 12 ? dz / 40 : 0,
+        }),
+      );
+      continue;
+    }
     if (!intent) continue;
     if (Math.abs(hero.input.moveX) > 0.12 || Math.abs(hero.input.moveY) > 0.12) {
       delete town.moveIntents[hero.id];
@@ -301,14 +315,14 @@ export function stepWalkableTown(world: WorldState): void {
     intentSteeredIds.push(hero.id);
   }
 
-  // 2. Step standard 2.5D movement & combat physics (zero friendly-fire, zero town KO)
   stepPhysics(world);
   for (let i = 0; i < world.players.length; i++) {
     const hero = world.players[i];
     if (!hero || !isPveSquadHero(hero) || hero.lifecycle !== 'ALIVE') continue;
-    hero.x = clamp(hero.x, 24 + hero.radius, def.stageWidth - 24 - hero.radius);
     if (hero.y > def.groundY + 120) {
+      hero.x = clamp(hero.x, 2 * hero.radius, def.stageWidth - 2 * hero.radius);
       hero.y = def.groundY - hero.radius;
+      hero.vx = 0;
       hero.vy = 0;
       hero.grounded = true;
       hero.standingPlatformId = 'town_road_floor';
@@ -331,6 +345,5 @@ export function stepWalkableTown(world: WorldState): void {
     }
   }
 
-  // 3. Live sparring-dummy melee hits, DPS tracking & deterministic NPC patrol schedules
   stepTownDummiesAndNpcPatrols(world);
 }

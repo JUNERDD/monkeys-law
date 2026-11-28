@@ -3,6 +3,7 @@ import { isWithinZLane } from '../pve/beltScroll.js';
 import {
   findPlayer,
   isOwnerHostileToVictim,
+  stageDistance,
   type PlayerInput,
   type PlayerState,
   type WorldState,
@@ -26,7 +27,7 @@ export function tryCourierFlee(
     if (!other || other.id === bot.id || other.lifecycle !== 'ALIVE' || other.team !== 'heroes') {
       continue;
     }
-    const d = Math.hypot(other.x - bot.x, other.y - bot.y);
+    const d = stageDistance(world, other, bot);
     if (d < nearestHeroDist) {
       nearestHeroDist = d;
       nearestHero = other;
@@ -36,7 +37,7 @@ export function tryCourierFlee(
   let jump = false;
   if (bot.team === 'neutral' && nearestHero) {
     const away = nearestHero.x >= bot.x ? -1 : 1;
-    moveX = Math.abs(bot.x) > ctx.pbHalfW * 0.65 ? (bot.x > 0 ? -1 : 1) : away;
+    moveX = fleeDirection(bot.x, ctx, away, 0.65);
     if (bot.grounded && nearestHeroDist < 190 && !bot.prevJump && rng() < 0.35) {
       jump = true;
     }
@@ -51,9 +52,23 @@ export function tryCourierFlee(
   }
   return makeBotInput(bot, {
     moveX,
+    moveY:
+      ctx.isBeltPlane &&
+      bot.team === 'heroes' &&
+      nearestHero &&
+      Math.abs(nearestHero.z - bot.z) > 22
+        ? Math.sign(nearestHero.z - bot.z)
+        : 0,
     jump,
     aimX: moveX !== 0 ? (moveX > 0 ? 1 : -1) : bot.facing,
   });
+}
+
+function fleeDirection(x: number, ctx: BotContext, away: number, edgeRatio: number): number {
+  const margin = ctx.isBeltPlane ? 90 : ctx.pbHalfW * (1 - edgeRatio);
+  if (x <= ctx.pb.left + margin) return 1;
+  if (x >= ctx.pb.right - margin) return -1;
+  return away;
 }
 
 /** 4b. Escaping Treasure Mimic AI (`mimic_flee`) */
@@ -69,8 +84,7 @@ export function tryMimicFlee(
     return null;
   }
   const away = nearest.x >= bot.x ? -1 : 1;
-  const nearEdge = Math.abs(bot.x) > ctx.pbHalfW * 0.72;
-  let moveX = nearEdge ? (bot.x > 0 ? -1 : 1) : away;
+  let moveX = fleeDirection(bot.x, ctx, away, 0.72);
   let jump = false;
   let attack = false;
 

@@ -1,5 +1,6 @@
 import {
   ANNOUNCER_VOICE_IDS,
+  PLAYABLE_ANNOUNCER_VOICE_IDS,
   BGM_TRACK_IDS,
   ENGINE_SFX_IDS,
   MOD_SFX_IDS,
@@ -229,7 +230,7 @@ describe('SfxEngine (Arena SFX + Gemini BGM + Bilingual Referee Announcer)', () 
   });
 
   it('plays Gemini BGM loops by phase, supports independent music mute, and ducks BGM during announcer voices', () => {
-    expect(SfxEngine.getSupportedAnnouncerIds()).toEqual(ANNOUNCER_VOICE_IDS);
+    expect(SfxEngine.getSupportedAnnouncerIds()).toEqual(PLAYABLE_ANNOUNCER_VOICE_IDS);
     expect(SfxEngine.getSupportedBgmTrackIds()).toEqual(BGM_TRACK_IDS);
     expect(resolveBgmTrackForPhase('LOBBY_WARMUP')).toBe('lobby');
     expect(resolveBgmTrackForPhase('WISH_PHASE')).toBe('lobby');
@@ -424,13 +425,13 @@ describe('SfxEngine (Arena SFX + Gemini BGM + Bilingual Referee Announcer)', () 
 
       // Unmuting, playing again, then calling dispose() stops clip and detaches handlers
       engine.setMuted(false);
-      expect(engine.playAnnouncer('announce_star_ko')).toBe(true);
-      const starClip = mediaBySrc.get('/audio/announcer/star-ko.mp3')!;
-      expect(starClip.paused).toBe(false);
+      expect(engine.playAnnouncer('announce_boss_warning')).toBe(true);
+      const bossClip = mediaBySrc.get('/audio/announcer/boss-warning.mp3')!;
+      expect(bossClip.paused).toBe(false);
       engine.dispose();
-      expect(starClip.paused).toBe(true);
-      expect(starClip.onended).toBeNull();
-      expect(starClip.onerror).toBeNull();
+      expect(bossClip.paused).toBe(true);
+      expect(bossClip.onended).toBeNull();
+      expect(bossClip.onerror).toBeNull();
       expect(engine.isBgmDucked()).toBe(false);
     });
 
@@ -447,7 +448,7 @@ describe('SfxEngine (Arena SFX + Gemini BGM + Bilingual Referee Announcer)', () 
       ]);
     });
 
-    it('switches between EN and ZH announcer audio paths for all 23 AnnouncerVoiceIds via setLocale()', () => {
+    it('switches between EN and ZH announcer audio paths for playable callouts via setLocale()', () => {
       expect(ANNOUNCER_VOICE_IDS).toHaveLength(23);
       expect(ANNOUNCER_VOICE_IDS).toContain('announce_combo');
       expect(ANNOUNCER_VOICE_IDS).toContain('announce_ultimate');
@@ -474,23 +475,29 @@ describe('SfxEngine (Arena SFX + Gemini BGM + Bilingual Referee Announcer)', () 
       });
 
       expect(engine.getLocale()).toBe('en');
-      expect(engine.playAnnouncer('announce_ultimate')).toBe(true);
-      const enUlt = mediaBySrc.get('/audio/announcer/ultimate.mp3');
-      expect(enUlt).toBeDefined();
-      expect(enUlt?.playCount).toBe(1);
-      enUlt?.onended?.();
+      for (const id of ANNOUNCER_VOICE_IDS) {
+        if (!PLAYABLE_ANNOUNCER_VOICE_IDS.some((playable) => playable === id)) {
+          expect(engine.playAnnouncer(id)).toBe(false);
+        }
+      }
+      expect(mediaBySrc.size).toBe(0);
+      expect(engine.playAnnouncer('announce_ready')).toBe(true);
+      const readyClip = mediaBySrc.get('/audio/announcer/ready.mp3');
+      expect(readyClip).toBeDefined();
+      expect(readyClip?.playCount).toBe(1);
+      readyClip?.onended?.();
 
       // Switch to zh-CN -> loads /audio/announcer/zh/*.mp3 independently from EN pool
       engine.setLocale('zh-CN');
       expect(engine.getLocale()).toBe('zh-CN');
-      for (const id of ANNOUNCER_VOICE_IDS) {
+      for (const id of PLAYABLE_ANNOUNCER_VOICE_IDS) {
         now += 300;
         expect(engine.playAnnouncer(id)).toBe(true);
       }
 
       expect(mediaBySrc.get('/audio/announcer/zh/ready.mp3')?.playCount).toBe(1);
-      expect(mediaBySrc.get('/audio/announcer/zh/combo.mp3')?.playCount).toBe(1);
-      expect(mediaBySrc.get('/audio/announcer/zh/ultimate.mp3')?.playCount).toBe(1);
+      expect(mediaBySrc.has('/audio/announcer/zh/combo.mp3')).toBe(false);
+      expect(mediaBySrc.has('/audio/announcer/zh/ultimate.mp3')).toBe(false);
       expect(mediaBySrc.get('/audio/announcer/zh/event.mp3')?.playCount).toBe(1);
       expect(mediaBySrc.get('/audio/announcer/zh/boss-warning.mp3')?.playCount).toBe(1);
       expect(mediaBySrc.get('/audio/announcer/zh/easter-egg.mp3')?.playCount).toBe(1);

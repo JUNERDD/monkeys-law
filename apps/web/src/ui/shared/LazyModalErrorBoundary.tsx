@@ -1,3 +1,4 @@
+import { gameMenuScope } from './gameKeyboard.js';
 import { Component, Suspense, createContext, createElement, lazy, useContext } from 'react';
 import type { ComponentType, ErrorInfo, JSX, ReactNode } from 'react';
 import { useI18n } from '../../i18n/index.js';
@@ -68,6 +69,8 @@ export function LazyModalLoadingFallback({
       className={`pointer-events-none fixed inset-0 flex items-center justify-center p-4 ${
         zIndex === 'top' ? 'z-50' : 'z-40'
       }`}
+      ref={gameMenuScope}
+      data-modal-layer={zIndex}
       role="status"
       aria-live="polite"
       data-testid="lazy-modal-loading"
@@ -100,6 +103,8 @@ export function LazyModalErrorCard({
       className={`fixed inset-0 flex items-center justify-center bg-[var(--surface-scrim-matte)] p-4 ${
         zIndex === 'top' ? 'z-50' : 'z-40'
       }`}
+      ref={gameMenuScope}
+      data-modal-layer={zIndex}
       role="alertdialog"
       aria-modal="true"
       data-testid="lazy-modal-error-card"

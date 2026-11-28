@@ -424,26 +424,17 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
     const mainA = createMockCtx();
     drawVictimHitFlashOverlay(mainA.typedCtx, peachy, 22, 55, 0);
     const sctx = scratchSurfaces[0]!.mock.ctx;
-    const ellipseCallsAtT0 = sctx.ellipse.mock.calls.length;
     const translateCallsAtT0 = sctx.translate.mock.calls.map((c) => [...c]);
 
-    sctx.ellipse.mockClear();
     sctx.translate.mockClear();
     const mainB = createMockCtx();
     drawVictimHitFlashOverlay(mainB.typedCtx, peachy, 22, 55, 0.175, handRig, handPalette, false);
-    const ellipseCallsWithHandsAndTime = sctx.ellipse.mock.calls.length;
     const translateCallsWithHandsAndTime = sctx.translate.mock.calls.map((c) => [...c]);
 
-    // Back + front hands add hand ellipses & hand pose translations at live time = 0.175
-    expect(ellipseCallsWithHandsAndTime).toBeGreaterThan(ellipseCallsAtT0);
+    // The live hand anchors must both contribute to the same silhouette as the body.
     expect(translateCallsWithHandsAndTime).not.toEqual(translateCallsAtT0);
-    expect(
-      translateCallsWithHandsAndTime.some(
-        ([x, y]) =>
-          Math.abs((x as number) - handRig.front.x) < 1e-4 &&
-          Math.abs((y as number) - handRig.front.y) < 1e-4,
-      ),
-    ).toBe(true);
+    expect(sctx.translate).toHaveBeenCalledWith(handRig.front.x, handRig.front.y);
+    expect(sctx.translate).toHaveBeenCalledWith(handRig.back.x, handRig.back.y);
   });
 
   it('caches per-frame gradients via WeakMap across floating text, minimap, zones, beams, and bowling ball', () => {

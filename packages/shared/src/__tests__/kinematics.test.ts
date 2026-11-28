@@ -78,7 +78,6 @@ function makeEnv(
   overrides: {
     readonly platforms?: LocomotionStepEnv['platforms'];
     readonly beltPlane?: LocomotionStepEnv['arena']['beltPlane'];
-    readonly scrollBounds?: LocomotionStepEnv['arena']['scrollBounds'];
   } = {},
 ): LocomotionStepEnv {
   return {
@@ -89,7 +88,6 @@ function makeEnv(
       gravityY: GRAVITY_Y,
       beltPlane: overrides.beltPlane,
       worldBounds: { left: -3000, right: 3000, top: -2000, bottom: 2000 },
-      scrollBounds: overrides.scrollBounds ?? null,
     },
     zone: {
       speedMult: 1,
@@ -362,7 +360,7 @@ describe('Shared Kinematics Kernel & PackedPlayer Telemetry Contract', () => {
     expect(dropState.dropThroughTicks).toBe(DROP_THROUGH_TICKS);
   });
 
-  it('supports conveyor carry, 2.5D belt-scroll Z clamp, scrollBounds clamp, and busy melee steering', () => {
+  it('supports conveyor carry, free horizontal belt travel, depth limits, and busy melee steering', () => {
     const conv = makePlatform({ id: 'conv', kind: 'conveyor', conveyorSpeed: 180 });
     const cs = makeLocomotionState({ standingPlatformId: 'conv' });
     stepPlayerLocomotionTick(
@@ -372,11 +370,10 @@ describe('Shared Kinematics Kernel & PackedPlayer Telemetry Contract', () => {
     );
     expect(cs.x).toBeCloseTo(180 * (1 / 30), 4);
 
-    // 2.5D belt-scroll Z walking & clamping + horizontal scrollBounds clamping
+    // Walking reaches the lane edge while horizontal travel continues along the stage.
     const beltState = makeLocomotionState({ x: 390, z: 135, speedMult: 1.5 });
     const beltEnv = makeEnv({
       beltPlane: { minZ: -140, maxZ: 140, groundY: 200 },
-      scrollBounds: { minX: 100, maxX: 420 },
     });
     stepPlayerLocomotionTick(
       beltState,
@@ -384,7 +381,15 @@ describe('Shared Kinematics Kernel & PackedPlayer Telemetry Contract', () => {
       beltEnv,
     );
     expect(beltState.z).toBe(140);
-    expect(beltState.x).toBeLessThanOrEqual(420 - beltState.radius);
+    for (let i = 0; i < 10; i++) {
+      stepPlayerLocomotionTick(
+        beltState,
+        { moveX: 1, moveY: 1, latchedMoveX: 0, latchedMoveY: 0, jumpPressed: false },
+        beltEnv,
+      );
+    }
+    expect(beltState.x).toBeGreaterThan(420);
+    expect(beltState.z).toBe(140);
 
     // Busy melee attack still allows steering without flipping facing or overwriting actionState
     expect(isLocomotionActionBusy('jab_1')).toBe(true);

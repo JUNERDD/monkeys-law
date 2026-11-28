@@ -37,6 +37,8 @@ export function stepPlayerVsPlayerCollisions(
       if (!b || b.lifecycle !== 'ALIVE') {
         continue;
       }
+      // Co-op partners can cross paths in the same lane, including a returning scout.
+      if (world.arena.beltPlane && a.team === 'heroes' && b.team === 'heroes') continue;
       if (!isWithinZLane(world, a.z, b.z, BELT_MELEE_Z_TOLERANCE)) {
         continue;
       }

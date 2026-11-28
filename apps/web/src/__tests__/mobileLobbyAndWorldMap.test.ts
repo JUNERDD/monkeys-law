@@ -266,6 +266,35 @@ describe('Unified 960px / touch compact breakpoint across Lobby, rails, and mobi
     expect(readDeviceCapabilities().isShortLandscape).toBe(false);
   });
 
+  it('only offers shareable room invites for online sessions on desktop and mobile', () => {
+    for (const viewport of [
+      { width: 1920, height: 1080 },
+      { width: 844, height: 390, coarsePointer: true },
+    ]) {
+      stubViewport(viewport);
+      const roomState = makeRoomState({ roomCode: 'CROWN' });
+      for (const isLocalSolo of [true, false]) {
+        const html = renderWithLocale(
+          'en',
+          createElement(LobbyOverlay, {
+            roomState,
+            localPlayerId: 'p1',
+            isHost: true,
+            isLocalSolo,
+            selectedFighterId: 'bramble',
+            onSelectFighter: vi.fn(),
+            onUpdateConfig: vi.fn(),
+            onStartMatch: vi.fn(),
+            onOpenByok: vi.fn(),
+            onLeaveRoom: vi.fn(),
+          }),
+        );
+        expect(html.includes('aria-label="Copy invite')).toBe(!isLocalSolo);
+        expect(html.includes('CROWN')).toBe(!isLocalSolo);
+      }
+    }
+  });
+
   it('shows LobbyMobileBars (>=40px tap targets) and hides LobbyDesktopBar/desktop rails on 844x390 and 915x412', () => {
     for (const [width, height] of [
       [844, 390],
@@ -431,7 +460,7 @@ describe('Unified 960px / touch compact breakpoint across Lobby, rails, and mobi
         onClose: () => {},
       }),
     );
-    expect(trayHtml).toContain('env(safe-area-inset-bottom');
+    expect(trayHtml).toContain('va-dialog-scrim');
     expect(trayHtml).toContain('min-h-10 min-w-10');
   });
 });
@@ -676,6 +705,37 @@ describe('TouchPanZoomController (8px drag threshold, pinch zoom & clamp, double
 });
 
 describe('WorldMap compact layout, >=40px tap targets, unscaled outer chrome, and non-hover labels', () => {
+  it('skips locked map stops and enters the selected town with keyboard activation', () => {
+    const pveState = makePveState({ currentNodeId: 'node_town_oakhaven' });
+    const enter = vi.fn();
+    const select = vi.fn();
+    const tree = captureElementTree('en', () =>
+      createElement(WorldMapOverlay, {
+        pveState,
+        isHost: true,
+        onSelectNode: select,
+        onEnterNode: enter,
+      }),
+    );
+    const selected = findElements(
+      tree,
+      (el) => el.props['data-testid'] === 'map-node-node_town_oakhaven',
+    )[0]!;
+    const activate = selected.props['onClick'] as (ev: { detail: number }) => void;
+    activate({ detail: 1 });
+    expect(select).toHaveBeenCalledWith('node_town_oakhaven');
+    expect(enter).not.toHaveBeenCalled();
+    activate({ detail: 0 });
+    expect(enter).toHaveBeenCalledWith('node_town_oakhaven');
+    const locked = findElements(
+      tree,
+      (el) =>
+        el.type === 'button' && String(el.props['aria-label']).toLowerCase().includes('locked'),
+    );
+    expect(locked.length).toBeGreaterThan(0);
+    expect(locked.every((pin) => pin.props['tabIndex'] === -1)).toBe(true);
+  });
+
   it('renders full-stage touch-none map plane, compact bottom drawer, >=40px buttons, and visible labels on available/current nodes', () => {
     stubViewport({ width: 375, height: 667, coarsePointer: true });
     const pveState = makePveState();

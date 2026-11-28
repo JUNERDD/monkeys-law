@@ -127,7 +127,7 @@ export function createPveDryRunWorld(
     pve.scrollBounds = {
       minX: activeZone?.lockMinX ?? 0,
       maxX: activeZone?.lockMaxX ?? Math.min(scrollSpec.stageWidth, 1600),
-      locked: true,
+      locked: false,
       goArrow: false,
       zoneIndex: 0,
       totalZones: Math.max(1, scrollSpec.zones.length),

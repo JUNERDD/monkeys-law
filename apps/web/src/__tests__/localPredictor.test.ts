@@ -171,7 +171,7 @@ describe('LocalPlayerPredictor & SnapshotInterpolator integration', () => {
     expect(afterLan.jumpsLeft).toBe(1);
   });
 
-  it('mirrors invertControls, honors speed/jump/gravity multipliers, and clamps 2.5D belt-scroll Z + scrollBounds', () => {
+  it('mirrors invertControls, honors speed/jump/gravity multipliers, and keeps belt depth clamped while crossing a legacy encounter boundary', () => {
     const predictor = new LocalPlayerPredictor();
     const beltSnap = makeDeckSnapshot(
       1,
@@ -209,20 +209,18 @@ describe('LocalPlayerPredictor & SnapshotInterpolator integration', () => {
     );
     predictor.onServerSnapshot(beltSnap, 'p1', 1000);
 
-    // With invertControls=true, raw moveX=-1 moves +X (clamped to scrollBounds.maxX - radius)
-    // and raw moveY=-1 moves +Z (clamped to beltPlane.maxZ = 140)
+    // Inverted X crosses the old encounter edge while inverted depth stays on the road.
     predictor.recordInputFrame(makeInput(1, { moveX: -1, moveY: -1 }));
     let res = predictor.sample(1034, DT, 'p1')!;
     expect(res.facing).toBe(1);
     expect(res.x).toBeGreaterThan(490);
-    expect(res.x).toBeLessThanOrEqual(520 - 22);
     expect(res.z).toBeGreaterThan(120);
 
-    for (let i = 2; i <= 5; i++) {
+    for (let i = 2; i <= 7; i++) {
       predictor.recordInputFrame(makeInput(i, { moveX: -1, moveY: -1 }));
       res = predictor.sample(1034 + i * 34, DT, 'p1')!;
     }
-    expect(res.x).toBeCloseTo(520 - 22, 2);
+    expect(res.x).toBeGreaterThan(520);
     expect(res.z).toBe(140);
   });
 

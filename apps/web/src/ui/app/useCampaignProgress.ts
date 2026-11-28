@@ -15,6 +15,7 @@ import {
   mergeAndPersistCampaignProgress,
   mergeCampaignProgress,
   parseCampaignProgressJson,
+  saveLocalCampaignProgress,
 } from './campaignProgressStorage.js';
 import type { IncomingCampaignProgress, LocalCampaignProgress } from './campaignProgressStorage.js';
 import {
@@ -27,6 +28,7 @@ import { shouldSyncCampaignProgressInPhase } from './pveSessionHelpers.js';
 export interface UseCampaignProgressResult {
   readonly campaignProgress: LocalCampaignProgress;
   readonly sketchBrawlMatches: number;
+  readonly replaceCampaignProgress: (next: LocalCampaignProgress) => boolean;
   readonly recordSketchBrawlMatchCompleted: () => void;
   readonly mergeServerPveProgress: (
     pveState: PackedPveState | undefined,
@@ -52,6 +54,15 @@ export function useCampaignProgress(
     loadSketchBrawlMatchCount(),
   );
   const [epochProfileId] = useState<string>(() => loadOrCreateEpochProfileId());
+
+  const replaceCampaignProgress = useCallback(
+    (next: LocalCampaignProgress) => {
+      if (isInRoom || !saveLocalCampaignProgress(next)) return false;
+      setCampaignProgress(next);
+      return true;
+    },
+    [isInRoom],
+  );
 
   const recordSketchBrawlMatchCompleted = useCallback(() => {
     const nextCount = incrementSketchBrawlMatchCount();
@@ -230,6 +241,7 @@ export function useCampaignProgress(
     campaignProgress,
     sketchBrawlMatches,
     recordSketchBrawlMatchCompleted,
+    replaceCampaignProgress,
     mergeServerPveProgress,
   };
 }

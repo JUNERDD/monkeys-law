@@ -78,6 +78,7 @@ export const OracleProphecySnapshotSchema = z
 
 export type OracleProphecySnapshot = z.infer<typeof OracleProphecySnapshotSchema>;
 
+/** Encounter footprint and progress hint. The chapter road defines the physical movement space. */
 export const PveScrollBoundsSchema = z
   .object({
     minX: z.number().finite(),

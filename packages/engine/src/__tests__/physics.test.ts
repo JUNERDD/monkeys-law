@@ -1258,12 +1258,13 @@ describe('30Hz Side-View Physics, Combat Kit, Specials, Shields, Ledges & Blast 
 
     const world = machine.world;
     const hero = world.players.find((p) => p.id === 'h1')!;
-    hero.x = -300;
-    hero.y = 214;
+    const roadY = world.arena.beltPlane!.groundY;
+    hero.y = roadY - hero.radius;
+    hero.z = 0;
     hero.vx = 0;
     hero.vy = 0;
     hero.grounded = true;
-    hero.standingPlatformId = 'keep_court_left';
+    hero.standingPlatformId = 'belt_road_floor';
     hero.invulnTicks = 0;
 
     // Remove spawned wave minions so only our controlled courier & boss interact with the acid_pool
@@ -1275,8 +1276,8 @@ describe('30Hz Side-View Physics, Combat Kit, Specials, Shields, Ledges & Blast 
       name: 'Wandering Peach Courier',
       fighterId: 'peachy',
       isBot: true,
-      x: -265,
-      y: 214,
+      x: hero.x + 35,
+      y: hero.y,
       team: 'neutral',
       role: 'courier',
       enemyKind: 'peach_courier',
@@ -1284,15 +1285,15 @@ describe('30Hz Side-View Physics, Combat Kit, Specials, Shields, Ledges & Blast 
       maxHp: 100,
     });
     courier.grounded = true;
-    courier.standingPlatformId = 'keep_court_left';
+    courier.standingPlatformId = 'belt_road_floor';
 
     const boss = createPlayerState({
       id: 'boss_b6',
       name: 'Test Boss',
       fighterId: 'aubergoliath',
       isBot: true,
-      x: -335,
-      y: 214,
+      x: hero.x - 35,
+      y: hero.y,
       team: 'enemies',
       role: 'boss',
       enemyKind: 'warden_crag',
@@ -1300,7 +1301,7 @@ describe('30Hz Side-View Physics, Combat Kit, Specials, Shields, Ledges & Blast 
       maxHp: 200,
     });
     boss.grounded = true;
-    boss.standingPlatformId = 'keep_court_left';
+    boss.standingPlatformId = 'belt_road_floor';
     world.players.push(courier, boss);
 
     world.pve!.mercyCourierId = courier.id;

@@ -31,7 +31,6 @@ export interface KinematicsArenaEnv {
   readonly gravityY: number;
   readonly beltPlane: BeltPlane | undefined;
   readonly worldBounds: BlastZone;
-  readonly scrollBounds: { readonly minX: number; readonly maxX: number } | null;
 }
 export interface KinematicsZoneEnv {
   readonly speedMult: number;
@@ -204,10 +203,8 @@ export function stepPlayerKinematicsBody(
   const v = clampVector2D(b.vx, b.vy, sim.TERMINAL_SPEED);
   b.vx = v.x;
   b.vy = v.y;
-  const { scrollBounds: sb, worldBounds: wb } = ar;
-  const left = sb ? Math.max(wb.left, sb.minX + b.radius) : wb.left;
-  const right = sb ? Math.min(wb.right, sb.maxX - b.radius) : wb.right;
-  b.x = clamp(b.x + b.vx * dt, left, Math.max(left, right));
+  const wb = ar.worldBounds;
+  b.x = clamp(b.x + b.vx * dt, wb.left, wb.right);
   b.y = clamp(b.y + b.vy * dt, wb.top, wb.bottom);
 }
 

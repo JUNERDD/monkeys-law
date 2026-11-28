@@ -1,3 +1,4 @@
+import { gameMenuScope } from '../shared/gameKeyboard.js';
 import { WISH_WIRE_MAX_LEN, getSovereignSealDef } from '@monkeys-law/shared';
 import type { PackedCrossroadsState, PackedPveState } from '@monkeys-law/shared';
 import { memo, useState } from 'react';
@@ -57,6 +58,7 @@ function CrossroadsBargainModalInner({
 
   return (
     <div
+      ref={gameMenuScope}
       role="dialog"
       aria-modal="true"
       aria-label={messages.pve.crossroadsTitle}

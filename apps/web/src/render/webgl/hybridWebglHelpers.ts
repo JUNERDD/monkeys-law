@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from '../attractMode.js';
 import type { ServerSnapshot } from '@monkeys-law/shared';
 import type { ResolvedGraphicsProfile } from '../arena/types.js';
 import type { CanvasArenaRenderer } from '../arenaRenderer.js';
@@ -45,6 +46,7 @@ export interface MutableCompositePassOptions {
   backingWidth: number;
   backingHeight: number;
   enableVignette: boolean;
+  enableDistortion?: boolean;
   vignetteColor: string;
   themeTint: string | null;
 }
@@ -113,6 +115,7 @@ export function populateHybridCompositeOptions(
   opts.backingWidth = backingWidth;
   opts.backingHeight = backingHeight;
   opts.enableVignette = profile.enableBackdropVignette;
+  opts.enableDistortion = profile.enableScreenShake && !prefersReducedMotion();
   opts.vignetteColor = resolveMapTheme(frame?.arena.mapId).vignetteEdge;
   opts.themeTint = frame?.arena.themeTint ?? null;
 }
