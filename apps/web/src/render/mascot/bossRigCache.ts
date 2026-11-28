@@ -6,6 +6,7 @@ import {
   resolveCelContextScale,
 } from '../celSpriteCacheUtils.js';
 import { CEL_INK, CEL_INNER_LINE, getContourWidth } from './celArtStyle.js';
+import { isHitFlashScratchContext } from './hitFlashScratch.js';
 
 export interface RigRenderContext {
   readonly mapId?: MapId;
@@ -81,6 +82,12 @@ export function drawCachedRigPart(
   bakeFn: (targetCtx: CanvasRenderingContext2D) => void,
   maxSpriteScale = 2,
 ): void {
+  // Never allocate/leak OffscreenCanvas LRU entries keyed to the ephemeral hitFlashScratch ctx;
+  // draw vector silhouette directly onto the 160x160 scratch surface instead.
+  if (isHitFlashScratchContext(ctx)) {
+    bakeFn(ctx);
+    return;
+  }
   const lru = tier === 'boss' ? bossRigLru : minionRigLru;
   const rawScale = resolveCelContextScale(ctx);
   const rasterScale = quantizeEntityRasterScale(rawScale, worldW, worldH, maxSpriteScale);

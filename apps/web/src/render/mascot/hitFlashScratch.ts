@@ -62,6 +62,10 @@ function acquireHitFlashScratch(): ScratchEntry | null {
   return (cachedScratch = null);
 }
 
+export function isHitFlashScratchContext(ctx: CanvasRenderingContext2D): boolean {
+  return cachedScratch !== null && cachedScratch.ctx === ctx;
+}
+
 export function clearHitFlashScratch(): void {
   if (cachedScratch) {
     cachedScratch.surface.width = 0;

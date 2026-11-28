@@ -936,6 +936,11 @@ describe('M2 Cel Rigs, Challengers, Awakening, M1 Cutscenes & M3 Walkable Towns'
       expect(getBossRigCacheSize(bundle.ctx)).toBe(0);
       expect(getMinionRigCacheSize(bundle.ctx)).toBe(0);
       expect(getTownBackdropCacheSize(bundle.ctx)).toBe(0);
+      // Every baked quality-cache OffscreenCanvas surface must be zero-sized after clearArenaQualityCaches
+      for (const surface of createdOffscreens) {
+        expect(surface.width).toBe(0);
+        expect(surface.height).toBe(0);
+      }
 
       renderer.dispose();
     });
