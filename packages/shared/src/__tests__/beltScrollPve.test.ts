@@ -3,12 +3,17 @@ import {
   COMPANION_CATALOG,
   COMPANION_IDS,
   CROSSROADS_ENCOUNTER_IDS,
+  CrossroadsChoiceDefSchema,
+  CYCLE2_SIDE_QUEST_IDS,
+  CYCLE2_SIDE_QUEST_SCROLL_STAGES,
   ClientMessageSchema,
   DEFAULT_PVE_WEAPON_ID,
   ForgedPveGearSchema,
+  LOCAL_TOWN_RESIDENT_IDS,
   MAIN_CHAPTER_IDS,
   MAP_PICKUP_KINDS,
   MAP_PROP_KINDS,
+  NG1_MAIN_CHAPTER_IDS,
   PVE_ARMORY_WEAPONS,
   PVE_ARMORY_WEAPON_IDS,
   PVE_BOUNTY_CATALOG,
@@ -23,6 +28,7 @@ import {
   PVE_MOUNT_KINDS,
   PVE_NPC_CATALOG,
   PVE_NPC_IDS,
+  PVE_SCROLL_MAX_STAGE_WIDTH,
   PVE_SCROLL_STAGES,
   PVE_TOWN_BUFF_CATALOG,
   PVE_TOWN_BUFF_IDS,
@@ -30,10 +36,15 @@ import {
   PVE_TOWN_IDS,
   PVE_WORLD_MAP_NODES,
   PVE_WORLD_MAP_NODE_IDS,
+  SOVEREIGN_SEAL_IDS,
   SensoryEventSchema,
   SetTeamModCommandSchema,
   SpawnLootCommandSchema,
+  StoryDialogueLineSchema,
+  TOWN_INTERACTIVE_PROP_KINDS,
+  WALKABLE_TOWN_STAGES,
   WORLD_COORD_MAX,
+  WalkableTownStageDefSchema,
   getCompanionDef,
   getCrossroadsEncounter,
   getEnemyArchetype,
@@ -47,6 +58,7 @@ import {
   getPveScrollStage,
   getPveTownBuffDef,
   getPveTownDef,
+  getWalkableTownStage,
   getWorldMapNode,
   isCampaignMissionId,
   isMainChapterId,
@@ -100,24 +112,26 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
     }
   });
 
-  it('validates all 16 expanded Belt-Scroll Stages (8800..13600px, 5..7 zones) with camps, defense waves & elevated platforms', () => {
-    expect(PVE_SCROLL_STAGES).toHaveLength(16);
+  it('validates all 20 Belt-Scroll Stages (8800..15200px, 5..8 zones) + 4 Cycle 2 Rift scroll stages with camp dialogues', () => {
+    expect(PVE_SCROLL_STAGES).toHaveLength(20);
+    expect(CYCLE2_SIDE_QUEST_SCROLL_STAGES).toHaveLength(4);
     const propKindSet = new Set<string>(MAP_PROP_KINDS);
     const mountKindSet = new Set<string>(PVE_MOUNT_KINDS);
     const npcIdSet = new Set<string>(PVE_NPC_IDS);
     const buffIdSet = new Set<string>(PVE_TOWN_BUFF_IDS);
+    const ng1Set = new Set<string>(NG1_MAIN_CHAPTER_IDS);
 
     for (const chapterId of MAIN_CHAPTER_IDS) {
       const stage = getPveScrollStage(chapterId);
       expect(stage.missionId).toBe(chapterId);
       expect(stage.stageWidth).toBeGreaterThanOrEqual(8800);
-      expect(stage.stageWidth).toBeLessThanOrEqual(13600);
+      expect(stage.stageWidth).toBeLessThanOrEqual(PVE_SCROLL_MAX_STAGE_WIDTH);
       expect(stage.stageWidth).toBeLessThanOrEqual(WORLD_COORD_MAX);
       expect(stage.beltPlane.minZ).toBe(-140);
       expect(stage.beltPlane.maxZ).toBe(140);
       expect(stage.beltPlane.groundY).toBe(220);
       expect(stage.zones.length).toBeGreaterThanOrEqual(5);
-      expect(stage.zones.length).toBeLessThanOrEqual(7);
+      expect(stage.zones.length).toBeLessThanOrEqual(8);
 
       let hasWayfarerCamp = false;
       let hasElevatedPlatforms = false;
@@ -170,6 +184,20 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
           expect(npcIdSet.has(z.campEncounter!.npcId)).toBe(true);
           expect(z.campEncounter!.healPct).toBeGreaterThan(0);
           expect(z.campEncounter!.bonusGold).toBeGreaterThan(0);
+          expect(z.campEncounter!.rescueDialogue?.length).toBeGreaterThanOrEqual(1);
+          for (const line of z.campEncounter!.rescueDialogue ?? []) {
+            expect(StoryDialogueLineSchema.safeParse(line).success).toBe(true);
+          }
+          if (ng1Set.has(chapterId)) {
+            expect(z.campEncounter!.cycle2Dialogue?.length).toBeGreaterThanOrEqual(1);
+            const realHeroNameRe =
+              /\b(Bramble|Volt Bean|Aubergoliath|Peachy|Zestlock|Gilded)\b|莓刃|电光豆|茄巨霸|蜜桃|青柠|镀金锁爵/;
+            for (const line of z.campEncounter!.cycle2Dialogue ?? []) {
+              expect(StoryDialogueLineSchema.safeParse(line).success).toBe(true);
+              expect(line.text).not.toMatch(realHeroNameRe);
+              expect(line.textZh).not.toMatch(realHeroNameRe);
+            }
+          }
           if (z.campEncounter!.grantBuffId) {
             expect(buffIdSet.has(z.campEncounter!.grantBuffId)).toBe(true);
           }
@@ -183,12 +211,32 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
       expect(hasElevatedPlatforms).toBe(true);
       expect(stage.zones[stage.zones.length - 1]?.kind).toBe('boss_arena');
     }
+
+    const ch18Stage = getPveScrollStage('ch18_six_realm_bridge');
+    expect(ch18Stage.biomeTheme).toBe('six_bridges');
+    expect(ch18Stage.stageWidth).toBe(15200);
+
+    // INV-2: Gorim Ch 16 camp carries the Backup Guild Chronometer Casing safeguard
+    const ch16Camp = getPveScrollStage('ch8_astral_colosseum').zones.find(
+      (z) => z.kind === 'wayfarer_camp',
+    )?.campEncounter;
+    expect(ch16Camp?.npcId).toBe('smith_gorim');
+    expect(ch16Camp?.rescueDialogue?.some((l) => /chronometer/i.test(l.text))).toBe(true);
+    expect(ch16Camp?.rescueDialogue?.some((l) => /时计/.test(l.textZh))).toBe(true);
+    expect(ch16Camp?.cycle2Dialogue?.some((l) => /chronometer/i.test(l.text))).toBe(true);
+    expect(ch16Camp?.cycle2Dialogue?.some((l) => /时计/.test(l.textZh))).toBe(true);
+
+    for (const sq2Id of CYCLE2_SIDE_QUEST_IDS) {
+      const stage = getPveScrollStage(sq2Id);
+      expect(stage).toBeDefined();
+      expect(stage!.zones.length).toBe(3);
+    }
   });
 
-  it('validates the 6-Kingdom Overworld Map DAG (32 nodes), 4 Sanctuary Towns, 6 NPCs, 4 Buffs, 6 Curios, 10 Bounties & 12 Crossroads', () => {
+  it('validates the 6-Kingdom Overworld Map DAG (42 nodes), 6 Walkable Sanctuary Towns, 6 Guild + 6 Local NPCs & 12 3-Choice Crossroads', () => {
     expect(PVE_KINGDOMS).toHaveLength(6);
-    expect(PVE_WORLD_MAP_NODE_IDS).toHaveLength(32);
-    expect(PVE_WORLD_MAP_NODES).toHaveLength(32);
+    expect(PVE_WORLD_MAP_NODE_IDS).toHaveLength(42);
+    expect(PVE_WORLD_MAP_NODES).toHaveLength(42);
     expect(getInitialUnlockedMapNodeIds()).toEqual(['node_ch1_keep', 'node_town_oakhaven']);
 
     const counts = { stage: 0, town: 0, shop: 0, crossroads: 0, shrine: 0 };
@@ -217,12 +265,15 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
         townIdsSeen.add(node.townId!);
       }
     }
-    expect(counts).toEqual({ stage: 16, town: 4, shop: 3, crossroads: 3, shrine: 6 });
-    expect(townIdsSeen.size).toBe(4);
+    expect(counts).toEqual({ stage: 20, town: 6, shop: 3, crossroads: 3, shrine: 10 });
+    expect(townIdsSeen.size).toBe(6);
 
-    // 4 Sanctuary Towns, 6 NPCs, 4 Inn Buffs, 6 Curios, 10 Bounties
-    expect(PVE_TOWN_IDS).toHaveLength(4);
-    expect(PVE_TOWN_CATALOG).toHaveLength(4);
+    // 6 Sanctuary Towns + 6 Walkable Town Stage Defs (all 11 prop kinds & 6 local residents)
+    expect(PVE_TOWN_IDS).toHaveLength(6);
+    expect(PVE_TOWN_CATALOG).toHaveLength(6);
+    expect(WALKABLE_TOWN_STAGES).toHaveLength(6);
+    const seenPropKinds = new Set<string>();
+    const seenResidents = new Set<string>();
     for (const town of PVE_TOWN_CATALOG) {
       expect(getPveTownDef(town.id)).toBe(town);
       expect(town.nameZh.trim().length).toBeGreaterThan(0);
@@ -235,7 +286,23 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
         expect(getPveCurioOfferDef(curioId)).toBeDefined();
       for (const bountyId of town.availableBountyIds)
         expect(getPveBountyDef(bountyId)).toBeDefined();
+
+      const walkable = getWalkableTownStage(town.id);
+      expect(WalkableTownStageDefSchema.safeParse(walkable).success).toBe(true);
+      const realHeroNameRe =
+        /\b(Bramble|Volt Bean|Aubergoliath|Peachy|Zestlock|Gilded)\b|莓刃|电光豆|茄巨霸|蜜桃|青柠|镀金锁爵/;
+      for (const p of walkable.props) seenPropKinds.add(p.kind);
+      for (const sched of walkable.npcSchedules) {
+        expect(sched.ambientBarkCycle2).not.toMatch(realHeroNameRe);
+        expect(sched.ambientBarkCycle2Zh).not.toMatch(realHeroNameRe);
+        if ((LOCAL_TOWN_RESIDENT_IDS as readonly string[]).includes(sched.npcId)) {
+          seenResidents.add(sched.npcId);
+        }
+      }
     }
+    expect(seenPropKinds).toEqual(new Set(TOWN_INTERACTIVE_PROP_KINDS));
+    expect(seenResidents).toEqual(new Set(LOCAL_TOWN_RESIDENT_IDS));
+    expect(getWalkableTownStage('town_starlight_cloister').gravityMult).toBe(0.88);
 
     expect(PVE_NPC_IDS).toHaveLength(6);
     expect(PVE_NPC_CATALOG).toHaveLength(6);
@@ -278,17 +345,22 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
 
     expect(CROSSROADS_ENCOUNTER_IDS).toHaveLength(12);
     expect(PVE_CROSSROADS_ENCOUNTERS).toHaveLength(12);
+    const crossroadsSeals = new Set<string>();
     for (const enc of PVE_CROSSROADS_ENCOUNTERS) {
       expect(getCrossroadsEncounter(enc.id)).toBe(enc);
       expect(enc.npcNameZh.trim().length).toBeGreaterThan(0);
       expect(enc.promptZh.trim().length).toBeGreaterThan(0);
       expect(enc.wishHintZh.trim().length).toBeGreaterThan(0);
-      expect(enc.choices).toHaveLength(2);
+      expect(enc.choices).toHaveLength(3);
+      expect(enc.choices[2]?.tone).toBe('paradox_insight');
+      if (enc.choices[2]?.grantsSealId) crossroadsSeals.add(enc.choices[2].grantsSealId);
       for (const ch of enc.choices) {
+        const { fallbackOutcome, ...schemaInput } = ch;
+        expect(CrossroadsChoiceDefSchema.safeParse(schemaInput).success).toBe(true);
         expect(ch.labelZh.trim().length).toBeGreaterThan(0);
-        expect(ch.fallbackOutcome.summaryZh.trim().length).toBeGreaterThan(0);
-        if (ch.fallbackOutcome.forgedGear) {
-          expect(ForgedPveGearSchema.safeParse(ch.fallbackOutcome.forgedGear).success).toBe(true);
+        expect(fallbackOutcome.summaryZh.trim().length).toBeGreaterThan(0);
+        if (fallbackOutcome.forgedGear) {
+          expect(ForgedPveGearSchema.safeParse(fallbackOutcome.forgedGear).success).toBe(true);
         }
       }
       if (enc.defaultCustomFallbackOutcome.forgedGear) {
@@ -297,6 +369,7 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
         ).toBe(true);
       }
     }
+    expect(crossroadsSeals).toEqual(new Set(SOVEREIGN_SEAL_IDS));
   });
 
   it('validates all PvE & Town ClientMessages, v3 SYNC_CAMPAIGN_PROGRESS, SensoryEvents, and PvE Mod API contracts', () => {

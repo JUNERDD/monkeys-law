@@ -1,6 +1,7 @@
 import type { MatchMachine } from '@monkeys-law/engine';
 import type { ClientMessage, ServerErrorCode } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
+import { applyMachineEpochState } from './epochPersistenceBridge.js';
 import type { MessageRouterContext } from './messageRouter.js';
 import {
   bridgeAllocateStatPoint,
@@ -263,7 +264,8 @@ export function routePveClientMessage(
     case 'SYNC_CAMPAIGN_PROGRESS': {
       const isHost = ctx.machine.getHostPlayerId() === playerId;
       const isPerPlayerV2HeroSync =
-        (msg.schemaVersion === 2 || msg.schemaVersion === 3) && msg.heroProgress !== undefined;
+        (msg.schemaVersion === 2 || msg.schemaVersion === 3 || msg.schemaVersion === 4) &&
+        msg.heroProgress !== undefined;
       if (!isHost && !isPerPlayerV2HeroSync) {
         ctx.clients.sendError(
           socket,
@@ -295,6 +297,7 @@ export function routePveClientMessage(
             ...(msg.purchasedCurioIds !== undefined
               ? { purchasedCurioIds: msg.purchasedCurioIds }
               : {}),
+            ...(msg.epochState !== undefined ? { epochState: msg.epochState } : {}),
           }
         : {
             completedChapters: [],
@@ -304,12 +307,24 @@ export function routePveClientMessage(
             ...(msg.heroProgress !== undefined ? { heroProgress: msg.heroProgress } : {}),
           };
 
-      handlePveActionResult(
-        ctx,
-        socket,
-        'SYNC_CAMPAIGN_PROGRESS',
-        bridgeSyncCampaignProgress(ctx.machine, playerId, syncPayload),
-      );
+      if (isHost && msg.profileId) {
+        ctx.bindEpochProfileId?.(msg.profileId);
+        if (ctx.machine.getConfig().matchMode === 'sketch_brawl') {
+          if (msg.epochState !== undefined) {
+            applyMachineEpochState(ctx.machine, msg.epochState);
+          }
+          ctx.persistEpochState?.();
+          ctx.broadcastSnapshotAndRoomState();
+          return;
+        }
+      }
+
+      const res = bridgeSyncCampaignProgress(ctx.machine, playerId, syncPayload);
+      if (res.ok && isHost) {
+        // Persist the monotonically merged machine epochState (never overwrite with raw msg.epochState!)
+        ctx.persistEpochState?.();
+      }
+      handlePveActionResult(ctx, socket, 'SYNC_CAMPAIGN_PROGRESS', res);
       return;
     }
   }

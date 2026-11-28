@@ -119,6 +119,7 @@ export function createMatchSubsystems(opts: CreateMatchSubsystemsOptions): Match
     markRoomStateDirty: opts.markRoomStateDirty,
     setAwards: opts.setAwards,
     onPveRoundActive: () => pveRef?.onRoundActiveStart(),
+    onSketchBrawlCompleted: () => void pveRef?.recordSketchBrawlCompletion(),
   });
   wishFlowRef = wishFlow;
 

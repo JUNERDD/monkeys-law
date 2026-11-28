@@ -1,6 +1,7 @@
 import type { ClientMessage } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
 import type { MessageRouterContext } from './messageRouter.js';
+import { bridgeTalkTownNpc } from './pveCutsceneAndTownRouter.js';
 import { handlePveActionResult, isBlockedByConnectedHost } from './pveMessageHandlers.js';
 
 export type PveTownClientMessage = Extract<
@@ -42,7 +43,7 @@ export function routePveTownClientMessage(
         ctx,
         socket,
         'TOWN_TALK_NPC',
-        ctx.machine.townTalkNpc(playerId, msg.npcId),
+        bridgeTalkTownNpc(ctx.machine, playerId, msg.npcId),
       );
       return;
 

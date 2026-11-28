@@ -40,6 +40,7 @@ import {
   SensoryEventSchema,
   ServerMessageSchema,
   ServerSnapshotSchema,
+  createInitialEpochState,
   getMapCatalogEntry,
   isFastValidInputMessage,
   isMapId,
@@ -266,6 +267,23 @@ describe('ClientMessageSchema & ServerMessageSchema', () => {
       { type: 'LEAVE_ROOM' },
       { type: 'ABORT_MATCH' },
       { type: 'PING', clientTimeMs: 1732500000000 },
+      { type: 'SELECT_FIGHTER', fighterId: 'vesper_playable' },
+      { type: 'SKIP_STAGE_CUTSCENE', scriptId: 'act1_ch1_gate_weld' },
+      { type: 'INTERACT_TOWN_PROP', propId: 'prop_town_anvil' },
+      { type: 'TOWN_MOVE_INTENT', targetX: 1420, targetZ: 12 },
+      { type: 'TOWN_TALK_NPC', npcId: 'npc_cloister_vesper' },
+      {
+        type: 'SYNC_CAMPAIGN_PROGRESS',
+        completedChapters: ['ch1_crownhold_keep', 'ch20_unwritten_dawn'],
+        completedSideQuests: ['sq2_ink_apprentice'],
+        discoveredSecrets: ['easter_golden_paw'],
+        schemaVersion: 4,
+        unlockedNodeIds: Array.from({ length: 64 }, (_, i) => `node_${i}`),
+        completedNodeIds: ['node_ch1_keep'],
+        talkedNpcIds: ['elder_rowan', 'npc_oakhaven_maren'],
+        epochState: { ...createInitialEpochState(), sketchBrawlMatches: 3 },
+        profileId: 'prof_abc12345_XYZ9',
+      },
     ] as const;
 
     for (const msg of messages) {
@@ -277,6 +295,15 @@ describe('ClientMessageSchema & ServerMessageSchema', () => {
     expect(AbortMatchMessageSchema.safeParse({ type: 'ABORT_MATCH', extra: true }).success).toBe(
       false,
     );
+    expect(
+      ClientMessageSchema.safeParse({
+        type: 'SYNC_CAMPAIGN_PROGRESS',
+        completedChapters: [],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        profileId: '../bad/id',
+      }).success,
+    ).toBe(false);
     expect(
       ClientMessageSchema.safeParse({ type: 'ABORT_MATCH', reason: 'unexpected' }).success,
     ).toBe(false);

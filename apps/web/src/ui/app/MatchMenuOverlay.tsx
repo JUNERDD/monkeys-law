@@ -28,6 +28,7 @@ export interface MatchMenuOverlayProps {
   readonly activePhase: GamePhase;
   readonly isHost: boolean;
   readonly matchMenuOpen: boolean;
+  readonly isPlayableSetpiece?: boolean;
   readonly onOpenMatchMenu: () => void;
   readonly onCloseMatchMenu: () => void;
   readonly onAbortMatch: () => void;
@@ -52,6 +53,7 @@ function MatchMenuOverlayInner({
   activePhase,
   isHost,
   matchMenuOpen,
+  isPlayableSetpiece = false,
   onOpenMatchMenu,
   onCloseMatchMenu,
   onAbortMatch,
@@ -81,6 +83,8 @@ function MatchMenuOverlayInner({
   const triggerTitle =
     activeInputMode === 'touch' ? messages.matchMenu.buttonLabel : messages.matchMenu.buttonTitle;
 
+  const dockTriggerTopLeft = isPlayableSetpiece && activeInputMode === 'touch';
+
   return (
     <>
       {!matchMenuOpen && isBlockingMatchModalPhase(activePhase) && (
@@ -94,7 +98,11 @@ function MatchMenuOverlayInner({
           }}
           title={triggerTitle}
           aria-label={triggerTitle}
-          className="va-hardware-switch pointer-events-auto fixed bottom-[calc(0.75rem+var(--sab))] left-[calc(0.75rem+var(--sal))] z-[48] inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-black tracking-wide"
+          className={`va-hardware-switch pointer-events-auto fixed left-[calc(0.75rem+var(--sal))] z-[48] inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-black tracking-wide ${
+            dockTriggerTopLeft
+              ? 'top-[calc(0.5rem+var(--sat))]'
+              : 'bottom-[calc(0.75rem+var(--sab))]'
+          }`}
         >
           <ArenaIcon name="menu" size={15} className="shrink-0 text-[#F4C430]" />
           <span>{messages.matchMenu.buttonLabel}</span>

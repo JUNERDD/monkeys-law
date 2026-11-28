@@ -79,6 +79,12 @@ export async function executeDryRunOnce(
       ...(options.missionId !== undefined ? { missionId: options.missionId } : {}),
       ...(options.bossId !== undefined ? { bossId: options.bossId } : {}),
       ...(options.bossPhase !== undefined ? { bossPhase: options.bossPhase } : {}),
+      ...(options.fighterIds !== undefined ? { fighterIds: options.fighterIds } : {}),
+      ...(options.enemyArchetypeIds !== undefined
+        ? { enemyArchetypeIds: options.enemyArchetypeIds }
+        : {}),
+      ...(options.stageStyle !== undefined ? { stageStyle: options.stageStyle } : {}),
+      ...(options.townId !== undefined ? { townId: options.townId } : {}),
     });
 
     world.activeModSlots.push({

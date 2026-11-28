@@ -154,6 +154,7 @@ function PhaseBannersInner({
     phase === 'ROUND_END' ||
     phase === 'WAVE_CLEAR';
   const isLobbyPhase = phase === 'LOBBY_WARMUP';
+  const isWalkableTown = phase === 'PVE_TOWN' && pveState?.stageStyle === 'walkable_town';
   const isBeltScrollHud =
     isPveActive && (pveState?.stageStyle === 'belt_scroll' || hasBeltPlane) && isMatchActivePhase;
 
@@ -306,7 +307,7 @@ function PhaseBannersInner({
         onToggleMute={onToggleMute}
         onToggleMusic={onToggleMusic}
         {...(onOpenMatchMenu ? { onOpenMatchMenu } : {})}
-        touchHudActive={showTouchCombatHeader}
+        touchHudActive={showTouchCombatHeader || (touchHudActive && isWalkableTown)}
       />
     </>
   );

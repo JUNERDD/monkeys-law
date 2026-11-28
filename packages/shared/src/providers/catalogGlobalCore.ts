@@ -122,6 +122,7 @@ export const GLOBAL_CORE_PROVIDER_SERVICES: readonly ProviderServiceCatalogEntry
           'gemini-4-hydrogen',
           'gemini-4-neon',
           'gemini-3.5-flash-lite',
+          'gemini-3.1-flash-lite',
           'gemini-4-argon',
           'gemini-4-carbon',
         ]),

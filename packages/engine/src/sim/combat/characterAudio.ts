@@ -29,6 +29,10 @@ export const FIGHTER_VOICE_PITCH: Readonly<Record<FighterId, number>> = {
   peachy: 1.18,
   zestlock: 0.95,
   gilded: 1.04,
+  aeris_playable: 1.12,
+  glitch_playable: 1.15,
+  solenne_playable: 0.92,
+  vesper_playable: 1.16,
 };
 
 /**

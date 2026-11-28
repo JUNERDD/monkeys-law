@@ -1,3 +1,4 @@
+import { CAMP_DIALOGUES_LATE } from './campDialoguesLate.js';
 import { buildScrollStage, mt, plat, pr, reinf, sp } from './scrollStageHelpers.js';
 import type { PveScrollStageSpec } from './scrollStageTypes.js';
 
@@ -44,6 +45,7 @@ export const PVE_SCROLL_STAGES_PART4: readonly PveScrollStageSpec[] = [
         healPct: 0.4,
         bonusGold: 100,
         grantBuffId: 'stormbrew_tea',
+        ...CAMP_DIALOGUES_LATE.ch7_sunken_abyss,
       },
       spawns: [sp('abyss_shade', 'elite', 1, 1), sp('abyss_shade', 'minion', 2, -1)],
     },
@@ -125,6 +127,7 @@ export const PVE_SCROLL_STAGES_PART4: readonly PveScrollStageSpec[] = [
         healPct: 0.4,
         bonusGold: 105,
         grantBuffId: 'hearth_stew',
+        ...CAMP_DIALOGUES_LATE.ch_4a_astral_gauntlet,
       },
       spawns: [sp('abyss_shade', 'elite', 1, 1), sp('bastion_knight', 'elite', 1, -1)],
     },
@@ -162,7 +165,7 @@ export const PVE_SCROLL_STAGES_PART4: readonly PveScrollStageSpec[] = [
       props: [pr('treasure_chest', 10220, -85), pr('crystal', 9540, 65)],
       elevatedPlatforms: [plat(9680, 74, 260)],
       spawns: [
-        sp('siege_brute', 'miniboss', 1, 1),
+        sp('brigand_weld', 'miniboss', 1, 1),
         sp('thornveil', 'miniboss', 1, -1),
         sp('necromancer_adept', 'elite', 2, 1, 5),
       ],

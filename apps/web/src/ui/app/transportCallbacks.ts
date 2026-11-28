@@ -125,6 +125,7 @@ export interface TransportCallbackDeps extends RoomSessionResetDeps {
     phase?: GamePhase,
     clearActiveTownBuff?: boolean,
   ) => void;
+  readonly recordSketchBrawlMatchCompleted?: () => void;
   readonly pushToast: (
     text: string,
     tone: AnnouncementToast['tone'],
@@ -192,6 +193,13 @@ export function createTransportCallbacks(deps: TransportCallbackDeps): GameTrans
         (wasPve || refs.isPveModeRef.current) &&
         prevPhase !== 'LOBBY_WARMUP' &&
         msg.state.phase === 'LOBBY_WARMUP';
+      if (
+        msg.state.config.matchMode === 'sketch_brawl' &&
+        msg.state.phase === 'MATCH_AWARDS' &&
+        prevPhase !== 'MATCH_AWARDS'
+      ) {
+        deps.recordSketchBrawlMatchCompleted?.();
+      }
       mergeServerPveProgress(
         msg.state.pveState,
         refs.localPlayerIdRef.current,

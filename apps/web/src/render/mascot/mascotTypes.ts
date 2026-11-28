@@ -64,6 +64,10 @@ export const FIGHTER_HAND_PALETTES: Readonly<Record<FighterId, HandPalette>> = {
   peachy: { glove: '#FFF1F2', cuff: '#FB7185', stub: '#F97316' },
   zestlock: { glove: '#ECFCCB', cuff: '#D97706', stub: '#65A30D' },
   gilded: { glove: '#FEF3C7', cuff: '#6D28D9', stub: '#B45309' },
+  aeris_playable: { glove: '#E0F2FE', cuff: '#FDE047', stub: '#0284C7' },
+  glitch_playable: { glove: '#E9D5FF', cuff: '#22D3EE', stub: '#7E22CE' },
+  solenne_playable: { glove: '#F1F5F9', cuff: '#F59E0B', stub: '#1E293B' },
+  vesper_playable: { glove: '#FEF3C7', cuff: '#FDE047', stub: '#4338CA' },
 };
 
 export interface HandPose {

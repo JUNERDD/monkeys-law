@@ -4237,9 +4237,9 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     }
   });
 
-  it('resolves all 12 distinct cel-vector biomes across all 16 PVE_SCROLL_BIOMES, bakes HiDPI OffscreenCanvas caches with VRAM cleanup, feathers PvP parallax seams, and avoids hot-path allocations', () => {
-    // 1) All 16 campaign biome themes map to 12 distinct cel-vector biome geometries
-    expect(PVE_SCROLL_BIOMES).toHaveLength(16);
+  it('resolves all 12 distinct cel-vector biomes across all 17 PVE_SCROLL_BIOMES, bakes HiDPI OffscreenCanvas caches with VRAM cleanup, feathers PvP parallax seams, and avoids hot-path allocations', () => {
+    // 1) All 17 campaign biome themes map to 12 distinct cel-vector biome geometries
+    expect(PVE_SCROLL_BIOMES).toHaveLength(17);
     expect(resolveBeltBiome('arcade', 'arcade').id).toBe('arcade');
     expect(resolveBeltBiome('foundry', 'foundry').id).toBe('foundry');
     expect(resolveBeltBiome('keep', 'keep').id).toBe('ramparts');
@@ -4250,6 +4250,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(resolveBeltBiome('abyss', 'abyss').id).toBe('abyss');
     expect(resolveBeltBiome('abyss', 'crypt').variant).toBe('crypt');
     expect(resolveBeltBiome('citadel', 'citadel').id).toBe('citadel');
+    expect(resolveBeltBiome('citadel', 'six_bridges').variant).toBe('six_bridges');
     expect(resolveBeltBiome('astral', 'astral').variant).toBe('astral');
     expect(resolveBeltBiome('astral', 'gauntlet').variant).toBe('gauntlet');
     expect(resolveBeltBiome('keep', 'sunspire').id).toBe('sunspire');
@@ -4258,7 +4259,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(resolveBeltBiome('astral', 'obsidian').id).toBe('obsidian');
     expect(new Set(PVE_SCROLL_BIOMES.map((b) => resolveBeltBiome('keep', b).id)).size).toBe(12);
     expect(new Set(PVE_SCROLL_BIOMES.map((b) => resolveBeltBiome('keep', b).variant)).size).toBe(
-      16,
+      17,
     );
 
     // 2) Zero per-frame object allocations in ArenaCamera.getImpulseOffset() & ArenaSensoryState

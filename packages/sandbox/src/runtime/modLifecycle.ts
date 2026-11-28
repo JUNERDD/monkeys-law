@@ -90,6 +90,7 @@ export function loadModIntoRuntime(
   let dispatchFn: QuickJSHandle | null = null;
   let resetRoundFn: QuickJSHandle | null = null;
   let resetGuardFn: QuickJSHandle | null = null;
+  const hookHandles = new Map<ModHookName, QuickJSHandle>();
   let committed = false;
 
   const failLoad = (codeName: SandboxErrorCode, message: string): ModRuntimeLoadOutcome => ({
@@ -213,6 +214,10 @@ export function loadModIntoRuntime(
             interrupt.interrupted = false;
             interrupt.oomExceeded = false;
 
+            for (const hookName of parsed.hooks) {
+              hookHandles.set(hookName, context.newString(hookName));
+            }
+
             const entry: LoadedModEntry = {
               modId,
               runtime,
@@ -221,6 +226,7 @@ export function loadModIntoRuntime(
               resetRoundFn,
               resetGuardFn,
               hooks: parsed.hookSet,
+              hookHandles,
               interrupt,
               dispatchCount: 0,
             };
@@ -260,6 +266,11 @@ export function loadModIntoRuntime(
   } finally {
     interrupt.deadlineMs = 0;
     if (!committed) {
+      for (const hookHandle of hookHandles.values()) {
+        if (hookHandle.alive) {
+          hookHandle.dispose();
+        }
+      }
       if (dispatchFn !== null && dispatchFn.alive) {
         dispatchFn.dispose();
       }
@@ -282,6 +293,11 @@ export function loadModIntoRuntime(
 
 export function disposeLoadedModEntry(entry: LoadedModEntry): void {
   entry.interrupt.deadlineMs = 0;
+  for (const hookHandle of entry.hookHandles.values()) {
+    if (hookHandle.alive) {
+      hookHandle.dispose();
+    }
+  }
   if (entry.dispatchFn.alive) {
     entry.dispatchFn.dispose();
   }

@@ -27,6 +27,7 @@ import {
   type WorldState,
 } from '../world.js';
 import { getActiveHeroPlayers } from './campaignState.js';
+import { syncEnemyVisualRigState } from './enemyRigState.js';
 
 export type CampaignWaveDef = ReturnType<typeof getCampaignMission>['waves'][number];
 
@@ -177,10 +178,10 @@ export function spawnPveActor(world: WorldState, entry: PvePendingSpawn): Player
   actor.facing = entry.side === -1 ? 1 : -1;
   actor.aimX = actor.facing;
   actor.invulnTicks = entry.role === 'boss' ? 30 : 12;
+  syncEnemyVisualRigState(actor, entry.archetypeId, 1);
 
   world.players.push(actor);
   recomputePlayerModifiers(world, actor);
-
   world.events.push({
     k: 'fx',
     preset: entry.role === 'boss' ? 'ultimate_aura' : 'ring',
@@ -189,20 +190,15 @@ export function spawnPveActor(world: WorldState, entry: PvePendingSpawn): Player
     color: arch.accentColor,
     count: entry.role === 'boss' ? 7 : 4,
   });
-
   return actor;
 }
 
 export function drainPendingWaveSpawns(world: WorldState, stepDt: number): void {
   const pve = world.pve;
-  if (!pve) {
-    return;
-  }
+  if (!pve) return;
   for (let i = 0; i < pve.pendingSpawns.length;) {
     const entry = pve.pendingSpawns[i]!;
-    if (stepDt > 0) {
-      entry.delayRemainingSec = Math.max(0, entry.delayRemainingSec - stepDt);
-    }
+    if (stepDt > 0) entry.delayRemainingSec = Math.max(0, entry.delayRemainingSec - stepDt);
     if (entry.delayRemainingSec <= 0 && world.players.length < MAX_ACTIVE_COMBATANTS) {
       spawnPveActor(world, entry);
       pve.pendingSpawns.splice(i, 1);

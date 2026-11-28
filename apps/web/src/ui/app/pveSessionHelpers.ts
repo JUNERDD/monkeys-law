@@ -45,11 +45,18 @@ export function shouldSyncCampaignProgressInPhase(
   isHost: boolean,
   phase: GamePhase,
   progress: LocalCampaignProgress,
+  profileId?: string,
 ): boolean {
   if (!isInRoom || phase !== 'LOBBY_WARMUP') return false;
-  if (isHost) return hasAnyCampaignProgress(progress);
+  if (isHost) {
+    return (
+      hasAnyCampaignProgress(progress) || (typeof profileId === 'string' && profileId.length > 0)
+    );
+  }
   return (
-    (progress.schemaVersion === 2 || progress.schemaVersion === 3) &&
+    (progress.schemaVersion === 2 ||
+      progress.schemaVersion === 3 ||
+      progress.schemaVersion === 4) &&
     progress.heroProgress !== undefined
   );
 }

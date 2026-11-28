@@ -62,6 +62,10 @@ function acquireHitFlashScratch(): ScratchEntry | null {
   return (cachedScratch = null);
 }
 
+export function isHitFlashScratchContext(ctx: CanvasRenderingContext2D): boolean {
+  return cachedScratch !== null && cachedScratch.ctx === ctx;
+}
+
 export function clearHitFlashScratch(): void {
   if (cachedScratch) {
     cachedScratch.surface.width = 0;
@@ -88,9 +92,10 @@ export function drawExactSilhouetteHitFlash(
 
   const { surface, ctx: sctx } = scratch;
   const safeRadius = Math.max(8, Number.isFinite(radius) ? radius : 22);
+  const extentMult = safeRadius > 34 ? 2.95 : 2.15;
   const fitScale = Math.min(
     1,
-    (HIT_FLASH_SCRATCH_SIZE * 0.5 - 2) / Math.max(36, safeRadius * 2.15),
+    (HIT_FLASH_SCRATCH_SIZE * 0.5 - 2) / Math.max(36, safeRadius * extentMult),
   );
   const halfCanvas = HIT_FLASH_SCRATCH_SIZE * 0.5;
   const prevAlpha = ctx.globalAlpha;

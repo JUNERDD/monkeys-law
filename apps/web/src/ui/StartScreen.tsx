@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, JSX } from 'react';
 import { resolveAssetImgProps } from '../render/assetUrl.js';
 import type { GraphicsQualityTier, GraphicsSettings } from '../render/graphicsSettings.js';
+import type { LocalCampaignProgress } from './app/campaignProgressStorage.js';
 import type { CameraMode } from './cameraMode.js';
 import { useDeviceCapabilities } from './mobile/useDeviceCapabilities.js';
 import type { PlayNetworkMode } from './playNetworkMode.js';
@@ -45,6 +46,8 @@ export interface StartScreenProps {
   readonly onOpaqueBackdropChange?: (opaque: boolean) => void;
   readonly playNetworkMode?: PlayNetworkMode;
   readonly onChangePlayNetworkMode?: (mode: PlayNetworkMode) => void;
+  readonly campaignProgress?: LocalCampaignProgress;
+  readonly sketchBrawlMatches?: number;
 }
 
 export function StartScreen({
@@ -79,6 +82,8 @@ export function StartScreen({
   onOpaqueBackdropChange,
   playNetworkMode = 'online',
   onChangePlayNetworkMode,
+  campaignProgress,
+  sketchBrawlMatches,
 }: StartScreenProps): JSX.Element {
   const { isShortLandscape } = useDeviceCapabilities();
   const [joinExpanded, setJoinExpanded] = useState<boolean>(() => joinCodeInput.trim().length > 0);
@@ -209,6 +214,8 @@ export function StartScreen({
               onRandomizePlayerName={onRandomizePlayerName}
               selectedFighterId={selectedFighterId}
               onSelectFighter={onSelectFighter}
+              {...(campaignProgress ? { campaignProgress } : {})}
+              {...(sketchBrawlMatches !== undefined ? { sketchBrawlMatches } : {})}
             />
           </div>
         </div>

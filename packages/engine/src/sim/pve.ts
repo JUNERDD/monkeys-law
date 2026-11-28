@@ -14,13 +14,36 @@ export {
 export {
   BELT_AOE_Z_TOLERANCE,
   BELT_MELEE_Z_TOLERANCE,
+  hasBeltScrollStage,
   isBeltScrollWorld,
   isMainChapterBeltScroll,
   isWithinZLane,
   placeHeroesOnBeltScrollRoad,
   populateBeltScrollStage,
 } from './pve/beltScroll.js';
+export {
+  emitStoryDialogueBubbles,
+  skipActiveStageCutscene,
+  startMissionCutsceneTrigger,
+  stepStageCutscene,
+} from './pve/cutsceneRunner.js';
+export {
+  computeEnemyRigPartMask,
+  computeSealAuraMask,
+  spawnMissionAllyIfConfigured,
+  syncEnemyVisualRigState,
+  syncHeroAwakeningState,
+} from './pve/enemyRigState.js';
+export {
+  interactTownProp,
+  populateWalkableTownStage,
+  resolveTownCycleLayer,
+  setTownMoveIntent,
+  stepWalkableTown,
+  type TownPropInteractionResult,
+} from './pve/walkableTownEngine.js';
 export { activateScrollZone, stepBeltScrollZones } from './pve/scrollZones.js';
+export { triggerWayfarerCampEncounter } from './pve/scrollZoneMechanics.js';
 export {
   HERO_BASE_MAX_HP,
   HERO_HP_PER_DEF,
@@ -78,7 +101,11 @@ export {
 export { unlockEasterEgg } from './pve/easterEggs.js';
 export { onPvePropDamaged, onPvePropDestroyed } from './pve/propHooks.js';
 export { finalizePveEnemyDefeat } from './pve/enemyDefeat.js';
-export { checkBossPhaseTransitions, handlePveBossRingOutBreak } from './pve/bossLifecycle.js';
+export {
+  checkBossPhaseTransitions,
+  handlePveBossRingOutBreak,
+  tryTriggerCh20ClashLockHold,
+} from './pve/bossLifecycle.js';
 export {
   onPveHeroStockLoss,
   reviveDownedHero,

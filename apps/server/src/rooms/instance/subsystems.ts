@@ -6,8 +6,14 @@ import type {
   ServerSnapshot,
 } from '@monkeys-law/shared';
 import type { CompileQueue } from '../../api/compileQueue.js';
+import { isValidEpochProfileId, type EpochStore } from '../../api/epochStore.js';
 import type { LlmQuotaManager, RoomLlmKeyVault } from '../../api/llmQuota.js';
 import { RoomClientRegistry } from './clientRegistry.js';
+import {
+  hydrateRoomEpochProfile,
+  persistRoomEpochState,
+  recordRoomSketchBrawlCompletion,
+} from './epochPersistenceBridge.js';
 import type { RoomJoinContext } from './joinHandler.js';
 import { RoomLlmStatusTracker } from './llmStatus.js';
 import type { MessageRouterContext } from './messageRouter.js';
@@ -22,6 +28,7 @@ export interface RoomSubsystemsInput {
   readonly machine: MatchMachine;
   readonly quotaManager: LlmQuotaManager;
   readonly compileQueue: CompileQueue;
+  readonly epochStore?: EpochStore;
   readonly llmKeyVault: RoomLlmKeyVault;
   readonly pendingExtraSensoryEvents: SensoryEvent[];
   readonly isDisposed: () => boolean;
@@ -110,6 +117,28 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     broadcastRoomState: input.broadcastRoomState,
   };
 
+  let activeEpochProfileKey = input.roomId;
+
+  const bindEpochProfileId = (profileId: string): void => {
+    if (!isValidEpochProfileId(profileId)) {
+      return;
+    }
+    activeEpochProfileKey = profileId;
+    hydrateRoomEpochProfile(input.machine, input.epochStore, activeEpochProfileKey);
+  };
+
+  const persistEpochState = (): void => {
+    persistRoomEpochState(input.machine, input.epochStore, activeEpochProfileKey);
+  };
+
+  const onMatchAwardsReached = (): void => {
+    if (input.machine.getConfig().matchMode === 'sketch_brawl') {
+      recordRoomSketchBrawlCompletion(input.machine, input.epochStore, activeEpochProfileKey, {
+        alreadyRecordedInMachine: true,
+      });
+    }
+  };
+
   const messageCtx: MessageRouterContext = {
     roomId: input.roomId,
     machine: input.machine,
@@ -127,6 +156,8 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     checkZeroHumanIdleState: input.checkZeroHumanIdleState,
     clearMatchRamCounters: (matchId) =>
       input.quotaManager.clearMatchRamCounters(input.roomId, matchId),
+    bindEpochProfileId,
+    persistEpochState,
   };
 
   const sideEffectCtx: SideEffectDispatchContext = {
@@ -141,6 +172,8 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     broadcast: input.broadcast,
     broadcastRoomState: input.broadcastRoomState,
     checkZeroHumanIdleState: input.checkZeroHumanIdleState,
+    onMatchAwardsReached,
+    persistEpochState,
   };
 
   return {

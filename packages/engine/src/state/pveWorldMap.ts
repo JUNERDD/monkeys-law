@@ -4,14 +4,16 @@ import {
   clamp,
   getInitialUnlockedMapNodeIds,
   isPveMatchMode,
+  type AllTownNpcId,
+  type CampaignCycle,
   type CampaignMissionId,
+  type ConservedEpochState,
   type ForgedPveGear,
   type HeroPveProgress,
   type MainChapterId,
   type PackedPveBountyProgress,
   type PveBountyId,
   type PveCurioOfferId,
-  type PveNpcId,
   type PveTownBuffId,
   type PveTownId,
   type PveWorldMapNodeId,
@@ -19,6 +21,7 @@ import {
 } from '@monkeys-law/shared';
 import { createMatchTelemetry, type WorldState } from '../sim/world.js';
 import { resetRoomMembersForFreshMatch } from './configSync.js';
+import { isCycleSatisfied } from './epochTransition.js';
 import type { PveTransitionContext } from './pveTransitions.js';
 import { getCombatants, stripNonRoomActors } from './roomRoster.js';
 import type { PveActionResult, PveCombatTelemetry } from './types.js';
@@ -32,11 +35,13 @@ export interface PersistentWorldMapStore {
   forgedGear: ForgedPveGear[];
   chronicleEvents: string[];
   currentTownId: PveTownId | null;
-  talkedNpcIds: PveNpcId[];
+  talkedNpcIds: AllTownNpcId[];
   activeTownBuff: PveTownBuffId | null;
   activeBounties: PackedPveBountyProgress[];
   completedBountyIds: PveBountyId[];
   purchasedCurioIds: PveCurioOfferId[];
+  epochState: ConservedEpochState;
+  pvpSketchBrawlMatches: number;
 }
 
 export function isValidWorldMapNodeId(id: string): id is PveWorldMapNodeId {
@@ -48,6 +53,7 @@ export function recomputeUnlockedMapNodes(
   completedChapters: readonly MainChapterId[],
   completedSideQuests: readonly SideQuestId[],
   existingUnlocked: readonly PveWorldMapNodeId[],
+  cycle: CampaignCycle = 'chronicle_1',
 ): {
   readonly completedNodeIds: PveWorldMapNodeId[];
   readonly unlockedNodeIds: PveWorldMapNodeId[];
@@ -63,12 +69,23 @@ export function recomputeUnlockedMapNodes(
     }
   }
 
-  const unlockedSet = new Set<PveWorldMapNodeId>([
-    ...getInitialUnlockedMapNodeIds(),
-    ...existingUnlocked,
-    ...completedSet,
-  ]);
+  const unlockedSet = new Set<PveWorldMapNodeId>(getInitialUnlockedMapNodeIds());
+  for (const id of existingUnlocked) {
+    const node = PVE_WORLD_MAP_NODE_BY_ID[id];
+    if (node && isCycleSatisfied(cycle, node.requiredCycle)) {
+      unlockedSet.add(id);
+    }
+  }
+  for (const id of completedSet) {
+    const node = PVE_WORLD_MAP_NODE_BY_ID[id];
+    if (node && isCycleSatisfied(cycle, node.requiredCycle)) {
+      unlockedSet.add(id);
+    }
+  }
   for (const node of PVE_WORLD_MAP_NODES) {
+    if (!isCycleSatisfied(cycle, node.requiredCycle)) {
+      continue;
+    }
     if (
       node.parentIds.length === 0 ||
       node.parentIds.some((parentId) => completedSet.has(parentId))
@@ -205,10 +222,11 @@ export function enterMapNodeAction(
   }
 
   const unlocked = world.pve ? world.pve.unlockedNodeIds : store.unlockedNodeIds;
-  if (!unlocked.includes(nodeId)) {
+  const activeCycle = world.pve ? world.pve.epochState.cycle : store.epochState.cycle;
+  const node = PVE_WORLD_MAP_NODE_BY_ID[nodeId];
+  if (!unlocked.includes(nodeId) || !isCycleSatisfied(activeCycle, node.requiredCycle)) {
     return { ok: false, reason: 'LOCKED_NODE' };
   }
-  const node = PVE_WORLD_MAP_NODE_BY_ID[nodeId];
 
   if (phase === 'LOBBY_WARMUP') {
     stripNonRoomActors(world);

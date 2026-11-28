@@ -6,13 +6,13 @@ import {
   getPveTownBuffDef,
 } from '@monkeys-law/shared';
 import type {
+  AllTownNpcId,
   ForgedPveGear,
   HeroPveProgress,
   PackedPveBountyProgress,
   PackedPveState,
   PveBountyId,
   PveCurioOfferId,
-  PveNpcId,
   PveNpcServiceKind,
   PveShopItemKind,
   PveStatKey,
@@ -24,10 +24,13 @@ import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
 import { resolveAssetImgProps } from '../../render/assetUrl.js';
+import { ArenaIcon } from '../icons.js';
 import { BlacksmithArmoryModal } from '../worldMap/BlacksmithArmoryModal.js';
 import type { ArmoryTab } from '../worldMap/BlacksmithArmoryModal.js';
 import { HeroStatsPanel } from '../worldMap/HeroStatsPanel.js';
 import { OverworldCornerBrackets } from '../worldMap/WorldMapArtwork.js';
+import { EpochCycleBanner } from './EpochCycleBanner.js';
+import { RiftCrucibleGateModal } from './RiftCrucibleGateModal.js';
 import { TownBountyBoardPanel } from './TownBountyBoardPanel.js';
 import { TownDistrictNav, TownHubHeader } from './TownHubHeader.js';
 import { TownMarketForgePanel } from './TownMarketForgePanel.js';
@@ -40,17 +43,20 @@ export interface TownHubOverlayProps {
   readonly pveState?: PackedPveState | null;
   readonly localPlayerId?: string | null;
   readonly isHost: boolean;
+  readonly isLocalSolo?: boolean;
   readonly initialTab?: TownDistrictTab;
+  readonly initialRiftGateOpen?: boolean;
+  readonly sketchBrawlMatches?: number;
   readonly fallbackTownId?: PveTownId;
   readonly fallbackPartyGold?: number;
   readonly fallbackHeroProgress?: HeroPveProgress;
   readonly fallbackForgedGear?: readonly ForgedPveGear[];
-  readonly fallbackTalkedNpcIds?: readonly PveNpcId[];
+  readonly fallbackTalkedNpcIds?: readonly AllTownNpcId[];
   readonly fallbackActiveTownBuff?: PveTownBuffId;
   readonly fallbackActiveBounties?: readonly PackedPveBountyProgress[];
   readonly fallbackCompletedBountyIds?: readonly PveBountyId[];
   readonly fallbackPurchasedCurioIds?: readonly PveCurioOfferId[];
-  readonly onTalkNpc: (npcId: PveNpcId) => void;
+  readonly onTalkNpc: (npcId: AllTownNpcId) => void;
   readonly onOrderMeal: (buffId: PveTownBuffId) => void;
   readonly onAcceptBounty: (bountyId: PveBountyId) => void;
   readonly onClaimBounty: (bountyId: PveBountyId) => void;
@@ -62,6 +68,8 @@ export interface TownHubOverlayProps {
     readonly companionId?: string | null;
   }) => void;
   readonly onBuyItem?: (itemKind: PveShopItemKind, itemId?: string) => void;
+  readonly onEnterPvpMode?: (mode: 'standard' | 'sketch_brawl') => void;
+  readonly onOpenDeckReplay?: (deckId: string) => void;
   readonly onOpenCodex?: () => void;
 }
 
@@ -85,7 +93,10 @@ function TownHubOverlayInner({
   pveState = null,
   localPlayerId = null,
   isHost,
+  isLocalSolo = false,
   initialTab = 'npcs',
+  initialRiftGateOpen = false,
+  sketchBrawlMatches = 0,
   fallbackTownId = 'town_oakhaven',
   fallbackPartyGold = 0,
   fallbackHeroProgress,
@@ -104,11 +115,14 @@ function TownHubOverlayInner({
   onAllocateStat,
   onEquipLoadout,
   onBuyItem,
+  onEnterPvpMode,
+  onOpenDeckReplay,
   onOpenCodex,
 }: TownHubOverlayProps): JSX.Element {
   const { locale, messages } = useI18n();
   const [activeTab, setActiveTab] = useState<TownDistrictTab>(initialTab);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [riftGateOpen, setRiftGateOpen] = useState(initialRiftGateOpen);
   const [armoryState, setArmoryState] = useState<{ open: boolean; tab: ArmoryTab }>({
     open: false,
     tab: 'weapons',
@@ -131,7 +145,7 @@ function TownHubOverlayInner({
   const purchasedCurioIds = pveState?.purchasedCurioIds ?? fallbackPurchasedCurioIds;
 
   const activeBuffDef = activeTownBuff ? getPveTownBuffDef(activeTownBuff) : null;
-  const talkedSet = new Set<PveNpcId>(talkedNpcIds);
+  const talkedSet = new Set<AllTownNpcId>(talkedNpcIds);
   const unclaimedGiftsCount = townDef.npcIds.filter((id) => !talkedSet.has(id)).length;
   const claimableBountiesCount = activeBounties.filter((b) => b.completed).length;
 
@@ -193,6 +207,27 @@ function TownHubOverlayInner({
 
       {/* Main Town Square Workspace */}
       <main className="va-scrollbar relative z-20 mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-3 overflow-y-auto px-3 py-3 sm:px-5">
+        {(pveState?.epochState || onEnterPvpMode) && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {pveState?.epochState ? (
+              <EpochCycleBanner epochState={pveState.epochState} />
+            ) : (
+              <span />
+            )}
+            {onEnterPvpMode && onOpenDeckReplay && (
+              <button
+                type="button"
+                data-testid="town-hub-rift-gate-btn"
+                onClick={() => setRiftGateOpen(true)}
+                className="va-btn-brawler-slate inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11.5px] font-black text-[#7dd3fc]"
+              >
+                <ArenaIcon name="spark" size={13} />
+                <span>{messages.loreExpansion.riftGate.openButton}</span>
+              </button>
+            )}
+          </div>
+        )}
+
         {statsOpen && (
           <div className="flex justify-end">
             <HeroStatsPanel
@@ -216,6 +251,7 @@ function TownHubOverlayInner({
           <TownNpcPlazaPanel
             townDef={townDef}
             talkedNpcIds={talkedNpcIds}
+            {...(pveState?.epochState?.cycle ? { cycle: pveState.epochState.cycle } : {})}
             isHost={isHost}
             onTalkNpc={onTalkNpc}
             onNavigateService={handleNavigateService}
@@ -263,6 +299,18 @@ function TownHubOverlayInner({
           onEquipLoadout={(payload) => onEquipLoadout?.(payload)}
           onBuyItem={(kind, id) => onBuyItem?.(kind, id)}
           onClose={() => setArmoryState((prev) => ({ ...prev, open: false }))}
+        />
+      )}
+
+      {riftGateOpen && onEnterPvpMode && onOpenDeckReplay && (
+        <RiftCrucibleGateModal
+          isHost={isHost}
+          isLocalSolo={isLocalSolo}
+          sketchBrawlMatches={sketchBrawlMatches}
+          onEnterPvpMode={onEnterPvpMode}
+          onOpenDeckReplay={onOpenDeckReplay}
+          onReturnWorldMap={onLeaveTown}
+          onClose={() => setRiftGateOpen(false)}
         />
       )}
     </div>

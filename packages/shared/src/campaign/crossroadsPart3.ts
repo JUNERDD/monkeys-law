@@ -24,8 +24,9 @@ export const CROSSROADS_PART3: readonly CrossroadsEncounterDef[] = [
         description: 'Receive a blazing high-STR claymore; fiery barrels pack the next zone.',
         descriptionZh: '锻出高力量龙焰重剑；下一关充满炽热油桶。',
         fallbackOutcome: {
-          summary: 'The anvil rings across four kingdoms—your forged claymore burns white-hot!',
-          summaryZh: '铁砧轰鸣响彻四国——重铸巨剑燃起白热龙焰！',
+          summary:
+            'The anvil rings across all six parallel realms—your forged claymore burns white-hot!',
+          summaryZh: '铁砧轰鸣响彻六大平行界域——重铸巨剑燃起白热龙焰！',
           goldDelta: -50,
           waveTwist: 'barrel_bonanza',
           forgedGear: {

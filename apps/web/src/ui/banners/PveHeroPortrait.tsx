@@ -1,8 +1,12 @@
-import type { FighterId } from '@monkeys-law/shared';
+import { ENEMY_ARCHETYPES } from '@monkeys-law/shared';
+import type { EnemyArchetypeId, FighterId } from '@monkeys-law/shared';
 import type { JSX } from 'react';
+import { resolveAssetImgProps } from '../../render/assetUrl.js';
+import { PveChallengerFaceArt } from './PveChallengerFaceArt.js';
 
 export interface PveHeroPortraitProps {
   readonly fighterId: FighterId;
+  readonly enemyKind?: EnemyArchetypeId;
   readonly accentColor: string;
   readonly name: string;
   readonly eliminated?: boolean;
@@ -260,15 +264,45 @@ function HeroFaceArt({
           />
         </g>
       );
+    case 'aeris_playable':
+    case 'glitch_playable':
+    case 'solenne_playable':
+    case 'vesper_playable':
+      return (
+        <PveChallengerFaceArt
+          fighterId={fighterId}
+          accentColor={accentColor}
+          eliminated={eliminated}
+        />
+      );
   }
 }
 
 export function PveHeroPortrait({
   fighterId,
+  enemyKind,
   accentColor,
   name,
   eliminated = false,
 }: PveHeroPortraitProps): JSX.Element {
+  const alliedArchetype = enemyKind ? ENEMY_ARCHETYPES[enemyKind] : undefined;
+  if (alliedArchetype?.portraitPath) {
+    return (
+      <div
+        data-testid="pve-allied-archetype-portrait"
+        className={`relative h-full w-full bg-[#2A221C] ${eliminated ? 'opacity-50 grayscale' : ''}`}
+        style={{
+          background: `radial-gradient(circle at 50% 34%, ${accentColor}44 0%, #2A221C 72%, #181412 100%)`,
+        }}
+      >
+        <img
+          {...resolveAssetImgProps(alliedArchetype.portraitPath)}
+          alt={name}
+          className="h-full w-full object-contain"
+        />
+      </div>
+    );
+  }
   return (
     <svg
       role="img"

@@ -4,6 +4,7 @@ import {
   SCORE_SHARED_SURVIVOR,
   SCORE_SOLE_SURVIVOR,
   hash32,
+  isSketchBrawlMode,
   mulberry32,
 } from '@monkeys-law/shared';
 import type {
@@ -40,6 +41,7 @@ export interface PvpRoundFlowBridge {
   readonly markRoomStateDirty: () => void;
   readonly setAwards: (awards: MatchAward[] | undefined) => void;
   readonly onPveRoundActive: () => void;
+  readonly onSketchBrawlCompleted?: () => void;
 }
 
 export interface PvpRoundFlowState {
@@ -70,6 +72,9 @@ export function enterPvpMatchAwards(bridge: PvpRoundFlowBridge): void {
   const world = bridge.world;
   const from = world.phase;
   bridge.setAwards(computeMatchAwards(world, getRoomMembers(world)));
+  if (isSketchBrawlMode(world.matchMode)) {
+    bridge.onSketchBrawlCompleted?.();
+  }
   world.phase = 'MATCH_AWARDS';
   world.phaseTimeLeftSec = PHASE_DURATIONS.MATCH_AWARDS;
   world.koBeatTimer = null;

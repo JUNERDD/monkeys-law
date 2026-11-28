@@ -169,7 +169,7 @@ describe('StartScreen arcade title UI', () => {
       tree,
       (el) => el.type === 'button' && el.props['role'] === 'radio',
     );
-    expect(fighterRadios).toHaveLength(6);
+    expect(fighterRadios).toHaveLength(10);
     expect(fighterRadios[0]?.props['aria-checked']).toBe(true);
     expect(fighterRadios[2]?.props['aria-checked']).toBe(false);
     (fighterRadios[2]?.props['onClick'] as ((ev: typeof fakeEvent) => void) | undefined)?.(

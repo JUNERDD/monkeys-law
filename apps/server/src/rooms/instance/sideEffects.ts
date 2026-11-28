@@ -19,6 +19,8 @@ export interface SideEffectDispatchContext {
   readonly broadcast: (message: ServerMessage) => void;
   readonly broadcastRoomState: () => void;
   readonly checkZeroHumanIdleState: () => void;
+  readonly onMatchAwardsReached?: () => void;
+  readonly persistEpochState?: () => void;
 }
 
 export function dispatchRoomSideEffects(
@@ -121,6 +123,7 @@ export function dispatchRoomSideEffects(
       case 'PHASE_CHANGED': {
         if (effect.to === 'MATCH_AWARDS') {
           ctx.wishCoordinator.archiveCurrentMatchRules();
+          ctx.onMatchAwardsReached?.();
         } else if (effect.to === 'LOBBY_WARMUP') {
           ctx.compileQueue.abortRoomJobs(ctx.roomId, 'returned_to_lobby');
           ctx.pveDirector.abortJobs('returned_to_lobby');
@@ -139,6 +142,9 @@ export function dispatchRoomSideEffects(
           effect.to === 'CAMPAIGN_DEFEAT' ||
           effect.to === 'STORY_BRIEFING'
         ) {
+          if (effect.to === 'CHAPTER_COMPLETE' || effect.to === 'CAMPAIGN_VICTORY') {
+            ctx.persistEpochState?.();
+          }
           const abortReason = `phase_${effect.to.toLowerCase()}`;
           ctx.pveDirector.abortJobs(abortReason);
           ctx.compileQueue.abortRoomBossJobs(ctx.roomId, abortReason);

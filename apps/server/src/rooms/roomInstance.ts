@@ -94,6 +94,7 @@ export class RoomInstance {
       machine: this.machine,
       quotaManager: this.quotaManager,
       compileQueue: this.compileQueue,
+      ...(options.epochStore ? { epochStore: options.epochStore } : {}),
       llmKeyVault: this.llmKeyVault,
       pendingExtraSensoryEvents: this.pendingExtraSensoryEvents,
       isDisposed: () => this.disposed,

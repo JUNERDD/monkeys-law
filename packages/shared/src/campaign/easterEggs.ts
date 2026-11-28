@@ -67,9 +67,9 @@ export const EASTER_EGG_CATALOG: readonly EasterEggDef[] = [
     nameZh: '星象神谕碑的预言',
     hint: 'Reach the remote summit monolith on Frostpeak Glacier or the western Star Observatory in Astral Colosseum.',
     hintZh: '抵达霜峰冰川东峰之巅或星穹圣殿西侧观星台，触碰沉睡的星象神谕碑。',
-    lore: 'Carved before the Shattered Crown split the eight realms, the Monolith reads every squad by name and prophesies their fate against Archon Null.',
+    lore: 'Carved before the Shattered Crown split the six parallel realms, the Monolith reads every squad by name and prophesies their fate against Archon Null.',
     loreZh:
-      '在碎冠分裂八大星域之前便已铭刻的远古石碑，它能直呼小队成员之名并揭示对抗虚无执政官的命运。',
+      '在碎冠分裂六大平行界域之前便已铭刻的远古石碑，它能直呼小队成员之名并揭示对抗虚无执政官的命运。',
     iconEmoji: '🔮',
     mapIds: ['frostpeak_glacier', 'astral_colosseum'],
     rewardSummary:
@@ -80,9 +80,9 @@ export const EASTER_EGG_CATALOG: readonly EasterEggDef[] = [
     id: 'easter_true_ending',
     name: 'Keeper of the Shattered Crown',
     nameZh: '碎冠真相守护者',
-    hint: 'Confront Archon Null in Phase 3 after clearing at least 1 Side Quest or uncovering at least 2 Secrets.',
+    hint: 'Confront Archon Null in Chapter 16 Phase 3 after clearing at least 1 Side Quest or uncovering at least 2 Secrets.',
     hintZh:
-      '完成至少 1 个支线试炼或发现至少 2 个隐藏彩蛋后，在第八章进入虚无执政官第三阶段并击败它。',
+      '完成至少 1 个支线试炼或发现至少 2 个隐藏彩蛋后，在第十六章进入虚无执政官第三阶段并击败它。',
     lore: 'Archon Null was never a mindless destroyer—it was the original guardian of balance corrupted by a thousand selfish wishes. Your fellowship reforged the Crown in harmony.',
     loreZh:
       '虚无执政官本是最初的秩序守护者，却被无数自私愿望的残渣侵蚀。你们的羁绊与探索最终令碎冠重归和谐。',

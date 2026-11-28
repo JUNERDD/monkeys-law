@@ -1,4 +1,4 @@
-import { FIGHTER_BY_ID } from '@monkeys-law/shared';
+import { FIGHTER_AWAKENING_BY_ID, FIGHTER_BY_ID } from '@monkeys-law/shared';
 import type { FighterId } from '@monkeys-law/shared';
 import { useState } from 'react';
 import type { JSX } from 'react';
@@ -14,6 +14,7 @@ export interface FighterAvatarProps {
   readonly isLeader?: boolean;
   readonly isLocal?: boolean;
   readonly eliminated?: boolean;
+  readonly awakenedTier?: 0 | 1 | 2;
   readonly className?: string;
 }
 
@@ -32,16 +33,20 @@ export function FighterAvatar({
   isLeader = false,
   isLocal = false,
   eliminated = false,
+  awakenedTier = 0,
   className,
 }: FighterAvatarProps): JSX.Element {
   const px = AVATAR_PIXEL_SIZE[size];
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const portraitSrc = fighterId ? FIGHTER_BY_ID[fighterId]?.portraitPath : undefined;
+  const awakeningRim =
+    awakenedTier > 0 && fighterId ? FIGHTER_AWAKENING_BY_ID[fighterId]?.rimStrokeHex : undefined;
   const imgFailed = Boolean(portraitSrc && failedSrc === portraitSrc);
 
   if (portraitSrc && !imgFailed) {
     return (
       <div
+        data-awakened={awakenedTier > 0 ? 'true' : undefined}
         className={`relative shrink-0 ${eliminated ? 'opacity-45 grayscale' : ''} ${className ?? ''}`}
         style={{ width: px, height: px }}
       >
@@ -49,10 +54,12 @@ export function FighterAvatar({
           className="h-full w-full overflow-hidden rounded-full"
           style={{
             background: `radial-gradient(circle at 32% 24%, ${color}5c 0%, #1c3125 60%, #0b1610 100%)`,
-            border: `${size === 'sm' ? 2 : 2.5}px solid ${color}`,
-            boxShadow: isLocal
-              ? '0 0 0 2px #f4c430, inset 0 1px 0 rgba(255,253,244,0.3)'
-              : 'inset 0 1px 0 rgba(255,253,244,0.2)',
+            border: `${size === 'sm' ? 2 : 2.5}px solid ${awakeningRim ?? color}`,
+            boxShadow: awakeningRim
+              ? `0 0 0 2px ${awakeningRim}, 0 0 10px ${awakeningRim}88, inset 0 1px 0 rgba(255,253,244,0.35)`
+              : isLocal
+                ? '0 0 0 2px #f4c430, inset 0 1px 0 rgba(255,253,244,0.3)'
+                : 'inset 0 1px 0 rgba(255,253,244,0.2)',
           }}
         >
           <img

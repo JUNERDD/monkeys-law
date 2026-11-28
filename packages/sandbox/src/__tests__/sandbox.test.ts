@@ -811,9 +811,10 @@ describe('@monkeys-law/sandbox QuickJS isolation & contract suite', () => {
       expect(res.ok).toBe(true);
     }
 
-    // Warm up 1,000 ticks so V8 TurboFan JIT & macOS demand-paged WASM/heap pages settle
-    // before measuring steady-state RSS drift across 4,500 full ticks (2.5 min @ 30Hz).
-    const warmupTicks = 1000;
+    // Warm up 2,500 ticks so V8 TurboFan JIT, one-time new-space semi-space sizing, and
+    // macOS demand-paged WASM/heap pages settle before measuring steady-state RSS drift
+    // across 4,500 full ticks (2.5 min @ 30Hz).
+    const warmupTicks = 2500;
     const measuredTicks = 4500;
     const totalTicks = warmupTicks + measuredTicks;
     let baselineRss = 0;

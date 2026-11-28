@@ -10,6 +10,7 @@ export {
   MAX_BINARY_PVE_JSON_BYTES,
   MAX_BINARY_SNAPSHOT_BYTES,
   MAX_BINARY_ZONES,
+  SNAPSHOT_BINARY_VERSION,
 } from './io.js';
 export {
   decodeBinaryClientFrame,

@@ -195,6 +195,18 @@ function packSnapshotPlayer(world: WorldState, p: PlayerState): PackedPlayer {
                 level: clamp(Math.trunc(p.level), 1, 99),
               }
             : {}),
+          ...(p.awakenedTier > 0 ? { awakenedTier: p.awakenedTier } : {}),
+          ...(p.visualTier !== undefined ? { visualTier: p.visualTier } : {}),
+          ...(p.rigPartMask !== undefined ? { rigPartMask: p.rigPartMask & 0xffff } : {}),
+          ...(p.cutscenePose !== undefined
+            ? { cutscenePose: clamp(Math.trunc(p.cutscenePose), 0, 255) }
+            : {}),
+          ...(p.veilGlitchPct !== undefined && p.veilGlitchPct > 0
+            ? { veilGlitchPct: clamp(quantize(p.veilGlitchPct, RATIO_QUANT_SCALE), 0, 1) }
+            : {}),
+          ...(p.sealAuraMask !== undefined && p.sealAuraMask > 0
+            ? { sealAuraMask: p.sealAuraMask & 0x3f }
+            : {}),
         }
       : {}),
     ...(!p.isBot && p.lastAckSeq >= 0 ? { lastAckSeq: Math.trunc(p.lastAckSeq) } : {}),

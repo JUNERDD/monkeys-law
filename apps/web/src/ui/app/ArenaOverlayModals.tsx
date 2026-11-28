@@ -27,6 +27,7 @@ export interface ArenaOverlayModalsProps {
   readonly activeRelicIds: readonly CampaignRelicId[];
   readonly isHost: boolean;
   readonly campaignProgress: LocalCampaignProgress;
+  readonly sketchBrawlMatches?: number;
   readonly byokOpen: boolean;
   readonly codexOpen: boolean;
   readonly serverProvidersOpen: boolean;
@@ -57,6 +58,7 @@ function ArenaOverlayModalsInner({
   activeRelicIds,
   isHost,
   campaignProgress,
+  sketchBrawlMatches = 0,
   byokOpen,
   codexOpen,
   serverProvidersOpen,
@@ -111,6 +113,8 @@ function ArenaOverlayModalsInner({
             completedSideQuests={campaignProgress.completedSideQuests}
             discoveredSecrets={campaignProgress.discoveredSecrets}
             activeRelicIds={activeRelicIds}
+            {...(campaignProgress.epochState ? { epochState: campaignProgress.epochState } : {})}
+            sketchBrawlMatches={sketchBrawlMatches}
             onClose={handleCloseCodex}
           />
         </LazyModalErrorBoundary>

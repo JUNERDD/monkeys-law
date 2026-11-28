@@ -230,6 +230,8 @@ export function createPlayerState(options: CreatePlayerOptions): PlayerState {
     cprLastTapTick: -100,
     necroSummonCooldownSec: 0,
 
+    awakenedTier: 0,
+
     mods: defaultMods,
   };
 }

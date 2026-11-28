@@ -87,7 +87,7 @@ function drawCelestialBody(
     ctx.stroke();
   }
 
-  if (b.variant === 'astral' || b.variant === 'gauntlet') {
+  if (b.variant === 'astral' || b.variant === 'gauntlet' || b.variant === 'six_bridges') {
     // Tilted celestial planetary rings + tiny star glints
     ctx.strokeStyle = b.celestial[1];
     ctx.lineWidth = 2.4;
@@ -103,6 +103,21 @@ function drawCelestialBody(
       ctx.beginPath();
       ctx.arc(sx, sy, sr, 0, Math.PI * 2);
       ctx.fill();
+    }
+    if (b.variant === 'six_bridges') {
+      // Six converging realm sky-bridge arcs spanning the distant firmament
+      const realmColors = ['#22C55E', '#38BDF8', '#FACC15', '#F97316', '#14B8A6', '#A855F7'];
+      ctx.globalAlpha = 0.52;
+      ctx.lineWidth = 3.2;
+      for (let i = 0; i < realmColors.length; i++) {
+        ctx.strokeStyle = realmColors[i]!;
+        const startX = (i / 5) * w;
+        ctx.beginPath();
+        ctx.moveTo(startX, h);
+        ctx.quadraticCurveTo(w * 0.5, h * (0.28 + i * 0.04), cx, cy + r * 0.6);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
     }
   } else if (b.id === 'glacier') {
     // Crisp flat-cel alpine aurora ribbons

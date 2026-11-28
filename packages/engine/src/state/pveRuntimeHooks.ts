@@ -117,12 +117,18 @@ export function applyBossBanterAction(
     return false;
   }
   epochs.pendingBossBanterEpochs.delete(epoch);
+  const resolvedTone =
+    banter.tone === 'paradox'
+      ? 'chronicler'
+      : banter.tone === 'awakening'
+        ? 'taunt'
+        : (banter.tone ?? 'taunt');
   ctx.pendingSensoryEvents.push({
     k: 'speech_bubble',
     speakerId: banter.bossActorId.slice(0, 64),
     text: sanitizeText(banter.text, 160) || '...',
     textZh: sanitizeText(banter.textZh, 160) || '……',
-    tone: banter.tone ?? 'taunt',
+    tone: resolvedTone,
     durationMs: 4200,
   });
   return true;

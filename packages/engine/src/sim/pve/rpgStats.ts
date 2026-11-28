@@ -217,7 +217,7 @@ export function syncHeroCombatStats(
     hero.mana = hero.maxMana;
   }
 
-  if (pve.stageStyle === 'belt_scroll') {
+  if (pve.stageStyle === 'belt_scroll' || pve.stageStyle === 'walkable_town') {
     const prevMax = hero.maxHp;
     const nextMax = Math.round(
       computeHeroMaxHp(build.stats) * getTownBuffMaxHpMult(pve.activeTownBuff),

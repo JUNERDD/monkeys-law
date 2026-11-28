@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CampaignCycle } from './epochTypes.js';
 import {
   PVE_KINGDOMS,
   PVE_KINGDOM_IDS,
@@ -8,6 +9,7 @@ import {
   type PveTownId,
 } from './townTypes.js';
 import type { CampaignMissionId } from './types.js';
+import { PVE_WORLD_MAP_NODES_ACT5 } from './worldMapNodesAct5.js';
 import { PVE_WORLD_MAP_NODES_EARLY } from './worldMapNodesEarly.js';
 import { PVE_WORLD_MAP_NODES_LATE } from './worldMapNodesLate.js';
 import { PVE_WORLD_MAP_NODES_MID } from './worldMapNodesMid.js';
@@ -15,7 +17,7 @@ import { PVE_WORLD_MAP_NODES_MID } from './worldMapNodesMid.js';
 export { PVE_KINGDOMS, PVE_KINGDOM_IDS, PveKingdomIdSchema, type PveKingdomDef, type PveKingdomId };
 
 // ---------------------------------------------------------------------------
-// Kingdom Overworld Map Graph (6 Kingdoms: 16 Stages, 4 Towns, 3 Shops, 3 Crossroads, 6 Shrines)
+// Kingdom Overworld Map Graph (6 Realms: 20 Stages, 6 Towns, 3 Shops, 3 Crossroads, 10 Shrines)
 // ---------------------------------------------------------------------------
 
 export const PVE_WORLD_MAP_NODE_KINDS = ['stage', 'town', 'shop', 'crossroads', 'shrine'] as const;
@@ -40,6 +42,7 @@ export const PVE_WORLD_MAP_NODE_IDS = [
   'node_ch2c_caravan',
   'node_shrine_caravan',
   'node_ch2d_mirage',
+  'node_town_undercity',
   'node_ch5_foundry',
   'node_shrine_forge',
   'node_ch6_arcade',
@@ -49,12 +52,21 @@ export const PVE_WORLD_MAP_NODE_IDS = [
   'node_shrine_harbor',
   'node_ch3b_crypt',
   'node_shop_citadel_gate',
+  'node_town_cloister',
   'node_ch7_abyss',
   'node_shrine_mirror',
   'node_crossroads_3',
   'node_ch4a_gauntlet',
   'node_ch4b_tribunal',
   'node_ch8_colosseum',
+  'node_shrine_ink_apprentice',
+  'node_shrine_sky_relay',
+  'node_shrine_tick_sanctuary',
+  'node_shrine_twin_crucible',
+  'node_ch17_chancellery',
+  'node_ch18_six_bridges',
+  'node_ch19_sanctuary',
+  'node_ch20_dawn',
 ] as const;
 
 export type PveWorldMapNodeId = (typeof PVE_WORLD_MAP_NODE_IDS)[number];
@@ -65,6 +77,7 @@ export interface PveWorldMapNodeDef {
   readonly kind: PveWorldMapNodeKind;
   readonly missionId?: CampaignMissionId;
   readonly townId?: PveTownId;
+  readonly requiredCycle?: CampaignCycle;
   /** Normalized map X position (0..1) over world-map-kingdom.webp. */
   readonly x: number;
   /** Normalized map Y position (0..1) over world-map-kingdom.webp. */
@@ -81,6 +94,7 @@ export const PVE_WORLD_MAP_NODES: readonly PveWorldMapNodeDef[] = [
   ...PVE_WORLD_MAP_NODES_EARLY,
   ...PVE_WORLD_MAP_NODES_MID,
   ...PVE_WORLD_MAP_NODES_LATE,
+  ...PVE_WORLD_MAP_NODES_ACT5,
 ];
 
 export const PVE_WORLD_MAP_NODE_BY_ID: Readonly<Record<PveWorldMapNodeId, PveWorldMapNodeDef>> =

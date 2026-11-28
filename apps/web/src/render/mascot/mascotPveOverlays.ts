@@ -16,7 +16,11 @@ export function drawTeamUnderRing(
   _time: number,
   beltPlane?: BeltPlaneSpec,
 ): void {
-  const baseRx = visualR * (p.role === 'boss' ? 1.18 : 0.94);
+  const rigShadowMult = p.enemyKind
+    ? (ENEMY_ARCHETYPES[p.enemyKind]?.visualRig.groundShadowScaleX ?? 1)
+    : 1;
+  const baseRx =
+    visualR * (p.role === 'boss' ? Math.min(1.68, Math.max(1.18, 0.88 * rigShadowMult)) : 0.94);
   const baseRy = Math.max(5.5, visualR * 0.27);
   let y = p.y + visualR * 0.92;
   let rx = baseRx;

@@ -11,6 +11,7 @@ import { pushCoalescedShake } from '../combat.js';
 import { clearPlayerTransientInputs, type WorldState } from '../world.js';
 import { emitBossBanterIfEligible } from './bossBehaviors.js';
 import { cleanupPveEnemyHazards, getActiveHeroPlayers } from './campaignState.js';
+import { emitStoryDialogueBubbles, startMissionCutsceneTrigger } from './cutsceneRunner.js';
 import { prepareBeltScrollWaveIntro, startBeltScrollWave } from './scrollZoneHazards.js';
 import { activateScrollZone } from './scrollZones.js';
 import {
@@ -155,18 +156,26 @@ export function startPveWave(world: WorldState, waveIndex: number): void {
       totalQueuedEnemies += 1;
     }
   } else {
+    const effectiveBossId =
+      (pve.epochState.cycle === 'chronicle_2' ? mission.cycle2Override?.bossId : undefined) ??
+      mission.bossId;
     for (const spawnEntry of waveDef.spawns) {
       const adjustedCount =
         spawnEntry.role === 'minion'
           ? Math.max(1, spawnEntry.count + preset.pve.waveSizeBonus)
           : spawnEntry.count;
+      const archetypeId =
+        spawnEntry.role === 'boss' &&
+        (waveDef.kind === 'boss_battle' || spawnEntry.archetypeId === mission.bossId)
+          ? effectiveBossId
+          : spawnEntry.archetypeId;
       for (let c = 0; c < adjustedCount; c++) {
-        const isMirrorClone = waveDef.mirrorHeroSquad && spawnEntry.archetypeId === 'dark_clone';
+        const isMirrorClone = waveDef.mirrorHeroSquad && archetypeId === 'dark_clone';
         const mirroredFighter = isMirrorClone
           ? heroFighters[mirrorCursor++ % heroFighters.length]
           : undefined;
         pve.pendingSpawns.push({
-          archetypeId: spawnEntry.archetypeId,
+          archetypeId,
           role: spawnEntry.role,
           side: spawnEntry.side ?? 0,
           delayRemainingSec: spawnEntry.delaySec ?? 0,
@@ -276,8 +285,17 @@ export function startPveWave(world: WorldState, waveIndex: number): void {
     };
   }
 
+  // M0 F5 non-blocking wave intro dialogue & StageBeat triggers
+  if (waveDef.introDialogue) {
+    emitStoryDialogueBubbles(world, waveDef.introDialogue, 'narrator');
+  }
+  if (waveIndex === 1) {
+    startMissionCutsceneTrigger(world, 'stage_enter');
+  }
+
   // Wave / Boss announcement sensory cues
   if (waveDef.kind === 'boss_battle') {
+    startMissionCutsceneTrigger(world, 'boss_intro');
     world.events.push(
       { k: 'sfx', id: 'gong' },
       { k: 'voice', id: 'announce_boss_warning' },
@@ -292,6 +310,7 @@ export function startPveWave(world: WorldState, waveIndex: number): void {
     );
     pushCoalescedShake(world, 0.55, 240);
   } else {
+    startMissionCutsceneTrigger(world, 'wave_intro');
     world.events.push(
       { k: 'sfx', id: 'event_alert' },
       { k: 'voice', id: 'announce_wave_start' },

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { CampaignMissionId, DifficultyLevel, MapId, MatchMode } from '@monkeys-law/shared';
 import type { CompileQueue } from '../../api/compileQueue.js';
 import type { DeckStore } from '../../api/deckStore.js';
+import type { EpochStore } from '../../api/epochStore.js';
 import type { LlmQuotaManager } from '../../api/llmQuota.js';
 import type { RoomInstance } from '../roomInstance.js';
 
@@ -13,6 +14,7 @@ export interface RoomManagerOptions {
   readonly quotaManager: LlmQuotaManager;
   readonly compileQueue: CompileQueue;
   readonly deckStore: DeckStore;
+  readonly epochStore?: EpochStore;
   readonly maxRooms?: number;
   readonly trustProxyHops?: number;
   readonly idleRoomGcMs?: number;

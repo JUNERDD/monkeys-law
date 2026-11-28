@@ -1,3 +1,4 @@
+import { CAMP_DIALOGUES_LATE } from './campDialoguesLate.js';
 import { buildScrollStage, mt, plat, pr, reinf, sp } from './scrollStageHelpers.js';
 import type { PveScrollStageSpec } from './scrollStageTypes.js';
 
@@ -42,6 +43,7 @@ export const PVE_SCROLL_STAGES_PART3: readonly PveScrollStageSpec[] = [
         healPct: 0.35,
         bonusGold: 80,
         grantBuffId: 'ember_roast',
+        ...CAMP_DIALOGUES_LATE.ch5_magma_foundry,
       },
       spawns: [sp('bomb_goblin', 'minion', 2, 1), sp('abyss_shade', 'minion', 1, -1)],
     },
@@ -117,6 +119,7 @@ export const PVE_SCROLL_STAGES_PART3: readonly PveScrollStageSpec[] = [
         healPct: 0.35,
         bonusGold: 90,
         grantBuffId: 'fortune_dumplings',
+        ...CAMP_DIALOGUES_LATE.ch6_neon_arcade,
       },
       spawns: [sp('abyss_shade', 'minion', 2, 1), sp('frost_sentinel', 'minion', 1, -1)],
     },
@@ -198,6 +201,7 @@ export const PVE_SCROLL_STAGES_PART3: readonly PveScrollStageSpec[] = [
         healPct: 0.4,
         bonusGold: 95,
         grantBuffId: 'ember_roast',
+        ...CAMP_DIALOGUES_LATE.ch_3c_clockwork_docks,
       },
       spawns: [sp('bomb_goblin', 'minion', 2, 1), sp('bastion_knight', 'elite', 1, -1)],
     },
@@ -286,6 +290,7 @@ export const PVE_SCROLL_STAGES_PART3: readonly PveScrollStageSpec[] = [
         healPct: 0.35,
         bonusGold: 95,
         grantBuffId: 'hearth_stew',
+        ...CAMP_DIALOGUES_LATE.ch_3b_necromancer_crypt,
       },
       spawns: [sp('necromancer_adept', 'elite', 1, 1), sp('abyss_shade', 'minion', 2, -1)],
     },
@@ -324,7 +329,7 @@ export const PVE_SCROLL_STAGES_PART3: readonly PveScrollStageSpec[] = [
       kind: 'boss_arena',
       props: [pr('treasure_chest', 10600, -85), pr('pillar', 11580, 70)],
       elevatedPlatforms: [plat(10720, 76, 260), plat(11440, 76, 260)],
-      spawns: [sp('necromancer_adept', 'boss', 1, 1), sp('bastion_knight', 'elite', 2, -1, 6)],
+      spawns: [sp('arch_auditor', 'boss', 1, 1), sp('bastion_knight', 'elite', 2, -1, 6)],
       reinforcementWaves: [reinf(12, [sp('abyss_shade', 'elite', 1, 1)])],
     },
   ]),

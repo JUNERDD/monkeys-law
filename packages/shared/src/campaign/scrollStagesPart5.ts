@@ -1,3 +1,4 @@
+import { CAMP_DIALOGUES_LATE } from './campDialoguesLate.js';
 import { buildScrollStage, mt, plat, pr, reinf, sp } from './scrollStageHelpers.js';
 import type { PveScrollStageSpec } from './scrollStageTypes.js';
 
@@ -46,6 +47,7 @@ export const PVE_SCROLL_STAGES_PART5: readonly PveScrollStageSpec[] = [
         healPct: 0.4,
         bonusGold: 110,
         grantBuffId: 'ember_roast',
+        ...CAMP_DIALOGUES_LATE.ch_4b_obsidian_tribunal,
       },
       spawns: [sp('bastion_knight', 'elite', 1, 1), sp('abyss_shade', 'elite', 1, -1)],
     },
@@ -98,7 +100,7 @@ export const PVE_SCROLL_STAGES_PART5: readonly PveScrollStageSpec[] = [
       hazard: 'void_beams',
       props: [pr('treasure_chest', 11580, 85), pr('crystal', 12640, -80)],
       elevatedPlatforms: [plat(11700, 74, 260), plat(12440, 74, 260)],
-      spawns: [sp('maelstrom', 'boss', 1, 1), sp('dark_clone', 'elite', 2, -1, 6)],
+      spawns: [sp('justiciar_vow', 'boss', 1, 1), sp('dark_clone', 'elite', 2, -1, 6)],
       reinforcementWaves: [reinf(12, [sp('abyss_shade', 'elite', 2, 1)])],
     },
   ]),
@@ -143,10 +145,11 @@ export const PVE_SCROLL_STAGES_PART5: readonly PveScrollStageSpec[] = [
       kind: 'wayfarer_camp',
       props: [pr('crystal', 4680, -70), pr('treasure_chest', 5360, 80)],
       campEncounter: {
-        npcId: 'innkeeper_mira',
+        npcId: 'smith_gorim',
         healPct: 0.45,
         bonusGold: 120,
         grantBuffId: 'hearth_stew',
+        ...CAMP_DIALOGUES_LATE.ch8_astral_colosseum,
       },
       spawns: [sp('dark_clone', 'elite', 1, 1), sp('necromancer_adept', 'elite', 1, -1)],
     },

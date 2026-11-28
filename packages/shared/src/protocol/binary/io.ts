@@ -4,6 +4,7 @@ import { isSafeEmoji } from '../../prng.js';
 // Zero-Dependency Pure-ES2023 Binary Wire Primitives (`bin_v1`, Little-Endian)
 // ---------------------------------------------------------------------------
 
+export const SNAPSHOT_BINARY_VERSION = 2;
 export const BIN_V1_OP_INPUT = 0x11;
 export const BIN_V1_OP_PING = 0x12;
 export const BIN_V1_OP_SNAPSHOT = 0x91;

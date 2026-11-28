@@ -152,6 +152,7 @@ export function ArenaTouchOverlayBridge({
     return null;
   }
 
+  const isWalkableTown = activePhase === 'PVE_TOWN' && pveState?.stageStyle === 'walkable_town';
   const isSpectator =
     localPlayer?.lifecycle === 'SPECTATOR_QUEUED' || localPlayer?.lifecycle === 'ELIMINATED';
 
@@ -175,11 +176,11 @@ export function ArenaTouchOverlayBridge({
       modalBlocking={modalBlocking}
       localPlayer={localPlayer}
       pveState={pveState}
-      isBeltScroll={isBeltScroll}
+      isBeltScroll={isBeltScroll || isWalkableTown}
       lobbyDrawerOpen={lobbyDrawerOpen}
       isSpectator={isSpectator}
       sfx={sfx ?? null}
-      hideCombatPad={effectiveFreehandActive}
+      hideCombatPad={effectiveFreehandActive || isWalkableTown}
       sketchControlsSlot={sketchControlsSlot}
       {...(settingsOverride ? { settingsOverride } : {})}
       {...(isTouchPrimaryOverride !== undefined ? { isTouchPrimaryOverride } : {})}

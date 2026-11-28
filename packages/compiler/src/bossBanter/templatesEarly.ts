@@ -1,7 +1,7 @@
 import type { EnemyArchetypeId } from '@monkeys-law/shared';
 
 export type BossBanterTrigger = 'intro' | 'enrage' | 'high_combo' | 'hero_down';
-export type BossBanterTone = 'taunt' | 'panic' | 'chronicler';
+export type BossBanterTone = 'taunt' | 'panic' | 'chronicler' | 'paradox' | 'awakening';
 
 export interface BossBanterTemplate {
   readonly id: string;
@@ -9,6 +9,7 @@ export interface BossBanterTemplate {
   readonly trigger: BossBanterTrigger;
   readonly tone: BossBanterTone;
   readonly maxHpPct?: number;
+  readonly cycleOnly?: 'cycle1' | 'cycle2_plus';
   readonly text: string;
   readonly textZh: string;
 }

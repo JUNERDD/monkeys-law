@@ -19,6 +19,10 @@ const BOT_NAME_BY_FIGHTER: Readonly<Record<FighterId, string>> = {
   peachy: 'PeachyBot',
   zestlock: 'ZestBot',
   gilded: 'GildedBot',
+  aeris_playable: 'AerisBot',
+  glitch_playable: 'Patch09Bot',
+  solenne_playable: 'SolenneBot',
+  vesper_playable: 'VesperaBot',
 };
 
 export function isRoomMember(p: PlayerState): boolean {

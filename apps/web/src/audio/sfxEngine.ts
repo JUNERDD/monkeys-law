@@ -7,6 +7,12 @@ import type {
   SfxId,
 } from '@monkeys-law/shared';
 import { supportsWebAudioBufferPlayback } from './audioBufferLoader.js';
+import { resolveLoreBgmTrack } from './audioLoreCatalog.js';
+import type {
+  ExtendedAnnouncerVoiceId,
+  ExtendedBgmTrackId,
+  LoreBgmContext,
+} from './audioLoreCatalog.js';
 import { BgmPlayer } from './bgmPlayer.js';
 import {
   MobileAudioLifecycle,
@@ -45,8 +51,8 @@ import type {
 import { VoiceBudget, MAX_ACTIVE_VOICES } from './voiceBudget.js';
 import { VoicePlayer } from './voicePlayer.js';
 
-export { MAX_ACTIVE_VOICES, resolveBgmTrackForPhase };
-export type { PlayableSfxId };
+export { MAX_ACTIVE_VOICES, resolveBgmTrackForPhase, resolveLoreBgmTrack };
+export type { ExtendedAnnouncerVoiceId, ExtendedBgmTrackId, LoreBgmContext, PlayableSfxId };
 export type * from './types.js';
 
 const PITCH_JITTER_RANGE = 0.08;
@@ -147,7 +153,7 @@ export class SfxEngine {
   isMusicMuted = (): boolean => this.musicMuted;
   getVolume = (): number => this.volume;
   getBgmVolume = (): number => this.bgmVolume;
-  getActiveBgmTrack = (): BgmTrackId | null => this.bgm.getActiveTrack();
+  getActiveBgmTrack = (): ExtendedBgmTrackId | null => this.bgm.getActiveTrack();
   isBgmDucked = (): boolean => this.bgm.isDucked();
   getLocale = (): AudioLocale => this.locale;
   getActiveVoiceCount = (): number => this.voiceBudget.getActiveCount(this.nowMs());
@@ -215,15 +221,16 @@ export class SfxEngine {
     return ctx !== null;
   }
 
-  setBgmTrack(track: BgmTrackId | null): void {
+  setBgmTrack(track: ExtendedBgmTrackId | null): void {
     this.bgm.setTrack(track);
   }
   setBgmForPhase(
     phase: GamePhase | null,
     hasActiveBoss = false,
     missionId?: CampaignMissionId | null,
+    loreCtx?: LoreBgmContext,
   ): void {
-    this.bgm.setTrack(resolveBgmTrackForPhase(phase, hasActiveBoss, missionId));
+    this.bgm.setTrack(resolveLoreBgmTrack(phase, hasActiveBoss, missionId, loreCtx));
   }
   playStoryNarration(clipId: string, locale: AudioLocale = this.locale): void {
     this.voice.playStoryNarration(clipId, locale);
@@ -231,7 +238,7 @@ export class SfxEngine {
   stopStoryNarration(): void {
     this.voice.stopStoryNarration();
   }
-  playAnnouncer(id: AnnouncerVoiceId, opts: { readonly vol?: number } = {}): boolean {
+  playAnnouncer(id: ExtendedAnnouncerVoiceId, opts: { readonly vol?: number } = {}): boolean {
     return this.voice.playAnnouncer(id, opts.vol ?? 1);
   }
 

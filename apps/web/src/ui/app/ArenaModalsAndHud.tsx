@@ -1,85 +1,19 @@
 import { isPveMatchMode, isSketchBrawlMode } from '@monkeys-law/shared';
-import type {
-  ActiveRuleSlot,
-  FighterId,
-  GamePhase,
-  PackedPlayer,
-  PackedPveState,
-  RoomConfigPatch,
-  RoomStatePayload,
-  RuleEvictedMessage,
-  ServerSnapshot,
-  WishSlotStatus,
-} from '@monkeys-law/shared';
-import { memo, useCallback } from 'react';
-import type { JSX, ReactNode } from 'react';
-import type { SfxEngine } from '../../audio/sfxEngine.js';
-import type { InputMode } from '../../input/touchCapabilities.js';
-import type { GraphicsQualityTier, GraphicsSettings } from '../../render/graphicsSettings.js';
-import type { ConnectionState, GameTransport } from '../../transport/GameTransport.js';
-import type { CameraMode } from '../cameraMode.js';
+import type { PackedPlayer, RoomStatePayload, ServerSnapshot } from '@monkeys-law/shared';
+import { memo, useCallback, useMemo } from 'react';
+import type { JSX } from 'react';
 import { CardReveal } from '../CardReveal.js';
 import { LobbyOverlay } from '../LobbyOverlay.js';
-import type { MobileDiagnosticsSnapshot } from '../mobile/mobileDiagnostics.js';
 import { PhaseBanners } from '../PhaseBanners.js';
-import type { AnnouncementToast } from '../PhaseBanners.js';
 import { LazyModalErrorBoundary } from '../shared/LazyModalErrorBoundary.js';
 import { TopRuleBar } from '../TopRuleBar.js';
-import type { LocalCampaignProgress } from './campaignProgressStorage.js';
-import { LazyMatchAwardsModal, LazyWishModal } from './lazyModals.js';
+import type { ArenaRoomHudProps } from './arenaRoomHudTypes.js';
+import { LazyMatchAwardsModal, LazyWishModal, detectLiveBossFlags } from './lazyModals.js';
 import { MatchMenuOverlay } from './MatchMenuOverlay.js';
 import { isMatchActivePhase } from './phaseFlags.js';
 import { PveCampaignModals } from './PveCampaignModals.js';
 
-export interface ArenaRoomHudProps {
-  readonly transport: GameTransport;
-  readonly sfx: SfxEngine;
-  readonly roomState: RoomStatePayload;
-  readonly hudSnapshot: ServerSnapshot | null;
-  readonly activePhase: GamePhase;
-  readonly activePveState: PackedPveState | null;
-  readonly localPlayerId: string | null;
-  readonly localPackedPlayer: PackedPlayer | null;
-  readonly isHost: boolean;
-  readonly canControlPve: boolean;
-  readonly selectedFighterId: FighterId;
-  readonly campaignProgress: LocalCampaignProgress;
-  readonly displayedRevealCards: readonly ActiveRuleSlot[];
-  readonly evictedRules: readonly RuleEvictedMessage[];
-  readonly effectiveWishSlots: readonly WishSlotStatus[];
-  readonly effectiveTimeLeft: number;
-  readonly toasts: readonly AnnouncementToast[];
-  readonly connectionState: ConnectionState;
-  readonly errorBanner: string | null;
-  readonly muted: boolean;
-  readonly musicMuted: boolean;
-  readonly cameraMode: CameraMode;
-  readonly matchMenuOpen: boolean;
-  readonly graphicsSettings: GraphicsSettings;
-  readonly autoEffectiveTier: GraphicsQualityTier;
-  readonly detectedHardwareTier: GraphicsQualityTier;
-  readonly canOpenServerProviders: boolean;
-  readonly onSelectFighter: (fighterId: FighterId) => void;
-  readonly onUpdateConfig: (patch: RoomConfigPatch) => void;
-  readonly onChangeCameraMode: (mode: CameraMode) => void;
-  readonly onChangeGraphicsSettings: (next: GraphicsSettings) => void;
-  readonly onToggleMute: () => void;
-  readonly onToggleMusic: () => void;
-  readonly onDismissError: () => void;
-  readonly onLeaveRoom: () => void;
-  readonly onSetLobbyDrawerOpen: (open: boolean) => void;
-  readonly onSetMatchMenuOpen: (open: boolean) => void;
-  readonly onSetByokOpen: (open: boolean) => void;
-  readonly onSetCodexOpen: (open: boolean) => void;
-  readonly onSetServerProvidersOpen: (open: boolean) => void;
-  readonly onCardFlipSfx: (legendary: boolean) => void;
-  readonly onEvictShredSfx: () => void;
-  readonly onPlayStoryNarration: (clipId: string) => void;
-  readonly onStopStoryNarration: () => void;
-  readonly inputMode?: InputMode;
-  readonly touchSettingsSlot?: ReactNode;
-  readonly getDiagnosticsSnapshot?: () => MobileDiagnosticsSnapshot;
-}
+export type { ArenaRoomHudProps };
 
 const EMPTY_PACKED_PLAYERS: readonly PackedPlayer[] = [];
 const EMPTY_ARENA_EVENTS: NonNullable<ServerSnapshot['arenaEvents']> = [];
@@ -98,6 +32,7 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
   canControlPve,
   selectedFighterId,
   campaignProgress,
+  sketchBrawlMatches = 0,
   displayedRevealCards,
   evictedRules,
   effectiveWishSlots,
@@ -122,6 +57,8 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
   onDismissError,
   onLeaveRoom,
   onSetLobbyDrawerOpen,
+  onSetWalkableTownDrawerOpen,
+  onOpenDeckReplay,
   onSetMatchMenuOpen,
   onSetByokOpen,
   onSetCodexOpen,
@@ -151,20 +88,30 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
     onSetMatchMenuOpen(false);
   }, [onSetMatchMenuOpen, transport]);
 
+  const { hasBossBar } = useMemo(
+    () => detectLiveBossFlags(hudSnapshot?.players),
+    [hudSnapshot?.players],
+  );
   const isBeltScrollCombat =
     Boolean(activePveState) &&
     (activePveState?.stageStyle === 'belt_scroll' || Boolean(hudSnapshot?.arena.beltPlane)) &&
     isMatchActivePhase(activePhase);
-
+  const isWalkableTown =
+    activePhase === 'PVE_TOWN' && activePveState?.stageStyle === 'walkable_town';
+  const isPlayableSetpiece =
+    (activePhase === 'CHAPTER_COMPLETE' || activePhase === 'CAMPAIGN_VICTORY') &&
+    activePveState?.activeCutscene?.mode === 'playable_setpiece';
   const isLocalSolo = typeof transport.isLocalSolo === 'function' && transport.isLocalSolo();
 
   return (
     <>
-      <TopRuleBar
-        activeRules={roomState.activeRules}
-        isPve={Boolean(activePveState) || isPveMatchMode(roomState.config.matchMode)}
-        isBeltScrollCombat={isBeltScrollCombat}
-      />
+      {!isWalkableTown && (
+        <TopRuleBar
+          activeRules={roomState.activeRules}
+          isPve={Boolean(activePveState) || isPveMatchMode(roomState.config.matchMode)}
+          isBeltScrollCombat={isBeltScrollCombat}
+        />
+      )}
 
       {activePhase === 'LOBBY_WARMUP' && (
         <LobbyOverlay
@@ -176,6 +123,7 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
           completedSideQuests={campaignProgress.completedSideQuests}
           discoveredSecrets={campaignProgress.discoveredSecrets}
           campaignProgress={campaignProgress}
+          sketchBrawlMatches={sketchBrawlMatches}
           onSelectFighter={onSelectFighter}
           onUpdateConfig={onUpdateConfig}
           onStartMatch={handleStartMatch}
@@ -216,14 +164,24 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
         activePhase={activePhase}
         activePveState={activePveState}
         localPlayerId={localPlayerId}
+        localPackedPlayer={localPackedPlayer}
         isHost={isHost}
         canControlPve={canControlPve}
         campaignProgress={campaignProgress}
+        sketchBrawlMatches={sketchBrawlMatches}
         effectiveTimeLeft={effectiveTimeLeft}
+        hasBossBar={hasBossBar}
+        onUpdateConfig={onUpdateConfig}
+        {...(onOpenDeckReplay ? { onOpenDeckReplay } : {})}
+        {...(onSetWalkableTownDrawerOpen
+          ? { onWalkableTownDrawerOpenChange: onSetWalkableTownDrawerOpen }
+          : {})}
         onOpenCodex={handleOpenCodex}
+        onOpenMatchMenu={handleOpenMatchMenu}
         onLeaveRoom={onLeaveRoom}
         onPlayStoryNarration={onPlayStoryNarration}
         onStopStoryNarration={onStopStoryNarration}
+        {...(inputMode ? { inputMode } : {})}
       />
 
       {activePhase === 'WISH_PHASE' && (
@@ -236,15 +194,9 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
             localPlayerId={localPlayerId}
             wishSlots={effectiveWishSlots}
             activeRules={roomState.activeRules}
-            onSubmitWish={(text, wishEpoch) => {
-              transport.submitWish(text, wishEpoch);
-            }}
-            onVoteEvict={(ruleId) => {
-              transport.voteEvict(ruleId);
-            }}
-            onVibeReact={(emoji) => {
-              transport.sendVibeReact(emoji);
-            }}
+            onSubmitWish={(text, wishEpoch) => transport.submitWish(text, wishEpoch)}
+            onVoteEvict={(ruleId) => transport.voteEvict(ruleId)}
+            onVibeReact={(emoji) => transport.sendVibeReact(emoji)}
           />
         </LazyModalErrorBoundary>
       )}
@@ -320,6 +272,7 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
         activePhase={activePhase}
         isHost={isHost}
         matchMenuOpen={matchMenuOpen}
+        isPlayableSetpiece={isPlayableSetpiece}
         onOpenMatchMenu={handleOpenMatchMenu}
         onCloseMatchMenu={handleCloseMatchMenu}
         onAbortMatch={handleAbortMatch}

@@ -15,7 +15,7 @@ export const EXPANSION_SIDE_QUEST_MISSIONS: readonly CampaignMissionDef[] = [
     subtitleZh: '可选支线 · 必得传说遗物：日尖商道罗盘',
     estimatedMinutes: 9,
     mapId: 'sunspire_bazaar',
-    bossId: 'siege_brute',
+    bossId: 'dune_sultan',
     guaranteedRelicId: 'relic_sunspire_compass',
     easterEggIds: ['easter_mercy_courier'],
     waves: [
@@ -45,17 +45,17 @@ export const EXPANSION_SIDE_QUEST_MISSIONS: readonly CampaignMissionDef[] = [
       {
         waveIndex: 3,
         kind: 'boss_battle',
-        label: 'Bazaar Toll Warlord',
-        labelZh: '集市劫掠头目',
+        label: 'Golden Scale Tax Enforcer',
+        labelZh: '首领战：金秤税吏回响',
         objectiveTarget: 1,
-        spawns: [{ archetypeId: 'siege_brute', role: 'boss', count: 1, side: 0 }],
+        spawns: [{ archetypeId: 'dune_sultan', role: 'boss', count: 1, side: 0 }],
       },
     ],
     storyBriefing: [
       {
         speaker: 'Peddler Pip',
         speakerZh: '皮普奇珍商',
-        portraitId: 'referee',
+        portraitId: 'peddler_pip',
         text: 'My cousin’s saffron caravan is trapped on Sunspire Bazaar rooftops! Defend the wagon and I will part with the Sunspire Caravan Compass!',
         textZh:
           '我表弟的藏红花商队被困在日尖集市屋顶啦！守住货车，我就把传说遗物「日尖商道罗盘」拱手相赠！',
@@ -70,27 +70,27 @@ export const EXPANSION_SIDE_QUEST_MISSIONS: readonly CampaignMissionDef[] = [
     ],
     bossIntroDialogue: [
       {
-        speaker: 'Bazaar Toll Warlord',
-        speakerZh: '集市劫掠头目',
-        portraitId: 'siege_brute',
-        text: 'That compass guides every desert convoy—hand it over or eat sandstone!',
-        textZh: '那枚罗盘指引着整片沙海的商队——立刻交出来，否则准备啃砂岩吧！',
+        speaker: 'Vizier Qasim',
+        speakerZh: '金秤宰相·卡西姆',
+        portraitId: 'dune_sultan',
+        text: 'That compass guides untaxed desert convoys—weigh your saffron on my golden scale or forfeit the wagon!',
+        textZh: '那枚罗盘指引着免税沙海商队——把藏红花放上我的金秤称重，否则充公货车！',
       },
     ],
     bossEnrageDialogue: [
       {
-        speaker: 'Bazaar Toll Warlord',
-        speakerZh: '集市劫掠头目',
-        portraitId: 'siege_brute',
-        text: 'DOUBLE TOLL SURGE! Smash the awnings and shake out the coins!',
-        textZh: '双倍过路费暴走！砸烂天幕把金币全震出来！',
+        speaker: 'Vizier Qasim',
+        speakerZh: '金秤宰相·卡西姆',
+        portraitId: 'dune_sultan',
+        text: 'DOUBLE TARIFF COLLATERAL! Drop the golden weights across the awnings!',
+        textZh: '双倍抵押重税！让黄金砝码砸穿整片丝绸天幕！',
       },
     ],
     chapterClearDialogue: [
       {
         speaker: 'Peddler Pip',
         speakerZh: '皮普奇珍商',
-        portraitId: 'referee',
+        portraitId: 'peddler_pip',
         text: 'Not a single jar of saffron spilled! Take the Sunspire Caravan Compass—your boots and shields will fly!',
         textZh: '一罐藏红花都没洒！收下「日尖商道罗盘」——全队移速与护盾回复即刻腾飞！',
       },
@@ -150,10 +150,10 @@ export const EXPANSION_SIDE_QUEST_MISSIONS: readonly CampaignMissionDef[] = [
       {
         speaker: 'Master Gorim',
         speakerZh: '戈林铁匠宗师',
-        portraitId: 'referee',
-        text: 'One of the harbor crane engines jammed on full throttle! Cool those brass capacitors and claim the legendary Brass Harbor Chronometer!',
+        portraitId: 'smith_gorim',
+        text: 'One of the harbor crane engines jammed on full throttle! Cool those brass capacitors and claim the Brass Harbor Chronometer we forged twelve years ago!',
         textZh:
-          '码头主吊机发条卡死在满功率啦！击碎青铜电容水晶，即可赢取传说遗物「黄铜锚港时计」！',
+          '码头主吊机发条卡死在满功率啦！击碎青铜电容水晶，即可赢取我十二年前与锚港工匠合铸的「黄铜锚港时计」！',
       },
       {
         speaker: 'Zestlock',
@@ -185,9 +185,10 @@ export const EXPANSION_SIDE_QUEST_MISSIONS: readonly CampaignMissionDef[] = [
       {
         speaker: 'Master Gorim',
         speakerZh: '戈林铁匠宗师',
-        portraitId: 'referee',
-        text: 'Smooth as fresh axle grease! Clip the Brass Harbor Chronometer to your belt for sharper strikes and rapid recoveries!',
-        textZh: '像刚上过润轴油一样顺滑！戴上「黄铜锚港时计」，输出与回场冷却全面提速！',
+        portraitId: 'smith_gorim',
+        text: 'Smooth as fresh axle grease! Keep the Brass Harbor Chronometer close—its sealed escapement holds memories even against a storm!',
+        textZh:
+          '像刚上过润轴油一样顺滑！贴身收好「黄铜锚港时计」——它的密闭擒纵轮连时空风暴都吹不散！',
       },
     ],
   },

@@ -5,6 +5,7 @@ import {
   type LlmProviderAdapter,
 } from '@monkeys-law/compiler';
 import type { CompiledRuleInput } from '@monkeys-law/engine';
+import { readMachineEpochState } from './epochPersistenceBridge.js';
 import type { PveDirectorHost } from './pveDirectorCoordinator.js';
 import {
   bridgeApplyBossBanter,
@@ -83,6 +84,7 @@ export function launchCrossroadsBargain(
       }
     : undefined;
 
+  const epochState = readMachineEpochState(host.machine);
   const jobPromise = (async () => {
     try {
       const existingRuleTitles = host.machine.getActiveRules().map((s) => s.rule.title);
@@ -97,6 +99,7 @@ export function launchCrossroadsBargain(
           squadNames: effect.squadNames,
           squadFighters: effect.squadFighters,
           ...(effect.chronicleSummary ? { chronicleSummary: effect.chronicleSummary } : {}),
+          ...(epochState ? { cycle: epochState.cycle, epochState } : {}),
           seed: `${host.roomId}:${host.machine.world.matchSeed}:${effect.epoch}`,
           existingRuleTitles,
           round: Math.max(1, host.machine.world.round),
@@ -197,6 +200,7 @@ export function launchBossBanter(
   const squadNames = host.machine.world.players
     .filter((p) => p.team === 'heroes')
     .map((p) => p.name);
+  const epochState = readMachineEpochState(host.machine);
 
   const jobPromise = (async () => {
     try {
@@ -209,6 +213,7 @@ export function launchBossBanter(
           bossHpPct: effect.bossHpPct,
           squadNames,
           ...(effect.chronicleSummary ? { chronicleSummary: effect.chronicleSummary } : {}),
+          ...(epochState ? { cycle: epochState.cycle, epochState } : {}),
           seed: `${host.roomId}:${host.machine.world.matchSeed}:${effect.epoch}`,
         },
         {

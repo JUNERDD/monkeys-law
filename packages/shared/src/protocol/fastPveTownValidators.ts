@@ -1,14 +1,28 @@
 import { PVE_GEAR_ELEMENTS } from '../campaign/armory.js';
-import { CROSSROADS_ENCOUNTER_IDS, CROSSROADS_WAVE_TWISTS } from '../campaign/crossroadsTypes.js';
+import {
+  CROSSROADS_CHOICE_TONES,
+  CROSSROADS_ENCOUNTER_IDS,
+  CROSSROADS_WAVE_TWISTS,
+} from '../campaign/crossroadsTypes.js';
+import {
+  BLIND_SPOT_FLAG_IDS,
+  CAMPAIGN_CYCLES,
+  CHRONOMETER_ANCHOR_SOURCES,
+  SOVEREIGN_SEAL_IDS,
+} from '../campaign/epochTypes.js';
+import { STAGE_BEAT_MODES } from '../campaign/stageBeatTypes.js';
 import {
   PVE_BOUNTY_IDS,
   PVE_CURIO_OFFER_IDS,
-  PVE_NPC_IDS,
+  PVE_KINGDOM_IDS,
   PVE_TOWN_BUFF_IDS,
   PVE_TOWN_IDS,
 } from '../campaign/townTypes.js';
+import { ALL_TOWN_NPC_IDS } from '../campaign/walkableTownTypes.js';
+import { CHALLENGER_FIGHTER_IDS, FIGHTER_IDS } from '../fightersCore.js';
 import {
   hasOnlyKnownKeys,
+  isFiniteInRange,
   isInSet,
   isIntInRange,
   isNonNegInt,
@@ -21,12 +35,26 @@ import {
 const GEAR_ELEMENT_SET = new Set<string>(PVE_GEAR_ELEMENTS);
 const CROSSROADS_ENCOUNTER_SET = new Set<string>(CROSSROADS_ENCOUNTER_IDS);
 const CROSSROADS_TWIST_SET = new Set<string>(CROSSROADS_WAVE_TWISTS);
+const CROSSROADS_TONE_SET = new Set<string>(CROSSROADS_CHOICE_TONES);
 const TOWN_ID_SET = new Set<string>(PVE_TOWN_IDS);
-const NPC_ID_SET = new Set<string>(PVE_NPC_IDS);
+const NPC_ID_SET = new Set<string>(ALL_TOWN_NPC_IDS);
 const TOWN_BUFF_ID_SET = new Set<string>(PVE_TOWN_BUFF_IDS);
 const BOUNTY_ID_SET = new Set<string>(PVE_BOUNTY_IDS);
 const CURIO_OFFER_ID_SET = new Set<string>(PVE_CURIO_OFFER_IDS);
+const CAMPAIGN_CYCLE_SET = new Set<string>(CAMPAIGN_CYCLES);
+const CHRONOMETER_ANCHOR_SET = new Set<string>(CHRONOMETER_ANCHOR_SOURCES);
+const FIGHTER_ID_SET = new Set<string>(FIGHTER_IDS);
+const CHALLENGER_ID_SET = new Set<string>(CHALLENGER_FIGHTER_IDS);
+const SEAL_ID_SET = new Set<string>(SOVEREIGN_SEAL_IDS);
+const BLIND_SPOT_FLAG_SET = new Set<string>(BLIND_SPOT_FLAG_IDS);
+const STAGE_BEAT_MODE_SET = new Set<string>(STAGE_BEAT_MODES);
 
+const CROSSROADS_CHOICE_OPT_KEYS = [
+  'tone',
+  'requiresCycle2Insight',
+  'grantsSealId',
+  'grantsBlindSpotFlag',
+] as const;
 const CROSSROADS_RES_OPT_KEYS = ['waveTwist', 'forgedGear'] as const;
 const CROSSROADS_OPT_KEYS = ['selectedChoiceId', 'customWishText', 'resolution'] as const;
 
@@ -99,7 +127,13 @@ function isValidFastCrossroadsChoice(val: unknown): boolean {
     isStrLen(val.labelZh, 1, 80) &&
     isStrLen(val.description, 1, 160) &&
     isStrLen(val.descriptionZh, 1, 160) &&
-    hasOnlyKnownKeys(val, 5)
+    (val.tone === undefined || isInSet(val.tone, CROSSROADS_TONE_SET)) &&
+    (val.requiresCycle2Insight === undefined ||
+      isInSet(val.requiresCycle2Insight, BLIND_SPOT_FLAG_SET)) &&
+    (val.grantsSealId === undefined || isInSet(val.grantsSealId, SEAL_ID_SET)) &&
+    (val.grantsBlindSpotFlag === undefined ||
+      isInSet(val.grantsBlindSpotFlag, BLIND_SPOT_FLAG_SET)) &&
+    hasOnlyKnownKeys(val, 5, CROSSROADS_CHOICE_OPT_KEYS)
   );
 }
 
@@ -155,6 +189,45 @@ export function isValidFastBountyProgress(val: unknown): boolean {
     isNonNegInt(val.progress) &&
     typeof val.completed === 'boolean' &&
     hasOnlyKnownKeys(val, 3)
+  );
+}
+
+const EPOCH_OPT_KEYS = ['sketchBrawlMatches'] as const;
+
+export function isValidFastEpochState(val: unknown): boolean {
+  if (!isPlainRecord(val)) return false;
+  if (
+    !isInSet(val.cycle, CAMPAIGN_CYCLE_SET) ||
+    !isIntInRange(val.rewindCount, 0, 99) ||
+    !isInSet(val.chronometerAnchorSource, CHRONOMETER_ANCHOR_SET) ||
+    typeof val.chronometerMainspringSnapped !== 'boolean' ||
+    !isStringArrayInSet(val.oracleRememberedHeroIds, FIGHTER_ID_SET, 10) ||
+    !isStringArrayInSet(val.plantedSeals, SEAL_ID_SET, 6) ||
+    !isStringArrayInSet(val.blindSpotFlags, BLIND_SPOT_FLAG_SET, 16) ||
+    !isStringArrayInSet(val.awakenedFighterIds, FIGHTER_ID_SET, 10) ||
+    !isStringArrayInSet(val.unlockedChallengerIds, CHALLENGER_ID_SET, 4) ||
+    !isPlainRecord(val.realmVeilIntegrity) ||
+    (val.sketchBrawlMatches !== undefined && !isIntInRange(val.sketchBrawlMatches, 0, 9999))
+  ) {
+    return false;
+  }
+  const veil = val.realmVeilIntegrity;
+  for (let i = 0; i < PVE_KINGDOM_IDS.length; i++) {
+    const k = PVE_KINGDOM_IDS[i]!;
+    if (!Object.hasOwn(veil, k) || !isFiniteInRange(veil[k], 0, 1)) return false;
+  }
+  if (Object.keys(veil).length !== PVE_KINGDOM_IDS.length) return false;
+  return hasOnlyKnownKeys(val, 10, EPOCH_OPT_KEYS);
+}
+
+export function isValidFastCutsceneState(val: unknown): boolean {
+  if (!isPlainRecord(val)) return false;
+  return (
+    isStrLen(val.scriptId, 1, 64) &&
+    isIntInRange(val.elapsedTicks, 0, 1800) &&
+    typeof val.skippable === 'boolean' &&
+    isInSet(val.mode, STAGE_BEAT_MODE_SET) &&
+    hasOnlyKnownKeys(val, 4)
   );
 }
 

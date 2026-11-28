@@ -1,7 +1,9 @@
+import { CYCLE2_OVERRIDES_EARLY } from './cycle2OverridesEarly.js';
 import type { CampaignMissionDef } from './types.js';
+import { PVE_WAVE_INTROS } from './waveIntroDialogues.js';
 
 // ---------------------------------------------------------------------------
-// Act II — Chapters 3 & 4 (Sky Citadel, Frostpeak Glacier)
+// Act II — Chapters 4 & 6 (Sky Citadel, Frostpeak Glacier)
 // ---------------------------------------------------------------------------
 
 export const ACT2_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
@@ -19,6 +21,7 @@ export const ACT2_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
     bossId: 'zephyr_aeris',
     nextChapterId: 'ch_2b_goblin_siege',
     easterEggIds: ['easter_referee_tearoom'],
+    cycle2Override: CYCLE2_OVERRIDES_EARLY.ch3_sky_citadel,
     sideObjective: {
       id: 'so_ch3_untouched',
       kind: 'no_stock_loss',
@@ -48,6 +51,7 @@ export const ACT2_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         label: 'Storm Crystal Purge',
         labelZh: '风暴水晶净化',
         objectiveTarget: 3,
+        introDialogue: PVE_WAVE_INTROS.ch4_w2,
         spawns: [
           { archetypeId: 'vine_stalker', role: 'minion', count: 2, side: -1 },
           { archetypeId: 'frost_sentinel', role: 'elite', count: 1, side: 1, delaySec: 5 },
@@ -110,8 +114,8 @@ export const ACT2_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Valkyrie Zephyr Aeris',
         speakerZh: '苍穹女武神·艾瑞丝',
         portraitId: 'zephyr_aeris',
-        text: 'Blink once and you are off the island! Let the thundercloud judge your footwork!',
-        textZh: '眨眼之间便会跌落浮岛！让雷暴检验你们的身法吧！',
+        text: 'VIP airspace only! Cut the bridge before fire crosses—even if our own kin fall with it!',
+        textZh: '领空实行 VIP 禁飞！在火焰跨过深渊前必须亲手断桥——哪怕连同族一起坠落！',
       },
     ],
     bossEnrageDialogue: [
@@ -119,8 +123,8 @@ export const ACT2_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Valkyrie Zephyr Aeris',
         speakerZh: '苍穹女武神·艾瑞丝',
         portraitId: 'zephyr_aeris',
-        text: 'Mach Storm unleashed! The entire archipelago belongs to the tempest!',
-        textZh: '音速风暴解放！整座浮空群岛都将臣服于狂岚！',
+        text: 'Mach Storm unleashed! Even if every realm calls me traitor, no blood-stained writ crosses this cloudline!',
+        textZh: '音速雷岚解放！哪怕全界域骂我背叛信使誓言，也绝不让一封染血伪信飞过这片云！',
       },
     ],
     chapterClearDialogue: [
@@ -128,9 +132,9 @@ export const ACT2_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Valkyrie Zephyr Aeris',
         speakerZh: '苍穹女武神·艾瑞丝',
         portraitId: 'zephyr_aeris',
-        text: 'My head clears... Thank you. Beyond the northern clouds, Titan Cryovex is freezing the Oracle Monolith solid.',
+        text: 'Cryovex is encasing the Oracle Monolith in ice—but Kraggor’s exiled sappers seized the Highpeaks aqueduct ramparts with catapults! Smash their siege gate first to reach Frosthearth and the glacier.',
         textZh:
-          '神智终于恢复清明了……谢谢你们。北方云海之外，极寒巨像克里奥维克斯正将星象神谕碑彻底冰封。',
+          '克里奥维克斯正在用永冻封住神谕碑——但克拉戈那群流亡筑坝哥布林抢走投石车封死了雪峰导水渠城垣！必须先砸开攻城城垣，才能抵达霜炉镇与霜峰冰川！',
       },
     ],
   },
@@ -149,6 +153,7 @@ export const ACT2_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
     bossId: 'cryovex',
     nextChapterId: 'ch_2c_sunspire_caravan',
     easterEggIds: ['easter_oracle_prophecy'],
+    cycle2Override: CYCLE2_OVERRIDES_EARLY.ch4_frostpeak_glacier,
     sideObjective: {
       id: 'so_ch4_mimic',
       kind: 'mimic_ko',
@@ -178,6 +183,7 @@ export const ACT2_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         label: 'Frost Mimic Hunt',
         labelZh: '追猎寒霜秘宝怪并清场',
         objectiveTarget: 5,
+        introDialogue: PVE_WAVE_INTROS.ch6_w2,
         spawns: [
           { archetypeId: 'treasure_mimic', role: 'elite', count: 1, side: 0 },
           { archetypeId: 'frost_sentinel', role: 'minion', count: 2, side: -1 },
@@ -201,6 +207,7 @@ export const ACT2_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         label: 'Titan Cryovex',
         labelZh: '首领战：极寒巨像·克里奥维克斯',
         objectiveTarget: 1,
+        introDialogue: PVE_WAVE_INTROS.ch6_w4_oracle,
         spawns: [{ archetypeId: 'cryovex', role: 'boss', count: 1, side: 0 }],
       },
     ],
@@ -241,8 +248,8 @@ export const ACT2_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Titan Cryovex',
         speakerZh: '极寒巨像·克里奥维克斯',
         portraitId: 'cryovex',
-        text: 'I am the avalanche made flesh! Even ring-outs cannot hold back the winter!',
-        textZh: '吾乃雪崩之化身！区区击飞绝不可能阻挡凛冬降临！',
+        text: 'Give up your reckless warmth! Heat breeds rot—only absolute zero keeps tomorrow intact!',
+        textZh: '交出你们鲁莽的体温！温暖催生腐朽与恐慌——唯有绝对零度能让明天完整无缺！',
       },
     ],
     bossEnrageDialogue: [
@@ -259,8 +266,9 @@ export const ACT2_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Zestlock',
         speakerZh: '青柠爆客',
         portraitId: 'zestlock',
-        text: 'Half the Crown shards recovered! Next stop is the hottest forge in the realm—Magma Foundry.',
-        textZh: '半数皇冠碎片已回收！下一站是全境最炽热的炼狱——熔岩锻炉。',
+        text: 'Three full Crown Shards secured—one realm shy of the halfway mark! The direct rail to Magma Foundry snapped at the Shattering; we must cross Smoldering Pass into Sunspire Oasis and fight east.',
+        textZh:
+          '三枚完整律令残片已回收，离半程只差一步！直通熔岩锻炉的星灯铁轨在碎冕当日就崩断了——我们得穿过焦岩隘口，借道日尖绿洲镇一路东进！',
       },
     ],
   },

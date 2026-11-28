@@ -168,7 +168,7 @@ export function Keycap({ children, accent = 'neutral', className }: KeycapProps)
   );
 }
 
-export type ModalMaxWidth = 'md' | 'lg' | 'xl' | '2xl';
+export type ModalMaxWidth = 'md' | 'lg' | 'xl' | '2xl' | '3xl';
 
 export interface ModalFrameProps {
   readonly title: string;
@@ -188,6 +188,7 @@ const MODAL_MAX_WIDTH: Readonly<Record<ModalMaxWidth, string>> = {
   lg: 'max-w-lg',
   xl: 'max-w-2xl',
   '2xl': 'max-w-3xl',
+  '3xl': 'max-w-4xl',
 };
 
 export function ModalFrame({

@@ -13,7 +13,7 @@ import type {
   PveScrollZoneDef,
   PveScrollZoneKind,
 } from './scrollStageTypes.js';
-import type { CombatantRole, EnemyArchetypeId, MainChapterId } from './types.js';
+import type { CampaignMissionId, CombatantRole, EnemyArchetypeId } from './types.js';
 
 // ---------------------------------------------------------------------------
 // Concise Typed Builders for Expanded 5..7-Zone 2.5D Belt-Scroll Stages
@@ -77,7 +77,7 @@ export interface ScrollZoneInput {
 }
 
 export function buildScrollStage(
-  missionId: MainChapterId,
+  missionId: CampaignMissionId,
   stageWidth: number,
   biomeTheme: PveScrollBiome,
   zones: readonly ScrollZoneInput[],

@@ -9,6 +9,7 @@ import type {
 import type { WebSocketServer } from 'ws';
 import { CompileQueue } from '../api/compileQueue.js';
 import { DeckStore } from '../api/deckStore.js';
+import { EpochStore } from '../api/epochStore.js';
 import { LlmQuotaManager } from '../api/llmQuota.js';
 import { openSharedSqliteDb } from '../api/sqliteDb.js';
 import { loadServerConfig, type ServerConfig } from '../config.js';
@@ -45,6 +46,7 @@ export interface MonkeysLawServerInstance {
   readonly quotaManager: LlmQuotaManager;
   readonly compileQueue: CompileQueue;
   readonly deckStore: DeckStore;
+  readonly epochStore: EpochStore;
   readonly roomManager: RoomManager;
   readonly httpServer: http.Server;
   readonly wss: WebSocketServer;
@@ -118,10 +120,16 @@ export function createMonkeysLawServer(
     ...(options.nowMs ? { nowMs: options.nowMs } : {}),
   });
 
+  const epochStore = new EpochStore({
+    db,
+    ...(options.nowMs ? { nowMs: options.nowMs } : {}),
+  });
+
   const roomManager = new RoomManager({
     quotaManager,
     compileQueue,
     deckStore,
+    epochStore,
     trustProxyHops: config.trustProxyHops,
     ...(options.maxRooms !== undefined ? { maxRooms: options.maxRooms } : {}),
     ...(options.maxRoomCreatesPerIpPerMinute !== undefined
@@ -144,6 +152,7 @@ export function createMonkeysLawServer(
     config,
     roomManager,
     deckStore,
+    epochStore,
     providerService,
     ...(options.nowMs ? { nowMs: options.nowMs } : {}),
     ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
@@ -234,6 +243,7 @@ export function createMonkeysLawServer(
     quotaManager,
     compileQueue,
     deckStore,
+    epochStore,
     roomManager,
     httpServer,
     wss,

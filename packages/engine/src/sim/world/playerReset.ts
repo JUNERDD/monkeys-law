@@ -167,4 +167,6 @@ export function resetPlayerTransientCombatState(
   player.bossPatternIdx = 0;
   player.cprLastTapTick = -100;
   player.necroSummonCooldownSec = 0;
+  delete player.cutscenePose;
+  delete player.veilGlitchPct;
 }

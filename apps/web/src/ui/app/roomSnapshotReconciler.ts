@@ -6,6 +6,7 @@ import type {
   RoomStatePayload,
   ServerSnapshot,
 } from '@monkeys-law/shared';
+import { sameEpochOrCutsceneState } from './epochProgressMerge.js';
 import { reconcileSketchHudArena, reconcileSketchHudPlayers } from './sketchHudReconcile.js';
 
 const INTERMISSION_PHASES = new Set<GamePhase>([
@@ -171,6 +172,7 @@ export function hasPackedPveStateChanged(
     PVE_ARRAY_KEYS.some((k) => !sameStringArray(prev[k], next[k])) ||
     !sameFields(prev.oracleProphecy, next.oracleProphecy, ORACLE_KEYS) ||
     !sameFields(prev.scrollBounds, next.scrollBounds, SCROLL_KEYS) ||
+    !sameEpochOrCutsceneState(prev, next, sameStringArray) ||
     !sameCrossroads(prev.crossroads, next.crossroads) ||
     !sameActiveBounties(prev.activeBounties, next.activeBounties) ||
     !sameHeroProgressMap(prev.heroProgress, next.heroProgress) ||

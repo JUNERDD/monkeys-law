@@ -145,6 +145,7 @@ describe('Provider Catalog & Allowlist Integrity (API-Key + Local Only)', () => 
       'gemini-4-hydrogen',
       'gemini-4-neon',
       'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
       'gemini-4-argon',
       'gemini-4-carbon',
     ]);
@@ -152,11 +153,11 @@ describe('Provider Catalog & Allowlist Integrity (API-Key + Local Only)', () => 
     const openRouterPreset = getProviderPreset('openrouter-api');
     expect(openRouterPreset?.curatedModels.map((m) => m.id)).toContain('google/gemini-4-hydrogen');
 
-    // Zero deprecated gemini-2.5-* or gemini-2.0-* across all presets
+    // Zero deprecated gemini-2.5-*, gemini-2.0-*, or gemini-1.5-* across all presets
     for (const preset of PROVIDER_PRESETS) {
-      expect(preset.defaultModel).not.toMatch(/gemini-2\.[05]/);
+      expect(preset.defaultModel).not.toMatch(/gemini-(?:1\.5|2\.0|2\.5)/i);
       for (const m of preset.curatedModels) {
-        expect(m.id).not.toMatch(/gemini-2\.[05]/);
+        expect(m.id).not.toMatch(/gemini-(?:1\.5|2\.0|2\.5)/i);
       }
     }
   });
@@ -436,6 +437,7 @@ describe('Model ID & Pure ES2023 URL Validators', () => {
     expect(isValidModelId('gemini-4-hydrogen')).toBe(true);
     expect(isValidModelId('gemini-4-hydrogen', 'gemini')).toBe(true);
     expect(isValidModelId('gemini-3.5-flash-lite', 'gemini')).toBe(true);
+    expect(isValidModelId('gemini-3.1-flash-lite', 'gemini')).toBe(true);
     expect(isValidModelId('models/gemini')).toBe(false);
     expect(isValidModelId('models/gemini', 'gemini')).toBe(false);
     expect(isValidModelId('a'.repeat(65))).toBe(false);

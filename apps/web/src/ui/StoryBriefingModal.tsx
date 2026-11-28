@@ -1,4 +1,3 @@
-import { getDifficultyPreset } from '@monkeys-law/shared';
 import type { PackedPveState } from '@monkeys-law/shared';
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
@@ -7,6 +6,8 @@ import { pickBilingualText } from '../i18n/serverText.js';
 import { resolveAssetImgProps } from '../render/assetUrl.js';
 import { ArenaIcon } from './icons.js';
 import { useDeviceCapabilities } from './mobile/useDeviceCapabilities.js';
+import { StoryArchiveDrawer } from './story/StoryArchiveDrawer.js';
+import { StoryBriefingTopBar } from './story/StoryBriefingTopBar.js';
 import {
   STORY_CG_FALLBACK_PATH,
   resolveStoryCgBackdrop,
@@ -21,8 +22,10 @@ export interface StoryBriefingModalProps {
   readonly pveState: PackedPveState;
   readonly timeLeftSec: number;
   readonly isHost: boolean;
+  readonly mode?: 'briefing' | 'archive';
   readonly onAdvanceStory: () => void;
   readonly onSkipStory: () => void;
+  readonly onCloseArchive?: () => void;
   readonly onPlayNarration?: (clipId: string) => void;
   readonly onStopNarration?: () => void;
 }
@@ -31,8 +34,10 @@ export function StoryBriefingModal({
   pveState,
   timeLeftSec,
   isHost,
+  mode = 'briefing',
   onAdvanceStory,
   onSkipStory,
+  onCloseArchive,
   onPlayNarration,
   onStopNarration,
 }: StoryBriefingModalProps): JSX.Element {
@@ -51,8 +56,6 @@ export function StoryBriefingModal({
   const clampedTime = Math.max(0, Math.ceil(timeLeftSec));
 
   const chapterTitle = pickBilingualText(pveState.chapterTitle, pveState.chapterTitleZh, locale);
-  const difficultyPreset = getDifficultyPreset(pveState.difficulty);
-  const difficultyName = messages.difficulties[pveState.difficulty].name;
 
   const speakerName = currentLine
     ? pickBilingualText(currentLine.speaker, currentLine.speakerZh, locale)
@@ -87,6 +90,18 @@ export function StoryBriefingModal({
     }
   };
 
+  if (mode === 'archive') {
+    return (
+      <StoryArchiveDrawer
+        pveState={pveState}
+        chapterTitle={chapterTitle}
+        onClose={() => onCloseArchive?.()}
+        {...(onPlayNarration ? { onPlayNarration } : {})}
+        {...(onStopNarration ? { onStopNarration } : {})}
+      />
+    );
+  }
+
   return (
     <div
       role="dialog"
@@ -118,55 +133,13 @@ export function StoryBriefingModal({
       />
 
       {/* Top Cinematic Letterbox HUD Strip */}
-      <div
-        style={{
-          paddingTop: 'max(10px, env(safe-area-inset-top, 0px))',
-          paddingLeft: 'max(14px, env(safe-area-inset-left, 0px))',
-          paddingRight: 'max(14px, env(safe-area-inset-right, 0px))',
-        }}
-        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 pb-2 sm:px-7 sm:py-4"
-      >
-        <div className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border-[2.5px] border-[#181412] bg-[#0d1711]/92 px-3.5 py-1.5 shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/45">
-          <span className="inline-flex items-center gap-1.5 rounded-lg border-[1.5px] border-[#181412] bg-[#2b210a] px-2 py-0.5 text-[11px] font-extrabold tracking-wider text-[#f4c430]">
-            <ArenaIcon name="star" size={11} />
-            <span>
-              {pveState.isSideQuest
-                ? messages.pve.sideQuestBannerLabel
-                : messages.pve.chapterBannerLabel(Math.max(1, pveState.chapterNumber))}
-            </span>
-          </span>
-          <h2 className="va-text-body truncate font-extrabold text-[#fffdf5] sm:text-[17px]">
-            {chapterTitle}
-          </h2>
-          {pveState.storySource === 'gemini' && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#181412] bg-[#0c2738] px-2 py-0.5 text-[10px] font-extrabold text-[#7dd3fc]">
-              <ArenaIcon name="spark" size={11} />
-              <span>{messages.pve.geminiDirectorBadge}</span>
-            </span>
-          )}
-          <span
-            style={{
-              borderColor: difficultyPreset.badgeColor,
-              color: difficultyPreset.badgeColor,
-            }}
-            className="rounded-full border bg-[#0c1610] px-2 py-0.5 text-[10px] font-extrabold"
-          >
-            {difficultyName}
-          </span>
-        </div>
-
-        <div className="pointer-events-auto flex items-center gap-2 rounded-xl border-2 border-[#181412] bg-[#0d1711]/92 px-3 py-1.5 text-[12px] font-extrabold tabular-nums shadow-[0_3px_0_#12100e]">
-          <span className="text-[#f4d474]">
-            {messages.pve.lineCounter(clampedIdx + 1, totalLines)}
-          </span>
-          <span aria-hidden="true" className="text-[var(--border-strong)]">
-            ·
-          </span>
-          <span className="text-[var(--tone-warning)]">
-            {messages.pve.autoStartIn(clampedTime)}
-          </span>
-        </div>
-      </div>
+      <StoryBriefingTopBar
+        pveState={pveState}
+        chapterTitle={chapterTitle}
+        clampedIdx={clampedIdx}
+        totalLines={totalLines}
+        clampedTime={clampedTime}
+      />
 
       {/* Classic Bottom Full-Width Cinematic Dialogue / Subtitle Bar with Portrait Grounded Flush */}
       <div className="absolute inset-x-0 bottom-0 z-30">

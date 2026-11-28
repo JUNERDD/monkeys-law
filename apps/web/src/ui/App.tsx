@@ -1,19 +1,12 @@
 import { MAIN_CHAPTER_IDS } from '@monkeys-law/shared';
-import type { CampaignRelicId, WishSlotStatus } from '@monkeys-law/shared';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { JSX } from 'react';
 import { I18nProvider, useI18n } from '../i18n/index.js';
 import { ArenaOverlayModals } from './app/ArenaOverlayModals.js';
-import {
-  LazyArenaModalsAndHud,
-  detectLiveBossFlags,
-  usePreloadArenaHud,
-} from './app/lazyModals.js';
-import { isMatchActivePhase, isModalBlockingPhase } from './app/phaseFlags.js';
-import { canControlPveIntermission } from './app/pveSessionHelpers.js';
-import { resolveActivePveState } from './app/roomSnapshotReconciler.js';
+import { LazyArenaModalsAndHud, usePreloadArenaHud } from './app/lazyModals.js';
 import { useArenaAudioSync } from './app/useArenaAudioSync.js';
 import { useArenaCanvasLoop } from './app/useArenaCanvasLoop.js';
+import { useArenaDerivedState } from './app/useArenaDerivedState.js';
 import { useArenaSessionState } from './app/useArenaSessionState.js';
 import { useRoomActions } from './app/useRoomActions.js';
 import { useSketchInputBridge } from './app/useSketchInputBridge.js';
@@ -43,8 +36,6 @@ export {
 } from './app/pveSessionHelpers.js';
 export type { DedupedVoiceDispatch } from './app/pveSessionHelpers.js';
 
-const EMPTY_RELIC_IDS: readonly CampaignRelicId[] = [];
-const EMPTY_WISH_SLOTS: readonly WishSlotStatus[] = [];
 const TOUCH_SETTINGS_SLOT = <TouchControlsSettingsSection compact />;
 
 export function App(): JSX.Element {
@@ -59,23 +50,9 @@ function ArenaApp(): JSX.Element {
   const { locale, messages } = useI18n();
   const s = useArenaSessionState(locale, messages);
   const [startBackdropOpaque, setStartBackdropOpaque] = useState(true);
+  const d = useArenaDerivedState(s);
 
-  const canControlPve = canControlPveIntermission(s.roomState, s.localPlayerId);
-  const activePveState = useMemo(
-    () => resolveActivePveState(s.hudSnapshot, s.roomState),
-    [s.hudSnapshot, s.roomState],
-  );
-  const activeRelicKey = (activePveState?.activeRelicIds ?? EMPTY_RELIC_IDS).join('|');
-  const stableActiveRelicIds = useMemo<readonly CampaignRelicId[]>(
-    () => (activeRelicKey ? (activeRelicKey.split('|') as CampaignRelicId[]) : EMPTY_RELIC_IDS),
-    [activeRelicKey],
-  );
-  const { hasBossBar, activeChapterBoss } = useMemo(
-    () => detectLiveBossFlags(s.hudSnapshot?.players),
-    [s.hudSnapshot],
-  );
   usePreloadArenaHud();
-
   const audio = useArenaAudioSync({
     sfx: s.sfx,
     locale,
@@ -86,12 +63,11 @@ function ArenaApp(): JSX.Element {
     lastNarrationKeyRef: s.lastNarrationKeyRef,
     isInRoom: s.isInRoom,
     activePhase: s.activePhase,
-    activeChapterBoss,
-    activePveState,
+    activeChapterBoss: d.activeChapterBoss,
+    activeBossKind: d.activeBossKind,
+    activePveState: d.activePveState,
   });
 
-  const hasTopOverlayOpen =
-    s.codexOpen || s.byokOpen || s.serverProvidersOpen || s.previewDeckId !== null;
   useSoloPauseSync({
     transport: s.transport,
     isLocalSolo: s.isInRoom && s.transport.isLocalSolo(),
@@ -99,20 +75,8 @@ function ArenaApp(): JSX.Element {
     activePhase: s.activePhase,
     matchMenuOpen: s.matchMenuOpen,
     setMatchMenuOpen: s.setMatchMenuOpen,
-    hasOpenOverlayModal: hasTopOverlayOpen,
+    hasOpenOverlayModal: d.hasTopOverlayOpen,
   });
-
-  const modalBlocking =
-    !s.isInRoom ||
-    s.matchMenuOpen ||
-    hasTopOverlayOpen ||
-    (s.activePhase === 'LOBBY_WARMUP' && s.lobbyDrawerOpen) ||
-    isModalBlockingPhase(s.activePhase);
-  const isBeltScrollCombat =
-    Boolean(activePveState) &&
-    (activePveState?.stageStyle === 'belt_scroll' || Boolean(s.hudSnapshot?.arena.beltPlane)) &&
-    isMatchActivePhase(s.activePhase);
-  const isStartScreenVisible = !s.isInRoom && s.previewDeckId === null;
 
   useArenaCanvasLoop({
     canvasRef: s.canvasRef,
@@ -132,13 +96,13 @@ function ArenaApp(): JSX.Element {
     transport: s.transport,
     isInRoom: s.isInRoom,
     activePhase: s.activePhase,
-    hasBossBar,
-    isBeltScrollCombat,
-    modalBlocking,
-    pauseCanvasRender: isStartScreenVisible && startBackdropOpaque,
+    hasBossBar: d.hasBossBar,
+    isBeltScrollCombat: d.isBeltScrollCombat,
+    modalBlocking: d.modalBlocking,
+    pauseCanvasRender: d.isStartScreenVisible && startBackdropOpaque,
   });
 
-  useSketchInputBridge(s, modalBlocking);
+  useSketchInputBridge(s, d.modalBlocking);
 
   const mobileShell = useMobileShellEffects({
     inputRef: s.inputRef,
@@ -154,10 +118,6 @@ function ArenaApp(): JSX.Element {
     musicMuted: audio.musicMuted,
   });
 
-  const canOpenServerProviders = Boolean(
-    s.providerAccess && (s.providerAccess.canManage || s.providerAccess.requiresToken),
-  );
-
   const actions = useRoomActions({
     ...s,
     locale,
@@ -165,21 +125,6 @@ function ArenaApp(): JSX.Element {
     onResetSession: s.resetSession,
     onSyncCameraMode: s.syncCameraMode,
   });
-
-  const roomActiveRules = s.roomState?.activeRules;
-  const displayedRevealCards = useMemo(
-    () => (s.revealCards.length > 0 ? s.revealCards : (roomActiveRules?.slice(-2) ?? [])),
-    [s.revealCards, roomActiveRules],
-  );
-  const localPackedPlayer = useMemo(
-    () =>
-      s.hudSnapshot && s.localPlayerId
-        ? (s.hudSnapshot.players.find((p) => p.id === s.localPlayerId) ?? null)
-        : null,
-    [s.hudSnapshot, s.localPlayerId],
-  );
-  const effectiveWishSlots = s.wishSlotsOverride ?? s.roomState?.wishSlots ?? EMPTY_WISH_SLOTS;
-  const effectiveTimeLeft = s.hudSnapshot?.phaseTimeLeftSec ?? s.roomState?.phaseTimeLeftSec ?? 0;
 
   const { sfx, setCodexOpen, setServerProvidersOpen } = s;
   const handleOpenCodexFromStart = useCallback(() => {
@@ -199,7 +144,7 @@ function ArenaApp(): JSX.Element {
           className="relative z-0 block h-full w-full cursor-crosshair touch-none"
         />
 
-        {isStartScreenVisible && (
+        {d.isStartScreenVisible && (
           <StartScreen
             playerName={s.playerName}
             onChangePlayerName={s.setCustomPlayerName}
@@ -217,7 +162,7 @@ function ArenaApp(): JSX.Element {
             onDismissError={actions.handleDismissError}
             completedChaptersCount={s.campaignProgress.completedChapters.length}
             totalChaptersCount={MAIN_CHAPTER_IDS.length}
-            canOpenServerProviders={canOpenServerProviders}
+            canOpenServerProviders={d.canOpenServerProviders}
             onOpenServerProviders={handleOpenServerProviders}
             cameraMode={s.cameraMode}
             onCycleCameraMode={actions.handleCycleCameraMode}
@@ -232,6 +177,8 @@ function ArenaApp(): JSX.Element {
             onOpaqueBackdropChange={setStartBackdropOpaque}
             playNetworkMode={s.playNetworkMode}
             onChangePlayNetworkMode={s.setPlayNetworkMode}
+            campaignProgress={s.campaignProgress}
+            sketchBrawlMatches={s.sketchBrawlMatches}
           />
         )}
 
@@ -248,17 +195,18 @@ function ArenaApp(): JSX.Element {
               roomState={s.roomState}
               hudSnapshot={s.hudSnapshot}
               activePhase={s.activePhase}
-              activePveState={activePveState}
+              activePveState={d.activePveState}
               localPlayerId={s.localPlayerId}
-              localPackedPlayer={localPackedPlayer}
+              localPackedPlayer={d.localPackedPlayer}
               isHost={s.isHost}
-              canControlPve={canControlPve}
+              canControlPve={d.canControlPve}
               selectedFighterId={s.selectedFighterId}
               campaignProgress={s.campaignProgress}
-              displayedRevealCards={displayedRevealCards}
+              sketchBrawlMatches={s.sketchBrawlMatches}
+              displayedRevealCards={d.displayedRevealCards}
               evictedRules={s.evictedRules}
-              effectiveWishSlots={effectiveWishSlots}
-              effectiveTimeLeft={effectiveTimeLeft}
+              effectiveWishSlots={d.effectiveWishSlots}
+              effectiveTimeLeft={d.effectiveTimeLeft}
               toasts={s.toasts}
               connectionState={s.connectionState}
               errorBanner={s.errorBanner}
@@ -269,7 +217,7 @@ function ArenaApp(): JSX.Element {
               graphicsSettings={s.graphics.graphicsSettings}
               autoEffectiveTier={s.graphics.autoEffectiveTier}
               detectedHardwareTier={s.graphics.detectedHardwareTier}
-              canOpenServerProviders={canOpenServerProviders}
+              canOpenServerProviders={d.canOpenServerProviders}
               onSelectFighter={actions.handleSelectFighter}
               onUpdateConfig={actions.handleUpdateConfig}
               onChangeCameraMode={actions.handleChangeCameraMode}
@@ -279,6 +227,8 @@ function ArenaApp(): JSX.Element {
               onDismissError={actions.handleDismissError}
               onLeaveRoom={actions.handleLeaveRoom}
               onSetLobbyDrawerOpen={s.setLobbyDrawerOpen}
+              onSetWalkableTownDrawerOpen={s.setWalkableTownDrawerOpen}
+              onOpenDeckReplay={s.setPreviewDeckId}
               onSetMatchMenuOpen={s.setMatchMenuOpen}
               onSetByokOpen={s.setByokOpen}
               onSetCodexOpen={s.setCodexOpen}
@@ -296,12 +246,12 @@ function ArenaApp(): JSX.Element {
 
         {s.roomState && (
           <ArenaTouchOverlayBridge
-            localPlayer={localPackedPlayer}
-            pveState={activePveState}
+            localPlayer={d.localPackedPlayer}
+            pveState={d.activePveState}
             activePhase={s.activePhase}
             matchMode={s.roomState.config.matchMode}
-            isBeltScroll={isBeltScrollCombat}
-            modalBlocking={modalBlocking || mobileShell.orientationGuardActive}
+            isBeltScroll={d.isBeltScrollCombat}
+            modalBlocking={d.modalBlocking || mobileShell.orientationGuardActive}
             lobbyDrawerOpen={s.lobbyDrawerOpen}
             sfx={s.sfx}
           />
@@ -311,9 +261,10 @@ function ArenaApp(): JSX.Element {
           transport={s.transport}
           hasRoom={s.isInRoom}
           llmStatus={s.roomState?.llmStatus}
-          activeRelicIds={stableActiveRelicIds}
+          activeRelicIds={d.stableActiveRelicIds}
           isHost={s.isHost}
           campaignProgress={s.campaignProgress}
+          sketchBrawlMatches={s.sketchBrawlMatches}
           byokOpen={s.byokOpen}
           codexOpen={s.codexOpen}
           serverProvidersOpen={s.serverProvidersOpen}
@@ -334,7 +285,7 @@ function ArenaApp(): JSX.Element {
         />
 
         <MobileShellOverlays
-          isStartScreenVisible={isStartScreenVisible}
+          isStartScreenVisible={d.isStartScreenVisible}
           isInRoom={s.isInRoom}
           activePhase={s.activePhase}
           shell={mobileShell}

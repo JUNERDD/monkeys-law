@@ -1,5 +1,5 @@
-import type { GamePhase, PackedPveState } from '@monkeys-law/shared';
-import { useCallback, useEffect, useState } from 'react';
+import type { EnemyArchetypeId, GamePhase, PackedPveState } from '@monkeys-law/shared';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { SfxEngine } from '../../audio/sfxEngine.js';
 import type { Locale, TranslationMessages } from '../../i18n/index.js';
@@ -16,6 +16,7 @@ export interface UseArenaAudioSyncParams {
   readonly isInRoom: boolean;
   readonly activePhase: GamePhase;
   readonly activeChapterBoss: boolean;
+  readonly activeBossKind?: EnemyArchetypeId | null;
   readonly activePveState: PackedPveState | null;
 }
 
@@ -41,10 +42,16 @@ export function useArenaAudioSync({
   isInRoom,
   activePhase,
   activeChapterBoss,
+  activeBossKind = null,
   activePveState,
 }: UseArenaAudioSyncParams): UseArenaAudioSyncResult {
   const [muted, setMuted] = useState(false);
   const [musicMuted, setMusicMuted] = useState(false);
+  const prevEpochCountsRef = useRef<{
+    rewindCount: number;
+    sealsCount: number;
+    awakenedCount: number;
+  } | null>(null);
 
   useEffect(() => {
     localeRef.current = locale;
@@ -62,13 +69,62 @@ export function useArenaAudioSync({
   }, [sfx]);
 
   const activeMissionId = activePveState?.missionId ?? null;
+  const activeCycle = activePveState?.epochState?.cycle;
+  const activeTownId = activePveState?.currentTownId;
+  const activeCutsceneScriptId = activePveState?.activeCutscene?.scriptId ?? null;
   useEffect(() => {
     if (!isInRoom) {
       sfx.setBgmTrack('lobby');
     } else {
-      sfx.setBgmForPhase(activePhase, activeChapterBoss, activeMissionId);
+      sfx.setBgmForPhase(activePhase, activeChapterBoss, activeMissionId, {
+        ...(activeCycle ? { cycle: activeCycle } : {}),
+        ...(activeTownId ? { currentTownId: activeTownId } : {}),
+        ...(activeBossKind ? { activeBossKind } : {}),
+        ...(activeCutsceneScriptId ? { activeCutsceneScriptId } : {}),
+      });
     }
-  }, [isInRoom, activePhase, activeChapterBoss, activeMissionId, sfx]);
+  }, [
+    isInRoom,
+    activePhase,
+    activeChapterBoss,
+    activeMissionId,
+    activeCycle,
+    activeTownId,
+    activeBossKind,
+    activeCutsceneScriptId,
+    sfx,
+  ]);
+
+  const epochRewindCount = activePveState?.epochState?.rewindCount ?? 0;
+  const epochSealsCount = activePveState?.epochState?.plantedSeals.length ?? 0;
+  const epochAwakenedCount = activePveState?.epochState?.awakenedFighterIds.length ?? 0;
+  useEffect(() => {
+    if (!isInRoom || !activePveState?.epochState) {
+      prevEpochCountsRef.current = null;
+      return;
+    }
+    const prev = prevEpochCountsRef.current;
+    prevEpochCountsRef.current = {
+      rewindCount: epochRewindCount,
+      sealsCount: epochSealsCount,
+      awakenedCount: epochAwakenedCount,
+    };
+    if (!prev) return;
+    if (epochRewindCount > prev.rewindCount) {
+      sfx.playAnnouncer('epochal_rewind');
+    } else if (epochSealsCount > prev.sealsCount) {
+      sfx.playAnnouncer('seal_resonance');
+    } else if (epochAwakenedCount > prev.awakenedCount) {
+      sfx.playAnnouncer('sovereign_awakening');
+    }
+  }, [
+    isInRoom,
+    activePveState?.epochState,
+    epochRewindCount,
+    epochSealsCount,
+    epochAwakenedCount,
+    sfx,
+  ]);
 
   useEffect(() => {
     if (activePhase !== 'STORY_BRIEFING' || !activePveState) {

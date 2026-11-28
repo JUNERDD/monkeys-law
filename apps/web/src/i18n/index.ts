@@ -40,3 +40,7 @@ export type {
   MapTranslation,
   TranslationMessages,
 } from './types.js';
+export type {
+  LoreExpansionMessages,
+  WalkableTownDrawerServiceKind,
+} from './types/loreExpansion.js';

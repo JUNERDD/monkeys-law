@@ -93,6 +93,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
   const [codexOpen, setCodexOpen] = useState(false);
   const [serverProvidersOpen, setServerProvidersOpen] = useState(false);
   const [lobbyDrawerOpen, setLobbyDrawerOpen] = useState(false);
+  const [walkableTownDrawerOpen, setWalkableTownDrawerOpen] = useState(false);
   const [matchMenuOpen, setMatchMenuOpen] = useState(false);
   const [providerAccess, setProviderAccess] = useState<ProviderAccessResponse | null>(null);
   const [providerAdminToken, setProviderAdminToken] = useState('');
@@ -144,12 +145,12 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
   const isInRoom = roomState !== null;
   const isHost = Boolean(roomState && localPlayerId && roomState.hostPlayerId === localPlayerId);
 
-  const { campaignProgress, mergeServerPveProgress } = useCampaignProgress(
-    transport,
-    isInRoom,
-    isHost,
-    activePhase,
-  );
+  const {
+    campaignProgress,
+    sketchBrawlMatches,
+    recordSketchBrawlMatchCompleted,
+    mergeServerPveProgress,
+  } = useCampaignProgress(transport, isInRoom, isHost, activePhase);
 
   const sessionRefs = useMemo<ArenaSessionRefs>(
     () => ({
@@ -200,6 +201,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
         sfx,
         interpolator,
         mergeServerPveProgress,
+        recordSketchBrawlMatchCompleted,
         pushToast,
         setConnectionState,
         setConnectingAction,
@@ -207,7 +209,15 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
         setSelectedFighterId,
       }),
     );
-  }, [interpolator, mergeServerPveProgress, pushToast, resetDeps, sfx, transport]);
+  }, [
+    interpolator,
+    mergeServerPveProgress,
+    pushToast,
+    recordSketchBrawlMatchCompleted,
+    resetDeps,
+    sfx,
+    transport,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -261,6 +271,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
     codexOpen,
     serverProvidersOpen,
     lobbyDrawerOpen,
+    walkableTownDrawerOpen,
     matchMenuOpen,
     providerAccess,
     providerAdminToken,
@@ -272,6 +283,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
     isInRoom,
     isHost,
     campaignProgress,
+    sketchBrawlMatches,
     setPendingDeckConfig,
     resetSession,
     syncCameraMode,
@@ -288,6 +300,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
     setCodexOpen,
     setServerProvidersOpen,
     setLobbyDrawerOpen,
+    setWalkableTownDrawerOpen,
     setMatchMenuOpen,
     setProviderAccess,
     setProviderAdminToken,

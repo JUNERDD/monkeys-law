@@ -1,7 +1,9 @@
+import { CYCLE2_OVERRIDES_EARLY } from './cycle2OverridesEarly.js';
 import type { CampaignMissionDef } from './types.js';
+import { PVE_WAVE_INTROS } from './waveIntroDialogues.js';
 
 // ---------------------------------------------------------------------------
-// Act I — Chapters 1 & 2 (Crownhold Keep, Emerald Canopy)
+// Act I — Chapters 1 & 3 (Crownhold Keep, Emerald Canopy)
 // ---------------------------------------------------------------------------
 
 export const ACT1_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
@@ -19,6 +21,7 @@ export const ACT1_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
     bossId: 'warden_crag',
     nextChapterId: 'ch_1b_river_rapids',
     easterEggIds: ['easter_golden_paw', 'easter_mercy_courier'],
+    cycle2Override: CYCLE2_OVERRIDES_EARLY.ch1_crownhold_keep,
     sideObjective: {
       id: 'so_ch1_crystals',
       kind: 'crystal_speed',
@@ -50,6 +53,7 @@ export const ACT1_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         labelZh: '净化腐化攻城水晶',
         objectiveTarget: 3,
         spawnMercyCourier: true,
+        introDialogue: PVE_WAVE_INTROS.ch1_w2,
         spawns: [
           { archetypeId: 'ironpaw_raider', role: 'minion', count: 3, side: 1 },
           { archetypeId: 'vine_stalker', role: 'minion', count: 1, side: -1, delaySec: 4 },
@@ -112,8 +116,8 @@ export const ACT1_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Warden Crag',
         speakerZh: '岩壁典狱长·克拉格',
         portraitId: 'warden_crag',
-        text: 'My gauntlets shatter stone and sky alike. Show me if your squad deserves the first Crown shard!',
-        textZh: '我的铁拳连巨石与长空皆可震碎。让我看看你们是否配得上第一枚皇冠碎片！',
+        text: 'No pass, no entry—Archon promised dental! While I swallow this brew, the lock stays shut!',
+        textZh: '无票免进——执政官许我牙科医保！只要我咽干这瓶黑药水，门栓就绝不松开半寸！',
       },
     ],
     bossEnrageDialogue: [
@@ -151,6 +155,7 @@ export const ACT1_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
     nextChapterId: 'ch3_sky_citadel',
     unlocksSideQuestId: 'sq_sprite_sanctuary',
     easterEggIds: ['easter_golden_paw', 'easter_mercy_courier'],
+    cycle2Override: CYCLE2_OVERRIDES_EARLY.ch2_emerald_canopy,
     sideObjective: {
       id: 'so_ch2_beacon',
       kind: 'beacon_integrity',
@@ -182,6 +187,7 @@ export const ACT1_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         labelZh: '守护树心灯塔并歼敌',
         objectiveTarget: 5,
         spawnMercyCourier: true,
+        introDialogue: PVE_WAVE_INTROS.ch3_w2,
         spawns: [
           { archetypeId: 'vine_stalker', role: 'minion', count: 3, side: -1 },
           { archetypeId: 'ironpaw_raider', role: 'minion', count: 2, side: 1, delaySec: 12 },
@@ -245,8 +251,8 @@ export const ACT1_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Matriarch Thornveil',
         speakerZh: '荆棘主母·索恩维尔',
         portraitId: 'thornveil',
-        text: 'The forest obeys only the Shattered Crown now. Let the petal storm swallow you whole!',
-        textZh: '这片森林如今只听命于碎冠。让荆棘花风暴将你们彻底吞没吧！',
+        text: 'Muddy boots here? The higher a canopy climbs, the deeper its roots drink the voiceless!',
+        textZh: '踩着泥靴闯我温室？树冠爬得越高越讨苍天欢心，根须就越深地啜饮无声者的血！',
       },
     ],
     bossEnrageDialogue: [

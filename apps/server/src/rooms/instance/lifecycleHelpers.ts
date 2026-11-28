@@ -53,6 +53,7 @@ export function executeRoomTick(host: RoomTickLifecycleHost): ServerSnapshot | n
   }
   if (
     isFullRateSnapshotPhase(snapshot.phase) ||
+    snapshot.pveState?.activeCutscene != null ||
     tickResult.phaseChanged ||
     tickResult.roomStateChanged ||
     snapshot.events.length > 0 ||

@@ -7,6 +7,7 @@ import {
   extractInteractionsOutputText,
   getGeminiInteractionFailureStatus,
   getGeminiThinkingLevel,
+  isDeprecatedGeminiModel,
   isGemini4Model,
   openCodeRequestHeaders,
   validateModelName,
@@ -67,6 +68,15 @@ export async function verifyProviderConnection(
     }
 
     const validModel = validateModelName(rawModel, params.provider);
+    if (params.provider === 'gemini' && isDeprecatedGeminiModel(validModel)) {
+      return {
+        ok: false,
+        model: validModel,
+        latencyMs: elapsedMs(),
+        errorCode: 'INVALID_CONFIG',
+        message: `Deprecated Gemini model "${validModel}" is no longer supported; use "${DEFAULT_GEMINI_MODEL}" or another Gemini 4 / 3.x model.`,
+      };
+    }
 
     const keyError = validateProviderOpApiKey(params.provider, params.apiKey, endpoint);
     if (keyError) {

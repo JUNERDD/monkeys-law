@@ -1,12 +1,16 @@
 import { z } from 'zod';
 import type { MapPropKind } from '../maps/types.js';
 import type { PveMountKind } from './lootDrops.js';
+import type { StoryDialogueLine } from './stageBeatTypes.js';
 import type { PveNpcId, PveTownBuffId } from './townTypes.js';
-import type { MainChapterId, PveWaveSpawnEntry } from './types.js';
+import type { CampaignMissionId, PveWaveSpawnEntry } from './types.js';
 
 // ---------------------------------------------------------------------------
-// 2.5D Belt-Scroll Stage Types (Expanded Multi-Zone Progression)
+// 2.5D Belt-Scroll Stage Types (Expanded Multi-Zone Progression up to 16000px)
 // ---------------------------------------------------------------------------
+
+export const PVE_SCROLL_MIN_STAGE_WIDTH = 8800;
+export const PVE_SCROLL_MAX_STAGE_WIDTH = 16000;
 
 export const PVE_SCROLL_BIOMES = [
   'keep',
@@ -25,8 +29,10 @@ export const PVE_SCROLL_BIOMES = [
   'gauntlet',
   'obsidian',
   'astral',
+  'six_bridges',
 ] as const;
 
+export const PVE_SCROLL_BIOME_IDS = PVE_SCROLL_BIOMES;
 export type PveScrollBiome = (typeof PVE_SCROLL_BIOMES)[number];
 export const PveScrollBiomeSchema = z.enum(PVE_SCROLL_BIOMES);
 
@@ -95,6 +101,8 @@ export interface PveScrollCampEncounter {
   readonly healPct: number;
   readonly bonusGold: number;
   readonly grantBuffId?: PveTownBuffId;
+  readonly rescueDialogue?: readonly StoryDialogueLine[];
+  readonly cycle2Dialogue?: readonly StoryDialogueLine[];
 }
 
 export interface PveScrollZoneDef {
@@ -115,7 +123,7 @@ export interface PveScrollZoneDef {
 }
 
 export interface PveScrollStageSpec {
-  readonly missionId: MainChapterId;
+  readonly missionId: CampaignMissionId;
   readonly stageWidth: number;
   readonly biomeTheme: PveScrollBiome;
   readonly beltPlane: PveBeltPlaneSpec;

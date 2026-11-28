@@ -16,11 +16,24 @@ const ACTIVE_COMBAT_TOUCH_PHASES: ReadonlySet<GamePhase> = new Set<GamePhase>([
   'ROUND_END',
 ]);
 
-export function isPlayableTouchPhase(phase: GamePhase, lobbyDrawerOpen = false): boolean {
+export function isPlayableTouchPhase(
+  phase: GamePhase,
+  lobbyDrawerOpen = false,
+  pveState?: PackedPveState | null,
+): boolean {
   if (ACTIVE_COMBAT_TOUCH_PHASES.has(phase)) {
     return true;
   }
-  return phase === 'LOBBY_WARMUP' && !lobbyDrawerOpen;
+  if (phase === 'LOBBY_WARMUP' && !lobbyDrawerOpen) {
+    return true;
+  }
+  if (phase === 'PVE_TOWN' && pveState?.stageStyle === 'walkable_town') {
+    return true;
+  }
+  return (
+    (phase === 'CHAPTER_COMPLETE' || phase === 'CAMPAIGN_VICTORY') &&
+    pveState?.activeCutscene?.mode === 'playable_setpiece'
+  );
 }
 
 export interface TouchControlsVisibilityParams {
@@ -29,22 +42,25 @@ export interface TouchControlsVisibilityParams {
   readonly lobbyDrawerOpen?: boolean;
   readonly isSpectator?: boolean;
   readonly localPlayer?: PackedPlayer | null;
+  readonly pveState?: PackedPveState | null;
   readonly inputMode: InputMode;
   readonly isTouchPrimary: boolean;
 }
 
 /**
  * Determines whether the touch controls overlay should mount.
- * Visible only during playable in-room phases (`ROUND_INTRO`/`ROUND_ACTIVE`/`WAVE_CLEAR`/`ROUND_END`
- * or `LOBBY_WARMUP` with `!lobbyDrawerOpen`), when no modal blocks input, the local fighter is alive
- * (`!isSpectator`), and touch controls are active (`inputMode === 'touch'` or primary-touch device
- * until Bluetooth gamepad hysteresis transitions `inputMode` to `'gamepad'`).
+ * Visible during playable in-room phases (`ROUND_INTRO`/`ROUND_ACTIVE`/`WAVE_CLEAR`/`ROUND_END`,
+ * `LOBBY_WARMUP` with `!lobbyDrawerOpen`, `PVE_TOWN` with `stageStyle === 'walkable_town'`, or
+ * `CHAPTER_COMPLETE`/`CAMPAIGN_VICTORY` with `activeCutscene.mode === 'playable_setpiece'`),
+ * when no modal blocks input, the local fighter is alive (`!isSpectator`), and touch controls
+ * are active (`inputMode === 'touch'` or primary-touch device until Bluetooth gamepad hysteresis
+ * transitions `inputMode` to `'gamepad'`).
  */
 export function shouldShowTouchControlsOverlay(params: TouchControlsVisibilityParams): boolean {
   if (params.modalBlocking) {
     return false;
   }
-  if (!isPlayableTouchPhase(params.phase, Boolean(params.lobbyDrawerOpen))) {
+  if (!isPlayableTouchPhase(params.phase, Boolean(params.lobbyDrawerOpen), params.pveState)) {
     return false;
   }
   if (params.isSpectator) {
@@ -110,6 +126,7 @@ export function TouchControlsOverlay({
     lobbyDrawerOpen,
     isSpectator,
     localPlayer,
+    pveState: pveState ?? null,
     inputMode,
     isTouchPrimary,
   });
@@ -138,6 +155,7 @@ export function TouchControlsOverlay({
     return null;
   }
 
+  const isWalkableTown = phase === 'PVE_TOWN' && pveState?.stageStyle === 'walkable_town';
   const effectiveInverted = invertControls ?? Boolean(localPlayer?.invertControls);
   const sketchSlotInset = hideCombatPad
     ? `max(14px, calc(var(--${settings.leftHandedMirror ? 'sal' : 'sar'}, 0px) + 10px))`
@@ -158,9 +176,9 @@ export function TouchControlsOverlay({
     >
       <VirtualJoystick
         inputController={inputController}
-        isBeltScroll={isBeltScroll}
+        isBeltScroll={isBeltScroll || isWalkableTown}
         invertControls={effectiveInverted}
-        floating={settings.floatingJoystick}
+        floating={isWalkableTown ? false : settings.floatingJoystick}
         leftHandedMirror={settings.leftHandedMirror}
         scale={settings.buttonScale}
         opacity={settings.opacity}
@@ -168,7 +186,7 @@ export function TouchControlsOverlay({
         onTouchInteract={handleTouchInteract}
       />
 
-      {!hideCombatPad && (
+      {!hideCombatPad && !isWalkableTown && (
         <CombatActionPad
           inputController={inputController}
           localPlayer={localPlayer}

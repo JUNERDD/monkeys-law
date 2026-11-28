@@ -103,6 +103,7 @@ function PvePartyHeroCardInner({
             <div className="h-full w-full overflow-hidden rounded-[3px]">
               <PveHeroPortrait
                 fighterId={p.fighterId}
+                {...(p.enemyKind ? { enemyKind: p.enemyKind } : {})}
                 accentColor={slotAccent}
                 name={p.name}
                 eliminated={isDownedPve || isEliminated}

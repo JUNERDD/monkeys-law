@@ -1,8 +1,10 @@
-import { clamp } from '@monkeys-law/shared';
+import { clamp, isChallengerFighterId } from '@monkeys-law/shared';
 import type { MapPickupKind, PackedPlayer } from '@monkeys-law/shared';
 import { drawHeldWeaponVector } from '../weapons/weaponVectorDraw.js';
+import type { RigRenderContext } from './bossRigCache.js';
 import { CEL_INK, CEL_INNER_LINE, drawCelSpecularDot, getContourWidth } from './celArtStyle.js';
 import { drawExactSilhouetteHitFlash } from './hitFlashScratch.js';
+import { drawChallengerDefaultAccessory } from './mascotBodiesChallengers.js';
 import { drawFighterMascotBody } from './mascotBodiesSpecial.js';
 import type { FighterHandRig, HandPalette, HandPose } from './mascotTypes.js';
 
@@ -123,93 +125,9 @@ function drawCelBlade(
   ctx.stroke();
 }
 
-function drawEnemyDefaultWeapon(
-  ctx: CanvasRenderingContext2D,
-  p: PackedPlayer,
-  r: number,
-  rig: FighterHandRig,
-  time: number,
-): void {
-  const kind = p.enemyKind;
-  if (!kind || kind === 'treasure_mimic' || kind === 'peach_courier') return;
-
-  ctx.save();
-  ctx.translate(rig.front.x, rig.front.y);
-  ctx.rotate(rig.front.angle - 0.32);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = getContourWidth(r, 0.88);
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  if (kind === 'bomb_goblin') {
-    const br = r * 0.4;
-    ctx.fillStyle = '#27272A';
-    ctx.beginPath();
-    ctx.arc(br * 0.55, 0, br, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    drawCelSpecularDot(ctx, br * 0.35, -br * 0.35, br * 0.22);
-    ctx.strokeStyle = '#D97706';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(br * 0.55, -br);
-    ctx.quadraticCurveTo(br * 0.9, -br * 1.45, br * 1.15, -br * 1.15);
-    ctx.stroke();
-    ctx.fillStyle = Math.sin(time * 24) > 0 ? '#FFE14D' : '#EF4444';
-    ctx.beginPath();
-    ctx.arc(br * 1.15, -br * 1.15, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    return;
-  }
-
-  if (kind === 'necromancer_adept') {
-    ctx.fillStyle = '#5C3A21';
-    ctx.fillRect(-r * 0.2, -r * 0.08, r * 1.25, r * 0.16);
-    ctx.strokeRect(-r * 0.2, -r * 0.08, r * 1.25, r * 0.16);
-    ctx.fillStyle = '#A3E635';
-    ctx.beginPath();
-    ctx.arc(r * 1.16, 0, r * 0.26, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    drawCelSpecularDot(ctx, r * 1.1, -r * 0.08, r * 0.09);
-    ctx.restore();
-    return;
-  }
-
-  const isBoss = p.role === 'boss' || kind === 'siege_brute';
-  const len = r * (isBoss ? 1.55 : 1.28);
-  const bw = r * (isBoss ? 0.34 : 0.22);
-  const bladeColor =
-    kind === 'frost_sentinel' || kind === 'cryovex'
-      ? '#BAE6FD'
-      : kind === 'cinder_ignis'
-        ? '#FB923C'
-        : kind === 'archon_null' || kind === 'dark_clone'
-          ? '#A78BFA'
-          : '#CBD5E1';
-  const bladeShadow =
-    kind === 'frost_sentinel' || kind === 'cryovex'
-      ? '#38BDF8'
-      : kind === 'cinder_ignis'
-        ? '#C2410C'
-        : '#94A3B8';
-
-  ctx.fillStyle = '#78350F';
-  ctx.fillRect(-r * 0.3, -r * 0.09, r * 0.38, r * 0.18);
-  ctx.strokeRect(-r * 0.3, -r * 0.09, r * 0.38, r * 0.18);
-
-  drawCelBlade(ctx, 0, len * 0.8, len, bw, bw * 0.82, bladeColor, bladeShadow);
-
-  ctx.fillStyle = kind === 'ironpaw_raider' ? '#52525B' : '#EAB308';
-  ctx.fillRect(-r * 0.08, -bw * 1.25, r * 0.18, bw * 2.5);
-  ctx.strokeRect(-r * 0.08, -bw * 1.25, r * 0.18, bw * 2.5);
-  ctx.restore();
-}
-
 /**
- * Attaches hero signature gear (Bramble's Thornblade, Zestlock's flask) or PvE enemy/boss
- * cel blades directly into the actor's dominant hand when not carrying a stage pickup.
+ * Attaches hero signature gear (Bramble's Thornblade, Zestlock's flask, or Challenger weapons)
+ * directly into the actor's dominant hand when not carrying a stage pickup.
  */
 export function drawDefaultFighterAccessory(
   ctx: CanvasRenderingContext2D,
@@ -219,7 +137,11 @@ export function drawDefaultFighterAccessory(
   time: number,
 ): void {
   if (p.enemyKind) {
-    drawEnemyDefaultWeapon(ctx, p, r, rig, time);
+    // Tier 1/2/3 enemy and boss rigs own their integrated bespoke weapons directly.
+    return;
+  }
+  if (isChallengerFighterId(p.fighterId)) {
+    drawChallengerDefaultAccessory(ctx, p.fighterId, r, rig, time);
     return;
   }
 
@@ -284,15 +206,17 @@ export function drawVictimHitFlashOverlay(
   handRig?: FighterHandRig,
   handPalette?: HandPalette,
   edgePanic = false,
+  renderCtx?: RigRenderContext,
 ): void {
   const alpha = clamp(hitFlashMs / 60, 0.42, 0.88);
+  const drawHands = !p.enemyKind && handRig && handPalette;
   if (
     drawExactSilhouetteHitFlash(ctx, r, alpha, (scratchCtx) => {
-      if (handRig && handPalette) {
+      if (drawHands) {
         drawCartoonHand(scratchCtx, handRig.back, r, handPalette, 'back');
       }
-      drawFighterMascotBody(scratchCtx, p, r, edgePanic, time);
-      if (handRig && handPalette) {
+      drawFighterMascotBody(scratchCtx, p, r, edgePanic, time, false, renderCtx);
+      if (drawHands) {
         drawCartoonHand(scratchCtx, handRig.front, r, handPalette, 'front');
       }
     })

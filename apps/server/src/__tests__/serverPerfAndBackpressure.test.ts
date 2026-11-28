@@ -349,6 +349,7 @@ describe('Server Performance, Backpressure, TickLoop & Async Static SPA', () => 
         'ROUND_INTRO',
         'ROUND_ACTIVE',
         'WAVE_CLEAR',
+        'PVE_TOWN',
       ];
       const modalPhases: readonly GamePhase[] = [
         'ROUND_END',
@@ -357,7 +358,6 @@ describe('Server Performance, Backpressure, TickLoop & Async Static SPA', () => 
         'CARD_REVEAL',
         'MATCH_AWARDS',
         'WORLD_MAP',
-        'PVE_TOWN',
         'PVE_CROSSROADS',
         'STORY_BRIEFING',
         'CHAPTER_COMPLETE',

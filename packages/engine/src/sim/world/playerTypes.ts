@@ -3,6 +3,7 @@ import type {
   CombatantRole,
   CombatantTeam,
   EnemyArchetypeId,
+  EnemyVisualTier,
   FighterId,
   KoType,
   MapPickupKind,
@@ -286,6 +287,14 @@ export interface PlayerState {
   bossPatternIdx: number;
   cprLastTapTick: number;
   necroSummonCooldownSec: number;
+
+  // Two-Cycle Awakening, 3-Tier Visual Rig & Cutscene Runtime (Packed via optExt strictly in PvE)
+  awakenedTier: 0 | 1 | 2;
+  visualTier?: EnemyVisualTier;
+  rigPartMask?: number;
+  cutscenePose?: number;
+  veilGlitchPct?: number;
+  sealAuraMask?: number;
 
   mods: EffectivePlayerMods;
 }

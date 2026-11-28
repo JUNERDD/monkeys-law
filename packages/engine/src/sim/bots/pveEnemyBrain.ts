@@ -8,6 +8,7 @@ import {
   type WorldState,
 } from '../world.js';
 import { makeBotInput, type BotContext } from './helpers.js';
+import { computeExpansionEnemyInput } from './pveEnemyExpansionBrain.js';
 
 function computeZFlankMoveY(
   world: WorldState,
@@ -256,6 +257,20 @@ export function computePveEnemySpecialistInput(
     }
 
     default: {
+      const expansionInput = computeExpansionEnemyInput(
+        world,
+        bot,
+        nearest,
+        nearestDist,
+        faceSign,
+        absDx,
+        moveY,
+        zAligned,
+        rng,
+      );
+      if (expansionInput) {
+        return expansionInput;
+      }
       // For belt-scroll generic enemies (raiders, stalkers, sentinels, shades), align z-lane cleanly
       if (world.arena.beltPlane && !zAligned && absDx < 220) {
         return makeBotInput(bot, {

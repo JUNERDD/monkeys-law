@@ -16,6 +16,7 @@ import {
   type WorldState,
 } from '../world.js';
 import { emitCharacterVocalSfx } from './characterAudio.js';
+import { startChallengerUltimate } from './challengerUltimates.js';
 import {
   pushCoalescedShake,
   spawnEngineProjectile,
@@ -183,6 +184,13 @@ export function startPlayerUltimate(
       });
       break;
     }
+
+    case 'valkyrie_mach_bridge':
+    case 'audit_proof_overload':
+    case 'verdict_of_open_eyes':
+    case 'grand_ledger_rewrite':
+      startChallengerUltimate(world, player, def);
+      break;
   }
 
   world.events.push(

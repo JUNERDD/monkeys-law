@@ -3,6 +3,7 @@ import type { Duplex } from 'node:stream';
 import { redactSecrets, type TransportFetchFn } from '@monkeys-law/compiler';
 import { WebSocketServer } from 'ws';
 import type { DeckStore } from '../api/deckStore.js';
+import type { EpochStore } from '../api/epochStore.js';
 import { extractClientNetworkContext, type ServerConfig } from '../config.js';
 import type { ProviderService } from '../providers/providerService.js';
 import type { RoomManager } from '../rooms/roomManager.js';
@@ -25,6 +26,7 @@ export interface HttpWsServerDeps {
   readonly config: ServerConfig;
   readonly roomManager: RoomManager;
   readonly deckStore: DeckStore;
+  readonly epochStore?: EpochStore;
   readonly providerService?: ProviderService;
   readonly nowMs?: () => number;
   readonly fetchImpl?: TransportFetchFn;

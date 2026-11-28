@@ -1,13 +1,23 @@
 import { z } from 'zod';
 import { ForgedPveGearSchema, PveHeroStatsSchema } from '../campaign/armory.js';
 import {
+  CrossroadsChoiceToneSchema,
   CrossroadsEncounterIdSchema,
   CrossroadsWaveTwistSchema,
 } from '../campaign/crossroadsTypes.js';
 import {
+  BlindSpotFlagIdSchema,
+  ConservedEpochStateSchema,
+  SovereignSealIdSchema,
+} from '../campaign/epochTypes.js';
+import {
+  StageBeatModeSchema,
+  StoryDialogueLineSchema,
+  type StoryDialogueLine,
+} from '../campaign/stageBeatTypes.js';
+import {
   PveBountyIdSchema,
   PveCurioOfferIdSchema,
-  PveNpcIdSchema,
   PveTownBuffIdSchema,
   PveTownIdSchema,
 } from '../campaign/townTypes.js';
@@ -18,15 +28,14 @@ import {
   MainChapterIdSchema,
   PveEncounterKindSchema,
   SideQuestIdSchema,
-  StoryDialogueLineSchema,
-  type StoryDialogueLine,
 } from '../campaign/types.js';
+import { AllTownNpcIdSchema } from '../campaign/walkableTownTypes.js';
 import { DifficultyLevelSchema } from '../difficulty.js';
 
 export { StoryDialogueLineSchema, type StoryDialogueLine };
 
 // ---------------------------------------------------------------------------
-// PvE Campaign, Belt-Scroll, Town/NPC, Bounty & Crossroads Snapshot Schemas
+// PvE Campaign, Belt-Scroll, Town/NPC, Bounty, Cutscene & Epoch Schemas
 // ---------------------------------------------------------------------------
 
 export const PveObjectiveSnapshotSchema = z
@@ -120,6 +129,10 @@ export const PackedCrossroadsChoiceSchema = z
     labelZh: z.string().min(1).max(80),
     description: z.string().min(1).max(160),
     descriptionZh: z.string().min(1).max(160),
+    tone: CrossroadsChoiceToneSchema.optional(),
+    requiresCycle2Insight: BlindSpotFlagIdSchema.optional(),
+    grantsSealId: SovereignSealIdSchema.optional(),
+    grantsBlindSpotFlag: BlindSpotFlagIdSchema.optional(),
   })
   .strict();
 
@@ -159,6 +172,17 @@ export const PackedCrossroadsStateSchema = z
 
 export type PackedCrossroadsState = z.infer<typeof PackedCrossroadsStateSchema>;
 
+export const PackedCutsceneStateSchema = z
+  .object({
+    scriptId: z.string().min(1).max(64),
+    elapsedTicks: z.number().int().nonnegative().max(1800),
+    skippable: z.boolean(),
+    mode: StageBeatModeSchema,
+  })
+  .strict();
+
+export type PackedCutsceneState = z.infer<typeof PackedCutsceneStateSchema>;
+
 export const PackedPveStateSchema = z
   .object({
     missionId: CampaignMissionIdSchema,
@@ -184,29 +208,32 @@ export const PackedPveStateSchema = z
     completedChapters: z.array(MainChapterIdSchema).max(24),
     completedSideQuests: z.array(SideQuestIdSchema).max(12),
     unlockedSideQuestId: SideQuestIdSchema.nullable().optional(),
-    discoveredSecrets: z.array(EasterEggIdSchema).max(12),
+    discoveredSecrets: z.array(EasterEggIdSchema).max(18),
     trueEndingUnlocked: z.boolean(),
     campaignElapsedSec: z.number().finite().nonnegative(),
     nextMissionId: CampaignMissionIdSchema.nullable().optional(),
     // Active Oracle Prophecy / Easter Egg Banner
     oracleProphecy: OracleProphecySnapshotSchema.optional(),
     // 2.5D Belt-Scroller, World Map, RPG Progression & Crossroads (Optional)
-    stageStyle: z.enum(['arena', 'belt_scroll']).optional(),
+    stageStyle: z.enum(['arena', 'belt_scroll', 'walkable_town']).optional(),
     scrollBounds: PveScrollBoundsSchema.optional(),
     currentNodeId: z.string().min(1).max(64).optional(),
-    unlockedNodeIds: z.array(z.string().min(1).max(64)).max(48).optional(),
-    completedNodeIds: z.array(z.string().min(1).max(64)).max(48).optional(),
+    unlockedNodeIds: z.array(z.string().min(1).max(64)).max(64).optional(),
+    completedNodeIds: z.array(z.string().min(1).max(64)).max(64).optional(),
     partyGold: z.number().int().nonnegative().optional(),
     heroProgress: z.record(z.string().min(1).max(64), HeroPveProgressSchema).optional(),
     forgedGear: z.array(ForgedPveGearSchema).max(24).optional(),
     crossroads: PackedCrossroadsStateSchema.optional(),
     // Sanctuary Town Hubs, Interactive NPCs, Inn Buffs & Guild Bounties (Optional)
     currentTownId: PveTownIdSchema.optional(),
-    talkedNpcIds: z.array(PveNpcIdSchema).max(24).optional(),
+    talkedNpcIds: z.array(AllTownNpcIdSchema).max(24).optional(),
     activeTownBuff: PveTownBuffIdSchema.optional(),
     activeBounties: z.array(PackedPveBountyProgressSchema).max(4).optional(),
     completedBountyIds: z.array(PveBountyIdSchema).max(24).optional(),
     purchasedCurioIds: z.array(PveCurioOfferIdSchema).max(16).optional(),
+    // Two-Cycle Epochal Rewind & Live Stage Cutscene State (Optional; omitted in PvP)
+    epochState: ConservedEpochStateSchema.optional(),
+    activeCutscene: PackedCutsceneStateSchema.optional(),
   })
   .strict();
 

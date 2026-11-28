@@ -243,6 +243,7 @@ export function routeSoloClientMessage(host: SoloRouterHost, msg: ClientMessage)
 
     case 'ADVANCE_STORY':
     case 'SKIP_STORY':
+    case 'SKIP_STAGE_CUTSCENE':
     case 'PICK_RELIC':
     case 'NEXT_CHAPTER':
     case 'RETRY_CHAPTER':
@@ -254,6 +255,8 @@ export function routeSoloClientMessage(host: SoloRouterHost, msg: ClientMessage)
     case 'SUBMIT_CROSSROADS_BARGAIN':
     case 'SYNC_CAMPAIGN_PROGRESS':
     case 'TOWN_TALK_NPC':
+    case 'INTERACT_TOWN_PROP':
+    case 'TOWN_MOVE_INTENT':
     case 'TOWN_ORDER_MEAL':
     case 'TOWN_ACCEPT_BOUNTY':
     case 'TOWN_CLAIM_BOUNTY':

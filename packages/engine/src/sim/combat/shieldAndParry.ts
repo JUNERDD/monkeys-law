@@ -7,8 +7,14 @@ import {
   TERMINAL_SPEED,
   ULTIMATE_PARRY_CHARGE,
   clampVector2D,
+  getEffectiveAwakeningModifiers,
 } from '@monkeys-law/shared';
-import { clearTransientCombatState, type PlayerState, type WorldState } from '../world.js';
+import {
+  clearTransientCombatState,
+  isPveSquadHero,
+  type PlayerState,
+  type WorldState,
+} from '../world.js';
 import { emitCharacterVocalSfx } from './characterAudio.js';
 import {
   addPlayerUltimateCharge,
@@ -107,8 +113,16 @@ export function handleShieldOrParry(
     return 'parried';
   }
 
-  // Standard shield block
-  const shieldDrain = rawDamage * SHIELD_DAMAGE_ABSORB_MULT * (params.shieldBreakMult ?? 1);
+  // Standard shield block (with PvE-only awakening shieldBreakMult scaling)
+  const awakenShieldMult =
+    world.pve && attacker && isPveSquadHero(attacker)
+      ? getEffectiveAwakeningModifiers(attacker.fighterId, {
+          matchMode: world.matchMode,
+          awakenedTier: attacker.awakenedTier,
+        }).shieldBreakMult
+      : 1;
+  const shieldDrain =
+    rawDamage * SHIELD_DAMAGE_ABSORB_MULT * (params.shieldBreakMult ?? 1) * awakenShieldMult;
   victim.shieldHp = Math.max(0, victim.shieldHp - shieldDrain);
   const blockedVel = clampVector2D(
     victim.vx + baseDirX * Math.min(220, params.baseKb * 0.35),

@@ -1,10 +1,56 @@
 import { clamp } from '@monkeys-law/shared';
+import type { SensoryEvent, ServerSnapshot } from '@monkeys-law/shared';
+import {
+  buildAttractSnapshot,
+  collectAttractBurstEvents,
+  prefersReducedMotion,
+} from '../attractMode.js';
+import { clearBossRigCache, clearMinionRigCache } from '../mascot/bossRigCache.js';
 import { clearHitFlashScratch } from '../mascot/hitFlashScratch.js';
 import { clearStaticPlatformCache } from '../props/platformSpriteCache.js';
+import { clearTownBackdropCache } from '../town/townBackdropCache.js';
 import { clearBeltScrollRoadCache } from './beltScrollBackdrop.js';
 import type { CanvasRectCache } from './canvasRectCache.js';
 import { clearVfxSpriteCaches } from './decalSpriteCache.js';
 import type { ResolvedGraphicsProfile } from './types.js';
+
+export interface ResolvedRenderFrame {
+  readonly isAttractMode: boolean;
+  readonly reducedMotion: boolean;
+  readonly effectiveFrame: ServerSnapshot;
+  readonly nextAttractTimeSec: number | null;
+  readonly attractBursts: readonly SensoryEvent[];
+}
+
+export function resolveArenaRenderFrame(
+  frame: ServerSnapshot | null,
+  nowMs: number,
+  locale: 'en' | 'zh-CN',
+  prevAttractTimeSec: number | null,
+): ResolvedRenderFrame {
+  if (frame !== null) {
+    return {
+      isAttractMode: false,
+      reducedMotion: false,
+      effectiveFrame: frame,
+      nextAttractTimeSec: null,
+      attractBursts: [],
+    };
+  }
+  const reducedMotion = prefersReducedMotion();
+  const nowSec = nowMs * 0.001;
+  const attractBursts =
+    prevAttractTimeSec !== null
+      ? collectAttractBurstEvents(prevAttractTimeSec, nowSec, reducedMotion)
+      : [];
+  return {
+    isAttractMode: true,
+    reducedMotion,
+    effectiveFrame: buildAttractSnapshot(nowMs, reducedMotion, locale),
+    nextAttractTimeSec: nowSec,
+    attractBursts,
+  };
+}
 
 export function acquireOpaque2dContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
   try {
@@ -42,6 +88,9 @@ export function applyArenaCanvasResolution(
 export function clearArenaQualityCaches(ctx: CanvasRenderingContext2D): void {
   clearStaticPlatformCache(ctx);
   clearBeltScrollRoadCache(ctx);
+  clearBossRigCache(ctx);
+  clearMinionRigCache(ctx);
+  clearTownBackdropCache(ctx);
   clearVfxSpriteCaches();
 }
 
