@@ -1,0 +1,288 @@
+import { WEAPON_BY_ID } from '@monkeys-law/shared';
+import type { ActiveRuleSlot, PackedPlayer } from '@monkeys-law/shared';
+import type { JSX } from 'react';
+import { localizeRuleCard, useI18n } from '../../i18n/index.js';
+import { pickBilingualText } from '../../i18n/serverText.js';
+import { ArenaIcon, CategoryGlyph } from '../icons.js';
+import { CATEGORY_META } from '../primitives.js';
+
+function getDamageToneClass(damagePct: number): string {
+  if (damagePct >= 150) return 'text-[#FF4D4F]';
+  if (damagePct >= 100) return 'text-[#FF7A2F]';
+  if (damagePct >= 50) return 'text-[#FFD54F]';
+  return 'text-[#FFFDF5]';
+}
+
+export interface TouchChalkBarProps {
+  readonly chalkPct: number;
+}
+
+/** Compact 0–100 Ink Forge chalk meter docked inside `TouchHudHeader`. */
+export function TouchChalkBar({ chalkPct }: TouchChalkBarProps): JSX.Element {
+  const { messages } = useI18n();
+  const clamped = Number.isFinite(chalkPct) ? Math.min(100, Math.max(0, Math.round(chalkPct))) : 0;
+
+  return (
+    <div
+      data-testid="touch-hud-chalk-meter"
+      role="progressbar"
+      aria-valuenow={clamped}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={`${messages.phaseBanners.chalkShort} ${clamped}/100`}
+      className="relative flex h-6 w-[84px] shrink-0 items-center overflow-hidden rounded-[6px] border-[2px] border-[#181412] bg-[#0c1519] shadow-[0_2px_0_#12100e]"
+    >
+      <div
+        className="h-full w-full origin-left transition-transform duration-100 ease-out"
+        style={{
+          transform: `scaleX(${clamped / 100})`,
+          background: 'linear-gradient(90deg, #0284C7 0%, #38BDF8 60%, #E0F2FE 100%)',
+        }}
+      />
+      <div className="absolute inset-0 flex items-center justify-between px-1.5 text-[8.5px] font-black leading-none text-[#FFFDF5]">
+        <span className="va-cel-ink-text-sm">{messages.phaseBanners.chalkShort}</span>
+        <span className="va-cel-ink-text-sm tabular-nums">{clamped}/100</span>
+      </div>
+    </div>
+  );
+}
+
+export interface TouchPvpCombatStripProps {
+  readonly heroDockPlayers: readonly PackedPlayer[];
+  readonly resolvedLocalId: string | null;
+  readonly maxStocks: number;
+}
+
+/**
+ * Compact PvP / platform-combat status strip for `TouchHudHeader`:
+ * shows local + opponent stocks/damage%, 0–99%/100% ultimate charge badge,
+ * weapon ammo pips, and skill cooldown readiness dots.
+ */
+export function TouchPvpCombatStrip({
+  heroDockPlayers,
+  resolvedLocalId,
+  maxStocks,
+}: TouchPvpCombatStripProps): JSX.Element {
+  const { messages } = useI18n();
+  const local =
+    resolvedLocalId !== null
+      ? (heroDockPlayers.find((p) => p.id === resolvedLocalId) ?? heroDockPlayers[0] ?? null)
+      : (heroDockPlayers[0] ?? null);
+  const opponents = local ? heroDockPlayers.filter((p) => p.id !== local.id).slice(0, 3) : [];
+
+  if (!local) {
+    return <div data-testid="touch-hud-pvp-roster" className="min-w-0 flex-1" />;
+  }
+
+  const localEliminated =
+    local.lifecycle === 'ELIMINATED' || local.lifecycle === 'SPECTATOR_QUEUED';
+  const localDmg = Math.round(local.damagePct);
+  const localStocks = Math.max(0, local.stocks);
+  const displayStocks = Math.min(Math.max(maxStocks, localStocks), 5);
+  const ultPct = Math.min(100, Math.max(0, Math.round(local.ultimateCharge ?? 0)));
+  const ultReady = ultPct >= 100 && !localEliminated;
+
+  const heldWeapon = local.heldItem ? WEAPON_BY_ID[local.heldItem] : null;
+  const weaponName = local.heldItem ? messages.items[local.heldItem] : '';
+  const weaponMaxUses = heldWeapon
+    ? Math.max(local.heldItemMaxUses ?? heldWeapon.uses, local.heldItemUses, 1)
+    : 0;
+  const skillReadiness = [
+    { id: 'sp', ready: local.abilityCooldownRatio <= 0.02, color: '#38BDF8' },
+    { id: 'up', ready: (local.upSpecialCooldownRatio ?? 0) <= 0.02, color: '#5EE08D' },
+    { id: 'dn', ready: (local.downSpecialCooldownRatio ?? 0) <= 0.02, color: '#D19EFF' },
+  ] as const;
+
+  return (
+    <div
+      data-testid="touch-hud-pvp-roster"
+      className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      {/* Local Player Primary Readout */}
+      <div
+        data-testid="touch-hud-local-stats"
+        className={`flex shrink-0 items-center gap-1.5 rounded-lg border-[2px] border-[#181412] bg-[#1a2920] px-2 py-0.5 shadow-[0_2px_0_#12100e] ${
+          ultReady ? 'ring-1 ring-[#F4C430]' : ''
+        } ${localEliminated ? 'opacity-60 grayscale' : ''}`}
+      >
+        <span
+          aria-hidden="true"
+          className="h-2.5 w-2.5 shrink-0 rounded-full border-[1.5px] border-[#181412]"
+          style={{ backgroundColor: local.color }}
+        />
+
+        <span
+          className={`va-cel-ink-text-sm tabular-nums text-[12.5px] font-black leading-none ${getDamageToneClass(localDmg)}`}
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          {localDmg}%
+        </span>
+
+        <div
+          aria-label={messages.phaseBanners.stocksAria(localStocks)}
+          className="flex items-center gap-0.5"
+        >
+          {Array.from({ length: displayStocks }, (_, idx) => {
+            const alivePip = idx < localStocks && !localEliminated;
+            return (
+              <span
+                key={idx}
+                className="h-2 w-2 rounded-full border border-[#181412]"
+                style={{ backgroundColor: alivePip ? local.color : '#222b25' }}
+              />
+            );
+          })}
+        </div>
+
+        {/* 0-99% / 100% Ultimate Charge Badge */}
+        <span
+          data-testid="touch-hud-ult-badge"
+          className={`rounded-[5px] border-[1.5px] border-[#181412] px-1.5 py-[1px] text-[9px] font-black leading-none tabular-nums ${
+            ultReady
+              ? 'va-ult-ready-pulse bg-[#F4C430] text-[#181412]'
+              : 'bg-[#281b0c] text-[#FDE68A]'
+          }`}
+        >
+          {ultReady
+            ? `★ ${messages.phaseBanners.ultShort}`
+            : messages.phaseBanners.ultimateCharging(ultPct)}
+        </span>
+
+        {/* Weapon Ammo Indicator */}
+        {heldWeapon && !localEliminated && (
+          <span
+            data-testid="touch-hud-weapon-ammo"
+            title={weaponName}
+            aria-label={messages.phaseBanners.weaponAmmoAria(
+              weaponName,
+              local.heldItemUses,
+              weaponMaxUses,
+            )}
+            className="inline-flex items-center gap-1 rounded-[5px] border-[1.5px] border-[#181412] bg-[#121a15] px-1 py-[1px] text-[9px] font-black leading-none tabular-nums text-[#38BDF8]"
+          >
+            <ArenaIcon name="sword" size={9} className="shrink-0 text-[#F4C430]" />
+            <span>
+              {local.heldItemUses}/{weaponMaxUses}
+            </span>
+          </span>
+        )}
+
+        {/* Skill Cooldown Readiness Dots */}
+        {!localEliminated && (
+          <div data-testid="touch-hud-skill-cds" className="flex items-center gap-0.5">
+            {skillReadiness.map((s) => (
+              <span
+                key={s.id}
+                aria-hidden="true"
+                className="h-2 w-2 rounded-[2px] border border-[#181412]"
+                style={{ backgroundColor: s.ready ? s.color : '#28332c' }}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Opponent Compact Pills */}
+      {opponents.map((opp) => {
+        const oppElim = opp.lifecycle === 'ELIMINATED' || opp.lifecycle === 'SPECTATOR_QUEUED';
+        const oppDmg = Math.round(opp.damagePct);
+        return (
+          <div
+            key={opp.id}
+            data-testid={`touch-hud-opponent-${opp.id}`}
+            className={`flex shrink-0 items-center gap-1 rounded-lg border-[2px] border-[#181412] bg-[#131d17] px-1.5 py-0.5 text-[10px] font-black shadow-[0_2px_0_#12100e] ${
+              oppElim ? 'opacity-45 grayscale' : ''
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 shrink-0 rounded-full border border-[#181412]"
+              style={{ backgroundColor: opp.color }}
+            />
+            <span className="max-w-[54px] truncate text-[#D1DEC8]">{opp.name}</span>
+            <span className={`tabular-nums ${getDamageToneClass(oppDmg)}`}>{oppDmg}%</span>
+            <span
+              aria-label={messages.phaseBanners.stocksAria(opp.stocks)}
+              className="tabular-nums text-[9px] text-[#94A3B8]"
+            >
+              ×{Math.max(0, opp.stocks)}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export interface TouchRulesDrawerProps {
+  readonly activeRules: readonly ActiveRuleSlot[];
+  readonly onClose: () => void;
+}
+
+/** Expandable cel-vector rules list opened from the `TouchHudHeader` / collapsed `TopRuleBar` pill. */
+export function TouchRulesDrawer({ activeRules, onClose }: TouchRulesDrawerProps): JSX.Element {
+  const { locale, messages } = useI18n();
+
+  return (
+    <div
+      data-testid="touch-hud-rules-drawer"
+      className="pointer-events-auto mx-auto mt-1 w-full max-w-[440px] rounded-xl border-[2.5px] border-[#181412] bg-[#16120e]/95 p-2 shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/45"
+    >
+      <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-[#d4a44a]/25 pb-1">
+        <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#F4D474]">
+          <ArenaIcon name="paw" size={12} className="text-[#F4C430]" />
+          <span>{pickBilingualText("Monkey's Paw Laws", '猴爪法则', locale)}</span>
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={messages.common.close}
+          className="va-hardware-switch inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--ink-muted)]"
+        >
+          <ArenaIcon name="close" size={11} />
+        </button>
+      </div>
+
+      {activeRules.length === 0 ? (
+        <p className="py-1 text-center text-[11px] font-bold text-[#c9b998]">
+          {pickBilingualText("Monkey's Paw Laws: Clear", '猴爪法则：平静', locale)}
+        </p>
+      ) : (
+        <ul className="max-h-[38vh] space-y-1.5 overflow-y-auto">
+          {activeRules.map((slot) => {
+            const localized = localizeRuleCard(slot.rule, locale);
+            const meta = CATEGORY_META[localized.category];
+            const isTripped = slot.status === 'DISABLED_BY_BREAKER';
+            return (
+              <li
+                key={slot.rule.id}
+                className={`relative overflow-hidden rounded-lg border-[2px] border-[#181412] bg-[#1c1611] py-1.5 pl-3 pr-2 text-left ${
+                  isTripped ? 'opacity-65 line-through' : ''
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 w-[4px] border-r border-[#181412]"
+                  style={{ backgroundColor: isTripped ? '#FF4D4F' : meta.bandHex }}
+                />
+                <div className="flex items-center gap-1.5 text-[11px] font-black text-[#FEF3C7]">
+                  <CategoryGlyph
+                    category={localized.category}
+                    size={12}
+                    className={`shrink-0 ${meta.inkOnPanelClass}`}
+                  />
+                  <span className="truncate">{localized.title}</span>
+                </div>
+                {localized.monkeyPawNote && (
+                  <p className="mt-0.5 text-[10px] leading-snug font-semibold text-[#c9b998]">
+                    {localized.monkeyPawNote}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,186 @@
+import { ARENA_EVENT_BY_ID } from '@monkeys-law/shared';
+import type { GamePhase, PackedArenaEvent, PackedPveState } from '@monkeys-law/shared';
+import { memo } from 'react';
+import type { JSX } from 'react';
+import { useI18n } from '../../i18n/index.js';
+import { pickBilingualText } from '../../i18n/serverText.js';
+import type { ConnectionState } from '../../transport/GameTransport.js';
+import { ArenaIcon } from '../icons.js';
+import { ToastGlyph } from '../icons/hudEmblems.js';
+import { TONE_META } from './combatAlertHelpers.js';
+import type { AnnouncementToast } from './combatAlertHelpers.js';
+
+export interface CombatAlertCompactTickerProps {
+  readonly phase: GamePhase;
+  readonly hasActiveBoss: boolean;
+  readonly suddenDeath: boolean;
+  readonly hasOracleProphecy: boolean;
+  readonly pveState: PackedPveState | null;
+  readonly arenaEvents: readonly PackedArenaEvent[];
+  readonly latestToast: AnnouncementToast | null;
+  readonly connectionState: ConnectionState;
+  readonly errorBanner: string | null;
+  readonly onDismissError: () => void;
+}
+
+/**
+ * Single-line compressed combat alert ticker for short viewports (`viewportHeight < 500`
+ * or `TouchHudHeader` active). Collapses `suddenDeath`, active stage events, `api.announce`
+ * toasts, and oracle prophecy into one slim cel-vector bar (`<= 30px` tall) below the header.
+ */
+export const CombatAlertCompactTicker = memo(function CombatAlertCompactTicker({
+  phase,
+  hasActiveBoss,
+  suddenDeath,
+  hasOracleProphecy,
+  pveState,
+  arenaEvents,
+  latestToast,
+  connectionState,
+  errorBanner,
+  onDismissError,
+}: CombatAlertCompactTickerProps): JSX.Element | null {
+  const { locale, messages } = useI18n();
+  const showSuddenDeath = suddenDeath && phase === 'ROUND_ACTIVE';
+  const primaryEvent = phase === 'ROUND_ACTIVE' && arenaEvents.length > 0 ? arenaEvents[0]! : null;
+  const extraEventCount =
+    phase === 'ROUND_ACTIVE' && arenaEvents.length > 1 ? arenaEvents.length - 1 : 0;
+  const isReconnecting = connectionState === 'reconnecting';
+  const prophecy = hasOracleProphecy ? (pveState?.oracleProphecy ?? null) : null;
+
+  const hasTickerContent =
+    showSuddenDeath ||
+    primaryEvent !== null ||
+    latestToast !== null ||
+    isReconnecting ||
+    prophecy !== null;
+
+  if (!hasTickerContent && errorBanner === null) {
+    return null;
+  }
+
+  const topOffsetPx = hasActiveBoss ? 72 : 46;
+  const primaryEventDef = primaryEvent ? ARENA_EVENT_BY_ID[primaryEvent.kind] : null;
+  const primaryEventText = primaryEvent ? messages.arenaEvents[primaryEvent.kind] : null;
+  const eventProgress = primaryEvent ? Math.min(1, Math.max(0, primaryEvent.progress)) : 0;
+  const eventRemainingSec = primaryEvent ? Math.max(0, Math.ceil(primaryEvent.timeLeftSec)) : 0;
+  const toastTone = latestToast ? TONE_META[latestToast.tone] : null;
+
+  return (
+    <div
+      style={{
+        top: `calc(env(safe-area-inset-top, 0px) + ${topOffsetPx}px)`,
+        paddingLeft: 'max(8px, env(safe-area-inset-left, 0px))',
+        paddingRight: 'max(8px, env(safe-area-inset-right, 0px))',
+      }}
+      className="pointer-events-none fixed inset-x-0 z-[55] flex flex-col items-center gap-1"
+    >
+      {hasTickerContent && (
+        <div
+          data-testid="combat-alert-compact-ticker"
+          className="relative flex h-7 max-w-[min(94vw,680px)] items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full border-[2px] border-[#181412] bg-[#131d17]/95 px-2.5 text-[10.5px] font-extrabold text-[#F5F7F0] shadow-[0_2px_0_#12100e]"
+        >
+          {showSuddenDeath && (
+            <span
+              data-testid="compact-sudden-death-chip"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border-[1.5px] border-[#181412] bg-[#7F1D1D] px-1.5 py-0.5 text-[9.5px] font-black leading-none text-[#FFD15C]"
+            >
+              <ArenaIcon name="bolt" size={10} className="animate-pulse text-[#FFD15C]" />
+              <span>{messages.phaseBanners.suddenDeath}</span>
+            </span>
+          )}
+
+          {primaryEvent && primaryEventDef && primaryEventText && (
+            <span
+              data-testid="compact-event-chip"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border-[1.5px] border-[#181412] bg-[#1b2920] px-1.5 py-0.5 text-[9.5px] font-black leading-none"
+            >
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 shrink-0 rounded-full border border-[#181412]"
+                style={{ backgroundColor: primaryEventDef.color }}
+              />
+              <span className="max-w-[116px] truncate text-[#FFFDF5]">{primaryEventText.name}</span>
+              <span
+                className="text-[8.5px] font-black uppercase"
+                style={{
+                  color:
+                    primaryEvent.phase === 'telegraph' ? primaryEventDef.accentColor : '#FDE047',
+                }}
+              >
+                {primaryEvent.phase === 'telegraph'
+                  ? messages.phaseBanners.eventIncoming
+                  : messages.phaseBanners.eventActive}
+              </span>
+              <span className="tabular-nums text-[#F4C430]">
+                {messages.common.secondsShort(eventRemainingSec)}
+              </span>
+              {extraEventCount > 0 && (
+                <span className="tabular-nums text-[#CBD5E1]">+{extraEventCount}</span>
+              )}
+            </span>
+          )}
+
+          {isReconnecting && (
+            <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold text-[var(--tone-warning)]">
+              <ArenaIcon name="bolt" size={11} className="shrink-0" />
+              <span>{messages.phaseBanners.reconnecting}</span>
+            </span>
+          )}
+
+          {latestToast && toastTone && (
+            <span
+              key={latestToast.id}
+              data-testid="combat-toast-banner"
+              className="inline-flex min-w-0 items-center gap-1 truncate text-[10.5px] font-extrabold text-[var(--ink-primary)]"
+            >
+              <ToastGlyph
+                {...(latestToast.icon ? { icon: latestToast.icon } : {})}
+                fallbackIcon={toastTone.iconName}
+                fallbackClassName={toastTone.iconClass}
+              />
+              <span className="truncate">{latestToast.text}</span>
+            </span>
+          )}
+
+          {!latestToast && prophecy && (
+            <span className="inline-flex min-w-0 items-center gap-1 truncate text-[10px] font-bold text-[#7dd3fc]">
+              <ArenaIcon name="spark" size={11} className="shrink-0" />
+              <span className="truncate">
+                {pickBilingualText(prophecy.title, prophecy.titleZh, locale)}:{' '}
+                {pickBilingualText(prophecy.text, prophecy.textZh, locale)}
+              </span>
+            </span>
+          )}
+
+          {primaryEvent && primaryEventDef && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[#0e1510]">
+              <div
+                className="h-full w-full origin-left"
+                style={{
+                  transform: `scaleX(${eventProgress})`,
+                  backgroundColor: primaryEventDef.color,
+                }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {errorBanner && (
+        <div className="va-crest-plaque-danger pointer-events-auto inline-flex h-7 max-w-[min(92vw,520px)] items-center gap-1.5 rounded-full border-[2px] border-[#181412] px-2.5 text-[10.5px] font-bold text-[var(--ink-primary)]">
+          <ArenaIcon name="alert" size={12} className="shrink-0 text-[var(--tone-danger)]" />
+          <span className="truncate">{errorBanner}</span>
+          <button
+            type="button"
+            onClick={onDismissError}
+            aria-label={messages.app.dismissErrorAria}
+            className="va-hardware-switch inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+          >
+            <ArenaIcon name="close" size={10} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+});

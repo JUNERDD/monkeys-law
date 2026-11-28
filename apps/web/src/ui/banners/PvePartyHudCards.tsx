@@ -3,6 +3,7 @@ import { memo } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { ArenaIcon } from '../icons.js';
+import { PvePartyCompactStrip } from './PvePartyCompactStrip.js';
 import {
   ActiveItemMedallion,
   GoldCoinPouchIcon,
@@ -286,13 +287,24 @@ export interface PvePartyHudCardsProps {
   readonly heroDockPlayers: readonly PackedPlayer[];
   readonly pveState: PackedPveState | null;
   readonly resolvedLocalId: string | null;
+  readonly compact?: boolean;
 }
 
 export const PvePartyHudCards = memo(function PvePartyHudCards({
   heroDockPlayers,
   pveState,
   resolvedLocalId,
+  compact = false,
 }: PvePartyHudCardsProps): JSX.Element {
+  if (compact) {
+    return (
+      <PvePartyCompactStrip
+        heroDockPlayers={heroDockPlayers}
+        pveState={pveState}
+        resolvedLocalId={resolvedLocalId}
+      />
+    );
+  }
   const gridColsClass =
     heroDockPlayers.length > 4
       ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'

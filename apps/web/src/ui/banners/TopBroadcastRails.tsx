@@ -5,7 +5,10 @@ import { useI18n } from '../../i18n/index.js';
 import type { CameraMode } from '../cameraMode.js';
 import { ArenaIcon, FighterAvatar } from '../icons.js';
 import { LanguageToggle } from '../LanguageToggle.js';
-import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
+import {
+  SHORT_LANDSCAPE_MAX_HEIGHT_PX,
+  useDeviceCapabilities,
+} from '../mobile/useDeviceCapabilities.js';
 import {
   CameraCycleButton,
   MusicToggleButton,
@@ -37,6 +40,8 @@ export interface TopBroadcastRailsProps {
   readonly onToggleMute: () => void;
   readonly onToggleMusic: () => void;
   readonly onOpenCodex?: () => void;
+  readonly touchHudActive?: boolean;
+  readonly hideMatchBannerInTouchHeader?: boolean;
 }
 
 function TopBroadcastRailsInner({
@@ -63,16 +68,19 @@ function TopBroadcastRailsInner({
   onToggleMute,
   onToggleMusic,
   onOpenCodex,
+  touchHudActive = false,
+  hideMatchBannerInTouchHeader = false,
 }: TopBroadcastRailsProps): JSX.Element {
   const { messages } = useI18n();
-  const { isCompactViewport } = useDeviceCapabilities();
+  const { isCompactViewport, viewportHeight } = useDeviceCapabilities();
   const isDangerClock = suddenDeath || shrinkWarning;
   const showMatchTimer = !(isPveActive && phase === 'ROUND_ACTIVE');
+  const isShortViewport = viewportHeight < SHORT_LANDSCAPE_MAX_HEIGHT_PX;
 
   return (
     <>
       {/* Top-Left Heraldic Alive & Score Battle Crest */}
-      {!isPveActive && isMatchActivePhase && sortedPlayers.length > 0 && (
+      {!touchHudActive && !isPveActive && isMatchActivePhase && sortedPlayers.length > 0 && (
         <aside
           aria-label={messages.phaseBanners.matchStandingsAria}
           data-testid="pvp-standings-crest"
@@ -187,84 +195,142 @@ function TopBroadcastRailsInner({
       )}
 
       {/* Top-Right Chunky Game-Style Match Banner with Carved Timer Shield */}
-      {isMatchActivePhase && !isBeltScrollHud && (
-        <div
-          data-testid="pvp-match-banner"
-          style={{
-            right: 'calc(env(safe-area-inset-right, 0px) + 8px)',
-            paddingTop: 'env(safe-area-inset-top, 0px)',
-          }}
-          className="pointer-events-none fixed top-[58px] z-30 flex items-center gap-1.5 xl:top-2"
-        >
-          {isPveActive && onOpenCodex && (
-            <button
-              type="button"
-              onClick={(ev) => {
-                onOpenCodex();
-                ev.currentTarget.blur();
+      {isMatchActivePhase &&
+        !isBeltScrollHud &&
+        (touchHudActive ? (
+          hideMatchBannerInTouchHeader ? (
+            isPveActive && onOpenCodex ? (
+              <div
+                data-testid="pvp-match-banner-compact"
+                style={{
+                  top: 'calc(env(safe-area-inset-top, 0px) + 46px)',
+                  right: 'calc(env(safe-area-inset-right, 0px) + 8px)',
+                }}
+                className="pointer-events-none fixed z-30 flex items-center"
+              >
+                <button
+                  type="button"
+                  onClick={(ev) => {
+                    onOpenCodex();
+                    ev.currentTarget.blur();
+                  }}
+                  aria-label={messages.pve.codexShort}
+                  title={messages.pve.codexShort}
+                  className="va-hardware-switch-active pointer-events-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-[10px] font-extrabold"
+                >
+                  <ArenaIcon name="star" size={12} className="text-[#f4c430]" />
+                  <span>{messages.pve.codexShort}</span>
+                </button>
+              </div>
+            ) : null
+          ) : (
+            <div
+              data-testid="pvp-match-banner-compact"
+              style={{
+                top: 'calc(env(safe-area-inset-top, 0px) + 46px)',
+                right: 'calc(env(safe-area-inset-right, 0px) + 8px)',
               }}
-              className="va-hardware-switch-active pointer-events-auto va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 font-extrabold"
+              className="pointer-events-none fixed z-30 flex items-center gap-1"
             >
-              <ArenaIcon name="star" size={14} className="text-[#f4c430]" />
-              <span className="hidden lg:inline">{messages.pve.codexShort}</span>
-            </button>
-          )}
-
-          <div
-            className={`relative flex h-11 items-center gap-1.5 overflow-visible rounded-[14px] px-2.5 ${
-              isDangerClock ? 'va-crest-plaque-danger' : 'va-crest-plaque'
-            }`}
-          >
-            <PlaqueCornerRivets gilded={isDangerClock} />
-
-            {/* Left Ribbon Plate: ROUND X/Y or WAVE X/Y */}
-            <div className="relative z-10 flex items-center rounded-md border-[1.5px] border-[#181412] bg-[#121a15] px-2 py-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.65)]">
-              <span
-                className={`text-[11px] font-black uppercase leading-none tracking-wide ${
-                  isDangerClock ? 'text-[#FCA5A5]' : 'text-[#F4D474]'
+              <div
+                className={`flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg border-[2px] border-[#181412] px-2 text-[10.5px] font-black shadow-[0_2px_0_#12100e] ${
+                  isDangerClock ? 'bg-[#451215] text-[#FFE4E6]' : 'bg-[#17251d]/95 text-[#F4D474]'
                 }`}
                 style={{ fontFamily: 'var(--font-display)' }}
               >
-                {isPveActive && pveState
-                  ? messages.pve.waveCounter(Math.max(1, pveState.waveIndex), pveState.totalWaves)
-                  : messages.phaseBanners.roundShort(round, totalRounds)}
-              </span>
+                <span>
+                  {isPveActive && pveState
+                    ? messages.pve.waveCounter(Math.max(1, pveState.waveIndex), pveState.totalWaves)
+                    : messages.phaseBanners.roundShort(round, totalRounds)}
+                </span>
+                {showMatchTimer && (
+                  <span className="tabular-nums text-[#FEF08A]">
+                    {messages.common.secondsShort(Math.max(0, Math.ceil(phaseTimeLeftSec)))}
+                  </span>
+                )}
+              </div>
             </div>
-
-            {/* Center Carved Timer Shield */}
-            {showMatchTimer && (
-              <div
-                data-testid="pvp-timer-shield"
-                className={`relative z-20 -my-1 flex min-w-[56px] items-center justify-center rounded-[11px] px-2.5 py-1.5 ${
-                  isDangerClock ? 'va-timer-shield-danger animate-pulse' : 'va-timer-shield'
-                }`}
+          )
+        ) : (
+          <div
+            data-testid="pvp-match-banner"
+            style={{
+              right: 'calc(env(safe-area-inset-right, 0px) + 8px)',
+              paddingTop: 'env(safe-area-inset-top, 0px)',
+            }}
+            className={`pointer-events-none fixed z-30 flex items-center gap-1.5 ${
+              isShortViewport ? 'top-[48px]' : 'top-[58px] xl:top-2'
+            }`}
+          >
+            {isPveActive && onOpenCodex && (
+              <button
+                type="button"
+                onClick={(ev) => {
+                  onOpenCodex();
+                  ev.currentTarget.blur();
+                }}
+                className="va-hardware-switch-active pointer-events-auto va-text-sm inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 font-extrabold"
               >
+                <ArenaIcon name="star" size={14} className="text-[#f4c430]" />
+                <span className="hidden lg:inline">{messages.pve.codexShort}</span>
+              </button>
+            )}
+
+            <div
+              className={`relative flex items-center gap-1.5 overflow-visible rounded-[14px] px-2.5 ${
+                isShortViewport ? 'h-8' : 'h-11'
+              } ${isDangerClock ? 'va-crest-plaque-danger' : 'va-crest-plaque'}`}
+            >
+              <PlaqueCornerRivets gilded={isDangerClock} />
+
+              {/* Left Ribbon Plate: ROUND X/Y or WAVE X/Y */}
+              <div className="relative z-10 flex items-center rounded-md border-[1.5px] border-[#181412] bg-[#121a15] px-2 py-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.65)]">
                 <span
-                  className={`va-cel-ink-text tabular-nums text-[16px] font-black leading-none tracking-tight ${
-                    isDangerClock ? 'text-[#FFE4E6]' : 'text-[#FEF08A]'
+                  className={`text-[11px] font-black uppercase leading-none tracking-wide ${
+                    isDangerClock ? 'text-[#FCA5A5]' : 'text-[#F4D474]'
                   }`}
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
-                  {messages.common.secondsShort(Math.max(0, Math.ceil(phaseTimeLeftSec)))}
+                  {isPveActive && pveState
+                    ? messages.pve.waveCounter(Math.max(1, pveState.waveIndex), pveState.totalWaves)
+                    : messages.phaseBanners.roundShort(round, totalRounds)}
                 </span>
               </div>
-            )}
 
-            {/* Right Heraldic Stage Plate */}
-            {activeMapName && (
-              <div className="relative z-10 hidden items-center gap-1.5 pl-0.5 pr-1 lg:flex">
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 rotate-45 border border-[#181412] bg-[#D4A44A]"
-                />
-                <span className="max-w-[144px] truncate text-[12px] font-extrabold text-[#F5F7F0]">
-                  {activeMapName}
-                </span>
-              </div>
-            )}
+              {/* Center Carved Timer Shield */}
+              {showMatchTimer && (
+                <div
+                  data-testid="pvp-timer-shield"
+                  className={`relative z-20 -my-1 flex min-w-[56px] items-center justify-center rounded-[11px] px-2.5 py-1.5 ${
+                    isDangerClock ? 'va-timer-shield-danger animate-pulse' : 'va-timer-shield'
+                  }`}
+                >
+                  <span
+                    className={`va-cel-ink-text tabular-nums text-[16px] font-black leading-none tracking-tight ${
+                      isDangerClock ? 'text-[#FFE4E6]' : 'text-[#FEF08A]'
+                    }`}
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    {messages.common.secondsShort(Math.max(0, Math.ceil(phaseTimeLeftSec)))}
+                  </span>
+                </div>
+              )}
+
+              {/* Right Heraldic Stage Plate */}
+              {activeMapName && (
+                <div className="relative z-10 hidden items-center gap-1.5 pl-0.5 pr-1 lg:flex">
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rotate-45 border border-[#181412] bg-[#D4A44A]"
+                  />
+                  <span className="max-w-[144px] truncate text-[12px] font-extrabold text-[#F5F7F0]">
+                    {activeMapName}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        ))}
     </>
   );
 }

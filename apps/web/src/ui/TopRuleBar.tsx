@@ -1,27 +1,52 @@
 import { MAX_ACTIVE_RULES } from '@monkeys-law/shared';
 import type { ActiveRuleSlot } from '@monkeys-law/shared';
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { localizeRuleCard, useI18n } from '../i18n/index.js';
 import { pickBilingualText } from '../i18n/serverText.js';
 import { WaxSealNotchIcon } from './banners/HeroDockArtwork.js';
 import { EdictInspectorCard } from './cards/EdictCardFace.js';
 import { ArenaIcon, CategoryGlyph } from './icons.js';
+import { formatHudRulesBadge } from './mobile/mobileCopy.js';
+import {
+  publishTopRuleBarRules,
+  useTouchHudActive,
+  useTouchHudHeaderMounted,
+} from './mobile/touchHudMode.js';
+import { TouchRulesDrawer } from './mobile/TouchHudHeaderParts.js';
 import { CATEGORY_META } from './primitives.js';
 
 export interface TopRuleBarProps {
   readonly activeRules: readonly ActiveRuleSlot[];
   readonly isPve?: boolean;
   readonly isBeltScrollCombat?: boolean;
+  readonly compactTouchMode?: boolean;
+  readonly hiddenByTouchHeader?: boolean;
 }
 
 function TopRuleBarInner({
   activeRules,
   isPve = false,
   isBeltScrollCombat = false,
+  compactTouchMode,
+  hiddenByTouchHeader = false,
 }: TopRuleBarProps) {
   const { locale, messages } = useI18n();
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const [hoveredSlot, setHoveredSlot] = useState<number | null>(null);
+  const [compactDrawerOpen, setCompactDrawerOpen] = useState(false);
+
+  const autoTouchHudActive = useTouchHudActive();
+  const touchHudHeaderMounted = useTouchHudHeaderMounted();
+
+  useEffect(() => {
+    publishTopRuleBarRules(activeRules);
+  }, [activeRules]);
+
+  useEffect(() => {
+    return () => {
+      publishTopRuleBarRules([]);
+    };
+  }, []);
 
   const slotsByIndex = useMemo(() => {
     const map = new Map<number, ActiveRuleSlot>();
@@ -34,8 +59,46 @@ function TopRuleBarInner({
   const inspectedIndex = selectedSlot ?? hoveredSlot;
   const inspectedSlot = inspectedIndex !== null ? (slotsByIndex.get(inspectedIndex) ?? null) : null;
 
+  if (hiddenByTouchHeader || touchHudHeaderMounted) {
+    return null;
+  }
+
   if (isBeltScrollCombat && activeRules.length === 0) {
     return null;
+  }
+
+  if (compactTouchMode ?? autoTouchHudActive) {
+    const badgeLabel = formatHudRulesBadge(messages, locale, activeRules.length);
+    return (
+      <div className="va-hud-contain va-safe-top pointer-events-none fixed inset-x-0 top-1.5 z-30 flex flex-col items-center pl-[calc(0.5rem+var(--sal))] pr-[calc(0.5rem+var(--sar))]">
+        <button
+          type="button"
+          data-testid="top-rule-bar-compact-badge"
+          aria-expanded={compactDrawerOpen}
+          onClick={(ev) => {
+            setCompactDrawerOpen((open) => !open);
+            ev.currentTarget.blur();
+          }}
+          className={`pointer-events-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border-[2px] border-[#181412] px-3 text-[11px] font-black shadow-[0_2px_0_#12100e] ${
+            compactDrawerOpen
+              ? 'bg-[#F4C430] text-[#181412]'
+              : activeRules.length > 0
+                ? 'bg-[#2a1d34]/95 text-[#FEF3C7]'
+                : 'bg-[#17251d]/95 text-[#f4d474]'
+          }`}
+        >
+          <ArenaIcon
+            name="paw"
+            size={13}
+            className={compactDrawerOpen ? 'text-[#181412]' : 'text-[#F4C430]'}
+          />
+          <span className="tabular-nums">{badgeLabel}</span>
+        </button>
+        {compactDrawerOpen && (
+          <TouchRulesDrawer activeRules={activeRules} onClose={() => setCompactDrawerOpen(false)} />
+        )}
+      </div>
+    );
   }
 
   if (isPve && activeRules.length === 0) {

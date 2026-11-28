@@ -23,6 +23,7 @@ export interface BottomUtilityRailProps {
   readonly onToggleMute: () => void;
   readonly onToggleMusic: () => void;
   readonly onOpenMatchMenu?: () => void;
+  readonly touchHudActive?: boolean;
 }
 
 function BottomUtilityRailInner({
@@ -38,8 +39,15 @@ function BottomUtilityRailInner({
   onToggleMute,
   onToggleMusic,
   onOpenMatchMenu,
-}: BottomUtilityRailProps): JSX.Element {
+  touchHudActive = false,
+}: BottomUtilityRailProps): JSX.Element | null {
   const { messages } = useI18n();
+
+  // During touch combat, bottom-left belongs exclusively to the virtual joystick; Match Menu,
+  // camera toggle, and spectator banner are rendered inside `TouchHudHeader`.
+  if (touchHudActive && !isLobbyPhase) {
+    return null;
+  }
 
   return (
     <>

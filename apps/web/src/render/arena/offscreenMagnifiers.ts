@@ -1,11 +1,36 @@
-import { clamp } from '@monkeys-law/shared';
-import type { PackedPlayer } from '@monkeys-law/shared';
+import type { PackedArena, PackedPlayer } from '@monkeys-law/shared';
 import { CANVAS_FONT_BADGE, CANVAS_GOLD, CANVAS_INK, arenaAssets } from '../arenaTheme.js';
 import type { ArenaCamera } from './arenaCamera.js';
+import { isCompactCameraViewport } from './arenaCameraFraming.js';
+import {
+  computeMagnifierLayoutBounds,
+  drawCompactEdgeMarker,
+  drawOffscreenLedgeAndHazardCues,
+  resolveIndicatorScreenPos,
+} from './offscreenMagnifierLayout.js';
+
+export interface OffscreenMagnifierOptions {
+  readonly showMinimap?: boolean;
+  readonly arena?: PackedArena | null;
+  readonly touchSafeZones?: boolean;
+  readonly localPlayerId?: string | null;
+}
+
+const MAX_OFFSCREEN_PVE_MINION_CUES = 4;
+
+interface MinionCueCandidate {
+  readonly sx: number;
+  readonly sy: number;
+  readonly distSq: number;
+  readonly isElite: boolean;
+}
+
+const scratchMinionCandidates: MinionCueCandidate[] = [];
 
 /**
  * Layer 7: Platform-Fighter Off-Screen Magnifying Indicator Bubbles for alive contenders,
- * bosses, minibosses, and neutral couriers outside the active camera viewport.
+ * bosses, minibosses, neutral couriers, and—when the minimap is hidden—off-screen PvE
+ * enemies, recovery ledges, and hazards with touch-safe corner avoidance.
  */
 export function drawOffScreenMagnifiers(
   ctx: CanvasRenderingContext2D,
@@ -15,153 +40,189 @@ export function drawOffScreenMagnifiers(
   isPve = false,
   simplifyClip = false,
   hasBeltPlane = false,
+  options?: OffscreenMagnifierOptions,
 ): void {
-  const { width, height, safeInsets, activeCenterX, activeCenterY, camWorldX, camWorldY } = camera;
-  const { activeScale } = camera;
+  const { width, height, activeCenterX, activeCenterY, camWorldX, camWorldY, activeScale } = camera;
+  const compactViewport = isCompactCameraViewport(width, height);
+  const touchSafeZones = options?.touchSafeZones ?? compactViewport;
+  const minimapHidden =
+    options?.showMinimap !== undefined ? !options.showMinimap : hasBeltPlane || compactViewport;
+  const arena = options?.arena ?? camera.lastArena;
+  const localPlayerId = options?.localPlayerId ?? camera.lastLocalPlayerId;
 
-  const padX = 44;
-  const padTop = Math.max(66, safeInsets.top + 32);
-  const padBottom = Math.max(96, safeInsets.bottom + 36);
-  const rawMinX = padX;
-  const rawMaxX = width - padX;
-  const rawMinY = padTop;
-  const rawMaxY = height - padBottom;
-  const minX = rawMinX <= rawMaxX ? rawMinX : width * 0.5;
-  const maxX = rawMinX <= rawMaxX ? rawMaxX : width * 0.5;
-  const minY = rawMinY <= rawMaxY ? rawMinY : height * 0.5;
-  const maxY = rawMinY <= rawMaxY ? rawMaxY : height * 0.5;
+  const bounds = computeMagnifierLayoutBounds(camera, touchSafeZones);
+  const avoidPveTopLeft = isPve && !hasBeltPlane;
 
-  const rawSafeLeft = safeInsets.left + 8;
-  const rawSafeRight = width - safeInsets.right - 8;
-  const rawSafeTop = safeInsets.top + 8;
-  const rawSafeBottom = height - safeInsets.bottom - 8;
-  const safeLeft = Math.min(rawSafeLeft, rawSafeRight);
-  const safeRight = Math.max(rawSafeLeft, rawSafeRight);
-  const safeTop = Math.min(rawSafeTop, rawSafeBottom);
-  const safeBottom = Math.max(rawSafeTop, rawSafeBottom);
+  scratchMinionCandidates.length = 0;
 
-  for (const p of players) {
-    if (p.lifecycle !== 'ALIVE') continue;
-    if (
-      p.team === 'enemies' &&
-      p.role !== 'boss' &&
-      p.role !== 'miniboss' &&
-      p.role !== 'courier'
-    ) {
-      continue;
-    }
-    const zOff = hasBeltPlane && typeof p.z === 'number' && Number.isFinite(p.z) ? p.z : 0;
-    const sx = activeCenterX + (p.x - camWorldX) * activeScale;
-    const sy = activeCenterY + (p.y + zOff - camWorldY) * activeScale;
+  try {
+    for (const p of players) {
+      if (p.lifecycle !== 'ALIVE') continue;
+      const isMinorPveEnemy =
+        p.team === 'enemies' && p.role !== 'boss' && p.role !== 'miniboss' && p.role !== 'courier';
 
-    if (sx >= safeLeft && sx <= safeRight && sy >= safeTop && sy <= safeBottom) {
-      continue;
-    }
+      const zOff = hasBeltPlane && typeof p.z === 'number' && Number.isFinite(p.z) ? p.z : 0;
+      const sx = activeCenterX + (p.x - camWorldX) * activeScale;
+      const sy = activeCenterY + (p.y + zOff - camWorldY) * activeScale;
 
-    let bx = clamp(sx, minX, maxX);
-    let by = clamp(sy, minY, maxY);
-    if (isPve && bx < 292 && by < 136) {
-      const canPushRight = maxX >= 296;
-      const canPushDown = maxY >= 140;
-      if (sy <= minY && sx > minX && canPushRight) {
-        bx = 296;
-      } else if (sx <= minX && sy > minY && canPushDown) {
-        by = 140;
-      } else if (canPushDown && (!canPushRight || 140 - by <= 296 - bx)) {
-        by = 140;
-      } else if (canPushRight) {
-        bx = 296;
-      } else {
-        by = Math.min(maxY, 140);
+      if (
+        sx >= bounds.safeLeft &&
+        sx <= bounds.safeRight &&
+        sy >= bounds.safeTop &&
+        sy <= bounds.safeBottom
+      ) {
+        continue;
       }
-    }
-    const angle = Math.atan2(sy - by, sx - bx);
-    const isBossLike = p.role === 'boss' || p.role === 'miniboss';
-    const r = isBossLike ? 27 : 24;
 
-    ctx.save();
-    ctx.translate(bx, by);
+      if (isMinorPveEnemy) {
+        if (isPve && minimapHidden) {
+          const dx = sx - activeCenterX;
+          const dy = sy - activeCenterY;
+          scratchMinionCandidates.push({
+            sx,
+            sy,
+            distSq: dx * dx + dy * dy,
+            isElite: p.role === 'elite',
+          });
+        }
+        continue;
+      }
 
-    ctx.save();
-    ctx.rotate(angle);
-    ctx.fillStyle = isBossLike ? CANVAS_GOLD : p.color;
-    ctx.strokeStyle = CANVAS_INK;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(r + 13, 0);
-    ctx.lineTo(r - 2, -8);
-    ctx.lineTo(r - 2, 8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+      const pos = resolveIndicatorScreenPos(sx, sy, bounds, avoidPveTopLeft, touchSafeZones);
+      const bx = pos.x;
+      const by = pos.y;
+      const angle = Math.atan2(sy - by, sx - bx);
+      const isBossLike = p.role === 'boss' || p.role === 'miniboss';
+      const r = isBossLike ? 27 : 24;
 
-    ctx.fillStyle = '#111C15';
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (simplifyClip) {
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(0, 0, r - 3, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      const portrait = p.enemyKind
-        ? (arenaAssets.getBossPortrait(p.enemyKind) ?? arenaAssets.getFighterPortrait(p.fighterId))
-        : arenaAssets.getFighterPortrait(p.fighterId);
       ctx.save();
+      ctx.translate(bx, by);
+
+      ctx.save();
+      ctx.rotate(angle);
+      ctx.fillStyle = isBossLike ? CANVAS_GOLD : p.color;
+      ctx.strokeStyle = CANVAS_INK;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(0, 0, r - 3, 0, Math.PI * 2);
-      ctx.clip();
-      if (portrait && typeof ctx.drawImage === 'function') {
-        ctx.drawImage(portrait, -r + 3, -r + 3, (r - 3) * 2, (r - 3) * 2);
-      } else {
+      ctx.moveTo(r + 13, 0);
+      ctx.lineTo(r - 2, -8);
+      ctx.lineTo(r - 2, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#111C15';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (simplifyClip) {
         ctx.fillStyle = p.color;
-        ctx.fillRect(-r, -r, r * 2, r * 2);
+        ctx.beginPath();
+        ctx.arc(0, 0, r - 3, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const portrait = p.enemyKind
+          ? (arenaAssets.getBossPortrait(p.enemyKind) ??
+            arenaAssets.getFighterPortrait(p.fighterId))
+          : arenaAssets.getFighterPortrait(p.fighterId);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, r - 3, 0, Math.PI * 2);
+        ctx.clip();
+        if (portrait && typeof ctx.drawImage === 'function') {
+          ctx.drawImage(portrait, -r + 3, -r + 3, (r - 3) * 2, (r - 3) * 2);
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-r, -r, r * 2, r * 2);
+        }
+        ctx.restore();
       }
+
+      const pulse = 0.7 + Math.sin(nowMs * 0.015) * 0.3;
+      ctx.strokeStyle = isBossLike
+        ? p.bossEnraged
+          ? `rgba(239, 68, 68, ${pulse.toFixed(2)})`
+          : CANVAS_GOLD
+        : p.damagePct >= 100
+          ? `rgba(239, 68, 68, ${pulse.toFixed(2)})`
+          : p.color;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const showHpPct =
+        (p.team === 'enemies' || p.team === 'neutral') &&
+        p.maxHp !== undefined &&
+        p.maxHp > 0 &&
+        p.hp !== undefined;
+      const pillText = showHpPct
+        ? `${Math.max(0, Math.round(((p.hp ?? 0) / (p.maxHp ?? 1)) * 100))}%`
+        : `${Math.round(p.damagePct)}%`;
+      ctx.font = CANVAS_FONT_BADGE;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(17, 28, 21, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(-20, r - 6, 40, 16, 5);
+      ctx.fill();
+      ctx.fillStyle = showHpPct
+        ? isBossLike
+          ? '#FEF08A'
+          : '#FDA4AF'
+        : p.damagePct >= 120
+          ? '#FF8C8C'
+          : p.damagePct >= 60
+            ? '#FDE047'
+            : '#FFFFFF';
+      ctx.fillText(pillText, 0, r + 2);
+
       ctx.restore();
     }
 
-    const pulse = 0.7 + Math.sin(nowMs * 0.015) * 0.3;
-    ctx.strokeStyle = isBossLike
-      ? p.bossEnraged
-        ? `rgba(239, 68, 68, ${pulse.toFixed(2)})`
-        : CANVAS_GOLD
-      : p.damagePct >= 100
-        ? `rgba(239, 68, 68, ${pulse.toFixed(2)})`
-        : p.color;
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.stroke();
+    // When minimap is hidden, indicate nearest off-screen PvE enemies and stage ledges/hazards.
+    if (minimapHidden) {
+      if (scratchMinionCandidates.length > 0) {
+        scratchMinionCandidates.sort((a, b) => a.distSq - b.distSq);
+        const count = Math.min(MAX_OFFSCREEN_PVE_MINION_CUES, scratchMinionCandidates.length);
+        for (let i = 0; i < count; i++) {
+          const item = scratchMinionCandidates[i]!;
+          const pos = resolveIndicatorScreenPos(
+            item.sx,
+            item.sy,
+            bounds,
+            avoidPveTopLeft,
+            touchSafeZones,
+          );
+          const angle = Math.atan2(item.sy - pos.y, item.sx - pos.x);
+          drawCompactEdgeMarker(
+            ctx,
+            pos.x,
+            pos.y,
+            angle,
+            item.isElite ? '#6D28D9' : '#7F1D1D',
+            item.isElite ? '#FACC15' : '#EF4444',
+            item.isElite ? '★' : '!',
+          );
+        }
+      }
 
-    const showHpPct =
-      (p.team === 'enemies' || p.team === 'neutral') &&
-      p.maxHp !== undefined &&
-      p.maxHp > 0 &&
-      p.hp !== undefined;
-    const pillText = showHpPct
-      ? `${Math.max(0, Math.round(((p.hp ?? 0) / (p.maxHp ?? 1)) * 100))}%`
-      : `${Math.round(p.damagePct)}%`;
-    ctx.font = CANVAS_FONT_BADGE;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(17, 28, 21, 0.92)';
-    ctx.beginPath();
-    ctx.roundRect(-20, r - 6, 40, 16, 5);
-    ctx.fill();
-    ctx.fillStyle = showHpPct
-      ? isBossLike
-        ? '#FEF08A'
-        : '#FDA4AF'
-      : p.damagePct >= 120
-        ? '#FF8C8C'
-        : p.damagePct >= 60
-          ? '#FDE047'
-          : '#FFFFFF';
-    ctx.fillText(pillText, 0, r + 2);
-
-    ctx.restore();
+      if (arena) {
+        drawOffscreenLedgeAndHazardCues(
+          ctx,
+          camera,
+          arena,
+          players,
+          bounds,
+          hasBeltPlane,
+          touchSafeZones,
+          localPlayerId,
+        );
+      }
+    }
+  } finally {
+    scratchMinionCandidates.length = 0;
   }
 }

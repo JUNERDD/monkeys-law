@@ -20,6 +20,7 @@ import { LocalPlayerPredictor } from '../../render/interpolator/localPredictor.j
 import type { GameTransport } from '../../transport/GameTransport.js';
 import { syncSfxListenerForCameraMode } from '../cameraMode.js';
 import type { CameraMode } from '../cameraMode.js';
+import { publishActiveInputMode } from '../mobile/touchHudMode.js';
 import {
   createArenaInputController,
   createCanvasResizeGuard,
@@ -135,6 +136,8 @@ export function useArenaCanvasLoop({
     inputRef.current = input;
     input.setBeltScrollMode(isBeltScrollCombatRef.current);
     input.attach(window, canvas);
+    publishActiveInputMode(input.getInputMode());
+    const unsubscribeInputMode = input.subscribeInputMode(publishActiveInputMode);
 
     const pacer = new MobileRafPacer();
     let rafId = 0;
@@ -281,6 +284,8 @@ export function useArenaCanvasLoop({
       interpolator.attachLocalPredictor(null);
       predictor.reset();
       feedbackTracker.reset();
+      unsubscribeInputMode();
+      publishActiveInputMode(undefined);
       input.detach();
       renderer.dispose();
       sampledLocalPlayerRef.current = null;

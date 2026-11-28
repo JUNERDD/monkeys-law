@@ -140,9 +140,33 @@ export function computePveBeltCameraFrame(
   if (scrollBounds?.locked) {
     const zoneW = Math.max(900, scrollBounds.maxX - scrollBounds.minX);
     const desiredScale = Math.min(safeW / (zoneW + 40), safeH / BELT_VIEW_H);
-    scratchBeltResult.x = (scrollBounds.minX + scrollBounds.maxX) * 0.5;
+    const zoom = clamp(desiredScale * invBaseScale, minZoom, maxZoom);
+    const visW = safeW / Math.max(0.001, baseScale * zoom);
+    const halfVisW = visW * 0.5;
+    const zoneMidX = (scrollBounds.minX + scrollBounds.maxX) * 0.5;
+
+    let targetX = zoneMidX;
+    if (visW < zoneW - 1) {
+      // Wide locked combat zone (e.g. 1660-1880w on compact/mobile viewports): smoothly follow
+      // the living local player clamped within `[zoneMinX + halfVisW, zoneMaxX - halfVisW]`.
+      const anchorX = resolveBeltCorridorAnchorX(players, localPlayerId, zoneMidX);
+      targetX = anchorX;
+      if (camInitialized) {
+        const deadzoneHalfW = visW * 0.14;
+        if (anchorX > camWorldX + deadzoneHalfW) {
+          targetX = anchorX - deadzoneHalfW;
+        } else if (anchorX < camWorldX - deadzoneHalfW) {
+          targetX = anchorX + deadzoneHalfW;
+        } else {
+          targetX = camWorldX;
+        }
+      }
+      targetX = clampToScrollSpan(targetX, scrollBounds.minX, scrollBounds.maxX, halfVisW);
+    }
+
+    scratchBeltResult.x = targetX;
     scratchBeltResult.y = lockedY;
-    scratchBeltResult.zoom = clamp(desiredScale * invBaseScale, minZoom, maxZoom);
+    scratchBeltResult.zoom = zoom;
     scratchBeltResult.posRate = 5.5;
     scratchBeltResult.zoomRate = 4.0;
     return scratchBeltResult;

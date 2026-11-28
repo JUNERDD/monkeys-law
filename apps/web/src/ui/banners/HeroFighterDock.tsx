@@ -27,6 +27,7 @@ export interface HeroFighterDockProps {
   readonly hasDownedAlly: boolean;
   readonly topScore: number;
   readonly maxStocks: number;
+  readonly touchHudActive?: boolean;
 }
 
 function HeroFighterDockInner({
@@ -40,10 +41,17 @@ function HeroFighterDockInner({
   hasDownedAlly,
   topScore,
   maxStocks,
-}: HeroFighterDockProps): JSX.Element {
+  touchHudActive = false,
+}: HeroFighterDockProps): JSX.Element | null {
   const { messages } = useI18n();
   const { isCompactViewport } = useDeviceCapabilities();
   const hideCompactLobbyDock = isLobbyPhase && !isBeltScrollHud && isCompactViewport;
+
+  // During active touch combat, `TouchHudHeader` renders the compact top status strip & revive cue
+  // so bottom corners remain 100% clear for virtual joystick & action buttons.
+  if (touchHudActive && !isLobbyPhase) {
+    return null;
+  }
 
   return (
     <>

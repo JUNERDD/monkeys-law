@@ -12,14 +12,25 @@ import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
 import { ArenaIcon } from '../icons.js';
 import { BountySealGlyph, TownMealGlyph, ZoneKindGlyph } from '../icons/townEmblems.js';
+import {
+  SHORT_LANDSCAPE_MAX_HEIGHT_PX,
+  useDeviceCapabilities,
+} from '../mobile/useDeviceCapabilities.js';
 import { RelicIconTile } from '../shared/RelicBadge.js';
 
 export interface PveObjectiveHudProps {
   readonly pveState: PackedPveState;
+  readonly touchHudActive?: boolean;
+  readonly hasBossBar?: boolean;
 }
 
-function PveObjectiveHudInner({ pveState }: PveObjectiveHudProps): JSX.Element {
+function PveObjectiveHudInner({
+  pveState,
+  touchHudActive = false,
+  hasBossBar = false,
+}: PveObjectiveHudProps): JSX.Element {
   const { locale, messages } = useI18n();
+  const { viewportHeight } = useDeviceCapabilities();
   const diffPreset = getDifficultyPreset(pveState.difficulty);
   const currentZoneKind =
     pveState.scrollBounds && isMainChapterId(pveState.missionId)
@@ -27,6 +38,50 @@ function PveObjectiveHudInner({ pveState }: PveObjectiveHudProps): JSX.Element {
       : undefined;
   const activeBuff = pveState.activeTownBuff ? getPveTownBuffDef(pveState.activeTownBuff) : null;
   const activeBounties = pveState.activeBounties ?? [];
+
+  if (touchHudActive || viewportHeight < SHORT_LANDSCAPE_MAX_HEIGHT_PX) {
+    const topOffsetPx = hasBossBar ? 74 : 46;
+    const progressLabel = pveState.scrollBounds
+      ? messages.pve.zoneCounter(
+          Math.min(pveState.scrollBounds.totalZones, pveState.scrollBounds.zoneIndex + 1),
+          pveState.scrollBounds.totalZones,
+        )
+      : messages.pve.waveCounter(Math.max(1, pveState.waveIndex), pveState.totalWaves);
+
+    return (
+      <aside
+        aria-label={messages.pve.objectiveLabel}
+        data-testid="pve-objective-compact"
+        style={{
+          top: `calc(env(safe-area-inset-top, 0px) + ${topOffsetPx}px)`,
+          left: 'calc(env(safe-area-inset-left, 0px) + 8px)',
+        }}
+        className="pointer-events-none fixed z-30 flex h-7 max-w-[min(78vw,460px)] items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full border-[2px] border-[#181412] bg-[#131d17]/95 px-2.5 text-[10px] font-extrabold text-[#F5F7F0] shadow-[0_2px_0_#12100e]"
+      >
+        <span className="shrink-0 tabular-nums text-[#F4C430]">{progressLabel}</span>
+        <span className="shrink-0 tabular-nums text-[var(--tone-warning)]">
+          {messages.pve.enemiesRemaining(pveState.enemiesRemaining)}
+        </span>
+        {pveState.objective && (
+          <>
+            <span aria-hidden="true" className="text-[#4a6254]">
+              ·
+            </span>
+            <span className="min-w-0 truncate text-[#E6F0EA]">
+              {pickBilingualText(pveState.objective.label, pveState.objective.labelZh, locale)}
+            </span>
+            <span className="shrink-0 tabular-nums text-[var(--tone-info)]">
+              {pveState.objective.timeLeftSec !== undefined
+                ? messages.common.secondsShort(
+                    Math.max(0, Math.ceil(pveState.objective.timeLeftSec)),
+                  )
+                : `${Math.round(pveState.objective.progress)}/${Math.round(pveState.objective.target)}`}
+            </span>
+          </>
+        )}
+      </aside>
+    );
+  }
 
   return (
     <aside

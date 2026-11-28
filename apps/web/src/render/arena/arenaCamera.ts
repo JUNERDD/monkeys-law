@@ -11,6 +11,7 @@ import {
   computeAutoCameraFrame,
   computeGlobalCameraFrame,
   playerRenderY,
+  resolveEffectiveAutoMinZoom,
   resolvePersonalFocusTarget,
 } from './arenaCameraFraming.js';
 import { computePveBeltCameraFrame } from './pveBeltCamera.js';
@@ -35,6 +36,8 @@ export class ArenaCamera {
   camInitialized = false;
   cameraMode: CameraMode = DEFAULT_CAMERA_MODE;
   safeInsets: ViewportSafeInsets = { top: 0, bottom: 0, left: 0, right: 0 };
+  lastArena: PackedArena | null = null;
+  lastLocalPlayerId: string | null = null;
   private impulseZoom = 0;
   private impulseKickX = 0;
   private impulseKickY = 0;
@@ -80,6 +83,8 @@ export class ArenaCamera {
     this.camWorldY = -20;
     this.camZoom = CAMERA_DEFAULT_ZOOM;
     this.camInitialized = false;
+    this.lastArena = null;
+    this.lastLocalPlayerId = null;
     this.impulseZoom = this.impulseKickX = this.impulseKickY = 0;
   }
 
@@ -118,7 +123,12 @@ export class ArenaCamera {
   }
 
   private computeBaseFitScale(safeW: number, safeH: number): number {
-    // Reference arena stage framing window: 980 x 540 world units at zoom = 1.0
+    // Reference arena stage framing window: 980 x 540 world units at zoom = 1.0.
+    // On portrait escape viewports (`safeH > safeW`), use a portrait framing window so fighters
+    // retain legible scale (>= 28 CSS px) instead of shrinking to fit a 980w landscape slice.
+    if (safeH > safeW) {
+      return Math.min(safeW / 540, safeH / 760);
+    }
     return Math.min(safeW / 980, safeH / 540);
   }
 
@@ -131,6 +141,8 @@ export class ArenaCamera {
     safeDt: number,
     scrollBounds: PveScrollBounds | null = null,
   ): void {
+    this.lastArena = arena;
+    this.lastLocalPlayerId = localPlayerId;
     const insetLeft = isAttractMode ? 0 : this.safeInsets.left;
     const insetRight = isAttractMode ? 0 : this.safeInsets.right;
     const insetTop = isAttractMode ? 0 : this.safeInsets.top;
@@ -145,6 +157,14 @@ export class ArenaCamera {
     const mapEntry = getMapCatalogEntry(arena.mapId);
     const minZoom = mapEntry?.cameraMinZoom ?? CAMERA_ZOOM_MIN;
     const maxZoom = mapEntry?.cameraMaxZoom ?? CAMERA_ZOOM_MAX;
+    const autoMinZoom = resolveEffectiveAutoMinZoom(
+      minZoom,
+      maxZoom,
+      baseScale,
+      this.width,
+      this.height,
+    );
+    const autoMaxZoom = Math.max(maxZoom, autoMinZoom);
     const isLargeMap = mapEntry !== undefined && mapEntry.sizeTier !== 'standard';
 
     if (isAttractMode) {
@@ -165,6 +185,8 @@ export class ArenaCamera {
     const useGroundedBeltCamera = hasBeltPlane && (isPve || scrollBounds !== null);
 
     if (useGroundedBeltCamera) {
+      const beltMinZoom = this.cameraMode === 'auto' ? autoMinZoom : minZoom;
+      const beltMaxZoom = this.cameraMode === 'auto' ? autoMaxZoom : maxZoom;
       const beltFrame = computePveBeltCameraFrame(
         arena,
         players,
@@ -177,8 +199,8 @@ export class ArenaCamera {
         safeW,
         safeH,
         baseScale,
-        minZoom,
-        maxZoom,
+        beltMinZoom,
+        beltMaxZoom,
       );
       targetX = beltFrame.x;
       targetY = beltFrame.y;
@@ -237,8 +259,9 @@ export class ArenaCamera {
           safeW,
           safeH,
           baseScale,
-          minZoom,
-          maxZoom,
+          autoMinZoom,
+          autoMaxZoom,
+          localPlayerId,
         );
         targetX = auto.x;
         targetY = auto.y;
