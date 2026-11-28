@@ -23,6 +23,8 @@ import {
 import {
   isStringArrayLen,
   isValidFastCrossroadsState,
+  isValidFastCutsceneState,
+  isValidFastEpochState,
   isValidFastForgedGear,
   isValidFastHeroProgress,
   isValidFastPveTownFields,
@@ -64,6 +66,8 @@ const PVE_STATE_OPT_KEYS = [
   'activeBounties',
   'completedBountyIds',
   'purchasedCurioIds',
+  'epochState',
+  'activeCutscene',
 ] as const;
 
 function isValidFastPveObjective(val: unknown): boolean {
@@ -149,7 +153,7 @@ export function isValidFastPveState(val: unknown): boolean {
     !isStringArrayInSet(val.activeRelicIds, RELIC_ID_SET, 16) ||
     !isStringArrayInSet(val.completedChapters, MAIN_CHAPTER_SET, 24) ||
     !isStringArrayInSet(val.completedSideQuests, SIDE_QUEST_SET, 12) ||
-    !isStringArrayInSet(val.discoveredSecrets, EASTER_EGG_SET, 12) ||
+    !isStringArrayInSet(val.discoveredSecrets, EASTER_EGG_SET, 18) ||
     typeof val.trueEndingUnlocked !== 'boolean' ||
     !isNonNegNum(val.campaignElapsedSec)
   ) {
@@ -203,16 +207,17 @@ export function isValidFastPveState(val: unknown): boolean {
   if (
     val.stageStyle !== undefined &&
     val.stageStyle !== 'arena' &&
-    val.stageStyle !== 'belt_scroll'
+    val.stageStyle !== 'belt_scroll' &&
+    val.stageStyle !== 'walkable_town'
   ) {
     return false;
   }
   if (val.scrollBounds !== undefined && !isValidFastScrollBounds(val.scrollBounds)) return false;
   if (val.currentNodeId !== undefined && !isStrLen(val.currentNodeId, 1, 64)) return false;
-  if (val.unlockedNodeIds !== undefined && !isStringArrayLen(val.unlockedNodeIds, 1, 64, 48)) {
+  if (val.unlockedNodeIds !== undefined && !isStringArrayLen(val.unlockedNodeIds, 1, 64, 64)) {
     return false;
   }
-  if (val.completedNodeIds !== undefined && !isStringArrayLen(val.completedNodeIds, 1, 64, 48)) {
+  if (val.completedNodeIds !== undefined && !isStringArrayLen(val.completedNodeIds, 1, 64, 64)) {
     return false;
   }
   if (val.partyGold !== undefined && !isNonNegInt(val.partyGold)) return false;
@@ -232,5 +237,9 @@ export function isValidFastPveState(val: unknown): boolean {
   }
   if (val.crossroads !== undefined && !isValidFastCrossroadsState(val.crossroads)) return false;
   if (!isValidFastPveTownFields(val)) return false;
+  if (val.epochState !== undefined && !isValidFastEpochState(val.epochState)) return false;
+  if (val.activeCutscene !== undefined && !isValidFastCutsceneState(val.activeCutscene)) {
+    return false;
+  }
   return hasOnlyKnownKeys(val, 16, PVE_STATE_OPT_KEYS);
 }

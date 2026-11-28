@@ -13,8 +13,17 @@ import { MAP_PICKUP_KINDS } from '../../maps/types.js';
 import { ATTACK_DIRS, KO_TYPES, PLAYER_ACTION_STATES, PLAYER_LIFECYCLES } from '../common.js';
 import type { PackedPlayer } from '../snapshot.js';
 import { bitMask, optMask, type BinaryReader, type BinaryWriter } from './io.js';
+import {
+  PLAYER_BF_HAS_EXT_OPT_MASK,
+  PLAYER_BF_RESERVED_MASK,
+  PLAYER_OPT_EXT_RESERVED_MASK,
+  computePlayerOptExt,
+  readPlayerOptExtFields,
+  writePlayerOptExtFields,
+} from './snapshotPlayerOptExt.js';
 
 export function writePackedPlayer(w: BinaryWriter, p: PackedPlayer): void {
+  const optExt = computePlayerOptExt(p);
   w.str(p.id);
   w.str(p.name);
   w.str(p.color);
@@ -30,6 +39,7 @@ export function writePackedPlayer(w: BinaryWriter, p: PackedPlayer): void {
       p.facing === 1,
       p.grounded,
       p.badgeEmoji !== null,
+      optExt !== 0,
     ),
   );
   w.u32(
@@ -68,6 +78,7 @@ export function writePackedPlayer(w: BinaryWriter, p: PackedPlayer): void {
       p.heldSketchId,
     ),
   );
+  if (optExt !== 0) w.u16(optExt);
 
   w.en(p.lifecycle, PLAYER_LIFECYCLES);
   w.en(p.fighterId, FIGHTER_IDS);
@@ -123,6 +134,7 @@ export function writePackedPlayer(w: BinaryWriter, p: PackedPlayer): void {
   if (p.gravityMult !== undefined) w.num(p.gravityMult);
   if (p.chalk !== undefined) w.num(p.chalk);
   if (p.heldSketchId !== undefined) w.str(p.heldSketchId);
+  writePlayerOptExtFields(w, p, optExt);
 }
 
 export function readPackedPlayer(r: BinaryReader): PackedPlayer | null {
@@ -131,7 +143,12 @@ export function readPackedPlayer(r: BinaryReader): PackedPlayer | null {
   const color = r.str(4, 16);
   const bf = r.u16();
   const opt = r.u32();
-  if (!r.check((bf & 0xfc00) === 0)) return null;
+  if (!r.check((bf & PLAYER_BF_RESERVED_MASK) === 0)) return null;
+  const hasOptExt = (bf & PLAYER_BF_HAS_EXT_OPT_MASK) !== 0;
+  const optExt = hasOptExt ? r.u16() : 0;
+  if (hasOptExt && !r.check(optExt !== 0 && (optExt & PLAYER_OPT_EXT_RESERVED_MASK) === 0)) {
+    return null;
+  }
 
   const lifecycle = r.en(PLAYER_LIFECYCLES);
   const fighterId = r.en(FIGHTER_IDS);
@@ -217,5 +234,6 @@ export function readPackedPlayer(r: BinaryReader): PackedPlayer | null {
   if (opt & (1 << 29)) p.gravityMult = r.numIn(0, 10);
   if (opt & (1 << 30)) p.chalk = r.numIn(0, 100);
   if (((opt >>> 31) & 1) !== 0) p.heldSketchId = r.str(1, 32);
+  readPlayerOptExtFields(r, p, optExt);
   return r.failed ? null : p;
 }

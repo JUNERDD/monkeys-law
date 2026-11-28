@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // ---------------------------------------------------------------------------
-// Campaign Kingdoms (6), Sanctuary Towns (4), NPCs (6), Inn Buffs, Curios & Bounties
+// Campaign Kingdoms (6), Sanctuary Towns (6), NPCs (6), Inn Buffs, Curios & Bounties
 // ---------------------------------------------------------------------------
 
 export const PVE_KINGDOM_IDS = [
@@ -60,7 +60,9 @@ export const PVE_TOWN_IDS = [
   'town_oakhaven',
   'town_frosthearth',
   'town_sunspire_oasis',
+  'town_cinder_undercity',
   'town_brass_anchorage',
+  'town_starlight_cloister',
 ] as const;
 export type PveTownId = (typeof PVE_TOWN_IDS)[number];
 export const PveTownIdSchema = z.enum(PVE_TOWN_IDS);

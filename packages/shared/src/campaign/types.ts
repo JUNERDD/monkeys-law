@@ -1,9 +1,19 @@
 import { z } from 'zod';
-import type { FighterId } from '../fighters.js';
+import type { ChallengerFighterId, FighterId } from '../fightersCore.js';
 import type { MapId } from '../maps/types.js';
+import type { EnemyVisualRigSpec } from './enemyVisualRigTypes.js';
+import type { BlindSpotFlagId, CampaignCycle, SovereignSealId } from './epochTypes.js';
+import type { CampaignRelicId, EasterEggId } from './relicAndSecretTypes.js';
+import type { StoryDialogueLine } from './stageBeatTypes.js';
+
+export * from './epochTypes.js';
+export * from './stageBeatTypes.js';
+export * from './walkableTownTypes.js';
+export * from './enemyVisualRigTypes.js';
+export * from './relicAndSecretTypes.js';
 
 // ---------------------------------------------------------------------------
-// Combatant Factions, Roles & Enemy / Boss Archetype Identity
+// Combatant Factions, Roles & 31 Enemy / Boss Archetype Identities
 // ---------------------------------------------------------------------------
 
 export const COMBATANT_TEAMS = ['ffa', 'heroes', 'enemies', 'neutral'] as const;
@@ -38,21 +48,23 @@ export type EnemyAiStyle = (typeof ENEMY_AI_STYLES)[number];
 export const EnemyAiStyleSchema = z.enum(ENEMY_AI_STYLES);
 
 export const ENEMY_ARCHETYPE_IDS = [
-  // 4 Core Minion / Elite Archetypes (pre-generated portraits)
   'ironpaw_raider',
   'vine_stalker',
   'frost_sentinel',
   'abyss_shade',
-  // 4 2.5D Belt-Scroll Specialist Roles
   'bastion_knight',
   'bomb_goblin',
   'necromancer_adept',
   'siege_brute',
-  // 3 Special Encounter Actors
   'treasure_mimic',
   'peach_courier',
   'dark_clone',
-  // 8 Main Chapter Bosses (pre-generated portraits)
+  'crypt_thrall',
+  'foundry_riveter',
+  'pixel_drone',
+  'cinder_boiler_guard',
+  'sky_relay_interceptor',
+  'chancellery_bailiff',
   'warden_crag',
   'thornveil',
   'zephyr_aeris',
@@ -61,6 +73,12 @@ export const ENEMY_ARCHETYPE_IDS = [
   'glitch_nine',
   'maelstrom',
   'archon_null',
+  'brigand_weld',
+  'mirage_siren',
+  'dune_sultan',
+  'arch_auditor',
+  'justiciar_vow',
+  'censor_vellum',
 ] as const;
 export type EnemyArchetypeId = (typeof ENEMY_ARCHETYPE_IDS)[number];
 export const EnemyArchetypeIdSchema = z.enum(ENEMY_ARCHETYPE_IDS);
@@ -82,30 +100,14 @@ export interface EnemyArchetypeDef {
   readonly primaryColor: string;
   readonly accentColor: string;
   readonly bossPhases: 1 | 2 | 3;
+  readonly visualRig: EnemyVisualRigSpec;
 }
 
 // ---------------------------------------------------------------------------
-// Story Dialogue Line Schema (Shared Across Campaign & Protocol)
+// Campaign Mission IDs (20 Main + 10 Side Quests), Waves & Mission Contracts
 // ---------------------------------------------------------------------------
 
-export const StoryDialogueLineSchema = z
-  .object({
-    speaker: z.string().min(1).max(48),
-    speakerZh: z.string().min(1).max(48),
-    portraitId: z.string().min(1).max(64),
-    text: z.string().min(1).max(240),
-    textZh: z.string().min(1).max(240),
-    audioClipId: z.string().min(1).max(64).optional(),
-  })
-  .strict();
-
-export type StoryDialogueLine = z.infer<typeof StoryDialogueLineSchema>;
-
-// ---------------------------------------------------------------------------
-// Campaign Mission IDs, Encounter Kinds, Relics & Easter Eggs
-// ---------------------------------------------------------------------------
-
-export const MAIN_CHAPTER_IDS = [
+export const NG1_MAIN_CHAPTER_IDS = [
   'ch1_crownhold_keep',
   'ch_1b_river_rapids',
   'ch2_emerald_canopy',
@@ -123,10 +125,21 @@ export const MAIN_CHAPTER_IDS = [
   'ch_4b_obsidian_tribunal',
   'ch8_astral_colosseum',
 ] as const;
+export type Ng1MainChapterId = (typeof NG1_MAIN_CHAPTER_IDS)[number];
+
+export const ACT5_CHAPTER_IDS = [
+  'ch17_shattered_chancellery',
+  'ch18_six_realm_bridge',
+  'ch19_twenty_tick_sanctuary',
+  'ch20_unwritten_dawn',
+] as const;
+export type Act5ChapterId = (typeof ACT5_CHAPTER_IDS)[number];
+
+export const MAIN_CHAPTER_IDS = [...NG1_MAIN_CHAPTER_IDS, ...ACT5_CHAPTER_IDS] as const;
 export type MainChapterId = (typeof MAIN_CHAPTER_IDS)[number];
 export const MainChapterIdSchema = z.enum(MAIN_CHAPTER_IDS);
 
-export const SIDE_QUEST_IDS = [
+export const NG1_SIDE_QUEST_IDS = [
   'sq_monkey_archive',
   'sq_forge_trials',
   'sq_sprite_sanctuary',
@@ -134,6 +147,17 @@ export const SIDE_QUEST_IDS = [
   'sq_caravan_escort',
   'sq_harbor_automaton',
 ] as const;
+export type Ng1SideQuestId = (typeof NG1_SIDE_QUEST_IDS)[number];
+
+export const CYCLE2_SIDE_QUEST_IDS = [
+  'sq2_ink_apprentice',
+  'sq2_sky_relay',
+  'sq2_tick_sanctuary',
+  'sq2_twin_crucible',
+] as const;
+export type Cycle2SideQuestId = (typeof CYCLE2_SIDE_QUEST_IDS)[number];
+
+export const SIDE_QUEST_IDS = [...NG1_SIDE_QUEST_IDS, ...CYCLE2_SIDE_QUEST_IDS] as const;
 export type SideQuestId = (typeof SIDE_QUEST_IDS)[number];
 export const SideQuestIdSchema = z.enum(SIDE_QUEST_IDS);
 
@@ -154,104 +178,6 @@ export const PVE_ENCOUNTER_KINDS = [
 ] as const;
 export type PveEncounterKind = (typeof PVE_ENCOUNTER_KINDS)[number];
 export const PveEncounterKindSchema = z.enum(PVE_ENCOUNTER_KINDS);
-
-export const STANDARD_RELIC_IDS = [
-  'relic_titan_heart',
-  'relic_vamp_fang',
-  'relic_volt_tempo',
-  'relic_iron_guard',
-  'relic_crit_edge',
-  'relic_sky_feather',
-  'relic_item_smith',
-  'relic_revive_spark',
-] as const;
-export type StandardRelicId = (typeof STANDARD_RELIC_IDS)[number];
-
-export const LEGENDARY_RELIC_IDS = [
-  'relic_canopy_grace',
-  'relic_molten_edge',
-  'relic_paw_blessing',
-  'relic_astral_aegis',
-  'relic_sunspire_compass',
-  'relic_brass_chronometer',
-] as const;
-export type LegendaryRelicId = (typeof LEGENDARY_RELIC_IDS)[number];
-
-export const CAMPAIGN_RELIC_IDS = [...STANDARD_RELIC_IDS, ...LEGENDARY_RELIC_IDS] as const;
-export type CampaignRelicId = (typeof CAMPAIGN_RELIC_IDS)[number];
-export const CampaignRelicIdSchema = z.enum(CAMPAIGN_RELIC_IDS);
-
-export interface CampaignRelicModifiers {
-  readonly extraStocks?: number;
-  readonly healOnKoPct?: number;
-  readonly speedMult?: number;
-  readonly ultChargeMult?: number;
-  readonly knockbackTakenMult?: number;
-  readonly shieldRegenMult?: number;
-  readonly damageDealtMult?: number;
-  readonly weaponAndSmashDamageMult?: number;
-  readonly jumpMult?: number;
-  readonly upSpecialCooldownMult?: number;
-  readonly weaponBonusUses?: number;
-  readonly reviveTimeMult?: number;
-  readonly reviveDamageReductionPct?: number;
-  readonly healingMult?: number;
-}
-
-export interface CampaignRelicDef {
-  readonly id: CampaignRelicId;
-  readonly rarity: 'standard' | 'legendary';
-  readonly iconEmoji: string;
-  readonly accentHex: string;
-  readonly name: string;
-  readonly nameZh: string;
-  readonly description: string;
-  readonly descriptionZh: string;
-  readonly sourceSideQuestId?: SideQuestId;
-  readonly modifiers: CampaignRelicModifiers;
-}
-
-export interface SquadRelicBonuses {
-  readonly extraStocks: number;
-  readonly healOnKoPct: number;
-  readonly speedMult: number;
-  readonly ultChargeMult: number;
-  readonly knockbackTakenMult: number;
-  readonly shieldRegenMult: number;
-  readonly damageDealtMult: number;
-  readonly weaponAndSmashDamageMult: number;
-  readonly jumpMult: number;
-  readonly upSpecialCooldownMult: number;
-  readonly weaponBonusUses: number;
-  readonly reviveTimeMult: number;
-  readonly reviveDamageReductionPct: number;
-  readonly healingMult: number;
-}
-
-export const EASTER_EGG_IDS = [
-  'easter_golden_paw',
-  'easter_arcade_ghost',
-  'easter_referee_tearoom',
-  'easter_mercy_courier',
-  'easter_oracle_prophecy',
-  'easter_true_ending',
-] as const;
-export type EasterEggId = (typeof EASTER_EGG_IDS)[number];
-export const EasterEggIdSchema = z.enum(EASTER_EGG_IDS);
-
-export interface EasterEggDef {
-  readonly id: EasterEggId;
-  readonly name: string;
-  readonly nameZh: string;
-  readonly hint: string;
-  readonly hintZh: string;
-  readonly lore: string;
-  readonly loreZh: string;
-  readonly iconEmoji: string;
-  readonly mapIds: readonly MapId[];
-  readonly rewardSummary: string;
-  readonly rewardSummaryZh: string;
-}
 
 export interface PveWaveSpawnEntry {
   readonly archetypeId: EnemyArchetypeId;
@@ -300,10 +226,30 @@ export interface PveSideObjectiveDef {
   readonly bonusUltCharge: number;
 }
 
+export interface CampaignMissionCycle2Override {
+  readonly title?: string;
+  readonly titleZh?: string;
+  readonly subtitle?: string;
+  readonly subtitleZh?: string;
+  readonly bossId?: EnemyArchetypeId;
+  readonly allyArchetypeId?: EnemyArchetypeId;
+  readonly storyBriefing?: readonly StoryDialogueLine[];
+  readonly bossIntroDialogue?: readonly StoryDialogueLine[];
+  readonly bossEnrageDialogue?: readonly StoryDialogueLine[];
+  readonly bossPhase3Dialogue?: readonly StoryDialogueLine[];
+  readonly awakenedPhase3Dialogue?: readonly StoryDialogueLine[];
+  readonly chapterClearDialogue?: readonly StoryDialogueLine[];
+  readonly trueEndingDialogue?: readonly StoryDialogueLine[];
+  readonly grantsSealId?: SovereignSealId;
+  readonly grantsBlindSpotFlag?: BlindSpotFlagId;
+  readonly unlocksChallengerId?: ChallengerFighterId;
+  readonly awakensFighterIds?: readonly FighterId[];
+}
+
 export interface CampaignMissionDef {
   readonly id: CampaignMissionId;
   readonly isSideQuest: boolean;
-  readonly chapterNumber: number; // 1..16 for main chapters, 0 for side quests
+  readonly chapterNumber: number; // 1..20 for main chapters, 0 for side quests
   readonly title: string;
   readonly titleZh: string;
   readonly subtitle: string;
@@ -311,6 +257,8 @@ export interface CampaignMissionDef {
   readonly estimatedMinutes: number;
   readonly mapId: MapId;
   readonly bossId: EnemyArchetypeId;
+  readonly allyArchetypeId?: EnemyArchetypeId;
+  readonly requiredCycle?: CampaignCycle;
   readonly waves: readonly PveWaveDef[];
   readonly sideObjective?: PveSideObjectiveDef;
   readonly easterEggIds: readonly EasterEggId[];
@@ -325,4 +273,5 @@ export interface CampaignMissionDef {
   readonly awakenedPhase3Dialogue?: readonly StoryDialogueLine[];
   readonly chapterClearDialogue: readonly StoryDialogueLine[];
   readonly trueEndingDialogue?: readonly StoryDialogueLine[];
+  readonly cycle2Override?: CampaignMissionCycle2Override;
 }

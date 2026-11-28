@@ -1,8 +1,14 @@
 import { z } from 'zod';
 import type { ForgedPveGear } from './armory.js';
+import {
+  BlindSpotFlagIdSchema,
+  SovereignSealIdSchema,
+  type BlindSpotFlagId,
+  type SovereignSealId,
+} from './epochTypes.js';
 
 // ---------------------------------------------------------------------------
-// Cursed Crossroads AI Bargain Types (12 Comedic Medieval Encounters)
+// Cursed Crossroads AI Bargain Types (12 Encounters, 2-3 Paradox Choices)
 // ---------------------------------------------------------------------------
 
 export const CROSSROADS_ENCOUNTER_IDS = [
@@ -37,6 +43,24 @@ export const CROSSROADS_WAVE_TWISTS = [
 export type CrossroadsWaveTwist = (typeof CROSSROADS_WAVE_TWISTS)[number];
 export const CrossroadsWaveTwistSchema = z.enum(CROSSROADS_WAVE_TWISTS);
 
+export const CROSSROADS_CHOICE_TONES = ['slapstick', 'paradox_insight'] as const;
+export type CrossroadsChoiceTone = (typeof CROSSROADS_CHOICE_TONES)[number];
+export const CrossroadsChoiceToneSchema = z.enum(CROSSROADS_CHOICE_TONES);
+
+export const CrossroadsChoiceDefSchema = z
+  .object({
+    id: z.string().min(1).max(48),
+    label: z.string().min(1).max(80),
+    labelZh: z.string().min(1).max(80),
+    description: z.string().min(1).max(160),
+    descriptionZh: z.string().min(1).max(160),
+    tone: CrossroadsChoiceToneSchema.default('slapstick'),
+    requiresCycle2Insight: BlindSpotFlagIdSchema.optional(),
+    grantsSealId: SovereignSealIdSchema.optional(),
+    grantsBlindSpotFlag: BlindSpotFlagIdSchema.optional(),
+  })
+  .strict();
+
 export interface CrossroadsOutcomeDef {
   readonly summary: string;
   readonly summaryZh: string;
@@ -54,6 +78,10 @@ export interface CrossroadsChoiceDef {
   readonly description: string;
   readonly descriptionZh: string;
   readonly fallbackOutcome: CrossroadsOutcomeDef;
+  readonly tone?: CrossroadsChoiceTone;
+  readonly requiresCycle2Insight?: BlindSpotFlagId;
+  readonly grantsSealId?: SovereignSealId;
+  readonly grantsBlindSpotFlag?: BlindSpotFlagId;
 }
 
 export interface CrossroadsEncounterDef {
@@ -66,6 +94,8 @@ export interface CrossroadsEncounterDef {
   readonly promptZh: string;
   readonly wishHint: string;
   readonly wishHintZh: string;
-  readonly choices: readonly [CrossroadsChoiceDef, CrossroadsChoiceDef];
+  readonly choices:
+    | readonly [CrossroadsChoiceDef, CrossroadsChoiceDef]
+    | readonly [CrossroadsChoiceDef, CrossroadsChoiceDef, CrossroadsChoiceDef];
   readonly defaultCustomFallbackOutcome: CrossroadsOutcomeDef;
 }

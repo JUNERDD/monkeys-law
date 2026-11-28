@@ -11,8 +11,11 @@ import {
   ClientVisibilityMessageSchema,
   GRAVITY_Y,
   R_BASE,
+  SNAPSHOT_BINARY_VERSION,
   SnapshotMessageSchema,
+  createInitialEpochState,
   decodeBinaryServerFrame,
+  decodeBinarySnapshot,
   encodeBinaryInput,
   encodeBinaryPong,
   encodeBinarySnapshot,
@@ -760,5 +763,193 @@ describe('Stateful Binary Snapshot Delta Codec (0x93)', () => {
         expect(SnapshotMessageSchema.safeParse(decoded.message).success).toBe(true);
       }
     }
+  });
+
+  it('encodes conditional optExt u16 with 0 extra PvP bytes, round-trips all 6 optExt fields + epoch/cutscene pveState, and rejects reserved bits', () => {
+    expect(SNAPSHOT_BINARY_VERSION).toBe(2);
+
+    // 1. Standard PvP player without optExt uses 0 extra bytes and clears bit 10 / bit 27
+    const pvpPlayer = makePlayer({ id: 'pvp_1', name: 'A', color: '#112233' });
+    const pvpSnap = makeSnapshot(10, {
+      platforms: [],
+      props: [],
+      players: [pvpPlayer],
+      pveState: undefined,
+    });
+    const pvp0x91 = encodeBinarySnapshot(pvpSnap);
+    expect(decodeBinarySnapshot(pvp0x91)).toEqual(pvpSnap);
+
+    // Adding optExt with 1 u8 field adds exactly 2 (optExt u16) + 1 (awakenedTier u8) = 3 bytes in 0x91
+    const awakenedSnap = makeSnapshot(10, {
+      platforms: [],
+      props: [],
+      players: [{ ...pvpPlayer, awakenedTier: 2 }],
+      pveState: undefined,
+    });
+    const awakened0x91 = encodeBinarySnapshot(awakenedSnap);
+    expect(awakened0x91.byteLength - pvp0x91.byteLength).toBe(3);
+    expect(decodeBinarySnapshot(awakened0x91)).toEqual(awakenedSnap);
+
+    // Verify 0x93 delta codec also pays 0 extra bytes when optExt is omitted vs present
+    const pvpDeltaEnc = new BinarySnapshotEncoder();
+    const pvpDeltaDec = new BinarySnapshotDecoder();
+    const pvpKf = pvpDeltaEnc.encode(pvpSnap);
+    expect(pvpDeltaDec.decode(pvpKf)?.message).toEqual(pvpSnap);
+    const pvpDeltaPlain = pvpDeltaEnc.encode(
+      makeSnapshot(11, { platforms: [], props: [], players: [pvpPlayer], pveState: undefined }),
+    );
+    expect(pvpDeltaDec.decode(pvpDeltaPlain)).not.toBeNull();
+    const pvpDeltaWithExt = pvpDeltaEnc.encode(
+      makeSnapshot(12, {
+        platforms: [],
+        props: [],
+        players: [{ ...pvpPlayer, awakenedTier: 2 }],
+        pveState: undefined,
+      }),
+    );
+    expect(pvpDeltaWithExt.byteLength).toBeGreaterThan(pvpDeltaPlain.byteLength);
+    expect(pvpDeltaDec.decode(pvpDeltaWithExt)?.message.type).toBe('SNAPSHOT');
+    const pvpDeltaBackToPlain = pvpDeltaEnc.encode(
+      makeSnapshot(13, { platforms: [], props: [], players: [pvpPlayer], pveState: undefined }),
+    );
+    expect(pvpDeltaBackToPlain.byteLength).toBe(pvpDeltaPlain.byteLength);
+    expect(pvpDeltaDec.decode(pvpDeltaBackToPlain)).not.toBeNull();
+
+    // 2. Full optExt round-trip (all 6 fields + edge values) across 0x91 and 0x93 delta transitions
+    const epoch = {
+      ...createInitialEpochState(),
+      cycle: 'convergence_act5' as const,
+      rewindCount: 1,
+      chronometerAnchorSource: 'gorim_backup_casing' as const,
+      chronometerMainspringSnapped: true,
+      oracleRememberedHeroIds: ['bramble' as const, 'gilded' as const],
+      plantedSeals: [
+        'seal_crownlands_quarantine' as const,
+        'seal_highpeaks_bridge_oath' as const,
+        'seal_sunspire_true_ledger' as const,
+        'seal_ironcrypt_20tick_audit' as const,
+        'seal_brassharbor_ark_manifest' as const,
+        'seal_astral_blindfold_shard' as const,
+      ],
+      blindSpotFlags: ['evacuated_flooded_valley' as const, 'preserved_20tick_test_souls' as const],
+      awakenedFighterIds: ['bramble' as const, 'gilded' as const, 'vesper_playable' as const],
+      unlockedChallengerIds: ['aeris_playable' as const, 'vesper_playable' as const],
+    };
+    const pveWithEpoch = makeRichPveState({
+      missionId: 'ch20_unwritten_dawn',
+      chapterNumber: 20,
+      stageStyle: 'walkable_town',
+      currentTownId: 'town_starlight_cloister',
+      talkedNpcIds: ['elder_rowan', 'npc_cloister_vesper'],
+      unlockedNodeIds: Array.from({ length: 64 }, (_, i) => `node_${i}`),
+      completedNodeIds: Array.from({ length: 43 }, (_, i) => `node_${i}`),
+      epochState: epoch,
+      activeCutscene: {
+        scriptId: 'act5_ch20_six_hero_clash',
+        elapsedTicks: 180,
+        skippable: true,
+        mode: 'playable_setpiece',
+      },
+    });
+
+    const bossWithAllOptExt = makePlayer({
+      id: 'boss_vellum',
+      name: 'High Censor Vellum',
+      color: '#F5F0E1',
+      isBot: true,
+      isHost: false,
+      fighterId: 'vesper_playable',
+      team: 'enemies',
+      role: 'boss',
+      enemyKind: 'censor_vellum',
+      hp: 920,
+      maxHp: 920,
+      bossPhase: 3,
+      bossEnraged: true,
+      chalk: 80,
+      heldSketchId: 'sk_quill_01',
+      awakenedTier: 2,
+      visualTier: 'boss_bespoke_rig',
+      rigPartMask: 0x007f,
+      cutscenePose: 6,
+      veilGlitchPct: 0.75,
+      sealAuraMask: 0x3f,
+    });
+    const edgeZeroOptExt = makePlayer({
+      id: 'hero_edge',
+      name: 'EdgeHero',
+      fighterId: 'solenne_playable',
+      awakenedTier: 0,
+      visualTier: 'minion_compact',
+      rigPartMask: 0xffff,
+      cutscenePose: 255,
+      veilGlitchPct: 0.3333333333,
+      sealAuraMask: 0,
+    });
+
+    const fullExtSnap = makeSnapshot(200, {
+      platforms: makePlatforms(4),
+      props: makeProps(3),
+      players: [bossWithAllOptExt, edgeZeroOptExt],
+      pveState: pveWithEpoch,
+    });
+
+    // 0x91 stateless full snapshot
+    const fullExt0x91 = encodeBinarySnapshot(fullExtSnap);
+    const decodedExt0x91 = decodeBinarySnapshot(fullExt0x91);
+    expect(decodedExt0x91).toEqual(fullExtSnap);
+    expect(isFastValidSnapshotMessage(decodedExt0x91)).toBe(true);
+    expect(SnapshotMessageSchema.safeParse(decodedExt0x91).success).toBe(true);
+
+    // 0x93 stateful keyframe -> delta with optExt mutation -> delta clearing optExt back to undefined
+    const enc = new BinarySnapshotEncoder();
+    const dec = new BinarySnapshotDecoder();
+    const kfBytes = enc.encode(fullExtSnap);
+    expect(dec.decode(kfBytes)?.message).toEqual(fullExtSnap);
+
+    const deltaMutated = makeSnapshot(201, {
+      platforms: fullExtSnap.snapshot.arena.platforms,
+      props: fullExtSnap.snapshot.arena.props,
+      players: [
+        { ...bossWithAllOptExt, rigPartMask: 0x003f, veilGlitchPct: 0.25, sealAuraMask: 0x15 },
+        pvpPlayer,
+      ],
+      pveState: pveWithEpoch,
+    });
+    const deltaBytes1 = enc.encode(deltaMutated);
+    const decDelta1 = dec.decode(deltaBytes1);
+    expect(decDelta1?.message).toEqual(deltaMutated);
+    expect(isFastValidSnapshotMessage(decDelta1?.message)).toBe(true);
+    expect(SnapshotMessageSchema.safeParse(decDelta1?.message).success).toBe(true);
+
+    // 3. Reject malformed reserved optExt bits (bits 6..15) and zero optExt when bit 10 is set
+    const badOptExtReserved = awakened0x91.slice();
+    // Locate the optExt u16 bytes in awakened0x91 by scanning for the 0x01 0x00 following bf bit 10 (0x04 in high byte of bf)
+    // Flip bit 15 of optExt (0x80 in second byte of optExt) after finding bf (bit 10 set -> 0x04 in bf high byte)
+    let foundBad = false;
+    for (let i = 10; i < badOptExtReserved.length - 8; i++) {
+      // bf has connected(4)|isHost(2)|facing(128)|grounded(256)|badge(512)|hasOptExt(1024) = 0x0786 -> [0x86, 0x07]
+      if (badOptExtReserved[i] === 0x86 && badOptExtReserved[i + 1] === 0x07) {
+        // opt u32 is at i+2..i+5, optExt u16 is at i+6..i+7 (should be [0x01, 0x00])
+        expect(badOptExtReserved[i + 6]).toBe(0x01);
+        expect(badOptExtReserved[i + 7]).toBe(0x00);
+
+        const withReservedOptExt = badOptExtReserved.slice();
+        withReservedOptExt[i + 7] = 0x80; // reserved bit 15
+        expect(decodeBinarySnapshot(withReservedOptExt)).toBeNull();
+
+        const withZeroOptExt = badOptExtReserved.slice();
+        withZeroOptExt[i + 6] = 0x00; // dangling HAS_EXT_OPT_MASK with optExt=0
+        expect(decodeBinarySnapshot(withZeroOptExt)).toBeNull();
+
+        const withReservedBf = badOptExtReserved.slice();
+        withReservedBf[i + 1] = 0x0f; // reserved bit 11 set
+        expect(decodeBinarySnapshot(withReservedBf)).toBeNull();
+
+        foundBad = true;
+        break;
+      }
+    }
+    expect(foundBad).toBe(true);
   });
 });
