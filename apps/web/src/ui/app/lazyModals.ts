@@ -1,4 +1,39 @@
+import type { PackedPlayer } from '@monkeys-law/shared';
+import { useEffect } from 'react';
 import { lazyNamedModal } from '../shared/LazyModalErrorBoundary.js';
+
+const loadArenaModalsAndHud = () =>
+  import('./ArenaModalsAndHud.js').then((m) => m.ArenaModalsAndHud);
+
+export const LazyArenaModalsAndHud = lazyNamedModal(loadArenaModalsAndHud);
+
+export function preloadArenaModalsAndHud(): void {
+  void loadArenaModalsAndHud().catch(() => {
+    // Background idle prefetch is best-effort; on-demand lazy boundary retries on error.
+  });
+}
+
+export function usePreloadArenaHud(): void {
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const timer = window.setTimeout(preloadArenaModalsAndHud, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+}
+
+export function detectLiveBossFlags(players: readonly PackedPlayer[] | undefined): {
+  readonly hasBossBar: boolean;
+  readonly activeChapterBoss: boolean;
+} {
+  if (!players) return { hasBossBar: false, activeChapterBoss: false };
+  let hasBossBar = false;
+  for (const p of players) {
+    if (p.lifecycle === 'ELIMINATED' || (p.hp !== undefined && p.hp <= 0)) continue;
+    if (p.role === 'boss') return { hasBossBar: true, activeChapterBoss: true };
+    if (p.role === 'miniboss') hasBossBar = true;
+  }
+  return { hasBossBar, activeChapterBoss: false };
+}
 
 export const LazyServerProvidersModal = lazyNamedModal(() =>
   import('../ServerProvidersModal.js').then((m) => m.ServerProvidersModal),

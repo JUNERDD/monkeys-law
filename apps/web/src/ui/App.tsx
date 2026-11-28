@@ -3,7 +3,6 @@ import type { CampaignRelicId, WishSlotStatus } from '@monkeys-law/shared';
 import { useCallback, useMemo, useState } from 'react';
 import type { JSX } from 'react';
 import { I18nProvider, useI18n } from '../i18n/index.js';
-import { ArenaModalsAndHud } from './app/ArenaModalsAndHud.js';
 import { ArenaOverlayModals } from './app/ArenaOverlayModals.js';
 import {
   CAMPAIGN_PROGRESS_STORAGE_KEY,
@@ -14,6 +13,11 @@ import {
   saveLocalCampaignProgress,
 } from './app/campaignProgressStorage.js';
 import type { LocalCampaignProgress } from './app/campaignProgressStorage.js';
+import {
+  LazyArenaModalsAndHud,
+  detectLiveBossFlags,
+  usePreloadArenaHud,
+} from './app/lazyModals.js';
 import { isMatchActivePhase, isModalBlockingPhase } from './app/phaseFlags.js';
 import {
   canControlPveIntermission,
@@ -31,7 +35,7 @@ import { useRoomActions } from './app/useRoomActions.js';
 import { useSketchInputBridge } from './app/useSketchInputBridge.js';
 import { useSoloPauseSync } from './app/useSoloPauseSync.js';
 import { getNextCameraMode } from './cameraMode.js';
-import { findActiveBoss, hasActiveChapterBoss } from './PhaseBanners.js';
+import { LazyModalErrorBoundary } from './shared/LazyModalErrorBoundary.js';
 import { StartScreen } from './StartScreen.js';
 
 export {
@@ -77,15 +81,11 @@ function ArenaApp(): JSX.Element {
         : (activeRelicKey.split('|') as CampaignRelicId[]),
     [activeRelicKey],
   );
-  const activeBoss = useMemo(
-    () => (s.hudSnapshot ? findActiveBoss(s.hudSnapshot.players) : null),
+  const { hasBossBar, activeChapterBoss } = useMemo(
+    () => detectLiveBossFlags(s.hudSnapshot?.players),
     [s.hudSnapshot],
   );
-  const hasBossBar = Boolean(activeBoss);
-  const activeChapterBoss = useMemo(
-    () => (s.hudSnapshot ? hasActiveChapterBoss(s.hudSnapshot.players) : false),
-    [s.hudSnapshot],
-  );
+  usePreloadArenaHud();
 
   const audio = useArenaAudioSync({
     sfx: s.sfx,
@@ -101,6 +101,8 @@ function ArenaApp(): JSX.Element {
     activePveState,
   });
 
+  const hasTopOverlayOpen =
+    s.codexOpen || s.byokOpen || s.serverProvidersOpen || s.previewDeckId !== null;
   const isLocalSoloSession = s.isInRoom && s.transport.isLocalSolo();
   useSoloPauseSync({
     transport: s.transport,
@@ -109,15 +111,13 @@ function ArenaApp(): JSX.Element {
     activePhase: s.activePhase,
     matchMenuOpen: s.matchMenuOpen,
     setMatchMenuOpen: s.setMatchMenuOpen,
+    hasOpenOverlayModal: hasTopOverlayOpen,
   });
 
   const modalBlocking =
     !s.isInRoom ||
     s.matchMenuOpen ||
-    s.byokOpen ||
-    s.codexOpen ||
-    s.serverProvidersOpen ||
-    s.previewDeckId !== null ||
+    hasTopOverlayOpen ||
     (s.activePhase === 'LOBBY_WARMUP' && s.lobbyDrawerOpen) ||
     isModalBlockingPhase(s.activePhase);
 
@@ -265,52 +265,54 @@ function ArenaApp(): JSX.Element {
       )}
 
       {s.roomState && (
-        <ArenaModalsAndHud
-          transport={s.transport}
-          sfx={s.sfx}
-          roomState={s.roomState}
-          hudSnapshot={s.hudSnapshot}
-          activePhase={s.activePhase}
-          activePveState={activePveState}
-          localPlayerId={s.localPlayerId}
-          localPackedPlayer={localPackedPlayer}
-          isHost={s.isHost}
-          canControlPve={canControlPve}
-          selectedFighterId={s.selectedFighterId}
-          campaignProgress={s.campaignProgress}
-          displayedRevealCards={displayedRevealCards}
-          evictedRules={s.evictedRules}
-          effectiveWishSlots={effectiveWishSlots}
-          effectiveTimeLeft={effectiveTimeLeft}
-          toasts={s.toasts}
-          connectionState={s.connectionState}
-          errorBanner={s.errorBanner}
-          muted={audio.muted}
-          musicMuted={audio.musicMuted}
-          cameraMode={s.cameraMode}
-          matchMenuOpen={s.matchMenuOpen}
-          graphicsSettings={s.graphics.graphicsSettings}
-          autoEffectiveTier={s.graphics.autoEffectiveTier}
-          detectedHardwareTier={s.graphics.detectedHardwareTier}
-          canOpenServerProviders={canOpenServerProviders}
-          onSelectFighter={actions.handleSelectFighter}
-          onUpdateConfig={actions.handleUpdateConfig}
-          onChangeCameraMode={actions.handleChangeCameraMode}
-          onChangeGraphicsSettings={s.graphics.handleChangeGraphicsSettings}
-          onToggleMute={audio.handleToggleMute}
-          onToggleMusic={audio.handleToggleMusic}
-          onDismissError={handleDismissError}
-          onLeaveRoom={actions.handleLeaveRoom}
-          onSetLobbyDrawerOpen={s.setLobbyDrawerOpen}
-          onSetMatchMenuOpen={s.setMatchMenuOpen}
-          onSetByokOpen={s.setByokOpen}
-          onSetCodexOpen={s.setCodexOpen}
-          onSetServerProvidersOpen={s.setServerProvidersOpen}
-          onCardFlipSfx={audio.handleCardFlipSfx}
-          onEvictShredSfx={audio.handleEvictShredSfx}
-          onPlayStoryNarration={audio.handlePlayStoryNarration}
-          onStopStoryNarration={audio.handleStopStoryNarration}
-        />
+        <LazyModalErrorBoundary zIndex="modal" resetKey={s.roomState.roomId}>
+          <LazyArenaModalsAndHud
+            transport={s.transport}
+            sfx={s.sfx}
+            roomState={s.roomState}
+            hudSnapshot={s.hudSnapshot}
+            activePhase={s.activePhase}
+            activePveState={activePveState}
+            localPlayerId={s.localPlayerId}
+            localPackedPlayer={localPackedPlayer}
+            isHost={s.isHost}
+            canControlPve={canControlPve}
+            selectedFighterId={s.selectedFighterId}
+            campaignProgress={s.campaignProgress}
+            displayedRevealCards={displayedRevealCards}
+            evictedRules={s.evictedRules}
+            effectiveWishSlots={effectiveWishSlots}
+            effectiveTimeLeft={effectiveTimeLeft}
+            toasts={s.toasts}
+            connectionState={s.connectionState}
+            errorBanner={s.errorBanner}
+            muted={audio.muted}
+            musicMuted={audio.musicMuted}
+            cameraMode={s.cameraMode}
+            matchMenuOpen={s.matchMenuOpen}
+            graphicsSettings={s.graphics.graphicsSettings}
+            autoEffectiveTier={s.graphics.autoEffectiveTier}
+            detectedHardwareTier={s.graphics.detectedHardwareTier}
+            canOpenServerProviders={canOpenServerProviders}
+            onSelectFighter={actions.handleSelectFighter}
+            onUpdateConfig={actions.handleUpdateConfig}
+            onChangeCameraMode={actions.handleChangeCameraMode}
+            onChangeGraphicsSettings={s.graphics.handleChangeGraphicsSettings}
+            onToggleMute={audio.handleToggleMute}
+            onToggleMusic={audio.handleToggleMusic}
+            onDismissError={handleDismissError}
+            onLeaveRoom={actions.handleLeaveRoom}
+            onSetLobbyDrawerOpen={s.setLobbyDrawerOpen}
+            onSetMatchMenuOpen={s.setMatchMenuOpen}
+            onSetByokOpen={s.setByokOpen}
+            onSetCodexOpen={s.setCodexOpen}
+            onSetServerProvidersOpen={s.setServerProvidersOpen}
+            onCardFlipSfx={audio.handleCardFlipSfx}
+            onEvictShredSfx={audio.handleEvictShredSfx}
+            onPlayStoryNarration={audio.handlePlayStoryNarration}
+            onStopStoryNarration={audio.handleStopStoryNarration}
+          />
+        </LazyModalErrorBoundary>
       )}
 
       <ArenaOverlayModals

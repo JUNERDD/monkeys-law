@@ -37,6 +37,7 @@ export interface UseMatchMenuEscapeParams {
   readonly activePhase: GamePhase;
   readonly matchMenuOpen: boolean;
   readonly setMatchMenuOpen: Dispatch<SetStateAction<boolean>>;
+  readonly hasExternalBlockingModal?: boolean;
 }
 
 export function useMatchMenuEscape({
@@ -44,6 +45,7 @@ export function useMatchMenuEscape({
   activePhase,
   matchMenuOpen,
   setMatchMenuOpen,
+  hasExternalBlockingModal = false,
 }: UseMatchMenuEscapeParams): void {
   const canOpenMatchMenu = isInRoom && activePhase !== 'LOBBY_WARMUP';
 
@@ -64,7 +66,7 @@ export function useMatchMenuEscape({
           isInRoom,
           activePhase,
           matchMenuOpen,
-          hasOpenEscapeModal: globalModalEscapeStack.hasAny(),
+          hasOpenEscapeModal: hasExternalBlockingModal || globalModalEscapeStack.hasAny(),
         })
       ) {
         return;
@@ -80,5 +82,12 @@ export function useMatchMenuEscape({
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [activePhase, canOpenMatchMenu, isInRoom, matchMenuOpen, setMatchMenuOpen]);
+  }, [
+    activePhase,
+    canOpenMatchMenu,
+    hasExternalBlockingModal,
+    isInRoom,
+    matchMenuOpen,
+    setMatchMenuOpen,
+  ]);
 }

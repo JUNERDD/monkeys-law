@@ -2,9 +2,54 @@ import type { ActiveRuleSlot, HeroPveProgress } from '@monkeys-law/shared';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const stateHarness = vi.hoisted(() => {
+  const slots: unknown[] = [];
+  let cursor = 0;
+  let active = false;
+
+  return {
+    beginSession() {
+      slots.length = 0;
+      cursor = 0;
+      active = true;
+    },
+    beginRender() {
+      cursor = 0;
+    },
+    endSession() {
+      slots.length = 0;
+      cursor = 0;
+      active = false;
+    },
+    useState<T>(initial: T | (() => T)): [T, (next: T | ((prev: T) => T)) => void] | null {
+      if (!active) return null;
+      const idx = cursor++;
+      if (!(idx in slots)) {
+        slots[idx] = typeof initial === 'function' ? (initial as () => T)() : initial;
+      }
+      const setState = (next: T | ((prev: T) => T)) => {
+        slots[idx] = typeof next === 'function' ? (next as (prev: T) => T)(slots[idx] as T) : next;
+      };
+      return [slots[idx] as T, setState];
+    },
+  };
+});
+
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>();
+  return {
+    ...actual,
+    useState: <T>(initial: T | (() => T)) => {
+      const mocked = stateHarness.useState(initial);
+      return mocked ?? actual.useState(initial);
+    },
+  };
+});
 import { getMessages } from '../i18n/index.js';
 import { DEFAULT_GRAPHICS_SETTINGS } from '../render/graphicsSettings.js';
 import { ArenaModalsAndHud } from '../ui/app/ArenaModalsAndHud.js';
+import { detectLiveBossFlags } from '../ui/app/lazyModals.js';
 import { MatchAwardsModal } from '../ui/MatchAwardsModal.js';
 import { DeckShareSection } from '../ui/awards/DeckShareSection.js';
 import { HostByokModal } from '../ui/HostByokModal.js';
@@ -53,6 +98,7 @@ const SAMPLE_HERO_PROGRESS: HeroPveProgress = {
 
 describe('LazyModalErrorBoundary, CardReveal sync safety, nested scroll cleanup, and share/copy fallbacks', () => {
   afterEach(() => {
+    stateHarness.endSession();
     vi.unstubAllGlobals();
   });
 
@@ -82,8 +128,9 @@ describe('LazyModalErrorBoundary, CardReveal sync safety, nested scroll cleanup,
     expect(errorHtml).toContain(getMessages('zh-CN').mobile.lazyModal.close);
 
     // Invoke Close button from rendered error tree
+    const errorTree = captureElementTree('zh-CN', () => createElement('div', null, errorEl));
     const closeButtons = findElements(
-      errorEl,
+      errorTree,
       (el) => el.props['data-testid'] === 'lazy-modal-close',
     );
     expect(closeButtons).toHaveLength(1);
@@ -102,7 +149,7 @@ describe('LazyModalErrorBoundary, CardReveal sync safety, nested scroll cleanup,
     }) as typeof boundary.setState;
 
     const retryButtons = findElements(
-      errorEl,
+      errorTree,
       (el) => el.props['data-testid'] === 'lazy-modal-retry',
     );
     expect(retryButtons).toHaveLength(1);
@@ -429,5 +476,160 @@ describe('LazyModalErrorBoundary, CardReveal sync safety, nested scroll cleanup,
       }),
     );
     expect(byokHtml).not.toContain('max-h-72');
+  });
+
+  it('covers DeckShareSection Step-1 error handling, Step-2 synchronous share/copy re-click, manual-copy fallback, and detectLiveBossFlags', async () => {
+    // 1. detectLiveBossFlags matches BossHealthBar semantics
+    expect(detectLiveBossFlags(undefined)).toEqual({ hasBossBar: false, activeChapterBoss: false });
+    expect(
+      detectLiveBossFlags([
+        { role: 'boss', lifecycle: 'ELIMINATED', hp: 0 } as never,
+        { role: 'miniboss', lifecycle: 'ALIVE', hp: 50 } as never,
+      ]),
+    ).toEqual({ hasBossBar: true, activeChapterBoss: false });
+    expect(
+      detectLiveBossFlags([
+        { role: 'miniboss', lifecycle: 'ALIVE', hp: 50 } as never,
+        { role: 'boss', lifecycle: 'ALIVE', hp: 100 } as never,
+      ]),
+    ).toEqual({ hasBossBar: true, activeChapterBoss: true });
+
+    // 2. DeckShareSection full stateful Step-1 -> Step-2 -> manual-copy fallback -> Step-1 error
+    const room = makeRoomState({ phase: 'MATCH_AWARDS', activeRules: [SAMPLE_RULE_SLOT] });
+    const saveOk = vi.fn(async () => ({
+      deckId: 'deck_step2',
+      sharePath: '/?deck=deck_step2',
+      preview: {
+        schemaVersion: 1 as const,
+        deckId: 'deck_step2',
+        createdAt: '2026-11-28T00:00:00.000Z',
+        rules: [SAMPLE_RULE_SLOT.rule],
+      },
+    }));
+    vi.stubGlobal('window', {
+      location: { origin: 'https://play.example.test' },
+      matchMedia: () => ({ matches: true }),
+    });
+    const shareFn = vi.fn(async () => {});
+    vi.stubGlobal('navigator', {
+      maxTouchPoints: 5,
+      share: shareFn,
+    });
+
+    const flushMicrotasks = async () => {
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+    };
+
+    stateHarness.beginSession();
+    const renderShare = (onSaveDeck: typeof saveOk) => {
+      stateHarness.beginRender();
+      return captureElementTree('en', () =>
+        createElement(DeckShareSection, {
+          roomId: room.roomId,
+          matchId: room.matchId,
+          activeRules: [SAMPLE_RULE_SLOT],
+          onSaveDeck,
+        }),
+      );
+    };
+
+    // Step 1 on touch: saves deck WITHOUT calling navigator.share after await (preserves iOS gesture)
+    const step1Tree = renderShare(saveOk);
+    const step1Btn = findElements(
+      step1Tree,
+      (el) => el.props['data-testid'] === 'awards-share-deck-btn',
+    )[0];
+    expect(step1Btn).toBeDefined();
+    (step1Btn?.props['onClick'] as (() => void) | undefined)?.();
+    await flushMicrotasks();
+    expect(saveOk).toHaveBeenCalledTimes(1);
+    expect(shareFn).not.toHaveBeenCalled();
+
+    // Re-render after Step 1 resolves -> shows selectable URL input and Step-2 Share button
+    const step2Tree = renderShare(saveOk);
+    const urlInput = findElements(
+      step2Tree,
+      (el) => el.props['data-testid'] === 'awards-share-url-input',
+    )[0];
+    expect(urlInput?.props['value']).toBe('https://play.example.test/?deck=deck_step2');
+
+    // Step 2 click: synchronously triggers navigator.share without re-saving
+    const step2Btn = findElements(
+      step2Tree,
+      (el) => el.props['data-testid'] === 'awards-share-deck-btn',
+    )[0];
+    (step2Btn?.props['onClick'] as (() => void) | undefined)?.();
+    expect(saveOk).toHaveBeenCalledTimes(1);
+    expect(shareFn).toHaveBeenCalledWith({
+      url: 'https://play.example.test/?deck=deck_step2',
+      title: getMessages('en').mobile.share.deckShareTitle,
+      text: getMessages('en').mobile.share.deckShareText(1),
+    });
+    await flushMicrotasks();
+
+    // Re-render after Step 2 resolves -> shows Shared! feedback
+    stateHarness.beginRender();
+    const sharedHtml = renderWithLocale(
+      'en',
+      createElement(DeckShareSection, {
+        roomId: room.roomId,
+        matchId: room.matchId,
+        activeRules: [SAMPLE_RULE_SLOT],
+        onSaveDeck: saveOk,
+      }),
+    );
+    expect(sharedHtml).toContain(getMessages('en').mobile.share.sharedSuccess);
+
+    // Step 2 when share + clipboard + execCommand all fail -> displays manualCopyHint
+    vi.stubGlobal('navigator', { maxTouchPoints: 0 });
+    vi.stubGlobal('window', {
+      location: { origin: 'https://play.example.test' },
+      matchMedia: () => ({ matches: false }),
+    });
+    const fallbackTree = renderShare(saveOk);
+    const fallbackBtn = findElements(
+      fallbackTree,
+      (el) => el.props['data-testid'] === 'awards-share-deck-btn',
+    )[0];
+    (fallbackBtn?.props['onClick'] as (() => void) | undefined)?.();
+    await flushMicrotasks();
+    stateHarness.beginRender();
+    const manualHintHtml = renderWithLocale(
+      'en',
+      createElement(DeckShareSection, {
+        roomId: room.roomId,
+        matchId: room.matchId,
+        activeRules: [SAMPLE_RULE_SLOT],
+        onSaveDeck: saveOk,
+      }),
+    );
+    expect(manualHintHtml).toContain('data-testid="awards-manual-copy-hint"');
+    expect(manualHintHtml).toContain(getMessages('en').mobile.share.manualCopyHint);
+    stateHarness.endSession();
+
+    // Step 1 rejection -> displays error banner cleanly
+    const failingSave = vi.fn(async () => {
+      throw new Error('Deck service unavailable');
+    });
+    stateHarness.beginSession();
+    const errTree = renderShare(failingSave);
+    const errBtn = findElements(
+      errTree,
+      (el) => el.props['data-testid'] === 'awards-share-deck-btn',
+    )[0];
+    (errBtn?.props['onClick'] as (() => void) | undefined)?.();
+    await flushMicrotasks();
+    stateHarness.beginRender();
+    const errHtml = renderWithLocale(
+      'en',
+      createElement(DeckShareSection, {
+        roomId: room.roomId,
+        matchId: room.matchId,
+        activeRules: [SAMPLE_RULE_SLOT],
+        onSaveDeck: failingSave,
+      }),
+    );
+    expect(errHtml).toContain('Deck service unavailable');
+    stateHarness.endSession();
   });
 });

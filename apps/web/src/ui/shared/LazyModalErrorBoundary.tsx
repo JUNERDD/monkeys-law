@@ -3,6 +3,7 @@ import type { ComponentType, ErrorInfo, JSX, ReactNode } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import type { MobileMessages } from '../../i18n/types/mobile.js';
 import { ArenaIcon } from '../icons.js';
+import { useModalEscape } from './modalStack.js';
 
 const LazyModalRetryContext = createContext(0);
 
@@ -47,12 +48,16 @@ export function lazyNamedModal<TProps extends object>(
 export interface LazyModalLoadingFallbackProps {
   readonly label: string;
   readonly zIndex?: 'modal' | 'top';
+  readonly onClose?: () => void;
 }
 
 export function LazyModalLoadingFallback({
   label,
   zIndex = 'modal',
+  onClose,
 }: LazyModalLoadingFallbackProps): JSX.Element {
+  useModalEscape(onClose !== undefined, zIndex, onClose);
+
   return (
     <div
       className={`pointer-events-none fixed inset-0 flex items-center justify-center p-4 ${
@@ -65,6 +70,69 @@ export function LazyModalLoadingFallback({
       <div className="inline-flex items-center gap-2 rounded-xl border-[2.5px] border-[#181412] bg-[#16231b]/95 px-4 py-2.5 text-[13px] font-extrabold text-[#fff8e6] shadow-[0_4px_0_#0d0b09] ring-1 ring-inset ring-[#d4a44a]/45">
         <ArenaIcon name="refresh" size={15} className="animate-spin text-[#f4c430]" />
         <span>{label}</span>
+      </div>
+    </div>
+  );
+}
+
+export interface LazyModalErrorCardProps {
+  readonly labels: MobileMessages['mobile']['lazyModal'];
+  readonly zIndex: 'modal' | 'top';
+  readonly onRetry: () => void;
+  readonly onClose?: () => void;
+}
+
+export function LazyModalErrorCard({
+  labels,
+  zIndex,
+  onRetry,
+  onClose,
+}: LazyModalErrorCardProps): JSX.Element {
+  useModalEscape(onClose !== undefined, zIndex, onClose);
+
+  return (
+    <div
+      className={`fixed inset-0 flex items-center justify-center bg-[var(--surface-scrim-matte)] p-4 ${
+        zIndex === 'top' ? 'z-50' : 'z-40'
+      }`}
+      role="alertdialog"
+      aria-modal="true"
+      data-testid="lazy-modal-error-card"
+    >
+      <div className="w-full max-w-sm rounded-2xl border-[3px] border-[#181412] bg-gradient-to-b from-[#1c2d22] via-[#17261d] to-[#111d16] p-5 shadow-[0_6px_0_#0d0b09,0_18px_36px_rgba(4,9,6,0.72)] ring-1 ring-inset ring-[#d4a44a]/45">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#181412] bg-[#2c1914] text-[#f59e0b] shadow-[0_2px_0_#0d0a08]">
+            <ArenaIcon name="alert" size={18} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="va-text-body font-extrabold text-[#fff8e6]">{labels.errorTitle}</h2>
+            <p className="va-text-sm mt-1 font-semibold text-[#54d6b4]">{labels.errorSubtitle}</p>
+            <p className="va-text-sm mt-1 text-[#cbb996]">{labels.errorHint}</p>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2.5">
+          {onClose && (
+            <button
+              type="button"
+              data-testid="lazy-modal-close"
+              onClick={onClose}
+              className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 font-extrabold text-[#d4c4aa]"
+            >
+              <ArenaIcon name="close" size={14} />
+              <span>{labels.close}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            data-testid="lazy-modal-retry"
+            onClick={onRetry}
+            className="va-btn-brawler-primary va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 font-extrabold"
+          >
+            <ArenaIcon name="refresh" size={14} />
+            <span>{labels.retry}</span>
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -133,52 +201,12 @@ export class LazyModalErrorBoundaryCore extends Component<
 
     if (hasError) {
       return (
-        <div
-          className={`fixed inset-0 flex items-center justify-center bg-[var(--surface-scrim-matte)] p-4 ${
-            zIndex === 'top' ? 'z-50' : 'z-40'
-          }`}
-          role="alertdialog"
-          aria-modal="true"
-          data-testid="lazy-modal-error-card"
-        >
-          <div className="w-full max-w-sm rounded-2xl border-[3px] border-[#181412] bg-gradient-to-b from-[#1c2d22] via-[#17261d] to-[#111d16] p-5 shadow-[0_6px_0_#0d0b09,0_18px_36px_rgba(4,9,6,0.72)] ring-1 ring-inset ring-[#d4a44a]/45">
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#181412] bg-[#2c1914] text-[#f59e0b] shadow-[0_2px_0_#0d0a08]">
-                <ArenaIcon name="alert" size={18} />
-              </span>
-              <div className="min-w-0">
-                <h2 className="va-text-body font-extrabold text-[#fff8e6]">{labels.errorTitle}</h2>
-                <p className="va-text-sm mt-1 font-semibold text-[#54d6b4]">
-                  {labels.errorSubtitle}
-                </p>
-                <p className="va-text-sm mt-1 text-[#cbb996]">{labels.errorHint}</p>
-              </div>
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center justify-end gap-2.5">
-              {onClose && (
-                <button
-                  type="button"
-                  data-testid="lazy-modal-close"
-                  onClick={onClose}
-                  className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 font-extrabold text-[#d4c4aa]"
-                >
-                  <ArenaIcon name="close" size={14} />
-                  <span>{labels.close}</span>
-                </button>
-              )}
-              <button
-                type="button"
-                data-testid="lazy-modal-retry"
-                onClick={this.handleRetry}
-                className="va-btn-brawler-primary va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 font-extrabold"
-              >
-                <ArenaIcon name="refresh" size={14} />
-                <span>{labels.retry}</span>
-              </button>
-            </div>
-          </div>
-        </div>
+        <LazyModalErrorCard
+          labels={labels}
+          zIndex={zIndex}
+          onRetry={this.handleRetry}
+          {...(onClose ? { onClose } : {})}
+        />
       );
     }
 
@@ -186,7 +214,15 @@ export class LazyModalErrorBoundaryCore extends Component<
       <LazyModalRetryContext.Provider value={retryAttempt}>
         <Suspense
           key={retryAttempt}
-          fallback={fallback ?? <LazyModalLoadingFallback label={labels.loading} zIndex={zIndex} />}
+          fallback={
+            fallback ?? (
+              <LazyModalLoadingFallback
+                label={labels.loading}
+                zIndex={zIndex}
+                {...(onClose ? { onClose } : {})}
+              />
+            )
+          }
         >
           {children}
         </Suspense>

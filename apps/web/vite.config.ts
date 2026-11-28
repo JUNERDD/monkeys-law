@@ -18,7 +18,7 @@ export default defineConfig({
             },
             {
               name: 'shared-protocol',
-              test: /[\\/]packages[\\/]shared[\\/]/,
+              test: /[\\/]packages[\\/]shared[\\/]dist[\\/](?!campaign[\\/]|providers[\\/])/,
               priority: 10,
             },
           ],

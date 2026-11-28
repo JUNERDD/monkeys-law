@@ -3,8 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { GameTransport } from '../../transport/GameTransport.js';
 import { globalModalEscapeStack } from '../shared/modalStack.js';
-import { isBlockingMatchModalPhase } from './MatchMenuOverlay.js';
-import { isMatchActivePhase } from './phaseFlags.js';
+import { isModalBlockingPhase, isMatchActivePhase } from './phaseFlags.js';
 import { useMatchMenuEscape } from './useMatchMenuEscape.js';
 
 export const SOLO_BACKGROUND_AUTO_PAUSE_MS = 3000;
@@ -39,7 +38,7 @@ export function shouldAutoOpenSoloMatchMenuOnReturn(params: SoloAutoPauseReturnC
   if (params.activePhase === 'LOBBY_WARMUP') {
     return false;
   }
-  if (!isMatchActivePhase(params.activePhase) || isBlockingMatchModalPhase(params.activePhase)) {
+  if (!isMatchActivePhase(params.activePhase) || isModalBlockingPhase(params.activePhase)) {
     return false;
   }
   if (params.hasOpenEscapeModal) {
@@ -55,6 +54,7 @@ export interface UseSoloPauseSyncParams {
   readonly activePhase: GamePhase;
   readonly matchMenuOpen: boolean;
   readonly setMatchMenuOpen: Dispatch<SetStateAction<boolean>>;
+  readonly hasOpenOverlayModal?: boolean;
   readonly nowMs?: () => number;
 }
 
@@ -65,6 +65,7 @@ export function useSoloPauseSync({
   activePhase,
   matchMenuOpen,
   setMatchMenuOpen,
+  hasOpenOverlayModal = false,
   nowMs = () => Date.now(),
 }: UseSoloPauseSyncParams): void {
   useMatchMenuEscape({
@@ -72,6 +73,7 @@ export function useSoloPauseSync({
     activePhase,
     matchMenuOpen,
     setMatchMenuOpen,
+    hasExternalBlockingModal: hasOpenOverlayModal,
   });
 
   const soloMenuPaused = computeSoloMenuPaused(isLocalSolo, matchMenuOpen, activePhase);
@@ -92,6 +94,7 @@ export function useSoloPauseSync({
     isInRoom,
     activePhase,
     matchMenuOpen,
+    hasOpenOverlayModal,
     setMatchMenuOpen,
     nowMs,
   });
@@ -102,6 +105,7 @@ export function useSoloPauseSync({
       isInRoom,
       activePhase,
       matchMenuOpen,
+      hasOpenOverlayModal,
       setMatchMenuOpen,
       nowMs,
     };
@@ -139,7 +143,7 @@ export function useSoloPauseSync({
           isInRoom: current.isInRoom,
           activePhase: current.activePhase,
           matchMenuOpen: current.matchMenuOpen,
-          hasOpenEscapeModal: globalModalEscapeStack.hasAny(),
+          hasOpenEscapeModal: current.hasOpenOverlayModal || globalModalEscapeStack.hasAny(),
           hiddenDurationMs,
         })
       ) {
