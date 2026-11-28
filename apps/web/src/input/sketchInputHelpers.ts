@@ -255,11 +255,9 @@ export class SketchDraftRafBatcher {
   constructor(onFlush: () => void) {
     this.onFlush = onFlush;
   }
-
   setWindow(win: Window | null): void {
     this.win = win;
   }
-
   schedule(): void {
     this.dirty = true;
     if (this.rafId !== null) return;
@@ -274,13 +272,11 @@ export class SketchDraftRafBatcher {
     this.dirty = false;
     this.onFlush();
   }
-
   flushNow(): void {
     const wasDirty = this.dirty;
     this.cancel();
     if (wasDirty) this.onFlush();
   }
-
   cancel(): void {
     this.dirty = false;
     if (this.rafId === null) return;
@@ -292,11 +288,56 @@ export class SketchDraftRafBatcher {
       cancelAnimationFrame(id);
     }
   }
-
   private readonly handleRaf = (): void => {
     this.rafId = null;
     if (!this.dirty) return;
     this.dirty = false;
     this.onFlush();
   };
+}
+
+/** Tracks the multi-stroke composition deadline so aborted/<8px 2nd attempts resume or commit cleanly. */
+export class SecondStrokeWindowTimer {
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private deadlineMs = 0;
+  private windowMs = 420;
+  constructor(private readonly onExpire: () => void) {}
+  isArmed(): boolean {
+    return this.timer !== null;
+  }
+  getTimeLeftRatio(nowMs = Date.now()): number {
+    return this.timer !== null && this.windowMs > 0
+      ? clamp((this.deadlineMs - nowMs) / this.windowMs, 0, 1)
+      : 0;
+  }
+  start(windowMs: number): void {
+    this.windowMs = windowMs;
+    this.deadlineMs = Date.now() + windowMs;
+    this.arm(windowMs);
+  }
+  pause(): void {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+  }
+  resume(): boolean {
+    const remainingMs = this.deadlineMs - Date.now();
+    if (remainingMs > 0) {
+      this.arm(remainingMs);
+      return true;
+    }
+    this.clear();
+    return false;
+  }
+  clear(): void {
+    this.pause();
+    this.deadlineMs = 0;
+  }
+  private arm(delayMs: number): void {
+    this.pause();
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.deadlineMs = 0;
+      this.onExpire();
+    }, delayMs);
+  }
 }

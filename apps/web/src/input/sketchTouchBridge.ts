@@ -53,8 +53,9 @@ export interface SketchPointerCallbacks {
   readonly isEnabled: () => boolean;
   readonly isFreehandDrawArmed: () => boolean;
   readonly hasSecondStrokeTimer: () => boolean;
-  readonly clearSecondStrokeTimer: () => void;
+  readonly pauseSecondStrokeTimer: () => void;
   readonly startSecondStrokeTimer: (windowMs: number) => void;
+  readonly resumeOrCommitPendingStrokes: () => void;
   readonly screenToWorld: (screenX: number, screenY: number) => SketchPoint;
   readonly scheduleDraftSync: () => void;
   readonly flushDraftSyncNow: () => void;
@@ -138,7 +139,7 @@ export function handleSketchPointerDown(
 
   ev.preventDefault?.();
   ev.stopImmediatePropagation?.();
-  cb.clearSecondStrokeTimer();
+  cb.pauseSecondStrokeTimer();
   state.activeStrokePointerId =
     ev.pointerId !== undefined && Number.isFinite(ev.pointerId) ? ev.pointerId : null;
   state.activeStroke = [clampSketchPoint(cb.screenToWorld(ev.clientX, ev.clientY))];
@@ -175,7 +176,7 @@ export function handleSketchPointerUp(
   state.activeStrokePointerId = null;
   if (state.activeStroke.length < 2) {
     state.activeStroke = [];
-    cb.syncFreehandDraft();
+    cb.resumeOrCommitPendingStrokes();
     return;
   }
   state.completedStrokes.push(state.activeStroke);
@@ -184,7 +185,7 @@ export function handleSketchPointerUp(
   if (!recognition) {
     state.completedStrokes = [];
     cb.onPlaySfx?.('chalk_erase');
-    cb.syncFreehandDraft();
+    cb.resumeOrCommitPendingStrokes();
     return;
   }
   if (
@@ -211,7 +212,7 @@ export function handleSketchPointerCancel(
   state.drawing = false;
   state.activeStrokePointerId = null;
   state.activeStroke = [];
-  cb.syncFreehandDraft();
+  cb.resumeOrCommitPendingStrokes();
 }
 
 function normalizeAngleRad(angleRad: number | undefined): number {

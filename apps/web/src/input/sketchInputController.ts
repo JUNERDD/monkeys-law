@@ -1,4 +1,4 @@
-import { CHALK_PALETTE, clamp } from '@monkeys-law/shared';
+import { CHALK_PALETTE } from '@monkeys-law/shared';
 import type {
   BlastZone,
   GamePhase,
@@ -16,6 +16,7 @@ import {
 } from './sketchGamepadWheel.js';
 import type { PollSketchWheelDeps } from './sketchGamepadWheel.js';
 import {
+  SecondStrokeWindowTimer,
   SketchDraftRafBatcher,
   bindSketchDomListeners,
   buildFreehandSketchDraft,
@@ -64,6 +65,7 @@ export class SketchInputController {
   private readonly heldTriggerCodes = new Set<string>();
   private readonly anchorScratch = { x: 0, y: 0 };
   private readonly draftBatcher: SketchDraftRafBatcher;
+  private readonly secondStrokeWindow: SecondStrokeWindowTimer;
   private readonly freehand = createSketchFreehandState();
   private readonly pointerCb: SketchPointerCallbacks;
   private readonly keyCb: SketchKeyCallbacks;
@@ -73,13 +75,16 @@ export class SketchInputController {
   private canvasEl: HTMLElement | null = null;
   private boundPointerEvents = false;
   private swatchIndex = 0;
-  private secondStrokeTimer: ReturnType<typeof setTimeout> | null = null;
-  private secondStrokeDeadlineMs = 0;
   private hasConnectedGamepad: boolean | null = null;
 
   constructor(options: SketchInputControllerOptions) {
     this.options = options;
     this.draftBatcher = new SketchDraftRafBatcher(() => this.syncFreehandDraft());
+    this.secondStrokeWindow = new SecondStrokeWindowTimer(() => {
+      if (this.freehand.completedStrokes.length > 0 && !this.freehand.drawing) {
+        this.commitCurrentFreehand();
+      }
+    });
     const advanceSwatch = () => {
       this.swatchIndex = nextChalkSwatchIndex(this.swatchIndex);
     };
@@ -102,9 +107,10 @@ export class SketchInputController {
     this.pointerCb = {
       isEnabled: options.isEnabled,
       isFreehandDrawArmed: () => this.isFreehandDrawArmed(),
-      hasSecondStrokeTimer: () => this.secondStrokeTimer !== null,
-      clearSecondStrokeTimer: () => this.clearSecondStrokeTimer(),
-      startSecondStrokeTimer: (ms) => this.startSecondStrokeTimer(ms),
+      hasSecondStrokeTimer: () => this.secondStrokeWindow.isArmed(),
+      pauseSecondStrokeTimer: () => this.secondStrokeWindow.pause(),
+      startSecondStrokeTimer: (ms) => this.secondStrokeWindow.start(ms),
+      resumeOrCommitPendingStrokes: () => this.resumeOrCommitPendingStrokes(),
       screenToWorld: options.screenToWorld,
       scheduleDraftSync: () => this.draftBatcher.schedule(),
       flushDraftSyncNow: () => this.draftBatcher.flushNow(),
@@ -214,20 +220,17 @@ export class SketchInputController {
     );
   }
 
-  private clearSecondStrokeTimer(): void {
-    if (this.secondStrokeTimer !== null) clearTimeout(this.secondStrokeTimer);
-    this.secondStrokeTimer = null;
-    this.secondStrokeDeadlineMs = 0;
-  }
-
-  private startSecondStrokeTimer(windowMs: number): void {
-    this.secondStrokeDeadlineMs = Date.now() + windowMs;
-    this.secondStrokeTimer = setTimeout(() => {
-      this.secondStrokeTimer = null;
-      if (this.freehand.completedStrokes.length > 0 && !this.freehand.drawing) {
-        this.commitCurrentFreehand();
-      }
-    }, windowMs);
+  private resumeOrCommitPendingStrokes(): void {
+    if (this.freehand.completedStrokes.length === 0) {
+      this.secondStrokeWindow.clear();
+      this.syncFreehandDraft();
+      return;
+    }
+    if (this.secondStrokeWindow.resume()) {
+      this.syncFreehandDraft();
+      return;
+    }
+    this.commitCurrentFreehand();
   }
 
   private getCurrentStrokes(): SketchPoint[][] {
@@ -242,11 +245,8 @@ export class SketchInputController {
       setActiveSketchDraft(null);
       return;
     }
-    const awaitingSecondStroke = this.secondStrokeTimer !== null;
-    const windowMs = this.freehand.activeSecondStrokeWindowMs;
-    const secondStrokeTimeLeftRatio = awaitingSecondStroke
-      ? clamp((this.secondStrokeDeadlineMs - Date.now()) / windowMs, 0, 1)
-      : 0;
+    const awaitingSecondStroke = this.secondStrokeWindow.isArmed();
+    const secondStrokeTimeLeftRatio = this.secondStrokeWindow.getTimeLeftRatio();
     setActiveSketchDraft(
       buildFreehandSketchDraft({
         strokes,
@@ -262,7 +262,7 @@ export class SketchInputController {
   }
 
   private commitCurrentFreehand(): void {
-    this.clearSecondStrokeTimer();
+    this.secondStrokeWindow.clear();
     this.draftBatcher.cancel();
     const strokes = this.getCurrentStrokes();
     this.freehand.completedStrokes = [];
@@ -284,7 +284,7 @@ export class SketchInputController {
     const wasWheelOpen = this.wheelState.open;
     const hadAnything =
       this.hasActiveFreehandState() || this.freehand.activeStroke.length > 0 || wasWheelOpen;
-    this.clearSecondStrokeTimer();
+    this.secondStrokeWindow.clear();
     this.draftBatcher.cancel();
     this.heldTriggerCodes.clear();
     resetSketchFreehandState(this.freehand);

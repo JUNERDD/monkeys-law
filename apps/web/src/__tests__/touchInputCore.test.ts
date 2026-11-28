@@ -9,11 +9,20 @@ import { createGamepadState } from '../input/gamepad.js';
 import { IdleInputGate, hasActiveTouchInput } from '../input/idleThrottle.js';
 import { InputController } from '../input/inputController.js';
 import type { InputFramePayload, InputMode } from '../input/inputController.js';
+import { supportsPointerEvents } from '../input/pointerMouseBridge.js';
 import { SketchInputController } from '../input/sketchInputController.js';
-import { MAX_RAW_POINTS, appendSampledStrokePoint } from '../input/sketchInputHelpers.js';
+import {
+  MAX_RAW_POINTS,
+  SecondStrokeWindowTimer,
+  appendSampledStrokePoint,
+} from '../input/sketchInputHelpers.js';
 import {
   DESKTOP_SECOND_STROKE_WINDOW_MS,
   TOUCH_SECOND_STROKE_WINDOW_MS,
+  createSketchFreehandState,
+  handleSketchPointerCancel,
+  handleSketchPointerDown,
+  handleSketchPointerUp,
 } from '../input/sketchTouchBridge.js';
 import {
   GAMEPAD_SWITCH_HYSTERESIS_MS,
@@ -987,5 +996,286 @@ describe('Ink Forge touch foundation: PointerEvent, MAX_RAW_POINTS=192, 900ms wi
     } finally {
       hookHarness.endSession();
     }
+  });
+
+  it('Finding 1A & 1B: resumes remaining 2nd-stroke window or auto-commits on pointercancel and <8px taps (touch + unarmed desktop)', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(30_000);
+    vi.stubGlobal('PointerEvent', FakePointerEvent);
+
+    const { win, canvas } = createMockDomEnv();
+    const commits: SketchCommitPayload[] = [];
+    const sketchCtrl = new SketchInputController({
+      isEnabled: () => true,
+      getActivePhase: () => 'ROUND_ACTIVE',
+      getLocalPlayer: () => makePlayer({ x: 0, y: 0, chalk: 90 }),
+      getStagePlatforms: () => [],
+      screenToWorld: (sx, sy) => ({ x: sx, y: sy }),
+      onCommitSketch: (payload) => commits.push(payload),
+      onSuppressMouseAttack: vi.fn(),
+    });
+    sketchCtrl.attach(win as unknown as Window, canvas as unknown as HTMLElement);
+    sketchCtrl.setTouchFreehandActive(true);
+
+    const drawTouchWeaponStroke1 = (pointerId: number) => {
+      canvas.dispatch('pointerdown', {
+        pointerType: 'touch',
+        pointerId,
+        button: 0,
+        clientX: 0,
+        clientY: 60,
+      });
+      win.dispatch('pointermove', { pointerType: 'touch', pointerId, clientX: 0, clientY: 0 });
+      win.dispatch('pointermove', { pointerType: 'touch', pointerId, clientX: 120, clientY: 0 });
+      win.dispatch('pointerup', { pointerType: 'touch', pointerId, button: 0 });
+    };
+
+    // Counterexample 1A (touch): palm graze pointercancel at t=200ms of 900ms window
+    // MUST resume timer for remaining 700ms and auto-commit Stroke 1 at t=900ms!
+    drawTouchWeaponStroke1(1);
+    vi.advanceTimersByTime(200);
+    canvas.dispatch('pointerdown', {
+      pointerType: 'touch',
+      pointerId: 2,
+      button: 0,
+      clientX: 300,
+      clientY: 300,
+    });
+    win.dispatch('pointercancel', { pointerType: 'touch', pointerId: 2 });
+    const draftAfterCancel = getActiveSketchDraft();
+    expect(draftAfterCancel?.mode).toBe('freehand');
+    if (draftAfterCancel?.mode === 'freehand') {
+      expect(draftAfterCancel.awaitingSecondStroke).toBe(true);
+    }
+    vi.advanceTimersByTime(699);
+    expect(commits).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(commits).toHaveLength(1);
+
+    // Counterexample 1A (held past deadline): pointercancel at t=950ms immediately auto-commits Stroke 1
+    drawTouchWeaponStroke1(3);
+    vi.advanceTimersByTime(200);
+    canvas.dispatch('pointerdown', {
+      pointerType: 'touch',
+      pointerId: 4,
+      button: 0,
+      clientX: 300,
+      clientY: 300,
+    });
+    vi.advanceTimersByTime(750); // t=950ms > 900ms deadline
+    win.dispatch('pointercancel', { pointerType: 'touch', pointerId: 4 });
+    expect(commits).toHaveLength(2);
+
+    // Counterexample 1B (touch): <8px tap (<2 sampled points) at t=300ms resumes remaining 600ms & auto-commits
+    drawTouchWeaponStroke1(5);
+    vi.advanceTimersByTime(300);
+    canvas.dispatch('pointerdown', {
+      pointerType: 'touch',
+      pointerId: 6,
+      button: 0,
+      clientX: 50,
+      clientY: 50,
+    });
+    win.dispatch('pointermove', { pointerType: 'touch', pointerId: 6, clientX: 53, clientY: 53 });
+    win.dispatch('pointerup', { pointerType: 'touch', pointerId: 6, button: 0 });
+    const draftAfterTap = getActiveSketchDraft();
+    expect(draftAfterTap?.mode).toBe('freehand');
+    if (draftAfterTap?.mode === 'freehand') {
+      expect(draftAfterTap.awaitingSecondStroke).toBe(true);
+    }
+    vi.advanceTimersByTime(599);
+    expect(commits).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(commits).toHaveLength(3);
+
+    // Counterexample 1B (touch): <8px tap held past 900ms deadline immediately auto-commits on pointerup
+    drawTouchWeaponStroke1(7);
+    vi.advanceTimersByTime(200);
+    canvas.dispatch('pointerdown', {
+      pointerType: 'touch',
+      pointerId: 8,
+      button: 0,
+      clientX: 50,
+      clientY: 50,
+    });
+    vi.advanceTimersByTime(760);
+    win.dispatch('pointerup', { pointerType: 'touch', pointerId: 8, button: 0 });
+    expect(commits).toHaveLength(4);
+
+    // Counterexample 1B (desktop): <8px tap during 420ms window resumes remaining time & commits
+    sketchCtrl.setTouchFreehandActive(false);
+    win.dispatch('keydown', { code: 'KeyV', repeat: false, target: null });
+    canvas.dispatch('pointerdown', {
+      pointerType: 'mouse',
+      pointerId: 9,
+      button: 0,
+      clientX: 0,
+      clientY: 60,
+    });
+    win.dispatch('pointermove', { pointerType: 'mouse', pointerId: 9, clientX: 0, clientY: 0 });
+    win.dispatch('pointermove', { pointerType: 'mouse', pointerId: 9, clientX: 120, clientY: 0 });
+    win.dispatch('pointerup', { pointerType: 'mouse', pointerId: 9, button: 0 });
+    vi.advanceTimersByTime(150);
+    canvas.dispatch('pointerdown', {
+      pointerType: 'mouse',
+      pointerId: 9,
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    win.dispatch('pointerup', { pointerType: 'mouse', pointerId: 9, button: 0 });
+    vi.advanceTimersByTime(269);
+    expect(commits).toHaveLength(4);
+    vi.advanceTimersByTime(1);
+    expect(commits).toHaveLength(5);
+    win.dispatch('keyup', { code: 'KeyV' });
+    sketchCtrl.detach();
+
+    // Counterexample 1B (desktop unarmed after KeyV release during 2nd-stroke window):
+    // direct sketchTouchBridge + SecondStrokeWindowTimer test proves Stroke 1 is NEVER stranded as a ghost draft
+    const freehand = createSketchFreehandState();
+    freehand.completedStrokes.push([
+      { x: 0, y: 60 },
+      { x: 0, y: 0 },
+      { x: 120, y: 0 },
+    ]);
+    const directCommits = vi.fn(() => {
+      freehand.completedStrokes = [];
+    });
+    const syncSpy = vi.fn();
+    const timer = new SecondStrokeWindowTimer(() => {
+      if (freehand.completedStrokes.length > 0 && !freehand.drawing) directCommits();
+    });
+    const cb = {
+      isEnabled: () => true,
+      isFreehandDrawArmed: () => false, // KeyV already released!
+      hasSecondStrokeTimer: () => timer.isArmed(),
+      pauseSecondStrokeTimer: () => timer.pause(),
+      startSecondStrokeTimer: (ms: number) => timer.start(ms),
+      resumeOrCommitPendingStrokes: () => {
+        if (freehand.completedStrokes.length === 0) {
+          timer.clear();
+          syncSpy();
+          return;
+        }
+        if (timer.resume()) {
+          syncSpy();
+          return;
+        }
+        directCommits();
+      },
+      screenToWorld: (sx: number, sy: number) => ({ x: sx, y: sy }),
+      scheduleDraftSync: vi.fn(),
+      flushDraftSyncNow: vi.fn(),
+      cancelDraftBatcher: vi.fn(),
+      syncFreehandDraft: syncSpy,
+      commitCurrentFreehand: directCommits,
+      cancelDraft: vi.fn(),
+    };
+
+    // Case i: <8px tap at t=100ms while KeyV unarmed -> re-arms for remaining 320ms, commits at t=420ms!
+    timer.start(DESKTOP_SECOND_STROKE_WINDOW_MS);
+    vi.advanceTimersByTime(100);
+    handleSketchPointerDown(
+      freehand,
+      { pointerType: 'mouse', pointerId: 1, button: 0, clientX: 20, clientY: 20 },
+      cb,
+    );
+    handleSketchPointerUp(
+      freehand,
+      { pointerType: 'mouse', pointerId: 1, button: 0, clientX: 22, clientY: 22 },
+      cb,
+    );
+    expect(timer.isArmed()).toBe(true);
+    expect(directCommits).toHaveBeenCalledTimes(0);
+    vi.advanceTimersByTime(320);
+    expect(directCommits).toHaveBeenCalledTimes(1);
+
+    // Case ii: pointercancel after deadline elapsed while KeyV unarmed -> immediately commits!
+    freehand.completedStrokes.push([
+      { x: 0, y: 60 },
+      { x: 0, y: 0 },
+      { x: 120, y: 0 },
+    ]);
+    timer.start(DESKTOP_SECOND_STROKE_WINDOW_MS);
+    vi.advanceTimersByTime(100);
+    handleSketchPointerDown(
+      freehand,
+      { pointerType: 'mouse', pointerId: 2, button: 0, clientX: 20, clientY: 20 },
+      cb,
+    );
+    vi.advanceTimersByTime(350); // past 420ms deadline
+    handleSketchPointerCancel(
+      freehand,
+      { pointerType: 'mouse', pointerId: 2, clientX: 20, clientY: 20 },
+      cb,
+    );
+    expect(timer.isArmed()).toBe(false);
+    expect(directCommits).toHaveBeenCalledTimes(2);
+  });
+
+  it('MouseEvent fallback when PointerEvent is undefined works cleanly on both pointerMouseBridge and sketchTouchBridge', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('PointerEvent', undefined);
+    expect(supportsPointerEvents()).toBe(false);
+
+    const { win, doc, canvas } = createMockDomEnv();
+    const onLocalAttack = vi.fn();
+    const onLocalSpecial = vi.fn();
+    const commits: SketchCommitPayload[] = [];
+
+    const inputCtrl = new InputController({
+      onInputFrame: vi.fn(),
+      getLocalPlayerScreenPos: () => ({ x: 200, y: 200 }),
+      onLocalAttack,
+      onLocalSpecial,
+    });
+    const sketchCtrl = new SketchInputController({
+      isEnabled: () => true,
+      getActivePhase: () => 'ROUND_ACTIVE',
+      getLocalPlayer: () => makePlayer({ x: 0, y: 0, chalk: 90 }),
+      getStagePlatforms: () => [],
+      screenToWorld: (sx, sy) => ({ x: sx, y: sy }),
+      onCommitSketch: (payload) => commits.push(payload),
+      onSuppressMouseAttack: (s) => inputCtrl.setSuppressMouseAttack(s),
+    });
+
+    sketchCtrl.attach(win as unknown as Window, canvas as unknown as HTMLElement);
+    inputCtrl.attach(win as unknown as Window, canvas as unknown as HTMLElement);
+
+    // MouseEvent listeners bound (0 PointerEvent listeners)
+    expect(canvas.listenerCount('mousedown')).toBe(2);
+    expect(canvas.listenerCount('pointerdown')).toBe(0);
+    expect(win.listenerCount('mousemove')).toBe(2);
+    expect(win.listenerCount('mouseup')).toBe(2);
+    expect(win.listenerCount('pointermove')).toBe(0);
+    expect(win.listenerCount('pointercancel')).toBe(0);
+
+    // InputController MouseEvent aim, LMB attack, and RMB special
+    win.dispatch('mousemove', { clientX: 200, clientY: 100 });
+    expect(inputCtrl.getLocalAim()).toEqual({ aimX: 0, aimY: -1, hasAim: true });
+    canvas.dispatch('mousedown', { button: 0, clientX: 200, clientY: 100 });
+    expect(onLocalAttack).toHaveBeenCalledTimes(1);
+    expect(inputCtrl.sampleFrame().attack).toBe(true);
+    win.dispatch('mouseup', { button: 0 });
+    expect(inputCtrl.sampleFrame().attack).toBe(false);
+    canvas.dispatch('mousedown', { button: 2, clientX: 200, clientY: 100 });
+    expect(onLocalSpecial).toHaveBeenCalledTimes(1);
+
+    // SketchInputController MouseEvent capture-phase draw suppresses InputController LMB attack
+    win.dispatch('keydown', { code: 'KeyV', repeat: false, target: null });
+    canvas.dispatch('mousedown', { button: 0, clientX: 0, clientY: 0 });
+    win.dispatch('mousemove', { clientX: 160, clientY: 0 });
+    win.dispatch('mouseup', { button: 0 });
+    win.dispatch('keyup', { code: 'KeyV' });
+    expect(onLocalAttack).toHaveBeenCalledTimes(1);
+    expect(commits).toHaveLength(1);
+
+    // Symmetric teardown removes every listener
+    sketchCtrl.detach();
+    inputCtrl.detach();
+    expect(win.listenerCount()).toBe(0);
+    expect(doc.listenerCount()).toBe(0);
+    expect(canvas.listenerCount()).toBe(0);
   });
 });
