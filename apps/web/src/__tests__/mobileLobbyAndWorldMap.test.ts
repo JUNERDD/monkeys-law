@@ -9,7 +9,8 @@ import type {
   PackedPlayer,
   PackedPveState,
 } from '@monkeys-law/shared';
-import { createElement } from 'react';
+import { createElement, isValidElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CardReveal } from '../ui/CardReveal.js';
 import { LobbyOverlay } from '../ui/LobbyOverlay.js';
@@ -29,6 +30,7 @@ import {
   WORLD_MAP_CLICK_SUPPRESS_MS,
   WORLD_MAP_MAX_SCALE,
   WORLD_MAP_MIN_SCALE,
+  attachPanZoomWindowListeners,
 } from '../ui/mobile/useTouchPanZoom.js';
 import { MuteToggleButton } from '../ui/shared/MediaControlButtons.js';
 import { CrossroadsBargainModal } from '../ui/worldMap/CrossroadsBargainModal.js';
@@ -551,6 +553,122 @@ describe('TouchPanZoomController (8px drag threshold, pinch zoom & clamp, double
     expect(ctrl.getTransform()).toEqual({ tx: 0, ty: 0, scale: 1 });
     expect(ctrl.shouldSuppressClick()).toBe(true);
   });
+
+  it('clears leaked uncaptured pointers on off-stage window pointerup, blur, and pagehide so subsequent node taps never wedge into pinch mode (#57 2A)', () => {
+    let clock = 8000;
+    const listeners = new Map<string, Set<EventListener>>();
+    const mockWin = {
+      addEventListener: vi.fn((type: string, fn: EventListener) => {
+        const set = listeners.get(type) ?? new Set<EventListener>();
+        set.add(fn);
+        listeners.set(type, set);
+      }),
+      removeEventListener: vi.fn((type: string, fn: EventListener) => {
+        listeners.get(type)?.delete(fn);
+      }),
+      dispatch(type: string, payload: Record<string, unknown> = {}) {
+        for (const fn of Array.from(listeners.get(type) ?? [])) {
+          fn(payload as unknown as Event);
+        }
+      },
+    };
+    const setPointerCapture = vi.fn();
+    const target = {
+      setPointerCapture,
+      releasePointerCapture: vi.fn(),
+      hasPointerCapture: () => false,
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 300 }),
+    };
+
+    const ctrl = new TouchPanZoomController({ now: () => clock });
+    const detach = attachPanZoomWindowListeners(mockWin, () => ctrl);
+
+    // 1. Uncaptured <8px pointerdown on stage released off-stage (only hits window pointerup)
+    ctrl.handlePointerDown({ pointerId: 10, clientX: 200, clientY: 6, currentTarget: target });
+    ctrl.handlePointerMove({ pointerId: 10, clientX: 200, clientY: 2, currentTarget: target });
+    expect(setPointerCapture).not.toHaveBeenCalled();
+    expect(ctrl.getActivePointerCount()).toBe(1);
+
+    mockWin.dispatch('pointerup', { pointerId: 10, clientX: 200, clientY: -2 });
+    expect(ctrl.getActivePointerCount()).toBe(0);
+    expect(ctrl.isInteracting()).toBe(false);
+    expect(ctrl.shouldSuppressClick()).toBe(false);
+
+    // Next single-finger tap on a map node passes through without pinch or capture
+    clock += 400;
+    ctrl.handlePointerDown({ pointerId: 11, clientX: 180, clientY: 140, currentTarget: target });
+    ctrl.handlePointerUp({ pointerId: 11, clientX: 181, clientY: 140, currentTarget: target });
+    expect(setPointerCapture).not.toHaveBeenCalled();
+    expect(ctrl.shouldSuppressClick()).toBe(false);
+    expect(ctrl.handleClickCapture({ preventDefault: vi.fn(), stopPropagation: vi.fn() })).toBe(
+      false,
+    );
+
+    // 2. Window blur & pagehide while pointer is down clear active pointers cleanly
+    ctrl.handlePointerDown({ pointerId: 12, clientX: 100, clientY: 100, currentTarget: target });
+    expect(ctrl.getActivePointerCount()).toBe(1);
+    mockWin.dispatch('blur');
+    expect(ctrl.getActivePointerCount()).toBe(0);
+    expect(ctrl.isInteracting()).toBe(false);
+
+    ctrl.handlePointerDown({ pointerId: 13, clientX: 120, clientY: 120, currentTarget: target });
+    expect(ctrl.getActivePointerCount()).toBe(1);
+    mockWin.dispatch('pagehide');
+    expect(ctrl.getActivePointerCount()).toBe(0);
+
+    // Next tap still works without wedging into pinch
+    clock += 400;
+    ctrl.handlePointerDown({ pointerId: 14, clientX: 200, clientY: 150, currentTarget: target });
+    ctrl.handlePointerUp({ pointerId: 14, clientX: 200, clientY: 150, currentTarget: target });
+    expect(setPointerCapture).not.toHaveBeenCalled();
+    expect(ctrl.shouldSuppressClick()).toBe(false);
+
+    // 3. Symmetric listener teardown on unmount
+    detach();
+    for (const type of ['pointerup', 'pointercancel', 'blur', 'pagehide']) {
+      expect(listeners.get(type)?.size ?? 0).toBe(0);
+    }
+  });
+
+  it('re-anchors pinchBaseline across 3 -> 2 pointer release so pinch continuation never jumps (#57 2B)', () => {
+    const target = {
+      setPointerCapture: vi.fn(),
+      releasePointerCapture: vi.fn(),
+      hasPointerCapture: () => true,
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 300 }),
+    };
+
+    const ctrl = new TouchPanZoomController({
+      getStageRect: () => ({ left: 0, top: 0, width: 400, height: 300 }),
+    });
+
+    // Establish 2-finger pinch to scale 1.8
+    ctrl.handlePointerDown({ pointerId: 1, clientX: 150, clientY: 150, currentTarget: target });
+    ctrl.handlePointerDown({ pointerId: 2, clientX: 250, clientY: 150, currentTarget: target });
+    ctrl.handlePointerMove({ pointerId: 1, clientX: 110, clientY: 150, currentTarget: target });
+    ctrl.handlePointerMove({ pointerId: 2, clientX: 290, clientY: 150, currentTarget: target });
+    expect(ctrl.getTransform().scale).toBeCloseTo(1.8, 2);
+
+    // Third finger touches down, then pointer 1 lifts (3 -> 2 transition)
+    ctrl.handlePointerDown({ pointerId: 3, clientX: 350, clientY: 230, currentTarget: target });
+    expect(ctrl.getActivePointerCount()).toBe(3);
+
+    const beforeLift = ctrl.getTransform();
+    ctrl.handlePointerUp({ pointerId: 1, clientX: 110, clientY: 150, currentTarget: target });
+    expect(ctrl.getActivePointerCount()).toBe(2);
+
+    // Zero-delta move on remaining pointer 2 must produce ZERO jump in scale/tx/ty
+    ctrl.handlePointerMove({ pointerId: 2, clientX: 290, clientY: 150, currentTarget: target });
+    const afterZeroMove = ctrl.getTransform();
+    expect(afterZeroMove.scale).toBeCloseTo(beforeLift.scale, 4);
+    expect(afterZeroMove.tx).toBeCloseTo(beforeLift.tx, 4);
+    expect(afterZeroMove.ty).toBeCloseTo(beforeLift.ty, 4);
+
+    // Expanding remaining pair [p2, p3] continues zooming smoothly upward from 1.8
+    ctrl.handlePointerMove({ pointerId: 3, clientX: 365, clientY: 250, currentTarget: target });
+    expect(ctrl.getTransform().scale).toBeGreaterThan(beforeLift.scale);
+    expect(ctrl.getTransform().scale).toBeLessThan(beforeLift.scale + 0.5);
+  });
 });
 
 describe('WorldMap compact layout, >=40px tap targets, unscaled outer chrome, and non-hover labels', () => {
@@ -790,15 +908,83 @@ describe('Short-screen modals (CardReveal, CrossroadsBargainModal, StoryBriefing
     expect(guestAdvance).not.toHaveBeenCalled();
   });
 
-  it('adapts StartScreen to a scrollable 2-column short-landscape layout with safe-area padding on 844x390', () => {
-    stubViewport({ width: 844, height: 390, coarsePointer: true });
-    const html = renderWithLocale('en', createElement(StartScreen, makeStartScreenProps()));
+  it('adapts StartScreen to a scrollable 2-column short-landscape layout with safe-area padding, touch-pan-y scroll, and stable input mount path across isShortLandscape flips (#57 3A/3B)', () => {
+    function findReconciliationPath(
+      node: ReactNode,
+      targetId: string,
+      trail: readonly string[] = [],
+    ): readonly string[] | null {
+      if (Array.isArray(node)) {
+        for (let i = 0; i < node.length; i += 1) {
+          const found = findReconciliationPath(node[i], targetId, [...trail, `[${i}]`]);
+          if (found) return found;
+        }
+        return null;
+      }
+      if (!isValidElement<Record<string, unknown>>(node)) return null;
+      const el = node as ReactElement<Record<string, unknown>>;
+      const step = `${String(el.type)}#${String(el.key ?? '')}`;
+      const nextTrail = [...trail, step];
+      if (el.props['id'] === targetId) return nextTrail;
+      return findReconciliationPath(el.props['children'] as ReactNode, targetId, nextTrail);
+    }
 
-    expect(html).toContain('data-testid="start-screen-layout"');
-    expect(html).toContain('env(safe-area-inset-left');
-    expect(html).toContain('env(safe-area-inset-bottom');
-    expect(html).toContain('grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]');
-    expect(html).not.toContain('min-h-[84px]');
-    expect(html).not.toContain('lg:overflow-hidden');
+    // 1. Short-landscape 844x390: main has pointer-events-auto + touch-pan-y (never pointer-events-none)
+    stubViewport({ width: 844, height: 390, coarsePointer: true });
+    const shortHtml = renderWithLocale(
+      'en',
+      createElement(StartScreen, makeStartScreenProps({ joinCodeInput: 'AB12' })),
+    );
+
+    expect(shortHtml).toContain('data-testid="start-screen-main"');
+    expect(shortHtml).toContain('data-testid="start-screen-layout"');
+    expect(shortHtml).toContain('env(safe-area-inset-left');
+    expect(shortHtml).toContain('env(safe-area-inset-bottom');
+    expect(shortHtml).toContain('grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]');
+    expect(shortHtml).not.toContain('min-h-[84px]');
+    expect(shortHtml).not.toContain('lg:overflow-hidden');
+
+    const shortTree = captureElementTree('en', () =>
+      createElement(StartScreen, makeStartScreenProps({ joinCodeInput: 'AB12' })),
+    );
+    const shortMain = findElements(
+      shortTree,
+      (el) => el.props['data-testid'] === 'start-screen-main',
+    )[0];
+    expect(String(shortMain?.props['className'] ?? '')).toContain('pointer-events-auto');
+    expect(String(shortMain?.props['className'] ?? '')).toContain('touch-pan-y');
+    expect(String(shortMain?.props['className'] ?? '')).not.toContain('pointer-events-none');
+
+    // 2. Portrait 390x844 vs Android adjustResize IME 390x360: identical React parent/key/slot path
+    //    for #player-name-input and #room-code-input proves zero unmount / focus loss on resize
+    stubViewport({ width: 390, height: 844, coarsePointer: true });
+    const portraitTree = captureElementTree('en', () =>
+      createElement(StartScreen, makeStartScreenProps({ joinCodeInput: 'AB12' })),
+    );
+    const portraitMain = findElements(
+      portraitTree,
+      (el) => el.props['data-testid'] === 'start-screen-main',
+    )[0];
+    expect(String(portraitMain?.props['className'] ?? '')).toContain('pointer-events-auto');
+    expect(String(portraitMain?.props['className'] ?? '')).toContain('touch-pan-y');
+
+    stubViewport({ width: 390, height: 360, coarsePointer: true });
+    const imeShrunkTree = captureElementTree('en', () =>
+      createElement(StartScreen, makeStartScreenProps({ joinCodeInput: 'AB12' })),
+    );
+
+    const portraitNamePath = findReconciliationPath(portraitTree, 'player-name-input');
+    const imeNamePath = findReconciliationPath(imeShrunkTree, 'player-name-input');
+    const shortNamePath = findReconciliationPath(shortTree, 'player-name-input');
+    expect(portraitNamePath).not.toBeNull();
+    expect(imeNamePath).toEqual(portraitNamePath);
+    expect(shortNamePath).toEqual(portraitNamePath);
+
+    const portraitRoomPath = findReconciliationPath(portraitTree, 'room-code-input');
+    const imeRoomPath = findReconciliationPath(imeShrunkTree, 'room-code-input');
+    const shortRoomPath = findReconciliationPath(shortTree, 'room-code-input');
+    expect(portraitRoomPath).not.toBeNull();
+    expect(imeRoomPath).toEqual(portraitRoomPath);
+    expect(shortRoomPath).toEqual(portraitRoomPath);
   });
 });

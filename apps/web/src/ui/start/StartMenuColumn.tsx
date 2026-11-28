@@ -56,7 +56,7 @@ export function StartMenuColumn({
 
   return (
     <div
-      className={`pointer-events-none flex w-full flex-col justify-between ${
+      className={`pointer-events-auto flex w-full flex-col justify-between ${
         compactLandscape ? 'mt-0' : 'mt-3 lg:mt-0 lg:w-[408px] lg:shrink-0 xl:w-[432px]'
       }`}
     >

@@ -131,7 +131,8 @@ export function StartScreen({
       />
 
       <main
-        className={`va-scrollbar pointer-events-none fixed inset-0 z-30 overflow-x-hidden overflow-y-auto ${
+        data-testid="start-screen-main"
+        className={`va-scrollbar pointer-events-auto touch-pan-y fixed inset-0 z-30 overflow-x-hidden overflow-y-auto ${
           isShortLandscape ? '' : 'lg:overflow-hidden'
         }`}
       >
@@ -163,70 +164,53 @@ export function StartScreen({
             onToggleMusic={onToggleMusic}
           />
 
-          {isShortLandscape ? (
-            <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] items-start gap-3">
-              <StartMenuColumn
-                joinCodeInput={joinCodeInput}
-                onChangeJoinCode={onChangeJoinCode}
-                joinExpanded={joinExpanded}
-                onSetJoinExpanded={setJoinExpanded}
-                joinInputRef={joinInputRef}
-                onLaunchArena={onLaunchArena}
-                onLaunchCoopStory={onLaunchCoopStory}
-                onJoinByCode={onJoinByCode}
-                onOpenCodex={onOpenCodex}
-                onOpenControls={() => setControlsOpen(true)}
-                connectingAction={connectingAction}
-                errorBanner={errorBanner}
-                onDismissError={onDismissError}
-                completedChaptersCount={completedChaptersCount}
-                totalChaptersCount={totalChaptersCount}
-                playNetworkMode={playNetworkMode}
-                compactLandscape
-                {...(onChangePlayNetworkMode ? { onChangePlayNetworkMode } : {})}
-              />
+          <div
+            data-testid="start-screen-columns"
+            className={
+              isShortLandscape
+                ? 'grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] items-start gap-3'
+                : 'contents'
+            }
+          >
+            <StartMenuColumn
+              key="start-menu-column"
+              joinCodeInput={joinCodeInput}
+              onChangeJoinCode={onChangeJoinCode}
+              joinExpanded={joinExpanded}
+              onSetJoinExpanded={setJoinExpanded}
+              joinInputRef={joinInputRef}
+              onLaunchArena={onLaunchArena}
+              onLaunchCoopStory={onLaunchCoopStory}
+              onJoinByCode={onJoinByCode}
+              onOpenCodex={onOpenCodex}
+              onOpenControls={() => setControlsOpen(true)}
+              connectingAction={connectingAction}
+              errorBanner={errorBanner}
+              onDismissError={onDismissError}
+              completedChaptersCount={completedChaptersCount}
+              totalChaptersCount={totalChaptersCount}
+              playNetworkMode={playNetworkMode}
+              compactLandscape={isShortLandscape}
+              {...(onChangePlayNetworkMode ? { onChangePlayNetworkMode } : {})}
+            />
 
-              <ChallengerFighterCard
-                playerName={playerName}
-                onChangePlayerName={onChangePlayerName}
-                onRandomizePlayerName={onRandomizePlayerName}
-                selectedFighterId={selectedFighterId}
-                onSelectFighter={onSelectFighter}
+            {!isShortLandscape && (
+              <div
+                key="start-columns-spacer"
+                className="hidden flex-1 lg:block"
+                aria-hidden="true"
               />
-            </div>
-          ) : (
-            <>
-              <StartMenuColumn
-                joinCodeInput={joinCodeInput}
-                onChangeJoinCode={onChangeJoinCode}
-                joinExpanded={joinExpanded}
-                onSetJoinExpanded={setJoinExpanded}
-                joinInputRef={joinInputRef}
-                onLaunchArena={onLaunchArena}
-                onLaunchCoopStory={onLaunchCoopStory}
-                onJoinByCode={onJoinByCode}
-                onOpenCodex={onOpenCodex}
-                onOpenControls={() => setControlsOpen(true)}
-                connectingAction={connectingAction}
-                errorBanner={errorBanner}
-                onDismissError={onDismissError}
-                completedChaptersCount={completedChaptersCount}
-                totalChaptersCount={totalChaptersCount}
-                playNetworkMode={playNetworkMode}
-                {...(onChangePlayNetworkMode ? { onChangePlayNetworkMode } : {})}
-              />
+            )}
 
-              <div className="hidden flex-1 lg:block" aria-hidden="true" />
-
-              <ChallengerFighterCard
-                playerName={playerName}
-                onChangePlayerName={onChangePlayerName}
-                onRandomizePlayerName={onRandomizePlayerName}
-                selectedFighterId={selectedFighterId}
-                onSelectFighter={onSelectFighter}
-              />
-            </>
-          )}
+            <ChallengerFighterCard
+              key="start-challenger-card"
+              playerName={playerName}
+              onChangePlayerName={onChangePlayerName}
+              onRandomizePlayerName={onRandomizePlayerName}
+              selectedFighterId={selectedFighterId}
+              onSelectFighter={onSelectFighter}
+            />
+          </div>
         </div>
       </main>
 

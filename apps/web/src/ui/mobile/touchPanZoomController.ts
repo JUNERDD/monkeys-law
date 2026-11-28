@@ -82,10 +82,9 @@ export interface TouchPanZoomControllerOptions {
 }
 
 /**
- * Pure pan/pinch-zoom gesture controller: waits for an 8px drag threshold before calling
- * `setPointerCapture` (so `<8px` map node taps pass through cleanly), zooms 0.85x-2.6x
- * around the pinch midpoint clamped to stage bounds, resets on double-tap, and suppresses
- * synthetic clicks for ~220ms after completed pan/pinch/double-tap gestures.
+ * Pure pan/pinch-zoom controller: 8px drag threshold before `setPointerCapture`,
+ * 0.85x-2.6x midpoint pinch-zoom clamped to stage bounds, smooth 3->2->1 pointer handoff,
+ * double-tap reset, and ~220ms post-gesture synthetic click suppression.
  */
 export class TouchPanZoomController {
   private transform: PanZoomTransform = INITIAL_PAN_ZOOM_TRANSFORM;
@@ -112,13 +111,24 @@ export class TouchPanZoomController {
   getTransform(): PanZoomTransform {
     return this.transform;
   }
-
   isInteracting(): boolean {
     return this.dragActive || this.pinchActive;
   }
-
+  getActivePointerCount(): number {
+    return this.pointers.size;
+  }
   shouldSuppressClick(): boolean {
     return this.now() < this.suppressClicksUntil;
+  }
+
+  cancelAllPointers(): void {
+    this.pointers.clear();
+    this.capturedIds.clear();
+    this.dragActive = false;
+    this.pinchActive = false;
+    this.gestureOccurred = false;
+    this.pinchBaseline = null;
+    this.lastTap = null;
   }
 
   private setTransform(next: PanZoomTransform): void {
@@ -134,10 +144,8 @@ export class TouchPanZoomController {
   }
 
   private resolveRect(ev?: PointerLike): StageRectLike {
-    const fromTarget = ev?.currentTarget?.getBoundingClientRect?.();
-    return fromTarget && fromTarget.width > 0 && fromTarget.height > 0
-      ? fromTarget
-      : this.getStageRect();
+    const r = ev?.currentTarget?.getBoundingClientRect?.();
+    return r && r.width > 0 && r.height > 0 ? r : this.getStageRect();
   }
 
   private capturePointer(ev: PointerLike, pointerId: number): void {
@@ -260,6 +268,11 @@ export class TouchPanZoomController {
     this.releasePointer(ev, ev.pointerId);
     if (!existed) return;
 
+    if (this.pinchActive && this.pointers.size >= 2) {
+      this.initPinchBaseline();
+      return;
+    }
+
     if (this.pinchActive && this.pointers.size === 1) {
       const [remaining] = Array.from(this.pointers.values());
       if (remaining) {
@@ -277,11 +290,7 @@ export class TouchPanZoomController {
 
     if (this.gestureOccurred) {
       this.suppressClicksUntil = this.now() + WORLD_MAP_CLICK_SUPPRESS_MS;
-      this.dragActive = false;
-      this.pinchActive = false;
-      this.gestureOccurred = false;
-      this.pinchBaseline = null;
-      this.lastTap = null;
+      this.cancelAllPointers();
       return;
     }
 
@@ -316,24 +325,21 @@ export class TouchPanZoomController {
     const rect = this.getStageRect();
     const nextScale = clampPanZoomScale(this.transform.scale + delta);
     const ratio = nextScale / this.transform.scale;
-    const clamped = clampPanOffset(
+    const { tx, ty } = clampPanOffset(
       this.transform.tx * ratio,
       this.transform.ty * ratio,
       nextScale,
       rect.width,
       rect.height,
     );
-    this.setTransform({ tx: clamped.tx, ty: clamped.ty, scale: nextScale });
+    this.setTransform({ tx, ty, scale: nextScale });
   }
-
   zoomIn(): void {
     this.zoomBy(WORLD_MAP_ZOOM_STEP);
   }
-
   zoomOut(): void {
     this.zoomBy(-WORLD_MAP_ZOOM_STEP);
   }
-
   reset(): void {
     this.setTransform(INITIAL_PAN_ZOOM_TRANSFORM);
   }
