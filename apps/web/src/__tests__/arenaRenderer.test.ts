@@ -325,8 +325,9 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(drawOps[zoneIdx]!.alpha).toBeLessThanOrEqual(ZONE_MAX_ALPHA);
   });
 
-  it('supports all 29 ParticlePresets (including frost, petals, ultimate_aura, KO & 4 debris presets) and enforces disciplined 120 active particle cap', () => {
-    expect(PARTICLE_PRESETS).toHaveLength(29);
+  it('supports all 30 ParticlePresets (including chalk_dust, frost, petals, ultimate_aura, KO & 4 debris presets) and enforces disciplined 120 active particle cap', () => {
+    expect(PARTICLE_PRESETS).toHaveLength(30);
+    expect(PARTICLE_PRESETS).toContain('chalk_dust');
     expect(PARTICLE_PRESETS).toContain('debris_stone');
     expect(PARTICLE_PRESETS).toContain('debris_wood');
     expect(PARTICLE_PRESETS).toContain('debris_metal');

@@ -60,6 +60,7 @@ function HeroDockCardInner({
 
   const ultPct = Math.min(100, Math.max(0, Math.round(p.ultimateCharge ?? 0)));
   const ultReady = ultPct >= 100 && !isEliminated;
+  const chalkPct = p.chalk !== undefined ? Math.min(100, Math.max(0, Math.round(p.chalk))) : null;
   const comboCount = p.comboCount ?? 0;
   const accentBarColor = ultReady ? '#F4C430' : p.color;
 
@@ -219,6 +220,30 @@ function HeroDockCardInner({
         </div>
       )}
 
+      {/* Ink Forge Arcane Chalk Meter (Sketch Brawl only) */}
+      {chalkPct !== null && !isEliminated && (
+        <div data-testid={`pvp-chalk-meter-${p.id}`} className="relative z-10 w-full space-y-0.5">
+          <div className="relative h-[14px] w-full overflow-hidden rounded-[5px] border-[1.5px] border-[#181412] bg-[#0c1519] shadow-[inset_0_1px_2px_rgba(0,0,0,0.75)]">
+            <div
+              className="h-full w-full origin-left transition-transform duration-100 ease-out"
+              style={{
+                transform: `scaleX(${chalkPct / 100})`,
+                background: 'linear-gradient(90deg, #0284C7 0%, #38BDF8 55%, #E0F2FE 100%)',
+              }}
+            />
+            <div className="absolute inset-0 flex items-center justify-between px-1.5 text-[8.5px] font-black leading-none tracking-wide text-[#FFFDF5]">
+              <span className="va-cel-ink-text-sm">{messages.phaseBanners.chalkShort}</span>
+              <span className="va-cel-ink-text-sm tabular-nums">{chalkPct}/100</span>
+            </div>
+          </div>
+          {isLocal && (
+            <div className="truncate text-center text-[8.5px] font-extrabold tracking-tight text-[#BAE6FD]">
+              {messages.phaseBanners.chalkDrawHint}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Forged Ultimate Rage Gauge with Diagonal Sheen & Notched Ticks */}
       <div className="relative z-10 w-full">
         <div
@@ -294,7 +319,7 @@ function heroHudSignature(p: PackedPlayer): string {
   const cd2 = Math.round((p.upSpecialCooldownRatio ?? 0) * 100);
   const cd3 = Math.round((p.downSpecialCooldownRatio ?? 0) * 100);
   const rev = Math.round((p.downedReviveProgress ?? 0) * 100);
-  return `${p.id}|${p.name}|${p.color}|${p.fighterId}|${p.isBot ? 1 : 0}|${p.lifecycle}|${p.team ?? ''}|${p.role ?? ''}|${p.score}|${p.stocks}|${Math.round(p.damagePct)}|${p.heldItem ?? ''}|${p.heldItemUses}|${p.heldItemMaxUses ?? 0}|${Math.round(p.ultimateCharge ?? 0)}|${p.comboCount ?? 0}|${cd1}|${cd2}|${cd3}|${rev}`;
+  return `${p.id}|${p.name}|${p.color}|${p.fighterId}|${p.isBot ? 1 : 0}|${p.lifecycle}|${p.team ?? ''}|${p.role ?? ''}|${p.score}|${p.stocks}|${Math.round(p.damagePct)}|${p.heldItem ?? ''}|${p.heldItemUses}|${p.heldItemMaxUses ?? 0}|${Math.round(p.ultimateCharge ?? 0)}|${Math.round(p.chalk ?? -1)}|${p.heldSketchId ?? ''}|${p.comboCount ?? 0}|${cd1}|${cd2}|${cd3}|${rev}`;
 }
 
 export function areHeroDockCardPropsEqual(

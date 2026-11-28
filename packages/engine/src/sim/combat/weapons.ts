@@ -6,7 +6,12 @@ import {
   normalize2D,
 } from '@monkeys-law/shared';
 import { tryUsePocketConsumable } from '../pve/mountsAndConsumables.js';
-import { ENGINE_OWNER_MOD_ID, type PlayerState, type WorldState } from '../world.js';
+import {
+  ENGINE_OWNER_MOD_ID,
+  recomputePlayerModifiers,
+  type PlayerState,
+  type WorldState,
+} from '../world.js';
 import { spawnEngineProjectile } from './combatTypes.js';
 import { consumeOneHeldItemUse } from './weaponGrants.js';
 import { triggerRangedHeldWeapon } from './weaponsRanged.js';
@@ -26,10 +31,17 @@ export function throwHeldItem(
 
   const thrownKind = player.heldItem;
   const weapon = getWeaponDef(thrownKind);
+  const hadSketch = player.heldSketchId !== null || player.heldSketchSpec !== null;
+  const sketchDmgMult = player.heldSketchSpec?.damageMult ?? 1;
   player.heldItem = null;
   player.heldItemUses = 0;
   player.heldItemMaxUses = 0;
+  player.heldSketchId = null;
+  player.heldSketchSpec = null;
   player.activeWeaponKind = null;
+  if (hadSketch) {
+    recomputePlayerModifiers(world, player);
+  }
   player.canHitCancel = false;
   player.actionState = 'item_use';
   player.actionTick = 0;
@@ -62,7 +74,7 @@ export function throwHeldItem(
     ttl: 1.8,
     tag: thrownKind,
     rotation: 0,
-    damage: weapon.throwDamage,
+    damage: Math.round(weapon.throwDamage * sketchDmgMult),
     baseKb: weapon.throwBaseKb,
     kbScaling: 320,
     angleDeg: -26,
@@ -104,7 +116,7 @@ export function triggerHeldItem(
     }
     const spec = weaponDef.meleeSpec;
     player.activeWeaponKind = item;
-    consumeOneHeldItemUse(player);
+    consumeOneHeldItemUse(player, world);
     player.actionState = 'item_use';
     player.actionTick = 0;
     player.actionDurationTicks = spec.durationTicks;
@@ -149,10 +161,13 @@ export function triggerHeldItem(
         player.facing = mx > 0 ? 1 : -1;
       }
       const stats = STAGE_ITEM_STATS.bomb;
+      const sm = player.heldSketchSpec;
+      const dmgMult = sm?.damageMult ?? 1;
+      const kbMult = sm?.kbMult ?? 1;
+      const projMult = sm?.projectileSpeedMult ?? 1;
+      const blastMult = sm?.blastRadiusMult ?? 1;
       player.activeWeaponKind = null;
-      player.heldItemUses = 0;
-      player.heldItemMaxUses = 0;
-      player.heldItem = null;
+      consumeOneHeldItemUse(player, world);
       player.canHitCancel = false;
       player.actionState = 'item_use';
       player.actionTick = 0;
@@ -173,19 +188,19 @@ export function triggerHeldItem(
         ownerPlayerId: player.id,
         x: player.x + player.facing * (player.radius + 14),
         y: player.y - 6,
-        vx: aimNorm.x * stats.throwSpeed,
-        vy: aimNorm.y * stats.throwSpeed,
-        radius: 15,
+        vx: aimNorm.x * stats.throwSpeed * projMult,
+        vy: aimNorm.y * stats.throwSpeed * projMult,
+        radius: Math.round(15 * blastMult),
         solid: false,
         bounciness: 0.55,
         color: stats.color,
         emoji: stats.emoji,
         ttl: stats.fuseSec,
         tag: 'bomb',
-        damage: stats.damage,
-        baseKb: stats.baseKb,
-        kbScaling: stats.kbScaling,
-        blastRadius: stats.blastRadius,
+        damage: Math.round(stats.damage * dmgMult),
+        baseKb: Math.round(stats.baseKb * kbMult),
+        kbScaling: Math.round(stats.kbScaling * kbMult),
+        blastRadius: Math.round(stats.blastRadius * blastMult),
         gravityScale: 0.95,
         isWeaponHit: true,
       });
@@ -198,10 +213,11 @@ export function triggerHeldItem(
         player.facing = mx > 0 ? 1 : -1;
       }
       const stats = STAGE_ITEM_STATS.spring_mine;
+      const sm = player.heldSketchSpec;
+      const dmgMult = sm?.damageMult ?? 1;
+      const kbMult = sm?.kbMult ?? 1;
       player.activeWeaponKind = null;
-      player.heldItemUses = 0;
-      player.heldItemMaxUses = 0;
-      player.heldItem = null;
+      consumeOneHeldItemUse(player, world);
       player.canHitCancel = false;
       player.actionState = 'item_use';
       player.actionTick = 0;
@@ -227,9 +243,9 @@ export function triggerHeldItem(
         emoji: stats.emoji,
         ttl: stats.mineTtlSec,
         tag: 'spring_mine',
-        damage: stats.damage,
-        baseKb: stats.baseKb,
-        kbScaling: stats.kbScaling,
+        damage: Math.round(stats.damage * dmgMult),
+        baseKb: Math.round(stats.baseKb * kbMult),
+        kbScaling: Math.round(stats.kbScaling * kbMult),
         angleDeg: -86,
         gravityScale: 0.85,
         armedTimer: stats.armedDelaySec,

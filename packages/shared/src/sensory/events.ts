@@ -53,6 +53,8 @@ export const PARTICLE_PRESETS = [
   'loot_fountain',
   'magic_cast_burst',
   'level_up_pillar',
+  // Ink Forge Sketchcraft FX
+  'chalk_dust',
 ] as const;
 
 export type ParticlePreset = (typeof PARTICLE_PRESETS)[number];

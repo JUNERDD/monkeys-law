@@ -164,12 +164,15 @@ class FakeMediaAudio implements MediaAudioElementLike {
 }
 
 describe('SfxEngine (Arena SFX + Gemini BGM + Bilingual Referee Announcer)', () => {
-  it('synthesizes all 66 SfxId values (12 Mod + 54 Engine/Arena/Destruction/Action/Arcade/Character) cleanly', () => {
+  it('synthesizes all 69 SfxId values (12 Mod + 57 Engine/Arena/Destruction/Action/Arcade/Character/Sketch) cleanly', () => {
     expect(MOD_SFX_IDS).toHaveLength(12);
-    expect(ENGINE_SFX_IDS).toHaveLength(54);
-    expect(SFX_IDS).toHaveLength(66);
+    expect(ENGINE_SFX_IDS).toHaveLength(57);
+    expect(SFX_IDS).toHaveLength(69);
     expect(SfxEngine.getSupportedSfxIds()).toEqual(SFX_IDS);
     for (const sfxId of [
+      'chalk_draw',
+      'chalk_peel',
+      'chalk_erase',
       'wood_crack',
       'wood_shatter',
       'stone_crack',

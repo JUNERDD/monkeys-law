@@ -24,6 +24,7 @@ import {
   drawBreakableWallPlatform,
   drawPassthroughArchitecturalPlatform,
 } from './platformSpecials.js';
+import { drawInkSketchPlatform } from '../sketch/sketchSpriteCache.js';
 
 /**
  * Draws all multi-tiered arena side-view platforms with stylized Flash-arcade architecture
@@ -75,6 +76,25 @@ export function drawPlatformsLayer(
     if (isDestructible && (plat.state === 'cracked' || damageRatio > 0.35)) {
       const amp = plat.state === 'cracked' ? 2.2 : 1.1 * damageRatio;
       ctx.translate(Math.sin(time * 58 + plat.x) * amp, Math.cos(time * 67 + plat.y) * amp * 0.6);
+    }
+
+    if (
+      plat.styleTag === 'ink_platform' ||
+      plat.styleTag === 'ink_wall' ||
+      plat.styleTag === 'ink_spring'
+    ) {
+      drawInkSketchPlatform(ctx, plat, time, maxSpriteScale);
+      if (
+        isDestructible &&
+        (plat.state === 'cracked' || damageRatio > 0.02) &&
+        plat.hp !== undefined &&
+        plat.maxHp !== undefined &&
+        plat.hp < plat.maxHp
+      ) {
+        drawCompactHpBar(ctx, plat.w, plat.h, plat.hp / plat.maxHp);
+      }
+      ctx.restore();
+      continue;
     }
 
     switch (plat.kind) {

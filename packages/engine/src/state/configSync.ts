@@ -96,6 +96,9 @@ export function buildUpdatedRoomConfig(
     ...(patch.campaignMissionId !== undefined
       ? { campaignMissionId: normalizeCampaignMissionId(patch.campaignMissionId) }
       : {}),
+    ...(patch.sketchDisplayMode !== undefined
+      ? { sketchDisplayMode: patch.sketchDisplayMode }
+      : {}),
   };
 
   if (!isPveMatchMode(next.matchMode)) {

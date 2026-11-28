@@ -151,6 +151,16 @@ export function dispatchRoomSideEffects(
         break;
       }
 
+      case 'SKETCH_DEFINED': {
+        ctx.broadcast({
+          type: 'SKETCH_DEFINED',
+          sketch: effect.sketch,
+          ...(effect.peelX !== undefined ? { peelX: effect.peelX } : {}),
+          ...(effect.peelY !== undefined ? { peelY: effect.peelY } : {}),
+        });
+        break;
+      }
+
       case 'PVE_STORY_BRIEFING_REQUESTED': {
         ctx.pveDirector.startStoryBriefing(effect);
         break;

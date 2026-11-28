@@ -60,6 +60,19 @@ export function routeSoloClientMessage(host: SoloRouterHost, msg: ClientMessage)
       host.machine.ingestInput(playerId, msg);
       return;
 
+    case 'COMMIT_SKETCH': {
+      const payload = {
+        ...(msg.strokes !== undefined ? { strokes: msg.strokes } : {}),
+        ...(msg.gamepadPreset !== undefined ? { gamepadPreset: msg.gamepadPreset } : {}),
+        ...(msg.color !== undefined ? { color: msg.color } : {}),
+      };
+      const res = host.machine.commitSketch(playerId, payload);
+      if (res.ok) {
+        host.sideEffects.dispatch(host.machine.drainPendingSideEffects());
+      }
+      return;
+    }
+
     case 'SELECT_FIGHTER': {
       if (!isFighterId(msg.fighterId)) {
         sendError(host, 'INVALID_MESSAGE', 'Unknown fighter archetype.');

@@ -103,6 +103,9 @@ export function resolvePlayerPlatforms(
         landedPlatform = null;
         launchedByFixture = true;
         activateStageFixture(plat, 0.25);
+        if (plat.sketchSpringUsesLeft !== undefined) {
+          plat.sketchSpringUsesLeft = Math.max(0, plat.sketchSpringUsesLeft - 1);
+        }
         world.events.push(
           { k: 'sfx', id: 'boing', x: plat.x, y: plat.y },
           { k: 'fx', preset: 'ring', x: plat.x, y: box.top, color: '#38BDF8', count: 1 },

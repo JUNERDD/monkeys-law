@@ -30,6 +30,7 @@ import type { ParticleSystem } from './particleSystem.js';
 import type { SpeechBubblePool } from './speechBubblePool.js';
 import { drawStageMinimap } from './stageMinimap.js';
 import type { ResolvedGraphicsProfile, WorldBounds } from './types.js';
+import { drawSketchWorldOverlays } from '../sketch/sketchOverlayDraw.js';
 
 const ZERO_SHAKE = { shakeX: 0, shakeY: 0 } as const;
 const ZERO_IMPULSE = { x: 0, y: 0 } as const;
@@ -235,6 +236,9 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   }
 
   particleSystem.draw(ctx, viewport);
+  if (!isAttractMode) {
+    drawSketchWorldOverlays(ctx, localPlayer, nowMs, locale);
+  }
   speechBubbles.draw(ctx, viewport);
   ctx.restore();
 

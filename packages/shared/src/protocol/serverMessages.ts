@@ -9,6 +9,7 @@ import {
 import { MAX_ACTIVE_RULES } from '../constants/modLimits.js';
 import { FighterIdSchema } from '../fighters.js';
 import { ActiveRuleSlotSchema, DeckPreviewSchema, MatchAwardSchema } from '../rules.js';
+import { SKETCH_MAX_ROOM_DEFINITIONS, SketchVectorDefSchema } from '../sketch/types.js';
 import { WireEncodingSchema } from './clientMessages.js';
 import {
   GamePhaseSchema,
@@ -95,6 +96,7 @@ export const RoomStatePayloadSchema = z
     awards: z.array(MatchAwardSchema).optional(),
     loadedDeck: DeckPreviewSchema.nullable().optional(),
     pveState: PackedPveStateSchema.optional(),
+    sketches: z.array(SketchVectorDefSchema).max(SKETCH_MAX_ROOM_DEFINITIONS).optional(),
   })
   .strict();
 
@@ -210,6 +212,15 @@ export const PongMessageSchema = z
   })
   .strict();
 
+export const SketchDefinedMessageSchema = z
+  .object({
+    type: z.literal('SKETCH_DEFINED'),
+    sketch: SketchVectorDefSchema,
+    peelX: z.number().finite().optional(),
+    peelY: z.number().finite().optional(),
+  })
+  .strict();
+
 export const ServerMessageSchema = z.discriminatedUnion('type', [
   WelcomeMessageSchema,
   RoomStateMessageSchema,
@@ -220,6 +231,7 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
   WishProgressMessageSchema,
   ServerErrorMessageSchema,
   PongMessageSchema,
+  SketchDefinedMessageSchema,
 ]);
 
 export type WelcomeMessage = z.infer<typeof WelcomeMessageSchema>;
@@ -231,4 +243,5 @@ export type LlmStatusMessage = z.infer<typeof LlmStatusMessageSchema>;
 export type WishProgressMessage = z.infer<typeof WishProgressMessageSchema>;
 export type ServerErrorMessage = z.infer<typeof ServerErrorMessageSchema>;
 export type PongMessage = z.infer<typeof PongMessageSchema>;
+export type SketchDefinedMessage = z.infer<typeof SketchDefinedMessageSchema>;
 export type ServerMessage = z.infer<typeof ServerMessageSchema>;

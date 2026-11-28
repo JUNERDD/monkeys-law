@@ -22,11 +22,13 @@ import type {
   RuleDeckEntry,
   RuleDeckSnapshot,
   SensoryEvent,
+  SketchCommitPayload,
   WishSlotStatus,
 } from '@monkeys-law/shared';
 import { CircuitBreaker } from '../sim/circuitBreaker.js';
 import { ingestPlayerInput } from '../sim/physics.js';
 import { ResourceQuotaTracker } from '../sim/quotaTracker.js';
+import { commitPlayerSketch, type CommitSketchResult } from '../sim/sketch.js';
 import type { PlayerInput, WorldState } from '../sim/world.js';
 import { buildInitialRoomConfig, type SyncWorldConfigOptions } from './configSync.js';
 import {
@@ -214,6 +216,13 @@ export class MatchMachine {
   ingestInput(playerId: string, input: PlayerInput): boolean {
     return ingestPlayerInput(this.world, playerId, input);
   }
+  commitSketch(playerId: string, payload: SketchCommitPayload): CommitSketchResult {
+    const res = commitPlayerSketch(this.world, playerId, payload);
+    for (const item of this.world.pendingDefinedSketches.splice(0)) {
+      this.pendingSideEffects.push({ type: 'SKETCH_DEFINED', ...item });
+    }
+    return res;
+  }
   startMatch(): {
     readonly ok: boolean;
     readonly reason?: 'INVALID_PHASE' | 'INSUFFICIENT_COMBATANTS';
@@ -329,6 +338,9 @@ export class MatchMachine {
         this.dirtyRoomState = false;
       },
       isRoomStateDirty: () => this.dirtyRoomState,
+      pushSideEffect: (effect) => {
+        this.pendingSideEffects.push(effect);
+      },
       drainSideEffects: () => this.drainPendingSideEffects(),
       onAutoReplay: () => this.playAgain('replay'),
     });

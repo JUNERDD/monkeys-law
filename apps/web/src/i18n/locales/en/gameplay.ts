@@ -54,6 +54,11 @@ export const EN_GAMEPLAY_MESSAGES: GameplayMessages = {
     aiChaosWishes: 'AI chaos wishes',
     pureDeckReplay: 'Pure deck replay',
     pureDeckReplayDesc: 'Skip wish phases and keep this deck',
+    sketchDisplayMode: 'Ink sketch style',
+    sketchDisplayModeDesc:
+      'Stylized cleans strokes into safe cel silhouettes; Raw shows exact player ink',
+    sketchStyleStylized: 'Stylized',
+    sketchStyleRaw: 'Raw Ink',
   },
   wishModal: {
     titleCompose: 'Bend the arena rules',
@@ -149,6 +154,8 @@ export const EN_GAMEPLAY_MESSAGES: GameplayMessages = {
     skill2Short: '↑K',
     skill3Short: 'I',
     ultShort: 'U',
+    chalkShort: 'INK',
+    chalkDrawHint: 'Hold V + Drag · B Color',
   },
   matchAwards: {
     title: 'Final podium and awards',

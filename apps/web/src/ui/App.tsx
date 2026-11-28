@@ -29,6 +29,7 @@ import { useArenaCanvasLoop } from './app/useArenaCanvasLoop.js';
 import { useArenaSessionState } from './app/useArenaSessionState.js';
 import { useMatchMenuEscape } from './app/useMatchMenuEscape.js';
 import { useRoomActions } from './app/useRoomActions.js';
+import { useSketchInputBridge } from './app/useSketchInputBridge.js';
 import { getNextCameraMode } from './cameraMode.js';
 import { findActiveBoss, hasActiveChapterBoss } from './PhaseBanners.js';
 import { StartScreen } from './StartScreen.js';
@@ -148,6 +149,8 @@ function ArenaApp(): JSX.Element {
     modalBlocking,
     pauseCanvasRender,
   });
+
+  useSketchInputBridge(s, modalBlocking);
 
   const canOpenServerProviders = Boolean(
     s.providerAccess && (s.providerAccess.canManage || s.providerAccess.requiresToken),

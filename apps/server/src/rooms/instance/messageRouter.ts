@@ -17,6 +17,7 @@ import type { RoomClientRegistry } from './clientRegistry.js';
 import type { PveDirectorCoordinator } from './pveDirectorCoordinator.js';
 import { routePveClientMessage } from './pveMessageHandlers.js';
 import { routePveTownClientMessage } from './pveTownMessageHandlers.js';
+import { routeCommitSketchMessage } from './sketchMessageHandler.js';
 import { VIBE_REACT_COOLDOWN_MS, VOTE_EVICT_COOLDOWN_MS } from './types.js';
 import type { WishCompileCoordinator } from './wishCoordinator.js';
 
@@ -94,6 +95,9 @@ export function routeRoomClientMessage(
 
     case 'INPUT':
       ctx.machine.ingestInput(playerId, msg);
+      return;
+    case 'COMMIT_SKETCH':
+      routeCommitSketchMessage(ctx, socket, playerId, msg);
       return;
 
     case 'UPDATE_ROOM_CONFIG': {

@@ -64,6 +64,8 @@ export function writePackedPlayer(w: BinaryWriter, p: PackedPlayer): void {
       p.speedMult,
       p.jumpMult,
       p.gravityMult,
+      p.chalk,
+      p.heldSketchId,
     ),
   );
 
@@ -119,6 +121,8 @@ export function writePackedPlayer(w: BinaryWriter, p: PackedPlayer): void {
   if (p.speedMult !== undefined) w.num(p.speedMult);
   if (p.jumpMult !== undefined) w.num(p.jumpMult);
   if (p.gravityMult !== undefined) w.num(p.gravityMult);
+  if (p.chalk !== undefined) w.num(p.chalk);
+  if (p.heldSketchId !== undefined) w.str(p.heldSketchId);
 }
 
 export function readPackedPlayer(r: BinaryReader): PackedPlayer | null {
@@ -127,7 +131,7 @@ export function readPackedPlayer(r: BinaryReader): PackedPlayer | null {
   const color = r.str(4, 16);
   const bf = r.u16();
   const opt = r.u32();
-  if (!r.check((bf & 0xfc00) === 0 && (opt & 0xc0000000) === 0)) return null;
+  if (!r.check((bf & 0xfc00) === 0)) return null;
 
   const lifecycle = r.en(PLAYER_LIFECYCLES);
   const fighterId = r.en(FIGHTER_IDS);
@@ -211,5 +215,7 @@ export function readPackedPlayer(r: BinaryReader): PackedPlayer | null {
   if (opt & (1 << 27)) p.speedMult = r.numIn(0, 10, true);
   if (opt & (1 << 28)) p.jumpMult = r.numIn(0, 10, true);
   if (opt & (1 << 29)) p.gravityMult = r.numIn(0, 10);
+  if (opt & (1 << 30)) p.chalk = r.numIn(0, 100);
+  if (((opt >>> 31) & 1) !== 0) p.heldSketchId = r.str(1, 32);
   return r.failed ? null : p;
 }

@@ -21,6 +21,11 @@ import {
 import type { Locale, TranslationMessages } from '../../i18n/index.js';
 import type { ArenaRenderer } from '../../render/arenaRenderer.js';
 import type { SnapshotInterpolator } from '../../render/interpolator.js';
+import {
+  clearSketchRenderStore,
+  registerDefinedSketch,
+  syncRoomSketches,
+} from '../../render/sketch/sketchStore.js';
 import type {
   ConnectionState,
   GameTransport,
@@ -91,6 +96,7 @@ export function resetRoomSessionState(
   refs.latestLocalPlayerRef.current = null;
   refs.sampledLocalPlayerRef.current = null;
   interpolator.reset();
+  clearSketchRenderStore();
   refs.rendererRef.current?.clearEffects();
   deps.setLocalPlayerId(null);
   deps.setRoomState(null);
@@ -179,6 +185,7 @@ export function createTransportCallbacks(deps: TransportCallbackDeps): GameTrans
         refs.lastCountdownSecRef.current = null;
       }
       deps.setRoomState(msg.state);
+      syncRoomSketches(msg.state.sketches, msg.state.config.sketchDisplayMode);
       deps.setHudSnapshot((prev) => reconcileHudSnapshotWithRoomState(prev, msg.state));
       deps.setWishSlotsOverride(null);
       const returnedFromActivePveRun =
@@ -236,6 +243,9 @@ export function createTransportCallbacks(deps: TransportCallbackDeps): GameTrans
     },
     onWishProgress: (msg) => {
       deps.setWishSlotsOverride(msg.slots);
+    },
+    onSketchDefined: (msg) => {
+      registerDefinedSketch(msg.sketch, msg.peelX ?? 0, msg.peelY ?? 0);
     },
     onServerError: (msg) => {
       deps.setErrorBanner(localizeServerError(msg.code, msg.message, refs.localeRef.current));

@@ -226,6 +226,7 @@ export function canonicalizePveRoomConfig(
   const rawDifficulty = patch?.difficulty ?? config.difficulty;
   const normalizedDifficulty =
     rawDifficulty !== undefined ? normalizeDifficultyLevel(rawDifficulty) : undefined;
+  const sketchDisplayMode = patch?.sketchDisplayMode ?? config.sketchDisplayMode;
 
   if (!isPveMatchMode(effectiveMatchMode)) {
     const mapId = normalizeMapId(patch?.mapId ?? config.mapId);
@@ -238,6 +239,7 @@ export function canonicalizePveRoomConfig(
       mapId,
       ...(normalizedDifficulty !== undefined ? { difficulty: normalizedDifficulty } : {}),
       ...(campaignMissionId !== undefined ? { campaignMissionId } : {}),
+      ...(sketchDisplayMode !== undefined ? { sketchDisplayMode } : {}),
     };
   }
 

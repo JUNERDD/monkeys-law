@@ -21,6 +21,7 @@ import {
   type TickPhysicsEvents,
 } from './physics.js';
 import { stepPveSimulation } from './pve.js';
+import { stepSketchBots } from './sketch.js';
 import type { ResourceQuotaTracker } from './quotaTracker.js';
 import { buildServerSnapshot, buildWorldView } from './snapshot.js';
 import { dispatchSingleModHook, type ModHookExecutionRecord } from './step/modHookDispatch.js';
@@ -269,6 +270,7 @@ export function stepSimulationCore(world: WorldState, options: StepOptions): Ste
 
   sanitizeAllStoredInputs(world);
   stepBots(world);
+  stepSketchBots(world);
 
   const wasSuddenDeath = world.arena.suddenDeath;
   const preStepEvents = createEmptyTickPhysicsEvents();

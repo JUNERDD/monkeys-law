@@ -47,6 +47,7 @@ export class InputController {
   };
 
   private mouseLeftDown = false;
+  private suppressMouseAttack = false;
   private seq = 0;
   private paused = false;
   private beltScrollMode = false;
@@ -74,6 +75,14 @@ export class InputController {
 
   setBeltScrollMode(enabled: boolean): void {
     this.beltScrollMode = enabled;
+  }
+
+  setSuppressMouseAttack(suppressed: boolean): void {
+    this.suppressMouseAttack = suppressed;
+    if (suppressed && this.mouseLeftDown) {
+      this.mouseLeftDown = false;
+      markActionReleased(this.latches, 'attack');
+    }
   }
 
   isBeltScrollMode(): boolean {
@@ -265,7 +274,7 @@ export class InputController {
     ev: Pick<MouseEvent, 'button' | 'clientX' | 'clientY'> & { preventDefault?: () => void },
   ): void => {
     this.options.onUserGesture?.();
-    if (this.isPaused()) return;
+    if (this.isPaused() || this.suppressMouseAttack) return;
     this.aim.pointerX = ev.clientX;
     this.aim.pointerY = ev.clientY;
     recomputeAimFromPointer(this.aim, this.options);

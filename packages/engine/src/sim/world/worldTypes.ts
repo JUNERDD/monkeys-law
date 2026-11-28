@@ -13,6 +13,7 @@ import type {
   PveLootKind,
   PveMountKind,
   SensoryEvent,
+  SketchVectorDef,
   VisualPhase,
   VisualShape,
   ZoneEffect,
@@ -256,6 +257,13 @@ export interface WorldState {
   pveRng: () => number;
   nextMapEntitySeq: number;
   nextEngineEntitySeq: number;
+  sketches: SketchVectorDef[];
+  nextSketchSeq: number;
+  pendingDefinedSketches: {
+    readonly sketch: SketchVectorDef;
+    readonly peelX?: number;
+    readonly peelY?: number;
+  }[];
   pve: PveWorldRuntimeState | null;
 }
 

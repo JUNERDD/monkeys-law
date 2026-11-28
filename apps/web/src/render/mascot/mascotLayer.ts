@@ -20,6 +20,7 @@ import type { MascotSpringStore } from './mascotSprings.js';
 import { drawVectorCelRimAccent, sortMascotBucketByDepth } from './mascotSpriteDraw.js';
 import { drawStatusRings } from './mascotStatusOverlays.js';
 import { drawHeroCompanion } from './pveCompanionAndLootDraw.js';
+import { drawHeldSketchWeapon } from '../sketch/sketchSpriteCache.js';
 
 function getEffectiveVisualRadius(p: PackedPlayer): number {
   return Math.max(12, p.radius);
@@ -212,7 +213,12 @@ export function drawPlayersLayer(
         drawVectorCelRimAccent(ctx, visualR, theme);
 
         if (p.lifecycle === 'ALIVE' && visibleWeapon) {
-          drawHeldWeaponInHand(ctx, visualR, visibleWeapon, handRig, time, maxSpriteScale);
+          if (
+            !p.heldSketchId ||
+            !drawHeldSketchWeapon(ctx, p.heldSketchId, visualR, handRig, time, maxSpriteScale)
+          ) {
+            drawHeldWeaponInHand(ctx, visualR, visibleWeapon, handRig, time, maxSpriteScale);
+          }
         } else if (p.lifecycle === 'ALIVE') {
           drawDefaultFighterAccessory(ctx, p, visualR, handRig, time);
         }

@@ -237,6 +237,17 @@ export function resolveParticleAtlasMeta(p: PooledParticle): ParticleAtlasSprite
           : 'poison_glob_b'
         : 'wind_chevron_cyan';
       break;
+    case 'chalk_dust':
+      id = CYAN_COLORS.has(c)
+        ? 'spark_cyan'
+        : GOLD_COLORS.has(c)
+          ? 'dust_warm'
+          : v % 2 === 0
+            ? 'dust_tan'
+            : 'dust_slate';
+      scale = 0.78;
+      noRotate = id === 'dust_warm' || id === 'dust_tan' || id === 'dust_slate';
+      break;
     default:
       id = null;
       break;

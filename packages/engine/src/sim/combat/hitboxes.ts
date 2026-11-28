@@ -123,10 +123,22 @@ export function getActiveAttackHitbox(player: PlayerState): ResolvedHitbox | nul
       if (!wKind) {
         return null;
       }
-      const spec = getWeaponDef(wKind).meleeSpec;
-      if (!spec) {
+      const baseSpec = getWeaponDef(wKind).meleeSpec;
+      if (!baseSpec) {
         return null;
       }
+      const sm = player.heldSketchSpec;
+      const spec =
+        sm && sm.weaponKind === wKind
+          ? {
+              ...baseSpec,
+              damage: Math.round(baseSpec.damage * sm.damageMult),
+              baseKb: Math.round(baseSpec.baseKb * sm.kbMult),
+              kbScaling: Math.round(baseSpec.kbScaling * sm.kbMult),
+              range: Math.round(baseSpec.range * sm.rangeMult),
+              radius: Math.round(baseSpec.radius * sm.rangeMult),
+            }
+          : baseSpec;
       return fromSpec(spec, wKind, player.facing * (spec.range * 0.72), -4, 0, {
         ...(spec.shieldBreakMult !== undefined ? { shieldBreakMult: spec.shieldBreakMult } : {}),
         isWeaponHit: true,

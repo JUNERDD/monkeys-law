@@ -51,21 +51,23 @@ export function LobbyMissionPickerPopover({
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#181412] pb-3">
           <div className="flex flex-wrap items-center gap-2">
-            {modeOptions.slice(1).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                disabled={!isHost}
-                onClick={() => onSelectModeGroup(opt.id)}
-                className={`va-text-sm cursor-pointer rounded-lg px-3 py-1 font-extrabold disabled:cursor-default ${
-                  modeGroup === opt.id
-                    ? 'border-2 border-[#181412] bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-[0_2px_0_#12100e]'
-                    : 'va-hardware-switch text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+            {modeOptions
+              .filter((opt) => opt.id === 'pve_campaign' || opt.id === 'pve_side_quest')
+              .map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={!isHost}
+                  onClick={() => onSelectModeGroup(opt.id)}
+                  className={`va-text-sm cursor-pointer rounded-lg px-3 py-1 font-extrabold disabled:cursor-default ${
+                    modeGroup === opt.id
+                      ? 'border-2 border-[#181412] bg-[var(--accent-primary)] text-[var(--accent-ink)] shadow-[0_2px_0_#12100e]'
+                      : 'va-hardware-switch text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             {onOpenWorldMap && (
               <button
                 type="button"

@@ -5,9 +5,12 @@ export const EN_PVE_MESSAGES: PveMessages = {
     modeLabel: 'Game mode',
     modeAria: 'Select game mode',
     modePvp: 'PvP Arena',
+    modeSketchBrawl: 'Ink Forge',
     modeCoopStory: 'Co-op Story',
     modeSideQuests: 'Side Quests',
     modePvpDesc: 'Classic multi-tier platform brawler with Monkey Paw AI rules.',
+    modeSketchBrawlDesc:
+      'Real-time Ink Forge PvP: hold V + drag to sketch platforms, walls, springs & custom weapons mid-fight.',
     modeCoopDesc: '16-Chapter 2h+ online co-op story campaign across 6 realms & Sanctuary Towns.',
     modeSideQuestDesc: '6 optional trial missions granting guaranteed Legendary Relics.',
     difficultyLabel: 'Difficulty',

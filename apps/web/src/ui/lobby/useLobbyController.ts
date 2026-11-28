@@ -160,6 +160,11 @@ export function useLobbyController({
       setActiveDrawer((curr) => (curr === 'mission' ? 'none' : curr));
       return;
     }
+    if (nextGroup === 'sketch_brawl') {
+      onUpdateConfig({ matchMode: 'sketch_brawl' });
+      setActiveDrawer((curr) => (curr === 'mission' ? 'none' : curr));
+      return;
+    }
     if (nextGroup === 'pve_campaign') {
       const targetId: CampaignMissionId = !activeMission.isSideQuest
         ? activeMission.id

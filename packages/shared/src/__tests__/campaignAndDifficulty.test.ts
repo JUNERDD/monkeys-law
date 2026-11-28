@@ -508,6 +508,7 @@ describe('Audio Paths, Protocol Extensions & Zod .default() Trap Invariant', () 
   it('validates extended modes, phases, awards, all 6 new PvE ClientMessages, and PackedPveStateSchema', () => {
     expect(MATCH_MODES).toEqual([
       'standard',
+      'sketch_brawl',
       'deck',
       'pure_deck_replay',
       'pve_campaign',

@@ -125,6 +125,9 @@ export const PackedPlayerSchema = z
     speedMult: z.number().finite().positive().max(10).optional(),
     jumpMult: z.number().finite().positive().max(10).optional(),
     gravityMult: z.number().finite().nonnegative().max(10).optional(),
+    // Ink Forge Sketchcraft Telemetry (Uses remaining bits 30..31 of PackedPlayer bin_v1 optMask)
+    chalk: z.number().finite().min(0).max(100).optional(),
+    heldSketchId: z.string().min(1).max(32).optional(),
   })
   .strict();
 

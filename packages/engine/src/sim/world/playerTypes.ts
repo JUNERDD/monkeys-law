@@ -12,6 +12,7 @@ import type {
   PlayerModKey,
   PlayerModValueMap,
   PveMountKind,
+  SketchWeaponModSpec,
 } from '@monkeys-law/shared';
 import type { InstantiatedPlatform, InstantiatedProp } from '../stageLayouts.js';
 
@@ -211,11 +212,16 @@ export interface PlayerState {
   victimComboResetTicks: number;
   counterStanceTicks: number;
 
-  // Held stage item
+  // Held stage item & Ink Forge sketch state
   heldItem: MapPickupKind | null;
   heldItemUses: number;
   heldItemMaxUses: number;
   activeWeaponKind: MapPickupKind | null;
+  chalk: number;
+  sketchCooldownTicks: number;
+  sketchShieldTicks: number;
+  heldSketchId: string | null;
+  heldSketchSpec: SketchWeaponModSpec | null;
 
   // KO tracking
   koType: KoType | null;

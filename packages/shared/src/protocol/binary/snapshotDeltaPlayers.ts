@@ -19,7 +19,7 @@ import type { CachedPlayerStatic } from './snapshotDeltaTypes.js';
 // Split Static / Dynamic Player Codec for `0x93` Roster Deduplication
 // ---------------------------------------------------------------------------
 
-const MAX_DYNAMIC_OPT_MASK = 0x01ffffff; // 25 dynamic optional fields (bits 0..24)
+const MAX_DYNAMIC_OPT_MASK = 0x07ffffff; // 27 dynamic optional fields (bits 0..26)
 
 export function writePlayerStatic(w: BinaryWriter, p: PackedPlayer): void {
   w.u8(
@@ -111,6 +111,8 @@ export function writePlayerDynamic(w: BinaryWriter, p: PackedPlayer): void {
       p.speedMult,
       p.jumpMult,
       p.gravityMult,
+      p.chalk,
+      p.heldSketchId,
     ),
   );
 
@@ -160,6 +162,8 @@ export function writePlayerDynamic(w: BinaryWriter, p: PackedPlayer): void {
   if (p.speedMult !== undefined) w.num(p.speedMult);
   if (p.jumpMult !== undefined) w.num(p.jumpMult);
   if (p.gravityMult !== undefined) w.num(p.gravityMult);
+  if (p.chalk !== undefined) w.num(p.chalk);
+  if (p.heldSketchId !== undefined) w.str(p.heldSketchId);
 }
 
 export function readPlayerDynamic(r: BinaryReader, stat: CachedPlayerStatic): PackedPlayer | null {
@@ -249,6 +253,8 @@ export function readPlayerDynamic(r: BinaryReader, stat: CachedPlayerStatic): Pa
   if (opt & (1 << 22)) p.speedMult = r.numIn(0, 10, true);
   if (opt & (1 << 23)) p.jumpMult = r.numIn(0, 10, true);
   if (opt & (1 << 24)) p.gravityMult = r.numIn(0, 10);
+  if (opt & (1 << 25)) p.chalk = r.numIn(0, 100);
+  if (opt & (1 << 26)) p.heldSketchId = r.str(1, 32);
 
   return r.failed ? null : p;
 }

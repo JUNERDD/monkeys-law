@@ -10,6 +10,7 @@ export * from './sim/circuitBreaker.js';
 export * from './sim/commandApplier.js';
 export * from './sim/bots.js';
 export * from './sim/pve.js';
+export * from './sim/sketch.js';
 export * from './sim/snapshot.js';
 export * from './sim/step.js';
 export * from './state/matchMachine.js';

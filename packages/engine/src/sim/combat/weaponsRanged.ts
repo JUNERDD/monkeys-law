@@ -9,13 +9,14 @@ import { spawnEngineProjectile } from './combatTypes.js';
 import { consumeOneHeldItemUse } from './weaponGrants.js';
 
 function beginRangedWeaponUse(
+  world: WorldState,
   player: PlayerState,
   activeWeaponKind: MapPickupKind | null,
   fireCooldown: number,
   durationTicks: number,
 ): void {
   player.activeWeaponKind = activeWeaponKind;
-  consumeOneHeldItemUse(player);
+  consumeOneHeldItemUse(player, world);
   player.itemFireCooldown = fireCooldown;
   player.canHitCancel = false;
   player.actionState = 'item_use';
@@ -35,10 +36,15 @@ export function triggerRangedHeldWeapon(
     return false;
   }
 
+  const sm = player.heldSketchSpec;
+  const dmgMult = sm?.damageMult ?? 1;
+  const kbMult = sm?.kbMult ?? 1;
+  const projMult = sm?.projectileSpeedMult ?? 1;
+
   switch (item) {
     case 'slime_blaster': {
       const stats = STAGE_ITEM_STATS.slime_blaster;
-      beginRangedWeaponUse(player, null, stats.fireCooldownSec, 5);
+      beginRangedWeaponUse(world, player, null, stats.fireCooldownSec, 5);
       const id = `eng_slime_${world.nextEngineEntitySeq++}`;
       spawnEngineProjectile(world, {
         id,
@@ -48,7 +54,7 @@ export function triggerRangedHeldWeapon(
         ownerPlayerId: player.id,
         x: player.x + player.facing * (player.radius + 14),
         y: player.y - 2,
-        vx: player.facing * stats.projectileSpeed,
+        vx: player.facing * stats.projectileSpeed * projMult,
         vy: 0,
         radius: 11,
         solid: false,
@@ -57,9 +63,9 @@ export function triggerRangedHeldWeapon(
         emoji: '🟢',
         ttl: 1.25,
         tag: 'slime_shot',
-        damage: stats.damage,
-        baseKb: stats.baseKb,
-        kbScaling: stats.kbScaling,
+        damage: Math.round(stats.damage * dmgMult),
+        baseKb: Math.round(stats.baseKb * kbMult),
+        kbScaling: Math.round(stats.kbScaling * kbMult),
         angleDeg: -22,
         gravityScale: 0,
         isWeaponHit: true,
@@ -80,8 +86,11 @@ export function triggerRangedHeldWeapon(
 
     case 'railgun': {
       const stats = STAGE_ITEM_STATS.railgun;
-      beginRangedWeaponUse(player, 'railgun', 0.4, stats.telegraphTicks + 4);
-      const telegraphSec = stats.telegraphTicks * DT;
+      const telegraphTicks = sm?.scopedLaser
+        ? Math.max(2, stats.telegraphTicks - 2)
+        : stats.telegraphTicks;
+      beginRangedWeaponUse(world, player, 'railgun', 0.4, telegraphTicks + 4);
+      const telegraphSec = telegraphTicks * DT;
       const bounds = getWorldClampBounds(world);
       const beamCenterX = clamp(
         player.x + player.facing * (stats.beamWidth * 0.5 + player.radius * 0.6),
@@ -118,9 +127,9 @@ export function triggerRangedHeldWeapon(
         activeTtlSec: stats.beamTtlSec,
         dirX: player.facing,
         dirY: 0,
-        damage: stats.damage,
-        baseKb: stats.baseKb,
-        kbScaling: stats.kbScaling,
+        damage: Math.round(stats.damage * dmgMult),
+        baseKb: Math.round(stats.baseKb * kbMult),
+        kbScaling: Math.round(stats.kbScaling * kbMult),
         angleDeg: -20,
         hitTargetIds: new Set<string>(),
         isWeaponHit: true,
@@ -131,7 +140,7 @@ export function triggerRangedHeldWeapon(
 
     case 'frost_staff': {
       const stats = STAGE_ITEM_STATS.frost_staff;
-      beginRangedWeaponUse(player, 'frost_staff', 0.22, 6);
+      beginRangedWeaponUse(world, player, 'frost_staff', 0.22, 6);
       const id = `eng_frost_${world.nextEngineEntitySeq++}`;
       spawnEngineProjectile(world, {
         id,
@@ -178,7 +187,7 @@ export function triggerRangedHeldWeapon(
 
     case 'boomerang': {
       const stats = STAGE_ITEM_STATS.boomerang;
-      beginRangedWeaponUse(player, 'boomerang', 0.24, 6);
+      beginRangedWeaponUse(world, player, 'boomerang', 0.24, 6);
       const id = `eng_boom_${world.nextEngineEntitySeq++}`;
       spawnEngineProjectile(world, {
         id,
@@ -216,7 +225,7 @@ export function triggerRangedHeldWeapon(
 
     case 'lightning_rod': {
       const stats = STAGE_ITEM_STATS.lightning_rod;
-      beginRangedWeaponUse(player, 'lightning_rod', 0.32, 8);
+      beginRangedWeaponUse(world, player, 'lightning_rod', 0.32, 8);
       const bounds = getWorldClampBounds(world);
       const strikeX = clamp(
         player.x + player.facing * stats.strikeOffsetX,

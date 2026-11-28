@@ -195,6 +195,7 @@ export function buildMatchRoomStatePayload(
     ...(awards !== undefined ? { awards: [...awards] } : {}),
     loadedDeck: originalDeck ? toDeckPreview(originalDeck) : null,
     ...(pveState !== undefined ? { pveState } : {}),
+    ...(world.sketches.length > 0 ? { sketches: world.sketches.slice() } : {}),
   };
 }
 
@@ -209,6 +210,7 @@ export interface RunMatchTickContext {
   readonly pendingSensoryEvents: SensoryEvent[];
   readonly resetDirtyRoomState: () => void;
   readonly isRoomStateDirty: () => boolean;
+  readonly pushSideEffect: (effect: MatchSideEffect) => void;
   readonly drainSideEffects: () => MatchSideEffect[];
   readonly onAutoReplay: () => void;
 }
@@ -231,6 +233,18 @@ export function runMatchMachineTick(ctx: RunMatchTickContext): MatchTickResult {
 
   ctx.subsystems.wishFlow.trackRoundIntroCountdown(introSecBefore);
   advanceMatchPhase(ctx.lifecycleCtx, core.roundShouldEnd, ctx.onAutoReplay);
+
+  if (world.pendingDefinedSketches.length > 0) {
+    const queued = world.pendingDefinedSketches.splice(0);
+    for (const item of queued) {
+      ctx.pushSideEffect({
+        type: 'SKETCH_DEFINED',
+        sketch: item.sketch,
+        ...(item.peelX !== undefined ? { peelX: item.peelX } : {}),
+        ...(item.peelY !== undefined ? { peelY: item.peelY } : {}),
+      });
+    }
+  }
 
   const phaseChanged = world.phase !== previousPhase;
   const dirty = ctx.isRoomStateDirty();

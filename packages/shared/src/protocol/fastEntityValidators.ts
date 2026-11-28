@@ -88,6 +88,8 @@ const PLAYER_OPT_KEYS = [
   'speedMult',
   'jumpMult',
   'gravityMult',
+  'chalk',
+  'heldSketchId',
 ] as const;
 
 const PLATFORM_OPT_KEYS = [
@@ -228,6 +230,8 @@ export function isValidFastPlayer(val: unknown): boolean {
     (val.speedMult === undefined || (isPosNum(val.speedMult) && val.speedMult <= 10)) &&
     (val.jumpMult === undefined || (isPosNum(val.jumpMult) && val.jumpMult <= 10)) &&
     (val.gravityMult === undefined || (isNonNegNum(val.gravityMult) && val.gravityMult <= 10)) &&
+    (val.chalk === undefined || isFiniteInRange(val.chalk, 0, 100)) &&
+    (val.heldSketchId === undefined || isStrLen(val.heldSketchId, 1, 32)) &&
     hasOnlyKnownKeys(val, 40, PLAYER_OPT_KEYS)
   );
 }

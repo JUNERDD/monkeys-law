@@ -23,6 +23,7 @@ import {
 import { BELT_AOE_Z_TOLERANCE, isWithinZLane, tuneBeltScrollKnockback } from '../pve/beltScroll.js';
 import { grantManaOnMeleeHit } from '../pve/magicSystem.js';
 import { computeHeroCritChance, getHeroEffectiveBuild } from '../pve/rpgStats.js';
+import { grantChalkOnCombatHit, tryAbsorbWithSketchShield } from '../sketch/sketchLifecycle.js';
 import {
   areHostileCombatants,
   clearTransientCombatState,
@@ -212,9 +213,12 @@ export function applyCombatHit(
   const baseDirX = dirNorm.length > 1e-4 ? dirNorm.x : attacker ? attacker.facing : 1;
   const baseDirY = dirNorm.length > 1e-4 ? dirNorm.y : -0.5;
 
-  // 1. Shield / Perfect Parry check
+  // 1. Shield / Perfect Parry / Ink Shield light-hit grace
   if (!params.ignoreShield && victim.actionState === 'shield' && victim.shieldHp > 0) {
     return handleShieldOrParry(world, params, rawDamage, baseDirX);
+  }
+  if (tryAbsorbWithSketchShield(world, victim, rawDamage, params.ignoreShield)) {
+    return 'blocked';
   }
 
   // 2. Anti-Infinite Victim Proration & Damage Scaling
@@ -322,9 +326,12 @@ export function applyCombatHit(
     victim.ledgeGrabRefreshed = true;
   }
 
-  // 5. Attribution, Combo Counter, Ultimate Meter, Mana Gain & Telemetry
+  // 5. Attribution, Combo Counter, Ultimate Meter, Mana/Chalk Gain & Telemetry
   if (attacker && !params.isRemoteHazard && !params.projectileEntity) {
     grantManaOnMeleeHit(world, attacker);
+  }
+  if (attacker && attacker.id !== victim.id) {
+    grantChalkOnCombatHit(world, attacker);
   }
   recordHitAttributionAndCombo(world, events, params, rawDamage, kb);
 

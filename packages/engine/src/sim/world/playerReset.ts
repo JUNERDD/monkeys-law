@@ -1,4 +1,4 @@
-import { SHIELD_MAX_HP, getFighterDef } from '@monkeys-law/shared';
+import { SHIELD_MAX_HP, SKETCH_CHALK_INITIAL, getFighterDef } from '@monkeys-law/shared';
 import type { ActionInputBuffers, BufferedActionKind, PlayerState } from './playerTypes.js';
 
 export const BUFFERED_ACTION_KINDS: readonly BufferedActionKind[] = [
@@ -140,6 +140,11 @@ export function resetPlayerTransientCombatState(
   player.heldItem = null;
   player.heldItemUses = 0;
   player.heldItemMaxUses = 0;
+  player.chalk = SKETCH_CHALK_INITIAL;
+  player.sketchCooldownTicks = 0;
+  player.sketchShieldTicks = 0;
+  player.heldSketchId = null;
+  player.heldSketchSpec = null;
   player.koType = null;
   player.lastHitBy = null;
   delete player.lastHitTeam;

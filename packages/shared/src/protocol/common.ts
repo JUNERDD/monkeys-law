@@ -29,6 +29,7 @@ import {
   isValidModelId,
 } from '../providers/validation.js';
 import { MatchModeSchema } from '../rules.js';
+import { SketchDisplayModeSchema } from '../sketch/types.js';
 
 export { LLM_PROVIDERS, LlmProviderSchema, type LlmProvider };
 
@@ -244,6 +245,7 @@ export const RoomConfigSchema = z
     mapId: MapIdSchema,
     difficulty: DifficultyLevelSchema.optional(),
     campaignMissionId: CampaignMissionIdSchema.optional(),
+    sketchDisplayMode: SketchDisplayModeSchema.optional(),
   })
   .strict();
 

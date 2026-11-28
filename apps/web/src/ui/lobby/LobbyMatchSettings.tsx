@@ -1,4 +1,5 @@
-import type { RoomConfigPatch, RoomStatePayload } from '@monkeys-law/shared';
+import { isSketchBrawlMode } from '@monkeys-law/shared';
+import type { RoomConfigPatch, RoomStatePayload, SketchDisplayMode } from '@monkeys-law/shared';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { SegmentedControl, ToggleSwitch } from '../primitives.js';
@@ -106,6 +107,30 @@ export function LobbyMatchSettings({
             ariaLabel={isPve ? messages.pve.targetSquadAria : messages.lobby.targetRosterAria}
             size="sm"
           />
+        </div>
+      )}
+
+      {isSketchBrawlMode(roomState.config.matchMode) && (
+        <div className="space-y-1.5 border-t-2 border-[#181412] pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="va-text-sm font-semibold text-[var(--ink-primary)]">
+              {messages.lobby.sketchDisplayMode}
+            </span>
+            <SegmentedControl<SketchDisplayMode>
+              options={[
+                { value: 'stylized', label: messages.lobby.sketchStyleStylized },
+                { value: 'raw', label: messages.lobby.sketchStyleRaw },
+              ]}
+              value={roomState.config.sketchDisplayMode ?? 'stylized'}
+              onChange={(sketchDisplayMode) => onUpdateConfig({ sketchDisplayMode })}
+              disabled={!isHost}
+              ariaLabel={messages.lobby.sketchDisplayMode}
+              size="sm"
+            />
+          </div>
+          <p className="text-[11px] font-medium text-[var(--ink-muted)]">
+            {messages.lobby.sketchDisplayModeDesc}
+          </p>
         </div>
       )}
 

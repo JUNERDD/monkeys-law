@@ -14,6 +14,7 @@ import {
   ULTIMATE_CHARGE_MAX,
   UP_SPECIAL_COOLDOWN_SEC,
   clamp,
+  isSketchBrawlMode,
   quantize,
 } from '@monkeys-law/shared';
 import type {
@@ -196,6 +197,10 @@ function packSnapshotPlayer(world: WorldState, p: PlayerState): PackedPlayer {
     ...(Math.abs(qSpeedMult - 1) > 1e-3 ? { speedMult: qSpeedMult } : {}),
     ...(Math.abs(qJumpMult - 1) > 1e-3 ? { jumpMult: qJumpMult } : {}),
     ...(Math.abs(qGravityMult - 1) > 1e-3 ? { gravityMult: qGravityMult } : {}),
+    ...(isSketchBrawlMode(world.matchMode)
+      ? { chalk: clamp(quantize(p.chalk, SNAPSHOT_QUANT_SCALE), 0, 100) }
+      : {}),
+    ...(p.heldSketchId ? { heldSketchId: p.heldSketchId.slice(0, 32) } : {}),
   };
 }
 

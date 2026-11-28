@@ -128,6 +128,9 @@ export const PLATFORM_STYLE_TAGS = [
   'rail',
   'arch',
   'deck',
+  'ink_platform',
+  'ink_wall',
+  'ink_spring',
 ] as const;
 export type PlatformStyleTag = (typeof PLATFORM_STYLE_TAGS)[number];
 

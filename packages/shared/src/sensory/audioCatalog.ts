@@ -83,6 +83,10 @@ export const ENGINE_SFX_IDS = [
   'char_hurt',
   'char_focus',
   'char_ko',
+  // Ink Forge Sketchcraft SFX
+  'chalk_draw',
+  'chalk_peel',
+  'chalk_erase',
 ] as const;
 
 export type EngineSfxId = (typeof ENGINE_SFX_IDS)[number];

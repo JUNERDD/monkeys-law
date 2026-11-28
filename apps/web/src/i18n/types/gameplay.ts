@@ -51,6 +51,10 @@ export interface GameplayMessages {
     readonly aiChaosWishes: string;
     readonly pureDeckReplay: string;
     readonly pureDeckReplayDesc: string;
+    readonly sketchDisplayMode: string;
+    readonly sketchDisplayModeDesc: string;
+    readonly sketchStyleStylized: string;
+    readonly sketchStyleRaw: string;
   };
   readonly wishModal: {
     readonly titleCompose: string;
@@ -118,6 +122,8 @@ export interface GameplayMessages {
     readonly skill2Short: string;
     readonly skill3Short: string;
     readonly ultShort: string;
+    readonly chalkShort: string;
+    readonly chalkDrawHint: string;
   };
   readonly matchAwards: {
     readonly title: string;

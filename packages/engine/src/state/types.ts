@@ -23,6 +23,7 @@ import type {
   RuleEvictReason,
   ServerSnapshot,
   SideQuestId,
+  SketchVectorDef,
   StoryDialogueLine,
   WishSlotStatus,
 } from '@monkeys-law/shared';
@@ -251,6 +252,12 @@ export type MatchSideEffect =
       readonly bossHpPct: number;
       readonly chronicleSummary?: string;
       readonly epoch: string;
+    }
+  | {
+      readonly type: 'SKETCH_DEFINED';
+      readonly sketch: SketchVectorDef;
+      readonly peelX?: number;
+      readonly peelY?: number;
     };
 
 export interface MatchTickResult {

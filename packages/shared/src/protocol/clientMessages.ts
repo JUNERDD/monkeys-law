@@ -2,6 +2,11 @@ import { z } from 'zod';
 import { WISH_WIRE_MAX_LEN } from '../constants/modLimits.js';
 import { FighterIdSchema } from '../fighters.js';
 import { SafeEmojiSchema } from '../rules.js';
+import {
+  SKETCH_MAX_STROKES,
+  SketchGamepadPresetSchema,
+  SketchStrokeSchema,
+} from '../sketch/types.js';
 import { RoomConfigPatchSchema } from './common.js';
 import {
   AdvanceStoryMessageSchema,
@@ -137,6 +142,21 @@ export const ClientVisibilityMessageSchema = z
   })
   .strict();
 
+export const CommitSketchMessageSchema = z
+  .object({
+    type: z.literal('COMMIT_SKETCH'),
+    strokes: z.array(SketchStrokeSchema).min(1).max(SKETCH_MAX_STROKES).optional(),
+    gamepadPreset: SketchGamepadPresetSchema.optional(),
+    color: z
+      .string()
+      .regex(/^#[0-9A-Fa-f]{6}$/)
+      .optional(),
+  })
+  .strict()
+  .refine((val) => val.strokes !== undefined || val.gamepadPreset !== undefined, {
+    message: 'COMMIT_SKETCH requires strokes or gamepadPreset',
+  });
+
 export const ClientMessageSchema = z.discriminatedUnion('type', [
   JoinRoomMessageSchema,
   SelectFighterMessageSchema,
@@ -151,6 +171,7 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   AbortMatchMessageSchema,
   PingMessageSchema,
   ClientVisibilityMessageSchema,
+  CommitSketchMessageSchema,
   AdvanceStoryMessageSchema,
   SkipStoryMessageSchema,
   PickRelicMessageSchema,
@@ -184,4 +205,5 @@ export type LeaveRoomMessage = z.infer<typeof LeaveRoomMessageSchema>;
 export type AbortMatchMessage = z.infer<typeof AbortMatchMessageSchema>;
 export type PingMessage = z.infer<typeof PingMessageSchema>;
 export type ClientVisibilityMessage = z.infer<typeof ClientVisibilityMessageSchema>;
+export type CommitSketchMessage = z.infer<typeof CommitSketchMessageSchema>;
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;

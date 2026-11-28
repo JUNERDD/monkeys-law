@@ -3,9 +3,11 @@ export interface PveMessages {
     readonly modeLabel: string;
     readonly modeAria: string;
     readonly modePvp: string;
+    readonly modeSketchBrawl: string;
     readonly modeCoopStory: string;
     readonly modeSideQuests: string;
     readonly modePvpDesc: string;
+    readonly modeSketchBrawlDesc: string;
     readonly modeCoopDesc: string;
     readonly modeSideQuestDesc: string;
     readonly difficultyLabel: string;

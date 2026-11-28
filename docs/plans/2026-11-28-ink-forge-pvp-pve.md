@@ -1,9 +1,9 @@
 # Monkey's Law Ink Forge (Sketchcraft) PvP & PvE Plan
 
-Status: Draft - awaiting approval
+Status: Phase 1 & Phase 2 completed (Phase 3 & Phase 4 planned)
 Created: 2026-11-28
 Branch: `feat/ink-forge-sketchcraft`
-Approval: Awaiting user decision on open product questions and execution scope (Phase 1 MVP vs Full Phase 1–4)
+Approval: Approved by user (Q1–Q4 resolved with recommended defaults; authorized scope: Phase 1 + Phase 2 `T1.1–T2.3`)
 
 ## Summary
 
@@ -120,14 +120,12 @@ flowchart TD
 
 ## Clarifying Questions
 
-以下 4 个产品决策会直接影响实现范围与默认手感，请在进入编码前确认（若不指定，将默认采用括弧内推荐项）：
+以下 4 个产品决策已由用户全部拍板确认（按推荐项执行）：
 
-- [ ] **Q1. PvP 模式形态**：灵墨玩法是做成**独立新 PvP 模式**（`matchMode: 'sketch_brawl'`，推荐，零破坏现有标准模式手感），还是作为可开启的**房间开关**（`sketchForgeEnabled: boolean`，可在任意 PvP 舞台开启）？
-- [ ] **Q2. 首期迭代范围（MVP 切分）**：本分支优先交付哪一档？
-  - **推荐档（Phase 1 + Phase 2）**：先交付完整的 PvP 局内粉笔速写（武器 + 平台/墙/跳板）+ 手绘矢量烘焙与撕墙动效 + 手柄兼容 + 离线单人 Worker 支持；
-  - **全量档（Phase 1–4）**：在同分支继续接通局间 AI 猴爪蓝图锻造（Phase 3）以及 PvE 战地灵墨 + 十字路口手绘武器/灵伴（Phase 4）。
-- [ ] **Q3. 公共房涂鸦展示策略**：默认是否启用**「公共房漫画规整渲染（`'stylized'`）+ 房主可切换原始笔迹（`'raw'`）」**（推荐，兼顾联机合规与私密房恶搞乐趣）？
-- [ ] **Q4. PvE 资源策略（若纳入 Phase 4）**：PvE 战地速写是**直接复用现有 `mana` 蓝条**（推荐，联动 `MAG` 与城镇料理 Buff，HUD 最清爽），还是与 PvP 一样使用**独立 `chalk` 粉笔条**？
+- [x] **Q1. PvP 模式形态**：已确认采用**独立新 PvP 模式**（`matchMode: 'sketch_brawl'`），完全不干扰现有标准 PvP 模式手感。
+- [x] **Q2. 首期迭代范围（MVP 切分）**：已确认本轮交付 **Phase 1 + Phase 2（`T1.1–T2.3`）**——完整的 PvP 局内粉笔速写（武器 + 平台/墙/跳板）+ 手绘赛璐璐矢量烘焙与撕墙动效 + 双笔配件识别 + 手柄轮盘拉扯公平适配 + 离线单人 Web Worker 支持；Phase 3（局间 AI 蓝图）与 Phase 4（PvE 落地）留作下一批审批执行。
+- [x] **Q3. 公共房涂鸦展示策略**：已确认采用**公共房默认漫画几何规整渲染（`'stylized'`）+ 房主可切换私密房原始笔迹（`'raw'`）**。
+- [x] **Q4. PvE 资源策略（留待 Phase 4）**：已确认 PvE 战地速写**直接复用现有 `mana` 蓝条**，与 `MAG` 属性及城镇料理回蓝 Buff 联动。
 
 ---
 
@@ -183,17 +181,17 @@ flowchart TD
 
 ### Phase 1 — 共享识别核心、协议与 PvP 局内粉笔速写 MVP（手势 + 粉笔经济 + 地形/武器仿真）
 
-- [ ] **T1.1 共享灵墨数据契约与几何识别引擎（`packages/shared`）**：新建 `sketch/` 子模块（`types.ts`、`rdpSimplify.ts`、`recognizer.ts`、`statSynthesizer.ts`），实现确定性抽稀、6 类基础手势识别（平台/屏障墙/弹簧垫/近战/射线/炸弹）、尺寸-比例-双笔配件数值 Clamp 换算器，及单元测试覆盖边界与畸形输入。
-- [ ] **T1.2 协议与 `bin_v1` 二进制/增量编解码扩展（`packages/shared`）**：新增 `sketch_brawl` 模式、`COMMIT_SKETCH`、`SKETCH_DEFINED` 消息，利用 `PackedPlayer` 剩余的 2 个可选位（`chalk`、`heldSketchId`）同步更新 `snapshot.ts`、`snapshotPlayers.ts`、`snapshotDeltaPlayers.ts`、`fastValidators.ts` 与二进制往返单测。
-- [ ] **T1.3 权威 30Hz 仿真与粉笔经济闭环（`packages/engine`）**：在 `PlayerState` / `WorldState` 接入粉笔槽、近墙折扣、速写护圈打断、动态粉笔平台/墙/跳板（含每人 3 个上限与旧物自动擦除）、参数化手持武器属性调制、`sketchBotAi.ts`（Bot 会用粉笔救场和画武器），并接通 `SoloSessionHost` 离线 Web Worker。
-- [ ] **T1.4 服务端消息路由与防洪限流（`apps/server`）**：在 `messageRouter.ts` / `rateLimiter.ts` 接入 `COMMIT_SKETCH` 校验与频率限制（例如每玩家 ≤3 次/秒），并在 `ROOM_STATE` 同步当前活跃 `sketches` 供观战与断线重连恢复。
-- [ ] **T1.5 最小可玩前端绘图叠加层与 HUD（`apps/web`）**：接入按住 `V` / `Tab` 键鼠世界坐标绘图叠层（移动不锁死）、实时识别标签预览、粉笔槽 HUD 与基础粉笔线渲染，完成 Phase 1 本地端到端联调与手感验收。
+- [x] **T1.1 共享灵墨数据契约与几何识别引擎（`packages/shared`）**：新建 `sketch/` 子模块（`types.ts`、`rdpSimplify.ts`、`recognizer.ts`、`statSynthesizer.ts`），实现确定性抽稀、6 类基础手势识别（平台/屏障墙/弹簧垫/近战/射线/炸弹）、尺寸-比例-双笔配件数值 Clamp 换算器，及单元测试覆盖边界与畸形输入。
+- [x] **T1.2 协议与 `bin_v1` 二进制/增量编解码扩展（`packages/shared`）**：新增 `sketch_brawl` 模式、`COMMIT_SKETCH`、`SKETCH_DEFINED` 消息，利用 `PackedPlayer` 剩余的 2 个可选位（`chalk`、`heldSketchId`）同步更新 `snapshot.ts`、`snapshotPlayers.ts`、`snapshotDeltaPlayers.ts`、`fastValidators.ts` 与二进制往返单测。
+- [x] **T1.3 权威 30Hz 仿真与粉笔经济闭环（`packages/engine`）**：在 `PlayerState` / `WorldState` 接入粉笔槽、近墙折扣、速写护圈打断、动态粉笔平台/墙/跳板（含每人 3 个上限与旧物自动擦除）、参数化手持武器属性调制、`sketchBotAi.ts`（Bot 会用粉笔救场和画武器），并接通 `SoloSessionHost` 离线 Web Worker。
+- [x] **T1.4 服务端消息路由与防洪限流（`apps/server`）**：在 `messageRouter.ts` / `rateLimiter.ts` 接入 `COMMIT_SKETCH` 校验与频率限制（例如每玩家 ≤3 次/秒），并在 `ROOM_STATE` 同步当前活跃 `sketches` 供观战与断线重连恢复。
+- [x] **T1.5 最小可玩前端绘图叠加层与 HUD（`apps/web`）**：接入按住 `V` / `Tab` 键鼠世界坐标绘图叠层（移动不锁死）、实时识别标签预览、粉笔槽 HUD 与基础粉笔线渲染，完成 Phase 1 本地端到端联调与手感验收。
 
 ### Phase 2 — “所画即所持”赛璐璐烘焙、撕墙动效、配件双笔与手柄公平适配
 
-- [ ] **T2.1 手绘矢量 `OffscreenCanvas` 精灵烘焙管线（`apps/web`）**：实现 `sketchSpriteCache.ts`（支持 `stylized` 漫画规整与 `raw` 原笔迹双模式），统一应用 `CEL_INK` 描边、粉笔肌理与双色 cel 填充，接入 `weaponVectorDraw.ts` 实现“画什么手里拿什么”且 60fps 零热路径分配。
-- [ ] **T2.2 墙面剥离动效与感官反馈（`apps/web` + `packages/shared`）**：新增粉笔摩擦/撕纸/橡皮擦 SFX 合成与粒子预设，实现靠近墙面绘制后“撕下立体化”弹性弹出动画、墙面粉笔残痕及构筑碎裂粉尘。
-- [ ] **T2.3 双笔配件识别与手柄轮盘拉扯适配（`packages/shared` + `apps/web`）**：完善第 2 笔配件识别（瞄准镜/大锤头/引信雷），并为 `gamepad.ts` 实现 `LB/L1` 轮盘选型 + 右摇杆尺寸/角度拉扯，保证键鼠与手柄数值上限完全公平。
+- [x] **T2.1 手绘矢量 `OffscreenCanvas` 精灵烘焙管线（`apps/web`）**：实现 `sketchSpriteCache.ts`（支持 `stylized` 漫画规整与 `raw` 原笔迹双模式），统一应用 `CEL_INK` 描边、粉笔肌理与双色 cel 填充，接入 `weaponVectorDraw.ts` 实现“画什么手里拿什么”且 60fps 零热路径分配。
+- [x] **T2.2 墙面剥离动效与感官反馈（`apps/web` + `packages/shared`）**：新增粉笔摩擦/撕纸/橡皮擦 SFX 合成与粒子预设，实现靠近墙面绘制后“撕下立体化”弹性弹出动画、墙面粉笔残痕及构筑碎裂粉尘。
+- [x] **T2.3 双笔配件识别与手柄轮盘拉扯适配（`packages/shared` + `apps/web`）**：完善第 2 笔配件识别（瞄准镜/大锤头/引信雷），并为 `gamepad.ts` 实现 `LB/L1` 轮盘选型 + 右摇杆尺寸/角度拉扯，保证键鼠与手柄数值上限完全公平。
 
 ### Phase 3 — 局间「猴爪蓝图锻造」与多模态 AI / 沙盒闭环
 
@@ -219,8 +217,8 @@ flowchart TD
 
 ## Build From Plan
 
-- Ready to build: No（等待用户确认 Clarifying Questions Q1–Q4 及首期执行范围）
-- Selected todos: 待用户勾选（建议首批勾选 Phase 1 `T1.1–T1.5` 验证 2D 平台格斗“边打边画”核心手感，再推进 Phase 2–4）
+- Ready to build: Yes
+- Selected todos: Phase 1 (`T1.1–T1.5`) + Phase 2 (`T2.1–T2.3`)
 - Execution notes:
   1. 本迭代分支为 `feat/ink-forge-sketchcraft`（从 `main` 切出），后续所有实现提交按模块采用 Conventional Commits 提交到此分支，严禁直接推送 `main`。
   2. 每阶段严格遵守 `AGENTS.md` 规范：非测试源码文件 `<= 350` 行、ESM `.js` 相对导入后缀、`import type`、双语 `en`/`zh-CN` 完整覆盖、零第三方法律/IP 词汇污染。
@@ -263,5 +261,5 @@ flowchart TD
 
 ## Approval
 
-- Status: Draft - awaiting approval
-- Pending decisions: Clarifying Questions Q1–Q4 & target phase selection (`Phase 1` MVP vs `Phase 1–2` vs `Phase 1–4`)
+- Status: Approved for Phase 1 + Phase 2 (`T1.1–T2.3`)
+- Locked decisions: Q1=`sketch_brawl` 独立模式；Q2=首期执行 Phase 1 + Phase 2；Q3=`sketchDisplayMode` 默认 `'stylized'`、房主可切 `'raw'`；Q4=PvE 复用 `mana`（Phase 4 实施）

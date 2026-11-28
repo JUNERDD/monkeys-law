@@ -146,9 +146,10 @@ function multiplyPerModNumeric(
 
 export function recomputePlayerModifiers(world: WorldState, player: PlayerState): void {
   const orderedModIds = getOrderedActiveModIds(world);
+  const sketchSpeedPenalty = player.heldSketchSpec ? player.heldSketchSpec.speedPenaltyMult : 1;
   const acc: Record<NumericPlayerModKey, number> = {
     scale: player.scale,
-    speedMult: player.pveSpeedMult,
+    speedMult: player.pveSpeedMult * sketchSpeedPenalty,
     dashPowerMult: 1,
     dashCooldownMult: 1,
     knockbackTakenMult: 1,
