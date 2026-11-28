@@ -4,7 +4,7 @@ import { TOUCH_WHEEL_RADIUS_PX } from '../../input/sketchWheelHelpers.js';
 export const SKETCH_WHEEL_SIZE_PX = TOUCH_WHEEL_RADIUS_PX * 2 + 12;
 const ATTACH_BAR_HEIGHT_PX = 42;
 const WHEEL_ATTACH_GAP_PX = 6;
-const ATTACH_BAR_EST_WIDTH_PX = 276;
+export const ATTACH_BAR_EST_WIDTH_PX = 312;
 const WHEEL_HEADER_CLEARANCE_PX = 52;
 const WHEEL_SIDE_BEZEL_MIN_PX = 108;
 
@@ -98,6 +98,6 @@ export function computeClampedSketchWheelLayout(
     wheelTop,
     attachLeft,
     attachTop,
-    attachMaxWidth,
+    attachMaxWidth: attachWidth,
   };
 }

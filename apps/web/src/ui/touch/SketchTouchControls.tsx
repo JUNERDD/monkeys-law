@@ -53,6 +53,7 @@ export function SketchTouchControls({
     sketchController,
     playerCanSketch,
     canTrigger,
+    leftHandedMirror,
     onHaptic,
     onFreehandActiveChange,
   });

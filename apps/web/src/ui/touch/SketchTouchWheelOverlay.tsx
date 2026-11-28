@@ -244,7 +244,7 @@ export function SketchTouchWheelOverlay({
           top: `${layout.attachTop}px`,
           maxWidth: `${layout.attachMaxWidth}px`,
         }}
-        className="pointer-events-auto fixed flex flex-wrap items-center justify-center gap-1 rounded-xl border-[2.5px] border-[#181412] bg-[#101c16]/94 px-1.5 py-1 shadow-[0_3px_0_#181412]"
+        className="pointer-events-auto fixed flex flex-nowrap items-center justify-center gap-1 overflow-x-auto rounded-xl border-[2.5px] border-[#181412] bg-[#101c16]/94 px-1 py-1 shadow-[0_3px_0_#181412] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {SKETCH_ATTACHMENTS.map((att) => {
           const active = selectedAttachment === att;
@@ -263,7 +263,7 @@ export function SketchTouchWheelOverlay({
                 e.stopPropagation();
                 onSelectAttachment(att);
               }}
-              className={`min-h-[30px] rounded-lg border-2 border-[#181412] px-2 py-0.5 text-[10px] font-black tracking-tight transition-colors ${
+              className={`min-h-[30px] shrink-0 whitespace-nowrap rounded-lg border-2 border-[#181412] px-1.5 py-0.5 text-[10px] font-black tracking-tight transition-colors ${
                 applied
                   ? 'bg-[#FDE047] text-[#181412]'
                   : active
@@ -280,7 +280,7 @@ export function SketchTouchWheelOverlay({
           data-testid="sketch-wheel-color-btn"
           onPointerDown={handleColorPointerDown}
           onClick={handleColorClick}
-          className="flex min-h-[30px] items-center gap-1 rounded-lg border-2 border-[#181412] bg-[#1e293b] px-2 py-0.5 text-[10px] font-black text-[#FFFDF5]"
+          className="flex min-h-[30px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border-2 border-[#181412] bg-[#1e293b] px-1.5 py-0.5 text-[10px] font-black text-[#FFFDF5]"
         >
           <span
             className="inline-block h-3 w-3 rounded-full border-[1.5px] border-[#181412]"

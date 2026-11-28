@@ -255,6 +255,7 @@ function WorldMapOverlayInner({
           scale={panZoom.transform.scale}
           isCompactViewport={isCompactViewport}
           isShortLandscape={isShortLandscape}
+          hidden={isShortLandscape && compactDrawerOpen}
           isZoomedOrPanned={panZoom.isZoomedOrPanned}
           onZoomIn={panZoom.zoomIn}
           onZoomOut={panZoom.zoomOut}

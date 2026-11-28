@@ -198,12 +198,14 @@ vi.mock('../i18n/index.js', async () => {
 import { getMessages } from '../i18n/index.js';
 import { InputController } from '../input/inputController.js';
 import { SketchInputController } from '../input/sketchInputController.js';
+import { TOUCH_SKETCH_HOLD_MS } from '../input/sketchWheelHelpers.js';
 import {
   DEFAULT_TOUCH_CONTROLS_SETTINGS,
   writeTouchControlsSettings,
 } from '../input/touchSettings.js';
-import { DEFAULT_GRAPHICS_SETTINGS } from '../render/graphicsSettings.js';
+import { canRenderStageMinimap } from '../render/arena/minimapLayout.js';
 import { resolveOffscreenMagnifierOptions } from '../render/arena/offscreenMagnifiers.js';
+import { DEFAULT_GRAPHICS_SETTINGS } from '../render/graphicsSettings.js';
 import { clearSketchRenderStore } from '../render/sketch/sketchStore.js';
 import { ArenaModalsAndHud } from '../ui/app/ArenaModalsAndHud.js';
 import { computeArenaSafeInsets } from '../ui/app/arenaSafeInsets.js';
@@ -222,13 +224,15 @@ import {
   publishArenaSketchController,
   resetArenaControllerStoreForTests,
 } from '../ui/touch/ArenaTouchOverlayBridge.js';
+import { SketchTouchGestureMachine } from '../ui/touch/sketchTouchGestureMachine.js';
 import {
+  ATTACH_BAR_EST_WIDTH_PX,
   SKETCH_WHEEL_SIZE_PX,
   computeClampedSketchWheelLayout,
 } from '../ui/touch/sketchWheelLayout.js';
 import { TouchControlsSettingsSection } from '../ui/touch/TouchControlsSettingsSection.js';
 import { WorldMapOverlay } from '../ui/worldMap/WorldMapOverlay.js';
-import { makePlayer } from './helpers/snapshotFixtures.js';
+import { makePlayer, makeSnapshot } from './helpers/snapshotFixtures.js';
 import { findElements, makeRoomState, renderWithLocale } from './uiTestUtils.js';
 
 function expandNode(node: ReactNode, path: string): ReactNode {
@@ -254,14 +258,26 @@ function expandNode(node: ReactNode, path: string): ReactNode {
       expandNode(el.props['children'] as ReactNode, `${path}.f`),
     );
   }
-  if (typeof el.type === 'function') {
-    const fn = el.type as ((props: Record<string, unknown>) => ReactNode) & { name?: string };
+  const resolvedFn =
+    typeof el.type === 'function'
+      ? (el.type as ((props: Record<string, unknown>) => ReactNode) & { name?: string })
+      : typeof el.type === 'object' &&
+          el.type !== null &&
+          'type' in el.type &&
+          typeof (el.type as { readonly type?: unknown }).type === 'function'
+        ? (
+            el.type as {
+              readonly type: ((props: Record<string, unknown>) => ReactNode) & { name?: string };
+            }
+          ).type
+        : null;
+  if (resolvedFn) {
     const keyPart = el.key != null ? `#${String(el.key)}` : '';
-    const nextPath = `${path}/${fn.name || 'Comp'}${keyPart}`;
+    const nextPath = `${path}/${resolvedFn.name || 'Comp'}${keyPart}`;
     hookRuntime.enterPath(nextPath);
     let rendered: ReactNode;
     try {
-      rendered = fn(el.props);
+      rendered = resolvedFn(el.props);
     } finally {
       hookRuntime.exitPath();
     }
@@ -831,10 +847,105 @@ describe('PR4 Shell Wiring: ArenaTouchOverlayBridge + SketchTouchControls + Touc
       expect(layout.attachLeft, `${name}: attach bar left visible`).toBeGreaterThanOrEqual(
         params.safeLeft + 12,
       );
+      expect(
+        layout.attachLeft + layout.attachMaxWidth,
+        `${name}: attach bar right inside safeRight`,
+      ).toBeLessThanOrEqual(params.viewportWidth - params.safeRight - 12);
+    }
+
+    // Landscape notch safeRight=47 + safeBottom=21 keeps 5-pill bar strictly clear of notch & symmetric
+    const notchLayout = computeClampedSketchWheelLayout({
+      anchorX: 740,
+      anchorY: 148,
+      viewportWidth: 844,
+      viewportHeight: 390,
+      leftHandedMirror: false,
+      safeTop: 0,
+      safeBottom: 21,
+      safeLeft: 0,
+      safeRight: 47,
+    });
+    expect(notchLayout.attachMaxWidth).toBe(ATTACH_BAR_EST_WIDTH_PX);
+    expect(notchLayout.attachLeft + ATTACH_BAR_EST_WIDTH_PX).toBeLessThanOrEqual(844 - 47 - 12);
+    expect(notchLayout.attachTop + 42).toBeLessThanOrEqual(390 - 21 - 12);
+  });
+
+  it('aligns SketchTouchGestureMachine radial center 1:1 with clamped wheelCenterX/Y across buttonScale 1.0 and 1.25 (#85 #1)', () => {
+    vi.useFakeTimers();
+    try {
+      const commits: Array<{ kind: string }> = [];
+      const localPlayer = makePlayer({ id: 'p1', lifecycle: 'ALIVE', stocks: 3, chalk: 90 });
+      const sketchController = new SketchInputController({
+        isEnabled: () => true,
+        getActivePhase: () => 'ROUND_ACTIVE',
+        getLocalPlayer: () => localPlayer,
+        getStagePlatforms: () => [],
+        getBlastZone: () => BLAST_ZONE_DEFAULT,
+        screenToWorld: (sx, sy) => ({ x: sx, y: sy }),
+        onCommitSketch: (payload) => {
+          if (payload.gamepadPreset) commits.push({ kind: payload.gamepadPreset.kind });
+        },
+        onSuppressMouseAttack: vi.fn(),
+        onSuppressGamepadWheel: vi.fn(),
+      });
+
+      const onFreehandActiveChange = vi.fn();
+      const machine = new SketchTouchGestureMachine({
+        getController: () => sketchController,
+        canTrigger: () => true,
+        getWheelCenter: (ax, ay) => {
+          const layout = computeClampedSketchWheelLayout({
+            anchorX: ax,
+            anchorY: ay,
+            viewportWidth: 844,
+            viewportHeight: 390,
+            leftHandedMirror: false,
+            safeTop: 0,
+            safeBottom: 21,
+          });
+          return { x: layout.wheelCenterX, y: layout.wheelCenterY };
+        },
+        onStateChange: () => {},
+        onHaptic: vi.fn(),
+        onFreehandActiveChange,
+      });
+
+      // Counterexample A (scale=1.0, safeBottom=21): press (702, 108) -> wheelCenterY=144;
+      // dragging onto rendered Cancel hub (702, 144) cancels cleanly instead of committing 'melee'
+      machine.pointerDown({ pointerId: 1, clientX: 702, clientY: 108 });
+      vi.advanceTimersByTime(TOUCH_SKETCH_HOLD_MS);
+      machine.pointerMove({ pointerId: 1, clientX: 702, clientY: 144 });
+      expect(machine.getState().inCancelDeadzone).toBe(true);
+      machine.pointerUp({ pointerId: 1, clientX: 702, clientY: 144 });
+      expect(commits).toHaveLength(0);
+      expect(machine.getState().mode).toBe('idle');
+
+      // Counterexample B (scale=1.25): press (702, 75) -> wheelCenterY=144;
+      // dragging to rendered top 'platform' sector label (702, 89) selects & commits 'platform', NOT 'melee'
+      machine.pointerDown({ pointerId: 2, clientX: 702, clientY: 75 });
+      vi.advanceTimersByTime(TOUCH_SKETCH_HOLD_MS);
+      machine.pointerMove({ pointerId: 2, clientX: 702, clientY: 89 });
+      expect(machine.getState().inCancelDeadzone).toBe(false);
+      expect(machine.getState().selectedIndex).toBe(0);
+      machine.pointerUp({ pointerId: 2, clientX: 702, clientY: 89 });
+      expect(commits).toEqual([{ kind: 'platform' }]);
+
+      // Counterexample C: stationary hold >= 170ms at (702, 75) + release cancels cleanly (0 commits, no freehand)
+      onFreehandActiveChange.mockClear();
+      machine.pointerDown({ pointerId: 3, clientX: 702, clientY: 75 });
+      vi.advanceTimersByTime(TOUCH_SKETCH_HOLD_MS + 20);
+      machine.pointerUp({ pointerId: 3, clientX: 702, clientY: 75 });
+      expect(commits).toHaveLength(1);
+      expect(machine.getState().mode).toBe('idle');
+      expect(onFreehandActiveChange).not.toHaveBeenCalledWith(true);
+
+      machine.dispose();
+    } finally {
+      vi.useRealTimers();
     }
   });
 
-  it('floats collapsed WorldMapBottomDrawer on 844x390 short landscape and keeps realm banners non-wrapping', () => {
+  it('floats collapsed WorldMapBottomDrawer on 844x390 short landscape, offsets zoom controls for safeBottom, hides zoom controls when expanded, and keeps realm banners non-wrapping', () => {
     stubTouchViewport(844, 390);
     const html = renderWithLocale(
       'en',
@@ -850,11 +961,32 @@ describe('PR4 Shell Wiring: ArenaTouchOverlayBridge + SketchTouchControls + Touc
     expect(html).toContain('data-floating="true"');
     expect(html).toContain('data-testid="world-map-expand-drawer-btn"');
     expect(html).not.toContain('data-testid="world-map-collapse-drawer-btn"');
-    expect(html).toContain('bottom-[60px]');
+    expect(html).toContain('calc(58px + max(8px, var(--sab, env(safe-area-inset-bottom, 0px))))');
     expect(html).toContain('flex-nowrap');
+
+    // Expanding floating drawer hides world-map-zoom-controls & world-map-pan-hint so HeroStatsPanel AGI+ is never covered
+    const session = createMountedSession('en');
+    const renderMap = () =>
+      session.render(
+        createElement(WorldMapOverlay, {
+          isHost: true,
+          variant: 'drawer',
+          onSelectNode: () => {},
+          onEnterNode: () => {},
+        }),
+      );
+    let tree = renderMap();
+    expect(queryByTestId(tree, 'world-map-zoom-controls')).toBeDefined();
+    const expandBtn = byTestId(tree, 'world-map-expand-drawer-btn');
+    (expandBtn.props['onClick'] as () => void)();
+    tree = renderMap();
+    expect(queryByTestId(tree, 'world-map-collapse-drawer-btn')).toBeDefined();
+    expect(queryByTestId(tree, 'world-map-zoom-controls')).toBeUndefined();
+    expect(queryByTestId(tree, 'world-map-pan-hint')).toBeUndefined();
+    session.unmount();
   });
 
-  it('resolves explicit OffscreenMagnifierOptions across iPad 1024x768, desktop showMinimap:false, and mobile showMinimap:true', () => {
+  it('resolves explicit OffscreenMagnifierOptions across iPad 1024x768, 375x667 portrait minimap gate, desktop showMinimap:false, and mobile showMinimap:true', () => {
     // 1024x768 iPad landscape (touch-primary, minimap off) -> both !showMinimap cues & touchSafeZones ON
     stubTouchViewport(1024, 768);
     publishActiveInputMode('touch');
@@ -863,12 +995,38 @@ describe('PR4 Shell Wiring: ArenaTouchOverlayBridge + SketchTouchControls + Touc
       touchSafeZones: true,
     });
 
-    // 844x390 mobile with minimap explicitly enabled -> showMinimap: true (no duplicate cues), touchSafeZones: true
+    // 375x667 portrait with showMinimap: true -> drawStageMinimap skips (< 560px), so fallback cues MUST activate!
+    stubTouchViewport(375, 667);
+    const sampleArena = makeSnapshot().arena;
+    expect(canRenderStageMinimap({ width: 375, height: 667 }, sampleArena, 'ROUND_ACTIVE')).toBe(
+      false,
+    );
+    expect(
+      resolveOffscreenMagnifierOptions(
+        { showMinimap: true },
+        false,
+        sampleArena,
+        'p1',
+        { width: 375, height: 667 },
+        'ROUND_ACTIVE',
+      ).showMinimap,
+    ).toBe(false);
+
+    // 844x390 mobile with minimap explicitly enabled -> minimap fits (>= 560x360), no duplicate cues
     stubTouchViewport(844, 390);
-    expect(resolveOffscreenMagnifierOptions({ showMinimap: true }, false)).toEqual({
-      showMinimap: true,
-      touchSafeZones: true,
-    });
+    expect(canRenderStageMinimap({ width: 844, height: 390 }, sampleArena, 'ROUND_ACTIVE')).toBe(
+      true,
+    );
+    expect(
+      resolveOffscreenMagnifierOptions(
+        { showMinimap: true },
+        false,
+        sampleArena,
+        'p1',
+        { width: 844, height: 390 },
+        'ROUND_ACTIVE',
+      ).showMinimap,
+    ).toBe(true);
     // Belt-scroll always hides minimap regardless of profile
     expect(resolveOffscreenMagnifierOptions({ showMinimap: true }, true)).toEqual({
       showMinimap: false,

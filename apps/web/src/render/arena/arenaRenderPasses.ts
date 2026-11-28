@@ -254,7 +254,14 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
       frame.pveState !== undefined,
       profile.tier === 'low',
       hasBeltPlane,
-      resolveOffscreenMagnifierOptions(profile, hasBeltPlane, arena, localPlayerId),
+      resolveOffscreenMagnifierOptions(
+        profile,
+        hasBeltPlane,
+        arena,
+        localPlayerId,
+        camera,
+        frame.phase,
+      ),
     );
   }
 

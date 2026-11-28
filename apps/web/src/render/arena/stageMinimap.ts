@@ -2,6 +2,9 @@ import { clamp } from '@monkeys-law/shared';
 import type { GamePhase, PackedArena, PackedPlayer, PackedPveState } from '@monkeys-law/shared';
 import { CANVAS_GOLD, CANVAS_INK } from '../arenaTheme.js';
 import type { ArenaCamera } from './arenaCamera.js';
+import { canRenderStageMinimap, resolveStageMinimapLayout } from './minimapLayout.js';
+
+export { canRenderStageMinimap };
 
 interface MinimapLavaGradEntry {
   key: string;
@@ -108,30 +111,11 @@ export function drawStageMinimap(
   nowMs: number,
   pveState?: PackedPveState,
 ): void {
+  const layout = resolveStageMinimapLayout(camera, arena, phase);
+  if (!layout) return;
   const { width, height, safeInsets, activeScale, camWorldX, camWorldY } = camera;
-  if (width < 560 || height < 360) {
-    return;
-  }
-
   const bz = arena.blastZone;
-  const bzW = Math.max(200, bz.right - bz.left);
-  const bzH = Math.max(200, bz.bottom - bz.top);
-  const aspect = bzW / bzH;
-  const sizeBonus = clamp((bzW - 4400) / 3200, 0, 1) * 32;
-  const aspectBonus = clamp((aspect - 1.9) * 24, 0, 18);
-  const mapW = clamp(
-    Math.round(width * 0.145 + sizeBonus + aspectBonus),
-    156,
-    Math.min(236, Math.round(width * 0.24)),
-  );
-  const mapH = clamp(Math.round(mapW / Math.max(1.2, aspect)), 82, 126);
-
-  const topOffset = phase === 'LOBBY_WARMUP' || width >= 1280 ? 60 : 106;
-  const x0 = width - mapW - 14;
-  const y0 = topOffset;
-  if (y0 + mapH + 104 > height) {
-    return;
-  }
+  const { x0, y0, mapW, mapH, bzW, bzH } = layout;
 
   const pad = 9;
   const innerW = mapW - pad * 2;

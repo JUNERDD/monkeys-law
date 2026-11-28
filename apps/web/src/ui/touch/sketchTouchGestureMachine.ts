@@ -34,6 +34,7 @@ export interface SketchTouchViewState {
 export interface SketchTouchMachineHost {
   getController(): SketchInputController | null;
   canTrigger(): boolean;
+  getWheelCenter?: (anchorX: number, anchorY: number) => { readonly x: number; readonly y: number };
   onStateChange(next: SketchTouchViewState): void;
   onHaptic(kind: 'tap' | 'confirm' | 'cancel'): void;
   onFreehandActiveChange(active: boolean): void;
@@ -54,6 +55,9 @@ export class SketchTouchGestureMachine {
   private activePointerId: number | null = null;
   private originX = 0;
   private originY = 0;
+  private wheelCenterX = 0;
+  private wheelCenterY = 0;
+  private hasMovedFromOrigin = false;
   private pressedAtMs = 0;
   private dragAngleRad = -Math.PI * 0.5;
   private sizeRatio = 0.52;
@@ -76,7 +80,6 @@ export class SketchTouchGestureMachine {
   setHost(nextHost: SketchTouchMachineHost): void {
     this.host = nextHost;
   }
-
   getState(): SketchTouchViewState {
     return {
       mode: this.mode,
@@ -89,7 +92,6 @@ export class SketchTouchGestureMachine {
       anchorY: this.originY,
     };
   }
-
   syncControllerColor(): void {
     const color = this.host.getController()?.getSelectedColor();
     if (color && color !== this.selectedColor) {
@@ -97,7 +99,6 @@ export class SketchTouchGestureMachine {
       this.emitState();
     }
   }
-
   handleControllerTouchState(active: boolean): void {
     if (active) {
       this.clearHoldTimer();
@@ -108,19 +109,15 @@ export class SketchTouchGestureMachine {
       this.notifyFreehand(true);
       return;
     }
-    if (this.mode === 'freehand_active') {
-      this.resetToIdle();
-    }
+    if (this.mode === 'freehand_active') this.resetToIdle();
     this.notifyFreehand(false);
   }
-
   handleInterrupt(): void {
     if (this.mode !== 'idle' || this.notifiedFreehand) {
       this.resetToIdle();
       this.notifyFreehand(false);
     }
   }
-
   handleDisabled(): void {
     if (this.mode !== 'idle' || this.notifiedFreehand) {
       this.host.getController()?.cancelTouchSketch();
@@ -134,6 +131,10 @@ export class SketchTouchGestureMachine {
     this.activePointerId = ev.pointerId ?? 1;
     this.originX = ev.clientX;
     this.originY = ev.clientY;
+    const center = this.host.getWheelCenter?.(ev.clientX, ev.clientY);
+    this.wheelCenterX = center?.x ?? ev.clientX;
+    this.wheelCenterY = center?.y ?? ev.clientY;
+    this.hasMovedFromOrigin = false;
     this.pressedAtMs = Date.now();
     this.selectedAttachment = 'none';
     this.mode = 'pending_tap';
@@ -157,18 +158,20 @@ export class SketchTouchGestureMachine {
 
   pointerMove(ev: SketchTouchPointerLike): void {
     if (!this.acceptTrackedEvent(ev)) return;
-    const dx = ev.clientX - this.originX;
-    const dy = ev.clientY - this.originY;
-    const dist = Math.hypot(dx, dy);
+    const originDist = Math.hypot(ev.clientX - this.originX, ev.clientY - this.originY);
+    if (originDist >= TOUCH_SKETCH_DRAG_PX) this.hasMovedFromOrigin = true;
 
     if (this.mode === 'pending_tap') {
-      if (dist < TOUCH_SKETCH_DRAG_PX) return;
+      if (originDist < TOUCH_SKETCH_DRAG_PX) return;
       this.clearHoldTimer();
       this.mode = 'wheel_active';
       this.host.onHaptic('tap');
     }
-    if (this.mode !== 'wheel_active') return;
+    if (this.mode !== 'wheel_active' || !this.hasMovedFromOrigin) return;
 
+    const dx = ev.clientX - this.wheelCenterX;
+    const dy = ev.clientY - this.wheelCenterY;
+    const dist = Math.hypot(dx, dy);
     if (dist < TOUCH_WHEEL_DEADZONE_PX) {
       this.inCancelDeadzone = true;
       this.selectedIndex = null;
@@ -192,14 +195,12 @@ export class SketchTouchGestureMachine {
     this.activePointerId = null;
 
     const ctrl = this.host.getController();
-    const dx = ev.clientX - this.originX;
-    const dy = ev.clientY - this.originY;
-    const dist = Math.hypot(dx, dy);
+    const originDist = Math.hypot(ev.clientX - this.originX, ev.clientY - this.originY);
     const elapsedMs = Date.now() - this.pressedAtMs;
 
     if (
       this.mode === 'pending_tap' &&
-      dist < TOUCH_SKETCH_DRAG_PX &&
+      originDist < TOUCH_SKETCH_DRAG_PX &&
       elapsedMs < TOUCH_SKETCH_HOLD_MS
     ) {
       ctrl?.setTouchFreehandActive(true);
@@ -215,7 +216,13 @@ export class SketchTouchGestureMachine {
       return;
     }
 
-    if (dist < TOUCH_WHEEL_DEADZONE_PX) {
+    const dx = ev.clientX - this.wheelCenterX;
+    const dy = ev.clientY - this.wheelCenterY;
+    const dist = Math.hypot(dx, dy);
+    if (
+      (!this.hasMovedFromOrigin && originDist < TOUCH_WHEEL_DEADZONE_PX) ||
+      dist < TOUCH_WHEEL_DEADZONE_PX
+    ) {
       ctrl?.cancelTouchSketch();
       this.resetToIdle();
       this.host.onHaptic('cancel');
@@ -237,30 +244,21 @@ export class SketchTouchGestureMachine {
 
   pointerCancel(ev: SketchTouchPointerLike): void {
     if (!this.acceptTrackedEvent(ev)) return;
-    if (this.mode === 'wheel_active') {
-      this.host.getController()?.cancelTouchSketch();
-    }
+    if (this.mode === 'wheel_active') this.host.getController()?.cancelTouchSketch();
     this.resetToIdle();
   }
-
   selectAttachment(att: SketchAttachment): void {
     this.selectedAttachment = att;
-    if (this.mode === 'wheel_active' && this.selectedIndex !== null) {
-      this.refreshWheelPreview();
-    }
+    if (this.mode === 'wheel_active' && this.selectedIndex !== null) this.refreshWheelPreview();
     this.emitState();
   }
-
   cycleColor(): void {
     const ctrl = this.host.getController();
     if (!ctrl) return;
     this.selectedColor = ctrl.cycleSelectedColor();
-    if (this.mode === 'wheel_active' && this.selectedIndex !== null) {
-      this.refreshWheelPreview();
-    }
+    if (this.mode === 'wheel_active' && this.selectedIndex !== null) this.refreshWheelPreview();
     this.emitState();
   }
-
   commitFreehand(): void {
     const ctrl = this.host.getController();
     if (!ctrl) return;
@@ -269,14 +267,12 @@ export class SketchTouchGestureMachine {
     this.notifyFreehand(false);
     this.host.onHaptic('confirm');
   }
-
   cancelFreehand(): void {
     this.host.getController()?.cancelTouchSketch(true);
     this.resetToIdle();
     this.notifyFreehand(false);
     this.host.onHaptic('cancel');
   }
-
   dispose(): void {
     this.clearHoldTimer();
     this.activePointerId = null;

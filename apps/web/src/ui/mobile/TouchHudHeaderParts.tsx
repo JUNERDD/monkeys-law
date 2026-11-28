@@ -137,15 +137,18 @@ export function TouchPvpCombatStrip({
         {/* 0-99% / 100% Ultimate Charge Badge */}
         <span
           data-testid="touch-hud-ult-badge"
-          className={`rounded-[5px] border-[1.5px] border-[#181412] px-1 py-[1px] text-[8.5px] font-black leading-none tabular-nums min-[480px]:px-1.5 min-[480px]:text-[9px] ${
+          className={`shrink-0 whitespace-nowrap rounded-[5px] border-[1.5px] border-[#181412] px-1 py-[1px] text-[8.5px] font-black leading-none tabular-nums min-[480px]:px-1.5 min-[480px]:text-[9px] ${
             ultReady
               ? 'va-ult-ready-pulse bg-[#F4C430] text-[#181412]'
               : 'bg-[#281b0c] text-[#FDE68A]'
           }`}
         >
-          {ultReady
-            ? `★ ${messages.phaseBanners.ultShort}`
-            : messages.phaseBanners.ultimateCharging(ultPct)}
+          <span className="min-[430px]:hidden">{ultReady ? '★100%' : `⚡${ultPct}%`}</span>
+          <span className="hidden min-[430px]:inline">
+            {ultReady
+              ? `★ ${messages.phaseBanners.ultShort}`
+              : messages.phaseBanners.ultimateCharging(ultPct)}
+          </span>
         </span>
 
         {/* Weapon Ammo Indicator */}

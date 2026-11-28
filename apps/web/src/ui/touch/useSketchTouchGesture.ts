@@ -2,12 +2,15 @@ import type { SketchAttachment } from '@monkeys-law/shared';
 import { useCallback, useEffect, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import type { SketchInputController } from '../../input/sketchInputController.js';
+import { readSafeAreaInsetsFromDom } from '../app/arenaSafeInsets.js';
+import { readDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
 import {
   SketchTouchGestureMachine,
   type SketchTouchGestureMode,
   type SketchTouchPointerLike,
   type SketchTouchViewState,
 } from './sketchTouchGestureMachine.js';
+import { computeClampedSketchWheelLayout } from './sketchWheelLayout.js';
 
 export type { SketchTouchGestureMode, SketchTouchPointerLike };
 
@@ -15,14 +18,37 @@ export interface UseSketchTouchGestureParams {
   readonly sketchController: SketchInputController | null;
   readonly playerCanSketch: boolean;
   readonly canTrigger: boolean;
+  readonly leftHandedMirror?: boolean;
   readonly onHaptic?: ((kind: 'tap' | 'confirm' | 'cancel') => void) | undefined;
   readonly onFreehandActiveChange?: ((active: boolean) => void) | undefined;
+}
+
+function resolveLiveWheelCenter(
+  anchorX: number,
+  anchorY: number,
+  leftHandedMirror: boolean,
+): { readonly x: number; readonly y: number } {
+  const { viewportWidth, viewportHeight } = readDeviceCapabilities();
+  const safe = readSafeAreaInsetsFromDom();
+  const layout = computeClampedSketchWheelLayout({
+    anchorX,
+    anchorY,
+    viewportWidth,
+    viewportHeight,
+    leftHandedMirror,
+    safeTop: safe.top,
+    safeBottom: safe.bottom,
+    safeLeft: safe.left,
+    safeRight: safe.right,
+  });
+  return { x: layout.wheelCenterX, y: layout.wheelCenterY };
 }
 
 export function useSketchTouchGesture({
   sketchController,
   playerCanSketch,
   canTrigger,
+  leftHandedMirror = false,
   onHaptic,
   onFreehandActiveChange,
 }: UseSketchTouchGestureParams) {
@@ -31,6 +57,7 @@ export function useSketchTouchGesture({
       new SketchTouchGestureMachine({
         getController: () => sketchController,
         canTrigger: () => canTrigger,
+        getWheelCenter: (ax, ay) => resolveLiveWheelCenter(ax, ay, leftHandedMirror),
         onStateChange: () => {},
         onHaptic: (kind) => onHaptic?.(kind),
         onFreehandActiveChange: (active) => onFreehandActiveChange?.(active),
@@ -47,11 +74,12 @@ export function useSketchTouchGesture({
     machine.setHost({
       getController: () => sketchController,
       canTrigger: () => canTrigger,
+      getWheelCenter: (ax, ay) => resolveLiveWheelCenter(ax, ay, leftHandedMirror),
       onStateChange: setView,
       onHaptic: (kind) => onHaptic?.(kind),
       onFreehandActiveChange: (active) => onFreehandActiveChange?.(active),
     });
-  }, [canTrigger, machine, onFreehandActiveChange, onHaptic, sketchController]);
+  }, [canTrigger, leftHandedMirror, machine, onFreehandActiveChange, onHaptic, sketchController]);
 
   useEffect(() => {
     if (!sketchController) return undefined;
