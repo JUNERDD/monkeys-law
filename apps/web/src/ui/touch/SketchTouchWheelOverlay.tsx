@@ -23,30 +23,24 @@ export interface SketchMobileText {
   readonly sketchAttachMine: string;
 }
 
-type OptionalSketchMobileKeys = Partial<SketchMobileText>;
-
-/**
- * Reads `messages.mobile.sketch*` keys with safe bilingual fallback so standalone builds stay
- * strictly typed before `i18n/mobile.ts` consolidation and adopt consolidated copy automatically.
- */
 export function resolveSketchTouchText(
   mobile: TranslationMessages['mobile'] | undefined,
   locale: 'en' | 'zh-CN',
 ): SketchMobileText {
-  const m = mobile as (TranslationMessages['mobile'] & OptionalSketchMobileKeys) | undefined;
   const isZh = locale === 'zh-CN';
   return {
-    sketchBtnLabel: m?.sketchBtnLabel ?? (isZh ? '灵墨' : 'Ink'),
+    sketchBtnLabel: mobile?.sketchBtnLabel ?? (isZh ? '灵墨' : 'INK'),
     sketchHoldWheelHint:
-      m?.sketchHoldWheelHint ?? (isZh ? '按住轮盘 · 轻点手绘' : 'Hold Wheel · Tap Draw'),
-    sketchFreehandBarTitle: m?.sketchFreehandBarTitle ?? (isZh ? '灵墨手绘' : 'Ink Freehand'),
-    sketchColorCycle: m?.sketchColorCycle ?? (isZh ? '换色' : 'Color'),
-    sketchCommitDone: m?.sketchCommitDone ?? (isZh ? '完成' : 'Commit'),
-    sketchCancel: m?.sketchCancel ?? (isZh ? '取消' : 'Cancel'),
-    sketchAttachNone: m?.sketchAttachNone ?? (isZh ? '无配件' : 'None'),
-    sketchAttachScope: m?.sketchAttachScope ?? (isZh ? '瞄准镜' : 'Scope'),
-    sketchAttachHeavy: m?.sketchAttachHeavy ?? (isZh ? '重锤头' : 'Heavy'),
-    sketchAttachMine: m?.sketchAttachMine ?? (isZh ? '感应雷' : 'Mine'),
+      mobile?.sketchHoldWheelHint ??
+      (isZh ? '轻点手绘 · 长按轮盘' : 'Tap to draw · Hold for wheel'),
+    sketchFreehandBarTitle: mobile?.sketchFreehandBarTitle ?? (isZh ? '自由手绘' : 'Freehand Ink'),
+    sketchColorCycle: mobile?.sketchColorCycle ?? (isZh ? '换色' : 'Color'),
+    sketchCommitDone: mobile?.sketchCommitDone ?? (isZh ? '完成' : 'Done'),
+    sketchCancel: mobile?.sketchCancel ?? (isZh ? '取消' : 'Cancel'),
+    sketchAttachNone: mobile?.sketchAttachNone ?? (isZh ? '无配件' : 'None'),
+    sketchAttachScope: mobile?.sketchAttachScope ?? (isZh ? '瞄准镜' : 'Scope'),
+    sketchAttachHeavy: mobile?.sketchAttachHeavy ?? (isZh ? '重锤头' : 'Heavy'),
+    sketchAttachMine: mobile?.sketchAttachMine ?? (isZh ? '引信雷' : 'Mine'),
   };
 }
 

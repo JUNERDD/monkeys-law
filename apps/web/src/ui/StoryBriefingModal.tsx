@@ -6,7 +6,6 @@ import { useI18n } from '../i18n/index.js';
 import { pickBilingualText } from '../i18n/serverText.js';
 import { resolveAssetImgProps } from '../render/assetUrl.js';
 import { ArenaIcon } from './icons.js';
-import { getMobileCopy } from './mobile/mobileCopy.js';
 import { useDeviceCapabilities } from './mobile/useDeviceCapabilities.js';
 import {
   STORY_CG_FALLBACK_PATH,
@@ -40,7 +39,7 @@ export function StoryBriefingModal({
   const { locale, messages } = useI18n();
   const { isShortLandscape, viewportHeight } = useDeviceCapabilities();
   const isShortViewport = isShortLandscape || viewportHeight < 500;
-  const tapToContinueLabel = getMobileCopy(messages, locale, 'storyTapToContinue');
+  const tapToContinueLabel = messages.mobile.storyTapToContinue;
   const [failedCgSrc, setFailedCgSrc] = useState<string | null>(null);
   const [failedPortraitSrc, setFailedPortraitSrc] = useState<string | null>(null);
 

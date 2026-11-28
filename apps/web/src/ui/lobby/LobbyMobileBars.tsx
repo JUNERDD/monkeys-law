@@ -4,7 +4,6 @@ import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { ArenaIcon, FighterAvatar } from '../icons.js';
 import type { LobbyActiveDrawer } from '../LobbyOverlay.js';
-import { getMobileCopy } from '../mobile/mobileCopy.js';
 import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
 
 export interface LobbyMobileBarsProps {
@@ -40,7 +39,7 @@ export function LobbyMobileBars({
   onLeaveRoom,
   onStartMatch,
 }: LobbyMobileBarsProps): JSX.Element | null {
-  const { locale, messages } = useI18n();
+  const { messages } = useI18n();
   const { isCompactViewport } = useDeviceCapabilities();
 
   if (!isCompactViewport) {
@@ -49,8 +48,8 @@ export function LobbyMobileBars({
 
   const activeFighterDef = FIGHTER_BY_ID[activeFighterId];
   const activeFighterText = messages.fighters[activeFighterId];
-  const openFightersLabel = getMobileCopy(messages, locale, 'lobbyOpenFighters');
-  const openSetupLabel = getMobileCopy(messages, locale, 'lobbyOpenSetup');
+  const openFightersLabel = messages.mobile.lobbyOpenFighters;
+  const openSetupLabel = messages.mobile.lobbyOpenSetup;
 
   return (
     <>

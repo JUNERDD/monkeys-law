@@ -1,6 +1,5 @@
 import { clamp } from '@monkeys-law/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Locale } from '../i18n/index.js';
 import { getSafeLocalStorage } from '../storage.js';
 import type { StorageLike } from '../storage.js';
 
@@ -218,57 +217,4 @@ export function useTouchControlsSettings(): UseTouchControlsSettingsResult {
   }, []);
 
   return { settings, updateSettings, resetSettings };
-}
-
-export type TouchMobileCopyKey =
-  | 'touchAttack'
-  | 'touchJump'
-  | 'touchSpecial'
-  | 'touchDownSkill'
-  | 'touchShield'
-  | 'touchUltimate'
-  | 'touchItem'
-  | 'touchInverted'
-  | 'touchSettingsTitle'
-  | 'touchFloatingStick'
-  | 'touchLeftHanded'
-  | 'touchButtonScale'
-  | 'touchButtonOpacity'
-  | 'touchHaptics';
-
-const FALLBACK_TOUCH_COPY: Readonly<
-  Record<TouchMobileCopyKey, { readonly en: string; readonly zh: string }>
-> = {
-  touchAttack: { en: 'Attack', zh: '攻击' },
-  touchJump: { en: 'Jump', zh: '跳跃' },
-  touchSpecial: { en: 'Special', zh: '特技' },
-  touchDownSkill: { en: 'Down', zh: '下技' },
-  touchShield: { en: 'Shield', zh: '盾反' },
-  touchUltimate: { en: 'Ult', zh: '大招' },
-  touchItem: { en: 'Item', zh: '道具' },
-  touchInverted: { en: 'Inverted', zh: '反向' },
-  touchSettingsTitle: { en: 'Touch Controls', zh: '触控设置' },
-  touchFloatingStick: { en: 'Floating Joystick', zh: '浮动摇杆' },
-  touchLeftHanded: { en: 'Left-Handed Layout', zh: '左手镜像布局' },
-  touchButtonScale: { en: 'Button Scale', zh: '按键缩放' },
-  touchButtonOpacity: { en: 'Overlay Opacity', zh: '触控透明度' },
-  touchHaptics: { en: 'Haptic Feedback', zh: '按键震动反馈' },
-};
-
-/**
- * Reads PR4 `messages.mobile.*` keys with matched bilingual fallback so touch controls
- * typecheck and render cleanly before branch consolidation with `shell-diagnostics-author`.
- */
-export function readTouchMobileCopy(
-  messages: { readonly mobile: unknown },
-  locale: Locale,
-  key: TouchMobileCopyKey,
-): string {
-  const mobileRecord = messages.mobile as unknown as Partial<Record<string, unknown>>;
-  const value = mobileRecord[key];
-  if (typeof value === 'string' && value.length > 0) {
-    return value;
-  }
-  const fallback = FALLBACK_TOUCH_COPY[key];
-  return locale === 'zh-CN' ? fallback.zh : fallback.en;
 }

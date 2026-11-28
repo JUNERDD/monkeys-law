@@ -7,7 +7,6 @@ import { PvePartyHudCards } from '../banners/PvePartyHudCards.js';
 import { getNextCameraMode } from '../cameraMode.js';
 import type { CameraMode } from '../cameraMode.js';
 import { ArenaIcon } from '../icons.js';
-import { formatHudRulesBadge, getMobileCopy } from './mobileCopy.js';
 import { retainTouchHudHeaderMount, useSyncedActiveRules } from './touchHudMode.js';
 import { TouchChalkBar, TouchPvpCombatStrip, TouchRulesDrawer } from './TouchHudHeaderParts.js';
 
@@ -64,7 +63,7 @@ function TouchHudHeaderInner({
   onChangeCameraMode,
   onOpenMatchMenu,
 }: TouchHudHeaderProps): JSX.Element {
-  const { locale, messages } = useI18n();
+  const { messages } = useI18n();
   const [rulesDrawerOpen, setRulesDrawerOpen] = useState(false);
   const activeRules = useSyncedActiveRules(explicitActiveRules);
 
@@ -82,10 +81,10 @@ function TouchHudHeaderInner({
   const chalkPct = localChalk ?? 0;
 
   const nextCameraMode = getNextCameraMode(cameraMode);
-  const switchCameraLabel = getMobileCopy(messages, locale, 'hudSwitchCamera');
-  const spectatingLabel = getMobileCopy(messages, locale, 'hudSpectating');
-  const reviveAllyLabel = getMobileCopy(messages, locale, 'hudReviveAlly');
-  const rulesBadgeLabel = formatHudRulesBadge(messages, locale, activeRules.length);
+  const switchCameraLabel = messages.mobile.hudSwitchCamera;
+  const spectatingLabel = messages.mobile.hudSpectating;
+  const reviveAllyLabel = messages.mobile.hudReviveAlly;
+  const rulesBadgeLabel = `${messages.mobile.hudRulesBadge} ${activeRules.length}`;
 
   return (
     <header
@@ -234,9 +233,7 @@ function TouchHudHeaderInner({
             className="inline-flex items-center gap-1.5 rounded-full border-[2px] border-[#181412] bg-[#0a291d]/95 px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#6EE7B7] shadow-[0_2px_0_#12100e]"
           >
             <ArenaIcon name="shield" size={12} className="animate-pulse text-[#34D399]" />
-            <span>
-              {reviveAllyLabel} · {messages.pve.revivePrompt}
-            </span>
+            <span>{reviveAllyLabel}</span>
           </div>
         </div>
       )}

@@ -6,7 +6,6 @@ import { pickBilingualText } from '../i18n/serverText.js';
 import { WaxSealNotchIcon } from './banners/HeroDockArtwork.js';
 import { EdictInspectorCard } from './cards/EdictCardFace.js';
 import { ArenaIcon, CategoryGlyph } from './icons.js';
-import { formatHudRulesBadge } from './mobile/mobileCopy.js';
 import {
   publishTopRuleBarRules,
   useTouchHudActive,
@@ -68,7 +67,7 @@ function TopRuleBarInner({
   }
 
   if (compactTouchMode ?? autoTouchHudActive) {
-    const badgeLabel = formatHudRulesBadge(messages, locale, activeRules.length);
+    const badgeLabel = `${messages.mobile.hudRulesBadge} ${activeRules.length}`;
     return (
       <div className="va-hud-contain va-safe-top pointer-events-none fixed inset-x-0 top-1.5 z-30 flex flex-col items-center pl-[calc(0.5rem+var(--sal))] pr-[calc(0.5rem+var(--sar))]">
         <button

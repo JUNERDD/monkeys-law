@@ -1,4 +1,4 @@
-import { isPveMatchMode } from '@monkeys-law/shared';
+import { isPveMatchMode, isSketchBrawlMode } from '@monkeys-law/shared';
 import type {
   ActiveRuleSlot,
   FighterId,
@@ -310,6 +310,9 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
         onDismissError={onDismissError}
         onOpenCodex={handleOpenCodex}
         onOpenMatchMenu={handleOpenMatchMenu}
+        activeRules={roomState.activeRules}
+        sketchEnabled={isSketchBrawlMode(roomState.config.matchMode)}
+        {...(inputMode ? { inputMode } : {})}
       />
 
       <MatchMenuOverlay

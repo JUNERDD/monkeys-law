@@ -4,7 +4,6 @@ import type { JSX, PointerEvent } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { triggerTouchHaptic } from '../../input/haptics.js';
 import type { InputController } from '../../input/inputController.js';
-import { readTouchMobileCopy } from '../../input/touchSettings.js';
 import { CEL_INK } from '../../render/mascot/celArtStyle.js';
 
 export const JOYSTICK_DEADZONE = 0.14;
@@ -150,7 +149,7 @@ function tryCapture(el: Element | null | undefined, id: number, acquire: boolean
 export function VirtualJoystick(props: VirtualJoystickProps): JSX.Element {
   const { inputController, isBeltScroll, invertControls, floating, leftHandedMirror } = props;
   const disabled = props.disabled ?? false;
-  const { locale, messages } = useI18n();
+  const { messages } = useI18n();
   const activePointerIdRef = useRef<number | null>(null);
   const originClientRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const prevDropCueRef = useRef(false);
@@ -320,7 +319,7 @@ export function VirtualJoystick(props: VirtualJoystickProps): JSX.Element {
             data-testid="touch-joystick-inverted-badge"
             className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border-2 border-[#181412] bg-[#7E22CE] px-1.5 py-0.5 text-[9.5px] font-black uppercase tracking-wider text-[#FAF5FF] shadow-[0_2px_0_#12100e]"
           >
-            {readTouchMobileCopy(messages, locale, 'touchInverted')}
+            {messages.mobile.touchInverted}
           </span>
         )}
         <div

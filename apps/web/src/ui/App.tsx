@@ -18,11 +18,12 @@ import { useArenaSessionState } from './app/useArenaSessionState.js';
 import { useRoomActions } from './app/useRoomActions.js';
 import { useSketchInputBridge } from './app/useSketchInputBridge.js';
 import { useSoloPauseSync } from './app/useSoloPauseSync.js';
-import { getNextCameraMode } from './cameraMode.js';
 import { MobileShellOverlays } from './mobile/OrientationGuardOverlay.js';
 import { InputModeProvider, useMobileShellEffects } from './mobile/useMobileShellEffects.js';
 import { LazyModalErrorBoundary } from './shared/LazyModalErrorBoundary.js';
 import { StartScreen } from './StartScreen.js';
+import { ArenaTouchOverlayBridge } from './touch/ArenaTouchOverlayBridge.js';
+import { TouchControlsSettingsSection } from './touch/TouchControlsSettingsSection.js';
 
 export {
   CAMPAIGN_PROGRESS_STORAGE_KEY,
@@ -44,6 +45,7 @@ export type { DedupedVoiceDispatch } from './app/pveSessionHelpers.js';
 
 const EMPTY_RELIC_IDS: readonly CampaignRelicId[] = [];
 const EMPTY_WISH_SLOTS: readonly WishSlotStatus[] = [];
+const TOUCH_SETTINGS_SLOT = <TouchControlsSettingsSection compact />;
 
 export function App(): JSX.Element {
   return (
@@ -179,18 +181,7 @@ function ArenaApp(): JSX.Element {
   const effectiveWishSlots = s.wishSlotsOverride ?? s.roomState?.wishSlots ?? EMPTY_WISH_SLOTS;
   const effectiveTimeLeft = s.hudSnapshot?.phaseTimeLeftSec ?? s.roomState?.phaseTimeLeftSec ?? 0;
 
-  const { setErrorBanner, sfx, setCodexOpen, setServerProvidersOpen, cameraMode } = s;
-  const { handleQuickPlayOrCreate, handleChangeCameraMode } = actions;
-
-  const handleDismissError = useCallback(() => setErrorBanner(null), [setErrorBanner]);
-  const handleLaunchArena = useCallback(
-    () => void handleQuickPlayOrCreate(false),
-    [handleQuickPlayOrCreate],
-  );
-  const handleLaunchCoopStory = useCallback(
-    () => void handleQuickPlayOrCreate(true),
-    [handleQuickPlayOrCreate],
-  );
+  const { sfx, setCodexOpen, setServerProvidersOpen } = s;
   const handleOpenCodexFromStart = useCallback(() => {
     sfx.unlock();
     setCodexOpen(true);
@@ -198,10 +189,6 @@ function ArenaApp(): JSX.Element {
   const handleOpenServerProviders = useCallback(
     () => setServerProvidersOpen(true),
     [setServerProvidersOpen],
-  );
-  const handleCycleCameraMode = useCallback(
-    () => handleChangeCameraMode(getNextCameraMode(cameraMode)),
-    [handleChangeCameraMode, cameraMode],
   );
 
   return (
@@ -221,19 +208,19 @@ function ArenaApp(): JSX.Element {
             onSelectFighter={actions.handleSelectFighter}
             joinCodeInput={s.joinCodeInput}
             onChangeJoinCode={s.setJoinCodeInput}
-            onLaunchArena={handleLaunchArena}
-            onLaunchCoopStory={handleLaunchCoopStory}
+            onLaunchArena={actions.handleLaunchArena}
+            onLaunchCoopStory={actions.handleLaunchCoopStory}
             onJoinByCode={actions.handleJoinByCode}
             onOpenCodex={handleOpenCodexFromStart}
             connectingAction={s.connectingAction}
             errorBanner={s.errorBanner}
-            onDismissError={handleDismissError}
+            onDismissError={actions.handleDismissError}
             completedChaptersCount={s.campaignProgress.completedChapters.length}
             totalChaptersCount={MAIN_CHAPTER_IDS.length}
             canOpenServerProviders={canOpenServerProviders}
             onOpenServerProviders={handleOpenServerProviders}
             cameraMode={s.cameraMode}
-            onCycleCameraMode={handleCycleCameraMode}
+            onCycleCameraMode={actions.handleCycleCameraMode}
             muted={audio.muted}
             musicMuted={audio.musicMuted}
             onToggleMute={audio.handleToggleMute}
@@ -289,7 +276,7 @@ function ArenaApp(): JSX.Element {
               onChangeGraphicsSettings={s.graphics.handleChangeGraphicsSettings}
               onToggleMute={audio.handleToggleMute}
               onToggleMusic={audio.handleToggleMusic}
-              onDismissError={handleDismissError}
+              onDismissError={actions.handleDismissError}
               onLeaveRoom={actions.handleLeaveRoom}
               onSetLobbyDrawerOpen={s.setLobbyDrawerOpen}
               onSetMatchMenuOpen={s.setMatchMenuOpen}
@@ -301,9 +288,23 @@ function ArenaApp(): JSX.Element {
               onPlayStoryNarration={audio.handlePlayStoryNarration}
               onStopStoryNarration={audio.handleStopStoryNarration}
               inputMode={mobileShell.inputMode}
+              touchSettingsSlot={TOUCH_SETTINGS_SLOT}
               getDiagnosticsSnapshot={mobileShell.getDiagnosticsSnapshot}
             />
           </LazyModalErrorBoundary>
+        )}
+
+        {s.roomState && (
+          <ArenaTouchOverlayBridge
+            localPlayer={localPackedPlayer}
+            pveState={activePveState}
+            activePhase={s.activePhase}
+            matchMode={s.roomState.config.matchMode}
+            isBeltScroll={isBeltScrollCombat}
+            modalBlocking={modalBlocking || mobileShell.orientationGuardActive}
+            lobbyDrawerOpen={s.lobbyDrawerOpen}
+            sfx={s.sfx}
+          />
         )}
 
         <ArenaOverlayModals

@@ -607,17 +607,17 @@ describe('touchSettings.ts & TouchControlsSettingsSection', () => {
     session.unmount();
   });
 
-  it('renders bilingual zh-CN fallback labels cleanly in TouchControlsSettingsSection', () => {
+  it('renders bilingual zh-CN labels cleanly in TouchControlsSettingsSection', () => {
     stubTouchBrowserWindow({ coarse: true });
     const session = createMountedSession('zh-CN');
     const tree = session.render(createElement(TouchControlsSettingsSection, {}));
     const text = extractNodeText(byTestId(tree, 'touch-controls-settings-section'));
     expect(text).toContain('触控设置');
-    expect(text).toContain('浮动摇杆');
+    expect(text).toContain('浮动左摇杆');
     expect(text).toContain('左手镜像布局');
     expect(text).toContain('按键缩放');
-    expect(text).toContain('触控透明度');
-    expect(text).toContain('按键震动反馈');
+    expect(text).toContain('按键透明度');
+    expect(text).toContain('触控震动反馈');
     expect(text).not.toMatch(/120\s*hz|高刷/i);
     session.unmount();
   });
@@ -743,7 +743,7 @@ describe('VirtualJoystick', () => {
     expect(zone.props['data-mirror']).toBe('true');
     expect(zone.props['data-inverted']).toBe('true');
     expect((zone.props['style'] as Record<string, unknown>)['right']).toContain('max(20px');
-    expect(extractNodeText(byTestId(tree, 'touch-joystick-inverted-badge'))).toBe('Inverted');
+    expect(extractNodeText(byTestId(tree, 'touch-joystick-inverted-badge'))).toBe('INVERTED');
 
     // Primary finger pointerId=10 touches down at (120, 120) -> neutral re-center
     (zone.props['onPointerDown'] as (ev: unknown) => void)(

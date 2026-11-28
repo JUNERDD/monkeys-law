@@ -5,7 +5,6 @@ import type { JSX, PointerEvent, ReactNode } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { triggerTouchHaptic } from '../../input/haptics.js';
 import type { InputController, TouchActionId } from '../../input/inputController.js';
-import { readTouchMobileCopy } from '../../input/touchSettings.js';
 import { ArenaIcon } from '../icons.js';
 import type { ArenaIconName } from '../icons.js';
 
@@ -255,7 +254,7 @@ function TouchActionButton(p: {
 
 export function CombatActionPad(props: CombatActionPadProps): JSX.Element {
   const { localPlayer, pveState, isBeltScroll, leftHandedMirror } = props;
-  const { locale, messages } = useI18n();
+  const { messages } = useI18n();
   const s = clamp(props.scale, 0.85, 1.25);
 
   const ultPct = Math.round(clamp(localPlayer?.ultimateCharge ?? 0, 0, 100));
@@ -305,10 +304,7 @@ export function CombatActionPad(props: CombatActionPadProps): JSX.Element {
       {PAD_SPECS.map((spec) => {
         const [action, , copyKey] = spec;
         if (action === 'throwItem' && !itemVisible) return null;
-        const label =
-          action === 'ultimate' && !ultReady
-            ? `${ultPct}%`
-            : readTouchMobileCopy(messages, locale, copyKey);
+        const label = action === 'ultimate' && !ultReady ? `${ultPct}%` : messages.mobile[copyKey];
         const badge =
           action === 'attack' && ammoMax > 0 ? (
             <span

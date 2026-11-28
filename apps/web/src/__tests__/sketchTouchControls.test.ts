@@ -1031,11 +1031,11 @@ describe('PR4 T3.3: SketchTouchControls 3-state gesture machine, attachments, co
     expect(getActiveSketchDraft()).toBeNull();
     expect(ctx.onFreehandActiveChange).toHaveBeenLastCalledWith(false);
 
-    // Bilingual fallback + messages.mobile override check + cel-vector SSR smoke check
+    // Bilingual canonical i18n + messages.mobile override check + cel-vector SSR smoke check
     const enText = resolveSketchTouchText(getMessages('en').mobile, 'en');
     const zhText = resolveSketchTouchText(getMessages('zh-CN').mobile, 'zh-CN');
-    expect(enText.sketchBtnLabel).toBe('Ink');
-    expect(zhText.sketchBtnLabel).toBe('灵墨');
+    expect(enText.sketchBtnLabel).toBe(getMessages('en').mobile.sketchBtnLabel);
+    expect(zhText.sketchBtnLabel).toBe(getMessages('zh-CN').mobile.sketchBtnLabel);
     const overridden = resolveSketchTouchText(
       { ...getMessages('en').mobile, sketchBtnLabel: 'Forge!' } as typeof getMessages extends (
         ...a: never[]

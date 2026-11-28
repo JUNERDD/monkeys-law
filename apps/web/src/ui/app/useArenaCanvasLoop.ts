@@ -21,6 +21,7 @@ import type { GameTransport } from '../../transport/GameTransport.js';
 import { syncSfxListenerForCameraMode } from '../cameraMode.js';
 import type { CameraMode } from '../cameraMode.js';
 import { publishActiveInputMode } from '../mobile/touchHudMode.js';
+import { publishArenaInputController } from '../touch/ArenaTouchOverlayBridge.js';
 import {
   createArenaInputController,
   createCanvasResizeGuard,
@@ -134,6 +135,7 @@ export function useArenaCanvasLoop({
       syncJoinedState,
     });
     inputRef.current = input;
+    publishArenaInputController(input);
     input.setBeltScrollMode(isBeltScrollCombatRef.current);
     input.attach(window, canvas);
     publishActiveInputMode(input.getInputMode());
@@ -291,6 +293,7 @@ export function useArenaCanvasLoop({
       sampledLocalPlayerRef.current = null;
       rendererRef.current = null;
       inputRef.current = null;
+      publishArenaInputController(null);
     };
   }, [
     cameraModeRef,

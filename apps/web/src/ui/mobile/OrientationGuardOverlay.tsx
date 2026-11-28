@@ -3,66 +3,39 @@ import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { ArenaIcon } from '../icons.js';
 import {
+  COMBAT_ORIENTATION_PHASES,
   IOS_A2HS_DISMISSED_STORAGE_KEY,
   canRequestFullscreen,
+  isCombatOrientationPhase,
   isIosSafariEnvironment,
   isStandaloneDisplayMode,
   persistIosInstallHintDismissed,
   readIosInstallHintDismissed,
   requestFullscreenSafe,
   shouldShowIosInstallHint,
+  shouldShowOrientationGuard,
 } from './useMobileShellEffects.js';
 import type {
   FullscreenEnv,
   IosInstallHintEnv,
   MobileShellEffectsState,
+  OrientationGuardCondition,
 } from './useMobileShellEffects.js';
 
 export {
+  COMBAT_ORIENTATION_PHASES,
   IOS_A2HS_DISMISSED_STORAGE_KEY,
   canRequestFullscreen,
+  isCombatOrientationPhase,
   isIosSafariEnvironment,
   isStandaloneDisplayMode,
   persistIosInstallHintDismissed,
   readIosInstallHintDismissed,
   requestFullscreenSafe,
   shouldShowIosInstallHint,
+  shouldShowOrientationGuard,
 };
-export type { FullscreenEnv, IosInstallHintEnv };
-
-export const COMBAT_ORIENTATION_PHASES: ReadonlySet<GamePhase> = new Set<GamePhase>([
-  'ROUND_INTRO',
-  'ROUND_ACTIVE',
-  'WAVE_CLEAR',
-  'ROUND_END',
-]);
-
-export function isCombatOrientationPhase(phase: GamePhase): boolean {
-  return COMBAT_ORIENTATION_PHASES.has(phase);
-}
-
-export interface OrientationGuardCondition {
-  readonly isInRoom: boolean;
-  readonly activePhase: GamePhase;
-  readonly isTouchPrimary: boolean;
-  readonly isPortrait: boolean;
-  readonly dismissed: boolean;
-}
-
-/**
- * Orientation guard triggers ONLY during active combat phases (`ROUND_INTRO`, `ROUND_ACTIVE`,
- * `WAVE_CLEAR`, `ROUND_END`) on portrait touch devices — NEVER on StartScreen, Lobby,
- * WorldMap, Town, WishModal, or MatchAwards.
- */
-export function shouldShowOrientationGuard(cond: OrientationGuardCondition): boolean {
-  return (
-    cond.isInRoom &&
-    !cond.dismissed &&
-    cond.isTouchPrimary &&
-    cond.isPortrait &&
-    isCombatOrientationPhase(cond.activePhase)
-  );
-}
+export type { FullscreenEnv, IosInstallHintEnv, OrientationGuardCondition };
 
 export interface OrientationGuardOverlayProps {
   readonly isInRoom: boolean;

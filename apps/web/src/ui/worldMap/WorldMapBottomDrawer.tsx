@@ -3,7 +3,6 @@ import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
 import { ArenaIcon } from '../icons.js';
-import { getMobileCopy } from '../mobile/mobileCopy.js';
 import { HeroStatsPanel } from './HeroStatsPanel.js';
 import { WorldMapNodeDetailCard } from './WorldMapDock.js';
 
@@ -24,11 +23,11 @@ export function WorldMapZoomControls({
   onZoomOut,
   onReset,
 }: WorldMapZoomControlsProps): JSX.Element {
-  const { locale, messages } = useI18n();
-  const zoomInLabel = getMobileCopy(messages, locale, 'worldMapZoomIn');
-  const zoomOutLabel = getMobileCopy(messages, locale, 'worldMapZoomOut');
-  const resetZoomLabel = getMobileCopy(messages, locale, 'worldMapResetZoom');
-  const panHintLabel = getMobileCopy(messages, locale, 'worldMapPanHint');
+  const { messages } = useI18n();
+  const zoomInLabel = messages.mobile.worldMapZoomIn;
+  const zoomOutLabel = messages.mobile.worldMapZoomOut;
+  const resetZoomLabel = messages.mobile.worldMapResetZoom;
+  const panHintLabel = messages.mobile.worldMapPanHint;
   const zoomPercent = Math.round(scale * 100);
 
   return (
@@ -121,7 +120,7 @@ export function WorldMapBottomDock({
   onAllocateStat,
 }: WorldMapBottomDockProps): JSX.Element {
   const { locale, messages } = useI18n();
-  const closeDrawerLabel = getMobileCopy(messages, locale, 'worldMapCloseDrawer');
+  const closeDrawerLabel = messages.mobile.worldMapCloseDrawer;
   const safeBottomStyle = {
     paddingBottom: 'max(8px, env(safe-area-inset-bottom, 0px))',
     paddingLeft: 'max(8px, env(safe-area-inset-left, 0px))',

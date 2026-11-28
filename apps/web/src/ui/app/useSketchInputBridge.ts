@@ -15,6 +15,7 @@ import type { InputController } from '../../input/inputController.js';
 import { SketchInputController } from '../../input/sketchInputController.js';
 import type { ArenaRenderer } from '../../render/arenaRenderer.js';
 import type { GameTransport } from '../../transport/GameTransport.js';
+import { publishArenaSketchController } from '../touch/ArenaTouchOverlayBridge.js';
 import { subscribeLocalSnapshotFastPath } from './snapshotEventHandler.js';
 
 export interface SketchBridgeSessionLike {
@@ -166,6 +167,7 @@ export function useSketchInputBridge(
       },
     });
     controllerRef.current = controller;
+    publishArenaSketchController(controller);
     controller.attach(window, canvas);
     const unsubscribeFastPath = subscribeLocalSnapshotFastPath(
       latestLocalPlayerRef,
@@ -183,6 +185,7 @@ export function useSketchInputBridge(
       attachedInput?.setSketchGamepadMode(false);
       attachedInput?.setSuppressGamepadWheel(false);
       controllerRef.current = null;
+      publishArenaSketchController(null);
     };
   }, [
     canvasRef,

@@ -613,7 +613,7 @@ describe('Mode-Aware TouchHudHeader, Activation Gate, TopRuleBar Coordination & 
       expect(html).toContain('data-testid="touch-hud-chalk-meter"');
       expect(html).toContain('73/100');
       expect(html).toContain('data-testid="touch-hud-rules-btn"');
-      expect(html).toContain('Laws 2');
+      expect(html).toContain('Rules 2');
 
       // Bottom-corner fighter dock & bottom utility rail MUST be hidden on touch combat
       expect(html).not.toContain('data-testid="pvp-fighter-dock"');
@@ -625,7 +625,7 @@ describe('Mode-Aware TouchHudHeader, Activation Gate, TopRuleBar Coordination & 
         createElement(TopRuleBar, { activeRules: rules, isPve: false }),
       );
       expect(compactStandaloneRuleBar).toContain('data-testid="top-rule-bar-compact-badge"');
-      expect(compactStandaloneRuleBar).toContain('Laws 2');
+      expect(compactStandaloneRuleBar).toContain('Rules 2');
 
       const release = retainTouchHudHeaderMount();
       try {
@@ -759,7 +759,7 @@ describe('Mode-Aware TouchHudHeader, Activation Gate, TopRuleBar Coordination & 
       expect(html).toContain('data-testid="pve-compact-companion-h1"');
       expect(html).toContain('data-testid="pve-compact-downed-h2"');
       expect(html).toContain('data-testid="touch-hud-revive-banner"');
-      expect(html).toContain('救援队友');
+      expect(html).toContain('靠近倒地队友以救援');
 
       // Boss health bar MUST dock cleanly in top header zone, NEVER bottom-3!
       expect(html).toContain('data-testid="touch-hud-boss-bar"');

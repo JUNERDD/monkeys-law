@@ -5,7 +5,6 @@ import {
   TOUCH_BUTTON_SCALE_MIN,
   TOUCH_OPACITY_MAX,
   TOUCH_OPACITY_MIN,
-  readTouchMobileCopy,
   useTouchControlsSettings,
 } from '../../input/touchSettings.js';
 import type { TouchControlsSettings } from '../../input/touchSettings.js';
@@ -29,7 +28,7 @@ export function TouchControlsSettingsSection({
   onChangeSettings,
   compact = false,
 }: TouchControlsSettingsSectionProps): JSX.Element {
-  const { locale, messages } = useI18n();
+  const { messages } = useI18n();
   const hook = useTouchControlsSettings();
   const settings = controlledSettings ?? hook.settings;
 
@@ -42,12 +41,14 @@ export function TouchControlsSettingsSection({
     hook.updateSettings(patch);
   };
 
-  const title = readTouchMobileCopy(messages, locale, 'touchSettingsTitle');
-  const floatingLabel = readTouchMobileCopy(messages, locale, 'touchFloatingStick');
-  const leftHandedLabel = readTouchMobileCopy(messages, locale, 'touchLeftHanded');
-  const scaleLabel = readTouchMobileCopy(messages, locale, 'touchButtonScale');
-  const opacityLabel = readTouchMobileCopy(messages, locale, 'touchButtonOpacity');
-  const hapticsLabel = readTouchMobileCopy(messages, locale, 'touchHaptics');
+  const {
+    touchSettingsTitle: title,
+    touchFloatingStick: floatingLabel,
+    touchLeftHanded: leftHandedLabel,
+    touchButtonScale: scaleLabel,
+    touchButtonOpacity: opacityLabel,
+    touchHaptics: hapticsLabel,
+  } = messages.mobile;
 
   const scalePct = Math.round(settings.buttonScale * 100);
   const opacityPct = Math.round(settings.opacity * 100);
