@@ -227,7 +227,7 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
       expect(getPveTownDef(town.id)).toBe(town);
       expect(town.nameZh.trim().length).toBeGreaterThan(0);
       expect(town.descriptionZh.trim().length).toBeGreaterThan(0);
-      expect(town.artPath).toMatch(/^\/art\/story\/town-[a-z-]+\.jpg$/);
+      expect(town.artPath).toMatch(/^\/art\/story\/town-[a-z-]+\.webp$/);
       expect(town.npcIds.length).toBeGreaterThanOrEqual(5);
       for (const npcId of town.npcIds) expect(getPveNpcDef(npcId)).toBeDefined();
       for (const buffId of town.availableBuffIds) expect(getPveTownBuffDef(buffId)).toBeDefined();
@@ -242,7 +242,7 @@ describe('2.5D Belt-Scroll PvE Catalogs (Companions, Armory, Loot/Mounts, Scroll
     for (const npc of PVE_NPC_CATALOG) {
       expect(getPveNpcDef(npc.id)).toBe(npc);
       expect(npc.nameZh.trim().length).toBeGreaterThan(0);
-      expect(npc.portraitPath).toMatch(/^\/art\/story\/npc-[a-z-]+\.png$/);
+      expect(npc.portraitPath).toMatch(/^\/art\/story\/npc-[a-z-]+\.webp$/);
       expect(npc.firstTalkGift.amount).toBeGreaterThan(0);
       expect(npc.dialogue.greetingZh.trim().length).toBeGreaterThan(0);
       expect(npc.dialogue.rumorZh.trim().length).toBeGreaterThan(0);

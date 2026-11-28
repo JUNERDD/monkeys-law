@@ -164,7 +164,7 @@ export const PVE_TOWN_CATALOG: readonly PveTownDef[] = [
     description:
       'A lantern-lit frontier timber town beneath Crownhold Keep where heroes dine, claim bounties, and reforge starter steel.',
     descriptionZh: '王冠堡垒脚下灯火通明的边境木镇，英雄们在此用餐整备、接取悬赏并重铸兵刃。',
-    artPath: '/art/story/town-oakhaven.jpg',
+    artPath: '/art/story/town-oakhaven.webp',
     accentHex: '#22C55E',
     npcIds: ['elder_rowan', 'warden_kael', 'innkeeper_mira', 'smith_gorim', 'peddler_pip'],
     availableBuffIds: ['hearth_stew', 'stormbrew_tea', 'fortune_dumplings'],
@@ -181,7 +181,7 @@ export const PVE_TOWN_CATALOG: readonly PveTownDef[] = [
     description:
       'A stone-walled mountain refuge warmed by roaring bronze braziers, sheltering scouts between Sky Citadel and Frostpeak.',
     descriptionZh: '青铜火盆熊熊燃烧的高山石镇，庇护着往返天空圣殿与霜峰冰川之间的远征斥候。',
-    artPath: '/art/story/town-frosthearth.jpg',
+    artPath: '/art/story/town-frosthearth.webp',
     accentHex: '#38BDF8',
     npcIds: ['warden_kael', 'innkeeper_mira', 'smith_gorim', 'mystic_lyra', 'peddler_pip'],
     availableBuffIds: ['hearth_stew', 'stormbrew_tea', 'ember_roast'],
@@ -198,7 +198,7 @@ export const PVE_TOWN_CATALOG: readonly PveTownDef[] = [
     description:
       'A turquoise fountain plaza ringed by silk merchant tents and palm lanterns along the Sunspire caravan road.',
     descriptionZh: '日尖商道上的碧泉绿洲广场，彩绸商帐与棕榈铜灯为穿越沙海的冒险者驱散暑气。',
-    artPath: '/art/story/town-sunspire-oasis.jpg',
+    artPath: '/art/story/town-sunspire-oasis.webp',
     accentHex: '#F59E0B',
     npcIds: [
       'elder_rowan',
@@ -231,7 +231,7 @@ export const PVE_TOWN_CATALOG: readonly PveTownDef[] = [
     description:
       'A bustling clockwork harbor square beneath a turning brass astrolabe where elite gear and late-campaign contracts await.',
     descriptionZh: '巨大黄铜星盘下车水马龙的机枢海港广场，汇集终局神兵、奇珍秘典与高阶悬赏。',
-    artPath: '/art/story/town-brass-anchorage.jpg',
+    artPath: '/art/story/town-brass-anchorage.webp',
     accentHex: '#14B8A6',
     npcIds: [
       'elder_rowan',

@@ -20,9 +20,9 @@ export interface CrossroadsBargainModalProps {
 }
 
 export function resolveChroniclerPortrait(status: PackedCrossroadsState['status']): string {
-  if (status === 'forging') return '/art/story/chronicler-shocked.png';
-  if (status === 'resolved') return '/art/story/chronicler-cackle.png';
-  return '/art/story/chronicler-smug.png';
+  if (status === 'forging') return '/art/story/chronicler-shocked.webp';
+  if (status === 'resolved') return '/art/story/chronicler-cackle.webp';
+  return '/art/story/chronicler-smug.webp';
 }
 
 function CrossroadsBargainModalInner({

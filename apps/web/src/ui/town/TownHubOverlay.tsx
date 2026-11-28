@@ -23,6 +23,7 @@ import { memo, useState } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
+import { resolveAssetImgProps } from '../../render/assetUrl.js';
 import { BlacksmithArmoryModal } from '../worldMap/BlacksmithArmoryModal.js';
 import type { ArmoryTab } from '../worldMap/BlacksmithArmoryModal.js';
 import { HeroStatsPanel } from '../worldMap/HeroStatsPanel.js';
@@ -158,7 +159,7 @@ function TownHubOverlayInner({
     >
       {/* Full-Bleed Framed Town Scenic Vista Backdrop */}
       <img
-        src={townDef.artPath}
+        {...resolveAssetImgProps(townDef.artPath)}
         alt={townName}
         data-testid="town-backdrop-img"
         className="pointer-events-none absolute inset-0 h-full w-full object-cover select-none"

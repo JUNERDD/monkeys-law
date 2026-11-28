@@ -626,7 +626,7 @@ describe('Arena Stages, Platforms, BlastZones & ModApi contract', () => {
       expect(entry.nameZh.trim().length).toBeGreaterThan(0);
       expect(entry.taglineZh.trim().length).toBeGreaterThan(0);
       expect(entry.featureSummaryZh.trim().length).toBeGreaterThan(0);
-      expect(entry.artPath).toMatch(/^\/art\/stages\/stage-[a-z-]+\.jpg$/);
+      expect(entry.artPath).toMatch(/^\/art\/stages\/stage-[a-z-]+\.webp$/);
       expect(BlastZoneSchema.safeParse(entry.blastZone).success).toBe(true);
       const bzW = entry.blastZone.right - entry.blastZone.left;
       const bzH = entry.blastZone.bottom - entry.blastZone.top;

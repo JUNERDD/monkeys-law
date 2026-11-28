@@ -1,6 +1,7 @@
 import type { FighterId } from '@monkeys-law/shared';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, JSX } from 'react';
+import { resolveAssetImgProps } from '../render/assetUrl.js';
 import type { GraphicsQualityTier, GraphicsSettings } from '../render/graphicsSettings.js';
 import type { CameraMode } from './cameraMode.js';
 import type { PlayNetworkMode } from './playNetworkMode.js';
@@ -111,7 +112,7 @@ export function StartScreen({
       >
         {!heroArtFailed && (
           <img
-            src="/art/story/start-hero-keyart.jpg"
+            {...resolveAssetImgProps('/art/story/start-hero-keyart.webp')}
             alt=""
             onError={() => setHeroArtFailed(true)}
             className="h-full w-full object-cover object-center opacity-100"

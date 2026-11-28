@@ -57,7 +57,7 @@ describe('Arena fighter archetypes catalog', () => {
       expect(FighterIdSchema.safeParse(fighter.id).success).toBe(true);
       expect(FighterDownSpecialKindSchema.safeParse(fighter.downSpecialKind).success).toBe(true);
       expect(FighterUltimateKindSchema.safeParse(fighter.ultimateKind).success).toBe(true);
-      expect(fighter.portraitPath).toBe(`/art/fighters/fighter-${fighter.id}.png`);
+      expect(fighter.portraitPath).toBe(`/art/fighters/fighter-${fighter.id}.webp`);
       expect(FIGHTER_BY_ID[fighter.id]).toEqual(fighter);
       expect(getFighterDef(fighter.id)).toEqual(fighter);
 

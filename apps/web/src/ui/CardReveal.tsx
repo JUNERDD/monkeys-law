@@ -161,7 +161,7 @@ export function CardReveal({
                   }`}
                 >
                   <ArtImage
-                    src={legendary ? '/art/card-back-legendary.jpg' : '/art/card-back-sigil.jpg'}
+                    src={legendary ? '/art/card-back-legendary.webp' : '/art/card-back-sigil.webp'}
                     alt={
                       legendary
                         ? messages.cardReveal.legendaryBackAlt

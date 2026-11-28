@@ -104,7 +104,7 @@ describe('12-Map Spatial, Camera & Visual Contracts', () => {
       expect(map.taglineZh.trim().length).toBeGreaterThan(0);
       expect(map.featureSummary.trim().length).toBeGreaterThan(0);
       expect(map.featureSummaryZh.trim().length).toBeGreaterThan(0);
-      expect(map.artPath).toMatch(/^\/art\/stages\/stage-[a-z-]+\.jpg$/);
+      expect(map.artPath).toMatch(/^\/art\/stages\/stage-[a-z-]+\.webp$/);
 
       // Strict nesting: worldBounds > blastZone > playableBounds
       expect(map.worldBounds.left).toBeLessThan(map.blastZone.left);
@@ -254,7 +254,7 @@ describe('Co-op PvE Campaign Catalog: 16 Chapters, 6 Side Quests, 14 Relics, 6 E
       expect(def.nameZh.trim().length).toBeGreaterThan(0);
       expect(def.title.trim().length).toBeGreaterThan(0);
       expect(def.titleZh.trim().length).toBeGreaterThan(0);
-      expect(def.portraitPath).toMatch(/^\/art\/(bosses|fighters)\/[a-z-]+\.png$/);
+      expect(def.portraitPath).toMatch(/^\/art\/(bosses|fighters)\/[a-z-]+\.webp$/);
     }
 
     // Chapter 1..7 bosses have 2 phases, Chapter 8 archon_null has 3 phases
@@ -268,10 +268,10 @@ describe('Co-op PvE Campaign Catalog: 16 Chapters, 6 Side Quests, 14 Relics, 6 E
       'maelstrom',
     ] as const) {
       expect(getEnemyArchetype(bossId).bossPhases).toBe(2);
-      expect(getEnemyArchetype(bossId).portraitPath).toMatch(/^\/art\/bosses\/boss-[a-z-]+\.png$/);
+      expect(getEnemyArchetype(bossId).portraitPath).toMatch(/^\/art\/bosses\/boss-[a-z-]+\.webp$/);
     }
     expect(getEnemyArchetype('archon_null').bossPhases).toBe(3);
-    expect(getEnemyArchetype('archon_null').portraitPath).toBe('/art/bosses/boss-archon-null.png');
+    expect(getEnemyArchetype('archon_null').portraitPath).toBe('/art/bosses/boss-archon-null.webp');
   });
 
   it('validates all 16 main chapters and 6 side-quest missions, bilingual dialogue scripts, and cross-references', () => {

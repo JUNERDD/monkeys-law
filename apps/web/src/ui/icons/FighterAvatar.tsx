@@ -2,6 +2,7 @@ import { FIGHTER_BY_ID } from '@monkeys-law/shared';
 import type { FighterId } from '@monkeys-law/shared';
 import { useState } from 'react';
 import type { JSX } from 'react';
+import { resolveAssetImgProps } from '../../render/assetUrl.js';
 import { ArenaIcon } from './ArenaIcon.js';
 
 export interface FighterAvatarProps {
@@ -55,7 +56,7 @@ export function FighterAvatar({
           }}
         >
           <img
-            src={portraitSrc}
+            {...resolveAssetImgProps(portraitSrc)}
             alt={name}
             onError={() => setFailedSrc(portraitSrc)}
             className="h-full w-full object-cover"

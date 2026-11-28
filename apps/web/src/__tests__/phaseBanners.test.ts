@@ -197,17 +197,17 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
       ],
     });
 
-    expect(html).toContain('/art/events/meteor_shower.png');
+    expect(html).toContain('/art/events/meteor_shower.webp');
     expect(html).toContain('Meteor Shower');
     expect(html).toContain('INCOMING');
     expect(html).toContain('2s');
-    expect(html).toContain('/art/events/overdrive_surge.png');
+    expect(html).toContain('/art/events/overdrive_surge.webp');
     expect(html).toContain('Overdrive Surge');
     expect(html).toContain('ACTIVE');
 
-    expect(html).toContain('/art/weapons/katana.png');
+    expect(html).toContain('/art/weapons/katana.webp');
     expect(html).toContain('Storm Katana: 4 of 6 uses remaining');
-    expect(html).toContain('/art/weapons/railgun.png');
+    expect(html).toContain('/art/weapons/railgun.webp');
     expect(html).toContain('Plasma Railgun: 2 of 2 uses remaining');
 
     expect(html).toContain('Thornblade Dash Slash — Ready');
@@ -395,7 +395,7 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
       pveState,
     });
 
-    expect(enHtml).toContain('/art/bosses/boss-archon-null.png');
+    expect(enHtml).toContain('/art/bosses/boss-archon-null.webp');
     expect(enHtml).toContain('Archon Null');
     expect(enHtml).toContain('ENRAGED');
     expect(enHtml).toContain('Phase 2/3');

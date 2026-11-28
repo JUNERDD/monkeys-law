@@ -57,7 +57,7 @@ export function StartMenuColumn({
         <div className="flex items-center gap-3 sm:gap-4">
           <div className="h-14 w-14 shrink-0 -rotate-6 overflow-hidden rounded-full border-[3px] border-[#181412] bg-[#14231a] shadow-[0_5px_0_#12100e,0_12px_24px_rgba(4,10,6,0.55)] ring-2 ring-[#f4c430] sm:h-[72px] sm:w-[72px]">
             <ArtImage
-              src="/art/referee-forge-medallion.jpg"
+              src="/art/referee-forge-medallion.webp"
               alt={messages.startScreen.refereeMedallionAlt}
               aspectClassName="h-full w-full"
               fallback={

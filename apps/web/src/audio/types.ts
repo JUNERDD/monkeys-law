@@ -1,4 +1,5 @@
 import type { BgmTrackId, CampaignMissionId, GamePhase } from '@monkeys-law/shared';
+import { isCrossOriginAssetUrl, resolveAssetUrl } from '../render/assetUrl.js';
 
 export type AudioLocale = 'en' | 'zh-CN';
 
@@ -209,9 +210,13 @@ export function defaultMediaAudioFactory(src: string): MediaAudioElementLike | n
     return null;
   }
   try {
+    const resolvedSrc = resolveAssetUrl(src);
     const audio = new Audio();
+    if (isCrossOriginAssetUrl(resolvedSrc)) {
+      audio.crossOrigin = 'anonymous';
+    }
     audio.preload = 'none';
-    audio.src = src;
+    audio.src = resolvedSrc;
     return audio as unknown as MediaAudioElementLike;
   } catch {
     return null;

@@ -12,7 +12,7 @@ export const PVE_NPC_CATALOG: readonly PveNpcDef[] = [
     nameZh: '罗文长老',
     title: 'Keeper of the Crown Ledger',
     titleZh: '碎冠编年史书记官',
-    portraitPath: '/art/story/npc-elder-rowan.png',
+    portraitPath: '/art/story/npc-elder-rowan.webp',
     accentHex: '#84CC16',
     serviceKind: 'chronicle',
     firstTalkGift: {
@@ -41,7 +41,7 @@ export const PVE_NPC_CATALOG: readonly PveNpcDef[] = [
     nameZh: '凯尔巡防官',
     title: 'Frontier Bounty Marshal',
     titleZh: '边境赏金总巡官',
-    portraitPath: '/art/story/npc-warden-kael.png',
+    portraitPath: '/art/story/npc-warden-kael.webp',
     accentHex: '#D97706',
     serviceKind: 'bounty_board',
     firstTalkGift: {
@@ -68,7 +68,7 @@ export const PVE_NPC_CATALOG: readonly PveNpcDef[] = [
     nameZh: '米拉老板娘',
     title: 'Hearth & Kettle Tavern Keeper',
     titleZh: '炉火酒馆老板娘',
-    portraitPath: '/art/story/npc-innkeeper-mira.png',
+    portraitPath: '/art/story/npc-innkeeper-mira.webp',
     accentHex: '#FB7185',
     serviceKind: 'inn',
     firstTalkGift: {
@@ -95,7 +95,7 @@ export const PVE_NPC_CATALOG: readonly PveNpcDef[] = [
     nameZh: '戈林铁匠宗师',
     title: 'Guild Forge Master',
     titleZh: '公会锻炉宗师',
-    portraitPath: '/art/story/npc-smith-gorim.png',
+    portraitPath: '/art/story/npc-smith-gorim.webp',
     accentHex: '#F97316',
     serviceKind: 'armory',
     firstTalkGift: {
@@ -122,7 +122,7 @@ export const PVE_NPC_CATALOG: readonly PveNpcDef[] = [
     nameZh: '莱拉灵语者',
     title: 'Spirit Lantern Whisperer',
     titleZh: '星灯灵宠引路人',
-    portraitPath: '/art/story/npc-mystic-lyra.png',
+    portraitPath: '/art/story/npc-mystic-lyra.webp',
     accentHex: '#A855F7',
     serviceKind: 'spirit_shrine',
     firstTalkGift: {
@@ -149,7 +149,7 @@ export const PVE_NPC_CATALOG: readonly PveNpcDef[] = [
     nameZh: '皮普奇珍商',
     title: 'Traveling Curio Broker',
     titleZh: '行商奇珍百货主',
-    portraitPath: '/art/story/npc-peddler-pip.png',
+    portraitPath: '/art/story/npc-peddler-pip.webp',
     accentHex: '#06B6D4',
     serviceKind: 'curios',
     firstTalkGift: {

@@ -65,9 +65,9 @@ export interface PveWorldMapNodeDef {
   readonly kind: PveWorldMapNodeKind;
   readonly missionId?: CampaignMissionId;
   readonly townId?: PveTownId;
-  /** Normalized map X position (0..1) over world-map-kingdom.jpg. */
+  /** Normalized map X position (0..1) over world-map-kingdom.webp. */
   readonly x: number;
-  /** Normalized map Y position (0..1) over world-map-kingdom.jpg. */
+  /** Normalized map Y position (0..1) over world-map-kingdom.webp. */
   readonly y: number;
   readonly kingdom: PveKingdomId;
   readonly parentIds: readonly PveWorldMapNodeId[];

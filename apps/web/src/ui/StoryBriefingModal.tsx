@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../i18n/index.js';
 import { pickBilingualText } from '../i18n/serverText.js';
+import { resolveAssetImgProps } from '../render/assetUrl.js';
 import { ArenaIcon } from './icons.js';
 import {
   STORY_CG_FALLBACK_PATH,
@@ -91,7 +92,7 @@ export function StoryBriefingModal({
     >
       {/* Full-Bleed 16:9 Game Story CG Plate with gentle compositor-only Ken Burns drift */}
       <img
-        src={resolvedCgSrc}
+        {...resolveAssetImgProps(resolvedCgSrc)}
         alt={chapterTitle}
         onError={() => {
           if (resolvedCgSrc !== STORY_CG_FALLBACK_PATH) {
@@ -167,7 +168,7 @@ export function StoryBriefingModal({
           >
             {!portraitBroken ? (
               <img
-                src={portrait.src}
+                {...resolveAssetImgProps(portrait.src)}
                 alt={speakerName}
                 onError={() => setFailedPortraitSrc(portrait.src)}
                 className="h-52 w-auto max-w-[44vw] object-contain object-bottom select-none sm:h-64 md:h-72"

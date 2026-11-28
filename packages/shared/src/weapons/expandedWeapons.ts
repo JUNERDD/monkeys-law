@@ -15,7 +15,7 @@ export const EXPANDED_WEAPON_RECORDS = {
     color: '#38BDF8',
     accentColor: '#E0F2FE',
     emoji: '⚔️',
-    iconPath: '/art/weapons/katana.png',
+    iconPath: '/art/weapons/katana.webp',
     name: { en: 'Storm Katana', 'zh-CN': '疾风太刀' },
     shortDesc: {
       en: 'Fast lunging combo slash with hit-cancel chains.',
@@ -49,7 +49,7 @@ export const EXPANDED_WEAPON_RECORDS = {
     color: '#DC2626',
     accentColor: '#FCA5A5',
     emoji: '🗡️',
-    iconPath: '/art/weapons/greatsword.png',
+    iconPath: '/art/weapons/greatsword.webp',
     name: { en: 'Titan Greatsword', 'zh-CN': '泰坦巨剑' },
     shortDesc: {
       en: 'Colossal shield-shattering cleave that cracks walls and floors.',
@@ -83,7 +83,7 @@ export const EXPANDED_WEAPON_RECORDS = {
     color: '#6366F1',
     accentColor: '#22D3EE',
     emoji: '⚡',
-    iconPath: '/art/weapons/railgun.png',
+    iconPath: '/art/weapons/railgun.webp',
     name: { en: 'Plasma Railgun', 'zh-CN': '等离子磁轨炮' },
     shortDesc: {
       en: 'Telegraphed piercing horizontal plasma beam across the arena.',
@@ -112,7 +112,7 @@ export const EXPANDED_WEAPON_RECORDS = {
     color: '#0EA5E9',
     accentColor: '#BAE6FD',
     emoji: '❄️',
-    iconPath: '/art/weapons/frost_staff.png',
+    iconPath: '/art/weapons/frost_staff.webp',
     name: { en: 'Frostbite Staff', 'zh-CN': '寒霜法杖' },
     shortDesc: {
       en: 'Fires freezing lances that chill and slow hit foes.',
@@ -140,7 +140,7 @@ export const EXPANDED_WEAPON_RECORDS = {
     color: '#F59E0B',
     accentColor: '#FEF08A',
     emoji: '🪃',
-    iconPath: '/art/weapons/boomerang.png',
+    iconPath: '/art/weapons/boomerang.webp',
     name: { en: 'Razor Boomerang', 'zh-CN': '利刃回旋镖' },
     shortDesc: {
       en: 'Hits both outbound and returning; catching restores a use.',
@@ -167,7 +167,7 @@ export const EXPANDED_WEAPON_RECORDS = {
     color: '#EAB308',
     accentColor: '#FEF9C3',
     emoji: '🌩️',
-    iconPath: '/art/weapons/lightning_rod.png',
+    iconPath: '/art/weapons/lightning_rod.webp',
     name: { en: 'Thunder Rod', 'zh-CN': '雷霆召唤杖' },
     shortDesc: {
       en: 'Calls a telegraphed vertical sky lightning pillar ahead.',
@@ -196,7 +196,7 @@ export const EXPANDED_WEAPON_RECORDS = {
     color: '#A855F7',
     accentColor: '#F4C430',
     emoji: '💠',
-    iconPath: '/art/weapons/ult_core.png',
+    iconPath: '/art/weapons/ult_core.webp',
     name: { en: 'Overdrive Core', 'zh-CN': '终极能量核' },
     shortDesc: {
       en: 'Instantly surges +45 Ultimate meter on pickup.',

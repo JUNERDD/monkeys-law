@@ -9,6 +9,7 @@ import { memo, useMemo } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
+import { resolveAssetImgProps } from '../../render/assetUrl.js';
 import { ArenaIcon } from '../icons.js';
 import type { ArenaIconName } from '../icons.js';
 import { TownBastionGlyph } from '../icons/townEmblems.js';
@@ -114,7 +115,7 @@ function WorldMapNodesInner({
     >
       {/* Illustrated Kingdom Overworld Parchment Backdrop */}
       <img
-        src="/art/story/world-map-kingdom.jpg"
+        {...resolveAssetImgProps('/art/story/world-map-kingdom.webp')}
         alt={messages.pve.worldMapTitle}
         className="pointer-events-none absolute inset-0 h-full w-full object-cover select-none"
       />

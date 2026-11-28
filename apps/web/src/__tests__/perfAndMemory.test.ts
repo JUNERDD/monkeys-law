@@ -272,12 +272,12 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
     // Load 2 boss portraits using canonical ENEMY_ARCHETYPE_CATALOG paths
     cache.getBossPortrait('warden_crag');
     const cragImg = createdImages[createdImages.length - 1]!;
-    expect(cragImg.src).toBe('/art/bosses/boss-warden-crag.png');
+    expect(cragImg.src).toBe('/art/bosses/boss-warden-crag.webp');
     cragImg.onload?.();
 
     cache.getBossPortrait('archon_null');
     const archonImg = createdImages[createdImages.length - 1]!;
-    expect(archonImg.src).toBe('/art/bosses/boss-archon-null.png');
+    expect(archonImg.src).toBe('/art/bosses/boss-archon-null.webp');
     archonImg.onload?.();
 
     await Promise.resolve();
@@ -288,14 +288,14 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
 
     // Load a 3rd boss portrait -> evicts LRU (archon_null, since warden_crag was touched above)
     cache.getBossPortrait('cinder_ignis');
-    expect(createdImages[createdImages.length - 1]!.src).toBe('/art/bosses/boss-cinder-ignis.png');
+    expect(createdImages[createdImages.length - 1]!.src).toBe('/art/bosses/boss-cinder-ignis.webp');
     expect(createdBitmaps[1]!.close).toHaveBeenCalledTimes(1);
 
     // Midground PvP parallax resolves canonical biome paths
     cache.getStageParallaxMid('crownhold_keep');
-    expect(createdImages[createdImages.length - 1]!.src).toBe('/art/stages/parallax-ramparts.png');
+    expect(createdImages[createdImages.length - 1]!.src).toBe('/art/stages/parallax-ramparts.webp');
     cache.getStageParallaxMid('emerald_canopy');
-    expect(createdImages[createdImages.length - 1]!.src).toBe('/art/stages/parallax-wilds.png');
+    expect(createdImages[createdImages.length - 1]!.src).toBe('/art/stages/parallax-wilds.webp');
 
     // Clear releases remaining decoded ImageBitmaps
     cache.clear();

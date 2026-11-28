@@ -4,6 +4,7 @@ import { memo, useState } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
+import { resolveAssetImgProps } from '../../render/assetUrl.js';
 import { PlaqueCornerRivets } from '../banners/HeroDockArtwork.js';
 import { ArenaIcon } from '../icons.js';
 import { NpcRoleGlyph } from '../icons/townEmblems.js';
@@ -104,7 +105,7 @@ function TownNpcPlazaPanelInner({
                 }}
               >
                 <img
-                  src={npc.portraitPath}
+                  {...resolveAssetImgProps(npc.portraitPath)}
                   alt={npcName}
                   className="h-full w-full object-contain object-bottom drop-shadow-[0_3px_4px_rgba(0,0,0,0.65)] select-none"
                 />
@@ -140,7 +141,7 @@ function TownNpcPlazaPanelInner({
             }}
           >
             <img
-              src={activeNpc.portraitPath}
+              {...resolveAssetImgProps(activeNpc.portraitPath)}
               alt={activeName}
               className="h-full w-full object-contain object-bottom drop-shadow-[0_4px_6px_rgba(0,0,0,0.72)] select-none"
             />

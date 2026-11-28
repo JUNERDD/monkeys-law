@@ -1173,7 +1173,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       expect(theme.id).toBe(mapId);
       expect(theme.themeStyle).toBe(getMapCatalogEntry(mapId).themeStyle);
       expect(theme.artPath).toBe(getMapCatalogEntry(mapId).artPath);
-      expect(STAGE_PARALLAX_BY_ID[mapId]).toMatch(/^\/art\/stages\/parallax-[a-z]+\.png$/);
+      expect(STAGE_PARALLAX_BY_ID[mapId]).toMatch(/^\/art\/stages\/parallax-[a-z]+\.webp$/);
       seenStyles.add(theme.themeStyle);
       seenSkyPalettes.add(theme.skyStops.join(','));
     }

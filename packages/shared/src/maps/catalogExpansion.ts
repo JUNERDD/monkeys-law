@@ -12,7 +12,7 @@ export const EXPANSION_MAP_CATALOG: readonly MapCatalogEntry[] = [
     tagline:
       'Sunlit desert oasis rooftops laced with silk canopy awnings, sandstone domes, spice carts, and brass bounce drums.',
     taglineZh: '金色沙海绿洲屋顶集市，交织绸缎遮阳棚、砂岩圆顶、香料货车与黄铜弹跳鼓。',
-    artPath: '/art/stages/stage-sunspire-bazaar.jpg',
+    artPath: '/art/stages/stage-sunspire-bazaar.webp',
     sizeTier: 'large',
     themeStyle: 'keep',
     playableBounds: { left: -1950, right: 1950, top: -820, bottom: 880 },
@@ -37,7 +37,7 @@ export const EXPANSION_MAP_CATALOG: readonly MapCatalogEntry[] = [
     tagline:
       'Grand coastal brass port driven by giant bronze gearwheels, steamship crane lifts, cargo conveyors, and seawall piers.',
     taglineZh: '宏伟海岸黄铜机枢港湾，遍布巨型青铜齿轮、蒸汽吊机升降台、货运传送带与海堤栈桥。',
-    artPath: '/art/stages/stage-clockwork-harbor.jpg',
+    artPath: '/art/stages/stage-clockwork-harbor.webp',
     sizeTier: 'grand',
     themeStyle: 'foundry',
     playableBounds: { left: -2200, right: 2200, top: -900, bottom: 960 },
@@ -62,7 +62,7 @@ export const EXPANSION_MAP_CATALOG: readonly MapCatalogEntry[] = [
     tagline:
       'Misty jade mountain sanctum linked by swaying bamboo bridges, stone lantern shrines, and spring-reed canopies.',
     taglineZh: '云雾缭绕的翠竹山巅圣境，遍布摇曳竹桥、古石灯龛与高弹力翠竹梢平台。',
-    artPath: '/art/stages/stage-whispering-bamboo.jpg',
+    artPath: '/art/stages/stage-whispering-bamboo.webp',
     sizeTier: 'standard',
     themeStyle: 'canopy',
     playableBounds: { left: -1340, right: 1340, top: -360, bottom: 540 },
@@ -87,7 +87,7 @@ export const EXPANSION_MAP_CATALOG: readonly MapCatalogEntry[] = [
     tagline:
       'Colossal shattered basalt tribunal suspended by gilded decree chains, crumbling monolith spans, and starlight vaults.',
     taglineZh: '悬于星渊之上的超巨型黑曜玄武岩律法圣庭，由鎏金律链、易碎方尖碑桥与星穹密库构筑。',
-    artPath: '/art/stages/stage-obsidian-throne.jpg',
+    artPath: '/art/stages/stage-obsidian-throne.webp',
     sizeTier: 'colossal',
     themeStyle: 'astral',
     playableBounds: { left: -2500, right: 2500, top: -1020, bottom: 1080 },

@@ -15,7 +15,7 @@ export const CORE_WEAPON_RECORDS = {
     color: '#D97706',
     accentColor: '#FDE047',
     emoji: '🔨',
-    iconPath: '/art/weapons/hammer.png',
+    iconPath: '/art/weapons/hammer.webp',
     name: { en: 'Crownfall Hammer', 'zh-CN': '碎冠重锤' },
     shortDesc: {
       en: 'Heavy overhead smash that crushes terrain and launches rivals.',
@@ -48,7 +48,7 @@ export const CORE_WEAPON_RECORDS = {
     color: '#1F2937',
     accentColor: '#F97316',
     emoji: '💣',
-    iconPath: '/art/weapons/bomb.png',
+    iconPath: '/art/weapons/bomb.webp',
     name: { en: 'Blast Bomb', 'zh-CN': '爆裂定时弹' },
     shortDesc: {
       en: 'Arcing timed explosive with a 115px blast radius.',
@@ -76,7 +76,7 @@ export const CORE_WEAPON_RECORDS = {
     color: '#FB7185',
     accentColor: '#4ADE80',
     emoji: '🍑',
-    iconPath: '/art/weapons/peach_heal.png',
+    iconPath: '/art/weapons/peach_heal.webp',
     name: { en: 'Healing Peach', 'zh-CN': '回复蜜桃' },
     shortDesc: {
       en: 'Instantly heals 35% accumulated damage on pickup.',
@@ -99,7 +99,7 @@ export const CORE_WEAPON_RECORDS = {
     color: '#FACC15',
     accentColor: '#38BDF8',
     emoji: '⭐',
-    iconPath: '/art/weapons/star_orb.png',
+    iconPath: '/art/weapons/star_orb.webp',
     name: { en: 'Star Orb', 'zh-CN': '无敌星珠' },
     shortDesc: {
       en: 'Grants 5.0s Super-Armor and 1.35x turbo speed.',
@@ -124,7 +124,7 @@ export const CORE_WEAPON_RECORDS = {
     color: '#84CC16',
     accentColor: '#BEF264',
     emoji: '🔫',
-    iconPath: '/art/weapons/slime_blaster.png',
+    iconPath: '/art/weapons/slime_blaster.webp',
     name: { en: 'Slime Blaster', 'zh-CN': '史莱姆射线枪' },
     shortDesc: {
       en: 'Rapid-fire plasma blaster with 5 bouncy energy shots.',
@@ -151,7 +151,7 @@ export const CORE_WEAPON_RECORDS = {
     color: '#06B6D4',
     accentColor: '#FACC15',
     emoji: '🌀',
-    iconPath: '/art/weapons/spring_mine.png',
+    iconPath: '/art/weapons/spring_mine.webp',
     name: { en: 'Spring Mine', 'zh-CN': '弹簧地雷' },
     shortDesc: {
       en: 'Armed proximity launch trap that rockets rivals skyward.',

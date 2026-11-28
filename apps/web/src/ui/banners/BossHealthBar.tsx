@@ -66,7 +66,7 @@ function BossHealthBarInner({
   const bossSubtitle = bossArchetype
     ? pickBilingualText(bossArchetype.title, bossArchetype.titleZh, locale)
     : null;
-  const bossPortraitSrc = bossArchetype?.portraitPath ?? '/art/referee-forge-medallion.jpg';
+  const bossPortraitSrc = bossArchetype?.portraitPath ?? '/art/referee-forge-medallion.webp';
 
   return (
     <section

@@ -61,9 +61,9 @@ describe('StartScreen arcade title UI', () => {
     );
 
     expect(enHtml).toContain("Monkey's Law");
-    expect(enHtml).toContain('/art/story/start-hero-keyart.jpg');
+    expect(enHtml).toContain('/art/story/start-hero-keyart.webp');
     expect(enHtml).toContain('data-testid="start-hero-backdrop"');
-    expect(enHtml).toContain('/art/referee-forge-medallion.jpg');
+    expect(enHtml).toContain('/art/referee-forge-medallion.webp');
     expect(enHtml).toContain('Arena Brawl');
     expect(enHtml).toContain('Online Room');
     expect(enHtml).toContain('CO-OP / AI');

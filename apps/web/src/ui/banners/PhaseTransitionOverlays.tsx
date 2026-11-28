@@ -205,7 +205,7 @@ function PhaseTransitionOverlaysInner({
                   className="va-orbit-spin pointer-events-none absolute inset-0 rounded-full border-2 border-dashed border-[#f4c430]/80"
                 />
                 <ArtImage
-                  src="/art/referee-forge-medallion.jpg"
+                  src="/art/referee-forge-medallion.webp"
                   alt={messages.phaseBanners.forgeMedallionAlt}
                   aspectClassName="h-20 w-20 aspect-square rounded-full"
                   className="border-[2.5px] border-[#181412] bg-[var(--surface-elevated)] shadow-[0_3px_0_#12100e] ring-2 ring-[#d4a44a]/65"

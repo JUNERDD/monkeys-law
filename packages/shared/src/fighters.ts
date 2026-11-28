@@ -127,7 +127,7 @@ export const FIGHTER_CATALOG: readonly FighterDef[] = [
     downSpecialNameZh: '荆棘反击架势',
     ultimateName: 'Crimson Blade Tempest',
     ultimateNameZh: '绯红利刃乱舞',
-    portraitPath: '/art/fighters/fighter-bramble.png',
+    portraitPath: '/art/fighters/fighter-bramble.webp',
   },
   {
     id: 'voltbean',
@@ -155,7 +155,7 @@ export const FIGHTER_CATALOG: readonly FighterDef[] = [
     downSpecialNameZh: '过载特斯拉线圈',
     ultimateName: 'Hyper-Volt Thunderstorm',
     ultimateNameZh: '极速雷暴超载',
-    portraitPath: '/art/fighters/fighter-voltbean.png',
+    portraitPath: '/art/fighters/fighter-voltbean.webp',
   },
   {
     id: 'aubergoliath',
@@ -183,7 +183,7 @@ export const FIGHTER_CATALOG: readonly FighterDef[] = [
     downSpecialNameZh: '铁壁震吼',
     ultimateName: 'Colossus Cataclysm',
     ultimateNameZh: '巨神陨星裂地',
-    portraitPath: '/art/fighters/fighter-aubergoliath.png',
+    portraitPath: '/art/fighters/fighter-aubergoliath.webp',
   },
   {
     id: 'peachy',
@@ -211,7 +211,7 @@ export const FIGHTER_CATALOG: readonly FighterDef[] = [
     downSpecialNameZh: '花瓣幻影步',
     ultimateName: 'Grand Blossom Typhoon',
     ultimateNameZh: '繁花风暴华尔兹',
-    portraitPath: '/art/fighters/fighter-peachy.png',
+    portraitPath: '/art/fighters/fighter-peachy.webp',
   },
   {
     id: 'zestlock',
@@ -239,7 +239,7 @@ export const FIGHTER_CATALOG: readonly FighterDef[] = [
     downSpecialNameZh: '炼金腐蚀池',
     ultimateName: 'Supernova Citrus Barrage',
     ultimateNameZh: '超新星柑橘轰炸',
-    portraitPath: '/art/fighters/fighter-zestlock.png',
+    portraitPath: '/art/fighters/fighter-zestlock.webp',
   },
   {
     id: 'gilded',
@@ -267,7 +267,7 @@ export const FIGHTER_CATALOG: readonly FighterDef[] = [
     downSpecialNameZh: '黄金时停印',
     ultimateName: 'Sovereign Vault Cannon',
     ultimateNameZh: '君王圣印光炮',
-    portraitPath: '/art/fighters/fighter-gilded.png',
+    portraitPath: '/art/fighters/fighter-gilded.webp',
   },
 ] as const;
 

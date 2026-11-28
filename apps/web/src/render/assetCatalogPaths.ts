@@ -4,18 +4,18 @@ import type { EnemyArchetypeId, FighterId, MapId } from '@monkeys-law/shared';
 export const STAGE_PATH_BY_ID = new Map<MapId, string>(MAP_CATALOG.map((m) => [m.id, m.artPath]));
 
 export const STAGE_PARALLAX_BY_ID: Readonly<Record<MapId, string>> = {
-  crownhold_keep: '/art/stages/parallax-ramparts.png',
-  emerald_canopy: '/art/stages/parallax-wilds.png',
-  frostpeak_glacier: '/art/stages/parallax-wilds.png',
-  magma_foundry: '/art/stages/parallax-foundry.png',
-  neon_arcade: '/art/stages/parallax-foundry.png',
-  sky_citadel: '/art/stages/parallax-citadel.png',
-  sunken_abyss: '/art/stages/parallax-citadel.png',
-  astral_colosseum: '/art/stages/parallax-citadel.png',
-  sunspire_bazaar: '/art/stages/parallax-ramparts.png',
-  clockwork_harbor: '/art/stages/parallax-foundry.png',
-  whispering_bamboo: '/art/stages/parallax-wilds.png',
-  obsidian_throne: '/art/stages/parallax-citadel.png',
+  crownhold_keep: '/art/stages/parallax-ramparts.webp',
+  emerald_canopy: '/art/stages/parallax-wilds.webp',
+  frostpeak_glacier: '/art/stages/parallax-wilds.webp',
+  magma_foundry: '/art/stages/parallax-foundry.webp',
+  neon_arcade: '/art/stages/parallax-foundry.webp',
+  sky_citadel: '/art/stages/parallax-citadel.webp',
+  sunken_abyss: '/art/stages/parallax-citadel.webp',
+  astral_colosseum: '/art/stages/parallax-citadel.webp',
+  sunspire_bazaar: '/art/stages/parallax-ramparts.webp',
+  clockwork_harbor: '/art/stages/parallax-foundry.webp',
+  whispering_bamboo: '/art/stages/parallax-wilds.webp',
+  obsidian_throne: '/art/stages/parallax-citadel.webp',
 };
 
 export const FIGHTER_PATH_BY_ID = new Map<FighterId, string>(

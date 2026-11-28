@@ -1,3 +1,5 @@
+import { isCrossOriginAssetUrl, resolveAssetUrl } from './assetUrl.js';
+
 export type RenderImageSource = HTMLImageElement | ImageBitmap;
 
 export interface ImageDimensions {
@@ -66,10 +68,11 @@ export function resolveReadyImage(rec: LoadedImageRecord): RenderImageSource | n
 
 export function createLoadedImageRecord(src: string): LoadedImageRecord | null {
   try {
+    const resolvedSrc = resolveAssetUrl(src);
     const img = new Image();
     const rec: LoadedImageRecord = {
       img,
-      src,
+      src: resolvedSrc,
       bitmap: null,
       ready: false,
       failed: false,
@@ -101,8 +104,11 @@ export function createLoadedImageRecord(src: string): LoadedImageRecord | null {
     img.onerror = () => {
       rec.failed = true;
     };
+    if (isCrossOriginAssetUrl(resolvedSrc)) {
+      img.crossOrigin = 'anonymous';
+    }
     img.decoding = 'async';
-    img.src = src;
+    img.src = resolvedSrc;
     return rec;
   } catch {
     return null;
