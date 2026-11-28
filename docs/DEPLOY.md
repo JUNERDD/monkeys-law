@@ -28,7 +28,7 @@ docker run -d \
   -e HOST=0.0.0.0 \
   -e PORT=3001 \
   -e LLM_PROVIDER=gemini \
-  -e LLM_MODEL=gemini-2.5-flash \
+  -e LLM_MODEL=gemini-4-hydrogen \
   -e LLM_API_KEY="your-platform-key-here" \
   -e TRUST_PROXY=1 \
   monkeys-law:latest
@@ -63,7 +63,7 @@ pnpm --filter @monkeys-law/server start
 | `HOST` | `127.0.0.1` (`0.0.0.0` in Docker) | Network interface to bind. |
 | `PORT` | `3001` | HTTP + WebSocket listening port. |
 | `LLM_PROVIDER` | `gemini` | Platform free pool provider: `gemini` or `openai_compat`. |
-| `LLM_MODEL` | `gemini-2.5-flash` / `gpt-4.1-mini` | Model ID matching `/^[a-zA-Z0-9._-]{1,64}$/`. |
+| `LLM_MODEL` | `gemini-4-hydrogen` / `gpt-4.1-mini` | Model ID matching `/^[a-zA-Z0-9._-]{1,64}$/`. |
 | `LLM_BASE_URL` | *(unset)* | Optional endpoint for `openai_compat` only (forbidden when `LLM_PROVIDER=gemini`). |
 | `LLM_API_KEY` | *(empty)* | Platform free pool API key. Lives **only** in the server main thread (isolated `compileWorker` threads spawn with `{ env: {} }`). Omit to run in zero-cost `fallback_only` mode. |
 | `PLATFORM_DAILY_COMPILES_PER_IP` | `24` | Max platform-pool LLM attempts per UTC day per verified room host IP (`BEGIN IMMEDIATE` atomic quota). |

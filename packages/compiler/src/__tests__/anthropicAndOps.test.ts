@@ -375,7 +375,7 @@ describe('verifyProviderConnection & discoverProviderModels across all 3 protoco
     expect(geminiLiteRes.ok).toBe(true);
     expect(geminiLiteRes.model).toBe('gemini-3.5-flash-lite');
 
-    // 1c. Gemini verify rejects HTTP 200 failed, incomplete/thought-only, and empty model_output envelopes
+    // 1c. Gemini verify rejects HTTP 200 failed, incomplete/thought-only, in_progress/requires_action, and empty model_output envelopes
     const badGeminiVerifyEnvelopes = [
       { status: 'failed', steps: [] },
       {
@@ -385,6 +385,14 @@ describe('verifyProviderConnection & discoverProviderModels across all 3 protoco
       {
         status: 'incomplete',
         steps: [{ type: 'thought', signature: 'sig_1', summary: 'thinking' }],
+      },
+      {
+        status: 'in_progress',
+        steps: [{ type: 'model_output', content: [{ type: 'text', text: 'OK' }] }],
+      },
+      {
+        status: 'requires_action',
+        steps: [{ type: 'model_output', content: [{ type: 'text', text: 'OK' }] }],
       },
       { status: 'completed', steps: [{ type: 'thought', signature: 'sig_1' }] },
     ];
@@ -503,7 +511,8 @@ describe('verifyProviderConnection & discoverProviderModels across all 3 protoco
   });
 
   it('discovers models across Gemini, Anthropic, and OpenAI-compat with strict ID filtering, dedupe, and 200 cap', async () => {
-    // 1. Gemini discovery merges curated Gemini 4 models cleanly with live responses, filtering embeddings & traversal
+    // 1. Gemini discovery merges curated Gemini 4 & Flash-Lite models cleanly with live responses,
+    // filtering deprecated 2.5/2.0/1.5 generations, embeddings, and traversal IDs
     const geminiDisc = await discoverProviderModels({
       provider: 'gemini',
       apiKey: 'AIzaSyFakeDiscoverKey123456',
@@ -522,8 +531,33 @@ describe('verifyProviderConnection & discoverProviderModels across all 3 protoco
                 supportedGenerationMethods: ['generateContent', 'createInteraction'],
               },
               {
+                name: 'models/gemini-3.1-flash-lite',
+                displayName: 'Gemini 3.1 Flash-Lite',
+                supportedGenerationMethods: ['createInteraction'],
+              },
+              {
                 name: 'models/gemini-3.8-flash',
                 displayName: 'Gemini 3.8 Flash',
+                supportedGenerationMethods: ['generateContent'],
+              },
+              {
+                name: 'models/gemini-2.5-flash',
+                displayName: 'Gemini 2.5 Flash (Deprecated)',
+                supportedGenerationMethods: ['generateContent'],
+              },
+              {
+                name: 'models/gemini-2.5-pro',
+                displayName: 'Gemini 2.5 Pro (Deprecated)',
+                supportedGenerationMethods: ['generateContent'],
+              },
+              {
+                name: 'models/gemini-2.0-flash',
+                displayName: 'Gemini 2.0 Flash (Shut down)',
+                supportedGenerationMethods: ['generateContent'],
+              },
+              {
+                name: 'models/gemini-1.5-pro',
+                displayName: 'Gemini 1.5 Pro (Shut down)',
                 supportedGenerationMethods: ['generateContent'],
               },
               {
@@ -547,12 +581,13 @@ describe('verifyProviderConnection & discoverProviderModels across all 3 protoco
       { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' },
       { id: 'gemini-4-neon' },
       { id: 'gemini-3.5-flash-lite' },
+      { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite' },
       { id: 'gemini-4-argon' },
       { id: 'gemini-4-carbon' },
       { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
     ]);
 
-    // 1b. Gemini discovery returns curated Gemini 4 models when live list is `{ models: [] }`, and fails cleanly on non-200
+    // 1b. Gemini discovery returns curated Gemini 4 & Flash-Lite models when live list is `{ models: [] }`, and fails cleanly on non-200
     const geminiEmptyDisc = await discoverProviderModels({
       provider: 'gemini',
       apiKey: 'AIzaSyFakeDiscoverKey123456',
@@ -563,6 +598,7 @@ describe('verifyProviderConnection & discoverProviderModels across all 3 protoco
       'gemini-4-hydrogen',
       'gemini-4-neon',
       'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
       'gemini-4-argon',
       'gemini-4-carbon',
     ]);

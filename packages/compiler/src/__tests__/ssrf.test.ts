@@ -9,12 +9,17 @@ import { fetch as undiciFetch } from 'undici';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_GEMINI_MODEL,
+  GEMINI_API_ORIGIN,
   GEMINI_API_REVISION,
+  GEMINI_INTERACTIONS_BETA_PATH,
   GeminiFlashAdapter,
   OpenAICompatibleAdapter,
   ProviderRequestError,
   createSsrfSafeLookup,
+  extractInteractionsOutputText,
+  getGeminiInteractionFailureStatus,
   getGeminiThinkingLevel,
+  isDeprecatedGeminiModel,
   isGlobalUnicastIp,
   redactSecrets,
   validateModelName,
@@ -254,7 +259,7 @@ describe('T-TOK-03: SSRF Defense, Allowlists, Global-Unicast DNS Policy, Respons
     expect(getGeminiThinkingLevel('gemini-4-hydrogen')).toBe('low');
     expect(getGeminiThinkingLevel('gemini-4-neon')).toBe('low');
 
-    // Multi-step model_output concatenation ignores thought steps cleanly
+    // Multi-step thought + multi-part model_output concatenation matches SDK output_text semantics
     const multiStepAdapter = new GeminiFlashAdapter({
       apiKey: 'gemini-secret-key-xyz',
       fetchImpl: async () =>
@@ -263,9 +268,19 @@ describe('T-TOK-03: SSRF Defense, Allowlists, Global-Unicast DNS Policy, Respons
             id: 'v1_multi',
             status: 'completed',
             steps: [
-              { type: 'thought', signature: 'sig_1', summary: 'plan' },
-              { type: 'model_output', content: [{ type: 'text', text: '{"title":' }] },
-              { type: 'model_output', content: [{ type: 'text', text: '"Split"}' }] },
+              {
+                type: 'thought',
+                signature: 'sig_1',
+                summary: [{ type: 'text', text: 'plan' }],
+              },
+              {
+                type: 'model_output',
+                content: [
+                  { type: 'text', text: '{"title":' },
+                  { type: 'text', text: '"Split' },
+                ],
+              },
+              { type: 'model_output', content: [{ type: 'text', text: 'Part"}' }] },
             ],
           }),
           { status: 200, headers: { 'content-type': 'application/json' } },
@@ -276,9 +291,113 @@ describe('T-TOK-03: SSRF Defense, Allowlists, Global-Unicast DNS Policy, Respons
       userPrompt: 'usr',
       timeoutMs: 2000,
     });
-    expect(multiStepRes.rawText).toBe('{"title":"Split"}');
+    expect(multiStepRes.rawText).toBe('{"title":"SplitPart"}');
 
-    // Non-happy HTTP 200 Gemini envelopes: thought-only/incomplete and status: 'failed' MUST fail as INVALID_RESPONSE_JSON
+    // SDK output_text semantics: only concatenates trailing consecutive text blocks from trailing model_output steps
+    expect(
+      extractInteractionsOutputText({
+        steps: [
+          { type: 'model_output', content: [{ type: 'text', text: 'stale preamble' }] },
+          { type: 'thought', signature: 'sig_2', summary: [{ type: 'text', text: 'rethink' }] },
+          {
+            type: 'model_output',
+            content: [
+              { type: 'text', text: 'ignored before media' },
+              { type: 'image', mime_type: 'image/png', data: 'AAAA' },
+              { type: 'text', text: '{"title":' },
+              { type: 'text', text: '"Final"}' },
+            ],
+          },
+        ],
+      }),
+    ).toBe('{"title":"Final"}');
+    expect(
+      extractInteractionsOutputText({
+        steps: [
+          {
+            type: 'model_output',
+            content: [
+              { type: 'text', text: '{"title":' },
+              { type: 'text', text: '"WithTrailingMedia"}' },
+              { type: 'image', mime_type: 'image/png', data: 'BBBB' },
+            ],
+          },
+        ],
+      }),
+    ).toBe('{"title":"WithTrailingMedia"}');
+    expect(
+      extractInteractionsOutputText({
+        steps: [
+          { type: 'model_output', content: [{ type: 'text', text: 'pre-tool' }] },
+          { type: 'function_call', id: 'fc_1', name: 'lookup', arguments: {} },
+        ],
+      }),
+    ).toBe('');
+    expect(extractInteractionsOutputText({ status: 'completed' })).toBeNull();
+
+    // Opt-in apiVersion: 'v1beta' and explicit store: true keep fixed Google origin & x-goog-api-key auth
+    let betaUrl = '';
+    let betaBody: Record<string, unknown> = {};
+    const betaAdapter = new GeminiFlashAdapter({
+      apiKey: 'gemini-secret-key-xyz',
+      apiVersion: 'v1beta',
+      store: true,
+      fetchImpl: async (url, init) => {
+        betaUrl = url;
+        betaBody = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({
+            status: 'completed',
+            steps: [{ type: 'model_output', content: [{ type: 'text', text: '{"ok":true}' }] }],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ) as never;
+      },
+    });
+    expect(betaAdapter.apiVersion).toBe('v1beta');
+    await betaAdapter.generateJson({ systemPrompt: 'sys', userPrompt: 'usr', timeoutMs: 2000 });
+    expect(betaUrl).toBe(`${GEMINI_API_ORIGIN}${GEMINI_INTERACTIONS_BETA_PATH}`);
+    expect(betaBody['store']).toBe(true);
+
+    // Invalid apiVersion is rejected
+    expect(
+      () =>
+        new GeminiFlashAdapter({
+          apiKey: 'gemini-secret-key-xyz',
+          apiVersion: 'v2' as never,
+        }),
+    ).toThrow(ProviderRequestError);
+
+    // Deprecated Gemini model filter helper
+    expect(isDeprecatedGeminiModel('gemini-2.5-flash')).toBe(true);
+    expect(isDeprecatedGeminiModel('gemini-2.5-pro')).toBe(true);
+    expect(isDeprecatedGeminiModel('gemini-2.0-flash-lite')).toBe(true);
+    expect(isDeprecatedGeminiModel('gemini-1.5-pro')).toBe(true);
+    expect(isDeprecatedGeminiModel('models/gemini-2.5-flash')).toBe(true);
+    expect(isDeprecatedGeminiModel('google/gemini-2.0-flash')).toBe(true);
+    expect(isDeprecatedGeminiModel('gemini-4-hydrogen')).toBe(false);
+    expect(isDeprecatedGeminiModel('gemini-4-neon')).toBe(false);
+    expect(isDeprecatedGeminiModel('gemini-4-argon')).toBe(false);
+    expect(isDeprecatedGeminiModel('gemini-4-carbon')).toBe(false);
+    expect(isDeprecatedGeminiModel('gemini-3.5-flash-lite')).toBe(false);
+    expect(isDeprecatedGeminiModel('gemini-3.1-flash-lite')).toBe(false);
+
+    // Non-completed status detector
+    expect(getGeminiInteractionFailureStatus({ status: 'completed' })).toBeNull();
+    expect(getGeminiInteractionFailureStatus({ steps: [] })).toBeNull();
+    expect(getGeminiInteractionFailureStatus({ status: 'incomplete' })).toBe('incomplete');
+    expect(getGeminiInteractionFailureStatus({ status: 'failed' })).toBe('failed');
+    expect(getGeminiInteractionFailureStatus({ status: 'cancelled' })).toBe('cancelled');
+    expect(getGeminiInteractionFailureStatus({ status: 'in_progress' })).toBe('in_progress');
+    expect(getGeminiInteractionFailureStatus({ status: 'queued' })).toBe('queued');
+    expect(getGeminiInteractionFailureStatus({ status: 'requires_action' })).toBe(
+      'requires_action',
+    );
+    expect(getGeminiInteractionFailureStatus({ status: 'requires_continuation' })).toBe(
+      'requires_continuation',
+    );
+
+    // Non-happy HTTP 200 Gemini envelopes: thought-only/incomplete, failed, in_progress, requires_action MUST fail as INVALID_RESPONSE_JSON
     const badEnvelopes = [
       {
         status: 'incomplete',
@@ -287,6 +406,14 @@ describe('T-TOK-03: SSRF Defense, Allowlists, Global-Unicast DNS Policy, Respons
       {
         status: 'failed',
         steps: [{ type: 'model_output', content: [{ type: 'text', text: '{"title":"Partial"}' }] }],
+      },
+      {
+        status: 'in_progress',
+        steps: [{ type: 'model_output', content: [{ type: 'text', text: '{"title":"Partial"}' }] }],
+      },
+      {
+        status: 'requires_action',
+        steps: [{ type: 'function_call', id: 'fc_1', name: 'tool', arguments: {} }],
       },
       {
         status: 'completed',

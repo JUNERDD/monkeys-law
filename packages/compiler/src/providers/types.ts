@@ -18,6 +18,8 @@ import type { RequestInit as UndiciRequestInit, Response as UndiciResponse } fro
 
 export const GEMINI_API_ORIGIN = 'https://generativelanguage.googleapis.com';
 export const GEMINI_INTERACTIONS_PATH = '/v1/interactions';
+export const GEMINI_INTERACTIONS_BETA_PATH = '/v1beta/interactions';
+export type GeminiApiVersion = 'v1' | 'v1beta';
 export const GEMINI_API_REVISION = '2026-05-20';
 export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
 export const GEMINI_BANTER_MODEL = 'gemini-3.5-flash-lite';
