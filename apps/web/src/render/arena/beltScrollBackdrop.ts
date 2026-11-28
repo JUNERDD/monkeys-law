@@ -212,7 +212,7 @@ export function drawBeltScrollRoad(
 
   const biome = resolveBeltBiome(theme.themeStyle, belt.biomeTheme);
   const time = nowMs * 0.001;
-  const tileH = Math.min(totalH, 420);
+  const tileH = Math.min(totalH, 480);
   const laneSpan = belt.maxZ - belt.minZ;
   const bakedPair = getOrBakeRoadTileSurface(
     ctx,

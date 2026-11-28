@@ -6,8 +6,8 @@ import type {
   StageBeatScript,
 } from '@monkeys-law/shared';
 import type { ArenaCamera } from '../arena/arenaCamera.js';
-import { CANVAS_FONT_BADGE, CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
-import { drawCelFourPointStar } from '../mascot/celDetailPrimitives.js';
+import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
+import { drawSplitFrameClashChrome } from './stageTransformPainters.js';
 
 export interface ActiveCutsceneCameraState {
   active: boolean;
@@ -75,6 +75,8 @@ export class StageCutsceneCameraController {
 
   private lastServerTick = -1;
   private subTickAccum = 0;
+  private lastAppliedZoomMult = 1;
+  private lastOutputActiveScale = -1;
 
   reset(): void {
     this.state.active = false;
@@ -89,6 +91,8 @@ export class StageCutsceneCameraController {
     this.state.splitSecondaryId = null;
     this.lastServerTick = -1;
     this.subTickAccum = 0;
+    this.lastAppliedZoomMult = 1;
+    this.lastOutputActiveScale = -1;
   }
 
   /**
@@ -99,6 +103,13 @@ export class StageCutsceneCameraController {
     const active = pve?.activeCutscene;
     const script = resolveActiveStageBeatScript(pve);
     const safeDt = clamp(dtSec, 0, 0.05);
+
+    const prevScaleUnchanged =
+      this.lastOutputActiveScale > 0 &&
+      Math.abs(camera.activeScale - this.lastOutputActiveScale) < 1e-5;
+    const baseActiveScale = prevScaleUnchanged
+      ? camera.activeScale / Math.max(0.01, this.lastAppliedZoomMult)
+      : camera.activeScale;
 
     if (!active || !script) {
       this.state.active = false;
@@ -113,6 +124,8 @@ export class StageCutsceneCameraController {
       this.state.shakeAmp = 0;
       this.lastServerTick = -1;
       this.subTickAccum = 0;
+      this.lastAppliedZoomMult = 1;
+      this.lastOutputActiveScale = -1;
       return;
     }
 
@@ -132,6 +145,7 @@ export class StageCutsceneCameraController {
     let desiredY = camera.camWorldY;
     let desiredScale = 1;
     let hasCameraOverride = false;
+    let hasPosOverride = false;
     let wantLetterbox = script.mode === 'micro_cutscene';
     let wantSplit = false;
     let splitA: string | null = null;
@@ -148,20 +162,22 @@ export class StageCutsceneCameraController {
       switch (camCue.op) {
         case 'pan':
           hasCameraOverride = true;
+          hasPosOverride = true;
           if (camCue.targetX !== undefined) desiredX = camCue.targetX;
           if (camCue.targetY !== undefined) desiredY = camCue.targetY;
           break;
         case 'zoom':
           hasCameraOverride = true;
-          if (camCue.scale !== undefined) desiredScale = clamp(camCue.scale, 0.75, 1.65);
+          if (camCue.scale !== undefined) desiredScale = clamp(camCue.scale, 0.75, 1.5);
           break;
         case 'focusActor': {
           const actor = findCutsceneActor(frame.players, camCue.actorId);
           if (actor) {
             hasCameraOverride = true;
+            hasPosOverride = true;
             desiredX = actor.x;
             desiredY = actor.y + (frame.arena.beltPlane ? (actor.z ?? 0) : 0) - 24;
-            if (camCue.scale !== undefined) desiredScale = clamp(camCue.scale, 0.75, 1.65);
+            if (camCue.scale !== undefined) desiredScale = clamp(camCue.scale, 0.75, 1.5);
           }
           break;
         }
@@ -171,7 +187,7 @@ export class StageCutsceneCameraController {
             splitA = camCue.actorId ?? null;
             splitB = camCue.secondaryActorId ?? null;
             hasCameraOverride = true;
-            desiredScale = clamp(camCue.scale ?? 1.4, 1.0, 1.65);
+            desiredScale = clamp(camCue.scale ?? 1.25, 1.0, 1.45);
           }
           break;
         case 'shake':
@@ -185,6 +201,7 @@ export class StageCutsceneCameraController {
           break;
         case 'reset':
           hasCameraOverride = false;
+          hasPosOverride = false;
           desiredScale = 1;
           wantSplit = false;
           wantLetterbox = false;
@@ -208,11 +225,20 @@ export class StageCutsceneCameraController {
 
     const w = this.state.overrideWeight;
     if (w > 0.01) {
-      camera.camWorldX = camera.camWorldX + (this.state.targetX - camera.camWorldX) * w;
-      camera.camWorldY = camera.camWorldY + (this.state.targetY - camera.camWorldY) * w;
-      const zoomMult = 1 + (this.state.targetScale - 1) * w;
-      camera.camZoom = clamp(camera.camZoom * zoomMult, 0.55, 1.65);
-      camera.activeScale *= zoomMult;
+      if (hasPosOverride) {
+        camera.camWorldX = camera.camWorldX + (this.state.targetX - camera.camWorldX) * w;
+        camera.camWorldY = camera.camWorldY + (this.state.targetY - camera.camWorldY) * w;
+      }
+      // Never mutate persistent camera.camZoom (prevents frame-to-frame compounding against camera.update)
+      const rawMult = 1 + (this.state.targetScale - 1) * w;
+      const baseZoom = Math.max(0.1, camera.camZoom);
+      const appliedMult = clamp(rawMult, 0.55 / baseZoom, 1.65 / baseZoom);
+      camera.activeScale = baseActiveScale * appliedMult;
+      this.lastAppliedZoomMult = appliedMult;
+      this.lastOutputActiveScale = camera.activeScale;
+    } else {
+      this.lastAppliedZoomMult = 1;
+      this.lastOutputActiveScale = -1;
     }
     if (shakeAmp > 0.1) {
       camera.triggerImpulse(
@@ -224,21 +250,24 @@ export class StageCutsceneCameraController {
   }
 
   /**
-   * Draws screen-space cutscene framing chrome: diagonal 18-deg `splitFrame` comic clash panel
-   * with live cel sparks and smooth 8% warm-ink `#181412` `letterbox` cinema bars.
+   * Draws screen-space cutscene framing chrome: diagonal 18-deg `splitFrame` comic clash gutter
+   * with inked speed-corner vignettes and smooth 8% warm-ink `#181412` `letterbox` cinema bars.
+   * React `CutsceneSkipOverlay` owns skip controls (no duplicate Canvas skip text).
    */
   drawScreenChrome(
     ctx: CanvasRenderingContext2D,
     camera: ArenaCamera,
     frame: ServerSnapshot,
     nowMs: number,
-    locale: 'en' | 'zh-CN',
+    _locale: 'en' | 'zh-CN',
   ): void {
     const { width, height } = camera;
     const splitA = this.state.splitFrameAlpha;
 
     if (splitA > 0.02) {
-      this.drawSplitFrameClashPanel(ctx, width, height, frame.players, splitA, nowMs);
+      const leftActor = findCutsceneActor(frame.players, this.state.splitPrimaryId ?? undefined);
+      const rightActor = findCutsceneActor(frame.players, this.state.splitSecondaryId ?? undefined);
+      drawSplitFrameClashChrome(ctx, width, height, leftActor, rightActor, splitA, nowMs);
     }
 
     const lb = this.state.letterboxRatio;
@@ -251,76 +280,7 @@ export class StageCutsceneCameraController {
       ctx.fillStyle = CANVAS_GOLD;
       ctx.fillRect(0, barH - 2, width, 2);
       ctx.fillRect(0, height - barH, width, 2);
-
-      if (frame.pveState?.activeCutscene?.skippable) {
-        const hint = locale === 'zh-CN' ? '跳过 [Space / Esc]' : 'SKIP [Space / Esc]';
-        ctx.font = CANVAS_FONT_BADGE;
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#FFFDF5';
-        ctx.fillText(hint, width - 18, Math.max(12, barH * 0.5));
-      }
       ctx.restore();
     }
-  }
-
-  private drawSplitFrameClashPanel(
-    ctx: CanvasRenderingContext2D,
-    width: number,
-    height: number,
-    players: readonly PackedPlayer[],
-    alpha: number,
-    nowMs: number,
-  ): void {
-    const leftActor = findCutsceneActor(players, this.state.splitPrimaryId ?? undefined);
-    const rightActor = findCutsceneActor(players, this.state.splitSecondaryId ?? undefined);
-    const slantDx = Math.tan((18 * Math.PI) / 180) * height * 0.5;
-    const cx = width * 0.5;
-    const t = nowMs * 0.001;
-
-    ctx.save();
-    ctx.globalAlpha = clamp(alpha, 0, 1);
-
-    // Subtle colored manga clash side-wash tint strips along outer panel margins
-    ctx.fillStyle = leftActor?.color ?? '#0284C7';
-    ctx.globalAlpha = alpha * 0.18;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(cx + slantDx, 0);
-    ctx.lineTo(cx - slantDx, height);
-    ctx.lineTo(0, height);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = rightActor?.color ?? '#DC2626';
-    ctx.beginPath();
-    ctx.moveTo(cx + slantDx, 0);
-    ctx.lineTo(width, 0);
-    ctx.lineTo(width, height);
-    ctx.lineTo(cx - slantDx, height);
-    ctx.closePath();
-    ctx.fill();
-
-    // Bold 18-degree warm-ink diagonal clash divider with gold highlight seam
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.moveTo(cx + slantDx, -12);
-    ctx.lineTo(cx - slantDx, height + 12);
-    ctx.stroke();
-
-    ctx.strokeStyle = CANVAS_GOLD;
-    ctx.lineWidth = 4;
-    ctx.stroke();
-
-    // Live 2-tone cel clash sparks bursting along the seam
-    for (let i = 0; i < 4; i++) {
-      const frac = 0.22 + i * 0.18;
-      const sx = cx + slantDx * (1 - frac * 2) + Math.sin(t * 22 + i * 2) * 8;
-      const sy = height * frac;
-      drawCelFourPointStar(ctx, sx, sy, 8 + (i % 2) * 4, i % 2 === 0 ? '#FEF08A' : '#FFFDF5', 2.0);
-    }
-    ctx.restore();
   }
 }

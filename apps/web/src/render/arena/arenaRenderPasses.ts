@@ -159,8 +159,12 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
 
   const beltPlane = readArenaBeltPlane(arena);
   const hasBeltPlane = beltPlane !== null;
+  const isWalkableTown =
+    !isAttractMode &&
+    frame.pveState?.stageStyle === 'walkable_town' &&
+    Boolean(frame.pveState.currentTownId);
   drawLayer1StageBoundaries(ctx, arena, players, nowMs);
-  drawBeltWorldMidWall(ctx, arena, theme, viewport, dpr, profile);
+  if (!isWalkableTown) drawBeltWorldMidWall(ctx, arena, theme, viewport, dpr, profile);
   drawBeltScrollRoad(ctx, arena, theme, nowMs, viewport, dpr, profile);
   if (!isAttractMode) {
     loreLayers?.drawWorldTownBack(
@@ -193,15 +197,8 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   }
 
   const orderedProps = depthSortIfNeeded(props, scratchSortedProps, hasBeltPlane);
-  drawPropsLayer(
-    ctx,
-    orderedProps,
-    theme,
-    nowMs,
-    viewport,
-    hasBeltPlane,
-    profile.spriteCacheMaxScale,
-  );
+  const maxSpriteScale = profile.spriteCacheMaxScale;
+  drawPropsLayer(ctx, orderedProps, theme, nowMs, viewport, hasBeltPlane, maxSpriteScale);
   scratchSortedProps.length = 0;
 
   const orderedEntities = depthSortIfNeeded(entities, scratchSortedEntities, hasBeltPlane);
@@ -213,7 +210,7 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
       locale,
       viewport,
       hasBeltPlane,
-      profile.spriteCacheMaxScale,
+      maxSpriteScale,
     );
   }
   scratchSortedEntities.length = 0;
@@ -229,42 +226,25 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     localActionOverride,
     viewport,
     theme,
-    profile.spriteCacheMaxScale,
+    maxSpriteScale,
     isCycle2,
   );
-  if (!isAttractMode) {
-    loreLayers?.drawWorldTownFront(ctx, frame, viewport);
-  }
+  if (!isAttractMode) loreLayers?.drawWorldTownFront(ctx, frame, viewport);
   koDirector.draw(ctx, nowMs, viewport);
   if (!isAttractMode && (hasBeltPlane || isPve)) {
-    drawAirWallBarriers(
-      ctx,
-      arena,
-      players,
-      theme,
-      nowMs,
-      frame.pveState?.scrollBounds ?? null,
-      viewport,
-    );
+    const scrollBounds = frame.pveState?.scrollBounds ?? null;
+    drawAirWallBarriers(ctx, arena, players, theme, nowMs, scrollBounds, viewport);
   }
 
-  if (!isAttractMode) {
-    localFeedback.drawOverlay(ctx, localPlayer, hasBeltPlane);
-  }
+  if (!isAttractMode) localFeedback.drawOverlay(ctx, localPlayer, hasBeltPlane);
   if (localPlayer && localPlayer.lifecycle === 'ALIVE') {
     drawLocalPlayerChevron(ctx, localPlayer, mascotSprings, nowMs, hasBeltPlane);
   }
-  if (arena.lavaY !== null) {
-    drawLavaHazard(ctx, arena.lavaY, arena.blastZone, nowMs, viewport);
-  }
+  if (arena.lavaY !== null) drawLavaHazard(ctx, arena.lavaY, arena.blastZone, nowMs, viewport);
 
   particleSystem.draw(ctx, viewport);
-  if (!isAttractMode) {
-    drawSketchWorldOverlays(ctx, localPlayer, nowMs, locale);
-  }
-  if (frame.pveState?.activeCutscene == null) {
-    speechBubbles.draw(ctx, viewport);
-  }
+  if (!isAttractMode) drawSketchWorldOverlays(ctx, localPlayer, nowMs, locale);
+  if (frame.pveState?.activeCutscene == null) speechBubbles.draw(ctx, viewport);
   ctx.restore();
 
   if (!isAttractMode) {
@@ -333,6 +313,5 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
       packetLossPct !== null,
     );
   }
-
   ctx.restore();
 }

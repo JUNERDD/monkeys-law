@@ -60,6 +60,44 @@ interface MinionCueCandidate {
 }
 
 const scratchMinionCandidates: MinionCueCandidate[] = [];
+const scratchPlacedEdgeYs: number[] = [];
+const scratchPlacedEdgeSides: number[] = [];
+
+function separateStackedEdgeMarkerY(
+  x: number,
+  y: number,
+  bounds: ReturnType<typeof computeMagnifierLayoutBounds>,
+  touchSafeZones: boolean,
+): number {
+  const side = x <= bounds.compactMinX + 6 ? -1 : x >= bounds.compactMaxX - 6 ? 1 : 0;
+  if (side === 0) return y;
+  const maxAllowedY =
+    touchSafeZones && (x < bounds.touchLeftEdge || x > bounds.touchRightEdge)
+      ? bounds.touchTopY
+      : bounds.compactMaxY;
+  const minGap = 28;
+  let adjusted = Math.min(y, maxAllowedY);
+  for (let pass = 0; pass < 3; pass++) {
+    let shifted = false;
+    for (let i = 0; i < scratchPlacedEdgeYs.length; i++) {
+      if (scratchPlacedEdgeSides[i] !== side) continue;
+      const otherY = scratchPlacedEdgeYs[i]!;
+      const dy = adjusted - otherY;
+      if (Math.abs(dy) < minGap) {
+        const nextUp = otherY - minGap;
+        const nextDown = otherY + minGap;
+        if (nextUp >= bounds.compactMinY) adjusted = nextUp;
+        else if (nextDown <= maxAllowedY) adjusted = nextDown;
+        shifted = true;
+      }
+    }
+    if (!shifted) break;
+  }
+  adjusted = Math.max(bounds.compactMinY, Math.min(maxAllowedY, adjusted));
+  scratchPlacedEdgeYs.push(adjusted);
+  scratchPlacedEdgeSides.push(side);
+  return adjusted;
+}
 
 /**
  * Layer 7: Platform-Fighter Off-Screen Magnifying Indicator Bubbles for alive contenders,
@@ -225,6 +263,8 @@ export function drawOffScreenMagnifiers(
     if (minimapHidden) {
       if (scratchMinionCandidates.length > 0) {
         scratchMinionCandidates.sort((a, b) => a.distSq - b.distSq);
+        scratchPlacedEdgeYs.length = 0;
+        scratchPlacedEdgeSides.length = 0;
         const count = Math.min(MAX_OFFSCREEN_PVE_MINION_CUES, scratchMinionCandidates.length);
         for (let i = 0; i < count; i++) {
           const item = scratchMinionCandidates[i]!;
@@ -234,15 +274,17 @@ export function drawOffScreenMagnifiers(
             bounds,
             avoidPveTopLeft,
             touchSafeZones,
+            true,
           );
-          const angle = Math.atan2(item.sy - pos.y, item.sx - pos.x);
+          const by = separateStackedEdgeMarkerY(pos.x, pos.y, bounds, touchSafeZones);
+          const angle = Math.atan2(item.sy - by, item.sx - pos.x);
           drawCompactEdgeMarker(
             ctx,
             pos.x,
-            pos.y,
+            by,
             angle,
-            item.isElite ? '#6D28D9' : '#7F1D1D',
-            item.isElite ? '#FACC15' : '#EF4444',
+            item.isElite ? '#5B21B6' : '#7F1D1D',
+            item.isElite ? '#EAB308' : '#EF4444',
             item.isElite ? '★' : '!',
           );
         }
@@ -263,5 +305,7 @@ export function drawOffScreenMagnifiers(
     }
   } finally {
     scratchMinionCandidates.length = 0;
+    scratchPlacedEdgeYs.length = 0;
+    scratchPlacedEdgeSides.length = 0;
   }
 }

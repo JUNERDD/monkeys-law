@@ -129,30 +129,33 @@ export function drawSixSealOrbit(
   if (mask <= 0) return;
 
   ctx.save();
-  ctx.translate(p.x, p.y - r * 0.14);
-  const orbitRx = r * 1.44;
-  const orbitRy = r * 0.62;
-  ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
-  ctx.lineWidth = 2.2;
+  // Low, compact waist/base halo so orbiting seals never obscure the fighter's face or eyes
+  ctx.translate(p.x, p.y + r * 0.36);
+  const orbitRx = r * 1.18;
+  const orbitRy = r * 0.3;
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.ellipse(0, 0, orbitRx, orbitRy, -0.14, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, orbitRx, orbitRy, -0.06, 0, Math.PI * 2);
   ctx.stroke();
 
   const totalSeals = SOVEREIGN_SEAL_IDS.length;
   for (let i = 0; i < totalSeals; i++) {
     if ((mask & (1 << i)) === 0) continue;
-    const a = time * 2.2 + (i * Math.PI * 2) / totalSeals;
+    const a = time * 1.85 + (i * Math.PI * 2) / totalSeals;
     const sx = Math.cos(a) * orbitRx;
     const sy = Math.sin(a) * orbitRy;
+    const frontFactor = Math.sin(a) > 0 ? 0.62 : 0.8;
     const col = SEAL_COLORS[i] ?? '#FACC15';
+    ctx.globalAlpha = frontFactor;
     ctx.fillStyle = col;
     ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(sx, sy - 6.5);
-    ctx.lineTo(sx + 5.2, sy);
-    ctx.lineTo(sx, sy + 6.5);
-    ctx.lineTo(sx - 5.2, sy);
+    ctx.moveTo(sx, sy - 4.4);
+    ctx.lineTo(sx + 3.4, sy);
+    ctx.lineTo(sx, sy + 4.4);
+    ctx.lineTo(sx - 3.4, sy);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -206,17 +209,43 @@ function drawActorVeilGlitch(
   time: number,
   pct: number,
 ): void {
-  const bars = Math.max(1, Math.round(pct * 4));
+  const jitter = Math.sin(time * 24 + p.x * 0.05) * r * (0.14 + pct * 0.16);
   ctx.save();
   ctx.translate(p.x, p.y);
-  ctx.globalAlpha = clamp(0.25 + pct * 0.55, 0.2, 0.82);
-  for (let i = 0; i < bars; i++) {
-    const shift = Math.sin(time * 32 + i * 2.7) * r * 0.35 * pct;
-    const by = -r * 0.75 + (i / Math.max(1, bars)) * r * 1.45;
-    ctx.fillStyle = i % 2 === 0 ? '#22D3EE' : '#F43F5E';
-    ctx.fillRect(-r * 0.9 + shift, by, r * 1.8, 3.2);
-    ctx.fillStyle = CEL_INK;
-    ctx.fillRect(-r * 0.75 - shift * 0.5, by + 3.2, r * 1.5, 1.8);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Crisp inked silhouette ghost-offset echo arcs (zero flat cyan/red debug bars)
+  ctx.globalAlpha = clamp(0.18 + pct * 0.28, 0.14, 0.44);
+  ctx.strokeStyle = '#EAB308';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.arc(-jitter - 3, -r * 0.06, r * 0.94, Math.PI * 0.68, Math.PI * 1.46);
+  ctx.stroke();
+
+  ctx.globalAlpha = clamp(0.24 + pct * 0.34, 0.18, 0.56);
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(jitter + 3, -r * 0.04, r * 0.96, -Math.PI * 0.38, Math.PI * 0.36);
+  ctx.stroke();
+
+  // Organic hand-inked parchment fracture wisps flanking the actor contour
+  const side = jitter >= 0 ? 1 : -1;
+  ctx.globalAlpha = clamp(0.32 + pct * 0.45, 0.24, 0.74);
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(side * r * 0.78, -r * 0.54);
+  ctx.lineTo(side * r * 1.06, -r * 0.32);
+  ctx.lineTo(side * r * 0.94, -r * 0.1);
+  ctx.stroke();
+  ctx.strokeStyle = '#F5EDE0';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+
+  if (pct > 0.35) {
+    drawCelFourPointStar(ctx, -side * r * 0.86, -r * 0.48, 3.6 + pct * 2.2, '#FEF08A', 1.2);
   }
   ctx.restore();
 }

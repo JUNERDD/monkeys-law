@@ -105,16 +105,16 @@ function drawCelestialBody(
       ctx.fill();
     }
     if (b.variant === 'six_bridges') {
-      // Six converging realm sky-bridge arcs spanning the distant firmament
-      const realmColors = ['#22C55E', '#38BDF8', '#FACC15', '#F97316', '#14B8A6', '#A855F7'];
-      ctx.globalAlpha = 0.52;
-      ctx.lineWidth = 3.2;
-      for (let i = 0; i < realmColors.length; i++) {
-        ctx.strokeStyle = realmColors[i]!;
+      // Six atmospheric low-saturation converging realm sky-bridge arcs (Sat <= 28%)
+      const mutedRealmArcs = ['#6E8A74', '#6E899E', '#B5A172', '#A87F6A', '#628A8E', '#837394'];
+      ctx.globalAlpha = 0.34;
+      ctx.lineWidth = 2.6;
+      for (let i = 0; i < mutedRealmArcs.length; i++) {
+        ctx.strokeStyle = mutedRealmArcs[i]!;
         const startX = (i / 5) * w;
         ctx.beginPath();
         ctx.moveTo(startX, h);
-        ctx.quadraticCurveTo(w * 0.5, h * (0.28 + i * 0.04), cx, cy + r * 0.6);
+        ctx.quadraticCurveTo(w * 0.5, h * (0.34 + i * 0.035), cx, cy + r * 0.65);
         ctx.stroke();
       }
       ctx.globalAlpha = 1;

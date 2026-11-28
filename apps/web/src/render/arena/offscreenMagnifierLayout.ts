@@ -1,13 +1,17 @@
 import { clamp } from '@monkeys-law/shared';
-import type { PackedArena, PackedPlayer } from '@monkeys-law/shared';
 import { CANVAS_FONT_BADGE, CANVAS_INK } from '../arenaTheme.js';
 import type { ArenaCamera } from './arenaCamera.js';
+export { drawOffscreenLedgeAndHazardCues } from './offscreenHazardCues.js';
 
 export interface MagnifierLayoutBounds {
   readonly minX: number;
   readonly maxX: number;
   readonly minY: number;
   readonly maxY: number;
+  readonly compactMinX: number;
+  readonly compactMaxX: number;
+  readonly compactMinY: number;
+  readonly compactMaxY: number;
   readonly safeLeft: number;
   readonly safeRight: number;
   readonly safeTop: number;
@@ -47,6 +51,15 @@ export function computeMagnifierLayoutBounds(
   const minY = rawMinY <= rawMaxY ? rawMinY : height * 0.5;
   const maxY = rawMinY <= rawMaxY ? rawMaxY : height * 0.5;
 
+  // Compact threat '!' / '★' badges hug the outer viewport margin clear of right-edge chests/pillars
+  const compactPadLeft = Math.max(20, safeInsets.left + 18);
+  const compactPadRight = Math.max(20, safeInsets.right + 18);
+  const compactMinX = compactPadLeft <= width - compactPadRight ? compactPadLeft : width * 0.5;
+  const compactMaxX =
+    compactPadLeft <= width - compactPadRight ? width - compactPadRight : width * 0.5;
+  const compactMinY = minY;
+  const compactMaxY = maxY;
+
   const rawSafeLeft = safeInsets.left + 8;
   const rawSafeRight = width - safeInsets.right - 8;
   const rawSafeTop = safeInsets.top + 8;
@@ -72,6 +85,10 @@ export function computeMagnifierLayoutBounds(
     maxX,
     minY,
     maxY,
+    compactMinX,
+    compactMaxX,
+    compactMinY,
+    compactMaxY,
     safeLeft,
     safeRight,
     safeTop,
@@ -94,8 +111,13 @@ export function resolveIndicatorScreenPos(
   bounds: MagnifierLayoutBounds,
   avoidPveTopLeft: boolean,
   touchSafeZones: boolean,
+  compactEdge = false,
 ): { readonly x: number; readonly y: number } {
-  const { minX, maxX, minY, maxY, topLeftAvoidX, topLeftAvoidY } = bounds;
+  const minX = compactEdge ? bounds.compactMinX : bounds.minX;
+  const maxX = compactEdge ? bounds.compactMaxX : bounds.maxX;
+  const minY = compactEdge ? bounds.compactMinY : bounds.minY;
+  const maxY = compactEdge ? bounds.compactMaxY : bounds.maxY;
+  const { topLeftAvoidX, topLeftAvoidY } = bounds;
   let bx = clamp(sx, minX, maxX);
   let by = clamp(sy, minY, maxY);
 
@@ -153,19 +175,27 @@ export function drawCompactEdgeMarker(
   accentHex: string,
   badgeLabel: string,
 ): void {
-  const r = 14;
+  const r = 11.5;
   ctx.save();
   ctx.translate(bx, by);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Subtle dark contact shadow for readability over bright or dark backdrops
+  ctx.fillStyle = 'rgba(24, 20, 18, 0.32)';
+  ctx.beginPath();
+  ctx.arc(0, 2, r + 1, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.save();
   ctx.rotate(angle);
   ctx.fillStyle = accentHex;
   ctx.strokeStyle = CANVAS_INK;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.9;
   ctx.beginPath();
-  ctx.moveTo(r + 9, 0);
-  ctx.lineTo(r - 1, -6);
-  ctx.lineTo(r - 1, 6);
+  ctx.moveTo(r + 7, 0);
+  ctx.lineTo(r - 1.5, -5);
+  ctx.lineTo(r - 1.5, 5);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
@@ -173,10 +203,16 @@ export function drawCompactEdgeMarker(
 
   ctx.fillStyle = fillHex;
   ctx.strokeStyle = CANVAS_INK;
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.1;
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255, 253, 245, 0.28)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, r - 2.4, Math.PI * 1.12, Math.PI * 1.88);
   ctx.stroke();
 
   ctx.font = CANVAS_FONT_BADGE;
@@ -185,135 +221,4 @@ export function drawCompactEdgeMarker(
   ctx.fillStyle = '#FFFDF5';
   ctx.fillText(badgeLabel, 0, 0.5);
   ctx.restore();
-}
-
-/**
- * Draws off-screen recovery ledge and arena hazard (rising lava / ignited barrel / corrupted prop)
- * directional indicators when the minimap is hidden.
- */
-export function drawOffscreenLedgeAndHazardCues(
-  ctx: CanvasRenderingContext2D,
-  camera: ArenaCamera,
-  arena: PackedArena,
-  players: readonly PackedPlayer[],
-  bounds: MagnifierLayoutBounds,
-  hasBeltPlane: boolean,
-  touchSafeZones: boolean,
-  localPlayerId: string | null,
-): void {
-  const { activeCenterX, activeCenterY, camWorldX, camWorldY, activeScale } = camera;
-
-  // 1) Recovery ledge cue when off-stage or when no intact platform is currently on-screen.
-  if (!hasBeltPlane && arena.platforms.length > 0) {
-    let anyPlatformVisible = false;
-    let stageMinX = Infinity;
-    let stageMaxX = -Infinity;
-    let bestLedgeSx = 0;
-    let bestLedgeSy = 0;
-    let bestDistSq = Infinity;
-
-    const localPlayer =
-      localPlayerId !== null
-        ? (players.find((p) => p.id === localPlayerId && p.lifecycle === 'ALIVE') ?? null)
-        : null;
-    const refX = localPlayer ? localPlayer.x : camWorldX;
-    const refY = localPlayer ? localPlayer.y : camWorldY;
-
-    for (let i = 0; i < arena.platforms.length; i++) {
-      const plat = arena.platforms[i]!;
-      if (plat.state === 'broken') continue;
-      const leftX = plat.x - plat.w * 0.5;
-      const rightX = plat.x + plat.w * 0.5;
-      if (leftX < stageMinX) stageMinX = leftX;
-      if (rightX > stageMaxX) stageMaxX = rightX;
-
-      const psx = activeCenterX + (plat.x - camWorldX) * activeScale;
-      const psy = activeCenterY + (plat.y - camWorldY) * activeScale;
-      const halfScreenW = plat.w * 0.5 * activeScale;
-      if (
-        psx + halfScreenW >= bounds.safeLeft &&
-        psx - halfScreenW <= bounds.safeRight &&
-        psy >= bounds.safeTop &&
-        psy <= bounds.safeBottom
-      ) {
-        anyPlatformVisible = true;
-      }
-
-      const edgeX = refX < leftX ? leftX : refX > rightX ? rightX : plat.x;
-      const edgeY = plat.y - plat.h * 0.5;
-      const esx = activeCenterX + (edgeX - camWorldX) * activeScale;
-      const esy = activeCenterY + (edgeY - camWorldY) * activeScale;
-      if (
-        esx < bounds.safeLeft ||
-        esx > bounds.safeRight ||
-        esy < bounds.safeTop ||
-        esy > bounds.safeBottom
-      ) {
-        const dx = edgeX - refX;
-        const dy = edgeY - refY;
-        const dSq = dx * dx + dy * dy;
-        if (dSq < bestDistSq) {
-          bestDistSq = dSq;
-          bestLedgeSx = esx;
-          bestLedgeSy = esy;
-        }
-      }
-    }
-
-    const localOffStage =
-      localPlayer !== null &&
-      Number.isFinite(stageMinX) &&
-      (localPlayer.x < stageMinX - 80 || localPlayer.x > stageMaxX + 80);
-
-    if (bestDistSq < Infinity && (!anyPlatformVisible || localOffStage)) {
-      const pos = resolveIndicatorScreenPos(
-        bestLedgeSx,
-        bestLedgeSy,
-        bounds,
-        false,
-        touchSafeZones,
-      );
-      const angle = Math.atan2(bestLedgeSy - pos.y, bestLedgeSx - pos.x);
-      drawCompactEdgeMarker(ctx, pos.x, pos.y, angle, '#14532D', '#5EE08D', '▲');
-    }
-  }
-
-  // 2) Rising lava hazard warning when lava sits off-screen below within danger range.
-  if (arena.lavaY !== null) {
-    const lavaSy = activeCenterY + (arena.lavaY - camWorldY) * activeScale;
-    const lavaWorldDist = arena.lavaY - (camWorldY + (camera.height - activeCenterY) / activeScale);
-    if (lavaSy > bounds.safeBottom && lavaWorldDist < 520) {
-      const centerSx = camera.width * 0.5;
-      const pos = resolveIndicatorScreenPos(centerSx, lavaSy, bounds, false, touchSafeZones);
-      drawCompactEdgeMarker(ctx, pos.x, pos.y, Math.PI * 0.5, '#7F1D1D', '#FF6E4A', '!');
-    }
-  }
-
-  // 3) Off-screen active hazard props (ignited blast barrels / corrupted hazard crystals), max 2.
-  const props = arena.props;
-  if (props && props.length > 0) {
-    let drawn = 0;
-    for (let i = 0; i < props.length && drawn < 2; i++) {
-      const prop = props[i]!;
-      const isHazardProp =
-        prop.corrupted === true || (prop.kind === 'barrel' && prop.state === 'ignited');
-      if (!isHazardProp) continue;
-      const sx = activeCenterX + (prop.x - camWorldX) * activeScale;
-      const sy = activeCenterY + (prop.y - camWorldY) * activeScale;
-      if (
-        sx >= bounds.safeLeft &&
-        sx <= bounds.safeRight &&
-        sy >= bounds.safeTop &&
-        sy <= bounds.safeBottom
-      ) {
-        continue;
-      }
-      const pos = resolveIndicatorScreenPos(sx, sy, bounds, false, touchSafeZones);
-      const angle = Math.atan2(sy - pos.y, sx - pos.x);
-      const fill = prop.corrupted ? '#4C1D95' : '#7C2D12';
-      const accent = prop.corrupted ? '#C084FC' : '#FB923C';
-      drawCompactEdgeMarker(ctx, pos.x, pos.y, angle, fill, accent, '!');
-      drawn += 1;
-    }
-  }
 }

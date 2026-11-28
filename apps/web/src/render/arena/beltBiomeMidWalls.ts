@@ -22,6 +22,7 @@ import {
   paintRampartsMidWall,
   paintRiverMidWall,
 } from './beltMidWallsOutdoor.js';
+import { paintSixBridgesMidWall } from './beltMidWallsSixBridges.js';
 import { paintCanopyMidWall, paintGlacierMidWall } from './beltMidWallsWilds.js';
 
 export const BELT_PANORAMA_STRIP_W = BELT_WALL_STRIP_W;
@@ -53,6 +54,12 @@ export function paintBeltBiomeMidWall(
   b: BeltBiomeSpec,
   variant: 0 | 1 = 0,
 ): void {
+  // Dispatch bespoke biome variants before falling back to shared base biome IDs
+  if (b.variant === 'six_bridges') {
+    paintSixBridgesMidWall(ctx, b, variant);
+    return;
+  }
+
   switch (b.id) {
     case 'river':
       paintRiverMidWall(ctx, b, variant);

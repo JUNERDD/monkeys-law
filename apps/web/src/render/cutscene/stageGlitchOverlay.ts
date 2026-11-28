@@ -4,6 +4,11 @@ import type { ArenaCamera } from '../arena/arenaCamera.js';
 import { CANVAS_FONT_BADGE, CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
 import { resolveActiveStageBeatScript } from './stageCutsceneCamera.js';
 import {
+  drawCornerParchmentFractures,
+  drawVeilParchmentWipe,
+  drawWorldlineSeamRift,
+} from './stageRiftPainters.js';
+import {
   drawCanopySapPurge,
   drawCitadelBridgeSever,
   drawGlacierOracleThaw,
@@ -43,10 +48,10 @@ export function drawStageTransformVfx(
       drawGlacierOracleThaw(ctx, p, originScreenX, height);
       break;
     case 'worldline_seam_glitch':
-      drawWorldlineSeamGlitch(ctx, p, width, height, t);
+      drawWorldlineSeamRift(ctx, p, width, height, t);
       break;
     case 'veil_strip_wipe':
-      drawVeilStripWipe(ctx, p, width, height);
+      drawVeilParchmentWipe(ctx, p, width, height);
       break;
     case 'twenty_tick_freeze':
       drawTwentyTickFreeze(ctx, p, width, height, t);
@@ -58,51 +63,6 @@ export function drawStageTransformVfx(
   ctx.restore();
 }
 
-function drawWorldlineSeamGlitch(
-  ctx: CanvasRenderingContext2D,
-  p: number,
-  w: number,
-  h: number,
-  t: number,
-): void {
-  const seamY = h * (0.46 + Math.sin(t * 28) * 0.04);
-  const bandH = 34 + Math.sin(p * Math.PI) * 52;
-  // Horizontal cel reality-seam flashing IV-A molten orange vs V-B brass harbor teal
-  ctx.globalAlpha = 0.78 * Math.sin(p * Math.PI);
-  ctx.fillStyle = '#EA580C';
-  ctx.fillRect(0, seamY - bandH * 0.5, w * 0.5, bandH);
-  ctx.fillStyle = '#14B8A6';
-  ctx.fillRect(w * 0.5, seamY - bandH * 0.5, w * 0.5, bandH);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 3.2;
-  ctx.beginPath();
-  ctx.moveTo(0, seamY - bandH * 0.5);
-  ctx.lineTo(w, seamY - bandH * 0.5);
-  ctx.moveTo(0, seamY + bandH * 0.5);
-  ctx.lineTo(w, seamY + bandH * 0.5);
-  ctx.stroke();
-}
-
-function drawVeilStripWipe(ctx: CanvasRenderingContext2D, p: number, w: number, h: number): void {
-  const sweepX = p * (w + 180) - 90;
-  // Forged crimson-wax parchment veil retreating rightward
-  ctx.globalAlpha = 0.24 * (1 - p);
-  ctx.fillStyle = '#DC2626';
-  ctx.fillRect(Math.max(0, sweepX), 0, Math.max(0, w - sweepX), h);
-
-  // Sweeping gold-and-ink Counter-Quill calligraphy arc
-  ctx.globalAlpha = 0.95;
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 14;
-  ctx.beginPath();
-  ctx.moveTo(sweepX + 26, -10);
-  ctx.quadraticCurveTo(sweepX - 32, h * 0.5, sweepX + 18, h + 10);
-  ctx.stroke();
-  ctx.strokeStyle = CANVAS_GOLD;
-  ctx.lineWidth = 5;
-  ctx.stroke();
-}
-
 function drawTwentyTickFreeze(
   ctx: CanvasRenderingContext2D,
   p: number,
@@ -110,46 +70,54 @@ function drawTwentyTickFreeze(
   h: number,
   t: number,
 ): void {
-  // Deep sapphire wireframe sandbox dry-run grid
-  ctx.globalAlpha = 0.26;
+  // Subtle indigo parchment-drafting wash with inked compass corner ticks (no harsh debug grid)
+  ctx.globalAlpha = 0.2;
   ctx.fillStyle = '#0F172A';
   ctx.fillRect(0, 0, w, h);
 
-  ctx.globalAlpha = 0.45;
-  ctx.strokeStyle = '#22D3EE';
+  ctx.globalAlpha = 0.24;
+  ctx.strokeStyle = '#94A3B8';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  for (let gx = 0; gx < w; gx += 64) {
-    ctx.moveTo(gx, 0);
-    ctx.lineTo(gx, h);
-  }
-  for (let gy = 0; gy < h; gy += 64) {
-    ctx.moveTo(0, gy);
-    ctx.lineTo(w, gy);
+  for (let gx = 96; gx < w - 48; gx += 128) {
+    for (let gy = 96; gy < h - 48; gy += 128) {
+      ctx.moveTo(gx - 5, gy);
+      ctx.lineTo(gx + 5, gy);
+      ctx.moveTo(gx, gy - 5);
+      ctx.lineTo(gx, gy + 5);
+    }
   }
   ctx.stroke();
 
-  // Translucent cyan DRY_RUN_0x04..0x08 test-soul echo silhouettes
-  ctx.globalAlpha = 0.72;
+  // Hand-inked dry-run test-soul echo silhouettes
+  ctx.globalAlpha = 0.7;
   ctx.font = CANVAS_FONT_BADGE;
   ctx.textAlign = 'center';
   for (let i = 0; i < 4; i++) {
     const ex = w * (0.2 + i * 0.2);
     const ey = h * 0.56 + Math.sin(t * 3 + i) * 6;
-    ctx.strokeStyle = '#22D3EE';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = CEL_INK;
+    ctx.lineWidth = 3.6;
     ctx.beginPath();
     ctx.arc(ex, ey - 18, 12, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeRect(ex - 11, ey - 4, 22, 26);
-    ctx.fillStyle = '#22D3EE';
+    ctx.strokeStyle = '#7DD3FC';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(ex - 11, ey - 4, 22, 26, 5);
+    ctx.stroke();
+    ctx.fillStyle = '#E0F2FE';
     ctx.fillText(`0x0${i + 4}`, ex, ey + 36);
   }
   ctx.fillStyle = CEL_INK;
-  ctx.fillRect(16, 16, 134, 24);
-  ctx.strokeStyle = '#22D3EE';
-  ctx.strokeRect(16, 16, 134, 24);
-  ctx.fillStyle = '#22D3EE';
+  ctx.beginPath();
+  ctx.roundRect(16, 16, 134, 24, 6);
+  ctx.fill();
+  ctx.strokeStyle = CANVAS_GOLD;
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.fillStyle = '#FEF08A';
   ctx.fillText(`DRY_RUN ${Math.min(20, Math.ceil(p * 20))}/20T`, 83, 32);
 }
 
@@ -164,28 +132,32 @@ function drawEpochalRewindField(
   const cy = h * 0.5;
   const dialR = Math.min(w, h) * 0.36;
 
-  // Cyan-gold reverse-time atmospheric wash
-  ctx.globalAlpha = 0.16 + Math.sin(p * Math.PI) * 0.12;
-  ctx.fillStyle = '#0EA5E9';
+  // Restrained celestial twilight reverse-time atmospheric tint
+  ctx.globalAlpha = 0.1 + Math.sin(p * Math.PI) * 0.08;
+  ctx.fillStyle = '#1E3A5F';
   ctx.fillRect(0, 0, w, h);
 
   // Giant translucent brass chronometer spinning COUNTER-CLOCKWISE
-  ctx.globalAlpha = 0.65;
-  ctx.strokeStyle = CANVAS_GOLD;
-  ctx.lineWidth = 4.2;
+  ctx.globalAlpha = 0.62;
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 6.2;
   ctx.beginPath();
   ctx.arc(cx, cy, dialR, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.strokeStyle = CANVAS_GOLD;
+  ctx.lineWidth = 3.4;
+  ctx.stroke();
+
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 2.0;
   ctx.beginPath();
   ctx.arc(cx, cy, dialR * 0.86, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Reverse-ticking hands (counter-clockwise negative angle!)
+  // Reverse-ticking hands (counter-clockwise negative angle)
   const handAng = -t * 5.2 - p * Math.PI * 6;
-  ctx.strokeStyle = CANVAS_GOLD;
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 7;
   ctx.beginPath();
   ctx.moveTo(cx, cy);
   ctx.lineTo(cx + Math.cos(handAng) * dialR * 0.76, cy + Math.sin(handAng) * dialR * 0.76);
@@ -195,22 +167,25 @@ function drawEpochalRewindField(
     cy + Math.sin(handAng * 0.25) * dialR * 0.48,
   );
   ctx.stroke();
+  ctx.strokeStyle = CANVAS_GOLD;
+  ctx.lineWidth = 3.6;
+  ctx.stroke();
 
-  // Rising cyan-gold reverse rubble ink streaks
-  ctx.strokeStyle = '#22D3EE';
-  ctx.lineWidth = 2.6;
-  for (let i = 0; i < 8; i++) {
-    const rx = ((i + 0.5) / 8) * w;
-    const ry = h - ((t * 240 + i * 97) % (h + 80));
+  // Rising warm-gold & slate reverse-time ink streaks near margins
+  ctx.strokeStyle = '#EAB308';
+  ctx.lineWidth = 2.2;
+  for (let i = 0; i < 6; i++) {
+    const rx = i < 3 ? w * (0.06 + i * 0.07) : w * (0.74 + (i - 3) * 0.07);
+    const ry = h - ((t * 220 + i * 113) % (h + 80));
     ctx.beginPath();
     ctx.moveTo(rx, ry);
-    ctx.lineTo(rx, ry + 36);
+    ctx.lineTo(rx, ry + 28);
     ctx.stroke();
   }
 }
 
 /**
- * Draws subtle full-screen cel seam glitch lines driven by `veilGlitchPct` (`0..1`).
+ * Draws refined hand-inked corner parchment fracture vignettes driven by `veilGlitchPct` (`0..1`).
  */
 export function drawAmbientVeilGlitch(
   ctx: CanvasRenderingContext2D,
@@ -221,18 +196,7 @@ export function drawAmbientVeilGlitch(
 ): void {
   const pct = clamp(veilGlitchPct, 0, 1);
   if (pct <= 0.01) return;
-  const t = nowMs * 0.001;
-  const count = Math.max(1, Math.round(pct * 5));
-  ctx.save();
-  ctx.globalAlpha = clamp(pct * 0.48, 0.08, 0.52);
-  for (let i = 0; i < count; i++) {
-    const sy = ((i * 0.19 + ((t * 0.27) % 1)) % 1) * height;
-    ctx.fillStyle = i % 2 === 0 ? '#22D3EE' : '#F43F5E';
-    ctx.fillRect(0, sy, width, 2.5);
-    ctx.fillStyle = CEL_INK;
-    ctx.fillRect(0, sy + 2.5, width, 1.5);
-  }
-  ctx.restore();
+  drawCornerParchmentFractures(ctx, width, height, pct, nowMs * 0.001);
 }
 
 /**

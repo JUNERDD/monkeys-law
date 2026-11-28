@@ -1,30 +1,11 @@
 import { CEL_INK } from '../arenaTheme.js';
 import { drawInkCrossHatch, hashUnit, type BeltBiomeSpec } from './beltBiomePalettes.js';
-
-function drawThreeBladeGrassTuft(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  s: number,
-  b: BeltBiomeSpec,
-): void {
-  ctx.strokeStyle = CEL_INK;
-  ctx.fillStyle = b.tuft[0];
-  ctx.lineWidth = 1.4;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(x - 6 * s, y);
-  ctx.quadraticCurveTo(x - 8 * s, y - 6 * s, x - 10 * s, y - 8 * s);
-  ctx.quadraticCurveTo(x - 4 * s, y - 5 * s, x - 2 * s, y - s);
-  ctx.quadraticCurveTo(x, y - 9 * s, x + s, y - 11 * s);
-  ctx.quadraticCurveTo(x + 3 * s, y - 6 * s, x + 3 * s, y - s);
-  ctx.quadraticCurveTo(x + 7 * s, y - 6 * s, x + 10 * s, y - 7 * s);
-  ctx.quadraticCurveTo(x + 7 * s, y - 3 * s, x + 5 * s, y);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-}
+import { drawBeltForegroundApron } from './beltForegroundApron.js';
+import {
+  drawSixBridgesRoadSurface,
+  drawThreeBladeGrassTuft,
+  drawWeatheredRoadCracks,
+} from './beltRoadDetails.js';
 
 function drawHorizonCurbBorder(
   ctx: CanvasRenderingContext2D,
@@ -36,6 +17,8 @@ function drawHorizonCurbBorder(
   ctx.fillRect(0, 0, w, 16);
   ctx.fillStyle = b.curb[0];
   ctx.fillRect(0, 0, w, 10);
+  ctx.fillStyle = 'rgba(255, 250, 238, 0.14)';
+  ctx.fillRect(0, 1, w, 2);
 
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 2.0;
@@ -56,8 +39,8 @@ function drawHorizonCurbBorder(
 
   if (b.id === 'arcade' || b.id === 'citadel' || b.id === 'sunspire' || b.id === 'obsidian') {
     ctx.fillStyle = b.accent[0];
-    ctx.globalAlpha = b.id === 'arcade' ? 0.52 : 0.65;
-    ctx.fillRect(0, b.id === 'arcade' ? 11 : 9, w, 3);
+    ctx.globalAlpha = b.id === 'arcade' ? 0.48 : 0.52;
+    ctx.fillRect(0, b.id === 'arcade' ? 11 : 9, w, 2.5);
     ctx.globalAlpha = 1;
   } else if (b.id === 'foundry' || b.id === 'harbor') {
     ctx.fillStyle = b.id === 'harbor' ? '#2E3842' : '#2B2D36';
@@ -81,13 +64,14 @@ function drawLowerWalkableCurb(
   variant: 0 | 1,
 ): void {
   if (curbY >= totalH - 12) return;
-  ctx.fillStyle = b.fg[0];
-  ctx.fillRect(0, curbY + 12, w, Math.max(0, totalH - curbY - 12));
+  drawBeltForegroundApron(ctx, w, curbY + 15, totalH, b, variant);
 
   ctx.fillStyle = b.curb[0];
   ctx.fillRect(0, curbY, w, 14);
   ctx.fillStyle = b.curb[1];
   ctx.fillRect(0, curbY + 9, w, 7);
+  ctx.fillStyle = 'rgba(255, 250, 238, 0.14)';
+  ctx.fillRect(0, curbY + 1, w, 2.5);
   drawInkCrossHatch(ctx, 0, curbY + 10, w, 12, 14, 0.22);
 
   ctx.strokeStyle = CEL_INK;
@@ -110,8 +94,8 @@ function drawLowerWalkableCurb(
 
   if (b.id === 'arcade' || b.id === 'citadel' || b.id === 'sunspire' || b.id === 'obsidian') {
     ctx.fillStyle = b.id === 'arcade' ? b.accent[1] : b.accent[0];
-    ctx.globalAlpha = 0.58;
-    ctx.fillRect(0, curbY + 3, w, 3);
+    ctx.globalAlpha = 0.45;
+    ctx.fillRect(0, curbY + 3, w, 2.5);
     ctx.globalAlpha = 1;
   }
 
@@ -143,47 +127,14 @@ function drawBiomeRoadSurfaceDetails(
   const span = Math.max(48, playableBottom - 44);
 
   ctx.fillStyle = b.patch[0];
-  ctx.globalAlpha = 0.34;
+  ctx.globalAlpha = 0.26;
   ctx.fillRect(0, 28 + span * 0.24, w, span * 0.48);
   ctx.globalAlpha = 1;
 
-  for (let i = 0; i < 10; i++) {
-    const px = hashUnit(i * 13.7 + 2.1 + seedOff) * w;
-    const py = 34 + hashUnit(i * 29.3 + 4.7 + seedOff) * Math.max(36, span - 24);
-    const rx = 38 + hashUnit(i * 17.9 + seedOff) * 52;
-    const ry = 9 + hashUnit(i * 23.1 + seedOff) * 13;
-    ctx.fillStyle = i % 2 === 0 ? b.patch[0] : b.patch[1];
-    ctx.globalAlpha = b.id === 'foundry' && i % 2 === 1 ? 0.45 : 0.62;
-    for (const off of [-w, 0, w]) {
-      const cx = px + off;
-      if (cx + rx < 0 || cx - rx > w) continue;
-      ctx.beginPath();
-      ctx.ellipse(cx, py, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  ctx.globalAlpha = 1;
+  drawWeatheredRoadCracks(ctx, w, span, seedOff);
 
   if (b.variant === 'six_bridges') {
-    // Six-Realm Sky-Bridge gilded span trusses + six-hued realm inlay medallions
-    const realmMedallions = ['#22C55E', '#38BDF8', '#FACC15', '#F97316', '#14B8A6', '#A855F7'];
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.0;
-    for (let x = 64; x < w; x += 128) {
-      ctx.beginPath();
-      ctx.moveTo(x, 18);
-      ctx.lineTo(x, playableBottom - 4);
-      ctx.stroke();
-    }
-    for (let i = 0; i < 6; i++) {
-      const mx = (i + 0.5) * (w / 6);
-      const my = 24 + span * 0.5;
-      ctx.fillStyle = realmMedallions[(i + variant * 3) % realmMedallions.length]!;
-      ctx.beginPath();
-      ctx.ellipse(mx, my, 18, 9, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
+    drawSixBridgesRoadSurface(ctx, w, playableBottom, span, b, variant);
   } else if (b.id === 'foundry' || b.id === 'glacier' || b.id === 'obsidian') {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';

@@ -26,7 +26,12 @@ import type {
 } from '@monkeys-law/shared';
 import { ArenaCamera } from '../render/arena/arenaCamera.js';
 import { clearArenaQualityCaches } from '../render/arena/arenaCanvasLifecycle.js';
+import { paintBeltBiomeMidWall } from '../render/arena/beltBiomeMidWalls.js';
 import { resolveBeltBiome } from '../render/arena/beltBiomePalettes.js';
+import {
+  clearBeltSkyVistaCache,
+  getOrBakeBeltSkyVista,
+} from '../render/arena/beltBiomeSkyCache.js';
 import { paintStationarySkyVista } from '../render/arena/beltBiomeSkyPainters.js';
 import {
   clearBeltScrollRoadCache,
@@ -555,6 +560,30 @@ describe('M2 Cel Rigs, Challengers, Awakening, M1 Cutscenes & M3 Walkable Towns'
       paintStationarySkyVista(bundle.ctx, 1280, 360, biome);
       expect(bundle.saveCount()).toBe(bundle.restoreCount());
 
+      // six_bridges dispatches by b.variant before b.id (bespoke sky-bridge vista, distinct from citadel)
+      const sixBridgeWall = createMockCtx();
+      const citadelWall = createMockCtx();
+      paintBeltBiomeMidWall(sixBridgeWall.ctx, biome, 0);
+      paintBeltBiomeMidWall(citadelWall.ctx, resolveBeltBiome('citadel', 'citadel'), 0);
+      expect(sixBridgeWall.saveCount()).toBe(sixBridgeWall.restoreCount());
+      expect(sixBridgeWall.fillStyles).not.toEqual(citadelWall.fillStyles);
+
+      // Sky vista cache uses coarse buckets + LRU so smooth cutscene zoom/pan avoids reallocation thrashing
+      const beforeSky = createdOffscreens.length;
+      const s1 = getOrBakeBeltSkyVista(bundle.ctx, biome, 1280, 310, 2);
+      const s2 = getOrBakeBeltSkyVista(bundle.ctx, biome, 1280, 342, 2);
+      const s3 = getOrBakeBeltSkyVista(bundle.ctx, biome, 1280, 380, 2);
+      expect(s1).not.toBeNull();
+      expect(s2).toBe(s1);
+      expect(s3).toBe(s1);
+      expect(createdOffscreens.length - beforeSky).toBe(1);
+      const sTall = getOrBakeBeltSkyVista(bundle.ctx, biome, 1280, 460, 2);
+      expect(sTall).not.toBe(s1);
+      // Returning back down to 310 hits LRU without rebaking
+      expect(getOrBakeBeltSkyVista(bundle.ctx, biome, 1280, 310, 2)).toBe(s1);
+      expect(createdOffscreens.length - beforeSky).toBe(2);
+      clearBeltSkyVistaCache(bundle.ctx);
+
       const arena = makeArena({
         mapId: 'sky_citadel',
         beltPlane: {
@@ -605,11 +634,14 @@ describe('M2 Cel Rigs, Challengers, Awakening, M1 Cutscenes & M3 Walkable Towns'
         }),
       });
 
-      for (let f = 0; f < 4; f++) {
+      const initialZoom = camera.camZoom;
+      for (let f = 0; f < 16; f++) {
         ctrl.stepAndApply(camera, snap, 1 / 60);
       }
       expect(ctrl.state.active).toBe(true);
       expect(ctrl.state.smoothTicks).toBeGreaterThan(24);
+      // Cutscene zoom never mutates persistent camera.camZoom (prevents frame-to-frame compounding)
+      expect(camera.camZoom).toBe(initialZoom);
 
       const bundle = createMockCtx();
       ctrl.state.letterboxRatio = 0.1;
@@ -617,7 +649,8 @@ describe('M2 Cel Rigs, Challengers, Awakening, M1 Cutscenes & M3 Walkable Towns'
       ctrl.state.splitPrimaryId = 'hero_1';
       ctrl.state.splitSecondaryId = 'boss_1';
       ctrl.drawScreenChrome(bundle.ctx, camera, snap, 1200, 'zh-CN');
-      expect(bundle.fillTexts.some((t) => t.includes('跳过'))).toBe(true);
+      // React CutsceneSkipOverlay owns skip controls (zero duplicate Canvas skip text)
+      expect(bundle.fillTexts.some((t) => t.includes('跳过') || t.includes('SKIP'))).toBe(false);
       expect(bundle.saveCount()).toBe(bundle.restoreCount());
 
       ctrl.stepAndApply(camera, makeSnapshot(), 0.05);
@@ -750,6 +783,14 @@ describe('M2 Cel Rigs, Challengers, Awakening, M1 Cutscenes & M3 Walkable Towns'
       drawActiveCutsceneTransforms(bundle.ctx, camera, snap, 15, 1500);
       expect(bundle.saveCount()).toBe(bundle.restoreCount());
       expect(bundle.gradientCalls()).toBe(0);
+      // Zero legacy debug neon orange/teal or cyan/rose scanline fills in rift/ambient glitch overlays
+      const seamBundle = createMockCtx();
+      drawStageTransformVfx(seamBundle.ctx, 'worldline_seam_glitch', 0.5, 640, 1280, 720, 1500);
+      drawAmbientVeilGlitch(seamBundle.ctx, 1280, 720, 0.8, 1500);
+      expect(seamBundle.fillStyles).not.toContain('#EA580C');
+      expect(seamBundle.fillStyles).not.toContain('#14B8A6');
+      expect(seamBundle.fillStyles).not.toContain('#22D3EE');
+      expect(seamBundle.fillStyles).not.toContain('#F43F5E');
     });
   });
 

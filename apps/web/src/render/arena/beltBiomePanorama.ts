@@ -67,7 +67,8 @@ export function drawBeltPanoramaBackdrop(
   const bakeScale = quantizeBeltBakeScale(dpr, profile);
   const skyVista = getOrBakeBeltSkyVista(ctx, biome, width, skyH, bakeScale);
   if (skyVista && typeof ctx.drawImage === 'function') {
-    ctx.drawImage(skyVista.surface, 0, 0, skyVista.logicalW, skyVista.logicalH);
+    // Fit cached coarse-bucket sky vista smoothly to exact skyH (zero pop on bucket crossing)
+    ctx.drawImage(skyVista.surface, 0, 0, skyVista.logicalW, skyH);
     return;
   }
 
