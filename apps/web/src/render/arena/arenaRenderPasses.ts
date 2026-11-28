@@ -229,7 +229,7 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     maxSpriteScale,
     isCycle2,
   );
-  if (!isAttractMode) loreLayers?.drawWorldTownFront(ctx, frame, viewport);
+  if (!isAttractMode) loreLayers?.drawWorldTownFront(ctx, frame, viewport, maxSpriteScale);
   koDirector.draw(ctx, nowMs, viewport);
   if (!isAttractMode && (hasBeltPlane || isPve)) {
     const scrollBounds = frame.pveState?.scrollBounds ?? null;
@@ -243,7 +243,10 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   if (arena.lavaY !== null) drawLavaHazard(ctx, arena.lavaY, arena.blastZone, nowMs, viewport);
 
   particleSystem.draw(ctx, viewport);
-  if (!isAttractMode) drawSketchWorldOverlays(ctx, localPlayer, nowMs, locale);
+  if (!isAttractMode) {
+    drawSketchWorldOverlays(ctx, localPlayer, nowMs, locale);
+    loreLayers?.drawWorldTownBarks(ctx, frame, localPlayer, viewport, nowMs, locale);
+  }
   if (frame.pveState?.activeCutscene == null) speechBubbles.draw(ctx, viewport);
   ctx.restore();
 
