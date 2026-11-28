@@ -1,23 +1,20 @@
-import {
-  CHALK_PALETTE,
-  SKETCH_MAX_COMMIT_DISTANCE_PX,
-  clamp,
-  isSketchConstructKind,
-  recognizeSketchStrokes,
-} from '@monkeys-law/shared';
-import type {
-  SketchAttachment,
-  SketchCommitPayload,
-  SketchKind,
-  SketchPoint,
-} from '@monkeys-law/shared';
+import { CHALK_PALETTE, isSketchConstructKind, recognizeSketchStrokes } from '@monkeys-law/shared';
+import type { PackedPlayer, SketchPoint } from '@monkeys-law/shared';
 import { META_KEY_CODES, isEditableElement } from './keyBindings.js';
+import {
+  captureCameraFreezeSnapshot,
+  projectWithCameraFreeze,
+  type CameraFreezeSnapshot,
+} from './sketchCameraFreeze.js';
 import { appendSampledStrokePoint, clampSketchPoint } from './sketchInputHelpers.js';
+
+export {
+  buildSanitizedTouchWheelCommit,
+  type TouchWheelPresetInput,
+} from './sketchWheelHelpers.js';
 
 export const DESKTOP_SECOND_STROKE_WINDOW_MS = 420;
 export const TOUCH_SECOND_STROKE_WINDOW_MS = 900;
-
-const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
 export interface SketchPointerEventLike {
   readonly pointerType?: string;
@@ -30,21 +27,12 @@ export interface SketchPointerEventLike {
   readonly stopImmediatePropagation?: () => void;
 }
 
-export interface TouchWheelPresetInput {
-  readonly kind: SketchKind;
-  readonly sizeRatio?: number;
-  readonly angleRad?: number;
-  readonly attachment?: SketchAttachment;
-  readonly offsetX?: number;
-  readonly offsetY?: number;
-  readonly color?: string;
-}
-
 export interface SketchFreehandState {
   touchFreehandActive: boolean;
   activeStrokePointerId: number | null;
   activeSecondStrokeWindowMs: number;
   drawing: boolean;
+  cameraFreeze: CameraFreezeSnapshot | null;
   completedStrokes: SketchPoint[][];
   activeStroke: SketchPoint[];
 }
@@ -56,6 +44,7 @@ export interface SketchPointerCallbacks {
   readonly pauseSecondStrokeTimer: () => void;
   readonly startSecondStrokeTimer: (windowMs: number) => void;
   readonly resumeOrCommitPendingStrokes: () => void;
+  readonly getLocalPlayer?: () => PackedPlayer | null;
   readonly screenToWorld: (screenX: number, screenY: number) => SketchPoint;
   readonly scheduleDraftSync: () => void;
   readonly flushDraftSyncNow: () => void;
@@ -72,6 +61,7 @@ export function createSketchFreehandState(): SketchFreehandState {
     activeStrokePointerId: null,
     activeSecondStrokeWindowMs: DESKTOP_SECOND_STROKE_WINDOW_MS,
     drawing: false,
+    cameraFreeze: null,
     completedStrokes: [],
     activeStroke: [],
   };
@@ -82,6 +72,7 @@ export function resetSketchFreehandState(state: SketchFreehandState): void {
   state.activeStrokePointerId = null;
   state.activeSecondStrokeWindowMs = DESKTOP_SECOND_STROKE_WINDOW_MS;
   state.drawing = false;
+  state.cameraFreeze = null;
   state.completedStrokes = [];
   state.activeStroke = [];
 }
@@ -142,7 +133,22 @@ export function handleSketchPointerDown(
   cb.pauseSecondStrokeTimer();
   state.activeStrokePointerId =
     ev.pointerId !== undefined && Number.isFinite(ev.pointerId) ? ev.pointerId : null;
-  state.activeStroke = [clampSketchPoint(cb.screenToWorld(ev.clientX, ev.clientY))];
+  let startWorld: SketchPoint;
+  if (state.touchFreehandActive && state.completedStrokes.length === 0 && !state.cameraFreeze) {
+    const snapshot = captureCameraFreezeSnapshot(
+      ev.clientX,
+      ev.clientY,
+      cb.screenToWorld,
+      cb.getLocalPlayer?.() ?? null,
+    );
+    state.cameraFreeze = snapshot;
+    startWorld = { x: snapshot.originWorldX, y: snapshot.originWorldY };
+  } else if (state.cameraFreeze) {
+    startWorld = projectWithCameraFreeze(state.cameraFreeze, ev.clientX, ev.clientY);
+  } else {
+    startWorld = cb.screenToWorld(ev.clientX, ev.clientY);
+  }
+  state.activeStroke = [clampSketchPoint(startWorld)];
   state.drawing = true;
   cb.onPlaySfx?.('chalk_draw');
   cb.cancelDraftBatcher();
@@ -157,7 +163,9 @@ export function handleSketchPointerMove(
   if (!state.drawing) return;
   if (!shouldAcceptSketchPointer(ev, state.touchFreehandActive)) return;
   if (!matchesActiveStrokePointer(state, ev)) return;
-  const raw = cb.screenToWorld(ev.clientX, ev.clientY);
+  const raw = state.cameraFreeze
+    ? projectWithCameraFreeze(state.cameraFreeze, ev.clientX, ev.clientY)
+    : cb.screenToWorld(ev.clientX, ev.clientY);
   if (appendSampledStrokePoint(state.activeStroke, raw.x, raw.y)) {
     cb.scheduleDraftSync();
   }
@@ -176,6 +184,7 @@ export function handleSketchPointerUp(
   state.activeStrokePointerId = null;
   if (state.activeStroke.length < 2) {
     state.activeStroke = [];
+    if (state.completedStrokes.length === 0) state.cameraFreeze = null;
     cb.resumeOrCommitPendingStrokes();
     return;
   }
@@ -184,6 +193,7 @@ export function handleSketchPointerUp(
   const recognition = recognizeSketchStrokes(state.completedStrokes);
   if (!recognition) {
     state.completedStrokes = [];
+    state.cameraFreeze = null;
     cb.onPlaySfx?.('chalk_erase');
     cb.resumeOrCommitPendingStrokes();
     return;
@@ -212,43 +222,8 @@ export function handleSketchPointerCancel(
   state.drawing = false;
   state.activeStrokePointerId = null;
   state.activeStroke = [];
+  if (state.completedStrokes.length === 0) state.cameraFreeze = null;
   cb.resumeOrCommitPendingStrokes();
-}
-
-function normalizeAngleRad(angleRad: number | undefined): number {
-  if (angleRad === undefined || !Number.isFinite(angleRad)) return 0;
-  return clamp(Math.atan2(Math.sin(angleRad), Math.cos(angleRad)), -Math.PI, Math.PI);
-}
-
-/** Builds a wire-safe `SketchCommitPayload` from a touch wheel preset selection. */
-export function buildSanitizedTouchWheelCommit(
-  preset: TouchWheelPresetInput,
-  fallbackColor: string,
-): SketchCommitPayload {
-  const sizeRatio = clamp(
-    preset.sizeRatio !== undefined && Number.isFinite(preset.sizeRatio) ? preset.sizeRatio : 0.52,
-    0,
-    1,
-  );
-  const angleRad = normalizeAngleRad(preset.angleRad);
-  const attachment: SketchAttachment = preset.attachment ?? 'none';
-  const defaultDist = isSketchConstructKind(preset.kind) ? 92 + sizeRatio * 74 : 0;
-  const rawOffsetX =
-    preset.offsetX !== undefined && Number.isFinite(preset.offsetX)
-      ? preset.offsetX
-      : Math.cos(angleRad) * defaultDist;
-  const rawOffsetY =
-    preset.offsetY !== undefined && Number.isFinite(preset.offsetY)
-      ? preset.offsetY
-      : Math.sin(angleRad) * defaultDist;
-  const offsetX = clamp(rawOffsetX, -SKETCH_MAX_COMMIT_DISTANCE_PX, SKETCH_MAX_COMMIT_DISTANCE_PX);
-  const offsetY = clamp(rawOffsetY, -SKETCH_MAX_COMMIT_DISTANCE_PX, SKETCH_MAX_COMMIT_DISTANCE_PX);
-  const color = preset.color && HEX_COLOR_RE.test(preset.color) ? preset.color : fallbackColor;
-
-  return {
-    gamepadPreset: { kind: preset.kind, sizeRatio, angleRad, attachment, offsetX, offsetY },
-    color,
-  };
 }
 
 export interface SketchKeyCallbacks {

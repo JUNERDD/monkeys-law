@@ -1,39 +1,26 @@
-import {
-  CHALK_PALETTE,
-  SKETCH_KINDS,
-  SKETCH_MAX_COMMIT_DISTANCE_PX,
-  clamp,
-  isSketchConstructKind,
-  recognizeGamepadSketchPreset,
-  synthesizeSketchStats,
-} from '@monkeys-law/shared';
+import { CHALK_PALETTE, SKETCH_KINDS, clamp } from '@monkeys-law/shared';
 import type {
   BlastZone,
   PackedPlatform,
   PackedPlayer,
-  SketchAttachment,
   SketchCommitPayload,
-  SketchKind,
 } from '@monkeys-law/shared';
 import { setActiveSketchDraft } from '../render/sketch/sketchStore.js';
 import { findConnectedGamepad } from './gamepad.js';
 import type { SketchGamepadLatchMask } from './gamepad.js';
-import { clampSketchAnchor, isNearStageSurface } from './sketchInputHelpers.js';
+import { isNearStageSurface } from './sketchInputHelpers.js';
 import type { MutableWorldPoint } from './sketchInputHelpers.js';
+import {
+  buildWheelDraftPreview,
+  computeWheelPresetOffset,
+  defaultAttachmentForKind,
+  resolveWheelSectorIndex,
+} from './sketchWheelHelpers.js';
 
 export { isNearStageSurface };
 
 const WHEEL_STICK_DEADZONE = 0.28;
 const ULTIMATE_CHORD_GRACE_MS = 90;
-const WHEEL_HALF_SECTOR_RAD = Math.PI / SKETCH_KINDS.length;
-
-function defaultAttachmentForKind(kind: SketchKind, enabled: boolean): SketchAttachment {
-  if (!enabled) return 'none';
-  if (kind === 'ranged') return 'scope';
-  if (kind === 'melee') return 'heavy_head';
-  if (kind === 'explosive') return 'fuse_mine';
-  return 'none';
-}
 
 export interface SketchGamepadWheelState {
   open: boolean;
@@ -196,17 +183,7 @@ export function pollSketchGamepadWheel(deps: PollSketchWheelDeps): boolean {
     if (state.open) {
       const kind = SKETCH_KINDS[state.selectedIndex] ?? 'platform';
       const attachment = defaultAttachmentForKind(kind, state.attachmentOn);
-      const offsetDist = isSketchConstructKind(kind) ? 92 + state.sizeRatio * 74 : 0;
-      const offsetX = clamp(
-        Math.cos(state.angleRad) * offsetDist,
-        -SKETCH_MAX_COMMIT_DISTANCE_PX,
-        SKETCH_MAX_COMMIT_DISTANCE_PX,
-      );
-      const offsetY = clamp(
-        Math.sin(state.angleRad) * offsetDist,
-        -SKETCH_MAX_COMMIT_DISTANCE_PX,
-        SKETCH_MAX_COMMIT_DISTANCE_PX,
-      );
+      const { offsetX, offsetY } = computeWheelPresetOffset(kind, state.sizeRatio, state.angleRad);
       state.open = false;
       state.waitForTriggerRelease = false;
       state.lastSelectedIndex = -1;
@@ -248,9 +225,7 @@ export function pollSketchGamepadWheel(deps: PollSketchWheelDeps): boolean {
   if (mag >= WHEEL_STICK_DEADZONE) {
     state.aimedOrCycled = true;
     state.angleRad = Math.atan2(ry, rx);
-    const normAngle = (state.angleRad + Math.PI * 2.5 + WHEEL_HALF_SECTOR_RAD) % (Math.PI * 2);
-    state.selectedIndex =
-      Math.floor((normAngle / (Math.PI * 2)) * SKETCH_KINDS.length) % SKETCH_KINDS.length;
+    state.selectedIndex = resolveWheelSectorIndex(rx, ry);
     state.sizeRatio = clamp((mag - WHEEL_STICK_DEADZONE) / (1 - WHEEL_STICK_DEADZONE), 0.15, 1);
   }
 
@@ -298,48 +273,19 @@ export function pollSketchGamepadWheel(deps: PollSketchWheelDeps): boolean {
 
   const kind = SKETCH_KINDS[state.selectedIndex] ?? 'platform';
   const attachment = defaultAttachmentForKind(kind, state.attachmentOn);
-  const offsetDist = isSketchConstructKind(kind) ? 92 + state.sizeRatio * 74 : 0;
-  const offsetX = Math.cos(state.angleRad) * offsetDist;
-  const offsetY = Math.sin(state.angleRad) * offsetDist;
-  const localX = local?.x ?? 0;
-  const localY = local?.y ?? 0;
-  const rec = recognizeGamepadSketchPreset(
-    {
+  setActiveSketchDraft(
+    buildWheelDraftPreview({
+      selectedIndex: state.selectedIndex,
       kind,
+      attachment,
       sizeRatio: state.sizeRatio,
       angleRad: state.angleRad,
-      attachment,
-      offsetX,
-      offsetY,
-    },
-    localX,
-    localY,
+      swatchIndex: nextSwatchIndex,
+      localPlayer: local,
+      platforms,
+      blastZone,
+      anchorScratch: state.anchorScratch,
+    }),
   );
-  const anchor = clampSketchAnchor(
-    local,
-    localX + offsetX,
-    localY + offsetY,
-    blastZone,
-    state.anchorScratch,
-  );
-  const nearSurface = isNearStageSurface(anchor.x, anchor.y, platforms);
-  const stats = synthesizeSketchStats(rec, nearSurface);
-  const nextSwatch = CHALK_PALETTE[nextSwatchIndex] ?? CHALK_PALETTE[0]!;
-
-  setActiveSketchDraft({
-    mode: 'wheel',
-    selectedIndex: state.selectedIndex,
-    kind,
-    attachment,
-    sizeRatio: state.sizeRatio,
-    angleRad: state.angleRad,
-    offsetX,
-    offsetY,
-    color: nextSwatch.color,
-    accentColor: nextSwatch.accent,
-    chalkCost: stats.chalkCost,
-    peeledFromWall: stats.peeledFromWall,
-    canAfford: (local?.chalk ?? 0) >= stats.chalkCost,
-  });
   return true;
 }

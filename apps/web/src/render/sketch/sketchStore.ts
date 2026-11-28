@@ -46,9 +46,12 @@ export interface ActiveGamepadWheelDraft {
   readonly chalkCost: number;
   readonly peeledFromWall: boolean;
   readonly canAfford: boolean;
+  /** When `true`, skips drawing the world-space radial wheel while keeping the world construct ghost preview. */
+  readonly hideWorldWheel?: boolean;
 }
 
 export type ActiveSketchDraft = ActiveFreehandSketchDraft | ActiveGamepadWheelDraft;
+export type SketchDraftOverlayState = ActiveSketchDraft;
 
 interface SketchRenderState {
   displayMode: SketchDisplayMode;

@@ -158,40 +158,44 @@ function drawGamepadWheelDraft(
   const cy = localPlayer.y - 12;
 
   ctx.save();
-  ctx.fillStyle = 'rgba(13, 22, 17, 0.84)';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 3.2;
-  ctx.beginPath();
-  ctx.arc(cx, cy, WHEEL_RADIUS, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  for (let i = 0; i < SKETCH_KINDS.length; i++) {
-    const sector = WHEEL_SECTORS[i]!;
-    const selected = i === draft.selectedIndex;
-
-    if (selected) {
-      ctx.fillStyle = draft.canAfford ? getWheelTintColor(draft.color) : 'rgba(239, 68, 68, 0.35)';
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, WHEEL_RADIUS - 3, sector.startA, sector.endA);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    ctx.strokeStyle = 'rgba(24, 20, 18, 0.75)';
-    ctx.lineWidth = 1.6;
+  if (!draft.hideWorldWheel) {
+    ctx.fillStyle = 'rgba(13, 22, 17, 0.84)';
+    ctx.strokeStyle = CEL_INK;
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + sector.edgeX, cy + sector.edgeY);
+    ctx.arc(cx, cy, WHEEL_RADIUS, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
 
-    const kind = SKETCH_KINDS[i]!;
-    ctx.font = selected ? WHEEL_SELECTED_FONT : WHEEL_IDLE_FONT;
-    ctx.fillStyle = selected ? '#FEF08A' : '#CBD5E1';
-    ctx.fillText(SKETCH_KIND_LABELS[kind][locale], cx + sector.labelX, cy + sector.labelY);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < SKETCH_KINDS.length; i++) {
+      const sector = WHEEL_SECTORS[i]!;
+      const selected = i === draft.selectedIndex;
+
+      if (selected) {
+        ctx.fillStyle = draft.canAfford
+          ? getWheelTintColor(draft.color)
+          : 'rgba(239, 68, 68, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, WHEEL_RADIUS - 3, sector.startA, sector.endA);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = 'rgba(24, 20, 18, 0.75)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + sector.edgeX, cy + sector.edgeY);
+      ctx.stroke();
+
+      const kind = SKETCH_KINDS[i]!;
+      ctx.font = selected ? WHEEL_SELECTED_FONT : WHEEL_IDLE_FONT;
+      ctx.fillStyle = selected ? '#FEF08A' : '#CBD5E1';
+      ctx.fillText(SKETCH_KIND_LABELS[kind][locale], cx + sector.labelX, cy + sector.labelY);
+    }
   }
 
   const previewX = localPlayer.x + draft.offsetX;
@@ -219,15 +223,17 @@ function drawGamepadWheelDraft(
   }
   ctx.restore();
 
-  const badge = getWheelBadgeText(draft.kind, draft.attachment, draft.chalkCost, locale);
-  drawBadgePill(
-    ctx,
-    cx,
-    cy - WHEEL_RADIUS - 18,
-    badge,
-    draft.canAfford ? '#16241b' : '#4c1414',
-    draft.canAfford ? '#FEF08A' : '#FDA4AF',
-  );
+  if (!draft.hideWorldWheel) {
+    const badge = getWheelBadgeText(draft.kind, draft.attachment, draft.chalkCost, locale);
+    drawBadgePill(
+      ctx,
+      cx,
+      cy - WHEEL_RADIUS - 18,
+      badge,
+      draft.canAfford ? '#16241b' : '#4c1414',
+      draft.canAfford ? '#FEF08A' : '#FDA4AF',
+    );
+  }
   ctx.restore();
 }
 

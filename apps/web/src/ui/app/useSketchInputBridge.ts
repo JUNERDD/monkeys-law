@@ -15,6 +15,7 @@ import type { InputController } from '../../input/inputController.js';
 import { SketchInputController } from '../../input/sketchInputController.js';
 import type { ArenaRenderer } from '../../render/arenaRenderer.js';
 import type { GameTransport } from '../../transport/GameTransport.js';
+import { subscribeLocalSnapshotFastPath } from './snapshotEventHandler.js';
 
 export interface SketchBridgeSessionLike {
   readonly roomState: RoomStatePayload | null;
@@ -44,6 +45,26 @@ export interface ResolveSketchBridgeEnabledParams {
  * Requires Sketch Brawl mode, an interactive phase (`LOBBY_WARMUP` or `ROUND_ACTIVE`),
  * no modal blocking, and an `ALIVE` local fighter (excludes `FALLING`, `ELIMINATED`, spectators).
  */
+/**
+ * Pure 30Hz fast-path interrupt predicate for Ink Forge touch controls.
+ * Immediately cancels touch freehand / touch wheel when the local fighter enters hitstun,
+ * loses all stocks / is KO'd (`lifecycle !== 'ALIVE'`), or leaves active sketch-enabled phases.
+ */
+export function shouldAutoExitSketchForSnapshot(
+  phase: GamePhase,
+  localPlayer: Pick<PackedPlayer, 'lifecycle' | 'hitstunTicks' | 'stocks'> | null,
+): boolean {
+  if (phase !== 'LOBBY_WARMUP' && phase !== 'ROUND_ACTIVE') {
+    return true;
+  }
+  if (!localPlayer) {
+    return true;
+  }
+  return (
+    localPlayer.lifecycle !== 'ALIVE' || localPlayer.stocks <= 0 || localPlayer.hitstunTicks > 0
+  );
+}
+
 export function resolveSketchBridgeEnabled({
   modalBlocking,
   matchMode,
@@ -122,7 +143,9 @@ export function useSketchInputBridge(
       isEnabled: () => {
         if (!enabledRef.current) return false;
         const liveLocal = latestLocalPlayerRef.current ?? sampledLocalPlayerRef.current;
-        return liveLocal ? liveLocal.lifecycle === 'ALIVE' : true;
+        return liveLocal
+          ? liveLocal.lifecycle === 'ALIVE' && liveLocal.stocks > 0 && liveLocal.hitstunTicks === 0
+          : true;
       },
       getActivePhase: () => phaseRef.current,
       getLocalPlayer: () => sampledLocalPlayerRef.current ?? latestLocalPlayerRef.current,
@@ -144,9 +167,18 @@ export function useSketchInputBridge(
     });
     controllerRef.current = controller;
     controller.attach(window, canvas);
+    const unsubscribeFastPath = subscribeLocalSnapshotFastPath(
+      latestLocalPlayerRef,
+      (phase, liveLocal) => {
+        if (shouldAutoExitSketchForSnapshot(phase, liveLocal)) {
+          controller.interruptTouchSketch();
+        }
+      },
+    );
     const attachedInput = inputRef.current;
 
     return () => {
+      unsubscribeFastPath();
       controller.detach();
       attachedInput?.setSketchGamepadMode(false);
       attachedInput?.setSuppressGamepadWheel(false);

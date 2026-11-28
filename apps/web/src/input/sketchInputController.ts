@@ -1,14 +1,16 @@
 import { CHALK_PALETTE } from '@monkeys-law/shared';
-import type {
-  BlastZone,
-  GamePhase,
-  PackedPlatform,
-  PackedPlayer,
-  SketchCommitPayload,
-  SketchPoint,
-} from '@monkeys-law/shared';
 import { setActiveSketchDraft } from '../render/sketch/sketchStore.js';
-import type { SketchGamepadLatchMask } from './gamepad.js';
+import type { ActiveGamepadWheelDraft } from '../render/sketch/sketchStore.js';
+import {
+  activateTouchWheelPreview,
+  commitCollectedFreehandStrokes,
+  createSketchControllerCallbacks,
+  syncFreehandOverlayDraft,
+} from './sketchControllerGlue.js';
+import type {
+  SecondStrokeCountdown,
+  SketchInputControllerOptions,
+} from './sketchControllerGlue.js';
 import {
   createSketchGamepadWheelState,
   pollSketchGamepadWheel,
@@ -19,10 +21,9 @@ import {
   SecondStrokeWindowTimer,
   SketchDraftRafBatcher,
   bindSketchDomListeners,
-  buildFreehandSketchDraft,
-  prepareFreehandCommitStrokes,
   resolveWindowDocument,
 } from './sketchInputHelpers.js';
+import { TouchSketchEventBus } from './sketchTimers.js';
 import {
   buildSanitizedTouchWheelCommit,
   createSketchFreehandState,
@@ -42,21 +43,12 @@ import type {
   TouchWheelPresetInput,
 } from './sketchTouchBridge.js';
 
-export type { SketchPointerEventLike, TouchWheelPresetInput };
-
-export interface SketchInputControllerOptions {
-  readonly isEnabled: () => boolean;
-  readonly getActivePhase: () => GamePhase;
-  readonly getLocalPlayer: () => PackedPlayer | null;
-  readonly getStagePlatforms: () => readonly PackedPlatform[];
-  readonly getBlastZone?: () => BlastZone | null;
-  readonly screenToWorld: (screenX: number, screenY: number) => SketchPoint;
-  readonly onCommitSketch: (payload: SketchCommitPayload) => void;
-  readonly onSuppressMouseAttack: (suppressed: boolean) => void;
-  readonly onSuppressGamepadWheel?: (open: boolean, heldButtons?: SketchGamepadLatchMask) => void;
-  readonly onPlaySfx?: (id: 'chalk_draw' | 'chalk_peel' | 'chalk_erase') => void;
-  readonly getGamepads?: () => ArrayLike<Gamepad | null>;
-}
+export type {
+  SecondStrokeCountdown,
+  SketchInputControllerOptions,
+  SketchPointerEventLike,
+  TouchWheelPresetInput,
+};
 
 export class SketchInputController {
   private readonly options: SketchInputControllerOptions;
@@ -67,6 +59,7 @@ export class SketchInputController {
   private readonly draftBatcher: SketchDraftRafBatcher;
   private readonly secondStrokeWindow: SecondStrokeWindowTimer;
   private readonly freehand = createSketchFreehandState();
+  private readonly touchBus = new TouchSketchEventBus();
   private readonly pointerCb: SketchPointerCallbacks;
   private readonly keyCb: SketchKeyCallbacks;
 
@@ -75,6 +68,7 @@ export class SketchInputController {
   private canvasEl: HTMLElement | null = null;
   private boundPointerEvents = false;
   private swatchIndex = 0;
+  private touchWheelPreviewActive = false;
   private hasConnectedGamepad: boolean | null = null;
 
   constructor(options: SketchInputControllerOptions) {
@@ -85,61 +79,42 @@ export class SketchInputController {
         this.commitCurrentFreehand();
       }
     });
-    const advanceSwatch = () => {
-      this.swatchIndex = nextChalkSwatchIndex(this.swatchIndex);
-    };
-    const sfxOpt = options.onPlaySfx ? { onPlaySfx: options.onPlaySfx } : {};
-    this.wheelDeps = {
-      isEnabled: options.isEnabled,
-      state: this.wheelState,
+    const wired = createSketchControllerCallbacks(options, {
+      wheelState: this.wheelState,
+      draftBatcher: this.draftBatcher,
+      secondStrokeWindow: this.secondStrokeWindow,
       getSwatchIndex: () => this.swatchIndex,
-      advanceSwatch,
-      getLocalPlayer: options.getLocalPlayer,
-      getStagePlatforms: options.getStagePlatforms,
-      onCommitSketch: options.onCommitSketch,
-      ...(options.getBlastZone ? { getBlastZone: options.getBlastZone } : {}),
-      ...(options.onSuppressGamepadWheel
-        ? { onSuppressGamepadWheel: options.onSuppressGamepadWheel }
-        : {}),
-      ...(options.getGamepads ? { getGamepads: options.getGamepads } : {}),
-      ...sfxOpt,
-    };
-    this.pointerCb = {
-      isEnabled: options.isEnabled,
-      isFreehandDrawArmed: () => this.isFreehandDrawArmed(),
-      hasSecondStrokeTimer: () => this.secondStrokeWindow.isArmed(),
-      pauseSecondStrokeTimer: () => this.secondStrokeWindow.pause(),
-      startSecondStrokeTimer: (ms) => this.secondStrokeWindow.start(ms),
-      resumeOrCommitPendingStrokes: () => this.resumeOrCommitPendingStrokes(),
-      screenToWorld: options.screenToWorld,
-      scheduleDraftSync: () => this.draftBatcher.schedule(),
-      flushDraftSyncNow: () => this.draftBatcher.flushNow(),
-      cancelDraftBatcher: () => this.draftBatcher.cancel(),
-      syncFreehandDraft: () => this.syncFreehandDraft(),
-      commitCurrentFreehand: () => this.commitCurrentFreehand(),
-      cancelDraft: (playSfx) => this.cancelDraft(playSfx),
-      ...sfxOpt,
-    };
-    this.keyCb = {
-      isEnabled: options.isEnabled,
+      advanceSwatch: () => {
+        this.swatchIndex = nextChalkSwatchIndex(this.swatchIndex);
+      },
       isDrawTriggerCode: (code) => this.isDrawTriggerCode(code),
       isFreehandDrawArmed: () => this.isFreehandDrawArmed(),
       hasActiveFreehandState: () => this.hasActiveFreehandState(),
-      advanceSwatch,
-      cancelDraftBatcher: () => this.draftBatcher.cancel(),
+      resumeOrCommitPendingStrokes: () => this.resumeOrCommitPendingStrokes(),
       syncFreehandDraft: () => this.syncFreehandDraft(),
       commitCurrentFreehand: () => this.commitCurrentFreehand(),
       cancelDraft: (playSfx) => this.cancelDraft(playSfx),
-      clearActiveDraft: () => setActiveSketchDraft(null),
-      onSuppressMouseAttack: options.onSuppressMouseAttack,
-      ...sfxOpt,
-    };
+    });
+    this.wheelDeps = wired.wheelDeps;
+    this.pointerCb = wired.pointerCb;
+    this.keyCb = wired.keyCb;
   }
 
   getSelectedColor(): string {
     return (CHALK_PALETTE[this.swatchIndex] ?? CHALK_PALETTE[0]!).color;
   }
-
+  getSelectedSwatchIndex(): number {
+    return this.swatchIndex;
+  }
+  cycleSelectedColor(): string {
+    this.swatchIndex = nextChalkSwatchIndex(this.swatchIndex);
+    this.options.onPlaySfx?.('chalk_draw');
+    if (this.isFreehandDrawArmed() || this.freehand.completedStrokes.length > 0) {
+      this.draftBatcher.cancel();
+      this.syncFreehandDraft();
+    }
+    return this.getSelectedColor();
+  }
   isTouchFreehandActive(): boolean {
     return this.freehand.touchFreehandActive;
   }
@@ -148,9 +123,11 @@ export class SketchInputController {
     if (active === this.freehand.touchFreehandActive) return;
     if (active) {
       if (!this.options.isEnabled()) return;
+      this.touchWheelPreviewActive = false;
       this.freehand.touchFreehandActive = true;
       this.options.onSuppressMouseAttack(true);
       this.syncFreehandDraft();
+      this.touchBus.emitState(true);
       return;
     }
     this.freehand.touchFreehandActive = false;
@@ -161,17 +138,64 @@ export class SketchInputController {
       this.draftBatcher.cancel();
       this.syncFreehandDraft();
     }
+    this.touchBus.emitState(false);
   }
 
+  previewTouchWheelPreset(preset: TouchWheelPresetInput): ActiveGamepadWheelDraft | null {
+    if (!this.options.isEnabled()) return null;
+    this.touchWheelPreviewActive = true;
+    return activateTouchWheelPreview({
+      preset,
+      swatchIndex: this.swatchIndex,
+      localPlayer: this.options.getLocalPlayer(),
+      platforms: this.options.getStagePlatforms(),
+      blastZone: this.options.getBlastZone?.() ?? null,
+      anchorScratch: this.anchorScratch,
+    });
+  }
+  clearTouchWheelPreview(): void {
+    if (!this.touchWheelPreviewActive) return;
+    this.touchWheelPreviewActive = false;
+    setActiveSketchDraft(null);
+  }
   submitTouchWheelPreset(preset: TouchWheelPresetInput): boolean {
     if (!this.options.isEnabled()) return false;
     this.cancelDraft(false);
     this.options.onCommitSketch(buildSanitizedTouchWheelCommit(preset, this.getSelectedColor()));
     return true;
   }
-
+  commitTouchFreehandNow(): boolean {
+    if (!this.freehand.drawing && this.freehand.completedStrokes.length === 0) return false;
+    this.commitCurrentFreehand();
+    return true;
+  }
+  getSecondStrokeCountdown(nowMs = Date.now()): SecondStrokeCountdown {
+    return {
+      awaiting: this.secondStrokeWindow.isArmed(),
+      timeLeftRatio: this.secondStrokeWindow.getTimeLeftRatio(nowMs),
+      remainingMs: this.secondStrokeWindow.getRemainingMs(nowMs),
+      windowMs: this.secondStrokeWindow.getWindowMs(),
+    };
+  }
   cancelTouchSketch(playEraseSfx = false): void {
     this.cancelDraft(playEraseSfx);
+  }
+  interruptTouchSketch(): void {
+    if (
+      this.freehand.touchFreehandActive ||
+      this.touchWheelPreviewActive ||
+      this.freehand.drawing ||
+      this.freehand.completedStrokes.length > 0
+    ) {
+      this.cancelTouchSketch(false);
+    }
+    this.touchBus.emitInterrupt();
+  }
+  subscribeTouchState(listener: (freehandActive: boolean) => void): () => void {
+    return this.touchBus.subscribeState(listener);
+  }
+  subscribeTouchInterrupt(listener: () => void): () => void {
+    return this.touchBus.subscribeInterrupt(listener);
   }
 
   attach(win: Window, canvas: HTMLElement | null): void {
@@ -183,7 +207,6 @@ export class SketchInputController {
     this.draftBatcher.setWindow(win);
     this.boundPointerEvents = bindSketchDomListeners(win, this.targetDocument, canvas, this, true);
   }
-
   detach(): void {
     this.cancelDraft(false);
     if (this.targetWindow) {
@@ -207,11 +230,9 @@ export class SketchInputController {
   private isDrawTriggerCode(code: string): boolean {
     return code === 'KeyV' || (code === 'Tab' && this.options.getActivePhase() === 'ROUND_ACTIVE');
   }
-
   private isFreehandDrawArmed(): boolean {
     return this.heldTriggerCodes.size > 0 || this.freehand.touchFreehandActive;
   }
-
   private hasActiveFreehandState(): boolean {
     return (
       this.isFreehandDrawArmed() ||
@@ -219,7 +240,6 @@ export class SketchInputController {
       this.freehand.completedStrokes.length > 0
     );
   }
-
   private resumeOrCommitPendingStrokes(): void {
     if (this.freehand.completedStrokes.length === 0) {
       this.secondStrokeWindow.clear();
@@ -232,66 +252,52 @@ export class SketchInputController {
     }
     this.commitCurrentFreehand();
   }
-
-  private getCurrentStrokes(): SketchPoint[][] {
-    return this.freehand.activeStroke.length >= 2
-      ? [...this.freehand.completedStrokes, this.freehand.activeStroke]
-      : [...this.freehand.completedStrokes];
-  }
-
   private syncFreehandDraft(): void {
-    const strokes = this.getCurrentStrokes();
-    if (!this.isFreehandDrawArmed() && strokes.length === 0) {
-      setActiveSketchDraft(null);
-      return;
-    }
-    const awaitingSecondStroke = this.secondStrokeWindow.isArmed();
-    const secondStrokeTimeLeftRatio = this.secondStrokeWindow.getTimeLeftRatio();
-    setActiveSketchDraft(
-      buildFreehandSketchDraft({
-        strokes,
-        swatchIndex: this.swatchIndex,
-        localPlayer: this.options.getLocalPlayer(),
-        platforms: this.options.getStagePlatforms(),
-        blastZone: this.options.getBlastZone?.() ?? null,
-        awaitingSecondStroke,
-        secondStrokeTimeLeftRatio,
-        anchorScratch: this.anchorScratch,
-      }),
-    );
+    syncFreehandOverlayDraft({
+      freehand: this.freehand,
+      isFreehandDrawArmed: this.isFreehandDrawArmed(),
+      swatchIndex: this.swatchIndex,
+      localPlayer: this.options.getLocalPlayer(),
+      platforms: this.options.getStagePlatforms(),
+      blastZone: this.options.getBlastZone?.() ?? null,
+      secondStrokeWindow: this.secondStrokeWindow,
+      anchorScratch: this.anchorScratch,
+    });
   }
-
   private commitCurrentFreehand(): void {
     this.secondStrokeWindow.clear();
     this.draftBatcher.cancel();
-    const strokes = this.getCurrentStrokes();
-    this.freehand.completedStrokes = [];
-    this.freehand.activeStroke = [];
-    this.freehand.drawing = false;
-    this.freehand.activeStrokePointerId = null;
-    if (strokes.length > 0) {
-      const simplified = prepareFreehandCommitStrokes(strokes);
-      if (simplified) {
-        this.options.onCommitSketch({ strokes: simplified, color: this.getSelectedColor() });
-      } else {
-        this.options.onPlaySfx?.('chalk_erase');
-      }
-    }
+    commitCollectedFreehandStrokes({
+      freehand: this.freehand,
+      color: this.getSelectedColor(),
+      localPlayer: this.options.getLocalPlayer(),
+      blastZone: this.options.getBlastZone?.() ?? null,
+      onCommitSketch: this.options.onCommitSketch,
+      ...(this.options.onPlaySfx
+        ? { onPlayEraseSfx: () => this.options.onPlaySfx?.('chalk_erase') }
+        : {}),
+    });
     this.syncFreehandDraft();
   }
 
   cancelDraft(playEraseSfx = true): void {
     const wasWheelOpen = this.wheelState.open;
+    const wasTouchFreehand = this.freehand.touchFreehandActive;
     const hadAnything =
-      this.hasActiveFreehandState() || this.freehand.activeStroke.length > 0 || wasWheelOpen;
+      this.hasActiveFreehandState() ||
+      this.freehand.activeStroke.length > 0 ||
+      wasWheelOpen ||
+      this.touchWheelPreviewActive;
     this.secondStrokeWindow.clear();
     this.draftBatcher.cancel();
     this.heldTriggerCodes.clear();
+    this.touchWheelPreviewActive = false;
     resetSketchFreehandState(this.freehand);
     resetSketchGamepadWheelState(this.wheelState);
     this.options.onSuppressMouseAttack(false);
     if (wasWheelOpen) this.options.onSuppressGamepadWheel?.(false);
     setActiveSketchDraft(null);
+    if (wasTouchFreehand) this.touchBus.emitState(false);
     if (hadAnything && playEraseSfx) this.options.onPlaySfx?.('chalk_erase');
   }
 
@@ -311,16 +317,13 @@ export class SketchInputController {
   handleMouseMove = (ev: MouseEvent): void => this.handlePointerMove(ev);
   handleMouseUp = (ev: MouseEvent): void => this.handlePointerUp(ev);
   handleBlur = (): void => this.cancelDraft(false);
-
   handleVisibilityChange = (): void => {
     const doc = this.targetDocument ?? resolveWindowDocument(this.targetWindow);
     if (doc?.hidden || doc?.visibilityState === 'hidden') this.cancelDraft(false);
   };
-
   handleGamepadConnected = (): void => {
     this.hasConnectedGamepad = true;
   };
-
   handleGamepadDisconnected = (): void => {
     this.hasConnectedGamepad = null;
   };
@@ -336,6 +339,7 @@ export class SketchInputController {
       return;
     }
     const foundPad = pollSketchGamepadWheel(this.wheelDeps);
+    if (this.wheelState.open) this.touchWheelPreviewActive = false;
     if (usePresenceGate) this.hasConnectedGamepad = foundPad;
   }
 }

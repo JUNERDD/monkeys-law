@@ -1,10 +1,59 @@
-import type { ServerSnapshot } from '@monkeys-law/shared';
+import type { GamePhase, PackedPlayer, ServerSnapshot } from '@monkeys-law/shared';
+import type { MutableRefObject } from 'react';
 import { localizeAnnouncementText, localizeFloatText } from '../../i18n/index.js';
 import type { LocalPlayerPredictor } from '../../render/interpolator/localPredictor.js';
 import { findActiveBoss } from '../banners/BossHealthBar.js';
 import { collectDedupedSnapshotVoices, shouldClearRevealCards } from './pveSessionHelpers.js';
 import { hasPackedPveStateChanged } from './roomSnapshotReconciler.js';
 import type { TransportCallbackDeps } from './transportCallbacks.js';
+
+export type LocalSnapshotFastPathListener = (
+  phase: GamePhase,
+  localPlayer: PackedPlayer | null,
+  snap: ServerSnapshot,
+) => void;
+
+const fastPathListenersByPlayerRef = new WeakMap<
+  MutableRefObject<PackedPlayer | null>,
+  Set<LocalSnapshotFastPathListener>
+>();
+
+/**
+ * Subscribes to the 30Hz `handleIncomingSnapshot` fast path keyed by the session's
+ * `latestLocalPlayerRef` (bypassing 10Hz React `hudSnapshot` throttling).
+ */
+export function subscribeLocalSnapshotFastPath(
+  latestLocalPlayerRef: MutableRefObject<PackedPlayer | null>,
+  listener: LocalSnapshotFastPathListener,
+): () => void {
+  let set = fastPathListenersByPlayerRef.get(latestLocalPlayerRef);
+  if (!set) {
+    set = new Set();
+    fastPathListenersByPlayerRef.set(latestLocalPlayerRef, set);
+  }
+  set.add(listener);
+  return () => {
+    const existing = fastPathListenersByPlayerRef.get(latestLocalPlayerRef);
+    if (!existing) return;
+    existing.delete(listener);
+    if (existing.size === 0) {
+      fastPathListenersByPlayerRef.delete(latestLocalPlayerRef);
+    }
+  };
+}
+
+function notifyLocalSnapshotFastPath(
+  latestLocalPlayerRef: MutableRefObject<PackedPlayer | null>,
+  phase: GamePhase,
+  localPlayer: PackedPlayer | null,
+  snap: ServerSnapshot,
+): void {
+  const listeners = fastPathListenersByPlayerRef.get(latestLocalPlayerRef);
+  if (!listeners || listeners.size === 0) return;
+  for (const listener of listeners) {
+    listener(phase, localPlayer, snap);
+  }
+}
 
 function resolveAttachedPredictor(
   interpolator: TransportCallbackDeps['interpolator'],
@@ -145,6 +194,12 @@ export function handleIncomingSnapshot(deps: TransportCallbackDeps, snap: Server
   if (pid) {
     refs.latestLocalPlayerRef.current = snap.players.find((p) => p.id === pid) ?? null;
   }
+  notifyLocalSnapshotFastPath(
+    refs.latestLocalPlayerRef,
+    snap.phase,
+    refs.latestLocalPlayerRef.current,
+    snap,
+  );
   const predictor = resolveAttachedPredictor(interpolator);
   if (predictor && pid) {
     predictor.onServerSnapshot(snap, pid, nowMs);
