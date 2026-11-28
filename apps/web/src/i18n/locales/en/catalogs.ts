@@ -1,4 +1,5 @@
 import type { CatalogMessages } from '../../types.js';
+import { EN_CHALLENGER_FIGHTERS } from './fightersChallengers.js';
 
 export const EN_CATALOG_MESSAGES: CatalogMessages = {
   maps: {
@@ -202,6 +203,7 @@ export const EN_CATALOG_MESSAGES: CatalogMessages = {
       ultimateDesc:
         'Locks on with a golden reticle and fires a stage-spanning piercing solar laser.',
     },
+    ...EN_CHALLENGER_FIGHTERS,
   },
   items: {
     hammer: 'Crownfall Hammer',

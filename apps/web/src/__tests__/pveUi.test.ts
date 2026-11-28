@@ -37,6 +37,7 @@ import {
   shouldBufferRevealCards,
   shouldClearRevealCards,
 } from '../ui/App.js';
+import { buildV4SyncCampaignProgressMessage } from '../ui/app/epochProgressMerge.js';
 import { CampaignCodexModal } from '../ui/CampaignCodexModal.js';
 import type { CodexTab } from '../ui/CampaignCodexModal.js';
 import { CampaignOutcomeModal, formatCampaignElapsed } from '../ui/CampaignOutcomeModal.js';
@@ -68,7 +69,6 @@ import { BlacksmithArmoryModal } from '../ui/worldMap/BlacksmithArmoryModal.js';
 import { CrossroadsBargainModal } from '../ui/worldMap/CrossroadsBargainModal.js';
 import { HeroStatsPanel } from '../ui/worldMap/HeroStatsPanel.js';
 import { WorldMapOverlay, useSyncedWorldMapSelection } from '../ui/worldMap/WorldMapOverlay.js';
-import { buildSyncCampaignProgressMessage } from '../transport/wsProtocol.js';
 import { extractIncomingFromPveState } from '../ui/app/campaignProgressStorage.js';
 import { shouldSyncCampaignProgressInPhase } from '../ui/app/pveSessionHelpers.js';
 import {
@@ -187,12 +187,13 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
       }),
     );
     expect(resolveStoryCgBackdrop('ch1_crownhold_keep')).toBe('/art/story/cg-crownlands.webp');
-    expect(resolveStoryCgBackdrop('ch2_emerald_canopy')).toBe('/art/story/cg-high-peaks.webp');
+    expect(resolveStoryCgBackdrop('ch2_emerald_canopy')).toBe('/art/story/cg-crownlands.webp');
+    expect(resolveStoryCgBackdrop('ch3_sky_citadel')).toBe('/art/story/cg-high-peaks.webp');
     expect(resolveStoryCgBackdrop('ch5_magma_foundry')).toBe('/art/story/cg-iron-crypt.webp');
     expect(resolveStoryCgBackdrop('ch8_astral_colosseum')).toBe('/art/story/cg-astral-realm.webp');
     expect(hostEnHtml).toContain('data-testid="story-cg-stage"');
     expect(hostEnHtml).toContain('data-testid="story-cg-portrait"');
-    expect(hostEnHtml).toContain('/art/story/cg-high-peaks.webp');
+    expect(hostEnHtml).toContain('/art/story/cg-crownlands.webp');
     expect(hostEnHtml).toContain('CHAPTER 2');
     expect(hostEnHtml).toContain('The Tangled Crown');
     expect(hostEnHtml).toContain('Gemini Story Director');
@@ -281,7 +282,7 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
     expect(zhHtml).toContain('房主正在挑选小队遗物');
   });
 
-  it('CampaignCodexModal renders all 16 Chapters, 6 Side Quests, 14 Relics, 4 Towns, 10 Bounties, and 6 Easter Eggs (discovered lore vs undiscovered hints)', () => {
+  it('CampaignCodexModal renders all 20 Chapters, 10 Side Quests, 14 Relics, 6 Towns, 12 NPCs, 10 Bounties, and 6 Easter Eggs (discovered lore vs undiscovered hints)', () => {
     const renderTab = (locale: Locale, initialTab: CodexTab) =>
       renderWithLocale(
         locale,
@@ -296,7 +297,7 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
       );
 
     const chaptersHtml = renderTab('en', 'chapters');
-    expect(chaptersHtml).toContain('2/16 Chapters · 1/6 Side Quests · 1/6 Hidden Secrets');
+    expect(chaptersHtml).toContain('2/20 Chapters · 1/10 Side Quests · 1/6 Hidden Secrets');
     for (const ch of MAIN_CAMPAIGN_CHAPTERS) {
       expect(chaptersHtml).toContain(ch.title);
     }
@@ -2308,7 +2309,7 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
     );
     expect(mergedV3.progress.schemaVersion).toBe(3);
     expect(loadLocalCampaignProgress(storage)).toEqual(mergedV3.progress);
-    const syncMsg = buildSyncCampaignProgressMessage(mergedV3.progress);
+    const syncMsg = buildV4SyncCampaignProgressMessage(mergedV3.progress);
     expect(syncMsg.schemaVersion).toBe(3);
     expect(syncMsg.talkedNpcIds).toEqual(['elder_rowan']);
     expect(syncMsg.activeTownBuff).toBe('hearth_stew');
@@ -2354,7 +2355,7 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
     // Crucial: localStorage itself MUST persist the cleared buff so LOBBY_WARMUP never re-syncs it!
     expect(loadLocalCampaignProgress(storage).activeTownBuff).toBeUndefined();
     expect(
-      buildSyncCampaignProgressMessage(loadLocalCampaignProgress(storage)).activeTownBuff,
+      buildV4SyncCampaignProgressMessage(loadLocalCampaignProgress(storage)).activeTownBuff,
     ).toBe(undefined);
 
     // 3. Also clears on CHAPTER_COMPLETE, CAMPAIGN_VICTORY, WORLD_MAP, and PVE_TOWN even for a fresh zero-gold / zero-chapter hero!

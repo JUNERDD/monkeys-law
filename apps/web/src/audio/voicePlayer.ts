@@ -1,10 +1,10 @@
+import { clamp } from '@monkeys-law/shared';
 import {
-  STORY_INTRO_CLIP_IDS,
-  clamp,
-  getAnnouncerAudioPath,
-  getStoryNarrationAudioPath,
-} from '@monkeys-law/shared';
-import type { AnnouncerVoiceId, StoryIntroClipId } from '@monkeys-law/shared';
+  isValidStoryClipId,
+  resolveAnnouncerAudioPath,
+  resolveStoryClipAudioPath,
+} from './audioLoreCatalog.js';
+import type { ExtendedAnnouncerVoiceId, ExtendedStoryClipId } from './audioLoreCatalog.js';
 import {
   LruAudioBufferCache,
   fetchAndDecodeAudioBuffer,
@@ -30,7 +30,6 @@ const STORY_BGM_DUCK_FALLBACK_MS = 15_000;
 const ANNOUNCER_COOLDOWN_MS = 180;
 const MAX_STORY_NARRATION_CACHE = 2;
 export const MAX_CALLOUT_BUFFER_CACHE = 6;
-const STORY_CLIP_ID_SET: ReadonlySet<string> = new Set<string>(STORY_INTRO_CLIP_IDS);
 
 export interface VoiceAudioState {
   readonly volume: number;
@@ -43,25 +42,19 @@ export interface VoiceAudioState {
   readonly fetchAudio?: FetchAudioFn;
 }
 
-/**
- * Manages lazy-loaded bilingual announcer callouts (LRU-6 decoded `AudioBuffer` cache) and
- * single-active-buffer story narration with generation-guarded decoding and dynamic ducking.
- */
 export class VoicePlayer {
-  private readonly lastVoiceAt = new Map<AnnouncerVoiceId, number>();
+  private readonly lastVoiceAt = new Map<ExtendedAnnouncerVoiceId, number>();
   private readonly calloutBufferCache = new LruAudioBufferCache(MAX_CALLOUT_BUFFER_CACHE);
   private readonly activeCalloutVoices = new Map<string, ActiveBufferVoiceHandle>();
   private readonly calloutGenByKey = new Map<string, number>();
   private readonly calloutAbortsByKey = new Map<string, AbortController>();
   private activeStoryVoice: ActiveBufferVoiceHandle | null = null;
   private storyAbortController: AbortController | null = null;
-
   private readonly announcerPool = new Map<string, MediaAudioElementLike>();
   private readonly activeAnnouncerCleanups = new Map<string, () => void>();
   private readonly storyNarrationPool = new Map<string, MediaAudioElementLike>();
   private activeStoryAudio: MediaAudioElementLike | null = null;
   private activeStoryCleanup: (() => void) | null = null;
-
   private localeGen = 0;
   private storyGen = 0;
   private calloutSeq = 0;
@@ -104,10 +97,9 @@ export class VoicePlayer {
   playStoryNarration(clipId: string, locale: AudioLocale): void {
     this.stopStoryNarration();
     const state = this.getState();
-    if (!this.canPlay(state) || !STORY_CLIP_ID_SET.has(clipId)) return;
-    const validClipId = clipId as StoryIntroClipId;
-    if (state.webAudioBus) this.playWebAudioStory(validClipId, locale, state);
-    else this.playMediaStory(validClipId, locale, state.volume);
+    if (!this.canPlay(state) || !isValidStoryClipId(clipId)) return;
+    if (state.webAudioBus) this.playWebAudioStory(clipId, locale, state);
+    else this.playMediaStory(clipId, locale, state.volume);
   }
   stopStoryNarration(): void {
     this.storyGen += 1;
@@ -122,7 +114,7 @@ export class VoicePlayer {
     if (audio) silenceMediaAudio(audio, true);
     cleanup?.();
   }
-  playAnnouncer(id: AnnouncerVoiceId, volMultiplier = 1): boolean {
+  playAnnouncer(id: ExtendedAnnouncerVoiceId, volMultiplier = 1): boolean {
     const state = this.getState();
     if (!this.canPlay(state)) return false;
     const now = this.nowMs();
@@ -171,13 +163,13 @@ export class VoicePlayer {
     }
   }
 
-  private playWebAudioStory(clipId: StoryIntroClipId, locale: AudioLocale, s: VoiceAudioState) {
+  private playWebAudioStory(clipId: ExtendedStoryClipId, locale: AudioLocale, s: VoiceAudioState) {
     const bus = s.webAudioBus;
     if (!bus || !this.canUseBus(bus, s)) return;
     const [gen, locGen, ctrl] = [++this.storyGen, this.localeGen, new AbortController()];
     this.storyAbortController = ctrl;
     this.runPendingVoice({
-      path: getStoryNarrationAudioPath(clipId, locale),
+      path: resolveStoryClipAudioPath(clipId, locale),
       cached: null,
       ctrl,
       bus,
@@ -204,7 +196,12 @@ export class VoicePlayer {
     });
   }
 
-  private playWebAudioCallout(id: AnnouncerVoiceId, vol: number, now: number, s: VoiceAudioState) {
+  private playWebAudioCallout(
+    id: ExtendedAnnouncerVoiceId,
+    vol: number,
+    now: number,
+    s: VoiceAudioState,
+  ) {
     const bus = s.webAudioBus;
     if (!bus || !this.canUseBus(bus, s)) return false;
     const key = `${s.locale}:${id}`;
@@ -219,7 +216,7 @@ export class VoicePlayer {
     const ctrl = new AbortController();
     this.calloutAbortsByKey.set(key, ctrl);
     this.runPendingVoice({
-      path: getAnnouncerAudioPath(id, s.locale),
+      path: resolveAnnouncerAudioPath(id, s.locale),
       cached,
       ctrl,
       bus,
@@ -307,11 +304,11 @@ export class VoicePlayer {
       onEndedCleanup,
     });
   }
-  private playMediaStory(clipId: StoryIntroClipId, locale: AudioLocale, volume: number): void {
+  private playMediaStory(clipId: ExtendedStoryClipId, locale: AudioLocale, volume: number): void {
     const audio = getOrCreateMediaVoiceElement(
       this.storyNarrationPool,
       `${locale}:${clipId}`,
-      getStoryNarrationAudioPath(clipId, locale),
+      resolveStoryClipAudioPath(clipId, locale),
       this.createMediaAudio,
       MAX_STORY_NARRATION_CACHE,
       this.activeStoryAudio,
@@ -325,12 +322,17 @@ export class VoicePlayer {
     this.activeStoryCleanup = releaseDuck;
     startMediaVoiceElement(audio, volume, releaseDuck);
   }
-  private playMediaAnnouncer(id: AnnouncerVoiceId, vol: number, now: number, s: VoiceAudioState) {
+  private playMediaAnnouncer(
+    id: ExtendedAnnouncerVoiceId,
+    vol: number,
+    now: number,
+    s: VoiceAudioState,
+  ) {
     const key = `${s.locale}:${id}`;
     const audio = getOrCreateMediaVoiceElement(
       this.announcerPool,
       key,
-      getAnnouncerAudioPath(id, s.locale),
+      resolveAnnouncerAudioPath(id, s.locale),
       this.createMediaAudio,
     );
     if (!audio) return false;

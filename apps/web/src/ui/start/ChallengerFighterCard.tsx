@@ -5,11 +5,17 @@ import {
   PLAYER_NAME_MAX_LEN,
 } from '@monkeys-law/shared';
 import type { FighterId } from '@monkeys-law/shared';
+import { useState } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
+import type { LocalCampaignProgress } from '../app/campaignProgressStorage.js';
 import { ArenaIcon } from '../icons.js';
 import { ArtImage } from '../primitives.js';
 import { computeFighterStatBars } from '../shared/fighterStats.js';
+import {
+  buildChallengerUnlockProgress,
+  getFighterRosterStatus,
+} from '../shared/fighterUnlockHelpers.js';
 
 export interface ChallengerFighterCardProps {
   readonly playerName: string;
@@ -17,6 +23,8 @@ export interface ChallengerFighterCardProps {
   readonly onRandomizePlayerName: () => void;
   readonly selectedFighterId: FighterId;
   readonly onSelectFighter: (fighterId: FighterId) => void;
+  readonly campaignProgress?: LocalCampaignProgress;
+  readonly sketchBrawlMatches?: number;
 }
 
 export function ChallengerFighterCard({
@@ -25,13 +33,28 @@ export function ChallengerFighterCard({
   onRandomizePlayerName,
   selectedFighterId,
   onSelectFighter,
+  campaignProgress,
+  sketchBrawlMatches,
 }: ChallengerFighterCardProps): JSX.Element {
-  const { messages } = useI18n();
+  const { locale, messages } = useI18n();
+  const [lockedPreviewId, setLockedPreviewId] = useState<FighterId | null>(null);
+  const unlockProgress = buildChallengerUnlockProgress(
+    campaignProgress,
+    campaignProgress?.epochState,
+    sketchBrawlMatches,
+  );
   const activeFighterId: FighterId = FIGHTER_BY_ID[selectedFighterId]
     ? selectedFighterId
     : DEFAULT_FIGHTER_ID;
-  const activeFighterDef = FIGHTER_BY_ID[activeFighterId];
-  const activeFighterText = messages.fighters[activeFighterId];
+  const shownFighterId = lockedPreviewId ?? activeFighterId;
+  const activeFighterDef = FIGHTER_BY_ID[shownFighterId];
+  const activeFighterText = messages.fighters[shownFighterId];
+  const shownStatus = getFighterRosterStatus(
+    shownFighterId,
+    locale,
+    unlockProgress,
+    campaignProgress?.epochState,
+  );
   const { weightPct, speedPct, totalJumps } = computeFighterStatBars(activeFighterDef);
 
   return (
@@ -75,7 +98,7 @@ export function ChallengerFighterCard({
             </button>
           </div>
 
-          <div key={activeFighterId} className="va-pop-in flex items-center gap-3.5">
+          <div key={shownFighterId} className="va-pop-in flex items-center gap-3.5">
             <div
               className="h-[86px] w-[86px] shrink-0 overflow-hidden rounded-2xl border-[3px] border-[#09120c]"
               style={{
@@ -86,7 +109,7 @@ export function ChallengerFighterCard({
               <ArtImage
                 src={activeFighterDef.portraitPath}
                 alt={activeFighterText.name}
-                aspectClassName="h-full w-full"
+                aspectClassName={`h-full w-full ${!shownStatus.unlocked ? 'grayscale-[45%]' : ''}`}
                 fallback={
                   <div
                     className="flex h-full w-full items-center justify-center text-2xl font-extrabold text-[#111c15]"
@@ -99,9 +122,21 @@ export function ChallengerFighterCard({
             </div>
 
             <div className="min-w-0 flex-1">
-              <h2 className="va-text-heading truncate text-[var(--ink-primary)]">
-                {activeFighterText.name}
-              </h2>
+              <div className="flex items-center gap-1.5">
+                <h2 className="va-text-heading truncate text-[var(--ink-primary)]">
+                  {activeFighterText.name}
+                </h2>
+                {shownStatus.isChallenger && (
+                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded-[5px] border border-[#181412] bg-[#2a1d0b] px-1.5 py-[1px] text-[9px] font-black text-[#f4c430]">
+                    <ArenaIcon name={shownStatus.unlocked ? 'star' : 'lock'} size={9} />
+                    <span>
+                      {shownStatus.unlocked
+                        ? messages.loreExpansion.challengers.challengerBadge
+                        : messages.loreExpansion.challengers.lockedBadge}
+                    </span>
+                  </span>
+                )}
+              </div>
               <p className="va-text-sm truncate font-semibold text-[var(--ink-muted)]">
                 {activeFighterText.title}
               </p>
@@ -169,6 +204,25 @@ export function ChallengerFighterCard({
                 {activeFighterText.specialName}
               </span>
             </div>
+            {shownStatus.isChallenger && !shownStatus.unlocked && shownStatus.unlockSummary && (
+              <div
+                data-testid="start-fighter-unlock-hint"
+                className="mt-1 rounded-lg border border-[#d4a44a]/45 bg-[#20190a] px-2.5 py-1.5 text-[10.5px] font-semibold text-[#f5e7b8]"
+              >
+                <div className="flex items-center justify-between gap-1 text-[#f4c430]">
+                  <span>{messages.loreExpansion.challengers.unlockHeading}</span>
+                  {shownStatus.sketchBrawlRequired !== null && (
+                    <span className="tabular-nums text-[#7dd3fc]">
+                      {messages.loreExpansion.challengers.sketchBrawlProgress(
+                        shownStatus.sketchBrawlMatches,
+                        shownStatus.sketchBrawlRequired,
+                      )}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 leading-snug">{shownStatus.unlockSummary}</p>
+              </div>
+            )}
           </div>
 
           <div className="border-t border-[var(--border-hairline)] pt-2.5">
@@ -177,7 +231,7 @@ export function ChallengerFighterCard({
                 {messages.startScreen.fighterSelectHeading}
               </span>
               <span className="va-text-sm font-bold tabular-nums text-[var(--ink-primary)]">
-                {FIGHTER_CATALOG.findIndex((f) => f.id === activeFighterId) + 1}/
+                {FIGHTER_CATALOG.findIndex((f) => f.id === shownFighterId) + 1}/
                 {FIGHTER_CATALOG.length}
               </span>
             </div>
@@ -185,11 +239,17 @@ export function ChallengerFighterCard({
             <div
               role="radiogroup"
               aria-label={messages.lobby.fighterRosterAria}
-              className="grid grid-cols-6 gap-2 px-1 py-1"
+              className="grid grid-cols-5 gap-1.5 px-0.5 py-1"
             >
               {FIGHTER_CATALOG.map((fighter) => {
                 const selected = fighter.id === activeFighterId;
                 const fText = messages.fighters[fighter.id];
+                const status = getFighterRosterStatus(
+                  fighter.id,
+                  locale,
+                  unlockProgress,
+                  campaignProgress?.epochState,
+                );
                 return (
                   <button
                     key={fighter.id}
@@ -197,9 +257,18 @@ export function ChallengerFighterCard({
                     role="radio"
                     aria-checked={selected}
                     aria-label={fText.name}
-                    title={`${fText.name} · ${fText.title}`}
+                    title={
+                      status.unlocked
+                        ? `${fText.name} · ${fText.title}`
+                        : `${fText.name} (${messages.loreExpansion.challengers.lockedBadge}) — ${status.unlockSummary ?? ''}`
+                    }
                     onClick={(ev) => {
-                      onSelectFighter(fighter.id);
+                      if (status.unlocked) {
+                        setLockedPreviewId(null);
+                        onSelectFighter(fighter.id);
+                      } else {
+                        setLockedPreviewId(fighter.id);
+                      }
                       ev.currentTarget.blur();
                     }}
                     style={
@@ -222,7 +291,7 @@ export function ChallengerFighterCard({
                     <ArtImage
                       src={fighter.portraitPath}
                       alt={fText.name}
-                      aspectClassName="h-full w-full"
+                      aspectClassName={`h-full w-full ${!status.unlocked ? 'grayscale-[55%]' : ''}`}
                       fallback={
                         <div
                           className="flex h-full w-full items-center justify-center text-sm font-extrabold text-[#111c15]"
@@ -232,6 +301,14 @@ export function ChallengerFighterCard({
                         </div>
                       }
                     />
+                    {!status.unlocked && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#181412] bg-[#1a1308]/95 text-[#f4c430]"
+                      >
+                        <ArenaIcon name="lock" size={9} />
+                      </span>
+                    )}
                   </button>
                 );
               })}

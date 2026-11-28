@@ -1,16 +1,18 @@
 import {
+  ALL_TOWN_NPC_IDS,
   EASTER_EGG_IDS,
   ForgedPveGearSchema,
   HeroPveProgressSchema,
   PVE_BOUNTY_IDS,
   PVE_CURIO_OFFER_IDS,
-  PVE_NPC_IDS,
   PVE_TOWN_BUFF_IDS,
   PackedPveBountyProgressSchema,
   isMainChapterId,
   isSideQuestId,
 } from '@monkeys-law/shared';
 import type {
+  AllTownNpcId,
+  ConservedEpochState,
   EasterEggId,
   ForgedPveGear,
   HeroPveProgress,
@@ -18,7 +20,6 @@ import type {
   PackedPveBountyProgress,
   PveBountyId,
   PveCurioOfferId,
-  PveNpcId,
   PveTownBuffId,
   PveWorldMapNodeId,
   SideQuestId,
@@ -30,6 +31,7 @@ import {
   isWorldMapNodeId,
   mergeCampaignProgress,
 } from './campaignProgressMerge.js';
+import { parseConservedEpochState } from './epochProgressMerge.js';
 
 export { extractIncomingFromPveState, mergeCampaignProgress };
 
@@ -42,24 +44,25 @@ export interface LocalCampaignProgress {
   readonly completedChapters: readonly MainChapterId[];
   readonly completedSideQuests: readonly SideQuestId[];
   readonly discoveredSecrets: readonly EasterEggId[];
-  readonly schemaVersion?: 1 | 2 | 3;
+  readonly schemaVersion?: 1 | 2 | 3 | 4;
   readonly partyGold?: number;
   readonly unlockedNodeIds?: readonly PveWorldMapNodeId[];
   readonly completedNodeIds?: readonly PveWorldMapNodeId[];
   readonly heroProgress?: HeroPveProgress;
   readonly forgedGear?: readonly ForgedPveGear[];
-  readonly talkedNpcIds?: readonly PveNpcId[];
+  readonly talkedNpcIds?: readonly AllTownNpcId[];
   readonly activeTownBuff?: PveTownBuffId;
   readonly activeBounties?: readonly PackedPveBountyProgress[];
   readonly completedBountyIds?: readonly PveBountyId[];
   readonly purchasedCurioIds?: readonly PveCurioOfferId[];
+  readonly epochState?: ConservedEpochState;
 }
 
 export interface IncomingCampaignProgress {
   readonly completedChapters: readonly MainChapterId[];
   readonly completedSideQuests: readonly SideQuestId[];
   readonly discoveredSecrets: readonly EasterEggId[];
-  readonly schemaVersion?: 1 | 2 | 3;
+  readonly schemaVersion?: 1 | 2 | 3 | 4;
   readonly partyGold?: number;
   readonly unlockedNodeIds?: readonly string[];
   readonly completedNodeIds?: readonly string[];
@@ -71,10 +74,11 @@ export interface IncomingCampaignProgress {
   readonly activeBounties?: readonly PackedPveBountyProgress[];
   readonly completedBountyIds?: readonly string[];
   readonly purchasedCurioIds?: readonly string[];
+  readonly epochState?: ConservedEpochState;
 }
 
 const EASTER_EGG_ID_SET: ReadonlySet<string> = new Set<string>(EASTER_EGG_IDS);
-const NPC_ID_SET: ReadonlySet<string> = new Set<string>(PVE_NPC_IDS);
+const NPC_ID_SET: ReadonlySet<string> = new Set<string>(ALL_TOWN_NPC_IDS);
 const TOWN_BUFF_ID_SET: ReadonlySet<string> = new Set<string>(PVE_TOWN_BUFF_IDS);
 const BOUNTY_ID_SET: ReadonlySet<string> = new Set<string>(PVE_BOUNTY_IDS);
 const CURIO_ID_SET: ReadonlySet<string> = new Set<string>(PVE_CURIO_OFFER_IDS);
@@ -99,7 +103,8 @@ export function hasAnyCampaignProgress(progress: LocalCampaignProgress): boolean
     progress.activeTownBuff !== undefined ||
     (progress.activeBounties?.length ?? 0) > 0 ||
     (progress.completedBountyIds?.length ?? 0) > 0 ||
-    (progress.purchasedCurioIds?.length ?? 0) > 0
+    (progress.purchasedCurioIds?.length ?? 0) > 0 ||
+    progress.epochState !== undefined
   );
 }
 
@@ -163,7 +168,7 @@ export function parseCampaignProgressJson(raw: string | null): LocalCampaignProg
               (v): v is EasterEggId => typeof v === 'string' && EASTER_EGG_ID_SET.has(v),
             ),
           ),
-        ).slice(0, 12)
+        ).slice(0, 18)
       : [];
 
     const rawGold = rec['partyGold'];
@@ -172,10 +177,10 @@ export function parseCampaignProgressJson(raw: string | null): LocalCampaignProg
         ? Math.min(999999, Math.floor(rawGold))
         : undefined;
     const unlockedNodeIds = Array.isArray(rec['unlockedNodeIds'])
-      ? Array.from(new Set(rec['unlockedNodeIds'].filter(isWorldMapNodeId))).slice(0, 48)
+      ? Array.from(new Set(rec['unlockedNodeIds'].filter(isWorldMapNodeId))).slice(0, 64)
       : undefined;
     const completedNodeIds = Array.isArray(rec['completedNodeIds'])
-      ? Array.from(new Set(rec['completedNodeIds'].filter(isWorldMapNodeId))).slice(0, 48)
+      ? Array.from(new Set(rec['completedNodeIds'].filter(isWorldMapNodeId))).slice(0, 64)
       : undefined;
     const parsedHero =
       rec['heroProgress'] !== undefined
@@ -183,7 +188,7 @@ export function parseCampaignProgressJson(raw: string | null): LocalCampaignProg
         : null;
     const heroProgress = parsedHero?.success ? parsedHero.data : undefined;
     const forgedGear = parseForgedGearArray(rec['forgedGear']);
-    const talkedNpcIds = parseUniqueStringSet<PveNpcId>(rec['talkedNpcIds'], NPC_ID_SET, 24);
+    const talkedNpcIds = parseUniqueStringSet<AllTownNpcId>(rec['talkedNpcIds'], NPC_ID_SET, 24);
     const activeTownBuff =
       typeof rec['activeTownBuff'] === 'string' && TOWN_BUFF_ID_SET.has(rec['activeTownBuff'])
         ? (rec['activeTownBuff'] as PveTownBuffId)
@@ -199,14 +204,17 @@ export function parseCampaignProgressJson(raw: string | null): LocalCampaignProg
       CURIO_ID_SET,
       16,
     );
+    const epochState = parseConservedEpochState(rec['epochState']);
     const schemaVersion =
-      rec['schemaVersion'] === 3
-        ? (3 as const)
-        : rec['schemaVersion'] === 2
-          ? (2 as const)
-          : rec['schemaVersion'] === 1
-            ? (1 as const)
-            : undefined;
+      rec['schemaVersion'] === 4
+        ? (4 as const)
+        : rec['schemaVersion'] === 3
+          ? (3 as const)
+          : rec['schemaVersion'] === 2
+            ? (2 as const)
+            : rec['schemaVersion'] === 1
+              ? (1 as const)
+              : undefined;
 
     return {
       completedChapters,
@@ -223,6 +231,7 @@ export function parseCampaignProgressJson(raw: string | null): LocalCampaignProg
       ...(activeBounties !== undefined ? { activeBounties } : {}),
       ...(completedBountyIds !== undefined ? { completedBountyIds } : {}),
       ...(purchasedCurioIds !== undefined ? { purchasedCurioIds } : {}),
+      ...(epochState !== undefined ? { epochState } : {}),
     };
   } catch {
     return { ...EMPTY_PROGRESS };

@@ -4,15 +4,18 @@ import {
   ARENA_EVENT_CATALOG,
   ARENA_EVENT_KINDS,
   CAMPAIGN_RELICS,
+  CHALLENGER_FIGHTER_IDS,
   COMPILE_ORIGINS,
   CREDENTIAL_BACKEND_KINDS,
   DIFFICULTY_LEVELS,
   EASTER_EGG_CATALOG,
   ENEMY_ARCHETYPE_CATALOG,
   FAIRNESS_MODES,
+  FIGHTER_AWAKENING_CATALOG,
   FIGHTER_CATALOG,
   FIGHTER_IDS,
   LLM_PROVIDERS,
+  LOCAL_TOWN_RESIDENT_DEFS,
   MAIN_CAMPAIGN_CHAPTERS,
   MAP_IDS,
   MAP_PICKUP_KINDS,
@@ -36,6 +39,7 @@ import {
   PVE_WORLD_MAP_NODES,
   SERVER_ERROR_CODES,
   SIDE_QUEST_MISSIONS,
+  SOVEREIGN_SEAL_DEFS,
   WEAPON_CATALOG,
   WISH_SLOT_STATES,
 } from '@monkeys-law/shared';
@@ -198,7 +202,8 @@ describe('i18n locale detection, persistence, and catalog completeness', () => {
         expect(msg.maps[mapId].shortName.length).toBeGreaterThan(0);
         expect(msg.maps[mapId].featureSummary.length).toBeGreaterThan(0);
       }
-      expect(FIGHTER_IDS).toHaveLength(6);
+      expect(FIGHTER_IDS).toHaveLength(10);
+      expect(CHALLENGER_FIGHTER_IDS).toHaveLength(4);
       for (const fighterId of FIGHTER_IDS) {
         const f = msg.fighters[fighterId];
         expect(f.name.length).toBeGreaterThan(0);
@@ -680,23 +685,26 @@ describe('i18n server/engine dynamic text localization', () => {
     }
   });
 
-  it('guarantees EN and zh-CN key parity across all 12 maps, 4 size tiers, 4 difficulties, 7 awards, 16 chapters, 6 side quests, 14 relics, 6 Easter eggs, 19 enemies, 8 Spirit Companions, 18 Armory Weapons, 32 World Map nodes, 6 Kingdoms, 4 Sanctuary Towns, 6 NPCs, 4 Inn Buffs, 6 Curios, 10 Bounties, 12 Crossroads, and bilingual server fields', () => {
+  it('guarantees EN and zh-CN key parity across all 12 maps, 4 size tiers, 4 difficulties, 7 awards, 20 chapters, 10 side quests, 14 relics, 6 Easter eggs, 31 enemies, 8 Spirit Companions, 18 Armory Weapons, 42 World Map nodes, 6 Kingdoms, 6 Sanctuary Towns, 12 NPCs, 6 Sovereign Seals, 10 Fighter Awakenings, 4 Inn Buffs, 6 Curios, 10 Bounties, 12 Crossroads, and bilingual loreExpansion copy', () => {
     expect(MAP_IDS).toHaveLength(12);
     expect(MAP_SIZE_TIERS).toHaveLength(4);
     expect(DIFFICULTY_LEVELS).toHaveLength(4);
     expect(MATCH_AWARD_IDS).toHaveLength(7);
-    expect(MAIN_CAMPAIGN_CHAPTERS).toHaveLength(16);
-    expect(SIDE_QUEST_MISSIONS).toHaveLength(6);
+    expect(MAIN_CAMPAIGN_CHAPTERS).toHaveLength(20);
+    expect(SIDE_QUEST_MISSIONS).toHaveLength(10);
     expect(CAMPAIGN_RELICS).toHaveLength(14);
     expect(EASTER_EGG_CATALOG).toHaveLength(6);
-    expect(ENEMY_ARCHETYPE_CATALOG).toHaveLength(19);
+    expect(ENEMY_ARCHETYPE_CATALOG).toHaveLength(31);
     expect(COMPANION_CATALOG).toHaveLength(8);
     expect(PVE_ARMORY_WEAPONS).toHaveLength(18);
-    expect(PVE_WORLD_MAP_NODES).toHaveLength(32);
+    expect(PVE_WORLD_MAP_NODES).toHaveLength(42);
     expect(PVE_CROSSROADS_ENCOUNTERS).toHaveLength(12);
     expect(PVE_KINGDOMS).toHaveLength(6);
-    expect(PVE_TOWN_CATALOG).toHaveLength(4);
+    expect(PVE_TOWN_CATALOG).toHaveLength(6);
     expect(PVE_NPC_CATALOG).toHaveLength(6);
+    expect(LOCAL_TOWN_RESIDENT_DEFS).toHaveLength(6);
+    expect(SOVEREIGN_SEAL_DEFS).toHaveLength(6);
+    expect(FIGHTER_AWAKENING_CATALOG).toHaveLength(10);
     expect(PVE_TOWN_BUFF_CATALOG).toHaveLength(4);
     expect(PVE_CURIO_CATALOG).toHaveLength(6);
     expect(PVE_BOUNTY_CATALOG).toHaveLength(10);
@@ -1066,5 +1074,66 @@ describe('i18n server/engine dynamic text localization', () => {
     expect(localizeFloatText('SECRET FOUND!', 'zh-CN')).toBe('发现隐藏彩蛋！');
     expect(localizeFallbackTitle('Gravity Crush', 'zh-CN')).toBe('重力碾压场');
     expect(localizeFallbackTitle('Starlight Overdrive', 'zh-CN')).toBe('星穹超载狂飙');
+
+    // Lore expansion bilingual parity (4 new challengers, 6 local town residents, 6 Sovereign Seals, 10 Fighter Awakenings, and loreExpansion UI copy)
+    for (const fighterId of CHALLENGER_FIGHTER_IDS) {
+      expect(EN_MESSAGES.fighters[fighterId].name.length).toBeGreaterThan(0);
+      expect(ZH_CN_MESSAGES.fighters[fighterId].name).toMatch(/[\u3400-\u9fff]/);
+      expect(ZH_CN_MESSAGES.fighters[fighterId].title).toMatch(/[\u3400-\u9fff]/);
+      expect(ZH_CN_MESSAGES.fighters[fighterId].ultimateName).toMatch(/[\u3400-\u9fff]/);
+    }
+    for (const resident of LOCAL_TOWN_RESIDENT_DEFS) {
+      expect(pickBilingualText(resident.name, resident.nameZh, 'en')).toBe(resident.name);
+      expect(pickBilingualText(resident.name, resident.nameZh, 'zh-CN')).toMatch(/[\u3400-\u9fff]/);
+      expect(pickBilingualText(resident.role, resident.roleZh, 'zh-CN')).toMatch(/[\u3400-\u9fff]/);
+      expect(pickBilingualText(resident.barkCycle1, resident.barkCycle1Zh, 'zh-CN')).toMatch(
+        /[\u3400-\u9fff]/,
+      );
+      expect(pickBilingualText(resident.barkCycle2, resident.barkCycle2Zh, 'zh-CN')).toMatch(
+        /[\u3400-\u9fff]/,
+      );
+    }
+    for (const seal of SOVEREIGN_SEAL_DEFS) {
+      expect(pickBilingualText(seal.name, seal.nameZh, 'en')).toBe(seal.name);
+      expect(pickBilingualText(seal.name, seal.nameZh, 'zh-CN')).toMatch(/[\u3400-\u9fff]/);
+      expect(pickBilingualText(seal.description, seal.descriptionZh, 'zh-CN')).toMatch(
+        /[\u3400-\u9fff]/,
+      );
+    }
+    for (const awakening of FIGHTER_AWAKENING_CATALOG) {
+      expect(pickBilingualText(awakening.resonanceTitle, awakening.resonanceTitleZh, 'en')).toBe(
+        awakening.resonanceTitle,
+      );
+      expect(
+        pickBilingualText(awakening.resonanceTitle, awakening.resonanceTitleZh, 'zh-CN'),
+      ).toMatch(/[\u3400-\u9fff]/);
+      expect(pickBilingualText(awakening.passiveName, awakening.passiveNameZh, 'zh-CN')).toMatch(
+        /[\u3400-\u9fff]/,
+      );
+    }
+
+    expect(Object.keys(ZH_CN_MESSAGES.loreExpansion).sort()).toEqual(
+      Object.keys(EN_MESSAGES.loreExpansion).sort(),
+    );
+    for (const locale of SUPPORTED_LOCALES) {
+      const le = getMessages(locale).loreExpansion;
+      expect(le.epoch.cycleNames.chronicle_1.length).toBeGreaterThan(0);
+      expect(le.epoch.cycleNames.chronicle_2.length).toBeGreaterThan(0);
+      expect(le.epoch.cycleNames.convergence_act5.length).toBeGreaterThan(0);
+      expect(le.epoch.dormantSealsCounter(2, 6).length).toBeGreaterThan(0);
+      expect(le.challengers.sketchBrawlProgress(3, 5).length).toBeGreaterThan(0);
+      expect(le.crossroadsParadox.insightBadge.length).toBeGreaterThan(0);
+      expect(le.cutscene.skipButton.length).toBeGreaterThan(0);
+      expect(le.walkableTown.promptInteract('Anvil').length).toBeGreaterThan(0);
+      expect(le.riftGate.modalTitle.length).toBeGreaterThan(0);
+      expect(le.codexLore.tabBestiary.length).toBeGreaterThan(0);
+      expect(le.codexLore.tabSeals.length).toBeGreaterThan(0);
+    }
+    expect(ZH_CN_MESSAGES.loreExpansion.epoch.cycleNames.chronicle_2).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.loreExpansion.crossroadsParadox.insightBadge).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.loreExpansion.cutscene.skipButton).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.loreExpansion.walkableTown.inkPracticeTip).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.loreExpansion.riftGate.sketchBrawlTitle).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.loreExpansion.codexLore.act5LockedHint).toMatch(/[\u3400-\u9fff]/);
   });
 });

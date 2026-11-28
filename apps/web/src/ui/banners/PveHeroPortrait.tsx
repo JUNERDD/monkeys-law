@@ -1,5 +1,6 @@
 import type { FighterId } from '@monkeys-law/shared';
 import type { JSX } from 'react';
+import { PveChallengerFaceArt } from './PveChallengerFaceArt.js';
 
 export interface PveHeroPortraitProps {
   readonly fighterId: FighterId;
@@ -259,6 +260,17 @@ function HeroFaceArt({
             strokeLinejoin="round"
           />
         </g>
+      );
+    case 'aeris_playable':
+    case 'glitch_playable':
+    case 'solenne_playable':
+    case 'vesper_playable':
+      return (
+        <PveChallengerFaceArt
+          fighterId={fighterId}
+          accentColor={accentColor}
+          eliminated={eliminated}
+        />
       );
   }
 }

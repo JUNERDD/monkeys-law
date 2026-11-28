@@ -49,7 +49,9 @@ export function shouldSyncCampaignProgressInPhase(
   if (!isInRoom || phase !== 'LOBBY_WARMUP') return false;
   if (isHost) return hasAnyCampaignProgress(progress);
   return (
-    (progress.schemaVersion === 2 || progress.schemaVersion === 3) &&
+    (progress.schemaVersion === 2 ||
+      progress.schemaVersion === 3 ||
+      progress.schemaVersion === 4) &&
     progress.heroProgress !== undefined
   );
 }

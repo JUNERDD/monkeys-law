@@ -1,6 +1,7 @@
-import { BGM_AUDIO_PATHS, clamp } from '@monkeys-law/shared';
-import type { BgmTrackId } from '@monkeys-law/shared';
+import { clamp } from '@monkeys-law/shared';
 import { resolveAssetUrl } from '../render/assetUrl.js';
+import { getBgmAudioPath } from './audioLoreCatalog.js';
+import type { ExtendedBgmTrackId } from './audioLoreCatalog.js';
 import {
   playMediaAudioWithFallback,
   releaseMediaAudioElement,
@@ -237,13 +238,13 @@ export class LruAudioBufferCache {
 }
 
 export function ensureMediaBgmElement(
-  tracks: Map<BgmTrackId, MediaAudioElementLike>,
-  track: BgmTrackId,
+  tracks: Map<ExtendedBgmTrackId, MediaAudioElementLike>,
+  track: ExtendedBgmTrackId,
   createMediaAudio: MediaAudioFactory,
 ): MediaAudioElementLike | null {
   const existing = tracks.get(track);
   if (existing) return existing;
-  const created = createMediaAudio(BGM_AUDIO_PATHS[track]);
+  const created = createMediaAudio(getBgmAudioPath(track));
   if (!created) return null;
   created.loop = true;
   tracks.set(track, created);
@@ -251,8 +252,8 @@ export function ensureMediaBgmElement(
 }
 
 export function syncMediaBgmTrack(
-  tracks: Map<BgmTrackId, MediaAudioElementLike>,
-  target: BgmTrackId,
+  tracks: Map<ExtendedBgmTrackId, MediaAudioElementLike>,
+  target: ExtendedBgmTrackId,
   volume: number,
   createMediaAudio: MediaAudioFactory,
 ): boolean {
@@ -274,9 +275,8 @@ export function syncMediaBgmTrack(
     try {
       if ('preload' in targetEl) targetEl.preload = 'auto';
       const p = targetEl.play();
-      if (p && typeof (p as Promise<void>).catch === 'function') {
+      if (p && typeof (p as Promise<void>).catch === 'function')
         void (p as Promise<void>).catch(() => {});
-      }
     } catch {
       // Ignore headless audio errors
     }

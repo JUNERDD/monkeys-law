@@ -1,4 +1,8 @@
-import { COMPANION_BY_ID, PVE_ARMORY_WEAPON_BY_ID } from '@monkeys-law/shared';
+import {
+  COMPANION_BY_ID,
+  FIGHTER_AWAKENING_BY_ID,
+  PVE_ARMORY_WEAPON_BY_ID,
+} from '@monkeys-law/shared';
 import type {
   CompanionId,
   PackedPlayer,
@@ -28,6 +32,13 @@ function PveHeroStatusStripInner({ localPlayer, pveState }: PveHeroStatusStripPr
   const tonics = localPlayer.tonics ?? pveState.heroProgress?.[localPlayer.id]?.tonics ?? 0;
   const gold = pveState.partyGold ?? 0;
   const isTitan = (localPlayer.titanTicks ?? 0) > 0;
+  const isAwakened =
+    (localPlayer.awakenedTier ?? 0) > 0 ||
+    Boolean(pveState.epochState?.awakenedFighterIds.includes(localPlayer.fighterId));
+  const awakeningDef = isAwakened ? FIGHTER_AWAKENING_BY_ID[localPlayer.fighterId] : null;
+  const awakeningTitle = awakeningDef
+    ? pickBilingualText(awakeningDef.resonanceTitle, awakeningDef.resonanceTitleZh, locale)
+    : null;
 
   const companionId =
     localPlayer.companionId ?? pveState.heroProgress?.[localPlayer.id]?.equippedCompanionId ?? null;
@@ -73,6 +84,15 @@ function PveHeroStatusStripInner({ localPlayer, pveState }: PveHeroStatusStripPr
             <span className="inline-flex animate-pulse items-center gap-1 rounded-[6px] border-[1.5px] border-[#181412] bg-[#ea580c] px-1.5 py-0.5 text-[10px] font-black text-white shadow-[0_1.5px_0_#12100e]">
               <StatPillGlyph kind="tonic" size={12} className="shrink-0" />
               <span>{messages.pve.titanActiveBadge}</span>
+            </span>
+          )}
+          {awakeningTitle && awakeningDef && (
+            <span
+              data-testid="pve-awakening-title-badge"
+              style={{ borderColor: awakeningDef.rimStrokeHex, color: awakeningDef.rimStrokeHex }}
+              className="inline-flex max-w-[140px] items-center truncate rounded-[6px] border-[1.5px] bg-[#1b150b] px-1.5 py-0.5 text-[9.5px] font-black shadow-[0_1.5px_0_#12100e]"
+            >
+              {awakeningTitle}
             </span>
           )}
         </div>

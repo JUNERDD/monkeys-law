@@ -44,6 +44,7 @@ export interface LobbyOverlayProps {
   readonly completedSideQuests?: readonly SideQuestId[];
   readonly discoveredSecrets?: readonly EasterEggId[];
   readonly campaignProgress?: LocalCampaignProgress;
+  readonly sketchBrawlMatches?: number;
   readonly onSelectFighter: (fighterId: FighterId) => void;
   readonly onUpdateConfig: (patch: RoomConfigPatch) => void;
   readonly onStartMatch: () => void;
@@ -83,6 +84,7 @@ function LobbyOverlayInner({
   completedSideQuests = [],
   discoveredSecrets = [],
   campaignProgress,
+  sketchBrawlMatches,
   onSelectFighter,
   onUpdateConfig,
   onStartMatch,
@@ -163,6 +165,10 @@ function LobbyOverlayInner({
       {controller.effectiveDrawer === 'fighter' && (
         <LobbyFighterPickerTray
           activeFighterId={activeFighterId}
+          {...(campaignProgress ? { campaignProgress } : {})}
+          {...(roomState.pveState?.epochState ? { epochState: roomState.pveState.epochState } : {})}
+          isPve={isPve}
+          {...(sketchBrawlMatches !== undefined ? { sketchBrawlMatches } : {})}
           onSelectFighter={onSelectFighter}
           onClose={controller.closeDrawer}
         />

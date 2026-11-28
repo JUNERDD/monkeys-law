@@ -26,6 +26,7 @@ import { TopRuleBar } from '../TopRuleBar.js';
 import type { LocalCampaignProgress } from './campaignProgressStorage.js';
 import { LazyMatchAwardsModal, LazyWishModal } from './lazyModals.js';
 import { MatchMenuOverlay } from './MatchMenuOverlay.js';
+import { isMatchActivePhase } from './phaseFlags.js';
 import { PveCampaignModals } from './PveCampaignModals.js';
 
 export interface ArenaRoomHudProps {
@@ -41,6 +42,7 @@ export interface ArenaRoomHudProps {
   readonly canControlPve: boolean;
   readonly selectedFighterId: FighterId;
   readonly campaignProgress: LocalCampaignProgress;
+  readonly sketchBrawlMatches?: number;
   readonly displayedRevealCards: readonly ActiveRuleSlot[];
   readonly evictedRules: readonly RuleEvictedMessage[];
   readonly effectiveWishSlots: readonly WishSlotStatus[];
@@ -65,6 +67,8 @@ export interface ArenaRoomHudProps {
   readonly onDismissError: () => void;
   readonly onLeaveRoom: () => void;
   readonly onSetLobbyDrawerOpen: (open: boolean) => void;
+  readonly onSetWalkableTownDrawerOpen?: (open: boolean) => void;
+  readonly onOpenDeckReplay?: (deckId: string) => void;
   readonly onSetMatchMenuOpen: (open: boolean) => void;
   readonly onSetByokOpen: (open: boolean) => void;
   readonly onSetCodexOpen: (open: boolean) => void;
@@ -92,6 +96,7 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
   canControlPve,
   selectedFighterId,
   campaignProgress,
+  sketchBrawlMatches = 0,
   displayedRevealCards,
   evictedRules,
   effectiveWishSlots,
@@ -116,6 +121,8 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
   onDismissError,
   onLeaveRoom,
   onSetLobbyDrawerOpen,
+  onSetWalkableTownDrawerOpen,
+  onOpenDeckReplay,
   onSetMatchMenuOpen,
   onSetByokOpen,
   onSetCodexOpen,
@@ -141,17 +148,10 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
     transport.abortMatch();
     onSetMatchMenuOpen(false);
   }, [onSetMatchMenuOpen, transport]);
-
-  const isMatchActivePhase =
-    activePhase === 'ROUND_ACTIVE' ||
-    activePhase === 'ROUND_INTRO' ||
-    activePhase === 'ROUND_END' ||
-    activePhase === 'WAVE_CLEAR';
   const isBeltScrollCombat =
     Boolean(activePveState) &&
     (activePveState?.stageStyle === 'belt_scroll' || Boolean(hudSnapshot?.arena.beltPlane)) &&
-    isMatchActivePhase;
-
+    isMatchActivePhase(activePhase);
   const isLocalSolo = typeof transport.isLocalSolo === 'function' && transport.isLocalSolo();
 
   return (
@@ -172,6 +172,7 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
           completedSideQuests={campaignProgress.completedSideQuests}
           discoveredSecrets={campaignProgress.discoveredSecrets}
           campaignProgress={campaignProgress}
+          sketchBrawlMatches={sketchBrawlMatches}
           onSelectFighter={onSelectFighter}
           onUpdateConfig={onUpdateConfig}
           onStartMatch={handleStartMatch}
@@ -212,10 +213,17 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
         activePhase={activePhase}
         activePveState={activePveState}
         localPlayerId={localPlayerId}
+        localPackedPlayer={localPackedPlayer}
         isHost={isHost}
         canControlPve={canControlPve}
         campaignProgress={campaignProgress}
+        sketchBrawlMatches={sketchBrawlMatches}
         effectiveTimeLeft={effectiveTimeLeft}
+        onUpdateConfig={onUpdateConfig}
+        {...(onOpenDeckReplay ? { onOpenDeckReplay } : {})}
+        {...(onSetWalkableTownDrawerOpen
+          ? { onWalkableTownDrawerOpenChange: onSetWalkableTownDrawerOpen }
+          : {})}
         onOpenCodex={handleOpenCodex}
         onLeaveRoom={onLeaveRoom}
         onPlayStoryNarration={onPlayStoryNarration}
@@ -232,15 +240,9 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
             localPlayerId={localPlayerId}
             wishSlots={effectiveWishSlots}
             activeRules={roomState.activeRules}
-            onSubmitWish={(text, wishEpoch) => {
-              transport.submitWish(text, wishEpoch);
-            }}
-            onVoteEvict={(ruleId) => {
-              transport.voteEvict(ruleId);
-            }}
-            onVibeReact={(emoji) => {
-              transport.sendVibeReact(emoji);
-            }}
+            onSubmitWish={(text, wishEpoch) => transport.submitWish(text, wishEpoch)}
+            onVoteEvict={(ruleId) => transport.voteEvict(ruleId)}
+            onVibeReact={(emoji) => transport.sendVibeReact(emoji)}
           />
         </LazyModalErrorBoundary>
       )}

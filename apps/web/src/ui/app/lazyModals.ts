@@ -1,4 +1,4 @@
-import type { PackedPlayer } from '@monkeys-law/shared';
+import type { EnemyArchetypeId, PackedPlayer } from '@monkeys-law/shared';
 import { useEffect } from 'react';
 import { lazyNamedModal } from '../shared/LazyModalErrorBoundary.js';
 
@@ -24,15 +24,22 @@ export function usePreloadArenaHud(): void {
 export function detectLiveBossFlags(players: readonly PackedPlayer[] | undefined): {
   readonly hasBossBar: boolean;
   readonly activeChapterBoss: boolean;
+  readonly activeBossKind: EnemyArchetypeId | null;
 } {
-  if (!players) return { hasBossBar: false, activeChapterBoss: false };
+  if (!players) return { hasBossBar: false, activeChapterBoss: false, activeBossKind: null };
   let hasBossBar = false;
+  let activeBossKind: EnemyArchetypeId | null = null;
   for (const p of players) {
     if (p.lifecycle === 'ELIMINATED' || (p.hp !== undefined && p.hp <= 0)) continue;
-    if (p.role === 'boss') return { hasBossBar: true, activeChapterBoss: true };
-    if (p.role === 'miniboss') hasBossBar = true;
+    if (p.role === 'boss') {
+      return { hasBossBar: true, activeChapterBoss: true, activeBossKind: p.enemyKind ?? null };
+    }
+    if (p.role === 'miniboss') {
+      hasBossBar = true;
+      activeBossKind ??= p.enemyKind ?? null;
+    }
   }
-  return { hasBossBar, activeChapterBoss: false };
+  return { hasBossBar, activeChapterBoss: false, activeBossKind };
 }
 
 export const LazyServerProvidersModal = lazyNamedModal(() =>

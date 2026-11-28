@@ -1,4 +1,4 @@
-import { WISH_WIRE_MAX_LEN } from '@monkeys-law/shared';
+import { WISH_WIRE_MAX_LEN, getSovereignSealDef } from '@monkeys-law/shared';
 import type { PackedCrossroadsState, PackedPveState } from '@monkeys-law/shared';
 import { memo, useState } from 'react';
 import type { FormEvent, JSX } from 'react';
@@ -43,6 +43,8 @@ function CrossroadsBargainModalInner({
   const promptText = pickBilingualText(crossroads.prompt, crossroads.promptZh, locale);
   const wishHint = pickBilingualText(crossroads.wishHint, crossroads.wishHintZh, locale);
   const resolution = crossroads.resolution;
+  const paradoxText = messages.loreExpansion.crossroadsParadox;
+  const choiceGridClass = crossroads.choices.length >= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2';
 
   const handleSubmitWish = (ev: FormEvent) => {
     ev.preventDefault();
@@ -58,10 +60,10 @@ function CrossroadsBargainModalInner({
       aria-label={messages.pve.crossroadsTitle}
       className="fixed inset-0 z-45 flex items-center justify-center overflow-y-auto bg-[var(--surface-scrim-matte)] p-4"
     >
-      <div className="va-pop-in relative w-full max-w-3xl overflow-hidden rounded-3xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#a855f7]/60">
+      <div className="va-pop-in relative w-full max-w-4xl overflow-hidden rounded-3xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#a855f7]/60">
         <div
           aria-hidden="true"
-          className="h-1 w-full bg-gradient-to-r from-[#7e22ce] via-[#f4c430] to-[#7e22ce]"
+          className="h-1 w-full bg-gradient-to-r from-[#7e22ce] via-[#f4c430] to-[#38bdf8]"
         />
 
         {/* Header */}
@@ -126,37 +128,110 @@ function CrossroadsBargainModalInner({
         <div className="border-t-2 border-[#181412] px-6 py-5">
           {crossroads.status === 'choosing' && (
             <div className="flex flex-col gap-4">
-              {/* 2 Illustrated Preset Bargain Cards */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {crossroads.choices.map((choice, idx) => (
-                  <button
-                    key={choice.id}
-                    type="button"
-                    data-testid={`crossroads-choice-${choice.id}`}
-                    disabled={!isHost}
-                    onClick={() => onSubmitBargain({ choiceId: choice.id })}
-                    className="group flex cursor-pointer flex-col justify-between gap-2 rounded-2xl border-[2.5px] border-[#181412] bg-[var(--surface-input)] p-4 text-left shadow-[0_3px_0_#12100e] transition-[transform,border-color,background-color] duration-150 hover:-translate-y-0.5 hover:border-[#f4c430] hover:bg-[var(--surface-elevated)] disabled:cursor-default disabled:opacity-70"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 text-[14px] font-extrabold text-[var(--ink-primary)] group-hover:text-[#f4c430]">
-                        <ArenaIcon
-                          name={idx === 0 ? 'scales' : 'dice'}
-                          size={16}
-                          className="shrink-0 text-[#f4c430]"
-                        />
-                        <span>{pickBilingualText(choice.label, choice.labelZh, locale)}</span>
-                      </span>
-                      <ArenaIcon
-                        name="chevronRight"
-                        size={15}
-                        className="shrink-0 text-[var(--ink-muted)]"
-                      />
-                    </div>
-                    <p className="va-text-sm text-[var(--ink-muted)]">
-                      {pickBilingualText(choice.description, choice.descriptionZh, locale)}
-                    </p>
-                  </button>
-                ))}
+              {/* 2 or 3 Preset Bargain Cards (3rd Paradox Insight styled distinctly for Chronicle II) */}
+              <div className={`grid grid-cols-1 gap-3 ${choiceGridClass}`}>
+                {crossroads.choices.map((choice, idx) => {
+                  const isParadox = choice.tone === 'paradox_insight';
+                  const sealDef = choice.grantsSealId
+                    ? getSovereignSealDef(choice.grantsSealId)
+                    : null;
+                  const blindSpotLabel = choice.grantsBlindSpotFlag
+                    ? paradoxText.blindSpotLabels[choice.grantsBlindSpotFlag]
+                    : null;
+                  const reqInsightLabel = choice.requiresCycle2Insight
+                    ? paradoxText.blindSpotLabels[choice.requiresCycle2Insight]
+                    : null;
+
+                  return (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      data-testid={`crossroads-choice-${choice.id}`}
+                      data-choice-tone={choice.tone ?? 'slapstick'}
+                      disabled={!isHost}
+                      onClick={() => onSubmitBargain({ choiceId: choice.id })}
+                      className={`group flex cursor-pointer flex-col justify-between gap-2 rounded-2xl border-[2.5px] p-4 text-left shadow-[0_3px_0_#12100e] transition-[transform,border-color,background-color] duration-150 hover:-translate-y-0.5 disabled:cursor-default disabled:opacity-70 ${
+                        isParadox
+                          ? 'border-[#38bdf8] bg-gradient-to-b from-[#0e2436] to-[#111927] ring-1 ring-inset ring-[#f4c430]/55 hover:border-[#fde047] hover:from-[#123149]'
+                          : 'border-[#181412] bg-[var(--surface-input)] hover:border-[#f4c430] hover:bg-[var(--surface-elevated)]'
+                      }`}
+                    >
+                      <div className="space-y-1.5">
+                        {isParadox && (
+                          <span
+                            data-testid={`crossroads-paradox-badge-${choice.id}`}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#38bdf8]/60 bg-[#082f49] px-2 py-0.5 text-[10px] font-black text-[#7dd3fc]"
+                          >
+                            <ArenaIcon name="spark" size={11} className="shrink-0 text-[#fde047]" />
+                            <span>{paradoxText.insightBadge}</span>
+                          </span>
+                        )}
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex items-center gap-2 text-[14px] font-extrabold ${
+                              isParadox
+                                ? 'text-[#e0f2fe] group-hover:text-[#fde047]'
+                                : 'text-[var(--ink-primary)] group-hover:text-[#f4c430]'
+                            }`}
+                          >
+                            <ArenaIcon
+                              name={isParadox ? 'star' : idx === 0 ? 'scales' : 'dice'}
+                              size={16}
+                              className={`shrink-0 ${isParadox ? 'text-[#38bdf8]' : 'text-[#f4c430]'}`}
+                            />
+                            <span>{pickBilingualText(choice.label, choice.labelZh, locale)}</span>
+                          </span>
+                          <ArenaIcon
+                            name="chevronRight"
+                            size={15}
+                            className="shrink-0 text-[var(--ink-muted)]"
+                          />
+                        </div>
+                        <p
+                          className={`va-text-sm ${
+                            isParadox ? 'text-[#bae6fd]/90' : 'text-[var(--ink-muted)]'
+                          }`}
+                        >
+                          {pickBilingualText(choice.description, choice.descriptionZh, locale)}
+                        </p>
+                      </div>
+
+                      {(sealDef || blindSpotLabel || reqInsightLabel) && (
+                        <div className="flex flex-wrap gap-1.5 border-t border-white/10 pt-2 text-[10px] font-extrabold">
+                          {sealDef && (
+                            <span
+                              data-testid={`crossroads-seal-tag-${choice.grantsSealId}`}
+                              className="inline-flex items-center gap-1 rounded-md border border-[#f4c430]/55 bg-[#2a210a] px-2 py-0.5 text-[#fde047]"
+                            >
+                              <ArenaIcon name="crown" size={10} />
+                              <span>
+                                {paradoxText.grantsSealPrefix}{' '}
+                                {pickBilingualText(sealDef.name, sealDef.nameZh, locale)}
+                              </span>
+                            </span>
+                          )}
+                          {blindSpotLabel && (
+                            <span
+                              data-testid={`crossroads-blindspot-tag-${choice.grantsBlindSpotFlag}`}
+                              className="inline-flex items-center gap-1 rounded-md border border-[#38bdf8]/45 bg-[#0c2738] px-2 py-0.5 text-[#7dd3fc]"
+                            >
+                              <span>
+                                {paradoxText.grantsBlindSpotPrefix} {blindSpotLabel}
+                              </span>
+                            </span>
+                          )}
+                          {reqInsightLabel && (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-[#a855f7]/45 bg-[#221433] px-2 py-0.5 text-[#e9d5ff]">
+                              <span>
+                                {paradoxText.requiresInsightPrefix} {reqInsightLabel}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Free-Text Monkey's Paw Bargain Wish Input */}

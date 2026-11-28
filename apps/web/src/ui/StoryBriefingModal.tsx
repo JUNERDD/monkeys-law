@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/index.js';
 import { pickBilingualText } from '../i18n/serverText.js';
 import { resolveAssetImgProps } from '../render/assetUrl.js';
 import { ArenaIcon } from './icons.js';
+import { StoryArchiveDrawer } from './story/StoryArchiveDrawer.js';
 import {
   STORY_CG_FALLBACK_PATH,
   resolveStoryCgBackdrop,
@@ -20,8 +21,10 @@ export interface StoryBriefingModalProps {
   readonly pveState: PackedPveState;
   readonly timeLeftSec: number;
   readonly isHost: boolean;
+  readonly mode?: 'briefing' | 'archive';
   readonly onAdvanceStory: () => void;
   readonly onSkipStory: () => void;
+  readonly onCloseArchive?: () => void;
   readonly onPlayNarration?: (clipId: string) => void;
   readonly onStopNarration?: () => void;
 }
@@ -30,8 +33,10 @@ export function StoryBriefingModal({
   pveState,
   timeLeftSec,
   isHost,
+  mode = 'briefing',
   onAdvanceStory,
   onSkipStory,
+  onCloseArchive,
   onPlayNarration,
   onStopNarration,
 }: StoryBriefingModalProps): JSX.Element {
@@ -81,6 +86,18 @@ export function StoryBriefingModal({
     onStopNarration?.();
     onSkipStory();
   };
+
+  if (mode === 'archive') {
+    return (
+      <StoryArchiveDrawer
+        pveState={pveState}
+        chapterTitle={chapterTitle}
+        onClose={() => onCloseArchive?.()}
+        {...(onPlayNarration ? { onPlayNarration } : {})}
+        {...(onStopNarration ? { onStopNarration } : {})}
+      />
+    );
+  }
 
   return (
     <div

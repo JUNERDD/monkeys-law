@@ -5,28 +5,12 @@ import type { JSX } from 'react';
 import { I18nProvider, useI18n } from '../i18n/index.js';
 import { ArenaOverlayModals } from './app/ArenaOverlayModals.js';
 import {
-  CAMPAIGN_PROGRESS_STORAGE_KEY,
-  loadLocalCampaignProgress,
-  mergeAndPersistCampaignProgress,
-  mergeCampaignProgress,
-  parseCampaignProgressJson,
-  saveLocalCampaignProgress,
-} from './app/campaignProgressStorage.js';
-import type { LocalCampaignProgress } from './app/campaignProgressStorage.js';
-import {
   LazyArenaModalsAndHud,
   detectLiveBossFlags,
   usePreloadArenaHud,
 } from './app/lazyModals.js';
 import { isMatchActivePhase, isModalBlockingPhase } from './app/phaseFlags.js';
-import {
-  canControlPveIntermission,
-  collectDedupedSnapshotVoices,
-  resolveAimOriginPlayer,
-  shouldBufferRevealCards,
-  shouldClearRevealCards,
-} from './app/pveSessionHelpers.js';
-import type { DedupedVoiceDispatch } from './app/pveSessionHelpers.js';
+import { canControlPveIntermission } from './app/pveSessionHelpers.js';
 import { resolveActivePveState } from './app/roomSnapshotReconciler.js';
 import { useArenaAudioSync } from './app/useArenaAudioSync.js';
 import { useArenaCanvasLoop } from './app/useArenaCanvasLoop.js';
@@ -37,21 +21,23 @@ import { useSoloPauseSync } from './app/useSoloPauseSync.js';
 import { getNextCameraMode } from './cameraMode.js';
 import { LazyModalErrorBoundary } from './shared/LazyModalErrorBoundary.js';
 import { StartScreen } from './StartScreen.js';
-
 export {
   CAMPAIGN_PROGRESS_STORAGE_KEY,
-  canControlPveIntermission,
-  collectDedupedSnapshotVoices,
   loadLocalCampaignProgress,
   mergeAndPersistCampaignProgress,
   mergeCampaignProgress,
   parseCampaignProgressJson,
-  resolveAimOriginPlayer,
   saveLocalCampaignProgress,
+} from './app/campaignProgressStorage.js';
+export type { LocalCampaignProgress } from './app/campaignProgressStorage.js';
+export {
+  canControlPveIntermission,
+  collectDedupedSnapshotVoices,
+  resolveAimOriginPlayer,
   shouldBufferRevealCards,
   shouldClearRevealCards,
-};
-export type { DedupedVoiceDispatch, LocalCampaignProgress };
+} from './app/pveSessionHelpers.js';
+export type { DedupedVoiceDispatch } from './app/pveSessionHelpers.js';
 
 const EMPTY_RELIC_IDS: readonly CampaignRelicId[] = [];
 
@@ -67,7 +53,6 @@ function ArenaApp(): JSX.Element {
   const { locale, messages } = useI18n();
   const s = useArenaSessionState(locale, messages);
   const [startBackdropOpaque, setStartBackdropOpaque] = useState(true);
-
   const canControlPve = canControlPveIntermission(s.roomState, s.localPlayerId);
   const activePveState = useMemo(
     () => resolveActivePveState(s.hudSnapshot, s.roomState),
@@ -81,12 +66,11 @@ function ArenaApp(): JSX.Element {
         : (activeRelicKey.split('|') as CampaignRelicId[]),
     [activeRelicKey],
   );
-  const { hasBossBar, activeChapterBoss } = useMemo(
+  const { hasBossBar, activeChapterBoss, activeBossKind } = useMemo(
     () => detectLiveBossFlags(s.hudSnapshot?.players),
     [s.hudSnapshot],
   );
   usePreloadArenaHud();
-
   const audio = useArenaAudioSync({
     sfx: s.sfx,
     locale,
@@ -98,6 +82,7 @@ function ArenaApp(): JSX.Element {
     isInRoom: s.isInRoom,
     activePhase: s.activePhase,
     activeChapterBoss,
+    activeBossKind,
     activePveState,
   });
 
@@ -118,8 +103,9 @@ function ArenaApp(): JSX.Element {
     !s.isInRoom ||
     s.matchMenuOpen ||
     hasTopOverlayOpen ||
+    s.walkableTownDrawerOpen ||
     (s.activePhase === 'LOBBY_WARMUP' && s.lobbyDrawerOpen) ||
-    isModalBlockingPhase(s.activePhase);
+    isModalBlockingPhase(s.activePhase, activePveState);
 
   const isBeltScrollCombat =
     Boolean(activePveState) &&
@@ -204,9 +190,7 @@ function ArenaApp(): JSX.Element {
   const { setErrorBanner, sfx, setCodexOpen, setServerProvidersOpen, cameraMode } = s;
   const { handleQuickPlayOrCreate, handleChangeCameraMode } = actions;
 
-  const handleDismissError = useCallback(() => {
-    setErrorBanner(null);
-  }, [setErrorBanner]);
+  const handleDismissError = useCallback(() => setErrorBanner(null), [setErrorBanner]);
   const handleLaunchArena = useCallback(() => {
     void handleQuickPlayOrCreate(false);
   }, [handleQuickPlayOrCreate]);
@@ -217,12 +201,14 @@ function ArenaApp(): JSX.Element {
     sfx.unlock();
     setCodexOpen(true);
   }, [sfx, setCodexOpen]);
-  const handleOpenServerProviders = useCallback(() => {
-    setServerProvidersOpen(true);
-  }, [setServerProvidersOpen]);
-  const handleCycleCameraMode = useCallback(() => {
-    handleChangeCameraMode(getNextCameraMode(cameraMode));
-  }, [handleChangeCameraMode, cameraMode]);
+  const handleOpenServerProviders = useCallback(
+    () => setServerProvidersOpen(true),
+    [setServerProvidersOpen],
+  );
+  const handleCycleCameraMode = useCallback(
+    () => handleChangeCameraMode(getNextCameraMode(cameraMode)),
+    [handleChangeCameraMode, cameraMode],
+  );
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[var(--bg-stage)]">
@@ -261,6 +247,8 @@ function ArenaApp(): JSX.Element {
           onOpaqueBackdropChange={setStartBackdropOpaque}
           playNetworkMode={s.playNetworkMode}
           onChangePlayNetworkMode={s.setPlayNetworkMode}
+          campaignProgress={s.campaignProgress}
+          sketchBrawlMatches={s.sketchBrawlMatches}
         />
       )}
 
@@ -284,6 +272,7 @@ function ArenaApp(): JSX.Element {
             canControlPve={canControlPve}
             selectedFighterId={s.selectedFighterId}
             campaignProgress={s.campaignProgress}
+            sketchBrawlMatches={s.sketchBrawlMatches}
             displayedRevealCards={displayedRevealCards}
             evictedRules={s.evictedRules}
             effectiveWishSlots={effectiveWishSlots}
@@ -308,6 +297,8 @@ function ArenaApp(): JSX.Element {
             onDismissError={handleDismissError}
             onLeaveRoom={actions.handleLeaveRoom}
             onSetLobbyDrawerOpen={s.setLobbyDrawerOpen}
+            onSetWalkableTownDrawerOpen={s.setWalkableTownDrawerOpen}
+            onOpenDeckReplay={s.setPreviewDeckId}
             onSetMatchMenuOpen={s.setMatchMenuOpen}
             onSetByokOpen={s.setByokOpen}
             onSetCodexOpen={s.setCodexOpen}
@@ -327,6 +318,7 @@ function ArenaApp(): JSX.Element {
         activeRelicIds={stableActiveRelicIds}
         isHost={s.isHost}
         campaignProgress={s.campaignProgress}
+        sketchBrawlMatches={s.sketchBrawlMatches}
         byokOpen={s.byokOpen}
         codexOpen={s.codexOpen}
         serverProvidersOpen={s.serverProvidersOpen}

@@ -1,5 +1,6 @@
-import { BGM_AUDIO_PATHS, clamp } from '@monkeys-law/shared';
-import type { BgmTrackId } from '@monkeys-law/shared';
+import { clamp } from '@monkeys-law/shared';
+import { getBgmAudioPath } from './audioLoreCatalog.js';
+import type { ExtendedBgmTrackId } from './audioLoreCatalog.js';
 import {
   computeLoopResumeOffset,
   ensureMediaBgmElement,
@@ -39,23 +40,23 @@ export interface BgmAudioState {
 export class BgmPlayer {
   private readonly createMediaAudio: MediaAudioFactory;
   private readonly getState: () => BgmAudioState;
-  private readonly tracks = new Map<BgmTrackId, MediaAudioElementLike>();
+  private readonly tracks = new Map<ExtendedBgmTrackId, MediaAudioElementLike>();
   private readonly duckTimers = new Set<ReturnType<typeof setTimeout>>();
 
-  private desiredTrack: BgmTrackId | null = null;
-  private activeTrack: BgmTrackId | null = null;
+  private desiredTrack: ExtendedBgmTrackId | null = null;
+  private activeTrack: ExtendedBgmTrackId | null = null;
   private duckCount = 0;
   private disposed = false;
 
   private bgmGen = 0;
-  private currentBufferTrack: BgmTrackId | null = null;
+  private currentBufferTrack: ExtendedBgmTrackId | null = null;
   private currentBuffer: AudioBufferLike | null = null;
   private activeSource: AudioBufferSourceNodeLike | null = null;
-  private activeSourceTrack: BgmTrackId | null = null;
+  private activeSourceTrack: ExtendedBgmTrackId | null = null;
   private sourceStartedAtCtxTime = 0;
   private resumeOffsetSec = 0;
-  private resumeOffsetTrack: BgmTrackId | null = null;
-  private pendingFetchTrack: BgmTrackId | null = null;
+  private resumeOffsetTrack: ExtendedBgmTrackId | null = null;
+  private pendingFetchTrack: ExtendedBgmTrackId | null = null;
   private pendingAbortController: AbortController | null = null;
 
   constructor(createMediaAudio: MediaAudioFactory, getState: () => BgmAudioState) {
@@ -63,10 +64,10 @@ export class BgmPlayer {
     this.getState = getState;
   }
 
-  getActiveTrack(): BgmTrackId | null {
+  getActiveTrack(): ExtendedBgmTrackId | null {
     return this.activeTrack;
   }
-  getCachedBufferTrack(): BgmTrackId | null {
+  getCachedBufferTrack(): ExtendedBgmTrackId | null {
     return this.currentBuffer ? this.currentBufferTrack : null;
   }
   isDucked(): boolean {
@@ -76,7 +77,7 @@ export class BgmPlayer {
   preload(): void {
     if (this.disposed) return;
     // Preload ONLY 1 primary track to stay within the <= 23 MB resident PCM budget.
-    const primary: BgmTrackId = this.desiredTrack ?? 'lobby';
+    const primary: ExtendedBgmTrackId = this.desiredTrack ?? 'lobby';
     const state = this.getState();
     if (!state.webAudioBus) {
       ensureMediaBgmElement(this.tracks, primary, this.createMediaAudio);
@@ -88,7 +89,7 @@ export class BgmPlayer {
     this.loadTrackBuffer(primary, state.webAudioBus, state.fetchAudio, false);
   }
 
-  setTrack(track: BgmTrackId | null): void {
+  setTrack(track: ExtendedBgmTrackId | null): void {
     this.desiredTrack = track;
     if (track === null) {
       this.resetWebAudioState();
@@ -203,7 +204,7 @@ export class BgmPlayer {
   }
 
   private syncWebAudioPlayback(
-    target: BgmTrackId,
+    target: ExtendedBgmTrackId,
     bus: WebAudioBusContext,
     fetchAudio?: FetchAudioFn,
   ): void {
@@ -226,7 +227,7 @@ export class BgmPlayer {
   }
 
   private loadTrackBuffer(
-    track: BgmTrackId,
+    track: ExtendedBgmTrackId,
     bus: WebAudioBusContext,
     fetchAudio: FetchAudioFn | undefined,
     playWhenReady: boolean,
@@ -251,7 +252,7 @@ export class BgmPlayer {
         : this.desiredTrack !== null && this.desiredTrack !== track;
     };
 
-    void fetchAndDecodeAudioBuffer(bus.ctx, BGM_AUDIO_PATHS[track], {
+    void fetchAndDecodeAudioBuffer(bus.ctx, getBgmAudioPath(track), {
       signal: controller.signal,
       fetchAudio,
       isStale,
@@ -272,7 +273,7 @@ export class BgmPlayer {
   }
 
   private startWebAudioSource(
-    track: BgmTrackId,
+    track: ExtendedBgmTrackId,
     buffer: AudioBufferLike,
     bus: WebAudioBusContext,
   ): void {

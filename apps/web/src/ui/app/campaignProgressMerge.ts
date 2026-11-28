@@ -1,47 +1,38 @@
 import {
+  ALL_TOWN_NPC_IDS,
   EASTER_EGG_IDS,
   MAIN_CHAPTER_IDS,
   PVE_BOUNTY_IDS,
   PVE_CURIO_OFFER_IDS,
-  PVE_NPC_IDS,
   PVE_TOWN_BUFF_IDS,
   PVE_WORLD_MAP_NODE_IDS,
   SIDE_QUEST_IDS,
 } from '@monkeys-law/shared';
 import type {
-  ForgedPveGear,
+  AllTownNpcId,
   GamePhase,
-  HeroPveProgress,
-  PackedPveBountyProgress,
   PackedPveState,
   PveBountyId,
   PveCurioOfferId,
-  PveNpcId,
   PveWorldMapNodeId,
 } from '@monkeys-law/shared';
 import type { IncomingCampaignProgress, LocalCampaignProgress } from './campaignProgressStorage.js';
+import {
+  isFreshDefaultHeroProgress,
+  mergeActiveBounties,
+  mergeConservedEpochState,
+  mergeForgedGear,
+  mergeHeroProgress,
+} from './epochProgressMerge.js';
 
 const WORLD_MAP_NODE_ID_SET: ReadonlySet<string> = new Set<string>(PVE_WORLD_MAP_NODE_IDS);
-const NPC_ID_SET: ReadonlySet<string> = new Set<string>(PVE_NPC_IDS);
+const NPC_ID_SET: ReadonlySet<string> = new Set<string>(ALL_TOWN_NPC_IDS);
 const TOWN_BUFF_ID_SET: ReadonlySet<string> = new Set<string>(PVE_TOWN_BUFF_IDS);
 const BOUNTY_ID_SET: ReadonlySet<string> = new Set<string>(PVE_BOUNTY_IDS);
 const CURIO_ID_SET: ReadonlySet<string> = new Set<string>(PVE_CURIO_OFFER_IDS);
 
 export function isWorldMapNodeId(value: unknown): value is PveWorldMapNodeId {
   return typeof value === 'string' && WORLD_MAP_NODE_ID_SET.has(value);
-}
-
-function isFreshDefaultHeroProgress(hero: HeroPveProgress | undefined): boolean {
-  if (!hero) return true;
-  return (
-    hero.level <= 1 &&
-    hero.xp === 0 &&
-    hero.statPoints === 0 &&
-    hero.unlockedWeaponIds.length <= 1 &&
-    hero.unlockedCompanionIds.length === 0 &&
-    hero.potions <= 1 &&
-    hero.tonics === 0
-  );
 }
 
 /**
@@ -62,6 +53,7 @@ export function isUninitializedIncomingProgress(incoming: IncomingCampaignProgre
     (incoming.activeBounties?.length ?? 0) === 0 &&
     (incoming.completedBountyIds?.length ?? 0) === 0 &&
     (incoming.purchasedCurioIds?.length ?? 0) === 0 &&
+    incoming.epochState === undefined &&
     isFreshDefaultHeroProgress(incoming.heroProgress)
   );
 }
@@ -78,65 +70,6 @@ function mergeAllowedSet<T extends string>(
   for (const id of incoming) if (allowed.has(id)) set.add(id as T);
   if (base !== undefined && set.size === before) return { value: base, changed: false };
   return { value: Array.from(set).slice(0, cap), changed: true };
-}
-
-function mergeHeroProgress(
-  base: HeroPveProgress | undefined,
-  incoming: HeroPveProgress | undefined,
-  preserveBaseWhenFresh: boolean,
-): { readonly value: HeroPveProgress | undefined; readonly changed: boolean } {
-  if (!incoming) return { value: base, changed: false };
-  if (!base) return { value: incoming, changed: true };
-  if (preserveBaseWhenFresh && !isFreshDefaultHeroProgress(base)) {
-    return { value: base, changed: false };
-  }
-  const unlockedWeaponIds = Array.from(
-    new Set([...base.unlockedWeaponIds, ...incoming.unlockedWeaponIds]),
-  ).slice(0, 32);
-  const unlockedCompanionIds = Array.from(
-    new Set([...base.unlockedCompanionIds, ...incoming.unlockedCompanionIds]),
-  ).slice(0, 16);
-  const next: HeroPveProgress = { ...incoming, unlockedWeaponIds, unlockedCompanionIds };
-  const changed = JSON.stringify(base) !== JSON.stringify(next);
-  return { value: changed ? next : base, changed };
-}
-
-function mergeActiveBounties(
-  base: readonly PackedPveBountyProgress[] | undefined,
-  incoming: readonly PackedPveBountyProgress[] | undefined,
-  completedSet: ReadonlySet<PveBountyId>,
-  preserveBaseWhenFresh: boolean,
-): { readonly value: readonly PackedPveBountyProgress[] | undefined; readonly changed: boolean } {
-  if (incoming === undefined) {
-    if (!base) return { value: undefined, changed: false };
-    const filtered = base.filter((b) => !completedSet.has(b.bountyId));
-    return filtered.length !== base.length
-      ? { value: filtered, changed: true }
-      : { value: base, changed: false };
-  }
-  if (preserveBaseWhenFresh && (base?.length ?? 0) > 0 && incoming.length === 0) {
-    return { value: base, changed: false };
-  }
-  const next: PackedPveBountyProgress[] = [];
-  const seen = new Set<PveBountyId>();
-  for (const item of incoming) {
-    if (
-      !BOUNTY_ID_SET.has(item.bountyId) ||
-      completedSet.has(item.bountyId) ||
-      seen.has(item.bountyId)
-    ) {
-      continue;
-    }
-    seen.add(item.bountyId);
-    next.push({
-      bountyId: item.bountyId,
-      progress: Math.max(0, Math.floor(item.progress)),
-      completed: Boolean(item.completed),
-    });
-    if (next.length >= 4) break;
-  }
-  const changed = JSON.stringify(base ?? null) !== JSON.stringify(next);
-  return { value: changed ? next : base, changed };
 }
 
 export function extractIncomingFromPveState(
@@ -174,6 +107,7 @@ export function extractIncomingFromPveState(
     ...(pveState.purchasedCurioIds !== undefined
       ? { purchasedCurioIds: pveState.purchasedCurioIds }
       : {}),
+    ...(pveState.epochState !== undefined ? { epochState: pveState.epochState } : {}),
   };
 }
 
@@ -187,24 +121,6 @@ function mergeUniqueAllowed<T extends string>(
   const before = set.size;
   for (const item of incoming) if (allowed.includes(item)) set.add(item);
   return { value: Array.from(set).slice(0, cap), changed: set.size !== before };
-}
-
-function mergeForgedGear(
-  base: readonly ForgedPveGear[] | undefined,
-  incoming: readonly ForgedPveGear[] | undefined,
-): { readonly value: readonly ForgedPveGear[] | undefined; readonly changed: boolean } {
-  if (incoming === undefined) return { value: base, changed: false };
-  const map = new Map<string, ForgedPveGear>((base ?? []).map((g) => [g.id, g]));
-  let gearChanged = base === undefined;
-  for (const g of incoming) {
-    if (!map.has(g.id)) {
-      map.set(g.id, g);
-      gearChanged = true;
-    }
-  }
-  return gearChanged
-    ? { value: Array.from(map.values()).slice(0, 24), changed: true }
-    : { value: base, changed: false };
 }
 
 export function mergeCampaignProgress(
@@ -227,7 +143,7 @@ export function mergeCampaignProgress(
     base.discoveredSecrets,
     incoming.discoveredSecrets,
     EASTER_EGG_IDS,
-    12,
+    18,
   );
   const fresh = isUninitializedIncomingProgress(incoming);
 
@@ -245,17 +161,22 @@ export function mergeCampaignProgress(
     base.unlockedNodeIds,
     incoming.unlockedNodeIds,
     WORLD_MAP_NODE_ID_SET,
-    48,
+    64,
   );
   const completed = mergeAllowedSet<PveWorldMapNodeId>(
     base.completedNodeIds,
     incoming.completedNodeIds,
     WORLD_MAP_NODE_ID_SET,
-    48,
+    64,
   );
   const hero = mergeHeroProgress(base.heroProgress, incoming.heroProgress, fresh);
   const gear = mergeForgedGear(base.forgedGear, incoming.forgedGear);
-  const npcs = mergeAllowedSet<PveNpcId>(base.talkedNpcIds, incoming.talkedNpcIds, NPC_ID_SET, 24);
+  const npcs = mergeAllowedSet<AllTownNpcId>(
+    base.talkedNpcIds,
+    incoming.talkedNpcIds,
+    NPC_ID_SET,
+    24,
+  );
   const doneBounties = mergeAllowedSet<PveBountyId>(
     base.completedBountyIds,
     incoming.completedBountyIds,
@@ -274,6 +195,7 @@ export function mergeCampaignProgress(
     new Set<PveBountyId>(doneBounties.value ?? []),
     fresh,
   );
+  const epoch = mergeConservedEpochState(base.epochState, incoming.epochState);
 
   let activeTownBuff = base.activeTownBuff;
   let buffChanged = false;
@@ -296,12 +218,26 @@ export function mergeCampaignProgress(
   const changed =
     goldChanged ||
     buffChanged ||
-    [ch, sq, sec, unlocked, completed, hero, gear, npcs, doneBounties, curios, activeBounties].some(
-      (r) => r.changed,
-    );
+    [
+      ch,
+      sq,
+      sec,
+      unlocked,
+      completed,
+      hero,
+      gear,
+      npcs,
+      doneBounties,
+      curios,
+      activeBounties,
+      epoch,
+    ].some((r) => r.changed);
   if (!changed) return { progress: base, changed: false };
 
+  const hasV4 =
+    base.schemaVersion === 4 || incoming.schemaVersion === 4 || epoch.value !== undefined;
   const hasV3 =
+    hasV4 ||
     base.schemaVersion === 3 ||
     incoming.schemaVersion === 3 ||
     npcs.value !== undefined ||
@@ -318,13 +254,20 @@ export function mergeCampaignProgress(
     completed.value !== undefined ||
     hero.value !== undefined ||
     gear.value !== undefined;
+  const schemaVersion = hasV4
+    ? (4 as const)
+    : hasV3
+      ? (3 as const)
+      : hasV2
+        ? (2 as const)
+        : undefined;
 
   return {
     progress: {
       completedChapters: ch.value,
       completedSideQuests: sq.value,
       discoveredSecrets: sec.value,
-      ...(hasV3 ? { schemaVersion: 3 as const } : hasV2 ? { schemaVersion: 2 as const } : {}),
+      ...(schemaVersion !== undefined ? { schemaVersion } : {}),
       ...(partyGold !== undefined ? { partyGold } : {}),
       ...(unlocked.value !== undefined ? { unlockedNodeIds: unlocked.value } : {}),
       ...(completed.value !== undefined ? { completedNodeIds: completed.value } : {}),
@@ -335,6 +278,7 @@ export function mergeCampaignProgress(
       ...(activeBounties.value !== undefined ? { activeBounties: activeBounties.value } : {}),
       ...(doneBounties.value !== undefined ? { completedBountyIds: doneBounties.value } : {}),
       ...(curios.value !== undefined ? { purchasedCurioIds: curios.value } : {}),
+      ...(epoch.value !== undefined ? { epochState: epoch.value } : {}),
     },
     changed: true,
   };

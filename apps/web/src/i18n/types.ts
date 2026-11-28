@@ -1,5 +1,6 @@
 import type { CatalogMessages, CoreMessages } from './types/core.js';
 import type { GameplayMessages } from './types/gameplay.js';
+import type { LoreExpansionMessages } from './types/loreExpansion.js';
 import type { MobileMessages } from './types/mobile.js';
 import type { ProviderMessages } from './types/providers.js';
 import type { PveMessages } from './types/pve.js';
@@ -19,6 +20,10 @@ export type {
   MapTranslation,
 } from './types/core.js';
 export type { GameplayMessages } from './types/gameplay.js';
+export type {
+  LoreExpansionMessages,
+  WalkableTownDrawerServiceKind,
+} from './types/loreExpansion.js';
 export type { MobileMessages } from './types/mobile.js';
 export type { ProviderMessages } from './types/providers.js';
 export type { PveMessages } from './types/pve.js';
@@ -29,6 +34,7 @@ export interface TranslationMessages
     CoreMessages,
     CatalogMessages,
     GameplayMessages,
+    LoreExpansionMessages,
     MobileMessages,
     ProviderMessages,
     PveMessages,
