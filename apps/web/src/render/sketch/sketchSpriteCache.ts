@@ -1,6 +1,10 @@
 import { buildCanonicalSketchStrokes, clamp } from '@monkeys-law/shared';
 import type { PackedPlatform, SketchDisplayMode, SketchVectorDef } from '@monkeys-law/shared';
-import { CelSpriteLruCache } from '../celSpriteCacheUtils.js';
+import {
+  CelSpriteLruCache,
+  quantizeEntityRasterScale,
+  resolveCelContextScale,
+} from '../celSpriteCacheUtils.js';
 import type { CachedCelSprite } from '../celSpriteCacheUtils.js';
 import { CEL_INK } from '../mascot/celArtStyle.js';
 import type { FighterHandRig } from '../mascot/mascotTypes.js';
@@ -62,7 +66,7 @@ const FALLBACK_INK_SPRING_DEF = createFallbackPlatformDef(
   2.5,
 );
 
-const spriteCache = new CelSpriteLruCache(MAX_SPRITE_CACHE_ENTRIES);
+const spriteCache = new CelSpriteLruCache(MAX_SPRITE_CACHE_ENTRIES, 'sketch');
 
 interface CachedKeySlot {
   rev: number;
@@ -136,7 +140,12 @@ function getOrBakeSketchSprite(
   const displayMode = getSketchDisplayMode();
   const qw = Math.max(24, Math.round(logicalW / 4) * 4);
   const qh = Math.max(24, Math.round(logicalH / 4) * 4);
-  const scale = clamp(maxSpriteScale, 1, 2);
+  const scale = quantizeEntityRasterScale(
+    resolveCelContextScale(ctx),
+    qw,
+    qh,
+    clamp(maxSpriteScale, 1, 2),
+  );
   const rev = getSketchDefCacheRev(def);
   const key = resolveSketchSpriteKey(def, rev, displayMode, qw, qh, scale);
 

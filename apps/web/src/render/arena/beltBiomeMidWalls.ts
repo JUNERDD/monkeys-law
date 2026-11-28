@@ -1,4 +1,12 @@
 import {
+  clampOffscreenDimensions,
+  computeSurfaceBytes,
+  isMobileVramEnvironment,
+  registerVramSurface,
+  touchVramSurface,
+  unregisterVramSurface,
+} from '../vramBudget.js';
+import {
   createOffscreen2d,
   fillStrokeClosed,
   releaseOffscreenSurface,
@@ -28,11 +36,13 @@ export interface CachedMidWallPair {
   readonly height: number;
 }
 
+const BELT_MIDWALL_VRAM_ID = 'belt:mid-walls';
 const midWallCacheByCtx = new WeakMap<CanvasRenderingContext2D, CachedMidWallPair>();
 
 export function clearBeltMidWallCache(ctx: CanvasRenderingContext2D): void {
   const entry = midWallCacheByCtx.get(ctx);
   if (!entry) return;
+  unregisterVramSurface(ctx, BELT_MIDWALL_VRAM_ID);
   releaseOffscreenSurface(entry.chunkA);
   releaseOffscreenSurface(entry.chunkB);
   midWallCacheByCtx.delete(ctx);
@@ -91,27 +101,37 @@ export function getOrBakeBeltMidWallPair(
   b: BeltBiomeSpec,
   bakeScale: number,
 ): CachedMidWallPair | null {
-  const key = `${b.variant}@${bakeScale}`;
+  const mobile = isMobileVramEnvironment();
+  const key = `${b.variant}@${bakeScale}:${mobile ? 'm' : 'd'}`;
   const existing = midWallCacheByCtx.get(ctx);
-  if (existing && existing.key === key) return existing;
+  if (existing && existing.key === key) {
+    touchVramSurface(ctx, BELT_MIDWALL_VRAM_ID);
+    return existing;
+  }
 
-  const pxW = Math.round(BELT_PANORAMA_STRIP_W * bakeScale);
-  const pxH = Math.round(BELT_PANORAMA_MID_H * bakeScale);
-  const offA = createOffscreen2d(pxW, pxH);
-  const offB = createOffscreen2d(pxW, pxH);
+  const rawW = Math.round(BELT_PANORAMA_STRIP_W * bakeScale);
+  const rawH = Math.round(BELT_PANORAMA_MID_H * bakeScale);
+  const dims = mobile
+    ? clampOffscreenDimensions(rawW, rawH)
+    : { width: rawW, height: rawH, clamped: false };
+  const offA = createOffscreen2d(dims.width, dims.height);
+  const offB = createOffscreen2d(dims.width, dims.height);
   if (!offA || !offB) {
     releaseOffscreenSurface(offA?.surface);
     releaseOffscreenSurface(offB?.surface);
     return null;
   }
 
+  const sx = dims.clamped ? dims.width / BELT_PANORAMA_STRIP_W : bakeScale;
+  const sy = dims.clamped ? dims.height / BELT_PANORAMA_MID_H : bakeScale;
+
   offA.ctx.save();
-  if (bakeScale !== 1) offA.ctx.scale(bakeScale, bakeScale);
+  if (sx !== 1 || sy !== 1) offA.ctx.scale(sx, sy);
   paintBeltBiomeMidWall(offA.ctx, b, 0);
   offA.ctx.restore();
 
   offB.ctx.save();
-  if (bakeScale !== 1) offB.ctx.scale(bakeScale, bakeScale);
+  if (sx !== 1 || sy !== 1) offB.ctx.scale(sx, sy);
   paintBeltBiomeMidWall(offB.ctx, b, 1);
   offB.ctx.restore();
 
@@ -124,5 +144,15 @@ export function getOrBakeBeltMidWallPair(
     height: BELT_PANORAMA_MID_H,
   };
   midWallCacheByCtx.set(ctx, pair);
+  registerVramSurface(ctx, {
+    id: BELT_MIDWALL_VRAM_ID,
+    surface: [offA.surface, offB.surface],
+    bytes: computeSurfaceBytes(dims.width, dims.height) * 2,
+    onEvict: () => {
+      if (midWallCacheByCtx.get(ctx) === pair) {
+        midWallCacheByCtx.delete(ctx);
+      }
+    },
+  });
   return pair;
 }

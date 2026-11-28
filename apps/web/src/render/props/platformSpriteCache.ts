@@ -2,11 +2,10 @@ import type { PackedPlatform, PlatformMaterial } from '@monkeys-law/shared';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import {
   CelSpriteLruCache,
-  DEFAULT_MAX_OFFSCREEN_PIXEL_H,
-  DEFAULT_MAX_OFFSCREEN_PIXEL_W,
   clearAllEntitySpriteCaches,
   quantizeEntityRasterScale,
   resolveCelContextScale,
+  resolveMaxOffscreenPixels,
 } from '../celSpriteCacheUtils.js';
 
 export interface CachedPlatformSprite {
@@ -29,8 +28,8 @@ export interface StaticPlatformCacheOptions {
 export const MAX_STATIC_PLATFORM_CACHE = 48;
 export const MAX_DYNAMIC_PLATFORM_CACHE = 48;
 
-const staticPlatformCache = new CelSpriteLruCache(MAX_STATIC_PLATFORM_CACHE);
-const dynamicPlatformCache = new CelSpriteLruCache(MAX_DYNAMIC_PLATFORM_CACHE);
+const staticPlatformCache = new CelSpriteLruCache(MAX_STATIC_PLATFORM_CACHE, 'static-platform');
+const dynamicPlatformCache = new CelSpriteLruCache(MAX_DYNAMIC_PLATFORM_CACHE, 'dynamic-platform');
 
 /**
  * Clears static platforms AND all registered cel-vector entity sprite caches
@@ -63,7 +62,12 @@ export function quantizePlatformRasterScale(
   worldW: number,
   worldH: number,
   maxScale = 3,
+  maxPixelW?: number,
+  maxPixelH?: number,
 ): number {
+  const limits = resolveMaxOffscreenPixels();
+  const capW = maxPixelW ?? limits.maxWidth;
+  const capH = maxPixelH ?? limits.maxHeight;
   const safe = Number.isFinite(rawScale) && rawScale > 0 ? rawScale : 1;
   let bucket = 1;
   if (safe > 2.35) {
@@ -76,8 +80,8 @@ export function quantizePlatformRasterScale(
     bucket = maxScale >= 1.5 ? 1.5 : 1.35;
   }
   const capScale = Number.isFinite(maxScale) && maxScale > 0 ? Math.min(3, maxScale) : 3;
-  const maxByW = DEFAULT_MAX_OFFSCREEN_PIXEL_W / Math.max(1, worldW);
-  const maxByH = DEFAULT_MAX_OFFSCREEN_PIXEL_H / Math.max(1, worldH);
+  const maxByW = capW / Math.max(1, worldW);
+  const maxByH = capH / Math.max(1, worldH);
   const maxSafeScale = Math.max(1, Math.min(capScale, maxByW, maxByH));
   if (bucket > maxSafeScale) {
     if (maxSafeScale >= 2) return 2;

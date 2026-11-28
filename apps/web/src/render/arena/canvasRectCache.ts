@@ -8,13 +8,15 @@ export interface CachedCanvasRect {
 /**
  * Caches a canvas element's `getBoundingClientRect()` to eliminate per-rAF and per-mousemove
  * synchronous layout reflows. Invalidates cleanly via explicit `invalidate()`, `ResizeObserver`,
- * and passive `window` resize/scroll listeners (safely degraded in headless Node/Vitest mocks).
+ * passive `window` resize/scroll listeners, and `window.visualViewport` resize/scroll listeners
+ * (safely degraded in headless Node/Vitest mocks).
  */
 export class CanvasRectCache {
   private readonly canvas: HTMLCanvasElement;
   private cached: CachedCanvasRect | null = null;
   private dirty = true;
   private resizeObserver: ResizeObserver | null = null;
+  private visualViewport: VisualViewport | null = null;
   private readonly onInvalidate = (): void => {
     this.dirty = true;
   };
@@ -33,9 +35,17 @@ export class CanvasRectCache {
         this.resizeObserver = null;
       }
     }
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.addEventListener('resize', this.onInvalidate, { passive: true });
-      window.addEventListener('scroll', this.onInvalidate, { passive: true, capture: true });
+    if (typeof window !== 'undefined') {
+      if (typeof window.addEventListener === 'function') {
+        window.addEventListener('resize', this.onInvalidate, { passive: true });
+        window.addEventListener('scroll', this.onInvalidate, { passive: true, capture: true });
+      }
+      const vv = window.visualViewport ?? null;
+      if (vv && typeof vv.addEventListener === 'function') {
+        this.visualViewport = vv;
+        vv.addEventListener('resize', this.onInvalidate, { passive: true });
+        vv.addEventListener('scroll', this.onInvalidate, { passive: true });
+      }
     }
   }
 
@@ -65,6 +75,11 @@ export class CanvasRectCache {
       window.removeEventListener('resize', this.onInvalidate);
       window.removeEventListener('scroll', this.onInvalidate, { capture: true });
     }
+    if (this.visualViewport && typeof this.visualViewport.removeEventListener === 'function') {
+      this.visualViewport.removeEventListener('resize', this.onInvalidate);
+      this.visualViewport.removeEventListener('scroll', this.onInvalidate);
+    }
+    this.visualViewport = null;
     this.cached = null;
     this.dirty = true;
   }

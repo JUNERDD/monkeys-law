@@ -1,71 +1,30 @@
 import { CAMERA_ZOOM_MIN, clamp, getMapCatalogEntry } from '@monkeys-law/shared';
 import type { MapId, PackedArena } from '@monkeys-law/shared';
 import { arenaAssets, getImageDimensions } from '../arenaTheme.js';
-import type { MapVisualTheme, RenderImageSource } from '../arenaTheme.js';
+import type { MapVisualTheme } from '../arenaTheme.js';
 import type { ArenaCamera } from './arenaCamera.js';
 import { getCachedSkyGradient } from './backdropGradientCache.js';
 import { drawBeltHorizonLandmarks } from './beltBiomeLandmarks.js';
 import {
   clearBeltScrollRoadCache,
-  createOffscreen2d,
   getOrBakeRoadTileSurface,
-  registerPanoramaCacheCleaner,
-  releaseOffscreenSurface,
   resolveBeltBiome,
   type BeltBiomeSpec,
 } from './beltScrollRoadCache.js';
+import {
+  MAX_FEATHERED_PARALLAX_CACHE,
+  clearFeatheredParallaxCache,
+  getFeatheredParallaxCacheSize,
+  getFeatheredParallaxMid,
+} from './featheredParallaxCache.js';
 import type { BeltPlaneSpec, ResolvedGraphicsProfile, WorldBounds } from './types.js';
 
-export { clearBeltScrollRoadCache };
-
-const featheredParallaxCache = new Map<RenderImageSource, CanvasImageSource>();
-
-function clearFeatheredParallaxCache(): void {
-  for (const surface of featheredParallaxCache.values()) {
-    releaseOffscreenSurface(surface);
-  }
-  featheredParallaxCache.clear();
-}
-
-registerPanoramaCacheCleaner(clearFeatheredParallaxCache);
-
-/**
- * Bakes a bottom-feathered OffscreenCanvas copy of a PvP `parallax-*.png` strip once per asset so
- * its bottom edge dissolves smoothly into the distant sky/cloud deck without a hard horizontal cut.
- */
-function getFeatheredParallaxMid(midImg: RenderImageSource): CanvasImageSource {
-  const cached = featheredParallaxCache.get(midImg);
-  if (cached) return cached;
-  const dims = getImageDimensions(midImg);
-  if (dims.width <= 0 || dims.height <= 0) return midImg;
-
-  const off = createOffscreen2d(dims.width, dims.height);
-  if (
-    !off ||
-    typeof off.ctx.drawImage !== 'function' ||
-    typeof off.ctx.createLinearGradient !== 'function'
-  ) {
-    releaseOffscreenSurface(off?.surface);
-    return midImg;
-  }
-
-  off.ctx.drawImage(midImg, 0, 0, dims.width, dims.height);
-  off.ctx.save();
-  off.ctx.globalCompositeOperation = 'destination-in';
-  const fade = off.ctx.createLinearGradient(0, dims.height * 0.66, 0, dims.height);
-  fade.addColorStop(0, 'rgba(0, 0, 0, 1)');
-  fade.addColorStop(0.75, 'rgba(0, 0, 0, 0.45)');
-  fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  off.ctx.fillStyle = fade;
-  off.ctx.fillRect(0, 0, dims.width, dims.height);
-  off.ctx.restore();
-
-  if (featheredParallaxCache.size >= 8) {
-    clearFeatheredParallaxCache();
-  }
-  featheredParallaxCache.set(midImg, off.surface);
-  return off.surface;
-}
+export {
+  MAX_FEATHERED_PARALLAX_CACHE,
+  clearBeltScrollRoadCache,
+  clearFeatheredParallaxCache,
+  getFeatheredParallaxCacheSize,
+};
 
 export function drawPvpStageBackdrop(
   ctx: CanvasRenderingContext2D,
@@ -165,7 +124,7 @@ export function drawStageMidgroundParallax(
     ? 0
     : clamp(-normCamX * maxShiftX * 0.52 - camWorldX * 0.06, -maxShiftX, maxShiftX);
   const midPanY = disableParallax ? 0 : clamp(-normCamY * 22 * 0.5, -22, 22);
-  const source = getFeatheredParallaxMid(midImg);
+  const source = getFeatheredParallaxMid(ctx, mapId, midImg);
 
   ctx.save();
   ctx.globalAlpha = 0.56;

@@ -33,12 +33,29 @@ export function getImageDimensions(source: CanvasImageSource): ImageDimensions {
 }
 
 export interface LoadedImageRecord {
-  readonly img: HTMLImageElement;
+  img: HTMLImageElement | null;
   readonly src: string;
   bitmap: ImageBitmap | null;
   ready: boolean;
   failed: boolean;
   disposed: boolean;
+}
+
+/**
+ * Safely releases the `HTMLImageElement` backing after `ImageBitmap` upload without assigning
+ * `img.src = ''` (which resolves to the page URL and fires `onerror`).
+ */
+function detachDecodedImageElement(img: HTMLImageElement | null): void {
+  if (!img) return;
+  try {
+    img.onload = null;
+    img.onerror = null;
+    if (typeof img.removeAttribute === 'function') {
+      img.removeAttribute('src');
+    }
+  } catch {
+    // Ignore headless mock image teardown errors
+  }
 }
 
 export function releaseImageRecord(rec: LoadedImageRecord): void {
@@ -51,10 +68,17 @@ export function releaseImageRecord(rec: LoadedImageRecord): void {
     }
     rec.bitmap = null;
   }
+  const img = rec.img;
+  rec.img = null;
+  if (!img) return;
   try {
-    rec.img.onload = null;
-    rec.img.onerror = null;
-    rec.img.src = '';
+    img.onload = null;
+    img.onerror = null;
+    if (typeof img.removeAttribute === 'function') {
+      img.removeAttribute('src');
+    } else {
+      img.src = '';
+    }
   } catch {
     // Ignore headless mock image teardown errors
   }
@@ -63,7 +87,7 @@ export function releaseImageRecord(rec: LoadedImageRecord): void {
 export function resolveReadyImage(rec: LoadedImageRecord): RenderImageSource | null {
   if (rec.disposed || !rec.ready || rec.failed) return null;
   if (rec.bitmap) return rec.bitmap;
-  return rec.img.naturalWidth > 0 ? rec.img : null;
+  return rec.img !== null && rec.img.naturalWidth > 0 ? rec.img : null;
 }
 
 export function createLoadedImageRecord(src: string): LoadedImageRecord | null {
@@ -84,14 +108,17 @@ export function createLoadedImageRecord(src: string): LoadedImageRecord | null {
       if (typeof createImageBitmap === 'function') {
         const decoded = typeof img.decode === 'function' ? img.decode().catch(() => {}) : null;
         const finish = (): void => {
-          if (rec.disposed || rec.failed) return;
-          void createImageBitmap(img)
+          if (rec.disposed || rec.failed || !rec.img) return;
+          const sourceImg = rec.img;
+          void createImageBitmap(sourceImg)
             .then((bmp) => {
               if (rec.disposed) {
                 bmp.close?.();
                 return;
               }
               rec.bitmap = bmp;
+              detachDecodedImageElement(sourceImg);
+              rec.img = null;
             })
             .catch(() => {
               // Fall back cleanly to HTMLImageElement when ImageBitmap decoding fails
@@ -102,6 +129,7 @@ export function createLoadedImageRecord(src: string): LoadedImageRecord | null {
       }
     };
     img.onerror = () => {
+      if (rec.disposed || rec.bitmap !== null) return;
       rec.failed = true;
     };
     if (isCrossOriginAssetUrl(resolvedSrc)) {

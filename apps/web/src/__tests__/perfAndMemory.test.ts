@@ -302,6 +302,70 @@ describe('Client Performance, Memory & Responsiveness Guarantees', () => {
     expect(createdBitmaps[0]!.close).toHaveBeenCalledTimes(1);
   });
 
+  it('detaches HTMLImageElement via removeAttribute("src") after ImageBitmap decode without triggering onerror', async () => {
+    const removedAttrs: string[] = [];
+    const created: Array<{
+      src: string;
+      onload: (() => void) | null;
+      onerror: (() => void) | null;
+      srcSetToEmpty: boolean;
+    }> = [];
+
+    class SafeTeardownFakeImage {
+      private _src = '';
+      decoding = '';
+      naturalWidth = 512;
+      naturalHeight = 512;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      srcSetToEmpty = false;
+
+      constructor() {
+        created.push(this);
+      }
+
+      get src(): string {
+        return this._src;
+      }
+
+      set src(v: string) {
+        this._src = v;
+        if (v === '') {
+          this.srcSetToEmpty = true;
+          this.onerror?.();
+        }
+      }
+
+      removeAttribute(name: string): void {
+        removedAttrs.push(name);
+        if (name === 'src') this._src = '';
+      }
+    }
+
+    const fakeBmp = { width: 512, height: 512, close: vi.fn() };
+    vi.stubGlobal('Image', SafeTeardownFakeImage);
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => fakeBmp),
+    );
+
+    const cache = new ArenaAssetCache({ maxStageCache: 1, maxBossCache: 1 });
+    cache.getStageImage('crownhold_keep');
+    const img = created[0]!;
+    img.onload?.();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(img.srcSetToEmpty).toBe(false);
+    expect(img.onload).toBeNull();
+    expect(img.onerror).toBeNull();
+    expect(removedAttrs).toContain('src');
+    // Texture remains valid & unpoisoned after img detachment
+    expect(cache.getStageImage('crownhold_keep')).toBe(fakeBmp);
+    cache.dispose();
+    expect(fakeBmp.close).toHaveBeenCalledTimes(1);
+  });
+
   it('evicts prior-locale announcer audio on setLocale, bounds story pool, and releases src on dispose', () => {
     const created: TrackingMediaAudio[] = [];
     let now = 1000;

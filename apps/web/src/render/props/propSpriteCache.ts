@@ -8,7 +8,7 @@ import {
 
 export const MAX_PROP_SPRITE_CACHE = 64;
 
-const propSpriteCache = new CelSpriteLruCache(MAX_PROP_SPRITE_CACHE);
+const propSpriteCache = new CelSpriteLruCache(MAX_PROP_SPRITE_CACHE, 'prop');
 
 export function clearPropSpriteCache(ctx?: CanvasRenderingContext2D): void {
   propSpriteCache.clear(ctx);

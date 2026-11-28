@@ -1,5 +1,13 @@
 import type { MapVisualTheme } from '../arenaTheme.js';
 import {
+  clampOffscreenDimensions,
+  computeSurfaceBytes,
+  isMobileVramEnvironment,
+  registerVramSurface,
+  touchVramSurface,
+  unregisterVramSurface,
+} from '../vramBudget.js';
+import {
   createOffscreen2d,
   hashUnit,
   quantizeBeltBakeScale,
@@ -33,6 +41,7 @@ export interface CachedRoadTilePair {
   readonly height: number;
 }
 
+const BELT_ROAD_VRAM_ID = 'belt:road-tiles';
 const groundTileCacheByCtx = new WeakMap<CanvasRenderingContext2D, CachedRoadTilePair>();
 const extraCacheCleaners = new Set<(ctx: CanvasRenderingContext2D) => void>();
 
@@ -43,6 +52,7 @@ export function registerPanoramaCacheCleaner(fn: (ctx: CanvasRenderingContext2D)
 export function clearBeltScrollRoadCache(ctx: CanvasRenderingContext2D): void {
   const existing = groundTileCacheByCtx.get(ctx);
   if (existing) {
+    unregisterVramSurface(ctx, BELT_ROAD_VRAM_ID);
     releaseOffscreenSurface(existing.chunkA);
     releaseOffscreenSurface(existing.chunkB);
     groundTileCacheByCtx.delete(ctx);
@@ -65,31 +75,42 @@ export function getOrBakeRoadTileSurface(
   const hKey = Math.max(160, Math.min(480, Math.round(totalH / 16) * 16));
   const laneKey = Math.max(96, Math.min(384, Math.round(laneSpan / 16) * 16));
   const bakeScale = quantizeBeltBakeScale(dpr, profile);
-  const key = `${biome.variant}:${hKey}:${laneKey}@${bakeScale}`;
+  const mobile = isMobileVramEnvironment();
+  const key = `${biome.variant}:${hKey}:${laneKey}@${bakeScale}:${mobile ? 'm' : 'd'}`;
   const existing = groundTileCacheByCtx.get(ctx);
-  if (existing && existing.key === key) return existing;
+  if (existing && existing.key === key) {
+    touchVramSurface(ctx, BELT_ROAD_VRAM_ID);
+    return existing;
+  }
 
-  const pxW = Math.round(BELT_ROAD_TILE_W * bakeScale);
-  const pxH = Math.round(hKey * bakeScale);
-  const offA = createOffscreen2d(pxW, pxH);
-  const offB = createOffscreen2d(pxW, pxH);
+  const rawW = Math.round(BELT_ROAD_TILE_W * bakeScale);
+  const rawH = Math.round(hKey * bakeScale);
+  const dims = mobile
+    ? clampOffscreenDimensions(rawW, rawH)
+    : { width: rawW, height: rawH, clamped: false };
+  const offA = createOffscreen2d(dims.width, dims.height);
+  const offB = createOffscreen2d(dims.width, dims.height);
   if (!offA || !offB) {
     releaseOffscreenSurface(offA?.surface);
     releaseOffscreenSurface(offB?.surface);
     return null;
   }
 
+  const sx = dims.clamped ? dims.width / BELT_ROAD_TILE_W : bakeScale;
+  const sy = dims.clamped ? dims.height / hKey : bakeScale;
+
   offA.ctx.save();
-  if (bakeScale !== 1) offA.ctx.scale(bakeScale, bakeScale);
+  if (sx !== 1 || sy !== 1) offA.ctx.scale(sx, sy);
   paintMatteGroundFieldTile(offA.ctx, BELT_ROAD_TILE_W, hKey, laneKey, biome, 0);
   offA.ctx.restore();
 
   offB.ctx.save();
-  if (bakeScale !== 1) offB.ctx.scale(bakeScale, bakeScale);
+  if (sx !== 1 || sy !== 1) offB.ctx.scale(sx, sy);
   paintMatteGroundFieldTile(offB.ctx, BELT_ROAD_TILE_W, hKey, laneKey, biome, 1);
   offB.ctx.restore();
 
   if (existing) {
+    unregisterVramSurface(ctx, BELT_ROAD_VRAM_ID);
     releaseOffscreenSurface(existing.chunkA);
     releaseOffscreenSurface(existing.chunkB);
   }
@@ -101,5 +122,15 @@ export function getOrBakeRoadTileSurface(
     height: hKey,
   };
   groundTileCacheByCtx.set(ctx, baked);
+  registerVramSurface(ctx, {
+    id: BELT_ROAD_VRAM_ID,
+    surface: [offA.surface, offB.surface],
+    bytes: computeSurfaceBytes(dims.width, dims.height) * 2,
+    onEvict: () => {
+      if (groundTileCacheByCtx.get(ctx) === baked) {
+        groundTileCacheByCtx.delete(ctx);
+      }
+    },
+  });
   return baked;
 }
