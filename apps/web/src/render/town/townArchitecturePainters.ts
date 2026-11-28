@@ -1,81 +1,197 @@
-import type {
-  ExpandedPveTownId,
-  TownCutawayFacadeStyle,
-  TownCutawayZone,
-  TownCycleLayer,
-  WalkableTownStageDef,
-} from '@monkeys-law/shared';
+import type { TownCycleLayer, WalkableTownStageDef } from '@monkeys-law/shared';
 import { CEL_INK } from '../arenaTheme.js';
+import { drawCelInkHatching, drawCelRivetRow } from '../mascot/celDetailPrimitives.js';
+import {
+  MUTED_FESTIVE_PENNANTS,
+  MUTED_REALM_PENNANTS,
+  TOWN_PALETTES,
+  getFacadeFill,
+  paintTownSkyAndVista,
+  type TownPalette,
+} from './townArchitectureDetails.js';
+import {
+  drawChimneyWithSmoke,
+  drawRecessedDoorway,
+  drawShingledRoof,
+  drawShutteredWindow,
+} from './townBuildingPrimitives.js';
+import { drawCutawayInterior, paintCutawayFacadeBody } from './townCutawayPainters.js';
+import {
+  drawBracketLantern,
+  drawFestoonGarland,
+  drawHangingShopSign,
+  drawStreetFurniture,
+  drawWallMountedPennant,
+} from './townStreetDetails.js';
+import { drawWayfarerVessel } from './townVesselPainter.js';
+
+export {
+  TOWN_PALETTES,
+  drawCutawayInterior,
+  drawWayfarerVessel,
+  getFacadeFill,
+  paintCutawayFacadeBody,
+};
+export type { TownPalette };
 
 export const TOWN_CHUNK_W = 1024;
 export const TOWN_BACKDROP_H = 320;
 
-export interface TownPalette {
-  readonly skyTop: string;
-  readonly skyBot: string;
-  readonly farSilhouette: string;
-  readonly wallFill: string;
-  readonly roofFill: string;
-  readonly accent: string;
-  readonly vesselColor: string;
+interface HouseSlot {
+  readonly x: number;
+  readonly w: number;
+  readonly h: number;
+  readonly roofMode: 'gable' | 'dome' | 'hip';
 }
 
-export const TOWN_PALETTES: Readonly<Record<ExpandedPveTownId, TownPalette>> = {
-  town_oakhaven: {
-    skyTop: '#6C847B',
-    skyBot: '#C4BE9E',
-    farSilhouette: '#556354',
-    wallFill: '#8B775C',
-    roofFill: '#5E3C2B',
-    accent: '#22C55E',
-    vesselColor: '#7C4D2B',
-  },
-  town_frosthearth: {
-    skyTop: '#4A647B',
-    skyBot: '#A4B9C6',
-    farSilhouette: '#44596B',
-    wallFill: '#6E8190',
-    roofFill: '#DCEAF2',
-    accent: '#38BDF8',
-    vesselColor: '#475569',
-  },
-  town_sunspire_oasis: {
-    skyTop: '#816B79',
-    skyBot: '#E0B984',
-    farSilhouette: '#896248',
-    wallFill: '#B89267',
-    roofFill: '#D97706',
-    accent: '#F59E0B',
-    vesselColor: '#C2410C',
-  },
-  town_cinder_undercity: {
-    skyTop: '#2D2030',
-    skyBot: '#6B3B28',
-    farSilhouette: '#36273B',
-    wallFill: '#453D4B',
-    roofFill: '#292524',
-    accent: '#F97316',
-    vesselColor: '#57534E',
-  },
-  town_brass_anchorage: {
-    skyTop: '#263545',
-    skyBot: '#607685',
-    farSilhouette: '#2E3D4D',
-    wallFill: '#566472',
-    roofFill: '#B45309',
-    accent: '#14B8A6',
-    vesselColor: '#92400E',
-  },
-  town_starlight_cloister: {
-    skyTop: '#241D38',
-    skyBot: '#564778',
-    farSilhouette: '#31274A',
-    wallFill: '#4B4363',
-    roofFill: '#1E1B4B',
-    accent: '#A855F7',
-    vesselColor: '#4338CA',
-  },
-};
+function buildHouseSlots(town: WalkableTownStageDef, chunkIdx: number): readonly HouseSlot[] {
+  const isSunspire = town.townId === 'town_sunspire_oasis';
+  const isCinder = town.townId === 'town_cinder_undercity';
+  const heights = [126, 152, 114, 144] as const;
+  const widths = [166, 180, 156, 174] as const;
+  const xs = [26, 266, 526, 764] as const;
+  return xs.map((x, i) => {
+    const shift = (i + chunkIdx) % 4;
+    const roofMode: 'gable' | 'dome' | 'hip' = isSunspire
+      ? shift % 2 === 0
+        ? 'dome'
+        : 'hip'
+      : isCinder
+        ? 'hip'
+        : 'gable';
+    return {
+      x,
+      w: widths[shift]!,
+      h: heights[shift]!,
+      roofMode,
+    };
+  });
+}
+
+function drawBrassAstrolabeLandmark(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  ctx.save();
+  ctx.strokeStyle = '#8C744A';
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 68, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 44, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 1.6;
+  for (let s = 0; s < 8; s++) {
+    const a = (s / 8) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44);
+    ctx.lineTo(cx + Math.cos(a) * 68, cy + Math.sin(a) * 68);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function paintFrontierHouse(
+  ctx: CanvasRenderingContext2D,
+  slot: HouseSlot,
+  groundY: number,
+  pal: TownPalette,
+  town: WalkableTownStageDef,
+  cycleLayer: TownCycleLayer,
+  idx: number,
+): void {
+  const topY = groundY - slot.h;
+  const isSnowy = town.townId === 'town_frosthearth';
+  const isCloister = town.townId === 'town_starlight_cloister';
+  const paneGlow = cycleLayer === 'cycle2_crisis' ? '#E8B86D' : '#F5DE9E';
+
+  // Stone/brick chimney rising behind roof
+  if (slot.roofMode !== 'dome') {
+    const chX = idx % 2 === 0 ? slot.x + slot.w - 36 : slot.x + 18;
+    drawChimneyWithSmoke(ctx, chX, topY - 40, 18, 34, pal.stone);
+  }
+
+  // Main exterior wall + 2-tone cel right shadow + ink hatching
+  ctx.fillStyle = pal.wallFill;
+  ctx.fillRect(slot.x, topY, slot.w, slot.h);
+  ctx.fillStyle = pal.wallShade;
+  ctx.fillRect(slot.x + slot.w * 0.72, topY, slot.w * 0.28, slot.h);
+  drawCelInkHatching(ctx, slot.x + slot.w * 0.74, topY + 14, slot.w * 0.22, slot.h - 36, 7, 0.8);
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 2.4;
+  ctx.strokeRect(slot.x, topY, slot.w, slot.h);
+
+  // Stone foundation plinth with masonry joints
+  ctx.fillStyle = pal.stone;
+  ctx.fillRect(slot.x, groundY - 20, slot.w, 20);
+  ctx.strokeRect(slot.x, groundY - 20, slot.w, 20);
+  ctx.lineWidth = 1.4;
+  for (let mx = slot.x + 28; mx < slot.x + slot.w - 14; mx += 30) {
+    ctx.beginPath();
+    ctx.moveTo(mx, groundY - 20);
+    ctx.lineTo(mx, groundY);
+    ctx.stroke();
+  }
+
+  // Half-timber vertical pilasters & upper story cross-beam
+  ctx.fillStyle = pal.timber;
+  ctx.lineWidth = 1.8;
+  ctx.fillRect(slot.x + 4, topY, 8, slot.h - 20);
+  ctx.strokeRect(slot.x + 4, topY, 8, slot.h - 20);
+  ctx.fillRect(slot.x + slot.w - 12, topY, 8, slot.h - 20);
+  ctx.strokeRect(slot.x + slot.w - 12, topY, 8, slot.h - 20);
+  if (slot.h >= 122) {
+    const midY = topY + Math.round(slot.h * 0.45);
+    ctx.fillRect(slot.x, midY, slot.w, 7);
+    ctx.strokeRect(slot.x, midY, slot.w, 7);
+  }
+
+  // Pitched shingled/tiled roof with cast eave drop shadow
+  drawShingledRoof(
+    ctx,
+    slot.x,
+    topY,
+    slot.w,
+    slot.roofMode === 'dome' ? 32 : 28,
+    pal.roofFill,
+    pal.roofShade,
+    slot.roofMode,
+    isSnowy,
+  );
+
+  // Recessed arched/framed doorway with stone entry steps
+  const doorOnLeft = idx % 2 === 0;
+  const doorX = doorOnLeft ? slot.x + 26 : slot.x + slot.w - 60;
+  drawRecessedDoorway(
+    ctx,
+    doorX,
+    groundY,
+    34,
+    52,
+    pal.timber,
+    pal.stone,
+    isCloister || slot.roofMode === 'dome' || idx % 2 === 0,
+  );
+
+  // Shuttered warm-glowing windows (varied layout per building)
+  const lowerWinX = doorOnLeft ? slot.x + slot.w - 58 : slot.x + 28;
+  drawShutteredWindow(ctx, lowerWinX, groundY - 62, 28, 28, paneGlow, pal.roofShade);
+  if (slot.h >= 122) {
+    drawShutteredWindow(ctx, slot.x + 28, topY + 18, 24, 24, paneGlow, pal.roofShade);
+    drawShutteredWindow(ctx, slot.x + slot.w - 54, topY + 18, 24, 24, paneGlow, pal.roofShade);
+  }
+
+  // Wall-bracket-mounted wrought-iron lantern & optional hanging shop signboard
+  drawBracketLantern(
+    ctx,
+    slot.x + slot.w,
+    topY + 34,
+    1,
+    town.cycleVariants[cycleLayer].lanternBrightness * 0.22,
+  );
+  if (idx % 2 === 1) {
+    drawHangingShopSign(ctx, slot.x, topY + 42, -1, pal.timber);
+  }
+}
 
 export function paintTownBackdropChunk(
   ctx: CanvasRenderingContext2D,
@@ -89,197 +205,73 @@ export function paintTownBackdropChunk(
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  ctx.fillStyle = pal.skyTop;
-  ctx.fillRect(0, 0, TOWN_CHUNK_W, h * 0.56);
-  ctx.fillStyle = pal.skyBot;
-  ctx.fillRect(0, h * 0.56, TOWN_CHUNK_W, h * 0.44);
-  ctx.save();
-  ctx.globalAlpha = cycleLayer === 'cycle2_crisis' ? 0.24 : 0.14;
-  ctx.fillStyle = variant.lightingTintHex;
-  ctx.fillRect(0, 0, TOWN_CHUNK_W, h);
-  ctx.restore();
+  paintTownSkyAndVista(ctx, town, pal, cycleLayer, chunkIdx, TOWN_CHUNK_W, h);
 
-  ctx.fillStyle = pal.farSilhouette;
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.4;
-  for (let i = 0; i < 4; i++) {
-    const bx = i * 256 + 32;
-    const bh = 90 + ((i + chunkIdx) % 3) * 34;
-    if (town.townId === 'town_brass_anchorage' && i === 2) {
-      ctx.beginPath();
-      ctx.arc(bx + 90, h - 120, 74, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(bx + 90, h - 120, 48, 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (town.townId === 'town_frosthearth' && cycleLayer !== 'cycle1_veiled' && i === 1) {
-      ctx.strokeStyle = '#FACC15';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(0, h * 0.28);
-      ctx.quadraticCurveTo(TOWN_CHUNK_W * 0.5, h * 0.14, TOWN_CHUNK_W, h * 0.28);
-      ctx.stroke();
-      ctx.strokeStyle = CEL_INK;
-      ctx.lineWidth = 2.4;
-    } else if (town.townId === 'town_sunspire_oasis') {
-      ctx.beginPath();
-      ctx.arc(bx + 70, h - bh, 52, Math.PI, 0);
-      ctx.lineTo(bx + 122, h);
-      ctx.lineTo(bx + 18, h);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      // Rich cel-vector town street house: stone plinth, timber pilasters, pitched gable roof & warm windows
-      const topY = h - bh;
-      ctx.fillStyle = pal.farSilhouette;
-      ctx.fillRect(bx, topY, 152, bh);
-      ctx.fillStyle = 'rgba(24, 20, 18, 0.16)';
-      ctx.fillRect(bx + 114, topY, 38, bh);
-      ctx.strokeRect(bx, topY, 152, bh);
-      // Stone plinth & timber frame beams
-      ctx.fillStyle = '#3F3A36';
-      ctx.fillRect(bx, h - 18, 152, 18);
-      ctx.strokeRect(bx, h - 18, 152, 18);
-      ctx.fillStyle = pal.roofFill;
-      ctx.beginPath();
-      ctx.moveTo(bx - 12, topY + 2);
-      ctx.lineTo(bx + 76, topY - 26);
-      ctx.lineTo(bx + 164, topY + 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // Warm glowing multi-pane cel windows
-      ctx.fillStyle = cycleLayer === 'cycle2_crisis' ? '#F59E0B' : '#FDE68A';
-      for (const wx of [bx + 26, bx + 98]) {
-        ctx.fillRect(wx, topY + 22, 26, 28);
-        ctx.strokeRect(wx, topY + 22, 26, 28);
-        ctx.beginPath();
-        ctx.moveTo(wx + 13, topY + 22);
-        ctx.lineTo(wx + 13, topY + 50);
-        ctx.moveTo(wx, topY + 36);
-        ctx.lineTo(wx + 26, topY + 36);
-        ctx.stroke();
+  if (town.townId === 'town_brass_anchorage') {
+    drawBrassAstrolabeLandmark(ctx, 620, h - 142);
+  }
+
+  const slots = buildHouseSlots(town, chunkIdx);
+  for (let i = 0; i < slots.length; i++) {
+    const slot = slots[i]!;
+    paintFrontierHouse(ctx, slot, h, pal, town, cycleLayer, i);
+    const next = slots[i + 1];
+    if (next) {
+      const gapStart = slot.x + slot.w;
+      const gapW = next.x - gapStart;
+      drawStreetFurniture(ctx, gapStart, gapW, h, pal, i + chunkIdx);
+      // Warm eaves-hung festoon lantern/bunting garlands strictly anchored roof-to-roof
+      const eaveY0 = h - slot.h + 4;
+      const eaveY1 = h - next.h + 4;
+      if (variant.bannerMood !== 'tense_evacuation') {
+        drawFestoonGarland(
+          ctx,
+          slot.x + slot.w + 8,
+          eaveY0,
+          next.x - 8,
+          eaveY1,
+          4,
+          variant.bannerMood === 'festive_veil',
+        );
       }
-      // Hanging street lantern bracket beside house
-      ctx.fillStyle = '#FDE047';
-      ctx.beginPath();
-      ctx.arc(bx + 162, topY + 26, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = pal.farSilhouette;
     }
   }
 
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.2;
-  if (variant.bannerMood === 'festive_veil') {
-    const colors = ['#EF4444', '#FACC15', '#38BDF8', '#22C55E'];
-    for (let x = 24; x < TOWN_CHUNK_W; x += 64) {
-      ctx.fillStyle = colors[(x / 64) % colors.length]!;
-      ctx.beginPath();
-      ctx.moveTo(x, h - 134);
-      ctx.lineTo(x + 28, h - 134);
-      ctx.lineTo(x + 14, h - 108);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-  } else if (variant.bannerMood === 'tense_evacuation') {
-    for (let x = 80; x < TOWN_CHUNK_W; x += 256) {
-      ctx.fillStyle = '#78350F';
-      ctx.fillRect(x, h - 54, 68, 54);
-      ctx.strokeRect(x, h - 54, 68, 54);
-      ctx.fillStyle = '#DC2626';
-      ctx.fillRect(x + 18, h - 42, 32, 22);
-      ctx.strokeRect(x + 18, h - 42, 32, 22);
+  // Anchored cycle-mood heraldry or grounded barricades (ZERO floating unanchored banners!)
+  if (variant.bannerMood === 'tense_evacuation') {
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i]!;
+      const bx = slot.x + slot.w + 10;
+      if (bx + 54 > TOWN_CHUNK_W) continue;
+      ctx.fillStyle = '#6B523B';
+      ctx.fillRect(bx, h - 34, 52, 34);
+      ctx.strokeStyle = CEL_INK;
+      ctx.lineWidth = 2.0;
+      ctx.strokeRect(bx, h - 34, 52, 34);
+      ctx.fillStyle = '#82534D';
+      ctx.fillRect(bx + 10, h - 25, 32, 12);
+      ctx.strokeRect(bx + 10, h - 25, 32, 12);
+      drawCelRivetRow(ctx, bx + 6, h - 30, bx + 46, h - 30, 3, 1.3, '#B8A68A');
     }
   } else {
-    const six = ['#22C55E', '#38BDF8', '#FACC15', '#F97316', '#14B8A6', '#A855F7'];
-    for (let i = 0; i < 6; i++) {
-      const bx = 64 + i * 160;
-      ctx.fillStyle = six[i]!;
-      ctx.beginPath();
-      ctx.moveTo(bx, h - 156);
-      ctx.lineTo(bx + 26, h - 156);
-      ctx.lineTo(bx + 26, h - 88);
-      ctx.lineTo(bx + 13, h - 74);
-      ctx.lineTo(bx, h - 88);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+    const palette =
+      variant.bannerMood === 'festive_veil' ? MUTED_FESTIVE_PENNANTS : MUTED_REALM_PENNANTS;
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i]!;
+      const wallMidX = slot.x + slot.w * 0.5;
+      const mountY = h - slot.h + 18;
+      drawWallMountedPennant(
+        ctx,
+        wallMidX,
+        mountY,
+        20,
+        36,
+        palette[(i + chunkIdx * 2) % palette.length]!,
+      );
+      if (variant.bannerMood === 'astral_dawn' && i < 2) {
+        const extraX = slot.x + slot.w - 22;
+        drawWallMountedPennant(ctx, extraX, mountY + 4, 16, 30, palette[(i + 4) % palette.length]!);
+      }
     }
   }
-}
-
-export function drawCutawayInterior(
-  ctx: CanvasRenderingContext2D,
-  zone: TownCutawayZone,
-  groundY: number,
-): void {
-  const topY = groundY - zone.height;
-  ctx.save();
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.8;
-  ctx.fillStyle = zone.facadeStyle === 'astral_refectory' ? '#2E2646' : '#4A3628';
-  ctx.fillRect(zone.x, topY, zone.width, zone.height);
-  ctx.strokeRect(zone.x, topY, zone.width, zone.height);
-
-  ctx.fillStyle = zone.facadeStyle === 'boiler_shop' ? '#F97316' : '#FDE047';
-  ctx.globalAlpha = 0.24;
-  ctx.fillRect(zone.x + 28, topY + 26, Math.max(36, zone.width - 56), zone.height - 40);
-  ctx.globalAlpha = 1;
-
-  ctx.fillStyle = '#33241A';
-  ctx.fillRect(zone.x + 12, topY + zone.height * 0.48, zone.width - 24, 10);
-  ctx.strokeRect(zone.x + 12, topY + zone.height * 0.48, zone.width - 24, 10);
-  ctx.restore();
-}
-
-export function getFacadeFill(style: TownCutawayFacadeStyle): readonly [string, string] {
-  switch (style) {
-    case 'timber_inn':
-      return ['#8B5E3C', '#5C3A21'];
-    case 'stone_hall':
-      return ['#64748B', '#334155'];
-    case 'silk_teahouse':
-      return ['#B45309', '#0F766E'];
-    case 'boiler_shop':
-      return ['#44403C', '#9A3412'];
-    case 'harbor_tavern':
-      return ['#475569', '#0F766E'];
-    case 'astral_refectory':
-      return ['#4338CA', '#1E1B4B'];
-  }
-}
-
-export function drawWayfarerVessel(
-  ctx: CanvasRenderingContext2D,
-  town: WalkableTownStageDef,
-  pal: TownPalette,
-): void {
-  const x = town.caravanDockX;
-  const y = town.groundY - 6;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.8;
-  ctx.lineJoin = 'round';
-  ctx.fillStyle = pal.vesselColor;
-  ctx.beginPath();
-  ctx.roundRect(-78, -56, 156, 48, 12);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = pal.accent;
-  ctx.beginPath();
-  ctx.arc(0, -56, 66, Math.PI, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#FACC15';
-  ctx.beginPath();
-  ctx.arc(78, -32, 9, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
 }

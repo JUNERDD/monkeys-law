@@ -1,17 +1,36 @@
+import { clamp } from '@monkeys-law/shared';
 import type {
   ConservedEpochState,
   PackedPlayer,
   TownCycleLayer,
   TownInteractivePropDef,
+  TownInteractivePropKind,
   WalkableTownStageDef,
 } from '@monkeys-law/shared';
 import type { WorldBounds } from '../arena/types.js';
-import { CANVAS_FONT_BADGE, CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
+import { CANVAS_FONT_BADGE, CEL_INK } from '../arenaTheme.js';
 import { isOutsideViewport, measureCachedTextWidth } from '../canvasRenderUtils.js';
 import { CEL_GROUND_SHADOW } from '../mascot/celArtStyle.js';
 import { drawTownPropShape, isTownAlcoveSealRadiating } from './townPropPainters.js';
 
 export { isTownAlcoveSealRadiating };
+
+export interface TownWorldRect {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+const PROMPT_PILL_H = 24;
+const PROMPT_KEYCAP_W = 28;
+const PROMPT_BADGE_TEXT = '[E]';
+
+function getPropShadowRadii(kind: TownInteractivePropKind): readonly [number, number] {
+  if (kind === 'curio_cart' || kind === 'rift_gate') return [38, 9];
+  if (kind === 'bounty_board' || kind === 'ink_wall' || kind === 'secret_alcove') return [33, 8];
+  return [27, 7.5];
+}
 
 export function isTownPropVisibleInCycle(
   prop: TownInteractivePropDef,
@@ -51,9 +70,64 @@ export function findNearestInteractableTownProp(
   return best;
 }
 
+function resolvePromptLayout(
+  ctx: CanvasRenderingContext2D,
+  town: WalkableTownStageDef,
+  prop: TownInteractivePropDef,
+  viewport: WorldBounds | undefined,
+  time: number,
+  locale: 'en' | 'zh-CN',
+): { label: string; worldX: number; worldTop: number; pillW: number } {
+  const label = locale === 'zh-CN' ? prop.labelZh : prop.label;
+  const labelW = measureCachedTextWidth(ctx, CANVAS_FONT_BADGE, label);
+  const pillW = Math.max(92, PROMPT_KEYCAP_W + labelW + 22);
+  const wy = resolveTownPropWorldY(town, prop);
+  const bob = Math.sin(time * 5.5) * 2.2;
+  const rawX = prop.x;
+  const worldX = viewport
+    ? clamp(rawX, viewport.left + pillW * 0.5 + 8, viewport.right - pillW * 0.5 - 8)
+    : rawX;
+  const rawTop = wy - 102 + bob;
+  const worldTop = viewport ? Math.max(viewport.top + 52, rawTop) : rawTop;
+  return { label, worldX, worldTop, pillW };
+}
+
+/**
+ * Computes the active `[E]` world interaction prompt AABB so NPC bark repulsion never
+ * collides with or buries the player's interaction prompt.
+ */
+export function computeActiveTownPropPromptRect(
+  ctx: CanvasRenderingContext2D,
+  town: WalkableTownStageDef,
+  cycleLayer: TownCycleLayer,
+  localPlayer: PackedPlayer | null,
+  viewport: WorldBounds | undefined,
+  nowMs: number,
+  locale: 'en' | 'zh-CN',
+): TownWorldRect | null {
+  const nearest = findNearestInteractableTownProp(town, cycleLayer, localPlayer);
+  if (!nearest) return null;
+  const wy = resolveTownPropWorldY(town, nearest);
+  if (isOutsideViewport(viewport, nearest.x, wy - 36, 90, 120)) return null;
+  const { worldX, worldTop, pillW } = resolvePromptLayout(
+    ctx,
+    town,
+    nearest,
+    viewport,
+    nowMs * 0.001,
+    locale,
+  );
+  return {
+    left: worldX - pillW * 0.5,
+    top: worldTop,
+    right: worldX + pillW * 0.5,
+    bottom: worldTop + PROMPT_PILL_H,
+  };
+}
+
 /**
  * Draws all visible interactive town props (all 11 `TOWN_INTERACTIVE_PROP_KINDS`) with soft
- * cel ground shadows, proximity highlight ring, and bilingual `[E]` prompt pill.
+ * cel ground shadows, warm brass focus ring, and parchment/obsidian `[E]` prompt pill.
  */
 export function drawWalkableTownProps(
   ctx: CanvasRenderingContext2D,
@@ -75,42 +149,84 @@ export function drawWalkableTownProps(
     const wy = resolveTownPropWorldY(town, prop);
     if (isOutsideViewport(viewport, prop.x, wy - 36, 90, 120)) continue;
 
+    const [srx, sry] = getPropShadowRadii(prop.kind);
     ctx.save();
     ctx.translate(prop.x, wy);
 
     ctx.fillStyle = CEL_GROUND_SHADOW;
     ctx.beginPath();
-    ctx.ellipse(0, 3, 28, 7.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 3, srx, sry, 0, 0, Math.PI * 2);
     ctx.fill();
 
     const isFocused = nearest?.propId === prop.propId;
     if (isFocused) {
-      ctx.strokeStyle = CANVAS_GOLD;
-      ctx.lineWidth = 3.2;
+      ctx.save();
+      ctx.strokeStyle = '#E6B84C';
+      ctx.globalAlpha = 0.85;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.ellipse(0, 3, 36, 11, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 3, srx + 8, sry + 3.2, 0, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
     }
 
     drawTownPropShape(ctx, prop.kind, time, cycleLayer, plantedSealsCount);
 
     if (isFocused) {
-      const label = locale === 'zh-CN' ? prop.labelZh : prop.label;
-      const promptText = `[E] ${label}`;
-      ctx.font = CANVAS_FONT_BADGE;
-      const pillW = Math.max(82, measureCachedTextWidth(ctx, CANVAS_FONT_BADGE, promptText) + 20);
-      const pillY = -98 + Math.sin(time * 6) * 2.5;
-      ctx.fillStyle = '#FFFDF5';
+      const { label, worldX, worldTop, pillW } = resolvePromptLayout(
+        ctx,
+        town,
+        prop,
+        viewport,
+        time,
+        locale,
+      );
+      const localX = worldX - prop.x;
+      const localTop = worldTop - wy;
+      const left = localX - pillW * 0.5;
+
+      // Drop shadow + warm parchment pill with obsidian cel trim
+      ctx.fillStyle = 'rgba(24, 20, 18, 0.28)';
+      ctx.beginPath();
+      ctx.roundRect(left + 2, localTop + 3, pillW, PROMPT_PILL_H, 8);
+      ctx.fill();
+
+      ctx.fillStyle = '#F5EDE0';
       ctx.strokeStyle = CEL_INK;
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.roundRect(-pillW * 0.5, pillY, pillW, 22, 8);
+      ctx.roundRect(left, localTop, pillW, PROMPT_PILL_H, 8);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = CEL_INK;
-      ctx.textAlign = 'center';
+
+      ctx.strokeStyle = '#D4C2A3';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(left + 2.5, localTop + 2.5, pillW - 5, PROMPT_PILL_H - 5, 6);
+      ctx.stroke();
+
+      // Obsidian keycap badge containing `[E]`
+      ctx.fillStyle = '#231F1D';
+      ctx.strokeStyle = CEL_INK;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(left + 4, localTop + 3.5, PROMPT_KEYCAP_W, PROMPT_PILL_H - 7, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = CANVAS_FONT_BADGE;
       ctx.textBaseline = 'middle';
-      ctx.fillText(promptText, 0, pillY + 11.5);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#F5D68A';
+      ctx.fillText(
+        PROMPT_BADGE_TEXT,
+        left + 4 + PROMPT_KEYCAP_W * 0.5,
+        localTop + PROMPT_PILL_H * 0.5 + 0.5,
+      );
+
+      ctx.fillStyle = CEL_INK;
+      ctx.textAlign = 'left';
+      ctx.fillText(label, left + PROMPT_KEYCAP_W + 10, localTop + PROMPT_PILL_H * 0.5 + 0.5);
     }
 
     ctx.restore();
