@@ -1,12 +1,21 @@
-import {
-  SKETCH_ATTACHMENT_LABELS,
-  SKETCH_KINDS,
-  SKETCH_KIND_LABELS,
-  buildCanonicalSketchStrokes,
-  clamp,
-} from '@monkeys-law/shared';
+import { SKETCH_KINDS, SKETCH_KIND_LABELS, clamp } from '@monkeys-law/shared';
 import type { PackedPlayer } from '@monkeys-law/shared';
 import { CEL_INK } from '../mascot/celArtStyle.js';
+import {
+  BADGE_PILL_FONT,
+  DRAFT_BOUNDS_DASH,
+  INK_GUARD_DASH,
+  SOLID_LINE_DASH,
+  WHEEL_IDLE_FONT,
+  WHEEL_RADIUS,
+  WHEEL_SECTORS,
+  WHEEL_SELECTED_FONT,
+  getCachedCanonicalStrokes,
+  getFreehandBadgeText,
+  getWheelBadgeText,
+  getWheelTintColor,
+  measureCachedTextWidth,
+} from './sketchOverlayCache.js';
 import {
   getActiveSketchDraft,
   pruneAndGetPeelEffects,
@@ -23,9 +32,8 @@ function drawBadgePill(
   textColor: string,
 ): void {
   ctx.save();
-  ctx.font = '900 12px "Fredoka", "Nunito", system-ui, sans-serif';
-  const metrics = ctx.measureText(text);
-  const w = Math.max(68, metrics.width + 18);
+  ctx.font = BADGE_PILL_FONT;
+  const w = Math.max(68, measureCachedTextWidth(ctx, text) + 18);
   const h = 24;
   ctx.fillStyle = bgColor;
   ctx.strokeStyle = CEL_INK;
@@ -53,7 +61,7 @@ function drawInkGuardAura(
   ctx.translate(localPlayer.x, localPlayer.y);
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 5;
-  ctx.setLineDash([10, 7]);
+  ctx.setLineDash(INK_GUARD_DASH as number[]);
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.stroke();
@@ -103,24 +111,23 @@ function drawFreehandDraft(
 
     ctx.strokeStyle = draft.canAfford ? draft.accentColor : '#FF595E';
     ctx.lineWidth = 2;
-    ctx.setLineDash([6, 5]);
+    ctx.setLineDash(DRAFT_BOUNDS_DASH as number[]);
     ctx.strokeRect(
       bounds.minX - 6,
       bounds.minY - 6,
       Math.max(24, bounds.width + 12),
       Math.max(24, bounds.height + 12),
     );
-    ctx.setLineDash([]);
+    ctx.setLineDash(SOLID_LINE_DASH as number[]);
 
-    const kindLabel = SKETCH_KIND_LABELS[kind][locale];
-    const attLabel =
-      attachment !== 'none' ? ` · ${SKETCH_ATTACHMENT_LABELS[attachment][locale]}` : '';
-    const wallTag = stats.peeledFromWall ? ' -25%' : '';
-    const text = draft.canAfford
-      ? `${kindLabel}${attLabel} · ${stats.chalkCost}${wallTag}`
-      : locale === 'zh-CN'
-        ? `灵墨不足 (${stats.chalkCost})`
-        : `LOW INK (${stats.chalkCost})`;
+    const text = getFreehandBadgeText(
+      kind,
+      attachment,
+      stats.chalkCost,
+      stats.peeledFromWall,
+      draft.canAfford,
+      locale,
+    );
     drawBadgePill(
       ctx,
       bounds.centerX,
@@ -147,31 +154,29 @@ function drawGamepadWheelDraft(
   localPlayer: PackedPlayer,
   locale: 'en' | 'zh-CN',
 ): void {
-  const wheelR = 76;
   const cx = localPlayer.x;
   const cy = localPlayer.y - 12;
-  const step = (Math.PI * 2) / SKETCH_KINDS.length;
 
   ctx.save();
   ctx.fillStyle = 'rgba(13, 22, 17, 0.84)';
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 3.2;
   ctx.beginPath();
-  ctx.arc(cx, cy, wheelR, 0, Math.PI * 2);
+  ctx.arc(cx, cy, WHEEL_RADIUS, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   for (let i = 0; i < SKETCH_KINDS.length; i++) {
-    const startA = i * step - Math.PI * 0.5 - step * 0.5;
-    const endA = startA + step;
-    const midA = (startA + endA) * 0.5;
+    const sector = WHEEL_SECTORS[i]!;
     const selected = i === draft.selectedIndex;
 
     if (selected) {
-      ctx.fillStyle = draft.canAfford ? `${draft.color}40` : 'rgba(239, 68, 68, 0.35)';
+      ctx.fillStyle = draft.canAfford ? getWheelTintColor(draft.color) : 'rgba(239, 68, 68, 0.35)';
       ctx.beginPath();
       ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, wheelR - 3, startA, endA);
+      ctx.arc(cx, cy, WHEEL_RADIUS - 3, sector.startA, sector.endA);
       ctx.closePath();
       ctx.fill();
     }
@@ -180,32 +185,26 @@ function drawGamepadWheelDraft(
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(startA) * wheelR, cy + Math.sin(startA) * wheelR);
+    ctx.lineTo(cx + sector.edgeX, cy + sector.edgeY);
     ctx.stroke();
 
     const kind = SKETCH_KINDS[i]!;
-    const lx = cx + Math.cos(midA) * (wheelR * 0.62);
-    const ly = cy + Math.sin(midA) * (wheelR * 0.62);
-    ctx.font = selected
-      ? '900 11px "Fredoka", system-ui, sans-serif'
-      : '700 10px "Fredoka", system-ui, sans-serif';
+    ctx.font = selected ? WHEEL_SELECTED_FONT : WHEEL_IDLE_FONT;
     ctx.fillStyle = selected ? '#FEF08A' : '#CBD5E1';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(SKETCH_KIND_LABELS[kind][locale], lx, ly);
+    ctx.fillText(SKETCH_KIND_LABELS[kind][locale], cx + sector.labelX, cy + sector.labelY);
   }
 
-  // Ghost preview silhouette at target world offset
   const previewX = localPlayer.x + draft.offsetX;
   const previewY = localPlayer.y + draft.offsetY;
   const halfSpan = 28 + draft.sizeRatio * 48;
-  const strokes = buildCanonicalSketchStrokes(draft.kind, draft.attachment);
+  const strokes = getCachedCanonicalStrokes(draft.kind, draft.attachment);
   ctx.save();
   ctx.translate(previewX, previewY);
   ctx.globalAlpha = 0.85;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (const stroke of strokes) {
+  for (let s = 0; s < strokes.length; s++) {
+    const stroke = strokes[s]!;
     ctx.beginPath();
     ctx.moveTo(stroke[0]!.x * halfSpan, stroke[0]!.y * halfSpan);
     for (let j = 1; j < stroke.length; j++) {
@@ -220,13 +219,11 @@ function drawGamepadWheelDraft(
   }
   ctx.restore();
 
-  const att =
-    draft.attachment !== 'none' ? ` · ${SKETCH_ATTACHMENT_LABELS[draft.attachment][locale]}` : '';
-  const badge = `${SKETCH_KIND_LABELS[draft.kind][locale]}${att} · ${draft.chalkCost}`;
+  const badge = getWheelBadgeText(draft.kind, draft.attachment, draft.chalkCost, locale);
   drawBadgePill(
     ctx,
     cx,
-    cy - wheelR - 18,
+    cy - WHEEL_RADIUS - 18,
     badge,
     draft.canAfford ? '#16241b' : '#4c1414',
     draft.canAfford ? '#FEF08A' : '#FDA4AF',
@@ -240,7 +237,6 @@ export function drawSketchWorldOverlays(
   nowMs: number,
   locale: 'en' | 'zh-CN',
 ): void {
-  // 1) Peel-from-wall elastic materialization FX for all players
   const peelEffects = pruneAndGetPeelEffects(nowMs);
   for (let i = 0; i < peelEffects.length; i++) {
     const fx = peelEffects[i]!;
@@ -252,7 +248,6 @@ export function drawSketchWorldOverlays(
     ctx.save();
     ctx.translate(fx.worldX, fx.worldY);
     ctx.globalAlpha = alpha;
-    // Elastic curl skew mimicking peeling chalk off a flat surface into 2D physical reality
     ctx.transform(popScale, (1 - t) * 0.22, -(1 - t) * 0.16, popScale, 0, -(1 - t) * 10);
 
     ctx.strokeStyle = CEL_INK;
@@ -280,17 +275,14 @@ export function drawSketchWorldOverlays(
     ctx.restore();
   }
 
-  // 2) Active local sketching / gamepad wheel preview
   const draft = getActiveSketchDraft();
-  if (!draft) return;
+  if (!draft || !localPlayer || localPlayer.lifecycle !== 'ALIVE') return;
 
-  if (localPlayer && localPlayer.lifecycle === 'ALIVE') {
-    drawInkGuardAura(ctx, localPlayer, draft.color, nowMs);
-  }
+  drawInkGuardAura(ctx, localPlayer, draft.color, nowMs);
 
   if (draft.mode === 'freehand') {
     drawFreehandDraft(ctx, draft, locale);
-  } else if (localPlayer) {
+  } else {
     drawGamepadWheelDraft(ctx, draft, localPlayer, locale);
   }
 }

@@ -53,6 +53,7 @@ export type ActiveSketchDraft = ActiveFreehandSketchDraft | ActiveGamepadWheelDr
 interface SketchRenderState {
   displayMode: SketchDisplayMode;
   readonly defs: Map<string, SketchVectorDef>;
+  readonly platformDefs: Map<string, SketchVectorDef>;
   readonly peelEffects: ActivePeelFx[];
   activeDraft: ActiveSketchDraft | null;
 }
@@ -60,9 +61,37 @@ interface SketchRenderState {
 const store: SketchRenderState = {
   displayMode: 'stylized',
   defs: new Map(),
+  platformDefs: new Map(),
   peelEffects: [],
   activeDraft: null,
 };
+
+let nextDefRevision = 1;
+const defRevisions = new WeakMap<SketchVectorDef, number>();
+let cacheInvalidator: (() => void) | null = null;
+
+export function setSketchCacheInvalidator(fn: (() => void) | null): void {
+  cacheInvalidator = fn;
+}
+
+export function getSketchDefCacheRev(def: SketchVectorDef): number {
+  return defRevisions.get(def) ?? 0;
+}
+
+function storeDef(def: SketchVectorDef): void {
+  if (store.defs.has(def.id)) {
+    store.defs.delete(def.id);
+  }
+  store.defs.set(def.id, def);
+  store.platformDefs.set(`skp_${def.id}`, def);
+  defRevisions.set(def, nextDefRevision++);
+  while (store.defs.size > MAX_STORED_SKETCHES) {
+    const oldestKey = store.defs.keys().next().value;
+    if (!oldestKey) break;
+    store.defs.delete(oldestKey);
+    store.platformDefs.delete(`skp_${oldestKey}`);
+  }
+}
 
 export function setSketchDisplayMode(mode: SketchDisplayMode | undefined): void {
   store.displayMode = mode === 'raw' ? 'raw' : 'stylized';
@@ -76,18 +105,13 @@ export function syncRoomSketches(
   sketches: readonly SketchVectorDef[] | undefined,
   displayMode?: SketchDisplayMode,
 ): void {
-  if (displayMode !== undefined) {
-    setSketchDisplayMode(displayMode);
-  }
-  if (!sketches) return;
+  setSketchDisplayMode(displayMode ?? 'stylized');
+  store.defs.clear();
+  store.platformDefs.clear();
+  cacheInvalidator?.();
+  if (!sketches || sketches.length === 0) return;
   for (let i = 0; i < sketches.length; i++) {
-    const def = sketches[i]!;
-    store.defs.set(def.id, def);
-  }
-  while (store.defs.size > MAX_STORED_SKETCHES) {
-    const oldestKey = store.defs.keys().next().value;
-    if (!oldestKey) break;
-    store.defs.delete(oldestKey);
+    storeDef(sketches[i]!);
   }
 }
 
@@ -97,12 +121,7 @@ export function registerDefinedSketch(
   worldY: number,
   nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now(),
 ): void {
-  store.defs.set(sketch.id, sketch);
-  while (store.defs.size > MAX_STORED_SKETCHES) {
-    const oldestKey = store.defs.keys().next().value;
-    if (!oldestKey) break;
-    store.defs.delete(oldestKey);
-  }
+  storeDef(sketch);
   store.peelEffects.push({
     sketch,
     worldX,
@@ -121,8 +140,7 @@ export function getSketchDefById(id: string | undefined | null): SketchVectorDef
 }
 
 export function getSketchDefForPlatformId(platformId: string): SketchVectorDef | null {
-  if (!platformId.startsWith('skp_')) return null;
-  return store.defs.get(platformId.slice(4)) ?? null;
+  return store.platformDefs.get(platformId) ?? null;
 }
 
 export function setActiveSketchDraft(draft: ActiveSketchDraft | null): void {
@@ -146,7 +164,10 @@ export function pruneAndGetPeelEffects(nowMs: number): readonly ActivePeelFx[] {
 }
 
 export function clearSketchRenderStore(): void {
+  store.displayMode = 'stylized';
   store.defs.clear();
+  store.platformDefs.clear();
   store.peelEffects.length = 0;
   store.activeDraft = null;
+  cacheInvalidator?.();
 }

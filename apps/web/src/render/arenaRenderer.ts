@@ -229,6 +229,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     this.prevAttractTimeSec = null;
     this.camera.reset();
     clearAirWallBarrierState(this.ctx);
+    clearSketchSpriteCache(this.ctx);
   }
 
   dispose(): void {
@@ -236,7 +237,6 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     clearStaticPlatformCache(this.ctx);
     clearBeltScrollRoadCache(this.ctx);
     clearVfxSpriteCaches();
-    clearSketchSpriteCache();
     this.rectCache.dispose();
   }
 

@@ -1,75 +1,159 @@
 import { buildCanonicalSketchStrokes, clamp } from '@monkeys-law/shared';
-import type { PackedPlatform, SketchVectorDef } from '@monkeys-law/shared';
+import type { PackedPlatform, SketchDisplayMode, SketchVectorDef } from '@monkeys-law/shared';
+import { CelSpriteLruCache } from '../celSpriteCacheUtils.js';
+import type { CachedCelSprite } from '../celSpriteCacheUtils.js';
 import { CEL_INK } from '../mascot/celArtStyle.js';
 import type { FighterHandRig } from '../mascot/mascotTypes.js';
 import { drawMeleeSwingSmear } from '../weapons/meleeWeapons.js';
 import {
   getSketchDefById,
+  getSketchDefCacheRev,
   getSketchDefForPlatformId,
   getSketchDisplayMode,
+  setSketchCacheInvalidator,
 } from './sketchStore.js';
 import { paintSketchToContext } from './sketchVectorPaint.js';
 
-const MAX_SPRITE_CACHE_ENTRIES = 64;
+export const MAX_SPRITE_CACHE_ENTRIES = 64;
 
-interface CachedSketchSprite {
-  readonly canvas: HTMLCanvasElement | OffscreenCanvas;
-  readonly logicalW: number;
-  readonly logicalH: number;
+const SCOPE_LASER_DASH: readonly number[] = [7, 5];
+
+function createFallbackPlatformDef(
+  id: string,
+  kind: 'platform' | 'wall' | 'spring',
+  color: string,
+  accentColor: string,
+  aspectRatio: number,
+): SketchVectorDef {
+  return Object.freeze({
+    id,
+    ownerId: 'arena',
+    kind,
+    attachment: 'none',
+    weaponKind: null,
+    color,
+    accentColor,
+    sizeRatio: 0.5,
+    aspectRatio,
+    peeledFromWall: false,
+    strokes: Object.freeze(buildCanonicalSketchStrokes(kind, 'none')),
+  });
 }
 
-const spriteCache = new Map<string, CachedSketchSprite>();
+const FALLBACK_INK_PLATFORM_DEF = createFallbackPlatformDef(
+  '__fallback_ink_platform',
+  'platform',
+  '#FDE047',
+  '#F97316',
+  4,
+);
+const FALLBACK_INK_WALL_DEF = createFallbackPlatformDef(
+  '__fallback_ink_wall',
+  'wall',
+  '#67E8F9',
+  '#0EA5E9',
+  0.25,
+);
+const FALLBACK_INK_SPRING_DEF = createFallbackPlatformDef(
+  '__fallback_ink_spring',
+  'spring',
+  '#86EFAC',
+  '#10B981',
+  2.5,
+);
 
-function createScratchSurface(
-  pixelW: number,
-  pixelH: number,
-): { canvas: HTMLCanvasElement | OffscreenCanvas; ctx: CanvasRenderingContext2D } | null {
-  if (typeof OffscreenCanvas !== 'undefined') {
-    const off = new OffscreenCanvas(pixelW, pixelH);
-    const ctx = off.getContext('2d') as unknown as CanvasRenderingContext2D | null;
-    if (ctx) return { canvas: off, ctx };
+const spriteCache = new CelSpriteLruCache(MAX_SPRITE_CACHE_ENTRIES);
+
+interface CachedKeySlot {
+  rev: number;
+  displayMode: SketchDisplayMode;
+  qw: number;
+  qh: number;
+  scale: number;
+  key: string;
+}
+
+const defKeySlotCache = new WeakMap<SketchVectorDef, CachedKeySlot>();
+
+function resolveSketchSpriteKey(
+  def: SketchVectorDef,
+  rev: number,
+  displayMode: SketchDisplayMode,
+  qw: number,
+  qh: number,
+  scale: number,
+): string {
+  const slot = defKeySlotCache.get(def);
+  if (
+    slot &&
+    slot.rev === rev &&
+    slot.displayMode === displayMode &&
+    slot.qw === qw &&
+    slot.qh === qh &&
+    slot.scale === scale
+  ) {
+    return slot.key;
   }
-  if (typeof document !== 'undefined') {
-    const el = document.createElement('canvas');
-    el.width = pixelW;
-    el.height = pixelH;
-    const ctx = el.getContext('2d');
-    if (ctx) return { canvas: el, ctx };
+  const key = `${rev}:${def.id}:${displayMode}:${qw}x${qh}@${scale}`;
+  if (slot) {
+    slot.rev = rev;
+    slot.displayMode = displayMode;
+    slot.qw = qw;
+    slot.qh = qh;
+    slot.scale = scale;
+    slot.key = key;
+  } else {
+    defKeySlotCache.set(def, { rev, displayMode, qw, qh, scale, key });
   }
-  return null;
+  return key;
+}
+
+const reusableBakeSpec = {
+  width: 0,
+  height: 0,
+  originX: 0,
+  originY: 0,
+  rasterScale: 1,
+  requireFullCanvas2d: true,
+};
+let pendingBakeDef: SketchVectorDef | null = null;
+let pendingBakeW = 0;
+let pendingBakeH = 0;
+let pendingBakeMode: SketchDisplayMode = 'stylized';
+
+function bakePendingSketch(targetCtx: CanvasRenderingContext2D): void {
+  if (!pendingBakeDef) return;
+  paintSketchToContext(targetCtx, pendingBakeDef, pendingBakeW, pendingBakeH, pendingBakeMode);
 }
 
 function getOrBakeSketchSprite(
+  ctx: CanvasRenderingContext2D,
   def: SketchVectorDef,
   logicalW: number,
   logicalH: number,
   maxSpriteScale = 2,
-): CachedSketchSprite | null {
+): CachedCelSprite | null {
   const displayMode = getSketchDisplayMode();
   const qw = Math.max(24, Math.round(logicalW / 4) * 4);
   const qh = Math.max(24, Math.round(logicalH / 4) * 4);
   const scale = clamp(maxSpriteScale, 1, 2);
-  const key = `${def.id}:${displayMode}:${qw}x${qh}@${scale}`;
-  const hit = spriteCache.get(key);
-  if (hit) return hit;
+  const rev = getSketchDefCacheRev(def);
+  const key = resolveSketchSpriteKey(def, rev, displayMode, qw, qh, scale);
 
-  const surface = createScratchSurface(Math.ceil(qw * scale), Math.ceil(qh * scale));
-  if (!surface) return null;
-
-  surface.ctx.save();
-  surface.ctx.scale(scale, scale);
-  surface.ctx.translate(qw * 0.5, qh * 0.5);
-  paintSketchToContext(surface.ctx, def, qw, qh, displayMode);
-  surface.ctx.restore();
-
-  const entry: CachedSketchSprite = { canvas: surface.canvas, logicalW: qw, logicalH: qh };
-  spriteCache.set(key, entry);
-  while (spriteCache.size > MAX_SPRITE_CACHE_ENTRIES) {
-    const oldest = spriteCache.keys().next().value;
-    if (!oldest) break;
-    spriteCache.delete(oldest);
+  reusableBakeSpec.width = qw;
+  reusableBakeSpec.height = qh;
+  reusableBakeSpec.originX = qw * 0.5;
+  reusableBakeSpec.originY = qh * 0.5;
+  reusableBakeSpec.rasterScale = scale;
+  pendingBakeDef = def;
+  pendingBakeW = qw;
+  pendingBakeH = qh;
+  pendingBakeMode = displayMode;
+  try {
+    return spriteCache.getOrBake(ctx, key, reusableBakeSpec, bakePendingSketch);
+  } finally {
+    pendingBakeDef = null;
   }
-  return entry;
 }
 
 export function drawHeldSketchWeapon(
@@ -104,7 +188,7 @@ export function drawHeldSketchWeapon(
     ctx.save();
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.58)';
     ctx.lineWidth = 1.8;
-    ctx.setLineDash([7, 5]);
+    ctx.setLineDash(SCOPE_LASER_DASH as number[]);
     ctx.beginPath();
     ctx.moveTo(logicalW * 0.45, -2);
     ctx.lineTo(logicalW * 0.45 + 150, -2);
@@ -112,15 +196,15 @@ export function drawHeldSketchWeapon(
     ctx.restore();
   }
 
-  const sprite = getOrBakeSketchSprite(def, logicalW, logicalH, maxSpriteScale);
+  const sprite = getOrBakeSketchSprite(ctx, def, logicalW, logicalH, maxSpriteScale);
   const drawOffsetX = def.kind === 'explosive' ? logicalW * 0.14 : logicalW * 0.24;
   if (sprite) {
     ctx.drawImage(
-      sprite.canvas as CanvasImageSource,
-      drawOffsetX - sprite.logicalW * 0.5,
-      -sprite.logicalH * 0.5,
-      sprite.logicalW,
-      sprite.logicalH,
+      sprite.surface,
+      drawOffsetX + sprite.offsetX,
+      sprite.offsetY,
+      sprite.width,
+      sprite.height,
     );
   } else {
     ctx.translate(drawOffsetX, 0);
@@ -149,22 +233,13 @@ export function drawInkSketchPlatform(
   maxSpriteScale = 2,
 ): void {
   const def = getSketchDefForPlatformId(plat.id);
-  const fallbackKind =
-    plat.styleTag === 'ink_wall' ? 'wall' : plat.styleTag === 'ink_spring' ? 'spring' : 'platform';
-  const effectiveDef: SketchVectorDef = def ?? {
-    id: plat.id,
-    ownerId: 'arena',
-    kind: fallbackKind,
-    attachment: 'none',
-    weaponKind: null,
-    color: fallbackKind === 'spring' ? '#86EFAC' : fallbackKind === 'wall' ? '#67E8F9' : '#FDE047',
-    accentColor:
-      fallbackKind === 'spring' ? '#10B981' : fallbackKind === 'wall' ? '#0EA5E9' : '#F97316',
-    sizeRatio: 0.5,
-    aspectRatio: plat.w / Math.max(1, plat.h),
-    peeledFromWall: false,
-    strokes: buildCanonicalSketchStrokes(fallbackKind, 'none'),
-  };
+  const effectiveDef: SketchVectorDef =
+    def ??
+    (plat.styleTag === 'ink_wall'
+      ? FALLBACK_INK_WALL_DEF
+      : plat.styleTag === 'ink_spring'
+        ? FALLBACK_INK_SPRING_DEF
+        : FALLBACK_INK_PLATFORM_DEF);
 
   ctx.save();
   if (plat.styleTag === 'ink_spring') {
@@ -174,15 +249,9 @@ export function drawInkSketchPlatform(
 
   const padW = plat.w + 18;
   const padH = Math.max(plat.h + 18, 28);
-  const sprite = getOrBakeSketchSprite(effectiveDef, padW, padH, maxSpriteScale);
+  const sprite = getOrBakeSketchSprite(ctx, effectiveDef, padW, padH, maxSpriteScale);
   if (sprite) {
-    ctx.drawImage(
-      sprite.canvas as CanvasImageSource,
-      -sprite.logicalW * 0.5,
-      -sprite.logicalH * 0.5,
-      sprite.logicalW,
-      sprite.logicalH,
-    );
+    ctx.drawImage(sprite.surface, sprite.offsetX, sprite.offsetY, sprite.width, sprite.height);
   } else {
     paintSketchToContext(ctx, effectiveDef, padW, padH, getSketchDisplayMode());
   }
@@ -200,6 +269,12 @@ export function drawInkSketchPlatform(
   ctx.restore();
 }
 
-export function clearSketchSpriteCache(): void {
-  spriteCache.clear();
+export function clearSketchSpriteCache(ctx?: CanvasRenderingContext2D): void {
+  spriteCache.clear(ctx);
 }
+
+export function getSketchSpriteCacheSize(ctx?: CanvasRenderingContext2D): number {
+  return spriteCache.size(ctx);
+}
+
+setSketchCacheInvalidator(() => clearSketchSpriteCache());
