@@ -28,8 +28,9 @@ export interface BossRigDrawParams {
 }
 
 const MAX_RIG_CACHE_ENTRIES = 64;
+const MAX_MINION_CACHE_ENTRIES = 72;
 const bossRigLru = new CelSpriteLruCache(MAX_RIG_CACHE_ENTRIES, 'boss-rig-parts');
-const minionRigLru = new CelSpriteLruCache(48, 'minion-rig-parts');
+const minionRigLru = new CelSpriteLruCache(MAX_MINION_CACHE_ENTRIES, 'minion-rig-parts');
 
 export function clearBossRigCache(ctx?: CanvasRenderingContext2D): void {
   bossRigLru.clear(ctx);
@@ -101,6 +102,58 @@ export function drawCachedRigPart(
   if (!drawn) {
     bakeFn(ctx);
   }
+}
+
+/**
+ * Scales `drawCachedRigPart` cleanly from quantized `qr` to exact runtime radius `r` so cached
+ * OffscreenCanvas sprites never mismatch bounds while keeping hitFlashScratch bypass exact.
+ */
+export function drawScaledRigPart(
+  ctx: CanvasRenderingContext2D,
+  tier: 'boss' | 'minion',
+  cacheKey: string,
+  r: number,
+  worldWMult: number,
+  worldHMult: number,
+  originXMult: number,
+  originYMult: number,
+  bakeFn: (targetCtx: CanvasRenderingContext2D, radius: number) => void,
+  maxSpriteScale = 2,
+): void {
+  if (isHitFlashScratchContext(ctx)) {
+    bakeFn(ctx, r);
+    return;
+  }
+  const qr = quantizeRigRadius(r);
+  const lru = tier === 'boss' ? bossRigLru : minionRigLru;
+  const worldW = qr * worldWMult;
+  const worldH = qr * worldHMult;
+  const rawScale = resolveCelContextScale(ctx);
+  const rasterScale = quantizeEntityRasterScale(rawScale, worldW, worldH, maxSpriteScale);
+  const sprite = lru.getOrBake(
+    ctx,
+    `${cacheKey}:${qr}@${rasterScale}`,
+    {
+      width: worldW,
+      height: worldH,
+      originX: qr * originXMult,
+      originY: qr * originYMult,
+      rasterScale,
+    },
+    (c) => bakeFn(c, qr),
+  );
+  if (!sprite) {
+    bakeFn(ctx, r);
+    return;
+  }
+  const ratio = r / qr;
+  ctx.drawImage(
+    sprite.surface,
+    sprite.offsetX * ratio,
+    sprite.offsetY * ratio,
+    sprite.width * ratio,
+    sprite.height * ratio,
+  );
 }
 
 export function computeWeaponWindupBoost(p: PackedPlayer): number {

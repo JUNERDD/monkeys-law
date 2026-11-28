@@ -234,7 +234,7 @@ export function drawPlayersLayer(
         if (!isEnemyRig && handRig && handPalette) {
           drawCartoonHand(ctx, handRig.back, visualR, handPalette, 'back');
         }
-        drawFighterMascotBody(ctx, p, visualR, edgePanic, time, true, scratchRigCtx);
+        drawFighterMascotBody(ctx, p, visualR, edgePanic, time, false, scratchRigCtx);
         drawVectorCelRimAccent(ctx, visualR, theme);
 
         if (p.lifecycle === 'ALIVE' && visibleWeapon && handRig) {

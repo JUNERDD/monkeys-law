@@ -1,20 +1,25 @@
 import type { EnemyArchetypeId, PackedPlayer } from '@monkeys-law/shared';
-import { CEL_INK, isActorMoving } from './celArtStyle.js';
+import { CEL_INK, CEL_INNER_LINE, isActorMoving } from './celArtStyle.js';
+import { drawCelMetalBevel, drawCelRivetRow, strokeCelContour } from './celDetailPrimitives.js';
+import {
+  drawCelArmoredTorso,
+  drawCelBladeSheen,
+  drawCelCloakShape,
+  drawCelGlowingVisor,
+  drawCelGreavePair,
+  drawCelPauldron,
+} from './celRigPrimitives.js';
 import {
   computeWeaponWindupAngle,
   computeWeaponWindupBoost,
   drawEliteTelegraphArc,
+  drawScaledRigPart,
   sampleSecondaryLag,
 } from './bossRigCache.js';
-import {
-  drawChancelleryBailiff,
-  drawCinderBoilerGuard,
-  drawDarkClone,
-  drawHeavyGreaves,
-  drawSiegeBrute,
-  drawSkyRelayInterceptor,
-  drawTreasureMimic,
-} from './celEliteRigsExtra.js';
+import { drawAbyssShade, drawFrostSentinel, drawTreasureMimic } from './celEliteRigsArcane.js';
+import { drawNecromancerAdept, drawSiegeBrute } from './celEliteRigsExtra.js';
+import { drawChancelleryBailiff, drawSkyRelayInterceptor } from './celEliteRigsTribunal.js';
+import { drawCinderBoilerGuard, drawDarkClone } from './celEliteRigsVanguard.js';
 
 export type Tier2EliteId =
   | 'bastion_knight'
@@ -51,212 +56,131 @@ function drawBastionKnight(
   r: number,
   time: number,
   deadEyes: boolean,
+  maxScale: number,
 ): void {
   const stride = isActorMoving(p) ? Math.sin(time * 14) * r * 0.16 : 0;
   const lag = sampleSecondaryLag(p.id, -p.vx * 0.002 + Math.sin(time * 5) * 0.2, 18, 0.72);
   drawEliteTelegraphArc(ctx, r, '#EAB308', computeWeaponWindupBoost(p) > 1.1);
-  drawHeavyGreaves(ctx, r, stride, '#2D3748');
+  drawCelGreavePair(ctx, r, stride, '#475569', '#1E293B', '#EAB308', 3.0);
 
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 3.2;
+  ctx.save();
   ctx.lineJoin = 'round';
-  ctx.fillStyle = '#52525B';
-  ctx.fillRect(-r * 0.52, -r * 1.45, r * 0.1, r * 1.65);
-  ctx.strokeRect(-r * 0.52, -r * 1.45, r * 0.1, r * 1.65);
-  ctx.fillStyle = '#B91C1C';
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.46, -r * 1.42);
-  ctx.quadraticCurveTo(-r * 0.95, -r * 1.28 + lag * r * 0.25, -r * 1.18, -r * 0.92 + lag * r * 0.3);
-  ctx.lineTo(-r * 0.84, -r * 0.88);
-  ctx.lineTo(-r * 0.46, -r * 0.96);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#4A5568';
-  ctx.beginPath();
-  ctx.roundRect(-r * 0.52, -r * 0.74, r * 1.04, r * 1.38, r * 0.16);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = deadEyes ? '#EF4444' : '#EAB308';
-  ctx.fillRect(-r * 0.08, -r * 0.46, r * 0.52, r * 0.12);
-
   ctx.fillStyle = '#64748B';
-  ctx.beginPath();
-  ctx.moveTo(r * 0.34, -r * 0.92);
-  ctx.lineTo(r * 0.98, -r * 0.92);
-  ctx.lineTo(r * 1.04, r * 0.76);
-  ctx.lineTo(r * 0.68, r * 0.98);
-  ctx.lineTo(r * 0.34, r * 0.76);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#EAB308';
-  ctx.fillRect(r * 0.62, -r * 0.78, r * 0.14, r * 1.48);
-  ctx.fillRect(r * 0.42, -r * 0.12, r * 0.54, r * 0.14);
-}
-
-function drawFrostSentinel(
-  ctx: CanvasRenderingContext2D,
-  p: PackedPlayer,
-  r: number,
-  time: number,
-  deadEyes: boolean,
-): void {
-  const hover = Math.sin(time * 4) * r * 0.08;
-  drawEliteTelegraphArc(ctx, r, '#BAE6FD', computeWeaponWindupBoost(p) > 1.1);
-  ctx.save();
-  ctx.translate(0, hover);
+  ctx.fillRect(-r * 0.56, -r * 1.48, r * 0.11, r * 1.7);
   ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 3.1;
-  ctx.lineJoin = 'round';
-  ctx.fillStyle = '#0369A1';
+  ctx.lineWidth = 2.8;
+  ctx.strokeRect(-r * 0.56, -r * 1.48, r * 0.11, r * 1.7);
+  ctx.fillStyle = '#F59E0B';
   ctx.beginPath();
-  ctx.moveTo(-r * 0.42, -r * 0.55);
-  ctx.lineTo(r * 0.42, -r * 0.55);
-  ctx.lineTo(r * 0.58, r * 0.88);
-  ctx.lineTo(0, r * 0.72);
-  ctx.lineTo(-r * 0.6, r * 0.88);
-  ctx.closePath();
+  ctx.arc(-r * 0.5, -r * 1.54, r * 0.1, 0, Math.PI * 2);
   ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#BAE6FD';
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.32, -r * 0.2);
-  ctx.lineTo(-r * 0.92, -r * 0.55);
-  ctx.lineTo(-r * 0.68, -r * 1.18);
-  ctx.lineTo(-r * 0.18, -r * 0.68);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#0EA5E9';
-  ctx.beginPath();
-  ctx.roundRect(-r * 0.34, -r * 0.96, r * 0.68, r * 0.56, 6);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = deadEyes ? '#EF4444' : '#E0F2FE';
-  ctx.fillRect(-r * 0.04, -r * 0.76, r * 0.36, r * 0.14);
-  ctx.fillStyle = '#7DD3FC';
-  ctx.fillRect(r * 0.58, -r * 1.1, r * 0.14, r * 1.9);
-  ctx.strokeRect(r * 0.58, -r * 1.1, r * 0.14, r * 1.9);
-  const spin = Math.sin(time * 4) * r * 0.1;
-  ctx.fillStyle = '#38BDF8';
-  ctx.beginPath();
-  ctx.moveTo(r * 0.65, -r * 1.54 + spin);
-  ctx.lineTo(r * 0.95, -r * 1.24 + spin);
-  ctx.lineTo(r * 0.65, -r * 0.96 + spin);
-  ctx.lineTo(r * 0.35, -r * 1.24 + spin);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  strokeCelContour(ctx, 2.2);
+  drawCelCloakShape(
+    ctx,
+    [
+      [-r * 0.48, -r * 1.44],
+      [-r * 1.18, -r * 1.02 + lag * r * 0.28],
+      [-r * 0.94, -r * 0.84 + lag * r * 0.18],
+      [-r * 0.48, -r * 0.94],
+    ],
+    [
+      [-r * 0.48, -r * 1.24],
+      [-r * 1.14, -r * 1.02 + lag * r * 0.28],
+      [-r * 0.94, -r * 0.84 + lag * r * 0.18],
+      [-r * 0.48, -r * 0.94],
+    ],
+    '#DC2626',
+    '#991B1B',
+    '#FDE047',
+    r * 0.85,
+  );
   ctx.restore();
-}
 
-function drawAbyssShade(
-  ctx: CanvasRenderingContext2D,
-  p: PackedPlayer,
-  r: number,
-  time: number,
-  deadEyes: boolean,
-): void {
-  const lag = sampleSecondaryLag(p.id, -p.vx * 0.0025, 22, 0.74);
-  drawEliteTelegraphArc(ctx, r, '#22D3EE', computeWeaponWindupBoost(p) > 1.1);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 3.0;
-  ctx.lineJoin = 'round';
-  ctx.fillStyle = '#312E81';
-  ctx.beginPath();
-  ctx.moveTo(r * 0.38, -r * 0.45);
-  ctx.quadraticCurveTo(-r * 0.25, -r * 0.5, -r * 1.22, r * 0.18 + lag * r * 0.35);
-  ctx.lineTo(-r * 0.62, r * 0.34);
-  ctx.lineTo(-r * 1.08, r * 0.72 + lag * r * 0.3);
-  ctx.lineTo(-r * 0.28, r * 0.54);
-  ctx.lineTo(-r * 0.58, r * 0.92);
-  ctx.lineTo(r * 0.46, r * 0.42);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#1E1B4B';
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.45, -r * 0.2);
-  ctx.lineTo(-r * 0.25, -r * 0.88);
-  ctx.lineTo(r * 0.64, -r * 0.38);
-  ctx.lineTo(r * 0.2, -r * 0.12);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = deadEyes ? '#EF4444' : '#22D3EE';
-  ctx.beginPath();
-  ctx.arc(r * 0.26, -r * 0.42, r * 0.09, 0, Math.PI * 2);
-  ctx.fill();
-  const swing = computeWeaponWindupAngle(p);
+  drawScaledRigPart(
+    ctx,
+    'minion',
+    'e:bastion',
+    r,
+    2.6,
+    2.8,
+    1.3,
+    1.4,
+    (c, qr) => {
+      drawCelArmoredTorso(
+        c,
+        -qr * 0.54,
+        -qr * 0.72,
+        qr * 1.08,
+        qr * 1.34,
+        qr * 0.18,
+        {
+          base: '#64748B',
+          shadow: '#334155',
+          rim: 'rgba(255, 250, 235, 0.48)',
+          trim: '#94A3B8',
+          belt: '#451A03',
+          buckle: '#EAB308',
+        },
+        3.1,
+        true,
+      );
+      drawCelPauldron(
+        c,
+        -qr * 0.52,
+        -qr * 0.22,
+        qr * 0.32,
+        qr * 0.26,
+        '#78869B',
+        '#334155',
+        '#EAB308',
+        2.7,
+      );
+      c.fillStyle = '#EAB308';
+      c.beginPath();
+      c.moveTo(-qr * 0.18, -qr * 0.72);
+      c.lineTo(qr * 0.08, -qr * 0.98);
+      c.lineTo(qr * 0.34, -qr * 0.72);
+      c.closePath();
+      c.fill();
+      strokeCelContour(c, 2.6);
+    },
+    maxScale,
+  );
+
+  drawCelGlowingVisor(ctx, -r * 0.08, -r * 0.48, r * 0.52, r * 0.13, '#FDE047', deadEyes);
+
+  const swing = computeWeaponWindupAngle(p) * 0.25;
   ctx.save();
-  ctx.translate(r * 0.36, r * 0.05);
+  ctx.translate(r * 0.68, 0);
   ctx.rotate(swing);
-  ctx.fillStyle = '#22D3EE';
+  ctx.fillStyle = '#78869B';
   ctx.beginPath();
-  ctx.arc(r * 0.42, 0, r * 0.68, -Math.PI * 0.52, Math.PI * 0.52);
-  ctx.quadraticCurveTo(r * 0.68, 0, r * 0.42, -r * 0.68);
+  ctx.moveTo(-r * 0.34, -r * 0.92);
+  ctx.lineTo(r * 0.34, -r * 0.92);
+  ctx.lineTo(r * 0.38, r * 0.76);
+  ctx.lineTo(0, r * 1.0);
+  ctx.lineTo(-r * 0.34, r * 0.76);
   ctx.closePath();
   ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawNecromancerAdept(
-  ctx: CanvasRenderingContext2D,
-  p: PackedPlayer,
-  r: number,
-  time: number,
-  deadEyes: boolean,
-): void {
-  const hover = Math.sin(time * 5) * r * 0.07;
-  drawEliteTelegraphArc(ctx, r, '#A3E635', computeWeaponWindupBoost(p) > 1.1);
-  ctx.save();
-  ctx.translate(0, hover);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(-r * 0.32, -r * 0.9, r * 0.26, r * 1.66);
+  drawCelMetalBevel(ctx, -r * 0.32, -r * 0.9, r * 0.64, r * 1.66);
+  ctx.fillStyle = '#EAB308';
+  ctx.fillRect(-r * 0.08, -r * 0.78, r * 0.16, r * 1.48);
+  ctx.fillRect(-r * 0.28, -r * 0.12, r * 0.56, r * 0.16);
   ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 3.0;
-  ctx.lineJoin = 'round';
-  ctx.fillStyle = '#4C1D95';
+  ctx.lineWidth = CEL_INNER_LINE;
+  ctx.strokeRect(-r * 0.08, -r * 0.78, r * 0.16, r * 1.48);
   ctx.beginPath();
-  ctx.moveTo(-r * 0.44, -r * 0.36);
-  ctx.lineTo(r * 0.44, -r * 0.36);
-  ctx.lineTo(r * 0.62, r * 0.9);
-  ctx.lineTo(-r * 0.62, r * 0.9);
+  ctx.moveTo(-r * 0.34, -r * 0.92);
+  ctx.lineTo(r * 0.34, -r * 0.92);
+  ctx.lineTo(r * 0.38, r * 0.76);
+  ctx.lineTo(0, r * 1.0);
+  ctx.lineTo(-r * 0.34, r * 0.76);
   ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#581C87';
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.46, -r * 0.34);
-  ctx.quadraticCurveTo(-r * 0.6, -r * 1.25, r * 0.14, -r * 1.55);
-  ctx.quadraticCurveTo(r * 0.45, -r * 1.0, r * 0.44, -r * 0.34);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = deadEyes ? '#EF4444' : '#A3E635';
-  ctx.fillRect(-r * 0.04, -r * 0.58, r * 0.16, r * 0.1);
-  ctx.fillRect(r * 0.18, -r * 0.58, r * 0.16, r * 0.1);
-  for (let i = 0; i < 2; i++) {
-    const ang = time * 5 + i * Math.PI;
-    const cx = Math.cos(ang) * r * 0.92;
-    const cy = -r * 0.18 + Math.sin(ang) * r * 0.32;
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 0.22);
-    ctx.lineTo(cx, cy);
-    ctx.stroke();
-    ctx.fillStyle = '#D6D3C4';
-    ctx.beginPath();
-    ctx.roundRect(cx - r * 0.16, cy - r * 0.2, r * 0.32, r * 0.38, 3);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#A3E635';
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.1, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  strokeCelContour(ctx, 3.1);
+  drawCelRivetRow(ctx, -r * 0.22, -r * 0.82, r * 0.22, -r * 0.82, 3, 1.7, '#FDE047');
+  drawCelBladeSheen(ctx, r * 0.28, -r * 0.84, r * 0.32, r * 0.66, 2.0, 'rgba(255,253,245,0.65)');
   ctx.restore();
 }
 
@@ -267,37 +191,38 @@ export function drawEliteRig(
   r: number,
   time: number,
   deadEyes: boolean,
+  maxSpriteScale = 2,
 ): void {
   switch (kind) {
     case 'bastion_knight':
-      drawBastionKnight(ctx, p, r, time, deadEyes);
+      drawBastionKnight(ctx, p, r, time, deadEyes, maxSpriteScale);
       return;
     case 'frost_sentinel':
-      drawFrostSentinel(ctx, p, r, time, deadEyes);
+      drawFrostSentinel(ctx, p, r, time, deadEyes, maxSpriteScale);
       return;
     case 'abyss_shade':
       drawAbyssShade(ctx, p, r, time, deadEyes);
       return;
     case 'necromancer_adept':
-      drawNecromancerAdept(ctx, p, r, time, deadEyes);
+      drawNecromancerAdept(ctx, p, r, time, deadEyes, maxSpriteScale);
       return;
     case 'siege_brute':
-      drawSiegeBrute(ctx, p, r, time, deadEyes);
+      drawSiegeBrute(ctx, p, r, time, deadEyes, maxSpriteScale);
       return;
     case 'treasure_mimic':
-      drawTreasureMimic(ctx, p, r, time, deadEyes);
+      drawTreasureMimic(ctx, p, r, time, deadEyes, maxSpriteScale);
       return;
     case 'dark_clone':
-      drawDarkClone(ctx, p, r, time, deadEyes);
+      drawDarkClone(ctx, p, r, time, deadEyes, maxSpriteScale);
       return;
     case 'cinder_boiler_guard':
-      drawCinderBoilerGuard(ctx, p, r, time, deadEyes);
+      drawCinderBoilerGuard(ctx, p, r, time, deadEyes, maxSpriteScale);
       return;
     case 'sky_relay_interceptor':
-      drawSkyRelayInterceptor(ctx, p, r, time, deadEyes);
+      drawSkyRelayInterceptor(ctx, p, r, time, deadEyes, maxSpriteScale);
       return;
     case 'chancellery_bailiff':
-      drawChancelleryBailiff(ctx, p, r, time, deadEyes);
+      drawChancelleryBailiff(ctx, p, r, time, deadEyes, maxSpriteScale);
       return;
   }
 }

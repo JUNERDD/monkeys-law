@@ -1,124 +1,216 @@
-import { CEL_INK, isActorMoving } from './celArtStyle.js';
+import { CEL_INK, drawCelSpecularDot, isActorMoving } from './celArtStyle.js';
+import {
+  drawCelFourPointStar,
+  drawCelGemFacets,
+  drawCelHighlightRim,
+  drawCelMetalBevel,
+  drawCelRivetRow,
+  strokeCelContour,
+} from './celDetailPrimitives.js';
+import {
+  drawCelBladeSheen,
+  drawCelGauntlet,
+  drawCelGlowingVisor,
+  drawCelGreavePair,
+  drawCelPauldron,
+} from './celRigPrimitives.js';
 import {
   computeWeaponWindupAngle,
-  drawCachedRigPart,
+  drawScaledRigPart,
   isRigPartEnabled,
-  quantizeRigRadius,
   type BossRigDrawParams,
 } from './bossRigCache.js';
 
+export { drawBrigandWeldRig } from './celBossRigBrigand.js';
 export { drawThornveilRig } from './celBossRigThornveil.js';
 
 /** 1. Warden Crag (`iron_gate_colossus`) — Inverted-trapezoid fortress gatekeeper. */
 export function drawWardenCragRig(params: BossRigDrawParams): void {
   const { ctx, p, r, time, phase, partMask, isCycle2, deadEyes, maxSpriteScale } = params;
-  const qr = quantizeRigRadius(r);
   const stride = isActorMoving(p) ? Math.sin(time * 10) * r * 0.14 : 0;
   const swing = computeWeaponWindupAngle(p) * 0.5;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  // Stone pillar legs (zero cartoon boots)
-  ctx.fillStyle = '#334155';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 3.4;
-  ctx.fillRect(-r * 0.62 - stride, r * 0.56, r * 0.44, r * 0.52);
-  ctx.strokeRect(-r * 0.62 - stride, r * 0.56, r * 0.44, r * 0.52);
-  ctx.fillRect(r * 0.18 + stride, r * 0.56, r * 0.44, r * 0.52);
-  ctx.strokeRect(r * 0.18 + stride, r * 0.56, r * 0.44, r * 0.52);
+  // Articulated stone-and-iron armored greaves with knee guards & gold rivets
+  drawCelGreavePair(ctx, r, stride, '#475569', '#1E293B', '#94A3B8', 3.4, 1.24);
 
-  // Part 0: Back brazier / welder rig
+  // Part 0: Riveted iron back brazier / flame cage
   if (isRigPartEnabled(partMask, 0)) {
-    ctx.fillStyle = '#475569';
+    ctx.fillStyle = '#526072';
     ctx.beginPath();
-    ctx.roundRect(-r * 1.04, -r * 0.92, r * 0.36, r * 0.96, 5);
+    ctx.roundRect(-r * 1.06, -r * 0.94, r * 0.38, r * 0.98, 5);
     ctx.fill();
-    ctx.stroke();
+    drawCelMetalBevel(ctx, -r * 1.06, -r * 0.94, r * 0.38, r * 0.98);
+    ctx.beginPath();
+    ctx.roundRect(-r * 1.06, -r * 0.94, r * 0.38, r * 0.98, 5);
+    strokeCelContour(ctx, 3.2);
+    drawCelRivetRow(ctx, -r * 0.87, -r * 0.78, -r * 0.87, -r * 0.14, 3, 1.8, '#F59E0B');
+
+    const flare = Math.sin(time * 12) * 2.5;
     ctx.fillStyle = isCycle2 ? '#F59E0B' : '#A855F7';
     ctx.beginPath();
-    ctx.arc(-r * 0.86, -r * 0.98, r * 0.22 + Math.sin(time * 12) * 2, 0, Math.PI * 2);
+    ctx.moveTo(-r * 1.06, -r * 0.94);
+    ctx.quadraticCurveTo(-r * 0.96, -r * 1.38 - flare, -r * 0.86, -r * 1.44 - flare);
+    ctx.quadraticCurveTo(-r * 0.74, -r * 1.26, -r * 0.68, -r * 0.94);
+    ctx.closePath();
     ctx.fill();
-    ctx.stroke();
+    strokeCelContour(ctx, 2.8);
+    drawCelFourPointStar(
+      ctx,
+      -r * 0.86,
+      -r * 1.12,
+      r * 0.14,
+      isCycle2 ? '#FEF08A' : '#E9D5FF',
+      1.3,
+    );
   }
 
-  // Part 1: Pre-baked castle iron-gate torso with crenellated shoulders
+  // Part 1: Pre-baked fortress iron-gate torso with layered crenellated pauldrons & rivets
   if (isRigPartEnabled(partMask, 1)) {
-    drawCachedRigPart(
+    drawScaledRigPart(
       ctx,
       'boss',
-      `boss:crag_torso:${qr}:p${phase}:c${isCycle2 ? 2 : 1}`,
-      qr * 2.6,
-      qr * 2.4,
-      qr * 1.3,
-      qr * 1.2,
-      (c) => {
+      `boss:crag_torso:p${phase}:c${isCycle2 ? 2 : 1}`,
+      r,
+      2.8,
+      2.6,
+      1.4,
+      1.3,
+      (c, qr) => {
         c.lineJoin = 'round';
-        c.strokeStyle = CEL_INK;
-        c.lineWidth = 3.4;
-        c.fillStyle = '#475569';
+        // Crenellated stone-and-iron fortress chassis
+        c.fillStyle = '#526072';
         c.beginPath();
-        c.moveTo(-r * 1.05, -r * 0.72);
-        c.lineTo(-r * 0.68, -r * 0.72);
-        c.lineTo(-r * 0.68, -r * 0.92);
-        c.lineTo(-r * 0.28, -r * 0.92);
-        c.lineTo(-r * 0.28, -r * 0.72);
-        c.lineTo(r * 0.28, -r * 0.72);
-        c.lineTo(r * 0.28, -r * 0.92);
-        c.lineTo(r * 0.68, -r * 0.92);
-        c.lineTo(r * 0.68, -r * 0.72);
-        c.lineTo(r * 1.05, -r * 0.72);
-        c.lineTo(r * 0.82, r * 0.66);
-        c.lineTo(-r * 0.82, r * 0.66);
+        c.moveTo(-qr * 1.06, -qr * 0.72);
+        c.lineTo(-qr * 0.68, -qr * 0.72);
+        c.lineTo(-qr * 0.68, -qr * 0.94);
+        c.lineTo(-qr * 0.28, -qr * 0.94);
+        c.lineTo(-qr * 0.28, -qr * 0.72);
+        c.lineTo(qr * 0.28, -qr * 0.72);
+        c.lineTo(qr * 0.28, -qr * 0.94);
+        c.lineTo(qr * 0.68, -qr * 0.94);
+        c.lineTo(qr * 0.68, -qr * 0.72);
+        c.lineTo(qr * 1.06, -qr * 0.72);
+        c.lineTo(qr * 0.84, qr * 0.68);
+        c.lineTo(-qr * 0.84, qr * 0.68);
         c.closePath();
         c.fill();
-        c.fillStyle = '#1E293B';
-        c.fillRect(-r * 0.95, -r * 0.7, r * 0.56, r * 1.32);
-        c.stroke();
-        // Welded iron gate planks & gold rivets
-        c.fillStyle = '#64748B';
-        c.fillRect(-r * 0.62, -r * 0.42, r * 1.24, r * 0.94);
-        c.strokeRect(-r * 0.62, -r * 0.42, r * 1.24, r * 0.94);
-        c.fillStyle = '#F59E0B';
-        for (let i = -2; i <= 2; i++) {
+        // Trailing 2-tone cel shadow plane
+        c.fillStyle = '#253142';
+        c.beginPath();
+        c.moveTo(-qr * 1.06, -qr * 0.72);
+        c.lineTo(-qr * 0.36, -qr * 0.72);
+        c.lineTo(-qr * 0.44, qr * 0.68);
+        c.lineTo(-qr * 0.84, qr * 0.68);
+        c.closePath();
+        c.fill();
+        drawCelHighlightRim(
+          c,
+          qr * 0.28,
+          -qr * 0.9,
+          qr * 0.36,
+          qr * 0.14,
+          2,
+          'rgba(255,250,235,0.5)',
+        );
+        c.beginPath();
+        c.moveTo(-qr * 1.06, -qr * 0.72);
+        c.lineTo(-qr * 0.68, -qr * 0.72);
+        c.lineTo(-qr * 0.68, -qr * 0.94);
+        c.lineTo(-qr * 0.28, -qr * 0.94);
+        c.lineTo(-qr * 0.28, -qr * 0.72);
+        c.lineTo(qr * 0.28, -qr * 0.72);
+        c.lineTo(qr * 0.28, -qr * 0.94);
+        c.lineTo(qr * 0.68, -qr * 0.94);
+        c.lineTo(qr * 0.68, -qr * 0.72);
+        c.lineTo(qr * 1.06, -qr * 0.72);
+        c.lineTo(qr * 0.84, qr * 0.68);
+        c.lineTo(-qr * 0.84, qr * 0.68);
+        c.closePath();
+        strokeCelContour(c, 3.4);
+
+        // Layered beveled shoulder pauldrons
+        drawCelPauldron(
+          c,
+          -qr * 0.84,
+          -qr * 0.44,
+          qr * 0.34,
+          qr * 0.26,
+          '#64748B',
+          '#334155',
+          '#F59E0B',
+          2.8,
+        );
+        drawCelPauldron(
+          c,
+          qr * 0.84,
+          -qr * 0.44,
+          qr * 0.34,
+          qr * 0.26,
+          '#64748B',
+          '#334155',
+          '#F59E0B',
+          2.8,
+          0.18,
+        );
+
+        // Recessed iron portcullis gate plate + vertical slats & gold rivets
+        c.fillStyle = '#6B7B90';
+        c.fillRect(-qr * 0.62, -qr * 0.42, qr * 1.24, qr * 0.94);
+        drawCelMetalBevel(c, -qr * 0.62, -qr * 0.42, qr * 1.24, qr * 0.94);
+        c.strokeStyle = CEL_INK;
+        c.lineWidth = 2.8;
+        c.strokeRect(-qr * 0.62, -qr * 0.42, qr * 1.24, qr * 0.94);
+        c.lineWidth = 2.0;
+        for (const bx of [-qr * 0.28, qr * 0.28]) {
           c.beginPath();
-          c.arc(i * r * 0.22, -r * 0.28, r * 0.06, 0, Math.PI * 2);
-          c.fill();
-        }
-        if (isCycle2) {
-          // Faded Crimson Briar emblem beneath gate
-          c.fillStyle = '#B91C1C';
-          c.beginPath();
-          c.moveTo(0, -r * 0.22);
-          c.lineTo(r * 0.22, r * 0.04);
-          c.lineTo(0, r * 0.28);
-          c.lineTo(-r * 0.22, r * 0.04);
-          c.closePath();
-          c.fill();
+          c.moveTo(bx, -qr * 0.4);
+          c.lineTo(bx, qr * 0.5);
           c.stroke();
+        }
+        drawCelRivetRow(c, -qr * 0.48, -qr * 0.3, qr * 0.48, -qr * 0.3, 5, 2.0, '#F59E0B');
+        drawCelRivetRow(c, -qr * 0.48, qr * 0.4, qr * 0.48, qr * 0.4, 5, 1.8, '#F59E0B');
+
+        if (isCycle2) {
+          drawCelGemFacets(
+            c,
+            0,
+            qr * 0.04,
+            qr * 0.24,
+            qr * 0.28,
+            '#DC2626',
+            '#7F1D1D',
+            '#FCA5A5',
+            2.4,
+          );
         } else {
-          // Cycle 1 goofy dental-plan wooden tag on waist
+          // Cycle 1 carved wooden guard-ledger tag on waist
           c.fillStyle = '#FEF3C7';
-          c.fillRect(-r * 0.74, r * 0.28, r * 0.34, r * 0.26);
-          c.strokeRect(-r * 0.74, r * 0.28, r * 0.34, r * 0.26);
+          c.fillRect(-qr * 0.74, qr * 0.28, qr * 0.36, qr * 0.26);
+          c.strokeStyle = CEL_INK;
+          c.lineWidth = 2.4;
+          c.strokeRect(-qr * 0.74, qr * 0.28, qr * 0.36, qr * 0.26);
         }
       },
       maxSpriteScale,
     );
   }
 
-  // Part 5 (Phase 2): Diagonal gate blight crack erupting purple/amber flame
+  // Part 5 (Phase 2): Diagonal gate blight crack erupting cel-inked flame
   if (phase >= 2 && isRigPartEnabled(partMask, 5)) {
     const coreColor = isCycle2 ? '#F59E0B' : '#A855F7';
-    ctx.strokeStyle = coreColor;
-    ctx.lineWidth = 5.4;
+    ctx.strokeStyle = CEL_INK;
+    ctx.lineWidth = 8.0;
     ctx.beginPath();
     ctx.moveTo(-r * 0.5, -r * 0.38);
     ctx.lineTo(-r * 0.06, 0);
     ctx.lineTo(r * 0.48, r * 0.42);
     ctx.stroke();
+    ctx.strokeStyle = coreColor;
+    ctx.lineWidth = 4.4;
+    ctx.stroke();
     ctx.fillStyle = coreColor;
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.6;
     for (let i = -1; i <= 1; i++) {
       const fx = i * r * 0.28;
       const fh = r * (0.45 + Math.sin(time * 16 + i) * 0.12);
@@ -128,167 +220,55 @@ export function drawWardenCragRig(params: BossRigDrawParams): void {
       ctx.lineTo(fx + r * 0.14, -r * 0.85);
       ctx.closePath();
       ctx.fill();
-      ctx.stroke();
+      strokeCelContour(ctx, 2.5);
     }
   }
 
-  // Part 2: Deep-set iron cauldron helm between castle shoulders
+  // Part 2: Deep-set beveled iron cauldron helm with crest & glowing visor
   if (isRigPartEnabled(partMask, 2)) {
-    ctx.fillStyle = '#334155';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 3.4;
+    ctx.fillStyle = '#475569';
     ctx.beginPath();
-    ctx.roundRect(-r * 0.36, -r * 1.12, r * 0.78, r * 0.64, r * 0.18);
+    ctx.roundRect(-r * 0.38, -r * 1.14, r * 0.8, r * 0.66, r * 0.18);
     ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = deadEyes ? '#EF4444' : phase >= 2 ? '#FEF08A' : '#F59E0B';
-    ctx.fillRect(-r * 0.08, -r * 0.86, r * 0.44, r * 0.14);
+    ctx.fillStyle = '#253142';
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.38, -r * 1.14, r * 0.3, r * 0.66, [r * 0.16, 0, 0, r * 0.16]);
+    ctx.fill();
+    drawCelHighlightRim(ctx, -r * 0.04, -r * 1.1, r * 0.38, r * 0.12, 3);
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.38, -r * 1.14, r * 0.8, r * 0.66, r * 0.18);
+    strokeCelContour(ctx, 3.3);
+    drawCelRivetRow(ctx, -r * 0.22, -r * 1.0, r * 0.26, -r * 1.0, 3, 1.6, '#F59E0B');
+    drawCelGlowingVisor(
+      ctx,
+      -r * 0.08,
+      -r * 0.86,
+      r * 0.44,
+      r * 0.15,
+      phase >= 2 ? '#FEF08A' : '#F59E0B',
+      deadEyes,
+    );
   }
 
-  // Part 4: Oversized keyhole lock-gauntlet front arm
+  // Part 4: Oversized beveled, riveted stone-and-iron keyhole siege gauntlet
   if (isRigPartEnabled(partMask, 4)) {
     ctx.save();
-    ctx.translate(r * 0.88, r * 0.12);
+    ctx.translate(r * 0.92, r * 0.12);
     ctx.rotate(swing);
-    ctx.fillStyle = '#475569';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 3.4;
+    drawCelGauntlet(ctx, r * 0.24, 0, r * 0.92, r * 0.86, '#64748B', '#334155', '#94A3B8', 3.4);
+    // Embossed gold keyhole lockplate on gauntlet back
+    ctx.fillStyle = '#F59E0B';
     ctx.beginPath();
-    ctx.roundRect(-r * 0.2, -r * 0.42, r * 0.86, r * 0.84, r * 0.16);
+    ctx.roundRect(-r * 0.04, -r * 0.26, r * 0.44, r * 0.54, 6);
     ctx.fill();
-    ctx.stroke();
-    // Carved giant keyhole emblem on gauntlet face
+    strokeCelContour(ctx, 2.3);
     ctx.fillStyle = phase >= 2 ? '#FEF08A' : CEL_INK;
     ctx.beginPath();
-    ctx.arc(r * 0.26, -r * 0.06, r * 0.15, 0, Math.PI * 2);
+    ctx.arc(r * 0.18, -r * 0.08, r * 0.12, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillRect(r * 0.18, r * 0.02, r * 0.16, r * 0.22);
-    ctx.restore();
-  }
-}
-
-/** 2. Corsair Kraggor (`river_barge_warlord`) — Wide riveted steam-raft + goblin captain. */
-export function drawBrigandWeldRig(params: BossRigDrawParams): void {
-  const { ctx, p, r, time, phase, partMask, isCycle2, deadEyes, maxSpriteScale } = params;
-  const qr = quantizeRigRadius(r);
-  const wheelSpin = time * (isActorMoving(p) ? 10 : 2);
-  const swing = computeWeaponWindupAngle(p) * 0.6;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  // Part 0: Twin crooked boiler smokestacks
-  if (isRigPartEnabled(partMask, 0)) {
-    ctx.fillStyle = '#57534E';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 3.4;
-    for (const sx of [-r * 0.92, -r * 0.56]) {
-      ctx.fillRect(sx, -r * 1.18, r * 0.24, r * 0.92);
-      ctx.strokeRect(sx, -r * 1.18, r * 0.24, r * 0.92);
-    }
-    const puff = (time * 1.4) % 1;
-    ctx.fillStyle = 'rgba(214, 211, 209, 0.72)';
-    ctx.beginPath();
-    ctx.arc(-r * 0.78, -r * 1.32 - puff * r * 0.4, r * (0.18 + puff * 0.16), 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Part 1: Riveted steam-raft chassis (Phase 1) vs upright overheated core (Phase 2)
-  if (isRigPartEnabled(partMask, 1)) {
-    drawCachedRigPart(
-      ctx,
-      'boss',
-      `boss:weld_hull:${qr}:p${phase}:c${isCycle2 ? 2 : 1}`,
-      qr * 3.0,
-      qr * 2.2,
-      qr * 1.5,
-      qr * 1.1,
-      (c) => {
-        c.lineJoin = 'round';
-        c.strokeStyle = CEL_INK;
-        c.lineWidth = 3.4;
-        if (phase >= 2) {
-          // Overheated steam-piston torso after shedding hull
-          c.fillStyle = '#B45309';
-          c.beginPath();
-          c.roundRect(-r * 0.76, -r * 0.44, r * 1.52, r * 1.24, 12);
-          c.fill();
-          c.stroke();
-          c.fillStyle = '#F97316';
-          c.fillRect(-r * 0.42, -r * 0.16, r * 0.84, r * 0.58);
-          c.strokeRect(-r * 0.42, -r * 0.16, r * 0.84, r * 0.58);
-        } else {
-          // Wide armored iron-raft hull with pointed sluice-gate ram prow
-          c.fillStyle = '#57534E';
-          c.beginPath();
-          c.moveTo(-r * 1.28, -r * 0.08);
-          c.lineTo(r * 0.94, -r * 0.12);
-          c.lineTo(r * 1.44, r * 0.36);
-          c.lineTo(r * 1.02, r * 0.78);
-          c.lineTo(-r * 1.18, r * 0.78);
-          c.closePath();
-          c.fill();
-          c.fillStyle = '#292524';
-          c.fillRect(-r * 1.16, r * 0.44, r * 2.18, r * 0.32);
-          c.stroke();
-          // Hazard stripes or Cycle-2 valley dam inscription
-          c.fillStyle = isCycle2 ? '#D97706' : '#FACC15';
-          c.fillRect(r * 0.2, r * 0.02, r * 0.68, r * 0.24);
-          c.strokeRect(r * 0.2, r * 0.02, r * 0.68, r * 0.24);
-        }
-      },
-      maxSpriteScale,
-    );
-    // Rolling iron paddle-tread wheels
-    ctx.fillStyle = '#292524';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 3.2;
-    for (const wx of [-r * 0.78, 0, r * 0.78]) {
-      ctx.beginPath();
-      ctx.arc(wx, r * 0.84, r * 0.26, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(wx + Math.cos(wheelSpin) * r * 0.2, r * 0.84 + Math.sin(wheelSpin) * r * 0.2);
-      ctx.lineTo(wx - Math.cos(wheelSpin) * r * 0.2, r * 0.84 - Math.sin(wheelSpin) * r * 0.2);
-      ctx.stroke();
-    }
-  }
-
-  // Part 2: Goblin chief captain protruding from armored cockpit with welder visor
-  if (isRigPartEnabled(partMask, 2)) {
-    ctx.fillStyle = '#556B2F';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 3.4;
-    ctx.beginPath();
-    ctx.ellipse(r * 0.06, -r * 0.56, r * 0.48, r * 0.46, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#3F3F46';
-    ctx.fillRect(-r * 0.24, -r * 0.82, r * 0.74, r * 0.36);
-    ctx.strokeRect(-r * 0.24, -r * 0.82, r * 0.74, r * 0.36);
-    ctx.fillStyle = deadEyes ? '#EF4444' : '#F97316';
-    ctx.beginPath();
-    ctx.arc(r * 0.22, -r * 0.64, r * 0.14, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Part 4/5: Giant hydraulic rivet claw / prow ram
-  if (isRigPartEnabled(partMask, 4)) {
-    ctx.save();
-    ctx.translate(r * 0.65, -r * 0.24);
-    ctx.rotate(swing);
-    ctx.fillStyle = phase >= 2 ? '#EA580C' : '#B45309';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 3.4;
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 0.16);
-    ctx.lineTo(r * 1.1, -r * 0.34);
-    ctx.lineTo(r * 0.74, 0);
-    ctx.lineTo(r * 1.1, r * 0.34);
-    ctx.lineTo(0, r * 0.16);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    ctx.fillRect(r * 0.11, -r * 0.02, r * 0.14, r * 0.2);
+    drawCelBladeSheen(ctx, r * 0.6, -r * 0.34, r * 0.6, r * 0.34, 2.2);
+    drawCelSpecularDot(ctx, r * 0.04, -r * 0.18, 2.0);
     ctx.restore();
   }
 }

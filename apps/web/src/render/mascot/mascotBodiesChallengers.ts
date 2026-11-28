@@ -7,6 +7,13 @@ import {
   drawChunkyTunic,
   getContourWidth,
 } from './celArtStyle.js';
+import {
+  drawCelFourPointStar,
+  drawCelHighlightRim,
+  strokeCelContour,
+} from './celDetailPrimitives.js';
+import { drawCelPauldron } from './celRigPrimitives.js';
+import { drawAerisPlayable, drawVesperPlayable } from './mascotBodiesChallengersExtra.js';
 
 export { drawChallengerDefaultAccessory } from './mascotAccessoriesChallengers.js';
 
@@ -37,82 +44,6 @@ export function drawChallengerSilhouette(
   }
 }
 
-function drawAerisPlayable(
-  ctx: CanvasRenderingContext2D,
-  r: number,
-  p: PackedPlayer,
-  time: number,
-): void {
-  const inkW = getContourWidth(r);
-  const bob = computePuppetStrideBob(p, r, time);
-  const hy = -r * 0.18 + bob;
-  const hr = r * 0.72;
-  const wingOpen = !p.grounded || p.dashing ? 1.28 : 0.86;
-  const flutter = Math.sin(time * 12) * 0.14;
-
-  // Three folded/spread origami wind-wing blades behind back
-  ctx.save();
-  ctx.translate(-r * 0.34, hy + r * 0.14);
-  ctx.rotate(-0.22 + flutter);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW * 0.88;
-  ctx.lineJoin = 'round';
-  for (let i = 0; i < 3; i++) {
-    ctx.fillStyle = i === 0 ? '#FDE047' : '#E0F2FE';
-    ctx.beginPath();
-    ctx.moveTo(0, i * r * 0.14);
-    ctx.lineTo(-r * (1.05 - i * 0.16) * wingOpen, -r * 0.42 + i * r * 0.32);
-    ctx.lineTo(-r * (0.68 - i * 0.1) * wingOpen, -r * 0.08 + i * r * 0.34);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  // High golden wind-swept ponytail
-  ctx.fillStyle = '#FDE047';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW * 0.85;
-  ctx.beginPath();
-  ctx.moveTo(-hr * 0.46, hy - hr * 0.56);
-  ctx.quadraticCurveTo(-hr * 1.48, hy - hr * 0.72 + flutter * r, -hr * 1.62, hy - hr * 0.12);
-  ctx.quadraticCurveTo(-hr * 0.98, hy - hr * 0.24, -hr * 0.42, hy - hr * 0.36);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Cobalt valkyrie light-plate tunic
-  drawChunkyTunic(ctx, r, '#0284C7', '#0369A1', '#1E3A8A', '#FDE047', 0.94);
-
-  // Streamlined sky-valkyrie head with winged feather crest
-  ctx.fillStyle = p.color || '#0284C7';
-  ctx.beginPath();
-  ctx.arc(0, hy, hr, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#0369A1';
-  ctx.beginPath();
-  ctx.arc(0, hy, hr * 0.94, Math.PI * 0.56, Math.PI * 1.5);
-  ctx.fill();
-  drawCelSpecularDot(ctx, hr * 0.32, hy - hr * 0.52, hr * 0.18, hr * 0.1);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
-  ctx.beginPath();
-  ctx.arc(0, hy, hr, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Winged golden tiara crest
-  ctx.fillStyle = '#FDE047';
-  ctx.beginPath();
-  ctx.moveTo(-hr * 0.52, hy - hr * 0.72);
-  ctx.lineTo(-hr * 0.92, hy - hr * 1.18);
-  ctx.lineTo(-hr * 0.16, hy - hr * 0.88);
-  ctx.lineTo(hr * 0.42, hy - hr * 1.24);
-  ctx.lineTo(hr * 0.48, hy - hr * 0.74);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-}
-
 function drawGlitchPlayable(
   ctx: CanvasRenderingContext2D,
   r: number,
@@ -125,47 +56,62 @@ function drawGlitchPlayable(
   const hr = r * 0.74;
   const tickPulse = Math.floor(time * 8) % 2 === 0 ? 1 : -1;
 
-  // Offset cel-inked 20-tick afterimage pixel slices on trailing hood edge
-  ctx.fillStyle = '#22D3EE';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW * 0.78;
   for (let i = 0; i < 3; i++) {
     const sy = hy - hr * 0.42 + i * hr * 0.44;
-    const sx = -hr * (1.12 + ((i + tickPulse) & 1) * 0.16);
-    ctx.fillRect(sx, sy, hr * 0.34, hr * 0.2);
-    ctx.strokeRect(sx, sy, hr * 0.34, hr * 0.2);
+    const sx = -hr * (1.14 + ((i + tickPulse) & 1) * 0.14);
+    ctx.fillStyle = i === 1 ? '#A855F7' : '#22D3EE';
+    ctx.beginPath();
+    ctx.moveTo(sx + hr * 0.16, sy - hr * 0.12);
+    ctx.lineTo(sx + hr * 0.34, sy);
+    ctx.lineTo(sx + hr * 0.16, sy + hr * 0.12);
+    ctx.lineTo(sx, sy);
+    ctx.closePath();
+    ctx.fill();
+    strokeCelContour(ctx, inkW * 0.72);
   }
 
-  // Neon violet hacker tunic + cyan sash
-  drawChunkyTunic(ctx, r, '#7E22CE', '#581C87', '#1E1B4B', '#22D3EE', 0.94);
+  drawChunkyTunic(ctx, r, '#7E22CE', '#4C1D95', '#1E1B4B', '#22D3EE', 0.96);
 
-  // Hooded pixel-collar head shell
   ctx.fillStyle = p.color || '#7E22CE';
   ctx.beginPath();
-  ctx.roundRect(-hr * 0.92, hy - hr * 0.92, hr * 1.84, hr * 1.78, hr * 0.34);
+  ctx.moveTo(-hr * 0.94, hy + hr * 0.86);
+  ctx.quadraticCurveTo(-hr * 1.08, hy - hr * 0.74, -hr * 0.1, hy - hr * 1.12);
+  ctx.quadraticCurveTo(hr * 0.98, hy - hr * 0.82, hr * 0.92, hy + hr * 0.86);
+  ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#581C87';
+  ctx.fillStyle = '#4C1D95';
   ctx.beginPath();
-  ctx.roundRect(-hr * 0.92, hy - hr * 0.92, hr * 0.62, hr * 1.78, hr * 0.28);
+  ctx.moveTo(-hr * 0.94, hy + hr * 0.86);
+  ctx.quadraticCurveTo(-hr * 1.08, hy - hr * 0.74, -hr * 0.1, hy - hr * 1.12);
+  ctx.quadraticCurveTo(-hr * 0.34, hy - hr * 0.1, -hr * 0.3, hy + hr * 0.86);
+  ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
+  drawCelHighlightRim(ctx, hr * 0.04, hy - hr * 0.86, hr * 0.56, hr * 0.14, 3, '#67E8F9');
   ctx.beginPath();
-  ctx.roundRect(-hr * 0.92, hy - hr * 0.92, hr * 1.84, hr * 1.78, hr * 0.34);
-  ctx.stroke();
+  ctx.moveTo(-hr * 0.94, hy + hr * 0.86);
+  ctx.quadraticCurveTo(-hr * 1.08, hy - hr * 0.74, -hr * 0.1, hy - hr * 1.12);
+  ctx.quadraticCurveTo(hr * 0.98, hy - hr * 0.82, hr * 0.92, hy + hr * 0.86);
+  ctx.closePath();
+  strokeCelContour(ctx, inkW);
 
-  // Floating cyan `0x09` visor screen (replaces standard mascot eyes)
   ctx.fillStyle = '#0F172A';
   ctx.beginPath();
-  ctx.roundRect(-hr * 0.24, hy - hr * 0.36, hr * 1.12, hr * 0.68, hr * 0.16);
+  ctx.roundRect(-hr * 0.24, hy - hr * 0.38, hr * 1.12, hr * 0.72, hr * 0.2);
   ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = p.lifecycle === 'FALLING' ? '#EC4899' : '#22D3EE';
-  ctx.fillRect(0, hy - hr * 0.16, hr * 0.24, hr * 0.24);
-  ctx.fillRect(hr * 0.4, hy - hr * 0.16, hr * 0.28, hr * 0.24);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(hr * 0.06, hy - hr * 0.12, hr * 0.08, hr * 0.08);
-  ctx.fillRect(hr * 0.46, hy - hr * 0.12, hr * 0.08, hr * 0.08);
+  strokeCelContour(ctx, inkW * 0.85);
+  const distressed =
+    p.lifecycle === 'FALLING' || p.actionState === 'hitstun' || p.actionState === 'dizzy';
+  const glow = distressed ? '#EC4899' : '#22D3EE';
+  drawCelFourPointStar(ctx, hr * 0.12, hy - hr * 0.06, hr * 0.18, glow, 1.1);
+  drawCelFourPointStar(ctx, hr * 0.54, hy - hr * 0.06, hr * 0.18, glow, 1.1);
+  if (!distressed) {
+    ctx.strokeStyle = glow;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(hr * 0.33, hy + hr * 0.08, hr * 0.18, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+    drawCelSpecularDot(ctx, -hr * 0.06, hy - hr * 0.22, hr * 0.08);
+  }
 }
 
 function drawSolennePlayable(
@@ -180,106 +126,80 @@ function drawSolennePlayable(
   const hr = r * 0.74;
   const stream = Math.sin(time * 9) * r * 0.18;
 
-  // Severed black blindfold silk ribbon tied behind head (eyes are OPEN!)
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = Math.max(6.2, r * 0.26);
+  // Flowing crimson decree scarf with gilded center stripe
+  ctx.save();
   ctx.lineCap = 'round';
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = Math.max(8.0, r * 0.34);
   ctx.beginPath();
-  ctx.moveTo(-hr * 0.56, hy - hr * 0.18);
-  ctx.quadraticCurveTo(-r * 1.26, hy - hr * 0.42 + stream, -r * 1.72, hy + stream * 0.6);
+  ctx.moveTo(-hr * 0.44, hy + hr * 0.24);
+  ctx.quadraticCurveTo(
+    -r * 1.24,
+    hy - hr * 0.12 + stream,
+    -r * 1.74,
+    hy + hr * 0.28 + stream * 0.6,
+  );
+  ctx.stroke();
+  ctx.strokeStyle = '#DC2626';
+  ctx.lineWidth = Math.max(4.4, r * 0.19);
   ctx.stroke();
   ctx.strokeStyle = '#F59E0B';
   ctx.lineWidth = CEL_INNER_LINE;
   ctx.stroke();
+  ctx.restore();
 
-  // Slate obsidian justiciar coat + asymmetric broken gold-scale pauldron
-  drawChunkyTunic(ctx, r, '#1E293B', '#0F172A', '#334155', '#F59E0B', 1.02);
-  ctx.fillStyle = '#F59E0B';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW * 0.85;
-  ctx.beginPath();
-  ctx.ellipse(-r * 0.54, r * 0.26, r * 0.28, r * 0.22, -0.3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  drawChunkyTunic(ctx, r, '#333B4F', '#181B26', '#991B1B', '#F59E0B', 1.04);
+  drawCelPauldron(
+    ctx,
+    -r * 0.54,
+    r * 0.26,
+    r * 0.3,
+    r * 0.23,
+    '#F59E0B',
+    '#B45309',
+    '#FEF08A',
+    inkW * 0.85,
+  );
 
-  // Ivory white hair & crisp head silhouette
-  ctx.fillStyle = '#F1F5F9';
+  // Sculpted obsidian visor-helm dome framing open face
+  ctx.fillStyle = '#333B4F';
   ctx.beginPath();
   ctx.arc(0, hy, hr, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#CBD5E1';
+  ctx.fillStyle = '#181B26';
   ctx.beginPath();
   ctx.arc(0, hy, hr * 0.94, Math.PI * 0.58, Math.PI * 1.52);
   ctx.fill();
-  drawCelSpecularDot(ctx, hr * 0.3, hy - hr * 0.54, hr * 0.18, hr * 0.1);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
+  ctx.fillStyle = '#FDE6C9';
+  ctx.beginPath();
+  ctx.ellipse(hr * 0.28, hy + hr * 0.06, hr * 0.62, hr * 0.56, 0, 0, Math.PI * 2);
+  ctx.fill();
+  drawCelHighlightRim(
+    ctx,
+    -hr * 0.18,
+    hy - hr * 0.86,
+    hr * 0.54,
+    hr * 0.16,
+    3,
+    'rgba(254,240,138,0.55)',
+  );
   ctx.beginPath();
   ctx.arc(0, hy, hr, 0, Math.PI * 2);
-  ctx.stroke();
+  strokeCelContour(ctx, inkW);
 
-  // Severed headband strap on forehead + open amber-gold eyes
-  ctx.fillStyle = '#1E293B';
-  ctx.fillRect(-hr * 0.88, hy - hr * 0.68, hr * 1.76, hr * 0.24);
-  ctx.strokeRect(-hr * 0.88, hy - hr * 0.68, hr * 1.76, hr * 0.24);
-}
-
-function drawVesperPlayable(
-  ctx: CanvasRenderingContext2D,
-  r: number,
-  p: PackedPlayer,
-  time: number,
-): void {
-  const inkW = getContourWidth(r);
-  const bob = computePuppetStrideBob(p, r, time);
-  const hy = -r * 0.16 + bob;
-  const hr = r * 0.72;
-
-  // Starlight indigo scribe tunic + mini hip brass lantern
-  drawChunkyTunic(ctx, r, '#4338CA', '#312E81', '#1E1B4B', '#FDE047', 0.96);
-  ctx.fillStyle = '#FDE047';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW * 0.78;
+  // Ornate gilded obsidian visor-crown crest with scale emblem
+  ctx.fillStyle = '#F59E0B';
   ctx.beginPath();
-  ctx.roundRect(-r * 0.72, r * 0.42, r * 0.28, r * 0.34, 4);
-  ctx.fill();
-  ctx.stroke();
-
-  // Star-hooded apprentice head
-  ctx.fillStyle = p.color || '#4338CA';
-  ctx.beginPath();
-  ctx.arc(0, hy, hr, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#312E81';
-  ctx.beginPath();
-  ctx.arc(0, hy, hr * 0.94, Math.PI * 0.56, Math.PI * 1.52);
-  ctx.fill();
-  drawCelSpecularDot(ctx, hr * 0.32, hy - hr * 0.5, hr * 0.18, hr * 0.1);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = inkW;
-  ctx.beginPath();
-  ctx.arc(0, hy, hr, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Pointed star-scribe hood peak
-  ctx.fillStyle = '#6366F1';
-  ctx.beginPath();
-  ctx.moveTo(-hr * 0.82, hy - hr * 0.32);
-  ctx.quadraticCurveTo(-hr * 1.05, hy - hr * 1.25, -hr * 0.08, hy - hr * 1.32);
-  ctx.quadraticCurveTo(hr * 0.56, hy - hr * 1.02, hr * 0.76, hy - hr * 0.42);
+  ctx.moveTo(-hr * 0.74, hy - hr * 0.42);
+  ctx.lineTo(-hr * 0.94, hy - hr * 1.04);
+  ctx.lineTo(-hr * 0.26, hy - hr * 0.78);
+  ctx.lineTo(hr * 0.12, hy - hr * 1.24);
+  ctx.lineTo(hr * 0.46, hy - hr * 0.78);
+  ctx.lineTo(hr * 0.88, hy - hr * 0.94);
+  ctx.lineTo(hr * 0.82, hy - hr * 0.42);
+  ctx.quadraticCurveTo(hr * 0.12, hy - hr * 0.58, -hr * 0.74, hy - hr * 0.42);
   ctx.closePath();
   ctx.fill();
-  ctx.stroke();
-
-  // Two hovering ink droplets orbiting cuff
-  for (let i = 0; i < 2; i++) {
-    const a = time * 4 + i * Math.PI;
-    const dx = Math.cos(a) * r * 1.02;
-    const dy = hy + Math.sin(a) * r * 0.38;
-    ctx.fillStyle = i === 0 ? '#FDE047' : '#818CF8';
-    ctx.beginPath();
-    ctx.arc(dx, dy, r * 0.12, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
+  strokeCelContour(ctx, inkW * 0.86);
+  drawCelFourPointStar(ctx, hr * 0.14, hy - hr * 0.68, hr * 0.16, '#DC2626', 1.3);
 }
