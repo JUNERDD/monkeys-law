@@ -29,14 +29,17 @@ export function drawCutawayInterior(
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
+  // Clip interior fills & hearth glow strictly inside the cutaway bounds so nothing bleeds below groundY
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(zone.x, topY, zone.width, zone.height);
+  ctx.clip();
+
   ctx.fillStyle = isAstral ? '#2D2740' : isBoiler ? '#3D3538' : '#4E3B2D';
   ctx.fillRect(zone.x, topY, zone.width, zone.height);
   ctx.fillStyle = isAstral ? '#221E33' : '#3A2B21';
   ctx.fillRect(zone.x, topY + zone.height * 0.58, zone.width, zone.height * 0.42);
   drawCelWoodGrain(ctx, zone.x + 8, topY + zone.height * 0.6, zone.width - 16, 40, 3);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.6;
-  ctx.strokeRect(zone.x, topY, zone.width, zone.height);
 
   // Warm hearth fireplace / boiler furnace glow pool
   const hx = zone.x + zone.width * 0.22;
@@ -48,6 +51,8 @@ export function drawCutawayInterior(
   ctx.fill();
   ctx.globalAlpha = 1;
 
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 2.6;
   ctx.fillStyle = '#57524E';
   ctx.fillRect(hx, hy, 46, 46);
   ctx.strokeRect(hx, hy, 46, 46);
@@ -115,6 +120,11 @@ export function drawCutawayInterior(
     ctx.fill();
     strokeCelContour(ctx, 1.8);
   }
+  ctx.restore();
+
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 2.6;
+  ctx.strokeRect(zone.x, topY, zone.width, zone.height);
   ctx.restore();
 }
 

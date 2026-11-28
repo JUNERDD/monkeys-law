@@ -589,4 +589,34 @@ describe('Storybook Parchment Speech Balloons, Typewriter Slicing & AABB Repulsi
       }
     }
   });
+
+  it('draws downward speech tail only when SpeechBubblePool slot matches a live ALIVE actor', () => {
+    const viewport = { left: 0, right: 1200, top: 0, bottom: 600 };
+    const liveHero = makePlayer({ id: 'h1', x: 400, y: 260, lifecycle: 'ALIVE' });
+
+    const anchoredPool = new SpeechBubblePool();
+    anchoredPool.push({ speakerId: 'h1', text: 'Stand firm!', tone: 'hero' }, 'en', 400, 180);
+    anchoredPool.step(0.05, [liveHero], false);
+    expect(anchoredPool.slots[0]?.hasAnchorActor).toBe(true);
+    const anchoredRec = createRecordingCtx();
+    anchoredPool.draw(anchoredRec.ctx, viewport);
+    // Single-line bubble halfH = 16 -> tail tip sits at y = 16 + 9 = 25
+    expect(anchoredRec.lineTos.some(([, ly]) => ly >= 24)).toBe(true);
+    expect(anchoredRec.saveCount()).toBe(anchoredRec.restoreCount());
+
+    const offscreenPool = new SpeechBubblePool();
+    offscreenPool.push(
+      { speakerId: 'warden_kael', text: 'Watch the flanks!', tone: 'chronicler' },
+      'en',
+      500,
+      180,
+    );
+    offscreenPool.step(0.05, [liveHero], false);
+    expect(offscreenPool.slots[0]?.hasAnchorActor).toBe(false);
+    const offscreenRec = createRecordingCtx();
+    offscreenPool.draw(offscreenRec.ctx, viewport);
+    // Clean voice-box frame with zero downward tail tip
+    expect(offscreenRec.lineTos).toHaveLength(0);
+    expect(offscreenRec.saveCount()).toBe(offscreenRec.restoreCount());
+  });
 });

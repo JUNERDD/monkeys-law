@@ -1,16 +1,14 @@
 import { CEL_INK, drawCelSpecularDot } from './celArtStyle.js';
 import {
   computeWeaponWindupAngle,
-  drawCachedRigPart,
+  drawScaledRigPart,
   isRigPartEnabled,
-  quantizeRigRadius,
   type BossRigDrawParams,
 } from './bossRigCache.js';
 
 /** 3. Matriarch Thornveil (`briar_canopy_sovereign`) — Coiling root queen with antler crown. */
 export function drawThornveilRig(params: BossRigDrawParams): void {
   const { ctx, p, r, time, phase, partMask, isCycle2, deadEyes, maxSpriteScale } = params;
-  const qr = quantizeRigRadius(r);
   const sway = Math.sin(time * 4.5) * r * 0.12;
   const whip = computeWeaponWindupAngle(p);
   ctx.lineJoin = 'round';
@@ -38,47 +36,48 @@ export function drawThornveilRig(params: BossRigDrawParams): void {
 
   // Part 1 & 2: Coiling conical ancient-root base (ZERO human legs!) + leaf-plated torso
   if (isRigPartEnabled(partMask, 1)) {
-    drawCachedRigPart(
+    drawScaledRigPart(
       ctx,
       'boss',
-      `boss:thorn_body:${qr}:p${phase}`,
-      qr * 2.6,
-      qr * 2.6,
-      qr * 1.3,
-      qr * 1.3,
-      (c) => {
+      `boss:thorn_body:p${phase}`,
+      r,
+      2.6,
+      2.6,
+      1.3,
+      1.3,
+      (c, qr) => {
         c.lineJoin = 'round';
         c.strokeStyle = CEL_INK;
         c.lineWidth = 3.3;
         c.fillStyle = '#3F2A1D';
         c.beginPath();
-        c.moveTo(-r * 0.45, -r * 0.05);
-        c.lineTo(r * 0.45, -r * 0.05);
-        c.lineTo(r * (phase >= 2 ? 1.15 : 0.82), r * 0.96);
-        c.lineTo(r * 0.28, r * 0.76);
-        c.lineTo(0, r * 1.0);
-        c.lineTo(-r * 0.28, r * 0.76);
-        c.lineTo(-r * (phase >= 2 ? 1.15 : 0.82), r * 0.96);
+        c.moveTo(-qr * 0.45, -qr * 0.05);
+        c.lineTo(qr * 0.45, -qr * 0.05);
+        c.lineTo(qr * (phase >= 2 ? 1.15 : 0.82), qr * 0.96);
+        c.lineTo(qr * 0.28, qr * 0.76);
+        c.lineTo(0, qr * 1.0);
+        c.lineTo(-qr * 0.28, qr * 0.76);
+        c.lineTo(-qr * (phase >= 2 ? 1.15 : 0.82), qr * 0.96);
         c.closePath();
         c.fill();
         c.stroke();
         c.fillStyle = '#059669';
         c.beginPath();
-        c.moveTo(-r * 0.42, -r * 0.64);
-        c.lineTo(r * 0.42, -r * 0.64);
-        c.lineTo(r * 0.34, r * 0.04);
-        c.lineTo(-r * 0.34, r * 0.04);
+        c.moveTo(-qr * 0.42, -qr * 0.64);
+        c.lineTo(qr * 0.42, -qr * 0.64);
+        c.lineTo(qr * 0.34, qr * 0.04);
+        c.lineTo(-qr * 0.34, qr * 0.04);
         c.closePath();
         c.fill();
         c.stroke();
         c.fillStyle = '#F43F5E';
         c.beginPath();
-        c.moveTo(-r * 0.74, -r * 0.46);
-        c.lineTo(0, -r * 0.72);
-        c.lineTo(r * 0.74, -r * 0.46);
-        c.lineTo(r * 0.44, -r * 0.16);
-        c.lineTo(0, -r * 0.32);
-        c.lineTo(-r * 0.44, -r * 0.16);
+        c.moveTo(-qr * 0.74, -qr * 0.46);
+        c.lineTo(0, -qr * 0.72);
+        c.lineTo(qr * 0.74, -qr * 0.46);
+        c.lineTo(qr * 0.44, -qr * 0.16);
+        c.lineTo(0, -qr * 0.32);
+        c.lineTo(-qr * 0.44, -qr * 0.16);
         c.closePath();
         c.fill();
         c.stroke();

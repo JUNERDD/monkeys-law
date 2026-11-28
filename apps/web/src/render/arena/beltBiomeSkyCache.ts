@@ -17,6 +17,8 @@ interface CachedSkyVista {
   readonly key: string;
   readonly vramId: string;
   readonly surface: CanvasImageSource;
+  readonly surfaceW: number;
+  readonly surfaceH: number;
   readonly logicalW: number;
   readonly logicalH: number;
 }
@@ -105,6 +107,8 @@ export function getOrBakeBeltSkyVista(
     key,
     vramId,
     surface: off.surface,
+    surfaceW: dims.width,
+    surfaceH: dims.height,
     logicalW: wKey,
     logicalH: hKey,
   };

@@ -3164,8 +3164,12 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
         (call): call is [FakeOffscreenCanvas, ...number[]] =>
           call[0] instanceof FakeOffscreenCanvas,
       );
-      // Stationary sky vista blitted at screen (0, 0)
-      expect(offscreenBlits.some(([, dx, dy]) => dx === 0 && dy === 0)).toBe(true);
+      // Stationary sky vista blitted at screen (0, 0) (supports 5-arg & 9-arg source-crop drawImage)
+      expect(
+        offscreenBlits.some((call) =>
+          call.length >= 9 ? call[5] === 0 && call[6] === 0 : call[1] === 0 && call[2] === 0,
+        ),
+      ).toBe(true);
       // World-locked 1024px (1536px at 1.5x HiDPI high tier) mid-wall (height 285) & road tiles
       expect(offscreenBlits.some(([surf]) => surf.width === 1536 && surf.height === 285)).toBe(
         true,

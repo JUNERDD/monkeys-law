@@ -86,11 +86,14 @@ export function drawAirWallBarriers(
   const rightWallX = scrollBounds ? Math.min(wb.right, scrollBounds.maxX) : wb.right;
   const topY = belt ? belt.groundY + belt.minZ : wb.top + 140;
   const botY = belt ? belt.groundY + belt.maxZ : wb.bottom - 140;
+  // Ground belt-scroll barrier posts & curtains inside the upper road curb (never poking onto palisades)
+  const upperCurbY = belt ? topY - 12 : topY;
+  const barrierTopY = belt ? Math.min(botY - 28, upperCurbY + 46) : topY;
 
   let leftProx = 0;
-  let leftProxY = (topY + botY) * 0.5;
+  let leftProxY = (barrierTopY + botY) * 0.5;
   let rightProx = 0;
-  let rightProxY = (topY + botY) * 0.5;
+  let rightProxY = (barrierTopY + botY) * 0.5;
   const xThresh = isLocked ? LOCKED_PROXIMITY_DIST : UNLOCKED_PROXIMITY_DIST;
 
   for (let i = 0; i < players.length; i++) {
@@ -103,7 +106,7 @@ export function drawAirWallBarriers(
       const prox = clamp(1 - dLeft / xThresh, 0, 1);
       if (prox > leftProx) {
         leftProx = prox;
-        leftProxY = clamp(py, topY - 40, botY);
+        leftProxY = clamp(py, topY, botY);
       }
     }
     const dRight = Math.abs(rightWallX - (p.x + contactRadius));
@@ -111,7 +114,7 @@ export function drawAirWallBarriers(
       const prox = clamp(1 - dRight / xThresh, 0, 1);
       if (prox > rightProx) {
         rightProx = prox;
-        rightProxY = clamp(py, topY - 40, botY);
+        rightProxY = clamp(py, topY, botY);
       }
     }
 
@@ -143,10 +146,14 @@ export function drawAirWallBarriers(
 
   if (isLocked && belt) {
     if (!viewport || (leftWallX >= viewport.left - 80 && leftWallX <= viewport.right + 80)) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(leftWallX - 64, upperCurbY, 128, botY - upperCurbY + 32);
+      ctx.clip();
       drawLockedZoneCurtain(
         ctx,
         leftWallX,
-        topY,
+        barrierTopY,
         botY,
         1,
         time,
@@ -154,12 +161,17 @@ export function drawAirWallBarriers(
         leftProx,
         leftProxY,
       );
+      ctx.restore();
     }
     if (!viewport || (rightWallX >= viewport.left - 80 && rightWallX <= viewport.right + 80)) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rightWallX - 64, upperCurbY, 128, botY - upperCurbY + 32);
+      ctx.clip();
       drawLockedZoneCurtain(
         ctx,
         rightWallX,
-        topY,
+        barrierTopY,
         botY,
         -1,
         time,
@@ -167,15 +179,16 @@ export function drawAirWallBarriers(
         rightProx,
         rightProxY,
       );
+      ctx.restore();
     }
   } else {
     if (belt && scrollBounds) {
       if (!viewport || (leftWallX >= viewport.left - 60 && leftWallX <= viewport.right + 60)) {
-        drawRunePylon(ctx, leftWallX, topY, biome.accent[0], biome.curb[0], leftProx);
+        drawRunePylon(ctx, leftWallX, barrierTopY, biome.accent[0], biome.curb[0], leftProx);
         drawRunePylon(ctx, leftWallX, botY, biome.accent[0], biome.curb[0], leftProx);
       }
       if (!viewport || (rightWallX >= viewport.left - 60 && rightWallX <= viewport.right + 60)) {
-        drawRunePylon(ctx, rightWallX, topY, biome.accent[0], biome.curb[0], rightProx);
+        drawRunePylon(ctx, rightWallX, barrierTopY, biome.accent[0], biome.curb[0], rightProx);
         drawRunePylon(ctx, rightWallX, botY, biome.accent[0], biome.curb[0], rightProx);
       }
     }
@@ -206,6 +219,11 @@ export function drawAirWallBarriers(
   }
 
   if (belt && state.shatterAgeSec >= 0 && state.shatterAgeSec <= AIR_WALL_SHATTER_SEC) {
-    drawUnlockShatterEffect(ctx, state.shatterX, topY, botY, state.shatterAgeSec);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(state.shatterX - 120, upperCurbY, 240, botY - upperCurbY + 60);
+    ctx.clip();
+    drawUnlockShatterEffect(ctx, state.shatterX, barrierTopY, botY, state.shatterAgeSec);
+    ctx.restore();
   }
 }

@@ -33,6 +33,7 @@ export type SpeechBubbleTone = 'boss' | 'hero' | 'taunt' | 'shop' | 'panic' | 'c
 export interface SpeechBubbleSlot {
   active: boolean;
   actorId: string | null;
+  hasAnchorActor: boolean;
   text: string;
   x: number;
   y: number;
@@ -66,15 +67,13 @@ interface WorldBubblePalette {
   readonly defaultAccent: string;
 }
 
-function makePalette(
+const makePalette = (
   fill: string,
   shade: string,
   innerRim: string,
   text: string,
   defaultAccent: string,
-): WorldBubblePalette {
-  return { fill, shade, innerRim, text, defaultAccent };
-}
+): WorldBubblePalette => ({ fill, shade, innerRim, text, defaultAccent });
 
 const PARCHMENT_PALETTE = makePalette('#F5EDE0', '#E6DAC4', '#CBB99B', CEL_INK, '#C89B3C');
 const WORLD_BUBBLE_PALETTES: Readonly<Record<SpeechBubbleTone, WorldBubblePalette>> = {
@@ -109,6 +108,7 @@ export class SpeechBubblePool {
       this.slots.push({
         active: false,
         actorId: null,
+        hasAnchorActor: false,
         text: '',
         x: 0,
         y: 0,
@@ -138,23 +138,18 @@ export class SpeechBubblePool {
     const clippedText = text.length > 88 ? `${text.slice(0, 87)}…` : text;
     const actorId = ev.speakerId ?? ev.actorId ?? ev.playerId ?? null;
     let slot: SpeechBubbleSlot | undefined;
-    if (actorId) {
-      for (let i = 0; i < MAX_SPEECH_BUBBLES; i++) {
-        const candidate = this.slots[i]!;
-        if (candidate.active && candidate.actorId === actorId) {
-          slot = candidate;
-          break;
-        }
+    let freeSlot: SpeechBubbleSlot | undefined;
+    for (let i = 0; i < MAX_SPEECH_BUBBLES; i++) {
+      const candidate = this.slots[i]!;
+      if (candidate.active && actorId && candidate.actorId === actorId) {
+        slot = candidate;
+        break;
       }
+      if (!candidate.active && !freeSlot) freeSlot = candidate;
     }
-    if (!slot) {
-      for (let i = 0; i < MAX_SPEECH_BUBBLES; i++) {
-        if (!this.slots[i]!.active) {
-          slot = this.slots[i]!;
-          this.activeCount += 1;
-          break;
-        }
-      }
+    if (!slot && freeSlot) {
+      slot = freeSlot;
+      this.activeCount += 1;
     }
     if (!slot) {
       slot = this.slots[this.cursor]!;
@@ -169,6 +164,7 @@ export class SpeechBubblePool {
 
     slot.active = true;
     slot.actorId = actorId;
+    slot.hasAnchorActor = false;
     slot.text = clippedText;
     slot.x = baseX;
     slot.y = baseY;
@@ -189,9 +185,11 @@ export class SpeechBubblePool {
       b.age += dtSec;
       if (b.age >= b.life) {
         b.active = false;
+        b.hasAnchorActor = false;
         this.activeCount = Math.max(0, this.activeCount - 1);
         continue;
       }
+      let matched = false;
       if (b.actorId) {
         for (let j = 0; j < players.length; j++) {
           const p = players[j]!;
@@ -199,10 +197,12 @@ export class SpeechBubblePool {
             const zOff = hasBeltPlane && typeof p.z === 'number' && Number.isFinite(p.z) ? p.z : 0;
             b.x = p.x;
             b.y = p.y + zOff - Math.max(18, p.radius) - 58;
+            matched = true;
             break;
           }
         }
       }
+      b.hasAnchorActor = matched;
     }
   }
 
@@ -235,7 +235,7 @@ export class SpeechBubblePool {
       const boxH = layout.line2 ? 46 : 32;
       const halfW = boxW * 0.5;
       const halfH = boxH * 0.5;
-      const botExt = halfH + WORLD_BUBBLE_TAIL_H;
+      const botExt = halfH + (b.hasAnchorActor ? WORLD_BUBBLE_TAIL_H : 0);
       const minX = viewport ? viewport.left + 12 + halfW : -Infinity;
       const maxX = viewport ? Math.max(minX, viewport.right - 12 - halfW) : Infinity;
       const minY = viewport ? viewport.top + 14 + halfH : -Infinity;
@@ -304,16 +304,18 @@ export class SpeechBubblePool {
       ctx.roundRect(-halfW, -halfH, boxW, boxH, 10);
       ctx.stroke();
 
-      // Seamless speech tail pointing toward speaker anchor
-      ctx.fillStyle = palette.shade;
-      ctx.beginPath();
-      ctx.moveTo(tailX - 7, halfH - 1.5);
-      ctx.lineTo(tailX, halfH + WORLD_BUBBLE_TAIL_H);
-      ctx.lineTo(tailX + 7, halfH - 1.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillRect(tailX - 6, halfH - 3.5, 12, 3.2);
+      // Seamless speech tail only when anchored to a live actor (omit tail for offscreen/unmatched voices)
+      if (b.hasAnchorActor) {
+        ctx.fillStyle = palette.shade;
+        ctx.beginPath();
+        ctx.moveTo(tailX - 7, halfH - 1.5);
+        ctx.lineTo(tailX, halfH + WORLD_BUBBLE_TAIL_H);
+        ctx.lineTo(tailX + 7, halfH - 1.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillRect(tailX - 6, halfH - 3.5, 12, 3.2);
+      }
 
       // Subtle warm storybook accent bar
       ctx.fillStyle = b.accentColor;
@@ -329,13 +331,13 @@ export class SpeechBubblePool {
       }
       ctx.restore();
     }
-
     ctx.restore();
   }
 
   clear(): void {
     for (let i = 0; i < MAX_SPEECH_BUBBLES; i++) {
       this.slots[i]!.active = false;
+      this.slots[i]!.hasAnchorActor = false;
     }
     this.cursor = 0;
     this.activeCount = 0;

@@ -25,6 +25,7 @@ import {
   drawWalkableTownCutawayFacades,
   getTownBackdropCacheSize,
 } from '../render/town/townBackdropCache.js';
+import { drawCutawayInterior } from '../render/town/townCutawayPainters.js';
 import {
   drawTownNpcRig,
   drawWalkableTownNpcBarks,
@@ -419,5 +420,35 @@ describe('Walkable Town Canvas Craftsmanship', () => {
       b0!.y < b1!.y + b1!.h &&
       b0!.y + b0!.h > b1!.y;
     expect(overlapsSibling).toBe(false);
+  });
+
+  it('clips drawCutawayInterior strictly to (zone.x, groundY - zone.height, zone.width, zone.height) before drawing hearth glow', () => {
+    const cloister = getWalkableTownStage('town_starlight_cloister')!;
+    const zone = cloister.cutaways[0]!;
+    const groundY = cloister.groundY + cloister.minZ - 4;
+    const bundle = createMockCtx();
+
+    const order: string[] = [];
+    const ctxAny = bundle.ctx as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    ctxAny.rect = vi.fn((...args: unknown[]) => {
+      order.push(`rect:${args.join(',')}`);
+    });
+    ctxAny.clip = vi.fn(() => {
+      order.push('clip');
+    });
+    ctxAny.ellipse = vi.fn(() => {
+      order.push('ellipse');
+    });
+
+    drawCutawayInterior(bundle.ctx, zone, groundY);
+    expect(bundle.saveCount()).toBe(bundle.restoreCount());
+
+    const rectTag = `rect:${zone.x},${groundY - zone.height},${zone.width},${zone.height}`;
+    const rectIdx = order.indexOf(rectTag);
+    const clipIdx = order.indexOf('clip');
+    const ellipseIdx = order.indexOf('ellipse');
+    expect(rectIdx).toBeGreaterThanOrEqual(0);
+    expect(clipIdx).toBe(rectIdx + 1);
+    expect(ellipseIdx).toBeGreaterThan(clipIdx);
   });
 });

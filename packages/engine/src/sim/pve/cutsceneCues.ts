@@ -76,15 +76,8 @@ export function emitStoryDialogueBubbles(
     const matched = resolveCutsceneActor(world, line.portraitId);
     let rawSpeaker = matched?.id;
     if (!rawSpeaker) {
-      if (emitted === 0) {
-        rawSpeaker = aliveHeroes[0]?.id ?? (line.portraitId || fallbackSpeakerId);
-      } else {
-        const altHero = aliveHeroes.find((h) => !seenSpeakers.has(h.id));
-        const portraitFallback = line.portraitId || fallbackSpeakerId;
-        rawSpeaker = !seenSpeakers.has(portraitFallback)
-          ? portraitFallback
-          : (altHero?.id ?? portraitFallback);
-      }
+      const freeHero = aliveHeroes.find((h) => !seenSpeakers.has(h.id));
+      rawSpeaker = freeHero?.id ?? (line.portraitId || fallbackSpeakerId);
     }
 
     const speakerId = rawSpeaker.slice(0, 64) || 'narrator';

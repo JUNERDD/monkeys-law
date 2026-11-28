@@ -346,4 +346,32 @@ describe('Phase-2 3-Tier Cel Rig Craft, Caching & Idle Eyes Regression', () => {
     expect(droneBundle.fillStyles).toContain('#22D3EE');
     expect(droneBundle.fillStyles).toContain('#38BDF8');
   });
+
+  it('scales cached boss rig parts by r / qr for thornveil, mirage_siren, and zephyr_aeris via drawScaledRigPart', () => {
+    const cases = [
+      { kind: 'thornveil' as const, wMult: 2.6 },
+      { kind: 'mirage_siren' as const, wMult: 2.8 },
+      { kind: 'zephyr_aeris' as const, wMult: 2.2 },
+    ];
+    for (const { kind, wMult } of cases) {
+      const b = createMockCtx();
+      const drawImageSpy = b.ctx.drawImage as unknown as ReturnType<typeof vi.fn>;
+      const actor = makePlayer({ id: `boss_${kind}`, enemyKind: kind, role: 'boss', bossPhase: 2 });
+
+      drawBespokeBossRig(b.ctx, actor, kind, 33.5, 1.0, false, { maxSpriteScale: 2 });
+      const sizeAfterFirst = getBossRigCacheSize(b.ctx);
+      expect(sizeAfterFirst).toBe(1);
+      expect(drawImageSpy).toHaveBeenCalledTimes(1);
+      const firstDrawW = drawImageSpy.mock.calls[0]![3] as number;
+      expect(firstDrawW).toBeCloseTo(33.5 * wMult, 3);
+
+      // Different unquantized r within same qr=32 bucket reuses cache & rescales to exact r=31
+      drawBespokeBossRig(b.ctx, actor, kind, 31, 1.0, false, { maxSpriteScale: 2 });
+      expect(getBossRigCacheSize(b.ctx)).toBe(sizeAfterFirst);
+      expect(drawImageSpy).toHaveBeenCalledTimes(2);
+      const secondDrawW = drawImageSpy.mock.calls[1]![3] as number;
+      expect(secondDrawW).toBeCloseTo(31 * wMult, 3);
+      expect(b.saveCount()).toBe(b.restoreCount());
+    }
+  });
 });

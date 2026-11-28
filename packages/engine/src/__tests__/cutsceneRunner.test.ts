@@ -232,6 +232,50 @@ describe('M1 Live 30Hz Cutscene Runner, Dialogue Triggers & Ch 20 Clash Lock', (
     expect(dedupBubbles[1]?.text).toBe('Distinct speaker staggered alongside.');
     expect(dedupBubbles[0]?.speakerId).not.toBe(dedupBubbles[1]?.speakerId);
     expect(dedupBubbles[1]!.durationMs).toBeGreaterThan(dedupBubbles[0]!.durationMs);
+
+    // Multi-hero Co-op: 2nd off-roster camp/wave line binds to altHero.id instead of shadowing with portraitFallback
+    const mCoop = new MatchMachine({
+      roomId: 'cs_coop_alt_hero',
+      matchSeed: 4242,
+      config: {
+        matchMode: 'pve_campaign',
+        campaignMissionId: 'ch1_crownhold_keep',
+        autoFillBots: false,
+      },
+    });
+    mCoop.addPlayer({ id: 'h1', name: 'Bramble', fighterId: 'bramble' });
+    mCoop.addPlayer({ id: 'h2', name: 'Peachy', fighterId: 'peachy' });
+    expect(mCoop.startMatch().ok).toBe(true);
+    expect(mCoop.skipStory('h1').ok).toBe(true);
+    for (let i = 0; i < PHASE_DURATIONS.ROUND_INTRO * TICK_RATE + 3; i++) mCoop.tick();
+    mCoop.world.events.length = 0;
+    emitStoryDialogueBubbles(
+      mCoop.world,
+      [
+        {
+          speaker: 'Elder Rowan',
+          speakerZh: '罗文长老',
+          portraitId: 'elder_rowan',
+          text: 'Hold the gate together.',
+          textZh: '合力守住城门。',
+        },
+        {
+          speaker: 'Warden Kael',
+          speakerZh: '凯尔巡防官',
+          portraitId: 'warden_kael',
+          text: 'Cover the upper lane!',
+          textZh: '掩护上路防线！',
+        },
+      ],
+      'narrator',
+      'chronicler',
+    );
+    const coopBubbles = mCoop.world.events.filter(
+      (ev): ev is SpeechBubbleSensoryEvent => ev.k === 'speech_bubble',
+    );
+    expect(coopBubbles).toHaveLength(2);
+    expect(coopBubbles[0]?.speakerId).toBe('h1');
+    expect(coopBubbles[1]?.speakerId).toBe('h2');
   });
 
   it('runs the 15s (450-tick) playable epochal_rewind_field setpiece on NG1 Ch 16 clear with time-ribbon catch', () => {

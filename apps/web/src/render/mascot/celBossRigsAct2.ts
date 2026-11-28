@@ -1,9 +1,8 @@
 import { CEL_INK } from './celArtStyle.js';
 import {
   computeWeaponWindupAngle,
-  drawCachedRigPart,
+  drawScaledRigPart,
   isRigPartEnabled,
-  quantizeRigRadius,
   type BossRigDrawParams,
 } from './bossRigCache.js';
 
@@ -12,7 +11,6 @@ export { drawCryovexRig, drawDuneSultanRig } from './celBossRigsAct2Extra.js';
 /** 4. Lady Sheng (`bamboo_loom_weaver`) — Floating bamboo-crescent musician with 5 lanterns. */
 export function drawMirageSirenRig(params: BossRigDrawParams): void {
   const { ctx, r, time, phase, partMask, isCycle2, deadEyes, maxSpriteScale } = params;
-  const qr = quantizeRigRadius(r);
   const hover = Math.sin(time * 3.8) * r * 0.12;
   const sleeveWave = Math.sin(time * 6.2) * r * 0.22;
   ctx.save();
@@ -63,33 +61,34 @@ export function drawMirageSirenRig(params: BossRigDrawParams): void {
 
   // Part 1: Floating curved jade-bamboo crescent boat mount (zero feet!)
   if (isRigPartEnabled(partMask, 1)) {
-    drawCachedRigPart(
+    drawScaledRigPart(
       ctx,
       'boss',
-      `boss:sheng_boat:${qr}`,
-      qr * 2.8,
-      qr * 2.0,
-      qr * 1.4,
-      qr * 1.0,
-      (c) => {
+      'boss:sheng_boat',
+      r,
+      2.8,
+      2.0,
+      1.4,
+      1.0,
+      (c, qr) => {
         c.lineJoin = 'round';
         c.strokeStyle = CEL_INK;
         c.lineWidth = 3.2;
         c.fillStyle = '#0F766E';
         c.beginPath();
-        c.moveTo(-r * 1.24, r * 0.18);
-        c.quadraticCurveTo(0, r * 0.96, r * 1.24, r * 0.18);
-        c.quadraticCurveTo(0, r * 0.56, -r * 1.24, r * 0.18);
+        c.moveTo(-qr * 1.24, qr * 0.18);
+        c.quadraticCurveTo(0, qr * 0.96, qr * 1.24, qr * 0.18);
+        c.quadraticCurveTo(0, qr * 0.56, -qr * 1.24, qr * 0.18);
         c.closePath();
         c.fill();
         c.stroke();
         // Slender emerald robe seated on bamboo crescent
         c.fillStyle = '#134E4A';
         c.beginPath();
-        c.moveTo(-r * 0.34, -r * 0.54);
-        c.lineTo(r * 0.34, -r * 0.54);
-        c.lineTo(r * 0.46, r * 0.36);
-        c.lineTo(-r * 0.46, r * 0.36);
+        c.moveTo(-qr * 0.34, -qr * 0.54);
+        c.lineTo(qr * 0.34, -qr * 0.54);
+        c.lineTo(qr * 0.46, qr * 0.36);
+        c.lineTo(-qr * 0.46, qr * 0.36);
         c.closePath();
         c.fill();
         c.stroke();
@@ -126,7 +125,6 @@ export function drawMirageSirenRig(params: BossRigDrawParams): void {
 /** 5. Valkyrie Zephyr Aeris (`gale_valkyrie_wingframe`) — Wide segmented gale-wing lancer. */
 export function drawZephyrAerisRig(params: BossRigDrawParams): void {
   const { ctx, p, r, time, phase, partMask, isCycle2, deadEyes, maxSpriteScale } = params;
-  const qr = quantizeRigRadius(r);
   const flap = Math.sin(time * (phase >= 2 ? 14 : 7)) * 0.22;
   const swing = computeWeaponWindupAngle(p) * 0.45;
   ctx.save();
@@ -160,40 +158,41 @@ export function drawZephyrAerisRig(params: BossRigDrawParams): void {
 
   // Part 2: Sleek streamlined cobalt/silver valkyrie armor + swallowtail skirt + aerial greaves
   if (isRigPartEnabled(partMask, 2)) {
-    drawCachedRigPart(
+    drawScaledRigPart(
       ctx,
       'boss',
-      `boss:aeris_torso:${qr}:c${isCycle2 ? 2 : 1}`,
-      qr * 2.2,
-      qr * 2.4,
-      qr * 1.1,
-      qr * 1.2,
-      (c) => {
+      `boss:aeris_torso:c${isCycle2 ? 2 : 1}`,
+      r,
+      2.2,
+      2.4,
+      1.1,
+      1.2,
+      (c, qr) => {
         c.lineJoin = 'round';
         c.strokeStyle = CEL_INK;
         c.lineWidth = 3.2;
         c.fillStyle = '#0284C7';
         c.beginPath();
-        c.moveTo(-r * 0.36, -r * 0.56);
-        c.lineTo(r * 0.4, -r * 0.56);
-        c.lineTo(r * 0.28, r * 0.26);
-        c.lineTo(r * 0.48, r * 0.88);
-        c.lineTo(r * 0.12, r * 0.52);
-        c.lineTo(-r * 0.44, r * 0.92);
-        c.lineTo(-r * 0.28, r * 0.26);
+        c.moveTo(-qr * 0.36, -qr * 0.56);
+        c.lineTo(qr * 0.4, -qr * 0.56);
+        c.lineTo(qr * 0.28, qr * 0.26);
+        c.lineTo(qr * 0.48, qr * 0.88);
+        c.lineTo(qr * 0.12, qr * 0.52);
+        c.lineTo(-qr * 0.44, qr * 0.92);
+        c.lineTo(-qr * 0.28, qr * 0.26);
         c.closePath();
         c.fill();
         c.stroke();
         c.fillStyle = '#E0F2FE';
-        c.fillRect(-r * 0.22, -r * 0.48, r * 0.52, r * 0.42);
-        c.strokeRect(-r * 0.22, -r * 0.48, r * 0.52, r * 0.42);
+        c.fillRect(-qr * 0.22, -qr * 0.48, qr * 0.52, qr * 0.42);
+        c.strokeRect(-qr * 0.22, -qr * 0.48, qr * 0.52, qr * 0.42);
         if (isCycle2) {
           // Singed courier pouch with peeking crimson-wax Vellum forgery
           c.fillStyle = '#78350F';
-          c.fillRect(-r * 0.52, r * 0.04, r * 0.34, r * 0.3);
-          c.strokeRect(-r * 0.52, r * 0.04, r * 0.34, r * 0.3);
+          c.fillRect(-qr * 0.52, qr * 0.04, qr * 0.34, qr * 0.3);
+          c.strokeRect(-qr * 0.52, qr * 0.04, qr * 0.34, qr * 0.3);
           c.fillStyle = '#DC2626';
-          c.fillRect(-r * 0.46, -r * 0.04, r * 0.22, r * 0.12);
+          c.fillRect(-qr * 0.46, -qr * 0.04, qr * 0.22, qr * 0.12);
         }
       },
       maxSpriteScale,
