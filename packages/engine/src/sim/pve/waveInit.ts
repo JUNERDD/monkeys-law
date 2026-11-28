@@ -11,6 +11,7 @@ import { pushCoalescedShake } from '../combat.js';
 import { clearPlayerTransientInputs, type WorldState } from '../world.js';
 import { emitBossBanterIfEligible } from './bossBehaviors.js';
 import { cleanupPveEnemyHazards, getActiveHeroPlayers } from './campaignState.js';
+import { emitStoryDialogueBubbles, startMissionCutsceneTrigger } from './cutsceneRunner.js';
 import { prepareBeltScrollWaveIntro, startBeltScrollWave } from './scrollZoneHazards.js';
 import { activateScrollZone } from './scrollZones.js';
 import {
@@ -276,8 +277,17 @@ export function startPveWave(world: WorldState, waveIndex: number): void {
     };
   }
 
+  // M0 F5 non-blocking wave intro dialogue & StageBeat triggers
+  if (waveDef.introDialogue) {
+    emitStoryDialogueBubbles(world, waveDef.introDialogue, 'narrator');
+  }
+  if (waveIndex === 1) {
+    startMissionCutsceneTrigger(world, 'stage_enter');
+  }
+
   // Wave / Boss announcement sensory cues
   if (waveDef.kind === 'boss_battle') {
+    startMissionCutsceneTrigger(world, 'boss_intro');
     world.events.push(
       { k: 'sfx', id: 'gong' },
       { k: 'voice', id: 'announce_boss_warning' },
@@ -292,6 +302,7 @@ export function startPveWave(world: WorldState, waveIndex: number): void {
     );
     pushCoalescedShake(world, 0.55, 240);
   } else {
+    startMissionCutsceneTrigger(world, 'wave_intro');
     world.events.push(
       { k: 'sfx', id: 'event_alert' },
       { k: 'voice', id: 'announce_wave_start' },

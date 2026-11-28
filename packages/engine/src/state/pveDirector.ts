@@ -1,22 +1,8 @@
-import type {
-  CampaignMissionId,
-  CampaignRelicId,
-  MatchAward,
-  OracleProphecySnapshot,
-  PveBountyId,
-  PveCurioOfferId,
-  PveNpcId,
-  PveShopItemKind,
-  PveStatKey,
-  PveTownBuffId,
-  RoomConfig,
-  RoomConfigPatch,
-  SensoryEvent,
-} from '@monkeys-law/shared';
 import { startPveWave, type PersistentCampaignProgress } from '../sim/pve.js';
 import type { LobbyPveStateFallback } from '../sim/snapshot.js';
 import type { WorldState } from '../sim/world.js';
 import type { SyncWorldConfigOptions } from './configSync.js';
+import { cloneEpochState } from './epochTransition.js';
 import {
   allocateStatPointAction,
   buyShopItemAction,
@@ -56,6 +42,12 @@ import {
   type PveAsyncEpochState,
 } from './pveRuntimeHooks.js';
 import {
+  applyDirectorEpochState,
+  handlePveStageActionImpl,
+  recordDirectorSketchBrawl,
+  type PveStageActionMessage,
+} from './pveStageActions.js';
+import {
   enterPveTownAction,
   leaveTownAction,
   townAcceptBountyAction,
@@ -76,29 +68,23 @@ import {
 } from './pveWorldMap.js';
 import type { RoomRosterManager } from './roomRoster.js';
 import type { RuleSlotManager } from './ruleSlotManager.js';
-import type {
-  BossBanterInput,
-  CampaignProgressSyncInput,
-  CompiledRuleInput,
-  CrossroadsResolutionInput,
-  DynamicStoryBriefingInput,
-  MatchSideEffect,
-  PveActionResult,
-} from './types.js';
+import type * as T from './types.js';
 
 export interface PveDirectorBridge {
   readonly world: WorldState;
-  readonly getConfig: () => RoomConfig;
+  readonly getConfig: () => T.RoomConfig;
   readonly applyConfigAndSyncWorld: (
-    nextConfig: RoomConfig,
-    options?: SyncWorldConfigOptions & { readonly patch?: Partial<RoomConfig> | RoomConfigPatch },
+    nextConfig: T.RoomConfig,
+    options?: SyncWorldConfigOptions & {
+      readonly patch?: Partial<T.RoomConfig> | T.RoomConfigPatch;
+    },
   ) => void;
   readonly roster: RoomRosterManager;
   readonly rules: RuleSlotManager;
-  readonly pendingSideEffects: MatchSideEffect[];
-  readonly pendingSensoryEvents: SensoryEvent[];
+  readonly pendingSideEffects: T.MatchSideEffect[];
+  readonly pendingSensoryEvents: T.SensoryEvent[];
   readonly markRoomStateDirty: () => void;
-  readonly setAwards: (awards: MatchAward[] | undefined) => void;
+  readonly setAwards: (awards: T.MatchAward[] | undefined) => void;
   readonly setLastCountdownSecond: (sec: number) => void;
 }
 
@@ -108,7 +94,7 @@ export interface PveDirectorBridge {
  */
 export class PveDirector {
   private readonly bridge: PveDirectorBridge;
-  private pendingCrossroadsMutator: CompiledRuleInput | null = null;
+  private pendingCrossroadsMutator: T.CompiledRuleInput | null = null;
   private readonly trackers: PersistentCampaignTrackers;
   private readonly store: PersistentWorldMapStore;
   private readonly epochs: PveAsyncEpochState;
@@ -131,6 +117,7 @@ export class PveDirector {
       getPersistentProgress: () => this.getPersistentCampaignProgress(),
       syncPersistentFromWorld: () => this.syncPersistentCampaignFromWorld(),
       getDiscoveredSecretsCount: () => this.trackers.discoveredSecrets.length,
+      getSketchBrawlMatches: () => this.store.pvpSketchBrawlMatches,
     };
   }
 
@@ -171,7 +158,7 @@ export class PveDirector {
       this.store,
     );
   }
-  enterStoryBriefing(missionId: CampaignMissionId): void {
+  enterStoryBriefing(missionId: T.CampaignMissionId): void {
     enterPveStoryBriefing(this.getTransitionContext(), missionId);
   }
   enterWaveIntro(waveIndex: number): void {
@@ -198,16 +185,16 @@ export class PveDirector {
     }
   }
 
-  advanceStory(playerId: string): PveActionResult {
+  advanceStory(playerId: string): T.PveActionResult {
     return advanceStoryAction(this.getTransitionContext(), playerId, (w) => this.enterWaveIntro(w));
   }
-  skipStory(playerId: string): PveActionResult {
+  skipStory(playerId: string): T.PveActionResult {
     return skipStoryAction(this.getTransitionContext(), playerId, (w) => this.enterWaveIntro(w));
   }
-  pickRelic(playerId: string, relicId: CampaignRelicId): PveActionResult {
+  pickRelic(playerId: string, relicId: T.CampaignRelicId): T.PveActionResult {
     return pickRelicAction(this.getTransitionContext(), playerId, relicId);
   }
-  nextChapter(playerId: string, missionId?: CampaignMissionId): PveActionResult {
+  nextChapter(playerId: string, missionId?: T.CampaignMissionId): T.PveActionResult {
     return nextChapterAction(
       this.getTransitionContext(),
       this.trackers,
@@ -217,17 +204,17 @@ export class PveDirector {
       missionId,
     );
   }
-  retryChapter(playerId: string): PveActionResult {
+  retryChapter(playerId: string): T.PveActionResult {
     return retryChapterAction(this.getTransitionContext(), playerId, (id) =>
       this.enterStoryBriefing(id),
     );
   }
-  selectMapNode(playerId: string, nodeId: string): PveActionResult {
+  selectMapNode(playerId: string, nodeId: string): T.PveActionResult {
     return selectMapNodeAction(this.getTransitionContext(), this.store, playerId, nodeId, () =>
       this.autoGrantFirstRelicIfUnpicked(),
     );
   }
-  enterMapNode(playerId: string, nodeId: string): PveActionResult {
+  enterMapNode(playerId: string, nodeId: string): T.PveActionResult {
     return enterMapNodeAction(this.getTransitionContext(), this.store, playerId, nodeId, {
       autoGrantFirstRelic: () => this.autoGrantFirstRelicIfUnpicked(),
       enterStoryBriefing: (missionId) => this.enterStoryBriefing(missionId),
@@ -237,22 +224,22 @@ export class PveDirector {
         enterPveTownAction(this.getTransitionContext(), this.store, nid, tid),
     });
   }
-  allocateStatPoint(playerId: string, stat: PveStatKey): PveActionResult {
+  allocateStatPoint(playerId: string, stat: T.PveStatKey): T.PveActionResult {
     return allocateStatPointAction(this.getTransitionContext(), this.store, playerId, stat);
   }
   equipPveLoadout(
     playerId: string,
     loadout: { readonly weaponId?: string; readonly companionId?: string | null },
-  ): PveActionResult {
+  ): T.PveActionResult {
     return equipPveLoadoutAction(this.getTransitionContext(), this.store, playerId, loadout);
   }
-  buyShopItem(playerId: string, itemKind: PveShopItemKind, itemId?: string): PveActionResult {
+  buyShopItem(playerId: string, itemKind: T.PveShopItemKind, itemId?: string): T.PveActionResult {
     return buyShopItemAction(this.getTransitionContext(), this.store, playerId, itemKind, itemId);
   }
   submitCrossroadsBargain(
     playerId: string,
     bargain: { readonly choiceId?: string; readonly customWishText?: string },
-  ): PveActionResult {
+  ): T.PveActionResult {
     return submitCrossroadsBargainAction(
       this.getTransitionContext(),
       this.epochs,
@@ -260,25 +247,48 @@ export class PveDirector {
       bargain,
     );
   }
-  townTalkNpc(playerId: string, npcId: PveNpcId): PveActionResult {
+  townTalkNpc(playerId: string, npcId: T.AllTownNpcId): T.PveActionResult {
     return townTalkNpcAction(this.getTransitionContext(), this.store, playerId, npcId);
   }
-  townOrderMeal(playerId: string, buffId: PveTownBuffId): PveActionResult {
+  handlePveStageAction(clientId: string, msg: PveStageActionMessage): boolean {
+    return handlePveStageActionImpl(this.getTransitionContext(), clientId, msg);
+  }
+  getEpochState(): T.ConservedEpochState {
+    return cloneEpochState(this.bridge.world.pve?.epochState ?? this.store.epochState);
+  }
+  setEpochState(state: T.ConservedEpochState): void {
+    applyDirectorEpochState(
+      this.bridge.world,
+      this.store,
+      this.trackers.completedChapters,
+      this.trackers.completedSideQuests,
+      state,
+      () => this.bridge.markRoomStateDirty(),
+    );
+  }
+  recordSketchBrawlCompletion(): T.ConservedEpochState {
+    return recordDirectorSketchBrawl(
+      this.bridge.world,
+      this.store,
+      this.trackers.completedSideQuests,
+    );
+  }
+  townOrderMeal(playerId: string, buffId: T.PveTownBuffId): T.PveActionResult {
     return townOrderMealAction(this.getTransitionContext(), this.store, playerId, buffId);
   }
-  townAcceptBounty(playerId: string, bountyId: PveBountyId): PveActionResult {
+  townAcceptBounty(playerId: string, bountyId: T.PveBountyId): T.PveActionResult {
     return townAcceptBountyAction(this.getTransitionContext(), this.store, playerId, bountyId);
   }
-  townClaimBounty(playerId: string, bountyId: PveBountyId): PveActionResult {
+  townClaimBounty(playerId: string, bountyId: T.PveBountyId): T.PveActionResult {
     return townClaimBountyAction(this.getTransitionContext(), this.store, playerId, bountyId);
   }
-  townBuyCurio(playerId: string, offerId: PveCurioOfferId): PveActionResult {
+  townBuyCurio(playerId: string, offerId: T.PveCurioOfferId): T.PveActionResult {
     return townBuyCurioAction(this.getTransitionContext(), this.store, playerId, offerId);
   }
-  leaveTown(playerId: string): PveActionResult {
+  leaveTown(playerId: string): T.PveActionResult {
     return leaveTownAction(this.getTransitionContext(), this.store, playerId);
   }
-  applyCrossroadsResolution(epoch: string, input: CrossroadsResolutionInput): boolean {
+  applyCrossroadsResolution(epoch: string, input: T.CrossroadsResolutionInput): boolean {
     return applyCrossroadsResolutionAction(
       this.getTransitionContext(),
       this.epochs,
@@ -290,10 +300,10 @@ export class PveDirector {
       },
     );
   }
-  applyBossBanter(epoch: string, banter: BossBanterInput): boolean {
+  applyBossBanter(epoch: string, banter: T.BossBanterInput): boolean {
     return applyBossBanterAction(this.bridge, this.epochs, epoch, banter);
   }
-  syncCampaignProgress(playerId: string, progress: CampaignProgressSyncInput): PveActionResult {
+  syncCampaignProgress(playerId: string, progress: T.CampaignProgressSyncInput): T.PveActionResult {
     return syncCampaignProgressAction(
       this.bridge.world,
       this.bridge.roster,
@@ -304,13 +314,13 @@ export class PveDirector {
       progress,
     );
   }
-  applyDynamicStoryBriefing(epoch: string, briefing: DynamicStoryBriefingInput): boolean {
+  applyDynamicStoryBriefing(epoch: string, briefing: T.DynamicStoryBriefingInput): boolean {
     return applyDynamicStoryBriefingAction(this.bridge, this.epochs, epoch, briefing);
   }
-  applyOracleProphecy(epoch: string, prophecy: OracleProphecySnapshot): boolean {
+  applyOracleProphecy(epoch: string, prophecy: T.OracleProphecySnapshot): boolean {
     return applyOracleProphecyAction(this.bridge, this.epochs, epoch, prophecy);
   }
-  installBossMutator(epoch: string, compiled: CompiledRuleInput): boolean {
+  installBossMutator(epoch: string, compiled: T.CompiledRuleInput): boolean {
     return installBossMutatorAction(this.bridge, this.epochs, epoch, compiled);
   }
   handleRoundActiveTick(): void {

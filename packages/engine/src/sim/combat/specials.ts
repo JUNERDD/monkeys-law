@@ -16,6 +16,7 @@ import {
   type WorldState,
 } from '../world.js';
 import { emitCharacterVocalSfx } from './characterAudio.js';
+import { executeChallengerSpecial } from './challengerSkills.js';
 import {
   isReflectableProjectileEntity,
   pushCoalescedShake,
@@ -285,6 +286,13 @@ export function startPlayerSpecial(
       );
       break;
     }
+
+    case 'gale_lance_thrust':
+    case 'syntax_dart':
+    case 'sever_decree':
+    case 'calligraphy_lash':
+      executeChallengerSpecial(world, player, def, events, hitPlayerIds);
+      break;
   }
 
   emitCharacterVocalSfx(world, player, 'char_effort');

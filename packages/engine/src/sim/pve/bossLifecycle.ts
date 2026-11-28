@@ -21,7 +21,9 @@ import {
 } from '../world.js';
 import { emitBossBanterIfEligible } from './bossBehaviors.js';
 import { isTrueEndingEligible } from './campaignState.js';
+import { startMissionCutsceneTrigger } from './cutsceneRunner.js';
 import { finalizePveEnemyDefeat } from './enemyDefeat.js';
+import { syncEnemyVisualRigState } from './enemyRigState.js';
 import { spawnPveActor } from './spawner.js';
 
 function applyBossPhaseShift(
@@ -47,6 +49,9 @@ function applyBossPhaseShift(
   boss.damagePct = Math.min(boss.damagePct, opts.maxDamagePct);
   boss.pveSpeedMult = opts.speedMult;
   boss.pveCooldownMult *= opts.cooldownFactor;
+  if (boss.enemyKind) {
+    syncEnemyVisualRigState(boss, boss.enemyKind, opts.phase);
+  }
   recomputePlayerModifiers(world, boss);
 
   const by = boss.y + (world.arena.beltPlane ? boss.z : 0);
@@ -107,9 +112,10 @@ export function checkBossPhaseTransitions(world: WorldState, boss: PlayerState):
   const arch = getEnemyArchetype(boss.enemyKind);
   const mission = getCampaignMission(pve.missionId);
   const hpRatio = boss.hp / boss.maxHp;
+  syncEnemyVisualRigState(boss, boss.enemyKind, boss.bossPhase);
 
   if (arch.bossPhases === 3) {
-    // Archon Null Phase 2 (<= 66% HP)
+    const isVellum = boss.enemyKind === 'censor_vellum';
     if (boss.bossPhase === 1 && hpRatio <= 0.66) {
       applyBossPhaseShift(world, boss, {
         phase: 2,
@@ -118,18 +124,22 @@ export function checkBossPhaseTransitions(world: WorldState, boss: PlayerState):
         speedMult: 1.15,
         cooldownFactor: 0.85,
         fxColor: arch.accentColor,
-        text: `${boss.name}: PHASE 2 — VOID STORM!`,
-        textZh: `${arch.nameZh}：第二阶段——虚空风暴！`,
+        text: isVellum
+          ? `${boss.name}: PHASE 2 — REDACTION WINGS!`
+          : `${boss.name}: PHASE 2 — VOID STORM!`,
+        textZh: isVellum
+          ? `${arch.nameZh}：第二阶段——红笔墨翼！`
+          : `${arch.nameZh}：第二阶段——虚空风暴！`,
         icon: '🔥',
         shakeIntensity: 0.75,
         shakeMs: 340,
       });
-      spawnBossSupportMinions(world, 'abyss_shade');
+      spawnBossSupportMinions(world, isVellum ? 'chancellery_bailiff' : 'abyss_shade');
       requestBossMutator(world, boss.enemyKind, boss.name);
       emitBossBanterIfEligible(world, 'enrage', { boss });
+      startMissionCutsceneTrigger(world, 'boss_enrage');
     }
 
-    // Archon Null Phase 3 (<= 33% HP) + Awakened Phase 3B if True Ending unlocked
     if (boss.bossPhase === 2 && hpRatio <= 0.33) {
       pve.trueEndingUnlocked = isTrueEndingEligible(pve.completedSideQuests, pve.discoveredSecrets);
       if (pve.trueEndingUnlocked && mission.awakenedPhase3Dialogue) {
@@ -142,17 +152,24 @@ export function checkBossPhaseTransitions(world: WorldState, boss: PlayerState):
         maxDamagePct: 30,
         speedMult: 1.24,
         cooldownFactor: 0.78,
-        fxColor: '#FACC15',
-        text: pve.awakenedPhase3Triggered
-          ? `AWAKENED ${boss.name}: PHASE 3B — TRUE CORONATION!`
-          : `${boss.name}: PHASE 3 — ASTRAL CORONATION!`,
-        textZh: pve.awakenedPhase3Triggered
-          ? `觉醒 ${arch.nameZh}：3B 真结局形态——星穹真冕！`
-          : `${arch.nameZh}：第三阶段——星穹加冕！`,
+        fxColor: isVellum ? '#F5F0E1' : '#FACC15',
+        text: isVellum
+          ? `${boss.name}: PHASE 3 — BLANK COLLAPSE!`
+          : pve.awakenedPhase3Triggered
+            ? `AWAKENED ${boss.name}: PHASE 3B — TRUE CORONATION!`
+            : `${boss.name}: PHASE 3 — ASTRAL CORONATION!`,
+        textZh: isVellum
+          ? `${arch.nameZh}：第三阶段——无字坍缩！`
+          : pve.awakenedPhase3Triggered
+            ? `觉醒 ${arch.nameZh}：3B 真结局形态——星穹真冕！`
+            : `${arch.nameZh}：第三阶段——星穹加冕！`,
         icon: '👑',
         shakeIntensity: 0.85,
         shakeMs: 380,
       });
+      if (isVellum) {
+        spawnBossSupportMinions(world, 'pixel_drone');
+      }
       requestBossMutator(world, boss.enemyKind, boss.name);
       emitBossBanterIfEligible(world, 'enrage', { boss });
       triggerArenaEvent(world, 'overdrive_surge');
@@ -177,17 +194,63 @@ export function checkBossPhaseTransitions(world: WorldState, boss: PlayerState):
     });
 
     const supportArchetype: EnemyArchetypeId =
-      boss.enemyKind === 'thornveil'
+      boss.enemyKind === 'thornveil' || boss.enemyKind === 'mirage_siren'
         ? 'vine_stalker'
         : boss.enemyKind === 'cryovex' || boss.enemyKind === 'zephyr_aeris'
           ? 'frost_sentinel'
-          : boss.enemyKind === 'glitch_nine' || boss.enemyKind === 'maelstrom'
-            ? 'abyss_shade'
-            : 'ironpaw_raider';
+          : boss.enemyKind === 'brigand_weld'
+            ? 'foundry_riveter'
+            : boss.enemyKind === 'arch_auditor'
+              ? 'crypt_thrall'
+              : boss.enemyKind === 'justiciar_vow'
+                ? 'chancellery_bailiff'
+                : boss.enemyKind === 'glitch_nine' || boss.enemyKind === 'maelstrom'
+                  ? 'abyss_shade'
+                  : 'ironpaw_raider';
     spawnBossSupportMinions(world, supportArchetype);
     requestBossMutator(world, boss.enemyKind, boss.name);
     emitBossBanterIfEligible(world, 'enrage', { boss });
+    startMissionCutsceneTrigger(world, 'boss_enrage');
+    if (pve.missionId === 'ch_4b_obsidian_tribunal' && pve.epochState.cycle === 'chronicle_2') {
+      startMissionCutsceneTrigger(world, 'clash_lock');
+    }
   }
+}
+
+/**
+ * In `ch20_unwritten_dawn`, holds Phase-3 `censor_vellum` at `1 HP` upon reaching `<= 1%` HP
+ * and launches the `clash_lock` 6-hero Socratic debate before final defeat can occur.
+ * Returns `true` if defeat was held at 1 HP.
+ */
+export function tryTriggerCh20ClashLockHold(world: WorldState, boss: PlayerState): boolean {
+  const pve = world.pve;
+  if (
+    !pve ||
+    pve.missionId !== 'ch20_unwritten_dawn' ||
+    boss.role !== 'boss' ||
+    boss.enemyKind !== 'censor_vellum' ||
+    boss.maxHp <= 0 ||
+    pve.ch20ClashLockCompleted
+  ) {
+    return false;
+  }
+  const holdThreshold = Math.max(1, Math.ceil(boss.maxHp * 0.01));
+  if (boss.hp > holdThreshold) {
+    return false;
+  }
+  if (boss.bossPhase < 3) {
+    boss.hp = Math.max(1, boss.hp);
+    checkBossPhaseTransitions(world, boss);
+  }
+  boss.hp = 1;
+  boss.invulnTicks = Math.max(boss.invulnTicks, 60);
+  if (!pve.ch20ClashLockTriggered) {
+    pve.ch20ClashLockTriggered = true;
+    boss.bossPhase = 3;
+    syncEnemyVisualRigState(boss, 'censor_vellum', 3);
+    startMissionCutsceneTrigger(world, 'clash_lock', { cycleOverride: 'convergence_act5' });
+  }
+  return true;
 }
 
 /**
@@ -226,12 +289,14 @@ export function handlePveBossRingOutBreak(
   );
   pushCoalescedShake(world, 0.65, 280);
 
-  if (boss.hp <= 0) {
+  if (tryTriggerCh20ClashLockHold(world, boss)) {
+    // Held at 1 HP for Socratic debate before defeat!
+  } else if (boss.hp <= 0) {
     finalizePveEnemyDefeat(world, boss, killer, 'ringout');
     return;
+  } else {
+    checkBossPhaseTransitions(world, boss);
   }
-
-  checkBossPhaseTransitions(world, boss);
 
   // Slam boss cleanly back onto central boss dais (or locked belt-scroll arena center)
   const sb = world.pve?.scrollBounds;

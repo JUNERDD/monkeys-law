@@ -1,4 +1,4 @@
-import { DAMAGE_PCT_MIN, DT, clamp, getFighterDef } from '@monkeys-law/shared';
+import { DT, getEffectiveAwakeningModifiers, getFighterDef } from '@monkeys-law/shared';
 import { applyCombatHit } from '../combat/hitResolution.js';
 import {
   pushCoalescedShake,
@@ -8,13 +8,14 @@ import {
 import {
   ENGINE_OWNER_MOD_ID,
   areHostileCombatants,
-  getWorldClampBounds,
   isPveSquadHero,
   recomputePlayerModifiers,
   type PlayerState,
   type WorldState,
 } from '../world.js';
 import { BELT_AOE_Z_TOLERANCE, isWithinZLane } from './beltScroll.js';
+import { castChallengerHeroMagic } from './magicChallengers.js';
+import { castSupportHeroMagic } from './magicSupportHeroes.js';
 import { getTownBuffManaRegenMult } from './pveTownBuffsAndBounties.js';
 import {
   computeHeroMagDamageMult,
@@ -79,7 +80,11 @@ export function triggerPveHeroMagic(
   if (!pve || !isPveSquadHero(player) || player.maxMana <= 0) {
     return false;
   }
-  const cost = MAGIC_COST_BY_SLOT[slot];
+  const awakenMods = getEffectiveAwakeningModifiers(player.fighterId, {
+    matchMode: world.matchMode,
+    awakenedTier: player.awakenedTier,
+  });
+  const cost = Math.max(1, Math.round(MAGIC_COST_BY_SLOT[slot] * awakenMods.inkCostMult));
   if (player.mana < cost) {
     return false;
   }
@@ -104,7 +109,6 @@ export function triggerPveHeroMagic(
 
   switch (player.fighterId) {
     case 'bramble': {
-      // Thorn-Fire: scorching flame-thorn burst projectile forward along lane
       spawnEngineProjectile(world, {
         id: `pve_mag_fire_${world.nextEngineEntitySeq++}`,
         ownerModId: ENGINE_OWNER_MOD_ID,
@@ -142,7 +146,6 @@ export function triggerPveHeroMagic(
     }
 
     case 'voltbean': {
-      // Chain Lightning: arcs to up to 3 nearby enemies within 320px!
       const targets = world.players
         .filter(
           (other) =>
@@ -181,7 +184,6 @@ export function triggerPveHeroMagic(
     }
 
     case 'aubergoliath': {
-      // Quake Slam: heavy seismic shockwave hitting enemies in 190px radius & 85px z-lane
       const targets = world.players.slice();
       for (let i = 0; i < targets.length; i++) {
         const other = targets[i];
@@ -220,131 +222,15 @@ export function triggerPveHeroMagic(
       return true;
     }
 
-    case 'peachy': {
-      // Blossom Gale + Squad Heal!
-      const healPct = Math.round(14 * magMult * pve.relicBonuses.healingMult);
-      for (let i = 0; i < world.players.length; i++) {
-        const ally = world.players[i];
-        if (!ally || ally.lifecycle !== 'ALIVE' || ally.team !== 'heroes') {
-          continue;
-        }
-        if (Math.hypot(ally.x - player.x, ally.y - player.y) <= 280) {
-          if (ally.maxHp > 0) {
-            ally.hp = Math.min(ally.maxHp, ally.hp + Math.round((ally.maxHp * healPct) / 100));
-          }
-          ally.damagePct = Math.max(DAMAGE_PCT_MIN, ally.damagePct - healPct);
-          world.events.push({
-            k: 'fx',
-            preset: 'hearts',
-            x: ally.x,
-            y: ally.y + (world.arena.beltPlane ? ally.z : 0),
-            color: '#FB7185',
-            count: 4,
-          });
-        }
-      }
-      world.events.push({
-        k: 'fx',
-        preset: 'petals',
-        x: player.x,
-        y: py,
-        color: '#FDA4AF',
-        count: 7,
-      });
-      return true;
-    }
+    case 'peachy':
+    case 'zestlock':
+    case 'gilded':
+      return castSupportHeroMagic(world, player, player.fighterId, slot, magMult, py);
 
-    case 'zestlock': {
-      // Acid Splash: on down_special amplify acid aura (zero knockback), on special lob splash bolt!
-      world.events.push({
-        k: 'fx',
-        preset: 'splash',
-        x: player.x + player.facing * 26,
-        y: py,
-        color: '#84CC16',
-        count: 6,
-      });
-      if (slot !== 'down_special') {
-        spawnEngineProjectile(world, {
-          id: `pve_mag_acid_${world.nextEngineEntitySeq++}`,
-          ownerModId: ENGINE_OWNER_MOD_ID,
-          kind: 'magic_bolt',
-          projectileKind: 'magic_bolt',
-          ownerPlayerId: player.id,
-          ownerTeam: player.team,
-          x: player.x + player.facing * (player.radius + 16),
-          y: player.y - 10,
-          z: player.z,
-          vx: player.facing * 420,
-          vy: -260,
-          radius: 16,
-          solid: false,
-          bounciness: 0.65,
-          color: '#84CC16',
-          emoji: '🧪',
-          ttl: 1.6,
-          tag: 'magic_acid_splash',
-          damage: Math.round(14 * magMult),
-          baseKb: 180,
-          kbScaling: 120,
-          angleDeg: -35,
-          gravityScale: 0.75,
-        });
-      }
-      return true;
-    }
-
-    case 'gilded': {
-      // Royal Light Beam: piercing holy beam down the lane!
-      const bounds = getWorldClampBounds(world);
-      const beamW = 340;
-      const beamX = clamp(
-        player.x + player.facing * (beamW * 0.5 + player.radius),
-        bounds.left,
-        bounds.right,
-      );
-      spawnEngineProjectile(world, {
-        id: `pve_mag_light_${world.nextEngineEntitySeq++}`,
-        ownerModId: ENGINE_OWNER_MOD_ID,
-        kind: 'solar_beam',
-        projectileKind: 'solar_beam',
-        visualKind: 'solar_beam',
-        shape: 'beam',
-        w: beamW,
-        h: 58,
-        ownerPlayerId: player.id,
-        ownerTeam: player.team,
-        x: beamX,
-        y: player.y,
-        z: player.z,
-        vx: 0,
-        vy: 0,
-        radius: 28,
-        solid: false,
-        static: true,
-        bounciness: 0,
-        color: '#FACC15',
-        emoji: '✨',
-        ttl: 0.32,
-        tag: 'magic_royal_light',
-        phase: 'active',
-        dirX: player.facing,
-        dirY: 0,
-        damage: Math.round(17 * magMult),
-        baseKb: 240,
-        kbScaling: 160,
-        angleDeg: -22,
-        hitTargetIds: new Set<string>(),
-      });
-      world.events.push({
-        k: 'fx',
-        preset: 'star_burst',
-        x: beamX,
-        y: py,
-        color: '#FACC15',
-        count: 6,
-      });
-      return true;
-    }
+    case 'aeris_playable':
+    case 'glitch_playable':
+    case 'solenne_playable':
+    case 'vesper_playable':
+      return castChallengerHeroMagic(world, player, player.fighterId, slot, magMult, py, events);
   }
 }

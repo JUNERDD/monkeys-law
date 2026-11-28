@@ -1,7 +1,9 @@
 import type {
+  AllTownNpcId,
   CampaignMissionId,
   CampaignRelicId,
   CombatantRole,
+  ConservedEpochState,
   CrossroadsWaveTwist,
   EasterEggId,
   EnemyArchetypeId,
@@ -15,7 +17,6 @@ import type {
   PveBountyId,
   PveCurioOfferId,
   PveEncounterKind,
-  PveNpcId,
   PveScrollBounds,
   PveSideObjectiveKind,
   PveTownBuffId,
@@ -23,8 +24,62 @@ import type {
   PveWorldMapNodeId,
   SideQuestId,
   SquadRelicBonuses,
+  StageBeatMode,
+  StageTransformKind,
   StoryDialogueLine,
+  TownCycleLayer,
+  TownInteractivePropKind,
+  TownNpcIdlePose,
 } from '@monkeys-law/shared';
+
+export interface PveActiveCutsceneRuntime {
+  readonly scriptId: string;
+  readonly mode: StageBeatMode;
+  elapsedTicks: number;
+  readonly totalTicks: number;
+  readonly skippable: boolean;
+  nextCueIdx: number;
+  activeTransformKind: StageTransformKind | null;
+  transformEndTick: number;
+}
+
+export interface WalkableTownNpcRuntime {
+  readonly npcId: AllTownNpcId;
+  x: number;
+  z: number;
+  waypointIdx: number;
+  facing: -1 | 1;
+  dwellTicks: number;
+  readonly idlePose: TownNpcIdlePose;
+}
+
+export interface WalkableTownDummyTracker {
+  hits: number;
+  totalDamage: number;
+  comboCount: number;
+  lastHitTick: number;
+  windowStartTick: number;
+  dps: number;
+}
+
+export interface WalkableTownPropInteraction {
+  readonly propId: string;
+  readonly kind: TownInteractivePropKind;
+  readonly serviceKind: string;
+  readonly tick: number;
+}
+
+export interface WalkableTownRuntimeState {
+  readonly townId: PveTownId;
+  readonly cycleLayer: TownCycleLayer;
+  readonly gravityMult: number;
+  readonly npcs: WalkableTownNpcRuntime[];
+  readonly moveIntents: Record<string, { targetX: number; targetZ: number }>;
+  readonly dummyTrackers: Record<string, WalkableTownDummyTracker>;
+  inkWallPeelCount: number;
+  readonly inspectedSealAlcoves: string[];
+  lastPropInteraction: WalkableTownPropInteraction | null;
+}
 
 export interface PvePendingSpawn {
   readonly archetypeId: EnemyArchetypeId;
@@ -126,8 +181,8 @@ export interface PveWorldRuntimeState {
   awakenedPhase3Triggered: boolean;
   waveClearedThisTick: boolean;
   allHeroesWipedThisTick: boolean;
-  // 2.5D Belt-Scroll, World Map, RPG Progression & Crossroads Runtime
-  stageStyle: 'arena' | 'belt_scroll';
+  // 2.5D Belt-Scroll, Walkable Sanctuary Town, World Map, RPG Progression & Crossroads Runtime
+  stageStyle: 'arena' | 'belt_scroll' | 'walkable_town';
   scrollBounds: PveScrollBounds | null;
   scrollStageWidth: number;
   scrollZoneIndex: number;
@@ -150,11 +205,19 @@ export interface PveWorldRuntimeState {
   crossroadsForgingTicks: number;
   pendingWaveTwist: CrossroadsWaveTwist;
   currentTownId: PveTownId | null;
-  talkedNpcIds: PveNpcId[];
+  talkedNpcIds: AllTownNpcId[];
   activeTownBuff: PveTownBuffId | null;
   activeBounties: PackedPveBountyProgress[];
   completedBountyIds: PveBountyId[];
   purchasedCurioIds: PveCurioOfferId[];
+  // Two-Cycle Epoch State, Live 30Hz Cutscenes & Walkable Town Runtime
+  epochState: ConservedEpochState;
+  activeCutscene: PveActiveCutsceneRuntime | null;
+  playedCutsceneIds: string[];
+  committedStageTransforms: StageTransformKind[];
+  ch20ClashLockTriggered: boolean;
+  ch20ClashLockCompleted: boolean;
+  walkableTown: WalkableTownRuntimeState | null;
   bossBanterSentKeys: string[];
   rangedHitsLanded: number;
   totalHitsLanded: number;

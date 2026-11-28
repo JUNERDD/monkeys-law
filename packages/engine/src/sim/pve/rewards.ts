@@ -151,8 +151,20 @@ export function recordPveMissionComplete(world: WorldState): void {
   if (!pve.completedNodeIds.includes(clearedNodeId)) {
     pve.completedNodeIds.push(clearedNodeId);
   }
+  const cycleRank =
+    pve.epochState.cycle === 'convergence_act5'
+      ? 2
+      : pve.epochState.cycle === 'chronicle_2'
+        ? 1
+        : 0;
   for (const node of PVE_WORLD_MAP_NODES) {
-    if (node.parentIds.includes(clearedNodeId) && !pve.unlockedNodeIds.includes(node.id)) {
+    const reqRank =
+      node.requiredCycle === 'convergence_act5' ? 2 : node.requiredCycle === 'chronicle_2' ? 1 : 0;
+    if (
+      reqRank <= cycleRank &&
+      node.parentIds.includes(clearedNodeId) &&
+      !pve.unlockedNodeIds.includes(node.id)
+    ) {
       pve.unlockedNodeIds.push(node.id);
     }
   }

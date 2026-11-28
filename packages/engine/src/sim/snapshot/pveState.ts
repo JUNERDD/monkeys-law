@@ -4,13 +4,14 @@ import {
   clamp,
   getCampaignMission,
   getPveScrollStage,
-  isMainChapterId,
   normalizeCampaignMissionId,
   quantize,
 } from '@monkeys-law/shared';
 import type {
+  AllTownNpcId,
   CampaignMissionId,
   CampaignRelicId,
+  ConservedEpochState,
   EasterEggId,
   ForgedPveGear,
   HeroPveProgress,
@@ -19,7 +20,6 @@ import type {
   PackedPveState,
   PveBountyId,
   PveCurioOfferId,
-  PveNpcId,
   PveScrollBounds,
   PveTownBuffId,
   PveTownId,
@@ -42,11 +42,12 @@ export interface LobbyPveStateFallback {
   readonly heroProgress?: Readonly<Record<string, HeroPveProgress>>;
   readonly forgedGear?: readonly ForgedPveGear[];
   readonly currentTownId?: PveTownId | null;
-  readonly talkedNpcIds?: readonly PveNpcId[];
+  readonly talkedNpcIds?: readonly AllTownNpcId[];
   readonly activeTownBuff?: PveTownBuffId | null;
   readonly activeBounties?: readonly PackedPveBountyProgress[];
   readonly completedBountyIds?: readonly PveBountyId[];
   readonly purchasedCurioIds?: readonly PveCurioOfferId[];
+  readonly epochState?: ConservedEpochState;
 }
 
 export interface BuildPackedPveStateOptions {
@@ -125,13 +126,12 @@ export function buildPackedPveState(
     const mission = getCampaignMission(normalizeCampaignMissionId(lobbyFallback.missionId));
     const completedChapters = lobbyFallback.completedChapters.slice(0, 24);
     const completedSideQuests = lobbyFallback.completedSideQuests.slice(0, 12);
-    const discoveredSecrets = lobbyFallback.discoveredSecrets.slice(0, 12);
+    const discoveredSecrets = lobbyFallback.discoveredSecrets.slice(0, 18);
     const hasHeroProg =
       lobbyFallback.heroProgress && Object.keys(lobbyFallback.heroProgress).length > 0;
-    const isBelt = !mission.isSideQuest && isMainChapterId(mission.id);
-    const totalWavesRaw = isBelt
-      ? getPveScrollStage(mission.id).zones.length
-      : mission.waves.length;
+    const scrollSpec = getPveScrollStage(mission.id);
+    const isBelt = scrollSpec !== undefined;
+    const totalWavesRaw = scrollSpec ? scrollSpec.zones.length : mission.waves.length;
     return {
       missionId: mission.id,
       isSideQuest: mission.isSideQuest,
@@ -155,10 +155,10 @@ export function buildPackedPveState(
       stageStyle: isBelt ? 'belt_scroll' : 'arena',
       ...(lobbyFallback.currentNodeId ? { currentNodeId: lobbyFallback.currentNodeId } : {}),
       ...(lobbyFallback.unlockedNodeIds
-        ? { unlockedNodeIds: lobbyFallback.unlockedNodeIds.slice(0, 48) }
+        ? { unlockedNodeIds: lobbyFallback.unlockedNodeIds.slice(0, 64) }
         : {}),
       ...(lobbyFallback.completedNodeIds
-        ? { completedNodeIds: lobbyFallback.completedNodeIds.slice(0, 48) }
+        ? { completedNodeIds: lobbyFallback.completedNodeIds.slice(0, 64) }
         : {}),
       ...(lobbyFallback.partyGold !== undefined
         ? { partyGold: Math.max(0, Math.trunc(lobbyFallback.partyGold)) }
@@ -181,6 +181,7 @@ export function buildPackedPveState(
       ...(lobbyFallback.purchasedCurioIds && lobbyFallback.purchasedCurioIds.length > 0
         ? { purchasedCurioIds: lobbyFallback.purchasedCurioIds.slice(0, 16) }
         : {}),
+      ...(lobbyFallback.epochState ? { epochState: lobbyFallback.epochState } : {}),
     };
   }
 
@@ -263,7 +264,7 @@ export function buildPackedPveState(
     completedChapters: pve.completedChapters.slice(0, 24),
     completedSideQuests: pve.completedSideQuests.slice(0, 12),
     ...(pve.unlockedSideQuestId !== null ? { unlockedSideQuestId: pve.unlockedSideQuestId } : {}),
-    discoveredSecrets: pve.discoveredSecrets.slice(0, 12),
+    discoveredSecrets: pve.discoveredSecrets.slice(0, 18),
     trueEndingUnlocked: pve.trueEndingUnlocked,
     campaignElapsedSec: Math.max(0, quantize(pve.campaignElapsedSec, SNAPSHOT_QUANT_SCALE)),
     ...(pve.nextMissionId !== null ? { nextMissionId: pve.nextMissionId } : {}),
@@ -278,8 +279,8 @@ export function buildPackedPveState(
     ...(!isHotCombatTick
       ? {
           currentNodeId: pve.currentNodeId,
-          unlockedNodeIds: pve.unlockedNodeIds.slice(0, 48),
-          completedNodeIds: pve.completedNodeIds.slice(0, 48),
+          unlockedNodeIds: pve.unlockedNodeIds.slice(0, 64),
+          completedNodeIds: pve.completedNodeIds.slice(0, 64),
           ...(Object.keys(pve.heroProgress).length > 0
             ? { heroProgress: packHeroProgressMap(pve.heroProgress) }
             : {}),
@@ -295,5 +296,16 @@ export function buildPackedPveState(
         }
       : {}),
     ...(includeCrossroads && pve.crossroads ? { crossroads: pve.crossroads } : {}),
+    epochState: pve.epochState,
+    ...(pve.activeCutscene
+      ? {
+          activeCutscene: {
+            scriptId: pve.activeCutscene.scriptId,
+            elapsedTicks: clamp(Math.trunc(pve.activeCutscene.elapsedTicks), 0, 1800),
+            skippable: pve.activeCutscene.skippable,
+            mode: pve.activeCutscene.mode,
+          },
+        }
+      : {}),
   };
 }

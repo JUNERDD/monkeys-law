@@ -12,6 +12,7 @@ import {
 } from '@monkeys-law/shared';
 import type { WorldState } from '../world.js';
 import { getActiveHeroPlayers } from './campaignState.js';
+import { emitStoryDialogueBubbles, startMissionCutsceneTrigger } from './cutsceneRunner.js';
 import { getTownBuffGoldMult, recordBountyProgress } from './pveTownBuffsAndBounties.js';
 import { grantHeroXp, syncHeroCombatStats } from './rpgStats.js';
 import { drainPendingWaveSpawns } from './spawner.js';
@@ -237,6 +238,13 @@ export function triggerWayfarerCampEncounter(
       icon: '⛺',
     },
   );
+
+  const campLines =
+    pve.epochState.cycle !== 'chronicle_1' && encounter.cycle2Dialogue
+      ? encounter.cycle2Dialogue
+      : encounter.rescueDialogue;
+  emitStoryDialogueBubbles(world, campLines, encounter.npcId, 'chronicler');
+  startMissionCutsceneTrigger(world, 'camp_rescue');
 
   recordBountyProgress(world, 'visit_wayfarer_camp', 1);
 }

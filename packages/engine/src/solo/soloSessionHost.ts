@@ -41,6 +41,7 @@ const ACTIVE_30HZ_PHASES: ReadonlySet<GamePhase> = new Set<GamePhase>([
   'ROUND_INTRO',
   'ROUND_ACTIVE',
   'WAVE_CLEAR',
+  'PVE_TOWN',
 ]);
 
 const MODAL_SNAPSHOT_STRIDE_TICKS = 6;
@@ -229,9 +230,7 @@ export class SoloSessionHost {
 
   private handleClientVisibility(hidden: boolean): void {
     const nextHidden = Boolean(hidden);
-    if (this.clientHidden === nextHidden) {
-      return;
-    }
+    if (this.clientHidden === nextHidden) return;
     this.clientHidden = nextHidden;
     if (nextHidden) {
       this.scheduler.stop();
@@ -243,16 +242,11 @@ export class SoloSessionHost {
   }
 
   private emit(msg: ServerMessage): void {
-    if (!this.disposed) {
-      this.onServerMessage(msg);
-    }
+    if (!this.disposed) this.onServerMessage(msg);
   }
 
   private emitRoomState(): void {
-    this.emit({
-      type: 'ROOM_STATE',
-      state: this.machine.getRoomStatePayload(SOLO_LLM_STATUS),
-    });
+    this.emit({ type: 'ROOM_STATE', state: this.machine.getRoomStatePayload(SOLO_LLM_STATUS) });
   }
 
   private emitLlmStatus(): void {

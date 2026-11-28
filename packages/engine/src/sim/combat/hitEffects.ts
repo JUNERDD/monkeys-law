@@ -14,13 +14,17 @@ import {
   quantize,
 } from '@monkeys-law/shared';
 import { emitBossBanterIfEligible } from '../pve/bossBehaviors.js';
+import { computeHeroCritChance, getHeroEffectiveBuild } from '../pve/rpgStats.js';
 import {
   getOrCreatePlayerTelemetry,
   isPveSquadHero,
   isTelemetryTrackedActor,
+  recomputePlayerModifiers,
+  setTimedMapPlayerMod,
   type PlayerState,
   type WorldState,
 } from '../world.js';
+import type { PveMountDef } from '@monkeys-law/shared';
 import { emitCharacterVocalSfx } from './characterAudio.js';
 import {
   addPlayerUltimateCharge,
@@ -28,6 +32,73 @@ import {
   type CombatHitParams,
   type TickPhysicsEvents,
 } from './combatTypes.js';
+
+export function applyPveHeroCritAndElementProc(
+  world: WorldState,
+  attacker: PlayerState,
+  victim: PlayerState,
+  baseDamage: number,
+  mountDef: PveMountDef | null,
+): number {
+  if (!world.pve || !isPveSquadHero(attacker)) {
+    return baseDamage;
+  }
+  let dmg = baseDamage;
+  const vy = victim.y + (world.arena.beltPlane ? victim.z : 0);
+  const build = getHeroEffectiveBuild(world, attacker);
+  const critChance = computeHeroCritChance(build);
+  if (world.pveRng() < critChance) {
+    dmg *= 1.5;
+    world.events.push({
+      k: 'float',
+      text: 'CRIT!',
+      textZh: '暴击！',
+      x: victim.x,
+      y: vy - victim.radius - 16,
+      color: '#FACC15',
+    });
+  }
+  const elem = build.weaponElement !== 'none' ? build.weaponElement : mountDef?.element;
+  if (elem && elem !== 'none' && elem !== 'earth' && world.pveRng() < 0.25) {
+    if (elem === 'ice') {
+      setTimedMapPlayerMod(world, victim.id, 'speedMult', 0.65, 2.0);
+      recomputePlayerModifiers(world, victim);
+      world.events.push({
+        k: 'fx',
+        preset: 'frost',
+        x: victim.x,
+        y: vy,
+        color: '#38BDF8',
+        count: 4,
+      });
+    } else if (elem === 'fire' || elem === 'poison') {
+      dmg += 4;
+      world.events.push({
+        k: 'fx',
+        preset: elem === 'fire' ? 'flame' : 'splash',
+        x: victim.x,
+        y: vy,
+        color: elem === 'fire' ? '#F97316' : '#84CC16',
+        count: 4,
+      });
+    } else if (elem === 'lightning') {
+      dmg += 3;
+      world.events.push({
+        k: 'fx',
+        preset: 'lightning',
+        x: victim.x,
+        y: vy,
+        color: '#38BDF8',
+        count: 4,
+      });
+    } else if (elem === 'holy' && attacker.maxHp > 0) {
+      attacker.hp = Math.min(attacker.maxHp, attacker.hp + 4);
+    } else if (elem === 'gold') {
+      world.pve.partyGold = Math.min(999999, world.pve.partyGold + 3);
+    }
+  }
+  return dmg;
+}
 
 export function recordHitAttributionAndCombo(
   world: WorldState,

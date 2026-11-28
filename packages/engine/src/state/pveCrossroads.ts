@@ -14,13 +14,12 @@ import {
 } from '@monkeys-law/shared';
 import { createPveRuntimeState } from '../sim/pve/campaignState.js';
 import {
-  HERO_MAX_POCKET_CONSUMABLES,
-  ensureHeroProgress,
-  syncHeroCombatStats,
-} from '../sim/pve/rpgStats.js';
-import { isPveSquadHero } from '../sim/world.js';
+  applyCrossroadsChoiceToEpoch,
+  filterCrossroadsChoicesForEpoch,
+} from './epochTransition.js';
 import { getSquadMeta } from './rosterQueries.js';
 import type { PveAsyncEpochState } from './pveRuntimeHooks.js';
+import { applyCrossroadsGearAndConsumables } from './pveStageActions.js';
 import type { PveTransitionContext } from './pveTransitions.js';
 import {
   buildChronicleSummary,
@@ -66,13 +65,7 @@ export function enterPveCrossroadsAction(
     promptZh: encounter.promptZh,
     wishHint: encounter.wishHint,
     wishHintZh: encounter.wishHintZh,
-    choices: encounter.choices.map((c) => ({
-      id: c.id,
-      label: c.label,
-      labelZh: c.labelZh,
-      description: c.description,
-      descriptionZh: c.descriptionZh,
-    })),
+    choices: filterCrossroadsChoicesForEpoch(encounter.choices, pve.epochState),
     status: 'choosing',
   };
   epochs.crossroadsEpoch = null;
@@ -162,52 +155,20 @@ function applyResolutionPayload(
   if (resolution.waveTwist && resolution.waveTwist !== 'none') {
     pve.pendingWaveTwist = resolution.waveTwist;
   }
+  applyCrossroadsGearAndConsumables(world, resolution.forgedGear, consumableDeltas);
 
-  if (resolution.forgedGear) {
-    const gear = { ...resolution.forgedGear };
-    if (!pve.forgedGear.some((g) => g.id === gear.id) && pve.forgedGear.length < 24) {
-      pve.forgedGear.push(gear);
-    }
-    for (const hero of world.players) {
-      if (!isPveSquadHero(hero)) continue;
-      const prog = ensureHeroProgress(pve, hero.id);
-      if (gear.slot === 'weapon') {
-        if (!prog.unlockedWeaponIds.includes(gear.id) && prog.unlockedWeaponIds.length < 32) {
-          prog.unlockedWeaponIds.push(gear.id);
-        }
-        prog.equippedWeaponId = gear.id;
-      } else {
-        if (!prog.unlockedCompanionIds.includes(gear.id) && prog.unlockedCompanionIds.length < 16) {
-          prog.unlockedCompanionIds.push(gear.id);
-        }
-        prog.equippedCompanionId = gear.id;
-      }
-      syncHeroCombatStats(world, hero);
+  if (pve.crossroads.selectedChoiceId) {
+    const encounter = getCrossroadsEncounter(pve.crossroads.encounterId);
+    const chosen = encounter.choices.find((c) => c.id === pve.crossroads?.selectedChoiceId);
+    if (chosen) {
+      applyCrossroadsChoiceToEpoch(
+        pve.epochState,
+        chosen,
+        pve.completedSideQuests,
+        store.pvpSketchBrawlMatches,
+      );
     }
   }
-
-  if (consumableDeltas) {
-    for (const hero of world.players) {
-      if (!isPveSquadHero(hero)) continue;
-      const prog = ensureHeroProgress(pve, hero.id);
-      if (consumableDeltas.potionsDelta) {
-        prog.potions = clamp(
-          prog.potions + consumableDeltas.potionsDelta,
-          0,
-          HERO_MAX_POCKET_CONSUMABLES,
-        );
-      }
-      if (consumableDeltas.tonicsDelta) {
-        prog.tonics = clamp(
-          prog.tonics + consumableDeltas.tonicsDelta,
-          0,
-          HERO_MAX_POCKET_CONSUMABLES,
-        );
-      }
-      syncHeroCombatStats(world, hero);
-    }
-  }
-
   if (
     isValidWorldMapNodeId(pve.crossroads.nodeId) &&
     !pve.completedNodeIds.includes(pve.crossroads.nodeId)
@@ -219,6 +180,7 @@ function applyResolutionPayload(
     pve.completedChapters,
     pve.completedSideQuests,
     pve.unlockedNodeIds,
+    pve.epochState.cycle,
   );
   pve.completedNodeIds = graph.completedNodeIds;
   pve.unlockedNodeIds = graph.unlockedNodeIds;

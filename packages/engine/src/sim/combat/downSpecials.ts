@@ -17,6 +17,7 @@ import {
   type WorldState,
 } from '../world.js';
 import { emitCharacterVocalSfx } from './characterAudio.js';
+import { executeChallengerDownSpecial } from './challengerSkills.js';
 import {
   pushCoalescedShake,
   spawnEngineProjectile,
@@ -280,6 +281,13 @@ export function startPlayerDownSpecial(
       );
       break;
     }
+
+    case 'sky_intercept':
+    case 'sandbox_trap':
+    case 'unblinking_stance':
+    case 'lantern_barrier_seal':
+      executeChallengerDownSpecial(world, player, def, events, hitPlayerIds);
+      break;
   }
 
   if (world.pve && isPveSquadHero(player)) {

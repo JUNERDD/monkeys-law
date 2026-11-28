@@ -5,6 +5,7 @@ import {
   getMapCatalogEntry,
   getPveScrollStage,
   isMainChapterId,
+  type CampaignMissionId,
   type MainChapterId,
   type MapPropKind,
   type PlatformMaterial,
@@ -30,17 +31,13 @@ export const BELT_AOE_Z_TOLERANCE = 85;
 export function isBeltScrollWorld(world: WorldState): boolean {
   return world.arena.beltPlane !== undefined;
 }
-
 export function isWithinZLane(
   world: WorldState,
   zA: number | undefined,
   zB: number | undefined,
   tolerance: number,
 ): boolean {
-  if (!world.arena.beltPlane) {
-    return true;
-  }
-  return Math.abs((zA ?? 0) - (zB ?? 0)) <= tolerance;
+  return !world.arena.beltPlane || Math.abs((zA ?? 0) - (zB ?? 0)) <= tolerance;
 }
 
 function makeBeltPlatform(
@@ -75,7 +72,14 @@ function makeBeltPlatform(
 
 function resolveElevatedPlatformMaterial(biome: PveScrollBiome): PlatformMaterial {
   if (biome === 'foundry' || biome === 'arcade' || biome === 'harbor') return 'steel';
-  if (biome === 'glacier' || biome === 'astral' || biome === 'gauntlet') return 'crystal';
+  if (
+    biome === 'glacier' ||
+    biome === 'astral' ||
+    biome === 'gauntlet' ||
+    biome === 'six_bridges'
+  ) {
+    return 'crystal';
+  }
   if (biome === 'canopy' || biome === 'bamboo' || biome === 'river' || biome === 'siege') {
     return 'wood';
   }
@@ -83,7 +87,7 @@ function resolveElevatedPlatformMaterial(biome: PveScrollBiome): PlatformMateria
 }
 
 function addChapterEasterEggFixtures(
-  missionId: MainChapterId,
+  missionId: CampaignMissionId,
   groundY: number,
   platforms: PlatformState[],
   props: PropState[],
@@ -139,9 +143,12 @@ function addChapterEasterEggFixtures(
  */
 export function populateBeltScrollStage(
   world: WorldState,
-  missionId: MainChapterId,
+  missionId: CampaignMissionId,
 ): PveScrollStageSpec {
   const spec = getPveScrollStage(missionId);
+  if (!spec) {
+    throw new Error(`No belt-scroll stage spec registered for mission: ${missionId}`);
+  }
   const catalogEntry = getMapCatalogEntry(world.arena.mapId);
   const groundY = spec.beltPlane.groundY;
   const stageW = spec.stageWidth;
@@ -152,24 +159,9 @@ export function populateBeltScrollStage(
     groundY,
     biomeTheme: spec.beltPlane.biomeTheme,
   };
-  world.arena.worldBounds = {
-    left: -360,
-    right: stageW + 240,
-    top: -1100,
-    bottom: 1000,
-  };
-  world.arena.playableBounds = {
-    left: 0,
-    right: stageW,
-    top: -620,
-    bottom: groundY + 120,
-  };
-  world.arena.blastZone = {
-    left: -320,
-    right: stageW + 200,
-    top: -1020,
-    bottom: 920,
-  };
+  world.arena.worldBounds = { left: -360, right: stageW + 240, top: -1100, bottom: 1000 };
+  world.arena.playableBounds = { left: 0, right: stageW, top: -620, bottom: groundY + 120 };
+  world.arena.blastZone = { left: -320, right: stageW + 200, top: -1020, bottom: 920 };
   world.arena.baseBlastZone = { ...world.arena.blastZone };
   world.arena.spawnCorridorHalfWidth = 360;
   world.arena.baseRadius = Math.round(stageW * 0.5);
@@ -181,14 +173,10 @@ export function populateBeltScrollStage(
 
   // Clear map-owned entities, zones & modifiers
   for (let i = world.entities.length - 1; i >= 0; i--) {
-    if (world.entities[i]?.ownerModId === MAP_OWNER_MOD_ID) {
-      world.entities.splice(i, 1);
-    }
+    if (world.entities[i]?.ownerModId === MAP_OWNER_MOD_ID) world.entities.splice(i, 1);
   }
   for (let i = world.zones.length - 1; i >= 0; i--) {
-    if (world.zones[i]?.ownerModId === MAP_OWNER_MOD_ID) {
-      world.zones.splice(i, 1);
-    }
+    if (world.zones[i]?.ownerModId === MAP_OWNER_MOD_ID) world.zones.splice(i, 1);
   }
   removeModFromRegistry(world.modifiers, MAP_OWNER_MOD_ID);
 
@@ -204,11 +192,8 @@ export function populateBeltScrollStage(
   for (let zi = 0; zi < spec.zones.length; zi++) {
     const elevated = spec.zones[zi]?.elevatedPlatforms ?? [];
     for (let pi = 0; pi < elevated.length; pi++) {
-      if (platforms.length >= MAX_STAGE_PLATFORMS) {
-        break;
-      }
+      if (platforms.length >= MAX_STAGE_PLATFORMS) break;
       const ep = elevated[pi]!;
-      const passThrough = ep.oneWay !== false;
       platforms.push(
         makeBeltPlatform(
           `belt_elev_z${zi}_${pi}`,
@@ -216,7 +201,7 @@ export function populateBeltScrollStage(
           ep.y,
           ep.width,
           20,
-          passThrough,
+          ep.oneWay !== false,
           { material: elevMat, styleTag: 'catwalk' },
         ),
       );
@@ -283,10 +268,9 @@ export function placeHeroesOnBeltScrollRoad(world: WorldState): void {
   if (!bp) {
     return;
   }
-  const zone0MinX =
-    world.pve && isMainChapterId(world.pve.missionId)
-      ? (getPveScrollStage(world.pve.missionId).zones[0]?.lockMinX ?? 0)
-      : 0;
+  const zone0MinX = world.pve
+    ? (getPveScrollStage(world.pve.missionId)?.zones[0]?.lockMinX ?? 0)
+    : 0;
   const startBaseX = Math.max(180, zone0MinX + 64);
   const heroes = getActiveHeroPlayers(world);
   const laneMin = bp.minZ + 22;
@@ -306,6 +290,10 @@ export function placeHeroesOnBeltScrollRoad(world: WorldState): void {
     hero.aimX = 1;
     hero.aimY = 0;
   }
+}
+
+export function hasBeltScrollStage(missionId: CampaignMissionId): boolean {
+  return getPveScrollStage(missionId) !== undefined;
 }
 
 export function isMainChapterBeltScroll(missionId: string): missionId is MainChapterId {

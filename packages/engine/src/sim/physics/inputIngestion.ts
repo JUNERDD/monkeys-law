@@ -52,8 +52,14 @@ export function ingestPlayerInputForPlayer(
   const throwItem = Boolean(raw.throwItem);
 
   // Only latch transient pulses & multi-tick action buffers while physics actively steps this player
+  const isPlayableSetpiece =
+    (world.phase === 'CHAPTER_COMPLETE' || world.phase === 'CAMPAIGN_VICTORY') &&
+    world.pve?.activeCutscene?.mode === 'playable_setpiece';
   const canBufferInputs =
-    (world.phase === 'LOBBY_WARMUP' || world.phase === 'ROUND_ACTIVE') &&
+    (world.phase === 'LOBBY_WARMUP' ||
+      world.phase === 'ROUND_ACTIVE' ||
+      world.phase === 'PVE_TOWN' ||
+      isPlayableSetpiece) &&
     player.lifecycle === 'ALIVE';
 
   if (canBufferInputs) {

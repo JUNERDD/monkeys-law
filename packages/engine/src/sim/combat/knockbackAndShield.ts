@@ -21,6 +21,7 @@ import {
   finalizePveEnemyDefeat,
   onPveHeroStockLoss,
   tryAutoSaveWithPotion,
+  tryTriggerCh20ClashLockHold,
 } from '../pve.js';
 import {
   clearTransientCombatState,
@@ -160,6 +161,9 @@ export function applyPveHpDamageAndTransitions(
     (attacker ? isTelemetryTrackedActor(attacker) : isTelemetryTrackedActorId(world, resolvedId))
   ) {
     getOrCreatePlayerTelemetry(world.telemetry, resolvedId).bossDamageDealt += damage;
+  }
+  if (tryTriggerCh20ClashLockHold(world, victim)) {
+    return;
   }
   if (victim.hp <= 0) {
     finalizePveEnemyDefeat(world, victim, attacker, 'hp');

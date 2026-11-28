@@ -1,8 +1,8 @@
 import type {
+  AllTownNpcId,
   ClientMessage,
   PveBountyId,
   PveCurioOfferId,
-  PveNpcId,
   PveTownBuffId,
   ServerErrorCode,
 } from '@monkeys-law/shared';
@@ -15,6 +15,7 @@ export type SoloPveClientMessage = Extract<
     type:
       | 'ADVANCE_STORY'
       | 'SKIP_STORY'
+      | 'SKIP_STAGE_CUTSCENE'
       | 'PICK_RELIC'
       | 'NEXT_CHAPTER'
       | 'RETRY_CHAPTER'
@@ -26,6 +27,8 @@ export type SoloPveClientMessage = Extract<
       | 'SUBMIT_CROSSROADS_BARGAIN'
       | 'SYNC_CAMPAIGN_PROGRESS'
       | 'TOWN_TALK_NPC'
+      | 'INTERACT_TOWN_PROP'
+      | 'TOWN_MOVE_INTENT'
       | 'TOWN_ORDER_MEAL'
       | 'TOWN_ACCEPT_BOUNTY'
       | 'TOWN_CLAIM_BOUNTY'
@@ -35,7 +38,7 @@ export type SoloPveClientMessage = Extract<
 >;
 
 interface OptionalTownMachineMethods {
-  townTalkNpc?: (playerId: string, npcId: PveNpcId) => PveActionResult;
+  townTalkNpc?: (playerId: string, npcId: AllTownNpcId) => PveActionResult;
   townOrderMeal?: (playerId: string, buffId: PveTownBuffId) => PveActionResult;
   townAcceptBounty?: (playerId: string, bountyId: PveBountyId) => PveActionResult;
   townClaimBounty?: (playerId: string, bountyId: PveBountyId) => PveActionResult;
@@ -87,6 +90,16 @@ export function routeSoloPveClientMessage(
     case 'SKIP_STORY':
       finishPveAction(host, msg.type, host.machine.skipStory(playerId));
       return;
+    case 'SKIP_STAGE_CUTSCENE':
+    case 'INTERACT_TOWN_PROP':
+    case 'TOWN_MOVE_INTENT': {
+      const ok = host.machine.handlePveStageAction(playerId, msg);
+      if (ok && msg.type !== 'TOWN_MOVE_INTENT') {
+        host.sideEffects.dispatch(host.machine.drainPendingSideEffects());
+        host.emitSnapshotAndRoomState();
+      }
+      return;
+    }
     case 'PICK_RELIC':
       finishPveAction(host, msg.type, host.machine.pickRelic(playerId, msg.relicId));
       return;

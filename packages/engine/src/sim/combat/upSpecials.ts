@@ -134,6 +134,72 @@ export function startPlayerUpSpecial(
       });
       break;
     }
+    case 'tempest_ascend':
+      boostVy = UP_SPECIAL_BOOST_VY * 1.18;
+      driftVx = UP_SPECIAL_DRIFT_VX * 1.45;
+      world.events.push({
+        k: 'fx',
+        preset: 'lightning',
+        x: player.x,
+        y: player.y,
+        color: def.secondaryColor,
+        count: 5,
+      });
+      break;
+    case 'rollback_blink': {
+      boostVy = UP_SPECIAL_BOOST_VY * 0.92;
+      driftVx = UP_SPECIAL_DRIFT_VX * 1.35;
+      const blinkTarget = clampToSafePlatform(
+        world,
+        player.x + driftDir * 82,
+        player.y - 74,
+        player.radius,
+      );
+      player.x = clamp(
+        player.x + driftDir * 76,
+        world.arena.blastZone.left + player.radius + 16,
+        world.arena.blastZone.right - player.radius - 16,
+      );
+      player.y = Math.min(
+        blinkTarget.y,
+        Math.max(world.arena.blastZone.top + player.radius + 24, player.y - 72),
+      );
+      player.invulnTicks = Math.max(player.invulnTicks, 6);
+      world.events.push({
+        k: 'fx',
+        preset: 'lightning',
+        x: player.x,
+        y: player.y,
+        color: def.secondaryColor,
+        count: 5,
+      });
+      break;
+    }
+    case 'chain_vault_cleave':
+      boostVy = UP_SPECIAL_BOOST_VY * 1.04;
+      driftVx = UP_SPECIAL_DRIFT_VX * 1.12;
+      world.events.push({
+        k: 'fx',
+        preset: 'slash',
+        x: player.x,
+        y: player.y,
+        color: def.secondaryColor,
+        count: 4,
+      });
+      break;
+    case 'ink_ledge_brush':
+      boostVy = UP_SPECIAL_BOOST_VY * 1.12;
+      driftVx = UP_SPECIAL_DRIFT_VX * 1.25;
+      player.invulnTicks = Math.max(player.invulnTicks, 4);
+      world.events.push({
+        k: 'fx',
+        preset: 'chalk_dust',
+        x: player.x,
+        y: player.y + player.radius,
+        color: def.secondaryColor,
+        count: 5,
+      });
+      break;
   }
 
   const nextVel = clampVector2D(

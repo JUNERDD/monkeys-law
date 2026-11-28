@@ -2,7 +2,7 @@ import {
   DT,
   clamp,
   getPveScrollStage,
-  isMainChapterId,
+  type EnemyArchetypeId,
   type PveScrollZoneDef,
 } from '@monkeys-law/shared';
 import { spawnEngineProjectile } from '../combat/combatTypes.js';
@@ -166,12 +166,38 @@ export function stepBeltZoneHazard(world: WorldState, zone: PveScrollZoneDef): v
   }
 }
 
+export function formatScrollZoneObjective(
+  zoneKind: PveScrollZoneDef['kind'],
+  zoneIndex: number,
+  totalZones: number,
+): { readonly label: string; readonly labelZh: string } {
+  if (zoneKind === 'boss_arena') {
+    return { label: 'Defeat the Chapter Boss', labelZh: '击败章节首领' };
+  }
+  if (zoneKind === 'gate_breach') {
+    return { label: 'Breach the Castle Gate & Clear Foes', labelZh: '轰碎城门并消灭守军' };
+  }
+  if (zoneKind === 'outpost_defense') {
+    return { label: 'Hold the Outpost & Repel Waves', labelZh: '坚守前哨据点并击退援军' };
+  }
+  if (zoneKind === 'wayfarer_camp') {
+    return { label: 'Secure the Wayfarer Camp', labelZh: '肃清伏兵并解救旅人营地' };
+  }
+  return {
+    label: `Clear Zone ${zoneIndex + 1}/${totalZones}`,
+    labelZh: `清空第 ${zoneIndex + 1}/${totalZones} 战区`,
+  };
+}
+
 export function prepareBeltScrollWaveIntro(world: WorldState, waveIndex: number): boolean {
   const pve = world.pve;
-  if (!pve || pve.stageStyle !== 'belt_scroll' || !isMainChapterId(pve.missionId)) {
+  if (!pve || pve.stageStyle !== 'belt_scroll') {
     return false;
   }
   const spec = getPveScrollStage(pve.missionId);
+  if (!spec) {
+    return false;
+  }
   const zoneIdx = Math.max(0, Math.min(spec.zones.length - 1, waveIndex - 1));
   pve.waveIndex = zoneIdx + 1;
   pve.totalWaves = spec.zones.length;
@@ -197,10 +223,13 @@ export function startBeltScrollWave(
   activateZoneFn: (w: WorldState, zoneIdx: number) => void,
 ): boolean {
   const pve = world.pve;
-  if (!pve || pve.stageStyle !== 'belt_scroll' || !isMainChapterId(pve.missionId)) {
+  if (!pve || pve.stageStyle !== 'belt_scroll') {
     return false;
   }
   const spec = getPveScrollStage(pve.missionId);
+  if (!spec) {
+    return false;
+  }
   cleanupPveEnemyHazards(world);
   for (let i = world.players.length - 1; i >= 0; i--) {
     const p = world.players[i];
@@ -229,7 +258,7 @@ export function startBeltScrollWave(
 
 export function spawnSingleZoneMinion(
   world: WorldState,
-  archetypeId: 'ironpaw_raider' | 'abyss_shade',
+  archetypeId: EnemyArchetypeId,
   x: number,
   z: number,
 ): void {
