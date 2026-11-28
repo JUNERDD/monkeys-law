@@ -184,7 +184,9 @@ export function stepGovernorAndTelemetry({
   }
   renderer.setCurrentFps?.(resolvedGraphicsProfileRef.current.showFps ? govSnap.fps : null);
   renderer.setPacketLossPct?.(
-    resolvedGraphicsProfileRef.current.showPacketLoss ? transport.getPacketLossPct() : null,
+    resolvedGraphicsProfileRef.current.showPacketLoss && !transport.isLocalSolo?.()
+      ? transport.getPacketLossPct()
+      : null,
   );
 }
 
