@@ -11,6 +11,7 @@ import {
   type SpeechBubbleSensoryEvent,
 } from '@monkeys-law/shared';
 import { describe, expect, it } from 'vitest';
+import { ResourceQuotaTracker, applyModCommands } from '../index.js';
 import { applyCombatHit, createEmptyTickPhysicsEvents } from '../sim/combat.js';
 import {
   activateScrollZone,
@@ -295,6 +296,69 @@ describe('M1 Live 30Hz Cutscene Runner, Dialogue Triggers & Ch 20 Clash Lock', (
       ignoreShield: true,
       ignoreCounter: true,
     });
+    for (let i = 0; i < 3; i++) m.tick();
+    expect(m.getPhase()).toBe('CAMPAIGN_VICTORY');
+  });
+
+  it('prevents QuickJS Mod applyAddDamage from bypassing Ch 20 Phase-3 censor_vellum 1%-HP clash_lock hold', () => {
+    const m = startMissionActive('ch20_unwritten_dawn', 'convergence_act5');
+    const spec = getPveScrollStage('ch20_unwritten_dawn');
+    activateScrollZone(m.world, spec.zones.length - 1);
+    const vellum = m.world.players.find(
+      (p) => p.role === 'boss' && p.enemyKind === 'censor_vellum',
+    )!;
+    expect(vellum).toBeDefined();
+
+    const quotas = new ResourceQuotaTracker();
+    vellum.invulnTicks = 0;
+    vellum.hp = Math.max(2, Math.ceil(vellum.maxHp * 0.015));
+
+    // 1. Mod addDamage crossing <= 1% HP triggers clash_lock hold at 1 HP instead of defeating Vellum
+    applyModCommands(
+      m.world,
+      'boss_mut_test',
+      [{ type: 'addDamage', playerId: vellum.id, delta: 35 }],
+      quotas,
+    );
+    expect(vellum.lifecycle).toBe('ALIVE');
+    expect(vellum.hp).toBe(1);
+    expect(vellum.bossPhase).toBe(3);
+    expect(m.world.pve?.ch20ClashLockTriggered).toBe(true);
+    expect(m.world.pve?.ch20ClashLockCompleted).toBe(false);
+    expect(m.world.pve?.activeCutscene?.scriptId).toBe('beat_ch20_one_percent_socratic_clash');
+
+    // 2. Repeated mod addDamage ticks during active clash_lock hold (even if invulnTicks ticks down) cannot kill Vellum
+    for (let t = 0; t < 3; t++) {
+      m.tick();
+      vellum.invulnTicks = 0;
+      const res = applyModCommands(
+        m.world,
+        'boss_mut_test',
+        [{ type: 'addDamage', playerId: vellum.id, delta: 35 }],
+        quotas,
+      );
+      expect(res.applied).toBe(1);
+      expect(vellum.lifecycle).toBe('ALIVE');
+      expect(vellum.hp).toBe(1);
+    }
+
+    // 3. Once clash_lock completes, subsequent mod addDamage defeats Vellum cleanly
+    expect(
+      m.handlePveStageAction('h1', {
+        type: 'SKIP_STAGE_CUTSCENE',
+        scriptId: 'beat_ch20_one_percent_socratic_clash',
+      }),
+    ).toBe(true);
+    expect(m.world.pve?.ch20ClashLockCompleted).toBe(true);
+
+    m.tick();
+    const finishRes = applyModCommands(
+      m.world,
+      'boss_mut_finisher',
+      [{ type: 'addDamage', playerId: vellum.id, delta: 25 }],
+      quotas,
+    );
+    expect(finishRes.applied).toBe(1);
     for (let i = 0; i < 3; i++) m.tick();
     expect(m.getPhase()).toBe('CAMPAIGN_VICTORY');
   });

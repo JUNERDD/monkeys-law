@@ -23,7 +23,11 @@ import {
   createEmptyTickPhysicsEvents,
 } from '../combat.js';
 import { applyExplosionToTerrainAndProps } from '../destruction.js';
-import { checkBossPhaseTransitions, finalizePveEnemyDefeat } from '../pve.js';
+import {
+  checkBossPhaseTransitions,
+  finalizePveEnemyDefeat,
+  tryTriggerCh20ClashLockHold,
+} from '../pve.js';
 import { findEntityIndex, findPlayer, getWorldClampBounds } from '../world.js';
 import type { CommandApplyContext, CommandOutcome } from './types.js';
 import { VALID_MAP_PICKUP_KIND_SET, isNonEmptyString, isPlainObject } from './validation.js';
@@ -52,8 +56,14 @@ export function applyAddDamage(
       world.pve.mercyCourierDamaged = true;
     }
     if (player.maxHp > 0) {
-      player.hp = Math.max(0, player.hp - clampedDelta);
-      if (player.hp <= 0) {
+      const inCh20ClashHold =
+        player.role === 'boss' &&
+        player.enemyKind === 'censor_vellum' &&
+        world.pve?.activeCutscene?.scriptId === 'beat_ch20_one_percent_socratic_clash';
+      player.hp = Math.max(inCh20ClashHold ? 1 : 0, player.hp - clampedDelta);
+      if (tryTriggerCh20ClashLockHold(world, player) || inCh20ClashHold) {
+        player.hp = Math.max(1, player.hp);
+      } else if (player.hp <= 0) {
         finalizePveEnemyDefeat(world, player, null, 'hp');
       } else if (player.role === 'boss') {
         checkBossPhaseTransitions(world, player);
