@@ -1,10 +1,25 @@
 /**
- * Shared OffscreenCanvas HiDPI sprite cache utilities for cel-vector entities
- * (platforms, weapons, PvE loot, destructible props).
- * Provides WeakMap-per-context isolation, LRU eviction with explicit VRAM release
- * (`width = height = 0`), quantized HiDPI scale buckets, and an aggregate registry
- * so renderer dispose/tier changes can flush all entity caches in one call.
+ * Shared OffscreenCanvas HiDPI sprite cache utilities for cel-vector entities.
+ * Provides per-context WeakMap isolation, VRAM budget accounting with same-frame eviction
+ * protection, mobile surface clamping (`1024x512` vs desktop `2048x1024`), and aggregate flush.
  */
+
+import {
+  DESKTOP_MAX_OFFSCREEN_PIXEL_H,
+  DESKTOP_MAX_OFFSCREEN_PIXEL_W,
+  MOBILE_MAX_OFFSCREEN_PIXEL_H,
+  MOBILE_MAX_OFFSCREEN_PIXEL_W,
+  clampOffscreenDimensions,
+  computeSurfaceBytes,
+  getActiveVramFrame,
+  isVramExplicitFrameActive,
+  onVramFrameClose,
+  registerVramSurface,
+  resolveMaxOffscreenPixels,
+  touchVramSurface,
+  unregisterVramSurface,
+  zeroOffscreenSurface,
+} from './vramBudget.js';
 
 export interface CachedCelSprite {
   readonly surface: CanvasImageSource;
@@ -14,6 +29,7 @@ export interface CachedCelSprite {
   readonly height: number;
   readonly rasterScale: number;
   lastUsedSeq: number;
+  lastUsedFrame?: number;
 }
 
 export interface OffscreenSurface2D {
@@ -30,13 +46,15 @@ export interface CelSpriteBakeSpec {
   readonly requireFullCanvas2d?: boolean;
 }
 
-export const DEFAULT_MAX_OFFSCREEN_PIXEL_W = 2048;
-export const DEFAULT_MAX_OFFSCREEN_PIXEL_H = 1024;
+export const DEFAULT_MAX_OFFSCREEN_PIXEL_W = DESKTOP_MAX_OFFSCREEN_PIXEL_W;
+export const DEFAULT_MAX_OFFSCREEN_PIXEL_H = DESKTOP_MAX_OFFSCREEN_PIXEL_H;
+export { MOBILE_MAX_OFFSCREEN_PIXEL_W, MOBILE_MAX_OFFSCREEN_PIXEL_H, resolveMaxOffscreenPixels };
 
 type SpriteCacheClearFn = (ctx?: CanvasRenderingContext2D) => void;
 
 const registeredCacheClearers = new Set<SpriteCacheClearFn>();
 let globalSpriteCacheAccessSeq = 0;
+let nextCacheInstanceId = 0;
 
 export function nextCelSpriteAccessSeq(): number {
   globalSpriteCacheAccessSeq += 1;
@@ -47,75 +65,43 @@ export function registerEntitySpriteCache(clearFn: SpriteCacheClearFn): void {
   registeredCacheClearers.add(clearFn);
 }
 
-/**
- * Releases VRAM (`width = height = 0`) for every registered cel-vector entity sprite cache
- * (static platforms, dynamic platforms, weapons, PvE loot, destructible props).
- */
 export function clearAllEntitySpriteCaches(ctx?: CanvasRenderingContext2D): void {
-  for (const clearFn of registeredCacheClearers) {
-    clearFn(ctx);
-  }
+  for (const clearFn of registeredCacheClearers) clearFn(ctx);
 }
 
 export function releaseCelSpriteSurface(sprite: CachedCelSprite): void {
-  const surface = sprite.surface as { width?: number; height?: number } | null;
-  if (!surface) return;
-  try {
-    if (typeof surface.width === 'number') {
-      surface.width = 0;
-    }
-    if (typeof surface.height === 'number') {
-      surface.height = 0;
-    }
-  } catch {
-    // Ignore read-only surface implementations in test stubs
-  }
+  zeroOffscreenSurface(sprite.surface);
 }
 
 export function resolveCelContextScale(ctx: CanvasRenderingContext2D, pixelScale?: number): number {
-  if (pixelScale !== undefined && Number.isFinite(pixelScale) && pixelScale > 0) {
-    return pixelScale;
-  }
+  if (pixelScale !== undefined && Number.isFinite(pixelScale) && pixelScale > 0) return pixelScale;
   if (typeof ctx.getTransform === 'function') {
     const m = ctx.getTransform();
-    const sx = Math.hypot(m.a, m.b);
-    const sy = Math.hypot(m.c, m.d);
-    const maxAxis = Math.max(sx, sy);
-    if (Number.isFinite(maxAxis) && maxAxis > 0) {
-      return maxAxis;
-    }
+    const maxAxis = Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d));
+    if (Number.isFinite(maxAxis) && maxAxis > 0) return maxAxis;
   }
   return 1;
 }
 
-/**
- * Quantizes effective HiDPI scale into discrete crisp buckets (`1`, `1.5`, `2`)
- * clamped by `maxScale` and maximum surface pixel budget so offscreen sprites stay
- * razor-sharp without thrashing or oversized surfaces.
- */
 export function quantizeEntityRasterScale(
   rawScale: number,
   worldW: number,
   worldH: number,
   maxScale = 2,
-  maxPixelW = DEFAULT_MAX_OFFSCREEN_PIXEL_W,
-  maxPixelH = DEFAULT_MAX_OFFSCREEN_PIXEL_H,
+  maxPixelW?: number,
+  maxPixelH?: number,
 ): number {
+  const limits = resolveMaxOffscreenPixels();
+  const capW = maxPixelW ?? limits.maxWidth;
+  const capH = maxPixelH ?? limits.maxHeight;
   const safe = Number.isFinite(rawScale) && rawScale > 0 ? rawScale : 1;
-  let bucket = 1;
-  if (safe > 1.65) {
-    bucket = 2;
-  } else if (safe > 1.2) {
-    bucket = 1.5;
-  }
+  const bucket = safe > 1.65 ? 2 : safe > 1.2 ? 1.5 : 1;
   const capScale = Number.isFinite(maxScale) && maxScale > 0 ? Math.min(2, maxScale) : 2;
-  const maxByW = maxPixelW / Math.max(1, worldW);
-  const maxByH = maxPixelH / Math.max(1, worldH);
-  const maxSafeScale = Math.max(1, Math.min(capScale, maxByW, maxByH));
-  if (bucket > maxSafeScale) {
-    if (maxSafeScale >= 1.5) return 1.5;
-    return 1;
-  }
+  const maxSafeScale = Math.max(
+    1,
+    Math.min(capScale, capW / Math.max(1, worldW), capH / Math.max(1, worldH)),
+  );
+  if (bucket > maxSafeScale) return maxSafeScale >= 1.5 ? 1.5 : 1;
   return bucket;
 }
 
@@ -162,19 +148,30 @@ function hasFullCanvas2dApi(ctx: CanvasRenderingContext2D): boolean {
 }
 
 /**
- * Per-context LRU sprite cache with automatic VRAM release and aggregate registry hook.
+ * Per-context LRU sprite cache with automatic VRAM release, per-context VRAM budget
+ * accounting, mobile surface clamping, and aggregate registry hook.
  */
 export class CelSpriteLruCache {
   private readonly maxEntries: number;
+  private readonly cacheTag: string;
   private readonly cacheByCtx = new WeakMap<
     CanvasRenderingContext2D,
     Map<string, CachedCelSprite>
   >();
+  private readonly activeCtxRefs = new Set<WeakRef<CanvasRenderingContext2D>>();
   private lastCacheRef: WeakRef<Map<string, CachedCelSprite>> | null = null;
 
-  constructor(maxEntries: number) {
+  constructor(maxEntries: number, cacheName?: string) {
     this.maxEntries = Math.max(1, maxEntries);
+    nextCacheInstanceId += 1;
+    this.cacheTag = cacheName
+      ? `cel:${cacheName}:${nextCacheInstanceId}`
+      : `cel:${nextCacheInstanceId}`;
     registerEntitySpriteCache((ctx) => this.clear(ctx));
+  }
+
+  private vramId(key: string): string {
+    return `${this.cacheTag}:${key}`;
   }
 
   private getOrCreate(ctx: CanvasRenderingContext2D): Map<string, CachedCelSprite> {
@@ -182,28 +179,60 @@ export class CelSpriteLruCache {
     if (!cache) {
       cache = new Map<string, CachedCelSprite>();
       this.cacheByCtx.set(ctx, cache);
+      if (this.activeCtxRefs.size > 16) {
+        for (const ref of this.activeCtxRefs) {
+          if (ref.deref() === undefined) this.activeCtxRefs.delete(ref);
+        }
+      }
+      this.activeCtxRefs.add(new WeakRef(ctx));
     }
     this.lastCacheRef = new WeakRef(cache);
     return cache;
   }
 
-  private evictLru(cache: Map<string, CachedCelSprite>): void {
+  private evictOldestEntry(
+    ctx: CanvasRenderingContext2D,
+    cache: Map<string, CachedCelSprite>,
+    protectFrame: number | null,
+  ): boolean {
     let oldestKey: string | undefined;
     let oldestSprite: CachedCelSprite | undefined;
     let oldestSeq = Infinity;
     for (const [key, sprite] of cache.entries()) {
+      if (protectFrame !== null && (sprite.lastUsedFrame ?? 0) >= protectFrame) continue;
       if (sprite.lastUsedSeq < oldestSeq) {
         oldestSeq = sprite.lastUsedSeq;
         oldestKey = key;
         oldestSprite = sprite;
       }
     }
-    if (oldestKey !== undefined) {
-      if (oldestSprite) {
-        releaseCelSpriteSurface(oldestSprite);
-      }
-      cache.delete(oldestKey);
+    if (oldestKey === undefined) return false;
+    unregisterVramSurface(ctx, this.vramId(oldestKey));
+    if (oldestSprite) releaseCelSpriteSurface(oldestSprite);
+    cache.delete(oldestKey);
+    return true;
+  }
+
+  private trimToMaxEntries(ctx: CanvasRenderingContext2D): void {
+    const cache = this.cacheByCtx.get(ctx);
+    if (!cache) return;
+    while (cache.size > this.maxEntries) {
+      if (!this.evictOldestEntry(ctx, cache, null)) break;
     }
+  }
+
+  private evictLru(
+    ctx: CanvasRenderingContext2D,
+    cache: Map<string, CachedCelSprite>,
+    currentFrame: number,
+  ): void {
+    const protectSameFrame = isVramExplicitFrameActive(ctx);
+    if (this.evictOldestEntry(ctx, cache, protectSameFrame ? currentFrame : null)) {
+      return;
+    }
+    // Every entry in this cache was already touched in the active render pass: defer trimming
+    // until frame close so no surface drawn earlier in this pass is zeroed mid-frame.
+    onVramFrameClose(ctx, () => this.trimToMaxEntries(ctx));
   }
 
   getOrBake(
@@ -212,40 +241,59 @@ export class CelSpriteLruCache {
     spec: CelSpriteBakeSpec,
     bakeFn: (targetCtx: CanvasRenderingContext2D) => void,
   ): CachedCelSprite | null {
-    if (typeof ctx.drawImage !== 'function') {
-      return null;
-    }
+    if (typeof ctx.drawImage !== 'function') return null;
     const cache = this.getOrCreate(ctx);
+    const entryVramId = this.vramId(key);
     const existing = cache.get(key);
     if (existing) {
       existing.lastUsedSeq = nextCelSpriteAccessSeq();
+      touchVramSurface(ctx, entryVramId);
+      existing.lastUsedFrame = getActiveVramFrame(ctx);
       return existing;
     }
-    const pixelW = Math.ceil(spec.width * spec.rasterScale);
-    const pixelH = Math.ceil(spec.height * spec.rasterScale);
-    const offscreen = createCelOffscreenSurface(pixelW, pixelH, spec.requireFullCanvas2d ?? true);
-    if (!offscreen) {
-      return null;
-    }
-    if (spec.rasterScale !== 1 && typeof offscreen.ctx.scale === 'function') {
-      offscreen.ctx.scale(spec.rasterScale, spec.rasterScale);
+    const rawPixelW = Math.max(1, Math.ceil(spec.width * spec.rasterScale));
+    const rawPixelH = Math.max(1, Math.ceil(spec.height * spec.rasterScale));
+    const dims = clampOffscreenDimensions(rawPixelW, rawPixelH);
+    const offscreen = createCelOffscreenSurface(
+      dims.width,
+      dims.height,
+      spec.requireFullCanvas2d ?? true,
+    );
+    if (!offscreen) return null;
+    if (typeof offscreen.ctx.scale === 'function') {
+      if (dims.clamped) {
+        offscreen.ctx.scale(
+          dims.width / Math.max(1, spec.width),
+          dims.height / Math.max(1, spec.height),
+        );
+      } else if (spec.rasterScale !== 1) {
+        offscreen.ctx.scale(spec.rasterScale, spec.rasterScale);
+      }
     }
     offscreen.ctx.translate(spec.originX, spec.originY);
     bakeFn(offscreen.ctx);
 
+    const currentFrame = getActiveVramFrame(ctx);
     const sprite: CachedCelSprite = {
       surface: offscreen.surface,
       offsetX: -spec.originX,
       offsetY: -spec.originY,
       width: spec.width,
       height: spec.height,
-      rasterScale: spec.rasterScale,
+      rasterScale: dims.clamped ? dims.width / Math.max(1, spec.width) : spec.rasterScale,
       lastUsedSeq: nextCelSpriteAccessSeq(),
+      lastUsedFrame: currentFrame,
     };
-    if (cache.size >= this.maxEntries) {
-      this.evictLru(cache);
-    }
+    if (cache.size >= this.maxEntries) this.evictLru(ctx, cache, currentFrame);
     cache.set(key, sprite);
+    registerVramSurface(ctx, {
+      id: entryVramId,
+      surface: offscreen.surface,
+      bytes: computeSurfaceBytes(dims.width, dims.height),
+      onEvict: () => {
+        if (cache.get(key) === sprite) cache.delete(key);
+      },
+    });
     return sprite;
   }
 
@@ -256,9 +304,7 @@ export class CelSpriteLruCache {
     bakeFn: (targetCtx: CanvasRenderingContext2D) => void,
   ): boolean {
     const sprite = this.getOrBake(ctx, key, spec, bakeFn);
-    if (!sprite) {
-      return false;
-    }
+    if (!sprite) return false;
     ctx.drawImage(sprite.surface, sprite.offsetX, sprite.offsetY, sprite.width, sprite.height);
     return true;
   }
@@ -267,7 +313,8 @@ export class CelSpriteLruCache {
     if (ctx) {
       const cache = this.cacheByCtx.get(ctx);
       if (cache) {
-        for (const sprite of cache.values()) {
+        for (const [key, sprite] of cache.entries()) {
+          unregisterVramSurface(ctx, this.vramId(key));
           releaseCelSpriteSurface(sprite);
         }
         cache.clear();
@@ -275,11 +322,14 @@ export class CelSpriteLruCache {
       this.cacheByCtx.delete(ctx);
       return;
     }
+    for (const ref of this.activeCtxRefs) {
+      const trackedCtx = ref.deref();
+      if (trackedCtx) this.clear(trackedCtx);
+    }
+    this.activeCtxRefs.clear();
     const latest = this.lastCacheRef?.deref();
     if (latest) {
-      for (const sprite of latest.values()) {
-        releaseCelSpriteSurface(sprite);
-      }
+      for (const sprite of latest.values()) releaseCelSpriteSurface(sprite);
       latest.clear();
     }
     this.lastCacheRef = null;

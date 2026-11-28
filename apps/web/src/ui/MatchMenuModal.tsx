@@ -1,13 +1,22 @@
 import type { GamePhase } from '@monkeys-law/shared';
 import { useState } from 'react';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { useI18n } from '../i18n/index.js';
+import type { InputMode } from '../input/touchCapabilities.js';
 import type { GraphicsQualityTier, GraphicsSettings } from '../render/graphicsSettings.js';
 import { CAMERA_MODES } from './cameraMode.js';
 import type { CameraMode } from './cameraMode.js';
 import { ArenaIcon } from './icons.js';
+import {
+  buildMobileDiagnosticsSnapshot,
+  copyMobileDiagnosticsReport,
+} from './mobile/mobileDiagnostics.js';
+import type { MobileDiagnosticsSnapshot } from './mobile/mobileDiagnostics.js';
+import { canRequestFullscreen, requestFullscreenSafe } from './mobile/OrientationGuardOverlay.js';
+import { useInputMode } from './mobile/useMobileShellEffects.js';
 import { Keycap, ModalFrame, ToggleSwitch } from './primitives.js';
 import { GraphicsSettingsPanel } from './shared/GraphicsSettingsPanel.js';
+import { useTimeoutRegistry } from './shared/timeoutRegistry.js';
 
 export function requiresLeaveConfirmation(phase: GamePhase): boolean {
   return (
@@ -35,6 +44,11 @@ export interface MatchMenuModalProps {
   readonly autoEffectiveTier: GraphicsQualityTier;
   readonly detectedHardwareTier: GraphicsQualityTier;
   readonly onChangeGraphicsSettings: (next: GraphicsSettings) => void;
+  readonly inputMode?: InputMode;
+  readonly touchSettingsSlot?: ReactNode;
+  readonly getDiagnosticsSnapshot?: () => MobileDiagnosticsSnapshot;
+  readonly fullscreenAvailable?: boolean;
+  readonly onRequestFullscreen?: () => void;
 }
 
 export function MatchMenuModal({
@@ -54,14 +68,25 @@ export function MatchMenuModal({
   autoEffectiveTier,
   detectedHardwareTier,
   onChangeGraphicsSettings,
+  inputMode,
+  touchSettingsSlot,
+  getDiagnosticsSnapshot,
+  fullscreenAvailable,
+  onRequestFullscreen,
 }: MatchMenuModalProps): JSX.Element {
   const { messages } = useI18n();
+  const activeInputMode = useInputMode(inputMode);
   const [confirmingLeave, setConfirmingLeave] = useState(false);
+  const [diagStatus, setDiagStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const timers = useTimeoutRegistry();
 
   const canAbortToLobby = isHost && activePhase !== 'LOBBY_WARMUP';
   const needsLeaveConfirm = requiresLeaveConfirmation(activePhase);
   const sfxEnabled = !muted;
   const musicEnabled = !musicMuted && !muted;
+  const showFullscreen = fullscreenAvailable ?? canRequestFullscreen();
+  const resumeKeycap =
+    activeInputMode === 'keyboard' ? 'Esc' : activeInputMode === 'gamepad' ? 'B' : null;
 
   const handleLeaveClick = () => {
     if (needsLeaveConfirm && !confirmingLeave) {
@@ -70,6 +95,25 @@ export function MatchMenuModal({
     }
     onLeaveRoom();
   };
+
+  const handleCopyDiagnostics = async () => {
+    const snapshot =
+      getDiagnosticsSnapshot?.() ??
+      buildMobileDiagnosticsSnapshot({
+        hardwareTier: detectedHardwareTier,
+        activeTier: autoEffectiveTier,
+        inputMode: activeInputMode,
+        audioState: muted ? 'muted' : musicMuted ? 'sfx-only' : 'active',
+        wsState: 'connected',
+        extraSecrets: [roomCode],
+      });
+    const { copied } = await copyMobileDiagnosticsReport(snapshot, [roomCode]);
+    setDiagStatus(copied ? 'copied' : 'failed');
+    timers.scheduleReplacing('diag_copy_reset', () => setDiagStatus('idle'), 2200);
+  };
+
+  const handleFullscreen = () =>
+    onRequestFullscreen ? onRequestFullscreen() : void requestFullscreenSafe();
 
   return (
     <ModalFrame
@@ -89,7 +133,7 @@ export function MatchMenuModal({
         </button>
       }
     >
-      <div data-testid="match-menu-dialog" className="space-y-5">
+      <div data-testid="match-menu-dialog" data-input-mode={activeInputMode} className="space-y-5">
         <div className="space-y-2.5">
           <button
             type="button"
@@ -101,7 +145,11 @@ export function MatchMenuModal({
               <ArenaIcon name="play" size={16} />
               <span>{messages.matchMenu.resume}</span>
             </span>
-            <Keycap className="border-[#181412] bg-[#5c1607]/85 text-[#fffdf5]">Esc</Keycap>
+            {resumeKeycap && (
+              <Keycap className="border-[#181412] bg-[#5c1607]/85 text-[#fffdf5]">
+                {resumeKeycap}
+              </Keycap>
+            )}
           </button>
 
           {canAbortToLobby && (
@@ -232,6 +280,15 @@ export function MatchMenuModal({
           </div>
         </section>
 
+        {touchSettingsSlot != null && (
+          <section
+            data-testid="match-menu-touch-settings"
+            className="space-y-3 border-t-2 border-[#181412] pt-4"
+          >
+            {touchSettingsSlot}
+          </section>
+        )}
+
         <section className="space-y-3 border-t-2 border-[#181412] pt-4">
           <h3 className="va-text-sm font-extrabold text-[#e2d4b7]">
             {messages.graphics.sectionTitle}
@@ -243,6 +300,44 @@ export function MatchMenuModal({
             onChangeSettings={onChangeGraphicsSettings}
             compact
           />
+        </section>
+
+        <section className="space-y-2.5 border-t-2 border-[#181412] pt-4">
+          <h3 className="va-text-sm font-extrabold text-[#e2d4b7]">
+            {messages.mobile.diagnosticsHeading}
+          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            {showFullscreen && (
+              <button
+                type="button"
+                data-testid="match-menu-fullscreen"
+                onClick={handleFullscreen}
+                className="va-hardware-switch va-text-sm inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold text-[var(--ink-primary)]"
+              >
+                <ArenaIcon name="eye" size={14} className="shrink-0 text-[#f4c430]" />
+                <span>{messages.mobile.enterFullscreen}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="match-menu-copy-diagnostics"
+              onClick={() => void handleCopyDiagnostics()}
+              className="va-hardware-switch va-text-sm inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold text-[var(--ink-primary)]"
+            >
+              <ArenaIcon
+                name={diagStatus === 'copied' ? 'check' : 'copy'}
+                size={14}
+                className={`shrink-0 ${diagStatus === 'copied' ? 'text-[var(--tone-success)]' : 'text-[#f4c430]'}`}
+              />
+              <span>
+                {diagStatus === 'copied'
+                  ? messages.mobile.diagnosticsCopied
+                  : diagStatus === 'failed'
+                    ? messages.mobile.diagnosticsCopyFailed
+                    : messages.mobile.copyDiagnostics}
+              </span>
+            </button>
+          </div>
         </section>
       </div>
     </ModalFrame>

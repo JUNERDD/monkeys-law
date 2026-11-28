@@ -1,5 +1,7 @@
 import {
+  DEFAULT_GEMINI_MODEL,
   ProviderRequestError,
+  isDeprecatedGeminiModel,
   redactSecrets,
   validateModelName,
   validateProviderUrl,
@@ -70,6 +72,13 @@ export function validateConnectionConfig(
         err instanceof ProviderRequestError ? err.message : 'Invalid defaultModel identifier.';
       throw new ProviderServiceError(400, 'INVALID_REQUEST', msg);
     }
+    if (params.protocol === 'gemini' && isDeprecatedGeminiModel(params.defaultModel)) {
+      throw new ProviderServiceError(
+        400,
+        'INVALID_REQUEST',
+        `Deprecated Gemini model "${params.defaultModel}" is no longer supported; use "${DEFAULT_GEMINI_MODEL}" or another Gemini 4 / 3.x model.`,
+      );
+    }
   }
 
   for (const modelId of params.customModels) {
@@ -78,6 +87,13 @@ export function validateConnectionConfig(
         400,
         'INVALID_REQUEST',
         `Invalid custom model identifier "${modelId}".`,
+      );
+    }
+    if (params.protocol === 'gemini' && isDeprecatedGeminiModel(modelId)) {
+      throw new ProviderServiceError(
+        400,
+        'INVALID_REQUEST',
+        `Deprecated Gemini model "${modelId}" is no longer supported; use "${DEFAULT_GEMINI_MODEL}" or another Gemini 4 / 3.x model.`,
       );
     }
   }

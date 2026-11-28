@@ -6,6 +6,7 @@ import type {
   PveStatKey,
   PveWorldMapNodeId,
   RoomConfigPatch,
+  SketchCommitPayload,
 } from '@monkeys-law/shared';
 import { RoomRestClient } from './roomRestApi.js';
 import { buildSyncCampaignProgressMessage } from './wsProtocol.js';
@@ -88,5 +89,13 @@ export abstract class RoomClientCommands extends RoomRestClient {
   }
   syncCampaignProgress(progress: SyncCampaignProgressPayload): boolean {
     return this.send(buildSyncCampaignProgressMessage(progress));
+  }
+  commitSketch(payload: SketchCommitPayload): boolean {
+    return this.send({
+      type: 'COMMIT_SKETCH',
+      ...(payload.strokes !== undefined ? { strokes: payload.strokes } : {}),
+      ...(payload.color !== undefined ? { color: payload.color } : {}),
+      ...(payload.gamepadPreset !== undefined ? { gamepadPreset: payload.gamepadPreset } : {}),
+    });
   }
 }

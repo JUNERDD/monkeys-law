@@ -386,6 +386,72 @@ describe('SoloSessionHost — Protocol, Loopback & Phase-Adaptive Snapshots', ()
 
     host.dispose();
   });
+
+  it('pauses simulation on CLIENT_VISIBILITY hidden=true, resets timing on resume with zero catch-up burst, and respects stopLoop', () => {
+    vi.useFakeTimers();
+    let clockMs = 10_000;
+    const { host, messages } = createTestSoloHost({
+      tickMs: 50,
+      nowMs: () => clockMs,
+    });
+
+    // Pre-join CLIENT_VISIBILITY is accepted without UNAUTHORIZED and keeps loop paused until visible
+    host.handleClientMessage({ type: 'CLIENT_VISIBILITY', hidden: true });
+    expect(messages).toHaveLength(0);
+    expect(host.isPaused()).toBe(true);
+
+    host.handleClientMessage({ type: 'JOIN_ROOM', playerName: 'PauseHero' });
+    expect(messages[0]?.type).toBe('WELCOME');
+    messages.length = 0;
+
+    const tickBeforeResume = host.getMachine().world.matchTick;
+    clockMs += 5_000;
+    vi.advanceTimersByTime(5_000);
+    expect(host.getMachine().world.matchTick).toBe(tickBeforeResume);
+    expect(messages.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(0);
+
+    // Resume -> resets lastMs & accumulatorMs -> ZERO immediate catch-up ticks!
+    host.handleClientMessage({ type: 'CLIENT_VISIBILITY', hidden: false });
+    expect(host.isPaused()).toBe(false);
+    expect(host.getMachine().world.matchTick).toBe(tickBeforeResume);
+
+    clockMs += 49;
+    vi.advanceTimersByTime(49);
+    expect(host.getMachine().world.matchTick).toBe(tickBeforeResume);
+
+    clockMs += 1;
+    vi.advanceTimersByTime(1);
+    expect(host.getMachine().world.matchTick).toBe(tickBeforeResume + 1);
+    expect(messages.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(1);
+
+    // Mid-session pause for 12 seconds -> 0 ticks while paused, exactly 1 tick after 50ms post-resume
+    messages.length = 0;
+    const tickAtPause = host.getMachine().world.matchTick;
+    host.handleClientMessage({ type: 'CLIENT_VISIBILITY', hidden: true });
+    expect(host.isPaused()).toBe(true);
+
+    clockMs += 12_000;
+    vi.advanceTimersByTime(12_000);
+    expect(host.getMachine().world.matchTick).toBe(tickAtPause);
+    expect(messages.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(0);
+
+    host.handleClientMessage({ type: 'CLIENT_VISIBILITY', hidden: false });
+    clockMs += 50;
+    vi.advanceTimersByTime(50);
+    expect(host.getMachine().world.matchTick).toBe(tickAtPause + 1);
+    expect(messages.filter((m) => m.type === 'SNAPSHOT')).toHaveLength(1);
+
+    // Explicit stopLoop() is never overridden by CLIENT_VISIBILITY hidden=false
+    host.stopLoop();
+    const tickStopped = host.getMachine().world.matchTick;
+    host.handleClientMessage({ type: 'CLIENT_VISIBILITY', hidden: true });
+    host.handleClientMessage({ type: 'CLIENT_VISIBILITY', hidden: false });
+    clockMs += 500;
+    vi.advanceTimersByTime(500);
+    expect(host.getMachine().world.matchTick).toBe(tickStopped);
+
+    host.dispose();
+  });
 });
 
 describe('SoloSessionHost — Full Solo PvP Lifecycle', () => {
@@ -684,6 +750,65 @@ describe('SoloSessionHost — Full Solo PvE Campaign Lifecycle', () => {
     // LEAVE_ROOM cleanly removes human player and stops loop
     host.handleClientMessage({ type: 'LEAVE_ROOM' });
     expect(machine.getHumanCount()).toBe(0);
+
+    host.dispose();
+  });
+
+  it('routes COMMIT_SKETCH in sketch_brawl mode, broadcasts SKETCH_DEFINED, and delivers human sensory events on next tick', () => {
+    const { host, messages } = createTestSoloHost({
+      matchSeed: 3131,
+      initialConfig: {
+        matchMode: 'sketch_brawl',
+        autoFillBots: true,
+        botFillCount: 2,
+      },
+    });
+
+    host.handleClientMessage({ type: 'JOIN_ROOM', playerName: 'SoloInker', fighterId: 'peachy' });
+    host.stopLoop();
+    const machine = host.getMachine();
+    const human = machine.world.players.find((p) => !p.isBot)!;
+    human.chalk = 100;
+
+    messages.length = 0;
+    host.handleClientMessage({
+      type: 'COMMIT_SKETCH',
+      strokes: [
+        [
+          { x: human.x - 60, y: human.y + 40 },
+          { x: human.x + 60, y: human.y + 42 },
+        ],
+      ],
+    });
+
+    const definedMsg = messages.find((m) => m.type === 'SKETCH_DEFINED');
+    expect(definedMsg).toBeDefined();
+    expect(definedMsg?.type === 'SKETCH_DEFINED' ? definedMsg.sketch.kind : null).toBe('platform');
+
+    // B1 in offline Solo: human commit sensory events survive into the next stepped snapshot
+    const nextSnap = host.stepTick();
+    expect(nextSnap?.events.some((e) => e.k === 'sfx' && e.id === 'chalk_draw')).toBe(true);
+    expect(nextSnap?.events.some((e) => e.k === 'fx' && e.preset === 'chalk_dust')).toBe(true);
+
+    // Also verify forged weapon peel in ROUND_ACTIVE
+    host.handleClientMessage({ type: 'START_MATCH' });
+    stepUntil(host, () => machine.getPhase() === 'ROUND_ACTIVE', 150);
+    human.chalk = 100;
+    human.sketchCooldownTicks = 0;
+    messages.length = 0;
+    host.handleClientMessage({
+      type: 'COMMIT_SKETCH',
+      gamepadPreset: { kind: 'melee', sizeRatio: 0.7, angleRad: 0, attachment: 'heavy_head' },
+    });
+
+    const weaponDefined = messages.find((m) => m.type === 'SKETCH_DEFINED');
+    expect(weaponDefined).toBeDefined();
+    const weaponSnap = host.stepTick();
+    expect(weaponSnap?.events.some((e) => e.k === 'sfx' && e.id === 'chalk_peel')).toBe(true);
+    const packedHuman = weaponSnap?.players.find((p) => p.id === human.id);
+    expect(packedHuman?.heldSketchId).toBe(
+      weaponDefined?.type === 'SKETCH_DEFINED' ? weaponDefined.sketch.id : null,
+    );
 
     host.dispose();
   });

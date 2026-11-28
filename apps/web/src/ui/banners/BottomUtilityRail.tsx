@@ -23,6 +23,7 @@ export interface BottomUtilityRailProps {
   readonly onToggleMute: () => void;
   readonly onToggleMusic: () => void;
   readonly onOpenMatchMenu?: () => void;
+  readonly touchHudActive?: boolean;
 }
 
 function BottomUtilityRailInner({
@@ -38,8 +39,15 @@ function BottomUtilityRailInner({
   onToggleMute,
   onToggleMusic,
   onOpenMatchMenu,
-}: BottomUtilityRailProps): JSX.Element {
+  touchHudActive = false,
+}: BottomUtilityRailProps): JSX.Element | null {
   const { messages } = useI18n();
+
+  // During touch combat, bottom-left belongs exclusively to the virtual joystick; Match Menu,
+  // camera toggle, and spectator banner are rendered inside `TouchHudHeader`.
+  if (touchHudActive && !isLobbyPhase) {
+    return null;
+  }
 
   return (
     <>
@@ -54,8 +62,8 @@ function BottomUtilityRailInner({
           data-testid="bottom-utility-rail"
           className={`pointer-events-none fixed z-35 flex items-center gap-[3px] 2xl:gap-1.5 [&>button]:pointer-events-auto ${
             isBeltScrollHud
-              ? 'bottom-1.5 left-2 h-8 origin-bottom-left scale-90 opacity-50 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100'
-              : 'bottom-2.5 left-2 h-8 2xl:left-3 2xl:h-11'
+              ? 'bottom-[calc(0.375rem+var(--sab))] left-[calc(0.5rem+var(--sal))] h-9 origin-bottom-left scale-95 rounded-xl border border-[#181412]/85 bg-[#0e1712]/82 px-1 py-0.5 opacity-85 shadow-[0_2px_10px_rgba(0,0,0,0.48)] ring-1 ring-inset ring-[#d4a44a]/22 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100'
+              : 'bottom-[calc(0.625rem+var(--sab))] left-[calc(0.5rem+var(--sal))] h-8 2xl:left-[calc(0.75rem+var(--sal))] 2xl:h-11'
           }`}
         >
           {onOpenMatchMenu && (

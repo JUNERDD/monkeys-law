@@ -4,6 +4,7 @@ import {
   PLAYER_COLORS,
   PLAYER_MOD_NUMERIC_CLAMPS,
   SHIELD_MAX_HP,
+  SKETCH_CHALK_INITIAL,
   clamp,
   getDefaultFighterForSlot,
   getFighterDef,
@@ -158,6 +159,14 @@ export function createPlayerState(options: CreatePlayerOptions): PlayerState {
     heldItemUses: 0,
     heldItemMaxUses: 0,
     activeWeaponKind: null,
+    activeWeaponSketchId: null,
+    activeWeaponSketchMeleeSpec: null,
+    chalk: SKETCH_CHALK_INITIAL,
+    sketchCooldownTicks: 0,
+    sketchShieldTicks: 0,
+    lastSketchWarnTick: -100,
+    heldSketchId: null,
+    heldSketchSpec: null,
 
     koType: null,
     lastHitBy: null,
@@ -220,6 +229,8 @@ export function createPlayerState(options: CreatePlayerOptions): PlayerState {
     bossPatternIdx: 0,
     cprLastTapTick: -100,
     necroSummonCooldownSec: 0,
+
+    awakenedTier: 0,
 
     mods: defaultMods,
   };

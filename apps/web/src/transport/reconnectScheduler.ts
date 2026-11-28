@@ -20,9 +20,23 @@ export class ReconnectScheduler {
     this.maxBackoffMs = maxBackoffMs;
   }
 
+  getReconnectWindowMs(): number {
+    return this.reconnectWindowMs;
+  }
+
   reset(): void {
     this.attempt = 0;
     this.startedAtMs = null;
+  }
+
+  /**
+   * Resets retry budget and backoff on foreground visibility / online wakeup so
+   * mobile background clock freezes (iOS Safari / WeChat) do not instantly exhaust retries.
+   */
+  resetWindowForWake(): void {
+    this.clear();
+    this.attempt = 0;
+    this.startedAtMs = this.nowMs();
   }
 
   clear(): void {

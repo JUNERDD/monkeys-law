@@ -1,9 +1,6 @@
 import type { MatchMachine, MatchSideEffect } from '@monkeys-law/engine';
 import {
   isFighterId,
-  normalizeCampaignMissionId,
-  normalizeDifficultyLevel,
-  normalizeMapId,
   type ClientMessage,
   type LlmStatusSummary,
   type SensoryEvent,
@@ -14,9 +11,12 @@ import {
 import type { WebSocket } from 'ws';
 import type { CompileQueue } from '../../api/compileQueue.js';
 import type { RoomClientRegistry } from './clientRegistry.js';
+import { routeRoomLifecycleMessage } from './matchLifecycleRouter.js';
+import { routePveCutsceneAndTownMessage } from './pveCutsceneAndTownRouter.js';
 import type { PveDirectorCoordinator } from './pveDirectorCoordinator.js';
 import { routePveClientMessage } from './pveMessageHandlers.js';
 import { routePveTownClientMessage } from './pveTownMessageHandlers.js';
+import { routeCommitSketchMessage } from './sketchMessageHandler.js';
 import { VIBE_REACT_COOLDOWN_MS, VOTE_EVICT_COOLDOWN_MS } from './types.js';
 import type { WishCompileCoordinator } from './wishCoordinator.js';
 
@@ -36,6 +36,8 @@ export interface MessageRouterContext {
   readonly broadcastSnapshotAndRoomState: () => void;
   readonly checkZeroHumanIdleState: () => void;
   readonly clearMatchRamCounters?: (matchId: string) => void;
+  readonly bindEpochProfileId?: (profileId: string) => void;
+  readonly persistEpochState?: () => void;
 }
 
 export function routeRoomClientMessage(
@@ -95,61 +97,15 @@ export function routeRoomClientMessage(
     case 'INPUT':
       ctx.machine.ingestInput(playerId, msg);
       return;
-
-    case 'UPDATE_ROOM_CONFIG': {
-      if (ctx.machine.getHostPlayerId() !== playerId) {
-        ctx.clients.sendError(
-          socket,
-          'UNAUTHORIZED',
-          'Only the room host can update room settings.',
-        );
-        return;
-      }
-      if (ctx.machine.getPhase() !== 'LOBBY_WARMUP') {
-        ctx.clients.sendError(
-          socket,
-          'INVALID_PHASE',
-          'Room settings can only be changed in the lobby.',
-        );
-        return;
-      }
-      const client = ctx.clients.getClient(playerId);
-      if (!client || !ctx.clients.consumeConfigUpdateToken(client)) {
-        ctx.clients.sendError(
-          socket,
-          'RATE_LIMITED',
-          'Updating room settings too quickly; slow down.',
-        );
-        return;
-      }
-      const normalizedPatch = {
-        ...msg.patch,
-        ...(msg.patch.mapId !== undefined ? { mapId: normalizeMapId(msg.patch.mapId) } : {}),
-        ...(msg.patch.difficulty !== undefined
-          ? { difficulty: normalizeDifficultyLevel(msg.patch.difficulty) }
-          : {}),
-        ...(msg.patch.campaignMissionId !== undefined
-          ? { campaignMissionId: normalizeCampaignMissionId(msg.patch.campaignMissionId) }
-          : {}),
-      };
-      const prevConfig = ctx.machine.getConfig();
-      const nextConfig = ctx.machine.updateConfig(normalizedPatch);
-      if (
-        normalizedPatch.mapId !== undefined ||
-        normalizedPatch.stocks !== undefined ||
-        normalizedPatch.matchMode !== undefined ||
-        normalizedPatch.campaignMissionId !== undefined ||
-        nextConfig.mapId !== prevConfig.mapId ||
-        nextConfig.stocks !== prevConfig.stocks ||
-        nextConfig.matchMode !== prevConfig.matchMode ||
-        nextConfig.campaignMissionId !== prevConfig.campaignMissionId
-      ) {
-        ctx.broadcastSnapshotAndRoomState();
-      } else {
-        ctx.broadcastRoomState();
-      }
+    case 'COMMIT_SKETCH':
+      routeCommitSketchMessage(ctx, socket, playerId, msg);
       return;
-    }
+
+    case 'UPDATE_ROOM_CONFIG':
+    case 'PLAY_AGAIN':
+    case 'ABORT_MATCH':
+      routeRoomLifecycleMessage(ctx, socket, playerId, msg);
+      return;
 
     case 'START_MATCH': {
       if (ctx.machine.getHostPlayerId() !== playerId) {
@@ -194,6 +150,12 @@ export function routeRoomClientMessage(
     case 'TOWN_BUY_CURIO':
     case 'LEAVE_TOWN':
       routePveTownClientMessage(ctx, socket, playerId, msg);
+      return;
+
+    case 'SKIP_STAGE_CUTSCENE':
+    case 'INTERACT_TOWN_PROP':
+    case 'TOWN_MOVE_INTENT':
+      routePveCutsceneAndTownMessage(ctx, socket, playerId, msg);
       return;
 
     case 'SUBMIT_WISH': {
@@ -255,76 +217,6 @@ export function routeRoomClientMessage(
         emoji: msg.emoji,
         count: 6,
       });
-      return;
-    }
-
-    case 'PLAY_AGAIN': {
-      if (ctx.machine.getHostPlayerId() !== playerId) {
-        ctx.clients.sendError(socket, 'UNAUTHORIZED', 'Only the room host can restart the match.');
-        return;
-      }
-      const phase = ctx.machine.getPhase();
-      if (
-        phase !== 'MATCH_AWARDS' &&
-        phase !== 'LOBBY_WARMUP' &&
-        phase !== 'CAMPAIGN_VICTORY' &&
-        phase !== 'CAMPAIGN_DEFEAT'
-      ) {
-        ctx.clients.sendError(
-          socket,
-          'INVALID_PHASE',
-          'Play Again is only available after the match.',
-        );
-        return;
-      }
-      const prevMatchId = ctx.machine.getMatchId();
-      ctx.wishCoordinator.archiveCurrentMatchRules();
-      ctx.compileQueue.abortRoomJobs(ctx.roomId, 'play_again');
-      ctx.pveDirector.abortJobs('play_again');
-      ctx.wishCoordinator.resetMatchState();
-      ctx.pveDirector.resetMatchState();
-      ctx.machine.playAgain(msg.mode ?? 'replay');
-      ctx.clearMatchRamCounters?.(prevMatchId);
-      ctx.dispatchSideEffects(ctx.machine.drainPendingSideEffects());
-      ctx.broadcastSnapshotAndRoomState();
-      ctx.broadcast({ type: 'LLM_STATUS', llmStatus: ctx.getLlmStatusSummary() });
-      return;
-    }
-
-    case 'ABORT_MATCH': {
-      if (ctx.machine.getHostPlayerId() !== playerId) {
-        ctx.clients.sendError(socket, 'UNAUTHORIZED', 'Only the room host can end the match.');
-        return;
-      }
-      if (ctx.machine.getPhase() === 'LOBBY_WARMUP') {
-        ctx.clients.sendError(
-          socket,
-          'INVALID_PHASE',
-          'Cannot abort a match while already in the lobby.',
-        );
-        return;
-      }
-      const prevMatchId = ctx.machine.getMatchId();
-      ctx.wishCoordinator.archiveCurrentMatchRules();
-      ctx.compileQueue.abortRoomJobs(ctx.roomId, 'match_aborted');
-      ctx.pveDirector.abortJobs('match_aborted');
-      ctx.wishCoordinator.resetMatchState();
-      ctx.pveDirector.resetMatchState();
-      const res = ctx.machine.abortMatch(playerId);
-      if (!res.ok) {
-        ctx.clients.sendError(
-          socket,
-          res.reason,
-          res.reason === 'UNAUTHORIZED'
-            ? 'Only the room host can end the match.'
-            : 'Cannot abort a match while already in the lobby.',
-        );
-        return;
-      }
-      ctx.clearMatchRamCounters?.(prevMatchId);
-      ctx.dispatchSideEffects(ctx.machine.drainPendingSideEffects());
-      ctx.broadcastSnapshotAndRoomState();
-      ctx.broadcast({ type: 'LLM_STATUS', llmStatus: ctx.getLlmStatusSummary() });
       return;
     }
 

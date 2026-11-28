@@ -164,12 +164,15 @@ class FakeMediaAudio implements MediaAudioElementLike {
 }
 
 describe('SfxEngine (Arena SFX + Gemini BGM + Bilingual Referee Announcer)', () => {
-  it('synthesizes all 66 SfxId values (12 Mod + 54 Engine/Arena/Destruction/Action/Arcade/Character) cleanly', () => {
+  it('synthesizes all 69 SfxId values (12 Mod + 57 Engine/Arena/Destruction/Action/Arcade/Character/Sketch) cleanly', () => {
     expect(MOD_SFX_IDS).toHaveLength(12);
-    expect(ENGINE_SFX_IDS).toHaveLength(54);
-    expect(SFX_IDS).toHaveLength(66);
+    expect(ENGINE_SFX_IDS).toHaveLength(57);
+    expect(SFX_IDS).toHaveLength(69);
     expect(SfxEngine.getSupportedSfxIds()).toEqual(SFX_IDS);
     for (const sfxId of [
+      'chalk_draw',
+      'chalk_peel',
+      'chalk_erase',
       'wood_crack',
       'wood_shatter',
       'stone_crack',
@@ -244,17 +247,18 @@ describe('SfxEngine (Arena SFX + Gemini BGM + Bilingual Referee Announcer)', () 
       nowMs: () => 5000,
     });
 
-    // Queue lobby track before unlock, then unlock -> starts lobby loop automatically
+    // Queue lobby track before unlock, then unlock -> preloads ONLY the 1 primary lobby track and starts loop
     engine.setBgmForPhase('LOBBY_WARMUP');
     engine.unlock();
     const lobbyAudio = mediaBySrc.get('/audio/bgm/bgm-lobby.mp3')!;
-    const battleAudio = mediaBySrc.get('/audio/bgm/bgm-battle.mp3')!;
+    expect(mediaBySrc.get('/audio/bgm/bgm-battle.mp3')).toBeUndefined();
     expect(lobbyAudio.loop).toBe(true);
     expect(lobbyAudio.paused).toBe(false);
     expect(engine.getActiveBgmTrack()).toBe('lobby');
 
-    // Switch to battle track
+    // Switch to battle track (lazily instantiated on demand)
     engine.setBgmForPhase('ROUND_ACTIVE');
+    const battleAudio = mediaBySrc.get('/audio/bgm/bgm-battle.mp3')!;
     expect(lobbyAudio.paused).toBe(true);
     expect(battleAudio.paused).toBe(false);
     const fullBgmVol = battleAudio.volume;

@@ -41,6 +41,7 @@ const ACTIVE_30HZ_PHASES: ReadonlySet<GamePhase> = new Set<GamePhase>([
   'ROUND_INTRO',
   'ROUND_ACTIVE',
   'WAVE_CLEAR',
+  'PVE_TOWN',
 ]);
 
 const MODAL_SNAPSHOT_STRIDE_TICKS = 6;
@@ -81,6 +82,9 @@ export class SoloSessionHost {
   private reconnectToken: string | null = null;
   private playerSeq = 0;
   private modalSnapshotCounter = 0;
+  private loopWanted = false;
+  private activeLoopTickMs: number | undefined;
+  private clientHidden = false;
   private disposed = false;
 
   constructor(options: SoloSessionHostOptions) {
@@ -130,6 +134,7 @@ export class SoloSessionHost {
       emitLlmStatus: () => this.emitLlmStatus(),
       handleJoinRoom: (msg) => this.handleJoinRoom(msg),
       handleLeaveRoom: (pid) => this.handleLeaveRoom(pid),
+      handleClientVisibility: (hidden) => this.handleClientVisibility(hidden),
     };
   }
 
@@ -177,7 +182,7 @@ export class SoloSessionHost {
       this.emitRoomState();
     }
 
-    if (ACTIVE_30HZ_PHASES.has(currentPhase)) {
+    if (ACTIVE_30HZ_PHASES.has(currentPhase) || this.machine.world.pve?.activeCutscene != null) {
       this.modalSnapshotCounter = 0;
       this.emit({ type: 'SNAPSHOT', snapshot });
     } else {
@@ -197,31 +202,51 @@ export class SoloSessionHost {
   }
 
   startLoop(tickMs?: number): void {
-    this.scheduler.start(tickMs ?? this.defaultTickMs);
+    if (this.disposed) return;
+    this.loopWanted = true;
+    this.activeLoopTickMs = tickMs ?? this.defaultTickMs;
+    if (!this.clientHidden) {
+      this.scheduler.start(this.activeLoopTickMs);
+    }
   }
 
   stopLoop(): void {
+    this.loopWanted = false;
     this.scheduler.stop();
+  }
+
+  isPaused(): boolean {
+    return this.clientHidden;
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.loopWanted = false;
+    this.clientHidden = false;
     this.scheduler.stop();
     this.modRuntime.disposeAll();
   }
 
-  private emit(msg: ServerMessage): void {
-    if (!this.disposed) {
-      this.onServerMessage(msg);
+  private handleClientVisibility(hidden: boolean): void {
+    const nextHidden = Boolean(hidden);
+    if (this.clientHidden === nextHidden) return;
+    this.clientHidden = nextHidden;
+    if (nextHidden) {
+      this.scheduler.stop();
+      return;
+    }
+    if (this.loopWanted && !this.disposed) {
+      this.scheduler.start(this.activeLoopTickMs ?? this.defaultTickMs);
     }
   }
 
+  private emit(msg: ServerMessage): void {
+    if (!this.disposed) this.onServerMessage(msg);
+  }
+
   private emitRoomState(): void {
-    this.emit({
-      type: 'ROOM_STATE',
-      state: this.machine.getRoomStatePayload(SOLO_LLM_STATUS),
-    });
+    this.emit({ type: 'ROOM_STATE', state: this.machine.getRoomStatePayload(SOLO_LLM_STATUS) });
   }
 
   private emitLlmStatus(): void {
@@ -307,6 +332,7 @@ export class SoloSessionHost {
     this.sideEffects.dispatch(this.machine.drainPendingSideEffects());
     this.playerId = null;
     this.reconnectToken = null;
+    this.clientHidden = false;
     this.stopLoop();
     this.emitRoomState();
   }

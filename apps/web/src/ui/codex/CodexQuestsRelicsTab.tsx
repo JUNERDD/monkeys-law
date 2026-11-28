@@ -1,4 +1,4 @@
-import { CAMPAIGN_RELICS, SIDE_QUEST_MISSIONS } from '@monkeys-law/shared';
+import { CAMPAIGN_RELICS, CYCLE2_SIDE_QUEST_IDS, SIDE_QUEST_MISSIONS } from '@monkeys-law/shared';
 import type { CampaignRelicId, SideQuestId } from '@monkeys-law/shared';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
@@ -13,11 +13,15 @@ export interface CodexQuestsRelicsTabProps {
   readonly activeRelicsSet: ReadonlySet<CampaignRelicId>;
 }
 
+const CYCLE2_SQ_SET: ReadonlySet<string> = new Set<string>(CYCLE2_SIDE_QUEST_IDS);
+
 export function CodexQuestsRelicsTab({
   clearedQuestsSet,
   activeRelicsSet,
 }: CodexQuestsRelicsTabProps): JSX.Element {
   const { locale, messages } = useI18n();
+  const cycle1Quests = SIDE_QUEST_MISSIONS.filter((sq) => !CYCLE2_SQ_SET.has(sq.id));
+  const cycle2Quests = SIDE_QUEST_MISSIONS.filter((sq) => CYCLE2_SQ_SET.has(sq.id));
 
   return (
     <div className="mt-4 space-y-5">
@@ -26,7 +30,7 @@ export function CodexQuestsRelicsTab({
           {messages.pve.sideQuestsSubheading}
         </h3>
         <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {SIDE_QUEST_MISSIONS.map((sq) => (
+          {cycle1Quests.map((sq) => (
             <CampaignMissionCard
               key={sq.id}
               mission={sq}
@@ -35,6 +39,23 @@ export function CodexQuestsRelicsTab({
             />
           ))}
         </div>
+        {cycle2Quests.length > 0 && (
+          <div className="mt-4">
+            <h4 className="va-text-sm font-black text-[#7dd3fc]">
+              {messages.loreExpansion.codexLore.cycle2SideQuestsHeading}
+            </h4>
+            <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {cycle2Quests.map((sq) => (
+                <CampaignMissionCard
+                  key={sq.id}
+                  mission={sq}
+                  cleared={clearedQuestsSet.has(sq.id as SideQuestId)}
+                  variant="codex"
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="border-t-2 border-[#181412] pt-4">

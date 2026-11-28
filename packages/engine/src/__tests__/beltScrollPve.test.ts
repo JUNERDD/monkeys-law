@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   COMPANION_IDS,
+  CYCLE2_SIDE_QUEST_IDS,
   FIGHTER_IDS,
   MAIN_CHAPTER_IDS,
   MAX_STAGE_PROPS,
+  NG1_SIDE_QUEST_IDS,
   PHASE_DURATIONS,
   PVE_LOOT_KINDS,
-  SIDE_QUEST_IDS,
   ServerSnapshotSchema,
   TICK_RATE,
   getPveScrollStage,
@@ -164,7 +165,7 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
       expect(snap.arena.beltPlane).toBeDefined();
     }
 
-    for (const sqId of SIDE_QUEST_IDS) {
+    for (const sqId of NG1_SIDE_QUEST_IDS) {
       const m = new MatchMachine({
         roomId: `sq_${sqId}`,
         config: { matchMode: 'pve_side_quest', campaignMissionId: sqId, autoFillBots: false },
@@ -173,6 +174,17 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
       expect(m.startMatch().ok).toBe(true);
       expect(m.world.pve?.stageStyle).toBe('arena');
       expect(m.world.arena.beltPlane).toBeUndefined();
+    }
+
+    for (const sqId of CYCLE2_SIDE_QUEST_IDS) {
+      const m = new MatchMachine({
+        roomId: `sq2_${sqId}`,
+        config: { matchMode: 'pve_side_quest', campaignMissionId: sqId, autoFillBots: false },
+      });
+      m.addPlayer({ id: 'h1', name: 'Hero', fighterId: 'bramble' });
+      expect(m.startMatch().ok).toBe(true);
+      expect(m.world.pve?.stageStyle).toBe('belt_scroll');
+      expect(m.world.arena.beltPlane).toBeDefined();
     }
   });
 

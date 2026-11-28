@@ -3,13 +3,15 @@ import {
   PVE_WORLD_MAP_NODES,
   clamp,
   computeSquadRelicBonuses,
+  createInitialEpochState,
   getCampaignMission,
   getDifficultyPreset,
   getInitialUnlockedMapNodeIds,
   getPveScrollStage,
-  isMainChapterId,
+  type AllTownNpcId,
   type CampaignMissionId,
   type CampaignRelicId,
+  type ConservedEpochState,
   type CrossroadsWaveTwist,
   type EasterEggId,
   type ForgedPveGear,
@@ -18,7 +20,6 @@ import {
   type PackedPveBountyProgress,
   type PveBountyId,
   type PveCurioOfferId,
-  type PveNpcId,
   type PveTownBuffId,
   type PveTownId,
   type PveWorldMapNodeId,
@@ -34,6 +35,7 @@ import {
   type WorldState,
 } from '../world.js';
 import { placeHeroesOnBeltScrollRoad } from './beltScroll.js';
+import { spawnMissionAllyIfConfigured } from './enemyRigState.js';
 import { cloneBountyProgress } from './pveTownBuffsAndBounties.js';
 import { cloneHeroProgress, ensureHeroProgress, syncHeroCombatStats } from './rpgStats.js';
 
@@ -58,11 +60,12 @@ export interface PersistentCampaignProgress {
   readonly pendingWaveTwist?: CrossroadsWaveTwist;
   readonly chronicleEvents?: readonly string[];
   readonly currentTownId?: PveTownId | null;
-  readonly talkedNpcIds?: readonly PveNpcId[];
+  readonly talkedNpcIds?: readonly AllTownNpcId[];
   readonly activeTownBuff?: PveTownBuffId | null;
   readonly activeBounties?: readonly PackedPveBountyProgress[];
   readonly completedBountyIds?: readonly PveBountyId[];
   readonly purchasedCurioIds?: readonly PveCurioOfferId[];
+  readonly epochState?: ConservedEpochState;
 }
 
 export function getActiveHeroPlayers(world: WorldState): PlayerState[] {
@@ -114,6 +117,17 @@ export function createPveRuntimeState(
   persistent: PersistentCampaignProgress,
 ): PveWorldRuntimeState {
   const mission = getCampaignMission(missionId);
+  const baseEpoch = persistent.epochState ?? createInitialEpochState();
+  const epochState: ConservedEpochState = {
+    ...baseEpoch,
+    oracleRememberedHeroIds: [...baseEpoch.oracleRememberedHeroIds],
+    plantedSeals: [...baseEpoch.plantedSeals],
+    blindSpotFlags: [...baseEpoch.blindSpotFlags],
+    awakenedFighterIds: [...baseEpoch.awakenedFighterIds],
+    unlockedChallengerIds: [...baseEpoch.unlockedChallengerIds],
+    realmVeilIntegrity: { ...baseEpoch.realmVeilIntegrity },
+  };
+  const c2 = epochState.cycle === 'chronicle_2' ? mission.cycle2Override : undefined;
   const activeRelicIds = [...persistent.activeRelicIds];
   const completedChapters = [...persistent.completedChapters];
   const completedSideQuests = [...persistent.completedSideQuests];
@@ -121,8 +135,8 @@ export function createPveRuntimeState(
   const relicBonuses = computeSquadRelicBonuses(activeRelicIds);
   const trueEndingUnlocked = isTrueEndingEligible(completedSideQuests, discoveredSecrets);
 
-  const isBelt = !mission.isSideQuest && isMainChapterId(mission.id);
-  const scrollSpec = isBelt ? getPveScrollStage(mission.id) : null;
+  const scrollSpec = getPveScrollStage(mission.id) ?? null;
+  const isBelt = scrollSpec !== null;
   const totalWaves = scrollSpec ? scrollSpec.zones.length : mission.waves.length;
 
   const heroProgress: Record<string, HeroPveProgress> = {};
@@ -131,13 +145,14 @@ export function createPveRuntimeState(
       heroProgress[pid] = cloneHeroProgress(prog);
     }
   }
+  const briefingSource = c2?.storyBriefing ?? mission.storyBriefing;
 
   return {
     missionId: mission.id,
     isSideQuest: mission.isSideQuest,
     chapterNumber: mission.chapterNumber,
-    chapterTitle: mission.title,
-    chapterTitleZh: mission.titleZh,
+    chapterTitle: c2?.title ?? mission.title,
+    chapterTitleZh: c2?.titleZh ?? mission.titleZh,
     waveIndex: 0,
     totalWaves,
     waveElapsedSec: 0,
@@ -159,7 +174,7 @@ export function createPveRuntimeState(
     enemiesDefeatedInWave: 0,
     nextEnemySeq: 1,
     sideObjective: null,
-    dialogueLines: mission.storyBriefing.map((line) => ({ ...line })),
+    dialogueLines: briefingSource.map((line) => ({ ...line })),
     dialogueIndex: 0,
     storySource: 'fallback',
     activeRelicIds,
@@ -240,6 +255,13 @@ export function createPveRuntimeState(
     maxSquadCombo: 0,
     heroesDownedCount: 0,
     chronicleEvents: persistent.chronicleEvents ? [...persistent.chronicleEvents] : [],
+    epochState,
+    activeCutscene: null,
+    playedCutsceneIds: [],
+    committedStageTransforms: [],
+    ch20ClashLockTriggered: false,
+    ch20ClashLockCompleted: false,
+    walkableTown: null,
     pendingEffects: [],
   };
 }
@@ -306,6 +328,7 @@ export function setupPveHeroesForMission(
   if (pve.stageStyle === 'belt_scroll') {
     placeHeroesOnBeltScrollRoad(world);
   }
+  spawnMissionAllyIfConfigured(world);
 
   recomputeAllModifiers(world);
 }

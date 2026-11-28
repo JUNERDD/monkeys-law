@@ -11,6 +11,16 @@ export interface FpsGovernorOptions {
   readonly maxTier?: GraphicsQualityTier;
 }
 
+export interface FpsGovernorFrameOptions {
+  /** When false, tier upgrades are gated off (e.g. outside active combat phases). Default: true. */
+  readonly allowUpgrade?: boolean;
+  /**
+   * Target frame interval in ms when intentional frame pacing is active (e.g. ~16.67ms on 120Hz 2:1).
+   * Decouples intentional 60fps pacing from downgrade thresholds to avoid false-positive step-downs.
+   */
+  readonly pacedTargetFrameMs?: number;
+}
+
 const TIER_ORDER: readonly GraphicsQualityTier[] = ['low', 'medium', 'high'];
 
 const DEFAULT_FRAME_MS = 1000 / 60;
@@ -18,6 +28,7 @@ const MAX_VALID_DT_MS = 200;
 const EMA_ALPHA = 0.12;
 
 const STEP_DOWN_THRESHOLD_MS = 19.5;
+const PACED_STEP_DOWN_MARGIN_MS = 5.5;
 const STEP_DOWN_SUSTAIN_MS = 2200;
 const STEP_DOWN_COOLDOWN_MS = 4000;
 
@@ -42,8 +53,9 @@ function clampTier(tier: GraphicsQualityTier, maxTier: GraphicsQualityTier): Gra
 /**
  * Hysteresis-driven frame-time governor for `auto` graphics quality scaling.
  * Ignores hidden-tab frames and single-frame hitches (>200ms), steps down when
- * sustained EMA frame time exceeds 19.5ms (~<51fps) for >=2200ms, and steps up
- * conservatively only when sustained EMA stays below 11.5ms for >=8000ms.
+ * sustained EMA frame time exceeds 19.5ms (~<51fps, or pacedTarget + 5.5ms under
+ * intentional 60fps pacing) for >=2200ms, and steps up conservatively only when
+ * allowed during active combat with sustained EMA < 11.5ms for >=8000ms.
  */
 export class FpsGovernor {
   private effectiveTier: GraphicsQualityTier;
@@ -69,6 +81,14 @@ export class FpsGovernor {
     this.lastTransitionMs = null;
   }
 
+  /** Resets EMA & sustain windows on visibility resume without altering the current tier. */
+  resetFrameTimers(): void {
+    this.avgFrameMs = DEFAULT_FRAME_MS;
+    this.hasSample = false;
+    this.highPressureSinceMs = null;
+    this.headroomSinceMs = null;
+  }
+
   getSnapshot(): FpsGovernorSnapshot {
     return {
       fps: this.computeFps(),
@@ -78,7 +98,12 @@ export class FpsGovernor {
     };
   }
 
-  recordFrame(dtMs: number, nowMs: number, isDocumentHidden = false): FpsGovernorSnapshot {
+  recordFrame(
+    dtMs: number,
+    nowMs: number,
+    isDocumentHidden = false,
+    options?: FpsGovernorFrameOptions,
+  ): FpsGovernorSnapshot {
     if (isDocumentHidden) {
       this.highPressureSinceMs = null;
       this.headroomSinceMs = null;
@@ -98,11 +123,18 @@ export class FpsGovernor {
       : dtMs;
     this.hasSample = true;
 
+    const allowUpgrade = options?.allowUpgrade ?? true;
+    const pacedTarget = options?.pacedTargetFrameMs;
+    const stepDownThresholdMs =
+      typeof pacedTarget === 'number' && Number.isFinite(pacedTarget) && pacedTarget > 0
+        ? Math.max(STEP_DOWN_THRESHOLD_MS, pacedTarget + PACED_STEP_DOWN_MARGIN_MS)
+        : STEP_DOWN_THRESHOLD_MS;
+
     const currentIdx = tierToIndex(this.effectiveTier);
     const maxIdx = tierToIndex(this.maxTier);
     let tierChanged = false;
 
-    if (this.avgFrameMs > STEP_DOWN_THRESHOLD_MS && currentIdx > 0) {
+    if (this.avgFrameMs > stepDownThresholdMs && currentIdx > 0) {
       this.headroomSinceMs = null;
       if (this.highPressureSinceMs === null || nowMs < this.highPressureSinceMs) {
         this.highPressureSinceMs = nowMs;
@@ -118,7 +150,7 @@ export class FpsGovernor {
           tierChanged = true;
         }
       }
-    } else if (this.avgFrameMs < STEP_UP_THRESHOLD_MS && currentIdx < maxIdx) {
+    } else if (allowUpgrade && this.avgFrameMs < STEP_UP_THRESHOLD_MS && currentIdx < maxIdx) {
       this.highPressureSinceMs = null;
       if (this.headroomSinceMs === null || nowMs < this.headroomSinceMs) {
         this.headroomSinceMs = nowMs;

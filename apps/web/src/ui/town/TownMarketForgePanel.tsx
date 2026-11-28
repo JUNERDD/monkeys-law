@@ -10,6 +10,7 @@ import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import type { TranslationMessages } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
+import { resolveAssetImgProps } from '../../render/assetUrl.js';
 import { PlaqueCornerRivets } from '../banners/HeroDockArtwork.js';
 import { ArenaIcon } from '../icons.js';
 import { CurioSatchelGlyph } from '../icons/townEmblems.js';
@@ -69,7 +70,7 @@ function TownMarketForgePanelInner({
             }}
           >
             <img
-              src={gorim.portraitPath}
+              {...resolveAssetImgProps(gorim.portraitPath)}
               alt={pickBilingualText(gorim.name, gorim.nameZh, locale)}
               className="h-full w-full object-contain object-bottom drop-shadow-[0_3px_4px_rgba(0,0,0,0.65)] select-none"
             />
@@ -123,7 +124,7 @@ function TownMarketForgePanelInner({
           }}
         >
           <img
-            src={pip.portraitPath}
+            {...resolveAssetImgProps(pip.portraitPath)}
             alt={pickBilingualText(pip.name, pip.nameZh, locale)}
             className="h-full w-full object-contain object-bottom drop-shadow-[0_3px_4px_rgba(0,0,0,0.65)] select-none"
           />

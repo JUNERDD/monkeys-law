@@ -80,8 +80,8 @@ export const BOSS_BANTER_TEMPLATES_LATE: readonly BossBanterTemplate[] = [
     bossId: 'archon_null',
     trigger: 'intro',
     tone: 'taunt',
-    text: 'Twelve stages of chaos just to get flattened by the Crown!',
-    textZh: '一路胡闹十二关，就为了被碎冠亲手拍扁！',
+    text: 'Sixteen stages of chaos just to get flattened by the Crown!',
+    textZh: '一路胡闹十六关，就为了被碎冠亲手拍扁！',
   },
   {
     id: 'archon_enrage',
@@ -164,8 +164,8 @@ export const BOSS_BANTER_TEMPLATES_LATE: readonly BossBanterTemplate[] = [
     trigger: 'high_combo',
     tone: 'panic',
     maxHpPct: 30,
-    text: 'Mercy! That combo is illegal in three out of four kingdoms!',
-    textZh: '求放过！这套连招在四国里三个都算违禁！',
+    text: 'Mercy! That combo is illegal in five out of six realms!',
+    textZh: '求放过！这套连招在六界里五个都算违禁！',
   },
   {
     id: 'any_combo_chronicler',

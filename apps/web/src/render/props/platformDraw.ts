@@ -1,5 +1,7 @@
+import { clamp } from '@monkeys-law/shared';
 import type { PackedPlatform } from '@monkeys-law/shared';
 import type { BeltPlaneSpec, WorldBounds } from '../arena/types.js';
+import { CEL_INK } from '../arenaTheme.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
 import {
@@ -24,9 +26,81 @@ import {
   drawBreakableWallPlatform,
   drawPassthroughArchitecturalPlatform,
 } from './platformSpecials.js';
+import { drawInkSketchPlatform } from '../sketch/sketchSpriteCache.js';
 
 /**
- * Draws all multi-tiered arena side-view platforms with stylized Flash-arcade architecture
+ * Anchors floating belt-scroll log/timber passthrough platforms with a soft ground drop shadow
+ * and grounded end-posts + forged iron gusset brackets whenever the platform sits too close to
+ * the horizon line for full watch-scaffold legs to span down.
+ */
+function drawBeltPlatformGrounding(
+  ctx: CanvasRenderingContext2D,
+  plat: PackedPlatform,
+  theme: MapVisualTheme,
+  beltPlane: BeltPlaneSpec,
+): void {
+  const hw = plat.w * 0.5;
+  const hh = Math.max(7, plat.h * 0.5);
+  const horizonY = beltPlane.groundY + beltPlane.minZ - 12;
+  const legBottomLocalY = horizonY - plat.y + 8;
+  const needsLowAnchorPosts = legBottomLocalY <= hh + 4;
+
+  // Soft cel oval drop shadow cast onto the belt-scroll surface beneath the platform
+  const groundDist = clamp(beltPlane.groundY - (plat.y + hh), 14, 150);
+  const shadowLocalY = needsLowAnchorPosts
+    ? Math.min(34, groundDist)
+    : Math.min(legBottomLocalY + 2, 186);
+  const shadowAlpha = clamp(0.28 - (groundDist / 180) * 0.1, 0.14, 0.28);
+  ctx.save();
+  ctx.fillStyle = `rgba(18, 14, 12, ${shadowAlpha.toFixed(2)})`;
+  ctx.beginPath();
+  ctx.ellipse(0, hh + shadowLocalY, Math.max(24, hw * 0.88), 6.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (needsLowAnchorPosts) {
+    const postInset = Math.min(18, hw * 0.3);
+    const postH = Math.min(32, Math.max(18, groundDist));
+    const postMain = theme.themeStyle === 'foundry' ? '#52433A' : '#73563A';
+    const postShade = theme.themeStyle === 'foundry' ? '#3A2F29' : '#523C27';
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = CEL_INK;
+
+    for (const sx of [-1, 1] as const) {
+      const px = sx * (hw - postInset);
+      // Grounded vertical timber end-post with 2-tone cel shading
+      ctx.fillStyle = postMain;
+      ctx.fillRect(px - 5, hh - 2, 10, postH);
+      ctx.fillStyle = postShade;
+      ctx.fillRect(px, hh - 1, 4.5, postH - 1);
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(px - 5, hh - 2, 10, postH);
+
+      // Stone base footing pad anchoring post onto the lane
+      ctx.fillStyle = '#6B6E68';
+      ctx.beginPath();
+      ctx.roundRect(px - 8.5, hh + postH - 5, 17, 7, 2.5);
+      ctx.fill();
+      ctx.lineWidth = 1.9;
+      ctx.stroke();
+
+      // Forged iron gusset bracket bracing the deck underside to the post
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.moveTo(px - sx * 5, hh - 1);
+      ctx.lineTo(px - sx * 17, hh - 1);
+      ctx.lineTo(px - sx * 5, hh + 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Draws all multi-tiered arena side-view platforms with stylized cel-vector architecture
  * keyed by `kind`, `material`, `styleTag`, and destructible damage state.
  * Every platform is center-anchored at `(p.x, p.y)` with dimensions `p.w x p.h` and optional `tilt`.
  */
@@ -77,6 +151,25 @@ export function drawPlatformsLayer(
       ctx.translate(Math.sin(time * 58 + plat.x) * amp, Math.cos(time * 67 + plat.y) * amp * 0.6);
     }
 
+    if (
+      plat.styleTag === 'ink_platform' ||
+      plat.styleTag === 'ink_wall' ||
+      plat.styleTag === 'ink_spring'
+    ) {
+      drawInkSketchPlatform(ctx, plat, time, maxSpriteScale);
+      if (
+        isDestructible &&
+        (plat.state === 'cracked' || damageRatio > 0.02) &&
+        plat.hp !== undefined &&
+        plat.maxHp !== undefined &&
+        plat.hp < plat.maxHp
+      ) {
+        drawCompactHpBar(ctx, plat.w, plat.h, plat.hp / plat.maxHp);
+      }
+      ctx.restore();
+      continue;
+    }
+
     switch (plat.kind) {
       case 'solid':
         drawSolidArchitecturalPlatform(
@@ -92,6 +185,7 @@ export function drawPlatformsLayer(
         break;
       case 'passthrough':
         if (beltPlane) {
+          drawBeltPlatformGrounding(ctx, plat, theme, beltPlane);
           drawBeltScrollScaffoldSupports(ctx, plat, theme, beltPlane, pixelScale, maxSpriteScale);
         }
         drawPassthroughArchitecturalPlatform(

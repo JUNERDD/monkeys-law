@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { WISH_WIRE_MAX_LEN } from '../constants/modLimits.js';
 import { FighterIdSchema } from '../fighters.js';
 import { SafeEmojiSchema } from '../rules.js';
+import { SketchGamepadPresetSchema, SketchStrokesSchema } from '../sketch/types.js';
 import { RoomConfigPatchSchema } from './common.js';
 import {
   AdvanceStoryMessageSchema,
@@ -9,17 +10,20 @@ import {
   BuyShopItemMessageSchema,
   EnterMapNodeMessageSchema,
   EquipPveLoadoutMessageSchema,
+  InteractTownPropMessageSchema,
   LeaveTownMessageSchema,
   NextChapterMessageSchema,
   PickRelicMessageSchema,
   RetryChapterMessageSchema,
   SelectMapNodeMessageSchema,
+  SkipStageCutsceneMessageSchema,
   SkipStoryMessageSchema,
   SubmitCrossroadsBargainMessageSchema,
   SyncCampaignProgressMessageSchema,
   TownAcceptBountyMessageSchema,
   TownBuyCurioMessageSchema,
   TownClaimBountyMessageSchema,
+  TownMoveIntentMessageSchema,
   TownOrderMealMessageSchema,
   TownTalkNpcMessageSchema,
 } from './pve.js';
@@ -137,6 +141,21 @@ export const ClientVisibilityMessageSchema = z
   })
   .strict();
 
+export const CommitSketchMessageSchema = z
+  .object({
+    type: z.literal('COMMIT_SKETCH'),
+    strokes: SketchStrokesSchema.optional(),
+    gamepadPreset: SketchGamepadPresetSchema.optional(),
+    color: z
+      .string()
+      .regex(/^#[0-9A-Fa-f]{6}$/)
+      .optional(),
+  })
+  .strict()
+  .refine((val) => val.strokes !== undefined || val.gamepadPreset !== undefined, {
+    message: 'COMMIT_SKETCH requires strokes or gamepadPreset',
+  });
+
 export const ClientMessageSchema = z.discriminatedUnion('type', [
   JoinRoomMessageSchema,
   SelectFighterMessageSchema,
@@ -151,8 +170,10 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   AbortMatchMessageSchema,
   PingMessageSchema,
   ClientVisibilityMessageSchema,
+  CommitSketchMessageSchema,
   AdvanceStoryMessageSchema,
   SkipStoryMessageSchema,
+  SkipStageCutsceneMessageSchema,
   PickRelicMessageSchema,
   NextChapterMessageSchema,
   RetryChapterMessageSchema,
@@ -163,6 +184,8 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   BuyShopItemMessageSchema,
   SubmitCrossroadsBargainMessageSchema,
   TownTalkNpcMessageSchema,
+  InteractTownPropMessageSchema,
+  TownMoveIntentMessageSchema,
   TownOrderMealMessageSchema,
   TownAcceptBountyMessageSchema,
   TownClaimBountyMessageSchema,
@@ -184,4 +207,5 @@ export type LeaveRoomMessage = z.infer<typeof LeaveRoomMessageSchema>;
 export type AbortMatchMessage = z.infer<typeof AbortMatchMessageSchema>;
 export type PingMessage = z.infer<typeof PingMessageSchema>;
 export type ClientVisibilityMessage = z.infer<typeof ClientVisibilityMessageSchema>;
+export type CommitSketchMessage = z.infer<typeof CommitSketchMessageSchema>;
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;

@@ -6,6 +6,7 @@ import {
   MAX_STAGE_PLATFORMS,
   ServerSnapshotSchema,
   SnapshotMessageSchema,
+  createInitialEpochState,
   isFastValidInputMessage,
   isFastValidSnapshotMessage,
   type InputFrameMessage,
@@ -1095,6 +1096,215 @@ describe('Fast wire validators vs Zod .strict() contract parity', () => {
     );
 
     for (const [label, payload] of invalidCases) {
+      assertSnapshotParity(payload, false, label);
+    }
+  });
+
+  it('maintains exact Zod parity for optExt player fields, walkable_town, epochState, activeCutscene, 64 nodes, and 3rd paradox choices', () => {
+    const baseSnap = makeSnapshot();
+    const basePve = makePveState({
+      stageStyle: 'walkable_town',
+      currentTownId: 'town_starlight_cloister',
+      talkedNpcIds: ['elder_rowan', 'npc_cloister_vesper'],
+      unlockedNodeIds: Array.from({ length: 64 }, (_, i) => `node_${i}`),
+      completedNodeIds: Array.from({ length: 64 }, (_, i) => `node_${i}`),
+      crossroads: {
+        ...(makePveState().crossroads as Record<string, unknown>),
+        choices: [
+          {
+            id: 'c1',
+            label: 'Buy Cleaver',
+            labelZh: '定制砍刀',
+            description: 'Fire blade for gold.',
+            descriptionZh: '金币换火刃。',
+            tone: 'slapstick',
+          },
+          {
+            id: 'c3_paradox',
+            label: 'Present Sealed Audit',
+            labelZh: '呈递秘库审计',
+            description: 'Plant dormant sovereign seal in blind spot.',
+            descriptionZh: '在观测盲区埋下休眠主权暗印。',
+            tone: 'paradox_insight',
+            requiresCycle2Insight: 'preserved_20tick_test_souls',
+            grantsSealId: 'seal_ironcrypt_20tick_audit',
+            grantsBlindSpotFlag: 'unmasked_vellum_wax_seal',
+          },
+        ],
+      },
+      epochState: {
+        ...createInitialEpochState(),
+        cycle: 'chronicle_2',
+        rewindCount: 1,
+        chronometerAnchorSource: 'sq_harbor_automaton',
+        oracleRememberedHeroIds: ['bramble', 'gilded'],
+        plantedSeals: ['seal_crownlands_quarantine'],
+        blindSpotFlags: ['evacuated_flooded_valley'],
+        awakenedFighterIds: ['bramble'],
+        unlockedChallengerIds: ['aeris_playable', 'vesper_playable'],
+        sketchBrawlMatches: 5,
+      },
+      activeCutscene: {
+        scriptId: 'ch16_epochal_rewind',
+        elapsedTicks: 90,
+        skippable: true,
+        mode: 'playable_setpiece',
+      },
+    });
+
+    const optExtPlayer = makeFullOptionalPlayer({
+      fighterId: 'vesper_playable',
+      enemyKind: 'censor_vellum',
+      bossPhase: 3,
+      awakenedTier: 2,
+      visualTier: 'boss_bespoke_rig',
+      rigPartMask: 0x007f,
+      cutscenePose: 4,
+      veilGlitchPct: 0.5,
+      sealAuraMask: 0x3f,
+    });
+
+    assertSnapshotParity(
+      {
+        type: 'SNAPSHOT',
+        snapshot: { ...baseSnap, players: [optExtPlayer], pveState: basePve },
+      },
+      true,
+      'valid optExt + walkable_town + epochState + activeCutscene + 64 nodes + paradox choice',
+    );
+
+    const badEpochMissingRealm = {
+      ...createInitialEpochState(),
+      realmVeilIntegrity: { crownlands: 1 },
+    };
+    const badEpochExtraKey = {
+      ...createInitialEpochState(),
+      extra: true,
+    };
+
+    const parityInvalidCases: ReadonlyArray<[string, unknown]> = [
+      [
+        'awakenedTier out of range (3)',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, players: [makePlayer({ awakenedTier: 3 })] },
+        },
+      ],
+      [
+        'invalid visualTier',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, players: [makePlayer({ visualTier: 'colossal' })] },
+        },
+      ],
+      [
+        'rigPartMask > 0xffff',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, players: [makePlayer({ rigPartMask: 0x10000 })] },
+        },
+      ],
+      [
+        'cutscenePose > 255',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, players: [makePlayer({ cutscenePose: 256 })] },
+        },
+      ],
+      [
+        'veilGlitchPct > 1',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, players: [makePlayer({ veilGlitchPct: 1.1 })] },
+        },
+      ],
+      [
+        'sealAuraMask > 63',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, players: [makePlayer({ sealAuraMask: 64 })] },
+        },
+      ],
+      [
+        'unlockedNodeIds > 64',
+        {
+          type: 'SNAPSHOT',
+          snapshot: {
+            ...baseSnap,
+            pveState: {
+              ...basePve,
+              unlockedNodeIds: Array.from({ length: 65 }, (_, i) => `node_${i}`),
+            },
+          },
+        },
+      ],
+      [
+        'epochState missing realmVeilIntegrity keys',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, pveState: { ...basePve, epochState: badEpochMissingRealm } },
+        },
+      ],
+      [
+        'epochState extra unknown key',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, pveState: { ...basePve, epochState: badEpochExtraKey } },
+        },
+      ],
+      [
+        'epochState sketchBrawlMatches > 9999',
+        {
+          type: 'SNAPSHOT',
+          snapshot: {
+            ...baseSnap,
+            pveState: {
+              ...basePve,
+              epochState: { ...createInitialEpochState(), sketchBrawlMatches: 10000 },
+            },
+          },
+        },
+      ],
+      [
+        'activeCutscene elapsedTicks > 1800',
+        {
+          type: 'SNAPSHOT',
+          snapshot: {
+            ...baseSnap,
+            pveState: {
+              ...basePve,
+              activeCutscene: {
+                scriptId: 's1',
+                elapsedTicks: 1801,
+                skippable: true,
+                mode: 'micro_cutscene',
+              },
+            },
+          },
+        },
+      ],
+      [
+        'activeCutscene extra unknown key',
+        {
+          type: 'SNAPSHOT',
+          snapshot: {
+            ...baseSnap,
+            pveState: {
+              ...basePve,
+              activeCutscene: {
+                scriptId: 's1',
+                elapsedTicks: 10,
+                skippable: true,
+                mode: 'micro_cutscene',
+                extra: 1,
+              },
+            },
+          },
+        },
+      ],
+    ];
+
+    for (const [label, payload] of parityInvalidCases) {
       assertSnapshotParity(payload, false, label);
     }
   });

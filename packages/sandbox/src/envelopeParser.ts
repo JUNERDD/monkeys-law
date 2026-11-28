@@ -10,6 +10,8 @@ import {
 import { isPlainRecord, validateCommandPayload } from './envelope/commandValidator.js';
 
 const VALID_COMMAND_TYPE_SET: ReadonlySet<string> = new Set<string>(MOD_COMMAND_TYPES);
+const EMPTY_COMMANDS: readonly ModCommand[] = Object.freeze([]);
+const EMPTY_ENVELOPE_JSON = '{"cmds":[]}';
 
 /**
  * Cleanly truncates any Guest or Host error message to `<= maxLen` characters
@@ -94,7 +96,14 @@ export function parseSandboxEnvelope(
     );
   }
 
-  if (rawJson.length > maxBatchBytes || Buffer.byteLength(rawJson, 'utf8') > maxBatchBytes) {
+  if (rawJson === EMPTY_ENVELOPE_JSON && maxBatchBytes >= EMPTY_ENVELOPE_JSON.length) {
+    return createSandboxSuccessResult(EMPTY_COMMANDS, cpuMs);
+  }
+
+  if (
+    rawJson.length > maxBatchBytes ||
+    (rawJson.length * 3 > maxBatchBytes && Buffer.byteLength(rawJson, 'utf8') > maxBatchBytes)
+  ) {
     return createSandboxErrorResult(
       'BATCH_TOO_LARGE',
       `Command batch exceeded byte limit (${maxBatchBytes} bytes).`,
@@ -162,6 +171,10 @@ export function parseSandboxEnvelope(
       `Command batch exceeded maximum command count (${rawCmds.length} > ${maxCommands}).`,
       cpuMs,
     );
+  }
+
+  if (rawCmds.length === 0) {
+    return createSandboxSuccessResult(EMPTY_COMMANDS, cpuMs);
   }
 
   const validated: ModCommand[] = [];

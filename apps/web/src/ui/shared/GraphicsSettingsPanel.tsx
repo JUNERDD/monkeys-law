@@ -1,4 +1,4 @@
-import { GRAPHICS_PRESETS } from '../../render/graphicsSettings.js';
+import { GRAPHICS_PRESETS, isMobileGraphicsDevice } from '../../render/graphicsSettings.js';
 import type {
   GraphicsPreset,
   GraphicsQualityTier,
@@ -15,6 +15,7 @@ export interface GraphicsSettingsPanelProps {
   readonly detectedHardwareTier: GraphicsQualityTier;
   readonly onChangeSettings: (next: GraphicsSettings) => void;
   readonly compact?: boolean;
+  readonly showHighRefreshToggle?: boolean;
 }
 
 export function GraphicsSettingsPanel({
@@ -23,9 +24,12 @@ export function GraphicsSettingsPanel({
   detectedHardwareTier,
   onChangeSettings,
   compact = false,
+  showHighRefreshToggle,
 }: GraphicsSettingsPanelProps): JSX.Element {
   const { messages } = useI18n();
   const g = messages.graphics;
+  const mg = messages.mobile.graphics;
+  const displayHighRefreshToggle = showHighRefreshToggle ?? isMobileGraphicsDevice();
 
   const activeBadge =
     settings.preset === 'auto' ? g.autoBadge(g.tiers[autoEffectiveTier]) : g.tiers[settings.preset];
@@ -130,6 +134,15 @@ export function GraphicsSettingsPanel({
           checked={settings.showPacketLoss}
           onChange={(showPacketLoss) => onChangeSettings({ ...settings, showPacketLoss })}
         />
+
+        {displayHighRefreshToggle && (
+          <ToggleSwitch
+            label={mg.highRefreshLabel}
+            description={compact ? undefined : mg.highRefreshDesc}
+            checked={Boolean(settings.highRefreshMode)}
+            onChange={(highRefreshMode) => onChangeSettings({ ...settings, highRefreshMode })}
+          />
+        )}
       </div>
     </div>
   );

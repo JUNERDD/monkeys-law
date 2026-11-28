@@ -19,7 +19,7 @@ import type {
 } from '@monkeys-law/shared';
 import type { TranslationMessages } from '../../i18n/index.js';
 
-export type LobbyModeGroup = 'pvp' | 'pve_campaign' | 'pve_side_quest';
+export type LobbyModeGroup = 'pvp' | 'sketch_brawl' | 'pve_campaign' | 'pve_side_quest';
 export type LobbyActiveDrawer = 'none' | 'setup' | 'fighter' | 'mission';
 
 export interface LobbyModeOption {
@@ -42,6 +42,7 @@ export interface LobbyRoomView {
 }
 
 export function resolveLobbyModeGroup(matchMode: MatchMode): LobbyModeGroup {
+  if (matchMode === 'sketch_brawl') return 'sketch_brawl';
   if (matchMode === 'pve_campaign') return 'pve_campaign';
   if (matchMode === 'pve_side_quest') return 'pve_side_quest';
   return 'pvp';
@@ -83,6 +84,7 @@ export function deriveLobbyRoomView(
   );
   const modeOptions: readonly LobbyModeOption[] = [
     { id: 'pvp', label: messages.pve.modePvp },
+    { id: 'sketch_brawl', label: messages.pve.modeSketchBrawl },
     { id: 'pve_campaign', label: messages.pve.modeCoopStory },
     { id: 'pve_side_quest', label: messages.pve.modeSideQuests },
   ];

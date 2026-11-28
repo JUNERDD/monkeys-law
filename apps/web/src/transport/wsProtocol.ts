@@ -276,6 +276,9 @@ export function dispatchParsedServerMessage(
     case 'WISH_PROGRESS':
       callbacks.onWishProgress?.(msg);
       break;
+    case 'SKETCH_DEFINED':
+      callbacks.onSketchDefined?.(msg);
+      break;
     case 'ERROR':
       if (msg.code === 'ROOM_NOT_FOUND') {
         hooks.onRoomNotFound();

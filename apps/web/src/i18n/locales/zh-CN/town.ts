@@ -4,6 +4,7 @@ export const ZH_CN_TOWN_MESSAGES: TownMessages = {
   town: {
     overlayAria: '庇护小镇广场',
     leaveTown: '返回王国地图',
+    leaveTownShort: '返回地图',
     districtNavAria: '小镇街区导览',
     hostControlsTown: '由房主操作小镇服务与远征启程',
     heroStatsButton: '英雄属性',

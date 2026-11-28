@@ -6,6 +6,8 @@ import type {
   RoomStatePayload,
   ServerSnapshot,
 } from '@monkeys-law/shared';
+import { sameEpochOrCutsceneState } from './epochProgressMerge.js';
+import { reconcileSketchHudArena, reconcileSketchHudPlayers } from './sketchHudReconcile.js';
 
 const INTERMISSION_PHASES = new Set<GamePhase>([
   'WORLD_MAP',
@@ -170,6 +172,7 @@ export function hasPackedPveStateChanged(
     PVE_ARRAY_KEYS.some((k) => !sameStringArray(prev[k], next[k])) ||
     !sameFields(prev.oracleProphecy, next.oracleProphecy, ORACLE_KEYS) ||
     !sameFields(prev.scrollBounds, next.scrollBounds, SCROLL_KEYS) ||
+    !sameEpochOrCutsceneState(prev, next, sameStringArray) ||
     !sameCrossroads(prev.crossroads, next.crossroads) ||
     !sameActiveBounties(prev.activeBounties, next.activeBounties) ||
     !sameHeroProgressMap(prev.heroProgress, next.heroProgress) ||
@@ -275,18 +278,19 @@ export function reconcileHudSnapshotWithRoomState(
   state: RoomStatePayload,
 ): ServerSnapshot | null {
   if (!prev) return null;
-  const mapChanged = prev.arena.mapId !== state.config.mapId;
-  const players = reconcilePlayersWithRoomState(
+  const arena = reconcileSketchHudArena(prev.arena, state.config.mapId, state.config.matchMode);
+  const basePlayers = reconcilePlayersWithRoomState(
     prev.players,
     state.players,
     state.config.stocks,
     state.pveState !== undefined,
   );
+  const players = reconcileSketchHudPlayers(basePlayers, state.config.matchMode);
   const changed =
     prev.phase !== state.phase ||
     prev.round !== state.round ||
     prev.totalRounds !== state.totalRounds ||
-    mapChanged ||
+    arena !== prev.arena ||
     players !== prev.players ||
     hasPackedPveStateChanged(prev.pveState, state.pveState, {
       includeDialogue: state.phase === 'STORY_BRIEFING',
@@ -299,7 +303,7 @@ export function reconcileHudSnapshotWithRoomState(
   const { pveState: _omitted, ...rest } = prev;
   return {
     ...rest,
-    arena: mapChanged ? { ...prev.arena, mapId: state.config.mapId } : prev.arena,
+    arena,
     players,
     phase: state.phase,
     phaseTimeLeftSec: state.phaseTimeLeftSec,

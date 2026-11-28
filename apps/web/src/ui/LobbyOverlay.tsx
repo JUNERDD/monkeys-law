@@ -22,6 +22,7 @@ import { LobbyFighterPickerTray } from './lobby/LobbyFighterPickerTray.js';
 import { LobbyMissionPickerPopover } from './lobby/LobbyMissionPickerPopover.js';
 import { LobbyMobileBars } from './lobby/LobbyMobileBars.js';
 import { LobbySetupDrawer } from './lobby/LobbySetupDrawer.js';
+import { LobbyWorldMapDrawer } from './lobby/LobbyWorldMapDrawer.js';
 import {
   canStartLobbyMatch,
   deriveLobbyRoomView,
@@ -29,7 +30,7 @@ import {
 } from './lobby/lobbyRoomView.js';
 import type { LobbyActiveDrawer, LobbyModeGroup } from './lobby/lobbyRoomView.js';
 import { resolveEffectiveLobbyDrawer, useLobbyController } from './lobby/useLobbyController.js';
-import { WorldMapOverlay } from './worldMap/WorldMapOverlay.js';
+import { useDeviceCapabilities } from './mobile/useDeviceCapabilities.js';
 
 export { canStartLobbyMatch, resolveEffectiveLobbyDrawer, resolveLobbyModeGroup };
 export type { LobbyActiveDrawer, LobbyModeGroup };
@@ -43,6 +44,7 @@ export interface LobbyOverlayProps {
   readonly completedSideQuests?: readonly SideQuestId[];
   readonly discoveredSecrets?: readonly EasterEggId[];
   readonly campaignProgress?: LocalCampaignProgress;
+  readonly sketchBrawlMatches?: number;
   readonly onSelectFighter: (fighterId: FighterId) => void;
   readonly onUpdateConfig: (patch: RoomConfigPatch) => void;
   readonly onStartMatch: () => void;
@@ -82,6 +84,7 @@ function LobbyOverlayInner({
   completedSideQuests = [],
   discoveredSecrets = [],
   campaignProgress,
+  sketchBrawlMatches,
   onSelectFighter,
   onUpdateConfig,
   onStartMatch,
@@ -109,6 +112,7 @@ function LobbyOverlayInner({
   onLeaveRoom,
 }: LobbyOverlayProps): JSX.Element {
   const { messages } = useI18n();
+  const { isCompactViewport } = useDeviceCapabilities();
   const [worldMapDrawerOpen, setWorldMapDrawerOpen] = useState(false);
   const roomView = deriveLobbyRoomView(roomState, messages);
   const {
@@ -162,6 +166,10 @@ function LobbyOverlayInner({
       {controller.effectiveDrawer === 'fighter' && (
         <LobbyFighterPickerTray
           activeFighterId={activeFighterId}
+          {...(campaignProgress ? { campaignProgress } : {})}
+          {...(roomState.pveState?.epochState ? { epochState: roomState.pveState.epochState } : {})}
+          isPve={isPve}
+          {...(sketchBrawlMatches !== undefined ? { sketchBrawlMatches } : {})}
           onSelectFighter={onSelectFighter}
           onClose={controller.closeDrawer}
         />
@@ -189,38 +197,15 @@ function LobbyOverlayInner({
       )}
 
       {worldMapDrawerOpen && isPve && (
-        <WorldMapOverlay
-          pveState={roomState.pveState ?? null}
+        <LobbyWorldMapDrawer
+          roomState={roomState}
           localPlayerId={localPlayerId}
           isHost={isHost}
-          variant="drawer"
           activeMissionId={activeMissionId}
-          {...(campaignProgress?.unlockedNodeIds
-            ? { fallbackUnlockedNodeIds: campaignProgress.unlockedNodeIds }
-            : {})}
-          {...(campaignProgress?.completedNodeIds
-            ? { fallbackCompletedNodeIds: campaignProgress.completedNodeIds }
-            : {})}
-          {...(campaignProgress?.partyGold !== undefined
-            ? { fallbackPartyGold: campaignProgress.partyGold }
-            : {})}
-          {...(campaignProgress?.heroProgress
-            ? { fallbackHeroProgress: campaignProgress.heroProgress }
-            : {})}
-          {...(campaignProgress?.forgedGear
-            ? { fallbackForgedGear: campaignProgress.forgedGear }
-            : {})}
+          {...(campaignProgress ? { campaignProgress } : {})}
           onSelectMission={controller.handleSelectMission}
           {...(onSelectNode ? { onSelectNode } : {})}
-          {...(onEnterNode
-            ? {
-                onEnterNode: (nodeId) => {
-                  onEnterNode(nodeId);
-                  setWorldMapDrawerOpen(false);
-                  onDrawerOpenChange?.(false);
-                },
-              }
-            : {})}
+          {...(onEnterNode ? { onEnterNode } : {})}
           {...(onAllocateStat ? { onAllocateStat } : {})}
           {...(onEquipLoadout ? { onEquipLoadout } : {})}
           {...(onBuyItem ? { onBuyItem } : {})}
@@ -232,48 +217,61 @@ function LobbyOverlayInner({
         />
       )}
 
-      <LobbyDesktopBar
-        roomState={roomState}
-        isHost={isHost}
-        isPve={isPve}
-        canStart={canStart}
-        hasDeck={hasDeck}
-        copied={controller.copied}
-        effectiveDrawer={controller.effectiveDrawer}
-        modeGroup={modeGroup}
-        modeOptions={modeOptions}
-        activeFighterId={activeFighterId}
-        activeMission={activeMission}
-        activeMapId={activeMapId}
-        activeDifficulty={activeDifficulty}
-        discoveredSecretsCount={discoveredSecretsSet.size}
-        startButtonLabel={startButtonLabel}
-        onCopyInvite={() => {
-          void controller.handleCopyInvite();
-        }}
-        onLeaveRoom={onLeaveRoom}
-        onToggleDrawer={controller.toggleDrawer}
-        onSelectModeGroup={controller.handleSelectModeGroup}
-        onSelectMap={controller.handleSelectMap}
-        onOpenCodex={onOpenCodex}
-        onStartMatch={onStartMatch}
-      />
-
-      <LobbyMobileBars
-        roomState={roomState}
-        isHost={isHost}
-        canStart={canStart}
-        copied={controller.copied}
-        setupOpen={controller.effectiveDrawer === 'setup'}
-        activeFighterId={activeFighterId}
-        startButtonLabel={startButtonLabel}
-        onCopyInvite={() => {
-          void controller.handleCopyInvite();
-        }}
-        onToggleDrawer={controller.toggleDrawer}
-        onLeaveRoom={onLeaveRoom}
-        onStartMatch={onStartMatch}
-      />
+      {!isCompactViewport ? (
+        <LobbyDesktopBar
+          roomState={roomState}
+          isHost={isHost}
+          isPve={isPve}
+          canStart={canStart}
+          hasDeck={hasDeck}
+          copied={controller.copied}
+          effectiveDrawer={controller.effectiveDrawer}
+          modeGroup={modeGroup}
+          modeOptions={modeOptions}
+          activeFighterId={activeFighterId}
+          activeMission={activeMission}
+          activeMapId={activeMapId}
+          activeDifficulty={activeDifficulty}
+          discoveredSecretsCount={discoveredSecretsSet.size}
+          startButtonLabel={startButtonLabel}
+          onCopyInvite={() => {
+            void controller.handleCopyInvite();
+          }}
+          onLeaveRoom={onLeaveRoom}
+          onToggleDrawer={controller.toggleDrawer}
+          onSelectModeGroup={controller.handleSelectModeGroup}
+          onSelectMap={controller.handleSelectMap}
+          onOpenCodex={onOpenCodex}
+          onStartMatch={onStartMatch}
+        />
+      ) : (
+        <LobbyMobileBars
+          roomState={roomState}
+          isHost={isHost}
+          isPve={isPve}
+          canStart={canStart}
+          copied={controller.copied}
+          setupOpen={controller.effectiveDrawer === 'setup'}
+          fighterOpen={controller.effectiveDrawer === 'fighter'}
+          activeFighterId={activeFighterId}
+          startButtonLabel={startButtonLabel}
+          onCopyInvite={() => {
+            void controller.handleCopyInvite();
+          }}
+          onToggleDrawer={controller.toggleDrawer}
+          onOpenWorldMap={
+            isPve
+              ? () => {
+                  controller.closeDrawer();
+                  setWorldMapDrawerOpen(true);
+                  onDrawerOpenChange?.(true);
+                }
+              : undefined
+          }
+          onLeaveRoom={onLeaveRoom}
+          onStartMatch={onStartMatch}
+        />
+      )}
 
       {controller.effectiveDrawer === 'setup' && (
         <LobbySetupDrawer

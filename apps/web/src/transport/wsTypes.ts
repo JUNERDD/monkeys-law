@@ -7,6 +7,7 @@ import type {
   RuleEvictedMessage,
   RuleRevealMessage,
   ServerErrorMessage,
+  SketchDefinedMessage,
   SnapshotMessage,
   WelcomeMessage,
   WireEncoding,
@@ -51,6 +52,7 @@ export interface GameTransportCallbacks {
   onRuleEvicted?: (msg: RuleEvictedMessage) => void;
   onLlmStatus?: (msg: LlmStatusMessage) => void;
   onWishProgress?: (msg: WishProgressMessage) => void;
+  onSketchDefined?: (msg: SketchDefinedMessage) => void;
   onServerError?: (msg: ServerErrorMessage) => void;
   onPong?: (msg: PongMessage) => void;
   onProtocolError?: (reason: string, code?: 'PROTOCOL_ERROR') => void;
@@ -76,12 +78,15 @@ export interface GameTransportOptions {
   wsUrl?: string;
   apiBaseUrl?: string;
   storage?: Storage | null;
+  fallbackStorage?: Storage | null;
   fetchImpl?: FetchLike;
   createWebSocket?: WebSocketFactory;
   nowMs?: () => number;
   reconnectWindowMs?: number;
   baseBackoffMs?: number;
   maxBackoffMs?: number;
+  heartbeatIntervalMs?: number;
+  heartbeatTimeoutMs?: number;
   wireEncoding?: WireEncoding;
 }
 

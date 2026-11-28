@@ -21,7 +21,7 @@ import type { SnapshotInterpolator } from '../../render/interpolator.js';
 import { ApiClientError } from '../../transport/GameTransport.js';
 import type { GameTransport } from '../../transport/GameTransport.js';
 import type { AnnouncementToast } from '../banners/CombatAlertOverlays.js';
-import { writeStoredCameraMode } from '../cameraMode.js';
+import { getNextCameraMode, writeStoredCameraMode } from '../cameraMode.js';
 import type { CameraMode } from '../cameraMode.js';
 import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { pickDefaultNicknameIndices } from './pveSessionHelpers.js';
@@ -37,6 +37,7 @@ export interface UseRoomActionsParams {
   readonly playerName: string;
   readonly selectedFighterId: FighterId;
   readonly joinCodeInput: string;
+  readonly cameraMode?: CameraMode;
   readonly playNetworkMode?: PlayNetworkMode;
   readonly transport: GameTransport;
   readonly sfx: SfxEngine;
@@ -188,6 +189,10 @@ export function useRoomActions(params: UseRoomActionsParams) {
     async (deckId: string, pureDeckReplay: boolean, soloMode: boolean) => {
       const p = paramsRef.current;
       p.sfx.unlock();
+      if (p.transport.isJoined()) {
+        p.transport.leaveRoom();
+        p.onResetSession();
+      }
       manualJoinRef.current = true;
       autoJoinedRef.current = true;
       p.setErrorBanner(null);
@@ -287,6 +292,19 @@ export function useRoomActions(params: UseRoomActionsParams) {
   const handleUpdateConfig = useCallback((patch: RoomConfigPatch) => {
     paramsRef.current.transport.updateRoomConfig(patch);
   }, []);
+  const handleDismissError = useCallback(() => paramsRef.current.setErrorBanner(null), []);
+  const handleLaunchArena = useCallback(
+    () => void handleQuickPlayOrCreate(false),
+    [handleQuickPlayOrCreate],
+  );
+  const handleLaunchCoopStory = useCallback(
+    () => void handleQuickPlayOrCreate(true),
+    [handleQuickPlayOrCreate],
+  );
+  const handleCycleCameraMode = useCallback(
+    () => handleChangeCameraMode(getNextCameraMode(paramsRef.current.cameraMode ?? 'auto')),
+    [handleChangeCameraMode],
+  );
 
   return useMemo(
     () => ({
@@ -302,6 +320,10 @@ export function useRoomActions(params: UseRoomActionsParams) {
       handleByokRefresh,
       handleChangeCameraMode,
       handleUpdateConfig,
+      handleDismissError,
+      handleLaunchArena,
+      handleLaunchCoopStory,
+      handleCycleCameraMode,
     }),
     [
       handleQuickPlayOrCreate,
@@ -316,6 +338,10 @@ export function useRoomActions(params: UseRoomActionsParams) {
       handleByokRefresh,
       handleChangeCameraMode,
       handleUpdateConfig,
+      handleDismissError,
+      handleLaunchArena,
+      handleLaunchCoopStory,
+      handleCycleCameraMode,
     ],
   );
 }

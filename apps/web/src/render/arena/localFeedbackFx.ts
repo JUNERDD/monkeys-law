@@ -151,6 +151,8 @@ export class LocalFeedbackController {
 
     const dst = this.scratchOverride;
     dst.activeWeaponKind = undefined;
+    dst.heldSketchId = undefined;
+    dst.chalk = undefined;
     dst.enemyKind = undefined;
     dst.role = undefined;
     dst.team = undefined;

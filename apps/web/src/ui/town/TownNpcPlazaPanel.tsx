@@ -1,9 +1,16 @@
-import { getPveNpcDef } from '@monkeys-law/shared';
-import type { PveNpcId, PveNpcServiceKind, PveTownDef } from '@monkeys-law/shared';
+import { LOCAL_TOWN_RESIDENT_DEFS, getPveNpcDef } from '@monkeys-law/shared';
+import type {
+  AllTownNpcId,
+  CampaignCycle,
+  PveNpcId,
+  PveNpcServiceKind,
+  PveTownDef,
+} from '@monkeys-law/shared';
 import { memo, useState } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
+import { resolveAssetImgProps } from '../../render/assetUrl.js';
 import { PlaqueCornerRivets } from '../banners/HeroDockArtwork.js';
 import { ArenaIcon } from '../icons.js';
 import { NpcRoleGlyph } from '../icons/townEmblems.js';
@@ -12,26 +19,29 @@ export type NpcDialogueTopic = 'greeting' | 'rumor' | 'lore';
 
 export interface TownNpcPlazaPanelProps {
   readonly townDef: PveTownDef;
-  readonly talkedNpcIds: readonly PveNpcId[];
+  readonly talkedNpcIds: readonly AllTownNpcId[];
+  readonly cycle?: CampaignCycle;
   readonly isHost: boolean;
-  readonly onTalkNpc: (npcId: PveNpcId) => void;
+  readonly onTalkNpc: (npcId: AllTownNpcId) => void;
   readonly onNavigateService: (serviceKind: PveNpcServiceKind) => void;
 }
 
 function TownNpcPlazaPanelInner({
   townDef,
   talkedNpcIds,
+  cycle = 'chronicle_1',
   isHost,
   onTalkNpc,
   onNavigateService,
 }: TownNpcPlazaPanelProps): JSX.Element {
   const { locale, messages } = useI18n();
   const residents = townDef.npcIds.map((id) => getPveNpcDef(id));
+  const localResident = LOCAL_TOWN_RESIDENT_DEFS.find((r) => r.townId === townDef.id) ?? null;
   const [selectedNpcId, setSelectedNpcId] = useState<PveNpcId>(residents[0]!.id);
   const [topic, setTopic] = useState<NpcDialogueTopic>('greeting');
 
   const activeNpc = residents.find((npc) => npc.id === selectedNpcId) ?? residents[0]!;
-  const talkedSet = new Set<PveNpcId>(talkedNpcIds);
+  const talkedSet = new Set<AllTownNpcId>(talkedNpcIds);
   const activeTalked = talkedSet.has(activeNpc.id);
 
   const activeName = pickBilingualText(activeNpc.name, activeNpc.nameZh, locale);
@@ -104,7 +114,7 @@ function TownNpcPlazaPanelInner({
                 }}
               >
                 <img
-                  src={npc.portraitPath}
+                  {...resolveAssetImgProps(npc.portraitPath)}
                   alt={npcName}
                   className="h-full w-full object-contain object-bottom drop-shadow-[0_3px_4px_rgba(0,0,0,0.65)] select-none"
                 />
@@ -140,7 +150,7 @@ function TownNpcPlazaPanelInner({
             }}
           >
             <img
-              src={activeNpc.portraitPath}
+              {...resolveAssetImgProps(activeNpc.portraitPath)}
               alt={activeName}
               className="h-full w-full object-contain object-bottom drop-shadow-[0_4px_6px_rgba(0,0,0,0.72)] select-none"
             />
@@ -235,6 +245,50 @@ function TownNpcPlazaPanelInner({
           </div>
         </div>
       </section>
+
+      {localResident && (
+        <section
+          data-testid={`town-local-resident-${localResident.id}`}
+          className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-[#181412] bg-[#141d17] p-3 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/30"
+        >
+          <img
+            {...resolveAssetImgProps(localResident.portraitPath)}
+            alt={pickBilingualText(localResident.name, localResident.nameZh, locale)}
+            className="h-14 w-14 shrink-0 rounded-xl border-2 border-[#181412] bg-[#0c140f] object-contain"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[13px] font-black text-[#fef08a]">
+                {pickBilingualText(localResident.name, localResident.nameZh, locale)}
+              </span>
+              <span
+                style={{ color: localResident.accentHex }}
+                className="rounded border border-[#181412] bg-[#0e1511] px-1.5 py-0.5 text-[10px] font-extrabold"
+              >
+                {messages.loreExpansion.walkableTown.localResidentBadge} ·{' '}
+                {pickBilingualText(localResident.role, localResident.roleZh, locale)}
+              </span>
+            </div>
+            <p className="mt-1 text-[12px] text-[#fffdf5]/90">
+              “
+              {cycle === 'chronicle_1'
+                ? pickBilingualText(localResident.barkCycle1, localResident.barkCycle1Zh, locale)
+                : pickBilingualText(localResident.barkCycle2, localResident.barkCycle2Zh, locale)}
+              ”
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid={`town-talk-npc-${localResident.id}`}
+            disabled={!isHost}
+            onClick={() => onTalkNpc(localResident.id)}
+            className="va-btn-brawler-slate inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-[11.5px] font-black disabled:cursor-default disabled:opacity-45"
+          >
+            <ArenaIcon name={talkedSet.has(localResident.id) ? 'check' : 'spark'} size={12} />
+            <span>{messages.town.talkGreetAction}</span>
+          </button>
+        </section>
+      )}
     </div>
   );
 }

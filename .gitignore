@@ -10,8 +10,12 @@ out/
 .cache/
 *.tsbuildinfo
 
-# Test coverage
+# Test coverage and reports
 coverage/
+*.lcov
+.vitest/
+playwright-report/
+test-results/
 
 # Local SQLite databases and WAL sidecars
 *.sqlite
@@ -24,14 +28,28 @@ coverage/
 *.db-journal
 apps/server/data/
 
-# Local logs and scratch
+# Local logs, scratch, and media recordings
 *.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 /tmp
 tmp/
+/trailer
+trailer/
 
-# macOS metadata
+# OS and editor metadata
 .DS_Store
 ._*
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
 
 # Local environment secrets (keep .env.example tracked)
 .env

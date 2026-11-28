@@ -1,8 +1,6 @@
 import {
   MAX_PLAYERS,
   PLAYER_NAME_MAX_LEN,
-  RECONNECT_GRACE_SEC,
-  TICK_RATE,
   getDefaultFighterForSlot,
   getFighterDef,
   isFighterId,
@@ -18,6 +16,11 @@ import {
   getOrCreatePlayerTelemetry,
   type WorldState,
 } from '../sim/world.js';
+import {
+  clampDisconnectGraceForCombat,
+  getDisconnectGraceTicksForPhase,
+  stepDisconnectGraceTicks,
+} from './disconnectGrace.js';
 import {
   allocateBotNameForFighter,
   buildRoomPlayerSummaries,
@@ -39,8 +42,6 @@ export {
   isRoomMember,
   stripNonRoomActors,
 } from './rosterQueries.js';
-
-const RECONNECT_GRACE_TICKS = Math.round(RECONNECT_GRACE_SEC * TICK_RATE);
 
 export interface RoomRosterBridge {
   readonly world: WorldState;
@@ -64,6 +65,18 @@ export class RoomRosterManager {
 
   getHostPlayerId(): string | null {
     return this.hostPlayerId;
+  }
+
+  isHostConnected(): boolean {
+    if (this.hostPlayerId === null) {
+      return false;
+    }
+    const host = findPlayer(this.bridge.world, this.hostPlayerId);
+    return host !== undefined && !host.isBot && host.connected;
+  }
+
+  clampDisconnectGraceForCombat(): void {
+    clampDisconnectGraceForCombat(this.bridge.world);
   }
 
   isAuthorizedHost(playerId: string): boolean {
@@ -217,7 +230,7 @@ export class RoomRosterManager {
       return false;
     }
     player.connected = false;
-    player.disconnectGraceTicks = RECONNECT_GRACE_TICKS;
+    player.disconnectGraceTicks = getDisconnectGraceTicksForPhase(this.bridge.world.phase);
     clearPlayerHeldInputs(player);
 
     if (this.bridge.world.phase === 'WISH_PHASE') {
@@ -289,17 +302,7 @@ export class RoomRosterManager {
   }
 
   tickDisconnectGrace(): void {
-    const expiredIds: string[] = [];
-    for (const p of this.bridge.world.players) {
-      if (p.isBot || p.connected) {
-        continue;
-      }
-      p.disconnectGraceTicks -= 1;
-      if (p.disconnectGraceTicks <= 0) {
-        expiredIds.push(p.id);
-      }
-    }
-    for (const id of expiredIds) {
+    for (const id of stepDisconnectGraceTicks(this.bridge.world)) {
       this.removePlayer(id, 'disconnect_grace_expired');
     }
   }

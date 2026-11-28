@@ -10,18 +10,25 @@ import { createStageItemEntity } from '../maps.js';
 import {
   MAP_OWNER_MOD_ID,
   isPveSquadHero,
+  recomputePlayerModifiers,
   type EntityState,
   type PlayerState,
   type WorldState,
 } from '../world.js';
 import { addPlayerUltimateCharge } from './combatTypes.js';
 
-export function consumeOneHeldItemUse(player: PlayerState): void {
+export function consumeOneHeldItemUse(player: PlayerState, world?: WorldState): void {
   player.heldItemUses = Math.max(0, player.heldItemUses - 1);
   if (player.heldItemUses <= 0) {
+    const hadSketch = player.heldSketchId !== null || player.heldSketchSpec !== null;
     player.heldItem = null;
     player.heldItemUses = 0;
     player.heldItemMaxUses = 0;
+    player.heldSketchId = null;
+    player.heldSketchSpec = null;
+    if (hadSketch && world) {
+      recomputePlayerModifiers(world, player);
+    }
   }
 }
 
@@ -102,10 +109,16 @@ export function applyWeaponGrantToPlayer(
     explicitUses !== undefined
       ? clamp(Math.round(explicitUses), 1, 10)
       : clamp(def.uses + relicBonusUses, 1, 10);
+  const hadSketch = player.heldSketchId !== null || player.heldSketchSpec !== null;
   player.heldItem = kind;
   player.heldItemUses = uses;
   player.heldItemMaxUses = uses;
+  player.heldSketchId = null;
+  player.heldSketchSpec = null;
   player.itemFireCooldown = 0;
+  if (hadSketch) {
+    recomputePlayerModifiers(world, player);
+  }
 
   world.events.push(
     { k: 'sfx', id: 'item_pickup', x: player.x, y: player.y },

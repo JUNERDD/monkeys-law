@@ -3,6 +3,7 @@ import { memo } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { ArenaIcon } from '../icons.js';
+import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
 import { HeroDockCard } from './HeroDockCard.js';
 import { PvePartyHudCards } from './PvePartyHudCards.js';
 
@@ -26,6 +27,7 @@ export interface HeroFighterDockProps {
   readonly hasDownedAlly: boolean;
   readonly topScore: number;
   readonly maxStocks: number;
+  readonly touchHudActive?: boolean;
 }
 
 function HeroFighterDockInner({
@@ -39,8 +41,17 @@ function HeroFighterDockInner({
   hasDownedAlly,
   topScore,
   maxStocks,
-}: HeroFighterDockProps): JSX.Element {
+  touchHudActive = false,
+}: HeroFighterDockProps): JSX.Element | null {
   const { messages } = useI18n();
+  const { isCompactViewport } = useDeviceCapabilities();
+  const hideCompactLobbyDock = isLobbyPhase && !isBeltScrollHud && isCompactViewport;
+
+  // During active touch combat, `TouchHudHeader` renders the compact top status strip & revive cue
+  // so bottom corners remain 100% clear for virtual joystick & action buttons.
+  if (touchHudActive && !isLobbyPhase) {
+    return null;
+  }
 
   return (
     <>
@@ -72,6 +83,11 @@ function HeroFighterDockInner({
           <section
             aria-label={messages.phaseBanners.fighterDockAria}
             data-testid="pve-party-top-hud"
+            style={{
+              paddingTop: 'env(safe-area-inset-top, 0px)',
+              paddingLeft: 'env(safe-area-inset-left, 0px)',
+              paddingRight: 'env(safe-area-inset-right, 0px)',
+            }}
             className="va-hud-contain pointer-events-none fixed left-3 right-3 top-2.5 z-30 sm:left-6 sm:right-6"
           >
             <PvePartyHudCards
@@ -81,12 +97,17 @@ function HeroFighterDockInner({
             />
           </section>
         </>
-      ) : (
+      ) : !hideCompactLobbyDock ? (
         <section
           aria-label={messages.phaseBanners.fighterDockAria}
           data-testid="pvp-fighter-dock"
-          className={`pointer-events-none fixed inset-x-0 z-30 flex justify-center px-2 ${
-            isLobbyPhase ? 'bottom-[74px] hidden md:flex' : 'bottom-2'
+          style={{
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+            paddingLeft: 'max(8px, env(safe-area-inset-left, 0px))',
+            paddingRight: 'max(8px, env(safe-area-inset-right, 0px))',
+          }}
+          className={`pointer-events-none fixed inset-x-0 z-30 flex justify-center ${
+            isLobbyPhase ? 'bottom-[74px]' : 'bottom-2'
           }`}
         >
           <div className="flex max-w-full items-end gap-2 overflow-x-auto px-3 pb-2 pt-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden 2xl:gap-2.5">
@@ -102,7 +123,7 @@ function HeroFighterDockInner({
             ))}
           </div>
         </section>
-      )}
+      ) : null}
     </>
   );
 }

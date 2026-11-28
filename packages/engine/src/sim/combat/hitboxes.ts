@@ -123,10 +123,12 @@ export function getActiveAttackHitbox(player: PlayerState): ResolvedHitbox | nul
       if (!wKind) {
         return null;
       }
-      const spec = getWeaponDef(wKind).meleeSpec;
-      if (!spec) {
+      const baseSpec = getWeaponDef(wKind).meleeSpec;
+      if (!baseSpec) {
         return null;
       }
+      const spec =
+        (player.activeWeaponKind === wKind ? player.activeWeaponSketchMeleeSpec : null) ?? baseSpec;
       return fromSpec(spec, wKind, player.facing * (spec.range * 0.72), -4, 0, {
         ...(spec.shieldBreakMult !== undefined ? { shieldBreakMult: spec.shieldBreakMult } : {}),
         isWeaponHit: true,
@@ -171,6 +173,49 @@ export function getActiveAttackHitbox(player: PlayerState): ResolvedHitbox | nul
             isMeteor: false,
           };
         }
+      } else if (def.specialKind === 'gale_lance_thrust' && t >= 2 && t <= 10) {
+        return {
+          cx: player.x + player.facing * 50 * scale,
+          cy: player.y,
+          radius: 34 * scale,
+          damage: 13,
+          baseKb: 300,
+          kbScaling: 360,
+          angleDeg: -36,
+          attackKind: 'gale_lance_thrust',
+          chargeLaunchMult: 1,
+          chargeDamageMult: 1,
+          isMeteor: false,
+        };
+      } else if (def.specialKind === 'sever_decree' && t >= 3 && t <= 10) {
+        return {
+          cx: player.x + player.facing * 52 * scale,
+          cy: player.y,
+          radius: 38 * scale,
+          damage: 15,
+          baseKb: 340,
+          kbScaling: 390,
+          angleDeg: -28,
+          attackKind: 'sever_decree',
+          chargeLaunchMult: 1,
+          chargeDamageMult: 1,
+          isMeteor: false,
+          shieldBreakMult: 1.8,
+        };
+      } else if (def.specialKind === 'calligraphy_lash' && t >= 2 && t <= 8) {
+        return {
+          cx: player.x + player.facing * 42 * scale,
+          cy: player.y,
+          radius: 36 * scale,
+          damage: 10,
+          baseKb: 240,
+          kbScaling: 290,
+          angleDeg: -35,
+          attackKind: 'calligraphy_lash',
+          chargeLaunchMult: 1,
+          chargeDamageMult: 1,
+          isMeteor: false,
+        };
       }
       return null;
     }

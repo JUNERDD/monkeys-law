@@ -31,6 +31,7 @@ export const ModStatusSchema = z.enum(MOD_STATUSES);
 
 export const MATCH_MODES = [
   'standard',
+  'sketch_brawl',
   'deck',
   'pure_deck_replay',
   'pve_campaign',
@@ -41,6 +42,10 @@ export const MatchModeSchema = z.enum(MATCH_MODES);
 
 export function isPveMatchMode(mode: MatchMode): boolean {
   return mode === 'pve_campaign' || mode === 'pve_side_quest';
+}
+
+export function isSketchBrawlMode(mode: MatchMode): boolean {
+  return mode === 'sketch_brawl';
 }
 
 export const COMPILE_ORIGINS = ['compiled', 'healed', 'fallback', 'deck'] as const;

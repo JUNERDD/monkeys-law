@@ -2,11 +2,16 @@ import {
   PackedCrossroadsResolutionSchema,
   getCrossroadsEncounter,
   hash32,
+  type BlindSpotFlagId,
+  type CampaignCycle,
+  type ConservedEpochState,
+  type CrossroadsChoiceTone,
   type CrossroadsEncounterId,
   type DifficultyLevel,
   type FighterId,
   type ForgedPveGear,
   type PackedCrossroadsResolution,
+  type SovereignSealId,
 } from '@monkeys-law/shared';
 import { selectBossFallbackMutator } from './bossFallbackDeck.js';
 import {
@@ -15,6 +20,8 @@ import {
   CROSSROADS_SUMMARY_MAX_LEN,
   buildCrossroadsBargainUserPrompt,
   buildCrossroadsMutatorUserPrompt,
+  getVisibleCrossroadsChoices,
+  isCrossroadsChoiceAvailable,
 } from './crossroads/prompts.js';
 import { parseCrossroadsLlmResponse, truncateQuoteWithEllipsis } from './crossroads/sanitizers.js';
 import { sanitizeSquadNames, type StoryDirectorOptions } from './directorCommon.js';
@@ -28,11 +35,16 @@ import type {
 import { BOSS_MUTATOR_SYSTEM_PROMPT } from './prompts.js';
 import { sanitizePlainText, sanitizeWishText, type CompiledMod } from './schema.js';
 
-export { CROSSROADS_BARGAIN_JSON_SCHEMA, CROSSROADS_BARGAIN_SYSTEM_PROMPT };
+export {
+  CROSSROADS_BARGAIN_JSON_SCHEMA,
+  CROSSROADS_BARGAIN_SYSTEM_PROMPT,
+  getVisibleCrossroadsChoices,
+  isCrossroadsChoiceAvailable,
+};
 
 // ---------------------------------------------------------------------------
-// Cursed Crossroads Bargain Director (Preset Choices + Free-Text Monkey's Paw
-// Wishes + Optional Verified QuickJS Stage Mutator Compilation)
+// Cursed Crossroads Bargain Director (2- or 3-Choice Paradox Insight +
+// Free-Text Monkey's Paw Wishes + Optional Verified QuickJS Stage Mutator)
 // ---------------------------------------------------------------------------
 
 export const CROSSROADS_BARGAIN_DEFAULT_TIMEOUT_MS = 3500;
@@ -48,6 +60,8 @@ export interface CrossroadsBargainInput {
   readonly squadNames: readonly string[];
   readonly squadFighters: readonly FighterId[];
   readonly chronicleSummary?: string;
+  readonly cycle?: CampaignCycle;
+  readonly epochState?: ConservedEpochState;
   readonly seed?: string | number;
   readonly existingRuleTitles?: readonly string[];
   readonly round?: number;
@@ -67,6 +81,9 @@ export interface CrossroadsBargainOutput {
   readonly resolution: PackedCrossroadsResolution;
   readonly potionsDelta?: number;
   readonly tonicsDelta?: number;
+  readonly choiceTone?: CrossroadsChoiceTone;
+  readonly grantsSealId?: SovereignSealId;
+  readonly grantsBlindSpotFlag?: BlindSpotFlagId;
   readonly compiledMutator?: CompiledMod;
   readonly mutatorStatus?: CompileStatus;
   readonly mutatorFallbackId?: string;
@@ -78,16 +95,21 @@ function appendWithinMax(base: string, suffix: string, maxLen: number): string {
 }
 
 /**
- * Deterministically resolves a Crossroads preset choice or free-text Monkey's Paw wish
- * from `@monkeys-law/shared`'s `PVE_CROSSROADS_ENCOUNTERS` catalog when offline or degraded.
+ * Deterministically resolves a Crossroads 2- or 3-choice preset (gating `'paradox_insight'`
+ * behind Chronicle II + `requiresCycle2Insight`) or free-text Monkey's Paw wish when offline.
  */
 export function getFallbackCrossroadsBargain(
   input: CrossroadsBargainInput,
 ): CrossroadsBargainOutput {
   const encounter = getCrossroadsEncounter(input.encounterId);
-  const chosenPreset = input.choiceId
+  const cycle: CampaignCycle = input.cycle ?? input.epochState?.cycle ?? 'chronicle_1';
+  const rawChosen = input.choiceId
     ? encounter.choices.find((c) => c.id === input.choiceId)
     : undefined;
+  const chosenPreset =
+    rawChosen && isCrossroadsChoiceAvailable(rawChosen, input.epochState, cycle)
+      ? rawChosen
+      : undefined;
   const outcome = chosenPreset?.fallbackOutcome ?? encounter.defaultCustomFallbackOutcome;
   const squadNames = sanitizeSquadNames(input.squadNames);
   const leaderName = squadNames[0]!;
@@ -138,14 +160,20 @@ export function getFallbackCrossroadsBargain(
     resolution,
     ...(outcome.potionsDelta !== undefined ? { potionsDelta: outcome.potionsDelta } : {}),
     ...(outcome.tonicsDelta !== undefined ? { tonicsDelta: outcome.tonicsDelta } : {}),
+    ...(chosenPreset?.tone !== undefined ? { choiceTone: chosenPreset.tone } : {}),
+    ...(chosenPreset?.grantsSealId !== undefined
+      ? { grantsSealId: chosenPreset.grantsSealId }
+      : {}),
+    ...(chosenPreset?.grantsBlindSpotFlag !== undefined
+      ? { grantsBlindSpotFlag: chosenPreset.grantsBlindSpotFlag }
+      : {}),
   };
 }
 
 /**
- * Resolves a Cursed Crossroads preset choice or free-text Monkey's Paw Bargain wish via LLM
- * (producing bilingual verdict, gold delta, wave twist, and stat-clamped `forgedGear`) and
- * optionally compiles a verified QuickJS Stage Mutator for the next stage through the shared
- * 2-attempt self-heal + PvE 20-tick dry-run pipeline.
+ * Resolves a Cursed Crossroads preset choice (2-choice slapstick or 3rd Chronicle II
+ * Paradox Insight) or free-text Monkey's Paw Bargain wish via LLM and optionally compiles
+ * a verified QuickJS Stage Mutator for the next stage.
  */
 export async function generateCrossroadsBargain(
   input: CrossroadsBargainInput,
@@ -193,18 +221,23 @@ export async function generateCrossroadsBargain(
     }
   }
 
-  // Optional Stage 2: Compile a verified QuickJS Stage Mutator for custom wishes / mutator concepts
+  const baseMeta = {
+    ...(potionsDelta !== undefined ? { potionsDelta } : {}),
+    ...(tonicsDelta !== undefined ? { tonicsDelta } : {}),
+    ...(fallback.choiceTone !== undefined ? { choiceTone: fallback.choiceTone } : {}),
+    ...(fallback.grantsSealId !== undefined ? { grantsSealId: fallback.grantsSealId } : {}),
+    ...(fallback.grantsBlindSpotFlag !== undefined
+      ? { grantsBlindSpotFlag: fallback.grantsBlindSpotFlag }
+      : {}),
+  };
+
   if (
     opts?.compileMutator !== true ||
     mutatorConcept === undefined ||
     mutatorConcept.length === 0 ||
     opts.signal?.aborted
   ) {
-    return {
-      resolution,
-      ...(potionsDelta !== undefined ? { potionsDelta } : {}),
-      ...(tonicsDelta !== undefined ? { tonicsDelta } : {}),
-    };
+    return { resolution, ...baseMeta };
   }
 
   const verifiedConcept = mutatorConcept;
@@ -262,8 +295,7 @@ export async function generateCrossroadsBargain(
 
   return {
     resolution,
-    ...(potionsDelta !== undefined ? { potionsDelta } : {}),
-    ...(tonicsDelta !== undefined ? { tonicsDelta } : {}),
+    ...baseMeta,
     ...(mutatorOutcome.aborted
       ? {}
       : {

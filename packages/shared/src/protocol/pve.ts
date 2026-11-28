@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ForgedPveGearSchema, PveStatKeySchema } from '../campaign/armory.js';
+import { ConservedEpochStateSchema } from '../campaign/epochTypes.js';
 import {
   getCampaignMission,
   isMainChapterId,
@@ -9,7 +10,6 @@ import {
 import {
   PveBountyIdSchema,
   PveCurioOfferIdSchema,
-  PveNpcIdSchema,
   PveTownBuffIdSchema,
 } from '../campaign/townTypes.js';
 import {
@@ -21,6 +21,7 @@ import {
   MainChapterIdSchema,
   SideQuestIdSchema,
 } from '../campaign/types.js';
+import { AllTownNpcIdSchema } from '../campaign/walkableTownTypes.js';
 import { PveWorldMapNodeIdSchema } from '../campaign/worldMap.js';
 import { WISH_WIRE_MAX_LEN } from '../constants/modLimits.js';
 import { DEFAULT_DIFFICULTY, normalizeDifficultyLevel } from '../difficulty.js';
@@ -32,7 +33,7 @@ import { HeroPveProgressSchema, PackedPveBountyProgressSchema } from './pveSchem
 export * from './pveSchemas.js';
 
 // ---------------------------------------------------------------------------
-// PvE Client -> Server WebSocket Messages (18 Messages: Campaign + Town Hubs)
+// PvE Client -> Server WebSocket Messages (Campaign, Cutscenes & Walkable Towns)
 // ---------------------------------------------------------------------------
 
 export const AdvanceStoryMessageSchema = z
@@ -44,6 +45,13 @@ export const AdvanceStoryMessageSchema = z
 export const SkipStoryMessageSchema = z
   .object({
     type: z.literal('SKIP_STORY'),
+  })
+  .strict();
+
+export const SkipStageCutsceneMessageSchema = z
+  .object({
+    type: z.literal('SKIP_STAGE_CUTSCENE'),
+    scriptId: z.string().min(1).max(64).optional(),
   })
   .strict();
 
@@ -129,11 +137,26 @@ export const SubmitCrossroadsBargainMessageSchema = z
     },
   );
 
-// Sanctuary Town Hub & NPC Messages
+// Sanctuary Town Hub, Walkable Props & NPC Messages
 export const TownTalkNpcMessageSchema = z
   .object({
     type: z.literal('TOWN_TALK_NPC'),
-    npcId: PveNpcIdSchema,
+    npcId: AllTownNpcIdSchema,
+  })
+  .strict();
+
+export const InteractTownPropMessageSchema = z
+  .object({
+    type: z.literal('INTERACT_TOWN_PROP'),
+    propId: z.string().min(1).max(48),
+  })
+  .strict();
+
+export const TownMoveIntentMessageSchema = z
+  .object({
+    type: z.literal('TOWN_MOVE_INTENT'),
+    targetX: z.number().finite(),
+    targetZ: z.number().finite().optional(),
   })
   .strict();
 
@@ -176,24 +199,30 @@ export const SyncCampaignProgressMessageSchema = z
     type: z.literal('SYNC_CAMPAIGN_PROGRESS'),
     completedChapters: z.array(MainChapterIdSchema).max(24),
     completedSideQuests: z.array(SideQuestIdSchema).max(12),
-    discoveredSecrets: z.array(EasterEggIdSchema).max(12),
-    // v2/v3 2.5D Belt-Scroll RPG, World Map & Sanctuary Town Persistence
-    schemaVersion: z.number().int().min(1).max(3).optional(),
+    discoveredSecrets: z.array(EasterEggIdSchema).max(18),
+    // v2/v3/v4 2.5D Belt-Scroll RPG, World Map, Sanctuary Town & Epoch Persistence
+    schemaVersion: z.number().int().min(1).max(4).optional(),
     partyGold: z.number().int().nonnegative().max(999999).optional(),
-    unlockedNodeIds: z.array(z.string().min(1).max(64)).max(48).optional(),
-    completedNodeIds: z.array(z.string().min(1).max(64)).max(48).optional(),
+    unlockedNodeIds: z.array(z.string().min(1).max(64)).max(64).optional(),
+    completedNodeIds: z.array(z.string().min(1).max(64)).max(64).optional(),
     heroProgress: HeroPveProgressSchema.optional(),
     forgedGear: z.array(ForgedPveGearSchema).max(24).optional(),
-    talkedNpcIds: z.array(PveNpcIdSchema).max(24).optional(),
+    talkedNpcIds: z.array(AllTownNpcIdSchema).max(24).optional(),
     activeTownBuff: PveTownBuffIdSchema.optional(),
     activeBounties: z.array(PackedPveBountyProgressSchema).max(4).optional(),
     completedBountyIds: z.array(PveBountyIdSchema).max(24).optional(),
     purchasedCurioIds: z.array(PveCurioOfferIdSchema).max(16).optional(),
+    epochState: ConservedEpochStateSchema.optional(),
+    profileId: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{4,64}$/)
+      .optional(),
   })
   .strict();
 
 export type AdvanceStoryMessage = z.infer<typeof AdvanceStoryMessageSchema>;
 export type SkipStoryMessage = z.infer<typeof SkipStoryMessageSchema>;
+export type SkipStageCutsceneMessage = z.infer<typeof SkipStageCutsceneMessageSchema>;
 export type PickRelicMessage = z.infer<typeof PickRelicMessageSchema>;
 export type NextChapterMessage = z.infer<typeof NextChapterMessageSchema>;
 export type RetryChapterMessage = z.infer<typeof RetryChapterMessageSchema>;
@@ -204,6 +233,8 @@ export type EquipPveLoadoutMessage = z.infer<typeof EquipPveLoadoutMessageSchema
 export type BuyShopItemMessage = z.infer<typeof BuyShopItemMessageSchema>;
 export type SubmitCrossroadsBargainMessage = z.infer<typeof SubmitCrossroadsBargainMessageSchema>;
 export type TownTalkNpcMessage = z.infer<typeof TownTalkNpcMessageSchema>;
+export type InteractTownPropMessage = z.infer<typeof InteractTownPropMessageSchema>;
+export type TownMoveIntentMessage = z.infer<typeof TownMoveIntentMessageSchema>;
 export type TownOrderMealMessage = z.infer<typeof TownOrderMealMessageSchema>;
 export type TownAcceptBountyMessage = z.infer<typeof TownAcceptBountyMessageSchema>;
 export type TownClaimBountyMessage = z.infer<typeof TownClaimBountyMessageSchema>;
@@ -226,6 +257,7 @@ export function canonicalizePveRoomConfig(
   const rawDifficulty = patch?.difficulty ?? config.difficulty;
   const normalizedDifficulty =
     rawDifficulty !== undefined ? normalizeDifficultyLevel(rawDifficulty) : undefined;
+  const sketchDisplayMode = patch?.sketchDisplayMode ?? config.sketchDisplayMode;
 
   if (!isPveMatchMode(effectiveMatchMode)) {
     const mapId = normalizeMapId(patch?.mapId ?? config.mapId);
@@ -238,6 +270,7 @@ export function canonicalizePveRoomConfig(
       mapId,
       ...(normalizedDifficulty !== undefined ? { difficulty: normalizedDifficulty } : {}),
       ...(campaignMissionId !== undefined ? { campaignMissionId } : {}),
+      ...(sketchDisplayMode !== undefined ? { sketchDisplayMode } : {}),
     };
   }
 

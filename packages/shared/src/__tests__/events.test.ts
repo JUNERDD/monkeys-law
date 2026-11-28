@@ -56,7 +56,7 @@ describe('Semantic Visual Kinds & Arena Random Event Catalog', () => {
       expect(ArenaEventKindSchema.safeParse(def.id).success).toBe(true);
       expect(ARENA_EVENT_BY_ID[def.id]).toEqual(def);
       expect(getArenaEventDef(def.id)).toEqual(def);
-      expect(def.artPath).toBe(`/art/events/${def.id}.png`);
+      expect(def.artPath).toBe(`/art/events/${def.id}.webp`);
       expect(def.name.en.trim().length).toBeGreaterThan(0);
       expect(def.name['zh-CN'].trim().length).toBeGreaterThan(0);
       expect(def.subtitle.en.trim().length).toBeGreaterThan(0);

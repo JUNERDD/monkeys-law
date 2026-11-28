@@ -2,6 +2,7 @@ import { hash32, type EnemyArchetypeId } from '@monkeys-law/shared';
 import { BOSS_FALLBACK_MUTATORS_AIR_MAGIC } from './bossFallback/cardsCounterAirMagic.js';
 import { BOSS_FALLBACK_MUTATORS_RUSH_SLAPSTICK } from './bossFallback/cardsCounterRushSlapstick.js';
 import { BOSS_FALLBACK_MUTATORS_EARLY } from './bossFallback/cardsEarly.js';
+import { BOSS_FALLBACK_MUTATORS_EXPANSION_BOSSES } from './bossFallback/cardsExpansionBosses.js';
 import { BOSS_FALLBACK_MUTATORS_LATE } from './bossFallback/cardsLate.js';
 import type { BossFallbackMutator, BossMutatorCounterStyle } from './bossFallback/types.js';
 
@@ -13,7 +14,7 @@ export {
 } from './bossFallback/types.js';
 
 // ---------------------------------------------------------------------------
-// 16 Pre-Verified Bilingual Telemetry-Tagged PvE Boss Chaos Mutator Cards
+// 22 Pre-Verified Bilingual Telemetry-Tagged PvE Boss Chaos Mutator Cards
 // (Zero-Cost Deterministic Safety Net — Every Card Passes staticGate + PvE DryRun)
 // ---------------------------------------------------------------------------
 
@@ -22,6 +23,7 @@ export const BOSS_FALLBACK_MUTATORS: readonly BossFallbackMutator[] = [
   ...BOSS_FALLBACK_MUTATORS_LATE,
   ...BOSS_FALLBACK_MUTATORS_AIR_MAGIC,
   ...BOSS_FALLBACK_MUTATORS_RUSH_SLAPSTICK,
+  ...BOSS_FALLBACK_MUTATORS_EXPANSION_BOSSES,
 ];
 
 /**

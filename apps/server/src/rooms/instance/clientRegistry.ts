@@ -139,6 +139,8 @@ export class RoomClientRegistry {
       forceNextKeyframe: true,
       lastVibeReactMs: 0,
       lastVoteEvictMs: 0,
+      lastSketchCommitMs: 0,
+      lastSketchErrorMs: 0,
       configUpdateTokens: CONFIG_UPDATE_BURST,
       lastConfigUpdateRefillMs: Date.now(),
     };

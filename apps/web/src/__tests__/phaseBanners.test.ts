@@ -197,17 +197,17 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
       ],
     });
 
-    expect(html).toContain('/art/events/meteor_shower.png');
+    expect(html).toContain('/art/events/meteor_shower.webp');
     expect(html).toContain('Meteor Shower');
     expect(html).toContain('INCOMING');
     expect(html).toContain('2s');
-    expect(html).toContain('/art/events/overdrive_surge.png');
+    expect(html).toContain('/art/events/overdrive_surge.webp');
     expect(html).toContain('Overdrive Surge');
     expect(html).toContain('ACTIVE');
 
-    expect(html).toContain('/art/weapons/katana.png');
+    expect(html).toContain('/art/weapons/katana.webp');
     expect(html).toContain('Storm Katana: 4 of 6 uses remaining');
-    expect(html).toContain('/art/weapons/railgun.png');
+    expect(html).toContain('/art/weapons/railgun.webp');
     expect(html).toContain('Plasma Railgun: 2 of 2 uses remaining');
 
     expect(html).toContain('Thornblade Dash Slash — Ready');
@@ -395,7 +395,7 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
       pveState,
     });
 
-    expect(enHtml).toContain('/art/bosses/boss-archon-null.png');
+    expect(enHtml).toContain('/art/bosses/boss-archon-null.webp');
     expect(enHtml).toContain('Archon Null');
     expect(enHtml).toContain('ENRAGED');
     expect(enHtml).toContain('Phase 2/3');
@@ -924,9 +924,9 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
     // Bulky top-left objective box & top-right wave pill are hidden in belt-scroll combat
     expect(enHtml).not.toContain('Siege of Crownhold Keep');
     expect(enHtml).not.toContain('Wave 1/3');
-    // Bottom utility rail becomes ultra-compact & subtly translucent
+    // Bottom utility rail stays compact with clear resting contrast (opacity-85 + dark glass backing)
     expect(enHtml).toContain('data-testid="bottom-utility-rail"');
-    expect(enHtml).toContain('opacity-50');
+    expect(enHtml).toContain('opacity-85');
     expect(enHtml).toContain('HP 220/264');
     expect(enHtml).toContain('MP 67/100');
     expect(enHtml).toContain('HP 150/180');

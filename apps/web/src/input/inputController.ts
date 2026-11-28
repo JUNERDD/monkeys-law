@@ -6,307 +6,313 @@ import {
   markActionReleased,
 } from './actionLatch.js';
 import type { ActionLatchState } from './actionLatch.js';
-import { buildSampledInputFrame, recomputeAimFromPointer } from './frameSampler.js';
-import type { AimTrackerState } from './frameSampler.js';
-import { createGamepadState, resetGamepadState } from './gamepad.js';
-import type { GamepadButtonState } from './gamepad.js';
-import { IdleInputGate } from './idleThrottle.js';
 import {
-  applyKeyboardPress,
+  buildSampledInputFrame,
+  clearPointerAim,
+  createAimTrackerState,
+  recomputeAimFromPointer,
+} from './frameSampler.js';
+import type { AimTrackerState } from './frameSampler.js';
+import {
+  createGamepadState,
+  resetGamepadState,
+  setGamepadSketchMode,
+  setGamepadSketchWheelSuppressed,
+} from './gamepad.js';
+import type { GamepadButtonState, GamepadSample, SketchGamepadLatchMask } from './gamepad.js';
+import { InputFlushScheduler } from './idleThrottle.js';
+import {
   applyKeyboardRelease,
-  applyMouseButtonPress,
+  handleGuardedKeyDown,
   isAttackHeld,
   isEditableElement,
 } from './keyBindings.js';
 import type { KeyDownEventLike } from './keyBindings.js';
+import {
+  InputDomAttachment,
+  createPointerMouseState,
+  processCanvasPointerDown,
+  processWindowPointerEnd,
+  processWindowPointerMove,
+  resetPointerMouseState,
+} from './pointerMouseBridge.js';
+import type {
+  PointerBridgeContext,
+  PointerEventLike,
+  PointerMouseState,
+  PointerMoveEventLike,
+  PointerUpEventLike,
+} from './pointerMouseBridge.js';
+import { InputModeController } from './touchCapabilities.js';
+import type { InputMode, InputModeListener } from './touchCapabilities.js';
+import {
+  applyTouchActionPress,
+  applyTouchActionRelease,
+  clearTouchStateWithLatches,
+  createTouchInputState,
+  getActiveTouchPointerCount,
+  isTouchActionHeld,
+  releaseTouchStickState,
+  setTouchStickState,
+} from './touchState.js';
+import type { TouchActionId, TouchActionOptions, TouchInputState } from './touchState.js';
 import type { InputControllerOptions, InputFramePayload, LocalAimSnapshot } from './types.js';
 
 export { isEditableElement };
-export type { InputControllerOptions, InputFramePayload, LocalAimSnapshot };
-
-/** Coalesces simultaneous chord keypresses (<8ms apart) while keeping WS frame rate well inside server limits. */
-const MIN_IMMEDIATE_FLUSH_MS = 8;
+export type {
+  InputControllerOptions,
+  InputFramePayload,
+  InputMode,
+  InputModeListener,
+  LocalAimSnapshot,
+  TouchActionId,
+  TouchActionOptions,
+};
 
 /**
  * Event-driven + 30Hz active / 4Hz idle-keepalive platform-fighter input controller
- * merging keyboard, mouse, and Gamepad API.
+ * merging keyboard, pointer/mouse, touch controls, and Gamepad API.
  */
 export class InputController {
   private readonly options: InputControllerOptions;
-  private readonly tickMs: number;
-  private readonly idleGate: IdleInputGate;
+  private readonly scheduler: InputFlushScheduler;
+  private readonly dom = new InputDomAttachment();
   private readonly pressedKeys = new Set<string>();
   private readonly latches: ActionLatchState = createActionLatchState();
   private readonly gamepadState: GamepadButtonState = createGamepadState();
-  private readonly aim: AimTrackerState = {
-    pointerX: null,
-    pointerY: null,
-    aimX: 1,
-    aimY: 0,
-    hasAim: false,
-  };
+  private readonly aim: AimTrackerState = createAimTrackerState();
+  private readonly touchState: TouchInputState = createTouchInputState();
+  private readonly pointerState: PointerMouseState = createPointerMouseState();
+  private readonly modeController: InputModeController;
+  private readonly pointerCtx: PointerBridgeContext;
 
-  private mouseLeftDown = false;
+  private suppressMouseAttack = false;
   private seq = 0;
   private paused = false;
   private beltScrollMode = false;
   private composing = false;
 
-  private targetWindow: Window | null = null;
-  private targetDocument: Document | null = null;
-  private canvasEl: HTMLElement | null = null;
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private deferredFlushTimer: ReturnType<typeof setTimeout> | null = null;
-
   constructor(options: InputControllerOptions) {
     this.options = options;
-    this.tickMs = options.tickMs ?? TICK_MS;
-    this.idleGate = new IdleInputGate(options.idleKeepaliveMs);
+    this.modeController = new InputModeController({
+      onClearPointerAim: () => clearPointerAim(this.aim),
+    });
+    this.pointerCtx = {
+      pointerState: this.pointerState,
+      touchState: this.touchState,
+      pressedKeys: this.pressedKeys,
+      latches: this.latches,
+      aim: this.aim,
+      modeController: this.modeController,
+      options: this.options,
+      isPaused: () => this.isPaused(),
+      isMouseAttackSuppressed: () => this.suppressMouseAttack,
+    };
+    this.scheduler = new InputFlushScheduler({
+      tickMs: options.tickMs ?? TICK_MS,
+      ...(options.idleKeepaliveMs !== undefined
+        ? { idleKeepaliveMs: options.idleKeepaliveMs }
+        : {}),
+      ...(options.canEmitInput ? { canEmitInput: options.canEmitInput } : {}),
+      isPaused: () => this.isPaused(),
+      hasPendingRisingEdge: () => hasPendingRisingEdge(this.latches),
+      sampleFrame: () => this.sampleFrame(),
+      onInputFrame: (frame) => this.options.onInputFrame(frame),
+      shouldSuppressIdle: (gate, nowMs, hasDeferred) =>
+        gate.shouldSuppress(
+          nowMs,
+          this.pressedKeys,
+          this.pointerState.mouseLeftDown,
+          this.latches,
+          this.gamepadState,
+          this.aim,
+          this.options,
+          hasDeferred,
+          this.touchState,
+        ),
+    });
   }
 
+  getInputMode(): InputMode {
+    return this.modeController.getMode();
+  }
+  subscribeInputMode(listener: InputModeListener): () => void {
+    return this.modeController.subscribe(listener);
+  }
   setPaused(paused: boolean): void {
     this.paused = paused;
     if (paused) {
       this.clearTransientState();
-      this.flushStopFrameIfNeeded();
+      this.scheduler.flushStopFrameIfNeeded();
     }
   }
-
   setBeltScrollMode(enabled: boolean): void {
     this.beltScrollMode = enabled;
   }
-
+  setSuppressMouseAttack(suppressed: boolean): void {
+    this.suppressMouseAttack = suppressed;
+    if (suppressed && this.pointerState.mouseLeftDown) {
+      resetPointerMouseState(this.pointerState);
+      if (!isAttackHeld(this.pressedKeys, false) && !isTouchActionHeld(this.touchState, 'attack')) {
+        markActionReleased(this.latches, 'attack');
+      }
+    }
+  }
+  setSketchGamepadMode(active: boolean): void {
+    setGamepadSketchMode(this.gamepadState, active);
+  }
+  setSuppressGamepadWheel(open: boolean, heldButtons?: SketchGamepadLatchMask): void {
+    setGamepadSketchWheelSuppressed(this.gamepadState, open, heldButtons);
+    if (open && this.gamepadState.shield) {
+      this.gamepadState.shield = false;
+      markActionReleased(this.latches, 'shield');
+    }
+  }
   isBeltScrollMode(): boolean {
     return this.beltScrollMode;
   }
-
   isPaused(): boolean {
-    return this.paused || this.isInputElementFocused();
+    return this.paused || this.dom.isInputElementFocused();
   }
-
   getLocalAim(): LocalAimSnapshot {
     recomputeAimFromPointer(this.aim, this.options);
     return { aimX: this.aim.aimX, aimY: this.aim.aimY, hasAim: this.aim.hasAim };
   }
+  setTouchStick(moveX: number, moveY: number, pointerId?: number): void {
+    this.modeController.recordTouchActivity(Date.now());
+    if (!this.isPaused()) setTouchStickState(this.touchState, moveX, moveY, pointerId);
+  }
+  releaseTouchStick(pointerId?: number): void {
+    this.modeController.recordTouchActivity(Date.now());
+    releaseTouchStickState(this.touchState, pointerId);
+  }
+
+  pressTouchAction(action: TouchActionId, opts?: TouchActionOptions): void {
+    this.options.onUserGesture?.();
+    this.modeController.recordTouchActivity(Date.now());
+    if (this.isPaused()) return;
+    applyTouchActionPress(
+      this.touchState,
+      action,
+      opts,
+      this.pressedKeys,
+      this.latches,
+      this.beltScrollMode,
+      this.options,
+    );
+    this.scheduler.scheduleImmediateFlush();
+  }
+
+  releaseTouchAction(action: TouchActionId, pointerId?: number): void {
+    this.modeController.recordTouchActivity(Date.now());
+    const shouldFlush = applyTouchActionRelease(
+      this.touchState,
+      action,
+      pointerId,
+      this.pressedKeys,
+      this.pointerState.mouseLeftDown,
+      this.latches,
+    );
+    if (shouldFlush) this.scheduler.scheduleImmediateFlush();
+  }
+
+  clearTouchState(): void {
+    const hadActive = clearTouchStateWithLatches(
+      this.touchState,
+      this.pressedKeys,
+      this.pointerState.mouseLeftDown,
+      this.latches,
+    );
+    if (hadActive) this.scheduler.scheduleImmediateFlush();
+  }
 
   attach(win: Window, canvas: HTMLElement | null): void {
     this.detach();
-    this.targetWindow = win;
-    this.targetDocument =
-      (win as { document?: Document }).document ??
-      (typeof document !== 'undefined' ? document : null);
-    this.canvasEl = canvas;
-
-    win.addEventListener('keydown', this.handleKeyDown, true);
-    win.addEventListener('keyup', this.handleKeyUp);
-    win.addEventListener('blur', this.handleBlur);
-    win.addEventListener('compositionstart', this.handleCompositionStart);
-    win.addEventListener('compositionend', this.handleCompositionEnd);
-    win.addEventListener('mousemove', this.handleMouseMove);
-    win.addEventListener('mouseup', this.handleMouseUp);
-    this.targetDocument?.addEventListener?.('visibilitychange', this.handleVisibilityChange);
-    canvas?.addEventListener('mousedown', this.handleMouseDown);
-    canvas?.addEventListener('contextmenu', this.handleContextMenu);
-
-    this.timer = setInterval(() => {
-      this.emitScheduledFrame();
-    }, this.tickMs);
+    this.dom.attach(win, canvas, this);
+    this.scheduler.start();
   }
 
   detach(): void {
-    if (this.timer !== null) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
-    this.clearDeferredFlush();
-    if (this.targetWindow) {
-      this.targetWindow.removeEventListener('keydown', this.handleKeyDown, true);
-      this.targetWindow.removeEventListener('keyup', this.handleKeyUp);
-      this.targetWindow.removeEventListener('blur', this.handleBlur);
-      this.targetWindow.removeEventListener('compositionstart', this.handleCompositionStart);
-      this.targetWindow.removeEventListener('compositionend', this.handleCompositionEnd);
-      this.targetWindow.removeEventListener('mousemove', this.handleMouseMove);
-      this.targetWindow.removeEventListener('mouseup', this.handleMouseUp);
-      this.targetWindow = null;
-    }
-    if (this.targetDocument) {
-      this.targetDocument.removeEventListener?.('visibilitychange', this.handleVisibilityChange);
-      this.targetDocument = null;
-    }
-    if (this.canvasEl) {
-      this.canvasEl.removeEventListener('mousedown', this.handleMouseDown);
-      this.canvasEl.removeEventListener('contextmenu', this.handleContextMenu);
-      this.canvasEl = null;
-    }
-    this.idleGate.reset();
+    this.scheduler.stop();
+    this.dom.detach(this);
     this.clearTransientState();
   }
 
-  private clearDeferredFlush(): void {
-    if (this.deferredFlushTimer !== null) {
-      clearTimeout(this.deferredFlushTimer);
-      this.deferredFlushTimer = null;
-    }
+  dispose(): void {
+    this.detach();
   }
 
-  private canTransmit(): boolean {
-    if (this.timer === null) return false;
-    if (this.options.canEmitInput && !this.options.canEmitInput()) {
-      this.idleGate.lastEmittedActive = false;
-      return false;
-    }
-    return true;
-  }
-
-  private dispatchFrame(frame: InputFramePayload, nowMs: number): void {
-    this.idleGate.recordEmitted(frame, nowMs);
-    this.options.onInputFrame(frame);
-  }
-
-  private dispatchWithRisingEdge(nowMs: number): void {
-    // Emit up to 2 frames back-to-back if a fresh press needs a false -> true reset edge on the wire
-    this.dispatchFrame(this.sampleFrame(), nowMs);
-    if (hasPendingRisingEdge(this.latches)) {
-      this.dispatchFrame(this.sampleFrame(), nowMs);
-    }
-  }
-
-  private flushStopFrameIfNeeded(): void {
-    if (!this.canTransmit() || !this.idleGate.lastEmittedActive) return;
-    this.clearDeferredFlush();
-    this.dispatchFrame(this.sampleFrame(), Date.now());
-    this.idleGate.lastEmittedActive = false;
-  }
-
-  private emitImmediateNow(): void {
-    if (!this.canTransmit() || this.isPaused()) return;
-    this.clearDeferredFlush();
-    this.dispatchWithRisingEdge(Date.now());
-  }
-
-  private scheduleImmediateFlush(): void {
-    if (!this.canTransmit() || this.isPaused()) return;
-    const nowMs = Date.now();
-    const elapsedMs = nowMs - this.idleGate.lastEmitMs;
-    if (elapsedMs >= MIN_IMMEDIATE_FLUSH_MS) {
-      this.emitImmediateNow();
-      return;
-    }
-    if (this.deferredFlushTimer === null) {
-      const delayMs = Math.max(1, MIN_IMMEDIATE_FLUSH_MS - elapsedMs);
-      this.deferredFlushTimer = setTimeout(() => {
-        this.deferredFlushTimer = null;
-        this.emitImmediateNow();
-      }, delayMs);
-    }
-  }
-
-  private emitScheduledFrame(): void {
-    if (!this.canTransmit()) return;
-    if (this.isPaused()) {
-      this.flushStopFrameIfNeeded();
-      return;
-    }
-    const nowMs = Date.now();
-    if (
-      nowMs - this.idleGate.lastEmitMs < this.tickMs * 0.5 &&
-      !hasPendingRisingEdge(this.latches)
-    ) {
-      return;
-    }
-    if (
-      this.idleGate.shouldSuppress(
-        nowMs,
-        this.pressedKeys,
-        this.mouseLeftDown,
-        this.latches,
-        this.gamepadState,
-        this.aim,
-        this.options,
-        this.deferredFlushTimer !== null,
-      )
-    ) {
-      return;
-    }
-    this.clearDeferredFlush();
-    this.dispatchWithRisingEdge(nowMs);
-  }
+  private readonly handleGamepadSample = (sample: GamepadSample): void => {
+    this.modeController.trySwitchToGamepad({
+      nowMs: Date.now(),
+      activeTouchPointers: getActiveTouchPointerCount(this.touchState),
+      buttonRisingEdge: sample.buttonRisingEdge,
+      stickDeflection: sample.stickDeflection,
+    });
+  };
 
   handleKeyDown = (ev: KeyDownEventLike): void => {
-    if (ev.isComposing || ev.keyCode === 229 || ev.key === 'Process' || this.composing) return;
-    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
-    this.options.onUserGesture?.();
-    if (this.paused || isEditableElement(ev.target) || this.isInputElementFocused()) return;
-    const result = applyKeyboardPress(
-      ev.code,
-      ev.repeat,
-      this.pressedKeys,
-      this.latches,
-      this.options,
-      this.beltScrollMode,
-    );
-    if (result.handled) ev.preventDefault();
-    if (result.actionTriggered || result.changed) this.scheduleImmediateFlush();
+    const flush = handleGuardedKeyDown({
+      ev,
+      composing: this.composing,
+      paused: this.paused,
+      isInputFocused: this.dom.isInputElementFocused(),
+      beltScrollMode: this.beltScrollMode,
+      pressedKeys: this.pressedKeys,
+      latches: this.latches,
+      options: this.options,
+      onActiveKeyboard: () => this.modeController.recordKeyboardOrMouseActivity(),
+    });
+    if (flush) this.scheduler.scheduleImmediateFlush();
   };
 
   handleKeyUp = (ev: Pick<KeyboardEvent, 'code'>): void => {
-    if (applyKeyboardRelease(ev.code, this.pressedKeys, this.mouseLeftDown, this.latches)) {
-      this.scheduleImmediateFlush();
-    }
+    const changed = applyKeyboardRelease(
+      ev.code,
+      this.pressedKeys,
+      this.pointerState.mouseLeftDown,
+      this.latches,
+      isTouchActionHeld(this.touchState, 'attack'),
+      isTouchActionHeld(this.touchState, 'shield'),
+    );
+    if (changed) this.scheduler.scheduleImmediateFlush();
   };
 
-  handleMouseMove = (ev: Pick<MouseEvent, 'clientX' | 'clientY'>): void => {
-    this.aim.pointerX = ev.clientX;
-    this.aim.pointerY = ev.clientY;
-    recomputeAimFromPointer(this.aim, this.options);
+  handlePointerMove = (ev: PointerMoveEventLike): void =>
+    processWindowPointerMove(this.pointerCtx, ev, Date.now());
+  handlePointerDown = (ev: PointerEventLike): void => {
+    if (processCanvasPointerDown(this.pointerCtx, ev, Date.now()))
+      this.scheduler.scheduleImmediateFlush();
   };
-
+  handlePointerUp = (ev: PointerUpEventLike): void => {
+    if (processWindowPointerEnd(this.pointerCtx, ev, false, Date.now()))
+      this.scheduler.scheduleImmediateFlush();
+  };
+  handlePointerCancel = (ev: PointerUpEventLike): void => {
+    if (processWindowPointerEnd(this.pointerCtx, ev, true, Date.now()))
+      this.scheduler.scheduleImmediateFlush();
+  };
+  handleMouseMove = (ev: Pick<MouseEvent, 'clientX' | 'clientY'>): void =>
+    this.handlePointerMove(ev);
   handleMouseDown = (
     ev: Pick<MouseEvent, 'button' | 'clientX' | 'clientY'> & { preventDefault?: () => void },
-  ): void => {
-    this.options.onUserGesture?.();
-    if (this.isPaused()) return;
-    this.aim.pointerX = ev.clientX;
-    this.aim.pointerY = ev.clientY;
-    recomputeAimFromPointer(this.aim, this.options);
-    const res = applyMouseButtonPress(ev, this.pressedKeys, this.latches, this.options);
-    if (res.setMouseLeftDown) this.mouseLeftDown = true;
-    if (res.triggered) this.scheduleImmediateFlush();
-  };
-
-  handleMouseUp = (ev: Pick<MouseEvent, 'button'>): void => {
-    if (ev.button === 0 && this.mouseLeftDown) {
-      this.mouseLeftDown = false;
-      if (!isAttackHeld(this.pressedKeys, this.mouseLeftDown)) {
-        markActionReleased(this.latches, 'attack');
-      }
-      this.scheduleImmediateFlush();
-    }
-  };
-
-  handleContextMenu = (ev: Pick<MouseEvent, 'preventDefault'>): void => {
-    ev.preventDefault();
-  };
-
+  ): void => this.handlePointerDown(ev);
+  handleMouseUp = (ev: Pick<MouseEvent, 'button'>): void => this.handlePointerUp(ev);
+  handleContextMenu = (ev: Pick<MouseEvent, 'preventDefault'>): void => ev.preventDefault();
   handleCompositionStart = (): void => {
     this.composing = true;
   };
-
   handleCompositionEnd = (): void => {
     this.composing = false;
   };
-
   handleBlur = (): void => {
     this.clearTransientState();
-    this.flushStopFrameIfNeeded();
+    this.scheduler.flushStopFrameIfNeeded();
   };
-
+  handlePageHide = (): void => this.handleBlur();
+  handleOrientationChange = (): void => this.handleBlur();
   handleVisibilityChange = (): void => {
-    const doc = this.targetDocument ?? (typeof document !== 'undefined' ? document : null);
-    if (doc?.visibilityState === 'hidden') {
-      this.clearTransientState();
-      this.flushStopFrameIfNeeded();
-    }
+    if (this.dom.getActiveDocument()?.visibilityState === 'hidden') this.handleBlur();
   };
 
   sampleFrame(): InputFramePayload {
@@ -315,23 +321,21 @@ export class InputController {
       seq: this.seq,
       paused: this.isPaused(),
       pressedKeys: this.pressedKeys,
-      mouseLeftDown: this.mouseLeftDown,
+      mouseLeftDown: this.pointerState.mouseLeftDown,
       latches: this.latches,
       gamepadState: this.gamepadState,
       aim: this.aim,
       options: this.options,
+      touchState: this.touchState,
+      onGamepadSample: this.handleGamepadSample,
     });
-  }
-
-  private isInputElementFocused(): boolean {
-    const doc = this.targetDocument ?? (typeof document !== 'undefined' ? document : null);
-    return isEditableElement(doc?.activeElement);
   }
 
   private clearTransientState(): void {
     this.pressedKeys.clear();
-    this.mouseLeftDown = false;
+    resetPointerMouseState(this.pointerState);
     this.composing = false;
+    clearTouchStateWithLatches(this.touchState, this.pressedKeys, false, this.latches);
     clearActionLatches(this.latches);
     resetGamepadState(this.gamepadState);
   }

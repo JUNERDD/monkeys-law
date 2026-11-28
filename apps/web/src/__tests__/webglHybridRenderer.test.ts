@@ -1164,14 +1164,22 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
     );
     expect(clampedTexts).toContain('丢包 100.0%');
 
-    // Clearing live packet loss falls back to 0.0% while showPacketLoss is enabled, and hides when disabled
+    // Clearing live packet loss (offline Local Solo) hides the loss segment cleanly; 0% live loss shows 0.0%
     renderer.setPacketLossPct(null);
     (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mockClear();
     renderer.render(snap, 6032, 1 / 60, 'p1');
     const nullLossTexts = (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) =>
       String(c[0]),
     );
-    expect(nullLossTexts).toContain('丢包 0.0%');
+    expect(nullLossTexts.some((t) => t.includes('丢包') || t.includes('LOSS'))).toBe(false);
+
+    renderer.setPacketLossPct(0);
+    (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mockClear();
+    renderer.render(snap, 6040, 1 / 60, 'p1');
+    const zeroLossTexts = (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) =>
+      String(c[0]),
+    );
+    expect(zeroLossTexts).toContain('丢包 0.0%');
 
     renderer.setGraphicsProfile({ ...telemetryProfile, showPacketLoss: false });
     (scene.ctx2d.fillText as ReturnType<typeof vi.fn>).mockClear();
@@ -1180,6 +1188,115 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
       String(c[0]),
     );
     expect(hiddenTexts.some((t) => t.includes('丢包') || t.includes('LOSS'))).toBe(false);
+    renderer.dispose();
+  });
+
+  it('releases all 3 Bloom FBOs on fast-blit downgrade, avoids re-leaking on resize/context-restore, and lazily rebuilds on high return', () => {
+    const target = createSpecMockCanvas();
+    const scene = createSpecMockCanvas();
+    const renderer = new HybridWebGL2ArenaRenderer(target.canvas, { sceneCanvas: scene.canvas });
+    const snap = makeSnapshot({ tick: 200, arena: { ...makeSnapshot().arena, lavaY: 180 } });
+
+    const initialFbos = target.glTracker.handles.filter((h) => h.kind === 'framebuffer');
+    expect(initialFbos).toHaveLength(3);
+    expect(initialFbos.every((h) => !h.deleted)).toBe(true);
+    expect(renderer.hasPostProcessTargets()).toBe(true);
+
+    // Downgrading high -> medium frees all 3 Bloom FBOs immediately
+    const mediumProfile = resolveGraphicsProfile(
+      { ...DEFAULT_GRAPHICS_SETTINGS, preset: 'medium' },
+      'medium',
+    );
+    renderer.setGraphicsProfile(mediumProfile);
+    expect(renderer.isFastBlitMode()).toBe(true);
+    expect(renderer.hasPostProcessTargets()).toBe(false);
+    expect(initialFbos.every((h) => h.deleted)).toBe(true);
+
+    // Resizing while in medium must NOT allocate any new FBOs
+    const fboCountAfterRelease = target.glTracker.handles.filter(
+      (h) => h.kind === 'framebuffer',
+    ).length;
+    renderer.resize(1024, 600, 1);
+    expect(renderer.hasPostProcessTargets()).toBe(false);
+    expect(target.glTracker.handles.filter((h) => h.kind === 'framebuffer')).toHaveLength(
+      fboCountAfterRelease,
+    );
+
+    // Context lost + restored while in medium must NOT re-allocate Bloom FBOs, yet fast-blit still renders
+    target.dispatch('webglcontextlost');
+    target.glTracker.setContextLost(true);
+    target.glTracker.setContextLost(false);
+    target.dispatch('webglcontextrestored');
+    expect(renderer.isContextLost()).toBe(false);
+    expect(renderer.hasPostProcessTargets()).toBe(false);
+    expect(target.glTracker.handles.filter((h) => h.kind === 'framebuffer')).toHaveLength(
+      fboCountAfterRelease,
+    );
+
+    target.glTracker.resetPerFrameCounters();
+    renderer.render(snap, 7000, 1 / 60, 'p1');
+    expect(target.glTracker.drawInstancedCalls).toHaveLength(0);
+    expect(target.glTracker.drawArraysCalls).toHaveLength(1);
+    expect(target.glTracker.drawArraysCalls[0]?.fbo).toBeNull();
+
+    // Switching medium -> high lazily allocates 3 new Bloom FBOs via ensureTargets and resumes bloom pass
+    const highProfile = resolveGraphicsProfile(
+      { ...DEFAULT_GRAPHICS_SETTINGS, preset: 'high' },
+      'high',
+    );
+    renderer.setGraphicsProfile(highProfile);
+    expect(renderer.hasPostProcessTargets()).toBe(true);
+    const restoredFbos = target.glTracker.handles
+      .filter((h) => h.kind === 'framebuffer')
+      .slice(fboCountAfterRelease);
+    expect(restoredFbos).toHaveLength(3);
+    expect(restoredFbos.every((h) => !h.deleted)).toBe(true);
+
+    target.glTracker.resetPerFrameCounters();
+    renderer.render(snap, 7016, 1 / 60, 'p1');
+    expect(target.glTracker.drawInstancedCalls).toHaveLength(1);
+    expect(target.glTracker.drawArraysCalls).toHaveLength(3);
+
+    renderer.dispose();
+    expect(restoredFbos.every((h) => h.deleted)).toBe(true);
+  });
+
+  it('falls back cleanly to fast-blit without leaking handles if ensureTargets FBO allocation fails on medium -> high', () => {
+    const target = createSpecMockCanvas();
+    const scene = createSpecMockCanvas();
+    const renderer = new HybridWebGL2ArenaRenderer(target.canvas, { sceneCanvas: scene.canvas });
+    const snap = makeSnapshot({ tick: 210, arena: { ...makeSnapshot().arena, lavaY: 180 } });
+
+    renderer.setGraphicsProfile(
+      resolveGraphicsProfile({ ...DEFAULT_GRAPHICS_SETTINGS, preset: 'medium' }, 'medium'),
+    );
+    expect(renderer.hasPostProcessTargets()).toBe(false);
+
+    // Simulate GPU FBO allocation failure when switching back to 'high'
+    const checkFboMock = target.glTracker.gl.checkFramebufferStatus as ReturnType<typeof vi.fn>;
+    checkFboMock.mockReturnValue(0x8cd6);
+    const handleCountBefore = target.glTracker.handles.length;
+
+    expect(() =>
+      renderer.setGraphicsProfile(
+        resolveGraphicsProfile({ ...DEFAULT_GRAPHICS_SETTINGS, preset: 'high' }, 'high'),
+      ),
+    ).not.toThrow();
+    expect(renderer.hasPostProcessTargets()).toBe(false);
+    // Any partially allocated handles from the failed FBO build were deleted
+    const failedHandles = target.glTracker.handles.slice(handleCountBefore);
+    expect(failedHandles.length).toBeGreaterThan(0);
+    expect(failedHandles.every((h) => h.deleted)).toBe(true);
+
+    // Subsequent high-tier render falls back cleanly to single-pass fast-blit without retrying spam
+    const handlesAfterFail = target.glTracker.handles.length;
+    target.glTracker.resetPerFrameCounters();
+    expect(() => renderer.render(snap, 8000, 1 / 60, 'p1')).not.toThrow();
+    expect(target.glTracker.drawInstancedCalls).toHaveLength(0);
+    expect(target.glTracker.drawArraysCalls).toHaveLength(1);
+    expect(target.glTracker.drawArraysCalls[0]?.fbo).toBeNull();
+    expect(target.glTracker.handles.length).toBe(handlesAfterFail);
+
     renderer.dispose();
   });
 });

@@ -21,7 +21,10 @@ export type WorldAndActionSfxId =
   | 'katana_slash'
   | 'railgun_fire'
   | 'frost_cast'
-  | 'event_alert';
+  | 'event_alert'
+  | 'chalk_draw'
+  | 'chalk_peel'
+  | 'chalk_erase';
 
 export function synthesizeWorldAndActionSfx(
   synth: SynthContext,
@@ -163,6 +166,22 @@ export function synthesizeWorldAndActionSfx(
       playNoiseBurst(synth, t, 0.1, 0.26 * v, 'bandpass', 1600 * p, 2600 * p, 1.6);
       break;
     }
+    case 'chalk_draw': {
+      playNoiseBurst(synth, t, 0.085, 0.34 * v, 'bandpass', 2400 * p, 4200 * p, 3.2);
+      playSynthTone(synth, 'triangle', 920 * p, 1280 * p, t, 0.055, 0.12 * v);
+      break;
+    }
+    case 'chalk_peel': {
+      playNoiseBurst(synth, t, 0.075, 0.42 * v, 'bandpass', 1600 * p, 3600 * p, 2.0);
+      playSynthTone(synth, 'triangle', 380 * p, 940 * p, t, 0.11, 0.46 * v);
+      playSynthTone(synth, 'sine', 640 * p, 1320 * p, t + 0.04, 0.095, 0.3 * v);
+      break;
+    }
+    case 'chalk_erase': {
+      playNoiseBurst(synth, t, 0.15, 0.38 * v, 'bandpass', 1800 * p, 620 * p, 1.6);
+      playSynthTone(synth, 'sine', 520 * p, 190 * p, t, 0.12, 0.22 * v);
+      break;
+    }
     default: {
       const _exhaustive: never = id;
       return _exhaustive;
@@ -187,6 +206,9 @@ export function isWorldAndActionSfxId(id: string): id is WorldAndActionSfxId {
     case 'railgun_fire':
     case 'frost_cast':
     case 'event_alert':
+    case 'chalk_draw':
+    case 'chalk_peel':
+    case 'chalk_erase':
       return true;
     default:
       return false;

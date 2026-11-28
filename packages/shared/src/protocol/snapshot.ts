@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EnemyVisualTierSchema } from '../campaign/enemyVisualRigTypes.js';
 import { PveLootKindSchema, PveMountKindSchema } from '../campaign/lootDrops.js';
 import {
   CombatantRoleSchema,
@@ -125,6 +126,16 @@ export const PackedPlayerSchema = z
     speedMult: z.number().finite().positive().max(10).optional(),
     jumpMult: z.number().finite().positive().max(10).optional(),
     gravityMult: z.number().finite().nonnegative().max(10).optional(),
+    // Ink Forge Sketchcraft Telemetry (Uses remaining bits 30..31 of PackedPlayer bin_v1 optMask)
+    chalk: z.number().finite().min(0).max(100).optional(),
+    heldSketchId: z.string().min(1).max(32).optional(),
+    // Two-Cycle Awakening, 3-Tier Visual Rig & Cutscene Telemetry (Conditional optExt u16)
+    awakenedTier: z.number().int().min(0).max(2).optional(),
+    visualTier: EnemyVisualTierSchema.optional(),
+    rigPartMask: z.number().int().min(0).max(0xffff).optional(),
+    cutscenePose: z.number().int().min(0).max(255).optional(),
+    veilGlitchPct: z.number().finite().min(0).max(1).optional(),
+    sealAuraMask: z.number().int().min(0).max(0x3f).optional(),
   })
   .strict();
 

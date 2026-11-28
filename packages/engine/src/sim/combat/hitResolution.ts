@@ -22,14 +22,12 @@ import {
 } from '@monkeys-law/shared';
 import { BELT_AOE_Z_TOLERANCE, isWithinZLane, tuneBeltScrollKnockback } from '../pve/beltScroll.js';
 import { grantManaOnMeleeHit } from '../pve/magicSystem.js';
-import { computeHeroCritChance, getHeroEffectiveBuild } from '../pve/rpgStats.js';
+import { grantChalkOnCombatHit, tryAbsorbWithSketchShield } from '../sketch/sketchLifecycle.js';
 import {
   areHostileCombatants,
   clearTransientCombatState,
   isOwnerHostileToVictim,
   isPveSquadHero,
-  recomputePlayerModifiers,
-  setTimedMapPlayerMod,
   type PlayerState,
   type WorldState,
 } from '../world.js';
@@ -41,7 +39,11 @@ import {
   type CombatHitParams,
   type TickPhysicsEvents,
 } from './combatTypes.js';
-import { emitHitSensoryJuice, recordHitAttributionAndCombo } from './hitEffects.js';
+import {
+  applyPveHeroCritAndElementProc,
+  emitHitSensoryJuice,
+  recordHitAttributionAndCombo,
+} from './hitEffects.js';
 import {
   applyDirectionalInfluence,
   applyPveHpDamageAndTransitions,
@@ -63,11 +65,13 @@ function triggerThornCounter(
   addPlayerUltimateCharge(world, victim, ULTIMATE_PARRY_CHARGE);
 
   const vy = victim.y + (world.arena.beltPlane ? victim.z : 0);
+  const slashColor = victim.fighterId === 'solenne_playable' ? '#F59E0B' : '#FF595E';
+  const ringColor = victim.fighterId === 'solenne_playable' ? '#FDE047' : '#4CC947';
   world.events.push(
     { k: 'sfx', id: 'parry_clang', x: victim.x, y: vy, pitch: 1.2 },
     { k: 'sfx', id: 'katana_slash', x: victim.x, y: vy, pitch: 0.9 },
-    { k: 'fx', preset: 'slash', x: victim.x, y: vy, color: '#FF595E', count: 5 },
-    { k: 'fx', preset: 'ring', x: victim.x, y: vy, color: '#4CC947', count: 2 },
+    { k: 'fx', preset: 'slash', x: victim.x, y: vy, color: slashColor, count: 5 },
+    { k: 'fx', preset: 'ring', x: victim.x, y: vy, color: ringColor, count: 2 },
     { k: 'hitstop', ms: HITSTOP_HEAVY_MS },
   );
   emitCharacterVocalSfx(world, victim, 'char_focus', { y: vy });
@@ -153,68 +157,19 @@ export function applyCombatHit(
       relicWeaponSmashMult,
   );
   if (world.pve && attacker && isPveSquadHero(attacker)) {
-    const vy = victim.y + (world.arena.beltPlane ? victim.z : 0);
-    const build = getHeroEffectiveBuild(world, attacker);
-    const critChance = computeHeroCritChance(build);
-    if (world.pveRng() < critChance) {
-      rawDamage *= 1.5;
-      world.events.push({
-        k: 'float',
-        text: 'CRIT!',
-        textZh: '暴击！',
-        x: victim.x,
-        y: vy - victim.radius - 16,
-        color: '#FACC15',
-      });
-    }
-    const elem = build.weaponElement !== 'none' ? build.weaponElement : mountDef?.element;
-    if (elem && elem !== 'none' && elem !== 'earth' && world.pveRng() < 0.25) {
-      if (elem === 'ice') {
-        setTimedMapPlayerMod(world, victim.id, 'speedMult', 0.65, 2.0);
-        recomputePlayerModifiers(world, victim);
-        world.events.push({
-          k: 'fx',
-          preset: 'frost',
-          x: victim.x,
-          y: vy,
-          color: '#38BDF8',
-          count: 4,
-        });
-      } else if (elem === 'fire' || elem === 'poison') {
-        rawDamage += 4;
-        world.events.push({
-          k: 'fx',
-          preset: elem === 'fire' ? 'flame' : 'splash',
-          x: victim.x,
-          y: vy,
-          color: elem === 'fire' ? '#F97316' : '#84CC16',
-          count: 4,
-        });
-      } else if (elem === 'lightning') {
-        rawDamage += 3;
-        world.events.push({
-          k: 'fx',
-          preset: 'lightning',
-          x: victim.x,
-          y: vy,
-          color: '#38BDF8',
-          count: 4,
-        });
-      } else if (elem === 'holy' && attacker.maxHp > 0) {
-        attacker.hp = Math.min(attacker.maxHp, attacker.hp + 4);
-      } else if (elem === 'gold') {
-        world.pve.partyGold = Math.min(999999, world.pve.partyGold + 3);
-      }
-    }
+    rawDamage = applyPveHeroCritAndElementProc(world, attacker, victim, rawDamage, mountDef);
   }
 
   const dirNorm = normalize2D(params.dirX, params.dirY);
   const baseDirX = dirNorm.length > 1e-4 ? dirNorm.x : attacker ? attacker.facing : 1;
   const baseDirY = dirNorm.length > 1e-4 ? dirNorm.y : -0.5;
 
-  // 1. Shield / Perfect Parry check
+  // 1. Shield / Perfect Parry / Ink Shield light-hit grace
   if (!params.ignoreShield && victim.actionState === 'shield' && victim.shieldHp > 0) {
     return handleShieldOrParry(world, params, rawDamage, baseDirX);
+  }
+  if (tryAbsorbWithSketchShield(world, victim, rawDamage, params.ignoreShield)) {
+    return 'blocked';
   }
 
   // 2. Anti-Infinite Victim Proration & Damage Scaling
@@ -322,9 +277,12 @@ export function applyCombatHit(
     victim.ledgeGrabRefreshed = true;
   }
 
-  // 5. Attribution, Combo Counter, Ultimate Meter, Mana Gain & Telemetry
+  // 5. Attribution, Combo Counter, Ultimate Meter, Mana/Chalk Gain & Telemetry
   if (attacker && !params.isRemoteHazard && !params.projectileEntity) {
     grantManaOnMeleeHit(world, attacker);
+  }
+  if (attacker && attacker.id !== victim.id) {
+    grantChalkOnCombatHit(world, attacker);
   }
   recordHitAttributionAndCombo(world, events, params, rawDamage, kb);
 

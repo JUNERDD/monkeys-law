@@ -19,7 +19,7 @@ export function ArmoryCompanionsTab({
   const unlockedCompanions = new Set(heroProgress.unlockedCompanionIds);
 
   return (
-    <div className="va-scrollbar grid max-h-[54vh] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
       {COMPANION_CATALOG.map((companion) => {
         const owned = unlockedCompanions.has(companion.id);
         const equipped = heroProgress.equippedCompanionId === companion.id;
@@ -113,7 +113,7 @@ export function ArmoryForgedTab({
     );
   }
   return (
-    <div className="va-scrollbar grid max-h-[54vh] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
       {forgedGear.map((gear) => {
         const equipped =
           gear.slot === 'weapon'

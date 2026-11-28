@@ -110,6 +110,9 @@ export function createWorld(options: CreateWorldOptions = {}): WorldState {
     pveRng: mulberry32(hash32(matchSeed, round, 'pve')),
     nextMapEntitySeq: 1,
     nextEngineEntitySeq: 1,
+    sketches: [],
+    nextSketchSeq: 1,
+    pendingDefinedSketches: [],
     pve: null,
   };
 }
@@ -123,6 +126,9 @@ export function resetArenaAndWorldTransientState(world: WorldState): void {
   world.entities.length = 0;
   world.zones.length = 0;
   world.activeArenaEvents.length = 0;
+  world.sketches.length = 0;
+  world.pendingDefinedSketches.length = 0;
+  // Keep world.nextSketchSeq monotonic across rounds/resets to avoid client sprite cache ID reuse.
   clearModModifierRegistry(world.modifiers);
   world.arena = createArenaState(preservedMapId);
   world.eventRng = mulberry32(hash32(world.matchSeed, world.round, 'events'));

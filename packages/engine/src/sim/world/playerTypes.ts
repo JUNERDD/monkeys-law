@@ -3,6 +3,7 @@ import type {
   CombatantRole,
   CombatantTeam,
   EnemyArchetypeId,
+  EnemyVisualTier,
   FighterId,
   KoType,
   MapPickupKind,
@@ -12,6 +13,8 @@ import type {
   PlayerModKey,
   PlayerModValueMap,
   PveMountKind,
+  SketchWeaponModSpec,
+  WeaponMeleeSpec,
 } from '@monkeys-law/shared';
 import type { InstantiatedPlatform, InstantiatedProp } from '../stageLayouts.js';
 
@@ -211,11 +214,19 @@ export interface PlayerState {
   victimComboResetTicks: number;
   counterStanceTicks: number;
 
-  // Held stage item
+  // Held stage item & Ink Forge sketch state
   heldItem: MapPickupKind | null;
   heldItemUses: number;
   heldItemMaxUses: number;
   activeWeaponKind: MapPickupKind | null;
+  activeWeaponSketchId: string | null;
+  activeWeaponSketchMeleeSpec: WeaponMeleeSpec | null;
+  chalk: number;
+  sketchCooldownTicks: number;
+  sketchShieldTicks: number;
+  lastSketchWarnTick: number;
+  heldSketchId: string | null;
+  heldSketchSpec: SketchWeaponModSpec | null;
 
   // KO tracking
   koType: KoType | null;
@@ -276,6 +287,14 @@ export interface PlayerState {
   bossPatternIdx: number;
   cprLastTapTick: number;
   necroSummonCooldownSec: number;
+
+  // Two-Cycle Awakening, 3-Tier Visual Rig & Cutscene Runtime (Packed via optExt strictly in PvE)
+  awakenedTier: 0 | 1 | 2;
+  visualTier?: EnemyVisualTier;
+  rigPartMask?: number;
+  cutscenePose?: number;
+  veilGlitchPct?: number;
+  sealAuraMask?: number;
 
   mods: EffectivePlayerMods;
 }

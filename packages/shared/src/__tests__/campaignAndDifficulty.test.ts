@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ACT5_CHAPTER_IDS,
+  ALL_STAGE_BEAT_SCRIPTS,
   ANNOUNCER_AUDIO_PATHS,
   ANNOUNCER_AUDIO_PATHS_ZH,
   ANNOUNCER_VOICE_IDS,
   BGM_AUDIO_PATHS,
   BGM_TRACK_IDS,
+  BLIND_SPOT_FLAG_IDS,
   CAMPAIGN_MISSION_IDS,
   CAMPAIGN_MISSIONS,
   CAMPAIGN_RELIC_IDS,
   CAMPAIGN_RELICS,
+  CHALLENGER_UNLOCK_CONDITIONS,
+  CYCLE2_SIDE_QUEST_IDS,
   ClientMessageSchema,
   CreateRoomRequestSchema,
   DEFAULT_CAMPAIGN_MISSION_ID,
@@ -37,6 +42,8 @@ import {
   MAX_ACTIVE_COMBATANTS,
   MAX_PLAYERS,
   MAX_PVE_HERO_STOCKS,
+  NG1_MAIN_CHAPTER_IDS,
+  NG1_SIDE_QUEST_IDS,
   PLAYER_MOD_NUMERIC_CLAMPS,
   PVE_ENCOUNTER_KINDS,
   PackedPveStateSchema,
@@ -46,11 +53,13 @@ import {
   RoomStatePayloadSchema,
   SIDE_QUEST_IDS,
   SIDE_QUEST_MISSIONS,
+  SOVEREIGN_SEAL_IDS,
   STANDARD_RELIC_IDS,
   STORY_INTRO_AUDIO_PATHS,
   STORY_INTRO_AUDIO_PATHS_ZH,
   STORY_INTRO_CLIP_IDS,
   ServerSnapshotSchema,
+  StageBeatScriptSchema,
   StoryDialogueLineSchema,
   WORLD_COORD_MAX,
   WORLD_COORD_MIN,
@@ -63,8 +72,11 @@ import {
   getDifficultyPreset,
   getEasterEggDef,
   getEnemyArchetype,
+  getWorldMapNode,
   getMapCatalogEntry,
   getNextMainChapterId,
+  getStageBeatScriptById,
+  getStageBeatScriptsForMission,
   getStoryIntroAudioPath,
   getStoryNarrationAudioPath,
   isCampaignMissionId,
@@ -104,7 +116,7 @@ describe('12-Map Spatial, Camera & Visual Contracts', () => {
       expect(map.taglineZh.trim().length).toBeGreaterThan(0);
       expect(map.featureSummary.trim().length).toBeGreaterThan(0);
       expect(map.featureSummaryZh.trim().length).toBeGreaterThan(0);
-      expect(map.artPath).toMatch(/^\/art\/stages\/stage-[a-z-]+\.jpg$/);
+      expect(map.artPath).toMatch(/^\/art\/stages\/stage-[a-z-]+\.webp$/);
 
       // Strict nesting: worldBounds > blastZone > playableBounds
       expect(map.worldBounds.left).toBeLessThan(map.blastZone.left);
@@ -238,10 +250,10 @@ describe('4 Selectable Difficulty Tiers (PvP + PvE)', () => {
   });
 });
 
-describe('Co-op PvE Campaign Catalog: 16 Chapters, 6 Side Quests, 14 Relics, 6 Easter Eggs & 19 Archetypes', () => {
-  it('validates all 19 enemy/boss archetypes with valid base fighters and locked portrait paths', () => {
-    expect(ENEMY_ARCHETYPE_IDS).toHaveLength(19);
-    expect(ENEMY_ARCHETYPE_CATALOG).toHaveLength(19);
+describe('Co-op PvE Campaign Catalog: 20 Chapters, 10 Side Quests, 14 Relics, 6 Easter Eggs & 31 Archetypes', () => {
+  it('validates all 31 enemy/boss archetypes with valid base fighters, visualRigs, and locked portrait paths', () => {
+    expect(ENEMY_ARCHETYPE_IDS).toHaveLength(31);
+    expect(ENEMY_ARCHETYPE_CATALOG).toHaveLength(31);
 
     const fighterSet = new Set<string>(FIGHTER_IDS);
     for (const def of ENEMY_ARCHETYPE_CATALOG) {
@@ -254,54 +266,117 @@ describe('Co-op PvE Campaign Catalog: 16 Chapters, 6 Side Quests, 14 Relics, 6 E
       expect(def.nameZh.trim().length).toBeGreaterThan(0);
       expect(def.title.trim().length).toBeGreaterThan(0);
       expect(def.titleZh.trim().length).toBeGreaterThan(0);
-      expect(def.portraitPath).toMatch(/^\/art\/(bosses|fighters)\/[a-z-]+\.png$/);
+      expect(def.portraitPath).toMatch(/^\/art\/(bosses|fighters)\/[a-z-]+\.webp$/);
+      expect(def.visualRig.contourWidthPx).toBeGreaterThanOrEqual(2.6);
+      expect(def.visualRig.contourWidthPx).toBeLessThanOrEqual(3.6);
     }
 
-    // Chapter 1..7 bosses have 2 phases, Chapter 8 archon_null has 3 phases
+    // 12 regional/act bosses have 2 phases; archon_null & censor_vellum have 3 phases
     for (const bossId of [
       'warden_crag',
+      'brigand_weld',
       'thornveil',
+      'mirage_siren',
       'zephyr_aeris',
       'cryovex',
+      'dune_sultan',
       'cinder_ignis',
       'glitch_nine',
+      'arch_auditor',
       'maelstrom',
+      'justiciar_vow',
     ] as const) {
       expect(getEnemyArchetype(bossId).bossPhases).toBe(2);
-      expect(getEnemyArchetype(bossId).portraitPath).toMatch(/^\/art\/bosses\/boss-[a-z-]+\.png$/);
+      expect(getEnemyArchetype(bossId).portraitPath).toMatch(/^\/art\/bosses\/boss-[a-z-]+\.webp$/);
     }
     expect(getEnemyArchetype('archon_null').bossPhases).toBe(3);
-    expect(getEnemyArchetype('archon_null').portraitPath).toBe('/art/bosses/boss-archon-null.png');
+    expect(getEnemyArchetype('archon_null').portraitPath).toBe('/art/bosses/boss-archon-null.webp');
+    expect(getEnemyArchetype('censor_vellum').bossPhases).toBe(3);
+    expect(getEnemyArchetype('censor_vellum').portraitPath).toBe(
+      '/art/bosses/boss-censor-vellum.webp',
+    );
   });
 
-  it('validates all 16 main chapters and 6 side-quest missions, bilingual dialogue scripts, and cross-references', () => {
-    expect(MAIN_CHAPTER_IDS).toHaveLength(16);
-    expect(SIDE_QUEST_IDS).toHaveLength(6);
-    expect(CAMPAIGN_MISSION_IDS).toHaveLength(22);
-    expect(MAIN_CAMPAIGN_CHAPTERS).toHaveLength(16);
-    expect(SIDE_QUEST_MISSIONS).toHaveLength(6);
-    expect(CAMPAIGN_MISSIONS).toHaveLength(22);
+  it('validates all 20 main chapters, 10 side quests, M0 continuity/boss fixes, Cycle 2 overrides, and StageBeatScripts', () => {
+    expect(NG1_MAIN_CHAPTER_IDS).toHaveLength(16);
+    expect(ACT5_CHAPTER_IDS).toHaveLength(4);
+    expect(MAIN_CHAPTER_IDS).toHaveLength(20);
+    expect(NG1_SIDE_QUEST_IDS).toHaveLength(6);
+    expect(CYCLE2_SIDE_QUEST_IDS).toHaveLength(4);
+    expect(SIDE_QUEST_IDS).toHaveLength(10);
+    expect(CAMPAIGN_MISSION_IDS).toHaveLength(30);
+    expect(MAIN_CAMPAIGN_CHAPTERS).toHaveLength(20);
+    expect(SIDE_QUEST_MISSIONS).toHaveLength(10);
+    expect(CAMPAIGN_MISSIONS).toHaveLength(30);
     expect(DEFAULT_CAMPAIGN_MISSION_ID).toBe('ch1_crownhold_keep');
     expect(PVE_ENCOUNTER_KINDS).toHaveLength(7);
 
     expect(isMainChapterId('ch1_crownhold_keep')).toBe(true);
-    expect(isMainChapterId('ch_1b_river_rapids')).toBe(true);
-    expect(isMainChapterId('ch_2b_goblin_siege')).toBe(true);
-    expect(isMainChapterId('ch_2c_sunspire_caravan')).toBe(true);
-    expect(isMainChapterId('ch_2d_mirage_citadel')).toBe(true);
-    expect(isMainChapterId('ch_3c_clockwork_docks')).toBe(true);
-    expect(isMainChapterId('ch_3b_necromancer_crypt')).toBe(true);
-    expect(isMainChapterId('ch_4a_astral_gauntlet')).toBe(true);
-    expect(isMainChapterId('ch_4b_obsidian_tribunal')).toBe(true);
+    expect(isMainChapterId('ch17_shattered_chancellery')).toBe(true);
+    expect(isMainChapterId('ch18_six_realm_bridge')).toBe(true);
+    expect(isMainChapterId('ch19_twenty_tick_sanctuary')).toBe(true);
+    expect(isMainChapterId('ch20_unwritten_dawn')).toBe(true);
     expect(isSideQuestId('sq_monkey_archive')).toBe(true);
-    expect(isSideQuestId('sq_caravan_escort')).toBe(true);
-    expect(isSideQuestId('sq_harbor_automaton')).toBe(true);
+    expect(isSideQuestId('sq2_ink_apprentice')).toBe(true);
+    expect(isSideQuestId('sq2_twin_crucible')).toBe(true);
     expect(isCampaignMissionId('ch8_astral_colosseum')).toBe(true);
     expect(normalizeCampaignMissionId('bogus')).toBe('ch1_crownhold_keep');
 
-    // Main chapters cover all 12 unique maps and link sequentially ch1 -> ch16
+    // M0 boss replacements (zero reused regional bosses)
+    expect(getCampaignMission('ch_1b_river_rapids').bossId).toBe('brigand_weld');
+    expect(getCampaignMission('ch_2b_goblin_siege').bossId).toBe('brigand_weld');
+    expect(getCampaignMission('ch_2c_sunspire_caravan').bossId).toBe('dune_sultan');
+    expect(getCampaignMission('sq_caravan_escort').bossId).toBe('dune_sultan');
+    expect(getCampaignMission('ch_2d_mirage_citadel').bossId).toBe('mirage_siren');
+    expect(getCampaignMission('ch_3b_necromancer_crypt').bossId).toBe('arch_auditor');
+    expect(getCampaignMission('ch_4b_obsidian_tribunal').bossId).toBe('justiciar_vow');
+
+    // M0 F1 portrait fixes (incl. 'oracle' where Oracle Monolith speaks)
+    expect(getCampaignMission('ch_2c_sunspire_caravan').storyBriefing[0]?.portraitId).toBe(
+      'elder_rowan',
+    );
+    expect(getCampaignMission('sq_caravan_escort').storyBriefing[0]?.portraitId).toBe(
+      'peddler_pip',
+    );
+    expect(getCampaignMission('sq_harbor_automaton').storyBriefing[0]?.portraitId).toBe(
+      'smith_gorim',
+    );
+    expect(
+      getCampaignMission('ch4_frostpeak_glacier').waves.some((w) =>
+        (w.introDialogue ?? []).some((l) => l.portraitId === 'oracle'),
+      ),
+    ).toBe(true);
+    expect(
+      getCampaignMission('ch8_astral_colosseum').waves.some((w) =>
+        (w.introDialogue ?? []).some((l) => l.portraitId === 'oracle'),
+      ),
+    ).toBe(true);
+
+    // Act V allies & bosses
+    expect(getCampaignMission('ch17_shattered_chancellery').allyArchetypeId).toBe('justiciar_vow');
+    expect(getCampaignMission('ch18_six_realm_bridge').allyArchetypeId).toBe('justiciar_vow');
+    expect(getCampaignMission('ch19_twenty_tick_sanctuary').bossId).toBe('censor_vellum');
+    expect(getCampaignMission('ch20_unwritten_dawn').bossId).toBe('censor_vellum');
+
+    // Cycle-aware next chapter gating at Ch 16 -> Ch 17
+    expect(getNextMainChapterId('ch8_astral_colosseum')).toBeNull();
+    expect(getNextMainChapterId('ch8_astral_colosseum', 'chronicle_1')).toBeNull();
+    expect(getNextMainChapterId('ch8_astral_colosseum', 'chronicle_2')).toBeNull();
+    expect(getNextMainChapterId('ch8_astral_colosseum', 'convergence_act5')).toBe(
+      'ch17_shattered_chancellery',
+    );
+    expect(getNextMainChapterId('ch17_shattered_chancellery', 'convergence_act5')).toBe(
+      'ch18_six_realm_bridge',
+    );
+    expect(getNextMainChapterId('ch20_unwritten_dawn', 'convergence_act5')).toBeNull();
+
+    // Main chapters cover all 12 unique maps, have Cycle 2 overrides (Ch 1..16) & wave introDialogues
     const coveredMaps = new Set<string>();
     const introClipSet = new Set<string>(STORY_INTRO_CLIP_IDS);
+    const plantedSeals = new Set<string>();
+    const cycle2Flags = new Set<string>();
+    const awakenedSet = new Set<string>();
+
     for (let i = 0; i < MAIN_CAMPAIGN_CHAPTERS.length; i++) {
       const ch = MAIN_CAMPAIGN_CHAPTERS[i]!;
       expect(ch.isSideQuest).toBe(false);
@@ -316,31 +391,61 @@ describe('Co-op PvE Campaign Catalog: 16 Chapters, 6 Side Quests, 14 Relics, 6 E
       expect(ch.bossIntroDialogue.length).toBeGreaterThanOrEqual(1);
       expect(ch.bossEnrageDialogue.length).toBeGreaterThanOrEqual(1);
       expect(ch.chapterClearDialogue.length).toBeGreaterThanOrEqual(1);
+      expect(ch.waves.some((w) => (w.introDialogue?.length ?? 0) > 0)).toBe(true);
 
-      const expectedNext = i < 15 ? MAIN_CHAPTER_IDS[i + 1] : null;
-      expect(ch.nextChapterId).toBe(expectedNext);
-      expect(getNextMainChapterId(ch.id as (typeof MAIN_CHAPTER_IDS)[number])).toBe(expectedNext);
+      if (i < 16) {
+        const expectedNext = i < 15 ? MAIN_CHAPTER_IDS[i + 1] : null;
+        expect(ch.nextChapterId).toBe(expectedNext);
+        expect(getNextMainChapterId(ch.id as (typeof MAIN_CHAPTER_IDS)[number])).toBe(expectedNext);
+        expect(ch.cycle2Override).toBeDefined();
+        if (ch.cycle2Override?.grantsSealId) plantedSeals.add(ch.cycle2Override.grantsSealId);
+        if (ch.cycle2Override?.grantsBlindSpotFlag) {
+          cycle2Flags.add(ch.cycle2Override.grantsBlindSpotFlag);
+        }
+        for (const fId of ch.cycle2Override?.awakensFighterIds ?? []) awakenedSet.add(fId);
+      } else {
+        expect(ch.requiredCycle).toBe('convergence_act5');
+        const expectedNext = i < 19 ? MAIN_CHAPTER_IDS[i + 1] : null;
+        expect(ch.nextChapterId).toBe(expectedNext);
+        expect(
+          getNextMainChapterId(ch.id as (typeof MAIN_CHAPTER_IDS)[number], 'convergence_act5'),
+        ).toBe(expectedNext);
+      }
     }
     expect(coveredMaps.size).toBe(12);
+    expect(plantedSeals).toEqual(new Set(SOVEREIGN_SEAL_IDS));
+    expect(cycle2Flags).toEqual(new Set(BLIND_SPOT_FLAG_IDS));
+    expect(awakenedSet).toEqual(
+      new Set(['bramble', 'voltbean', 'aubergoliath', 'peachy', 'zestlock', 'gilded']),
+    );
 
-    // Chapter 8 has 5 waves + Phase 3 + Awakened Phase 3B + True Ending dialogue
-    const ch8 = getCampaignMission('ch8_astral_colosseum');
-    expect(ch8.waves).toHaveLength(5);
-    expect(ch8.bossPhase3Dialogue?.length).toBeGreaterThanOrEqual(1);
-    expect(ch8.awakenedPhase3Dialogue?.length).toBeGreaterThanOrEqual(1);
-    expect(ch8.trueEndingDialogue?.length).toBeGreaterThanOrEqual(2);
+    // Ch 16 and Ch 20 have Phase 3 + Awakened Phase 3B + True Ending dialogue
+    const ch16 = getCampaignMission('ch8_astral_colosseum');
+    expect(ch16.waves).toHaveLength(5);
+    expect(ch16.bossPhase3Dialogue?.length).toBeGreaterThanOrEqual(1);
+    expect(ch16.awakenedPhase3Dialogue?.length).toBeGreaterThanOrEqual(1);
+    expect(ch16.trueEndingDialogue?.length).toBeGreaterThanOrEqual(2);
 
-    // All 4 side quests have 3 waves and guaranteed legendary relics
+    const ch20 = getCampaignMission('ch20_unwritten_dawn');
+    expect(ch20.bossPhase3Dialogue?.length).toBeGreaterThanOrEqual(1);
+    expect(ch20.awakenedPhase3Dialogue?.length).toBeGreaterThanOrEqual(2);
+    expect(ch20.trueEndingDialogue?.length).toBeGreaterThanOrEqual(2);
+
+    // 6 NG1 side quests grant legendary relics; 4 Cycle 2 side quests require chronicle_2
     for (const sq of SIDE_QUEST_MISSIONS) {
       expect(sq.isSideQuest).toBe(true);
       expect(sq.chapterNumber).toBe(0);
       expect(sq.waves).toHaveLength(3);
-      expect(sq.guaranteedRelicId).toBeDefined();
-      expect(getCampaignRelic(sq.guaranteedRelicId!).rarity).toBe('legendary');
       expect(isMapId(sq.mapId)).toBe(true);
+      if (sq.requiredCycle === 'chronicle_2') {
+        expect((CYCLE2_SIDE_QUEST_IDS as readonly string[]).includes(sq.id)).toBe(true);
+      } else {
+        expect(sq.guaranteedRelicId).toBeDefined();
+        expect(getCampaignRelic(sq.guaranteedRelicId!).rarity).toBe('legendary');
+      }
     }
 
-    // Validate EVERY dialogue line in EVERY mission against strict StoryDialogueLineSchema
+    // Validate EVERY dialogue line (including wave introDialogue & cycle2Override) against strict schema
     for (const mission of CAMPAIGN_MISSIONS) {
       expect(mission.title.trim().length).toBeGreaterThan(0);
       expect(mission.titleZh.trim().length).toBeGreaterThan(0);
@@ -352,6 +457,7 @@ describe('Co-op PvE Campaign Catalog: 16 Chapters, 6 Side Quests, 14 Relics, 6 E
       for (const wave of mission.waves) {
         expect(wave.durationSec).toBeUndefined();
       }
+      const c2 = mission.cycle2Override;
       const allDialogueGroups = [
         mission.storyBriefing,
         mission.bossIntroDialogue,
@@ -360,13 +466,96 @@ describe('Co-op PvE Campaign Catalog: 16 Chapters, 6 Side Quests, 14 Relics, 6 E
         mission.awakenedPhase3Dialogue ?? [],
         mission.chapterClearDialogue,
         mission.trueEndingDialogue ?? [],
+        ...mission.waves.map((w) => w.introDialogue ?? []),
+        c2?.storyBriefing ?? [],
+        c2?.bossIntroDialogue ?? [],
+        c2?.bossEnrageDialogue ?? [],
+        c2?.bossPhase3Dialogue ?? [],
+        c2?.awakenedPhase3Dialogue ?? [],
+        c2?.chapterClearDialogue ?? [],
+        c2?.trueEndingDialogue ?? [],
       ];
       for (const group of allDialogueGroups) {
         for (const line of group) {
           expect(StoryDialogueLineSchema.safeParse(line).success).toBe(true);
+          expect(line.text).not.toMatch(/eight realms|four kingdoms/i);
+          expect(line.textZh).not.toMatch(/八大王国|四大王国/);
+        }
+      }
+
+      // INV-3 Temporal Veil: no past NPC/boss in Cycle 2 speaks a hero's real name
+      // (exempt: the 6 heroes themselves, Arena Referee/Chronicler, Oracle Monolith, Archon Null)
+      const veilExemptSpeakers = new Set([
+        'bramble',
+        'voltbean',
+        'aubergoliath',
+        'peachy',
+        'zestlock',
+        'gilded',
+        'referee',
+        'oracle',
+        'archon_null',
+      ]);
+      const realHeroNameRe =
+        /\b(Bramble|Volt Bean|Aubergoliath|Peachy|Zestlock|Gilded)\b|莓刃|电光豆|茄巨霸|蜜桃|青柠|镀金锁爵/;
+      const cycle2Lines = [
+        ...(c2?.storyBriefing ?? []),
+        ...(c2?.bossIntroDialogue ?? []),
+        ...(c2?.bossEnrageDialogue ?? []),
+        ...(c2?.chapterClearDialogue ?? []),
+        ...(mission.requiredCycle === 'chronicle_2'
+          ? [
+              ...mission.storyBriefing,
+              ...mission.bossIntroDialogue,
+              ...mission.bossEnrageDialogue,
+              ...mission.chapterClearDialogue,
+              ...mission.waves.flatMap((w) => w.introDialogue ?? []),
+            ]
+          : []),
+      ];
+      for (const line of cycle2Lines) {
+        if (!veilExemptSpeakers.has(line.portraitId)) {
+          expect(line.text).not.toMatch(realHeroNameRe);
+          expect(line.textZh).not.toMatch(realHeroNameRe);
         }
       }
     }
+
+    // Validate ALL StageBeatScript cutscenes against strict StageBeatScriptSchema
+    expect(ALL_STAGE_BEAT_SCRIPTS.length).toBeGreaterThanOrEqual(20);
+    const seenTransforms = new Set<string>();
+    for (const script of ALL_STAGE_BEAT_SCRIPTS) {
+      expect(StageBeatScriptSchema.safeParse(script).success).toBe(true);
+      expect(getStageBeatScriptById(script.id)).toBe(script);
+      for (const cue of script.cues) {
+        if (cue.stageTransform) seenTransforms.add(cue.stageTransform.kind);
+      }
+    }
+    for (const requiredTransform of [
+      'keep_gate_weld',
+      'citadel_bridge_sever',
+      'glacier_oracle_thaw',
+      'worldline_seam_glitch',
+      'twenty_tick_freeze',
+      'epochal_rewind_field',
+    ]) {
+      expect(seenTransforms.has(requiredTransform)).toBe(true);
+    }
+    expect(
+      getStageBeatScriptsForMission('ch8_astral_colosseum', 'chronicle_1').some(
+        (s) => s.id === 'beat_ch16_c1_epochal_rewind' && s.totalTicks === 450,
+      ),
+    ).toBe(true);
+    expect(
+      getStageBeatScriptsForMission('ch8_astral_colosseum', 'chronicle_2').some(
+        (s) => s.id === 'beat_ch16_c2_six_seal_fork',
+      ),
+    ).toBe(true);
+    expect(
+      getStageBeatScriptsForMission('ch20_unwritten_dawn', 'convergence_act5').some(
+        (s) => s.id === 'beat_ch20_one_percent_socratic_clash',
+      ),
+    ).toBe(true);
   });
 
   it('validates all 14 squad relics, computeSquadRelicBonuses clamping, and all 6 Easter eggs', () => {
@@ -508,6 +697,7 @@ describe('Audio Paths, Protocol Extensions & Zod .default() Trap Invariant', () 
   it('validates extended modes, phases, awards, all 6 new PvE ClientMessages, and PackedPveStateSchema', () => {
     expect(MATCH_MODES).toEqual([
       'standard',
+      'sketch_brawl',
       'deck',
       'pure_deck_replay',
       'pve_campaign',
@@ -756,5 +946,24 @@ describe('Audio Paths, Protocol Extensions & Zod .default() Trap Invariant', () 
         players: [...baseRoomState.players, { ...lobbyHero, id: 'h_overflow' }],
       }).success,
     ).toBe(false);
+  });
+
+  it('keeps Act V World Map nodes clear of top-right chrome (y in 0.20..0.28) and uses human quest titles in Challenger unlock copy', () => {
+    for (const nodeId of [
+      'node_ch17_chancellery',
+      'node_ch18_six_bridges',
+      'node_ch19_sanctuary',
+      'node_ch20_dawn',
+    ] as const) {
+      const node = getWorldMapNode(nodeId);
+      expect(node.y).toBeGreaterThanOrEqual(0.2);
+      expect(node.y).toBeLessThanOrEqual(0.28);
+    }
+    expect(CHALLENGER_UNLOCK_CONDITIONS.glitch_playable.summary).not.toContain('sq2_');
+    expect(CHALLENGER_UNLOCK_CONDITIONS.glitch_playable.summary).toContain(
+      'Twenty-Tick Countdown Rescue',
+    );
+    expect(CHALLENGER_UNLOCK_CONDITIONS.vesper_playable.summary).not.toContain('sq2_');
+    expect(CHALLENGER_UNLOCK_CONDITIONS.vesper_playable.summary).not.toContain('sketch_brawl');
   });
 });

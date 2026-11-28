@@ -3,7 +3,6 @@ import {
   PVE_PHASE_DURATIONS,
   getCampaignMission,
   hash32,
-  isMainChapterId,
   mulberry32,
 } from '@monkeys-law/shared';
 import type {
@@ -18,17 +17,24 @@ import {
   cleanupPveEnemyHazards,
   clearActiveTownBuff,
   createPveRuntimeState,
+  hasBeltScrollStage,
   populateBeltScrollStage,
   preparePveWaveIntro,
   recordPveMissionComplete,
   reviveDownedHeroesOnWaveClear,
   setupPveHeroesForMission,
+  startMissionCutsceneTrigger,
   type PersistentCampaignProgress,
 } from '../sim/pve.js';
 import { resetArenaAndWorldTransientState, type WorldState } from '../sim/world.js';
 import { computePveAwards } from './awardsCalculator.js';
 import type { SyncWorldConfigOptions } from './configSync.js';
-import { buildChronicleSummary, buildPveCombatTelemetry } from './pveWorldMap.js';
+import { applyMissionCompletionToEpoch } from './epochTransition.js';
+import {
+  buildChronicleSummary,
+  buildPveCombatTelemetry,
+  recomputeUnlockedMapNodes,
+} from './pveWorldMap.js';
 import {
   getRoomMembers,
   getSquadMeta,
@@ -57,6 +63,7 @@ export interface PveTransitionContext {
   readonly getPersistentProgress: () => PersistentCampaignProgress;
   readonly syncPersistentFromWorld: () => void;
   readonly getDiscoveredSecretsCount: () => number;
+  readonly getSketchBrawlMatches: () => number;
 }
 
 export function enterPveStoryBriefing(
@@ -96,7 +103,7 @@ export function enterPveStoryBriefing(
   world.pveRng = mulberry32(hash32(world.matchSeed, mission.id, 'pve'));
 
   resetArenaAndWorldTransientState(world);
-  if (!mission.isSideQuest && isMainChapterId(mission.id)) {
+  if (hasBeltScrollStage(mission.id)) {
     populateBeltScrollStage(world, mission.id);
   } else {
     populateMapLayout(world, mission.mapId);
@@ -140,6 +147,7 @@ export function enterPveWaveIntro(ctx: PveTransitionContext, waveIndex: number):
   const from = world.phase;
   world.round = waveIndex;
   world.phase = 'ROUND_INTRO';
+  ctx.roster.clampDisconnectGraceForCombat();
   world.phaseTimeLeftSec = PHASE_DURATIONS.ROUND_INTRO;
   world.roundTick = 0;
   world.koBeatTimer = null;
@@ -166,6 +174,7 @@ export function enterPveWaveClear(ctx: PveTransitionContext): void {
   cleanupPveEnemyHazards(world);
   reviveDownedHeroesOnWaveClear(world);
   world.phase = 'WAVE_CLEAR';
+  ctx.roster.clampDisconnectGraceForCombat();
   world.phaseTimeLeftSec = PVE_PHASE_DURATIONS.WAVE_CLEAR;
   world.koBeatTimer = null;
 
@@ -215,13 +224,29 @@ export function enterPveChapterCompleteOrVictory(ctx: PveTransitionContext): voi
   cleanupPveEnemyHazards(world);
   reviveDownedHeroesOnWaveClear(world);
   recordPveMissionComplete(world);
+  const epochOutcome = applyMissionCompletionToEpoch(world, ctx.getSketchBrawlMatches());
+  const mapGraph = recomputeUnlockedMapNodes(
+    pve.completedNodeIds,
+    pve.completedChapters,
+    pve.completedSideQuests,
+    pve.unlockedNodeIds,
+    pve.epochState.cycle,
+  );
+  pve.completedNodeIds = mapGraph.completedNodeIds;
+  pve.unlockedNodeIds = mapGraph.unlockedNodeIds;
   clearActiveTownBuff(world.pve);
   ctx.syncPersistentFromWorld();
   stripNonRoomActors(world);
   ctx.rules.unloadAllActiveRules();
 
-  if (pve.missionId === 'ch8_astral_colosseum') {
+  if (
+    epochOutcome.completedAct5Finale ||
+    (pve.missionId === 'ch8_astral_colosseum' && !epochOutcome.triggeredAct5Fork)
+  ) {
     enterPveCampaignVictory(ctx);
+    if (epochOutcome.triggeredNg1Rewind) {
+      startMissionCutsceneTrigger(world, 'boss_clear', { cycleOverride: 'chronicle_1' });
+    }
     return;
   }
 
@@ -229,6 +254,12 @@ export function enterPveChapterCompleteOrVictory(ctx: PveTransitionContext): voi
   world.phase = 'CHAPTER_COMPLETE';
   world.phaseTimeLeftSec = PVE_PHASE_DURATIONS.CHAPTER_COMPLETE;
   world.koBeatTimer = null;
+
+  if (epochOutcome.triggeredAct5Fork) {
+    startMissionCutsceneTrigger(world, 'boss_clear', { cycleOverride: 'chronicle_2' });
+  } else {
+    startMissionCutsceneTrigger(world, 'boss_clear');
+  }
 
   ctx.pendingSensoryEvents.push(
     { k: 'sfx', id: 'fanfare' },

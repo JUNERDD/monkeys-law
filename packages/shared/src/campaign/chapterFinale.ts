@@ -1,7 +1,9 @@
+import { CYCLE2_OVERRIDES_LATE } from './cycle2OverridesLate.js';
 import type { CampaignMissionDef } from './types.js';
+import { PVE_WAVE_INTROS } from './waveIntroDialogues.js';
 
 // ---------------------------------------------------------------------------
-// Grand Finale — Chapter 8 (Astral Colosseum: 5 Waves + 3-Phase Raid Boss + True Ending)
+// Chronicle I Finale — Chapter 16 (Astral Colosseum: 5 Waves + 3-Phase Boss + Rewind)
 // ---------------------------------------------------------------------------
 
 export const FINALE_CAMPAIGN_CHAPTER: CampaignMissionDef = {
@@ -18,6 +20,7 @@ export const FINALE_CAMPAIGN_CHAPTER: CampaignMissionDef = {
   nextChapterId: null,
   mutatorOnBossEnrage: true,
   easterEggIds: ['easter_oracle_prophecy', 'easter_true_ending'],
+  cycle2Override: CYCLE2_OVERRIDES_LATE.ch8_astral_colosseum,
   sideObjective: {
     id: 'so_ch8_fellowship',
     kind: 'squad_stock_limit',
@@ -49,6 +52,7 @@ export const FINALE_CAMPAIGN_CHAPTER: CampaignMissionDef = {
       label: 'Defend Astral Beacon',
       labelZh: '守护星穹灯塔并歼敌',
       objectiveTarget: 7,
+      introDialogue: PVE_WAVE_INTROS.ch16_w2_oracle,
       spawns: [
         { archetypeId: 'abyss_shade', role: 'minion', count: 3, side: -1 },
         { archetypeId: 'frost_sentinel', role: 'elite', count: 2, side: 1, delaySec: 12 },
@@ -73,6 +77,7 @@ export const FINALE_CAMPAIGN_CHAPTER: CampaignMissionDef = {
       label: 'Void Crystal Collapse',
       labelZh: '虚空水晶崩解',
       objectiveTarget: 4,
+      introDialogue: PVE_WAVE_INTROS.ch16_w4,
       spawns: [
         { archetypeId: 'abyss_shade', role: 'elite', count: 2, side: -1 },
         { archetypeId: 'dark_clone', role: 'elite', count: 2, side: 1, delaySec: 5 },
@@ -94,9 +99,9 @@ export const FINALE_CAMPAIGN_CHAPTER: CampaignMissionDef = {
       speaker: 'Cursed Paw Chronicler',
       speakerZh: '诅咒猴爪编年史官',
       portraitId: 'referee',
-      text: 'Twelve chapters of flying drumsticks, cursed bargains, and questionable decisions lead here—Archon Null waits atop Astral Colosseum!',
+      text: 'Sixteen chapters across six parallel realms—flying drumsticks, cursed bargains, and bold detours all converge atop Astral Colosseum!',
       textZh:
-        '十二章漫天飞舞的烤鸡腿、诅咒交易与离谱操作终于抵达终点——虚无执政官就在星穹圣殿顶端等着算总账！',
+        '横跨六大平行界域的十六章漫长跋涉——烤鸡腿、诅咒交易与无数离谱操作终于汇聚于星穹圣殿之巅！',
       audioClipId: 'ch8-intro',
     },
     {
@@ -164,9 +169,9 @@ export const FINALE_CAMPAIGN_CHAPTER: CampaignMissionDef = {
       speaker: 'Arena Referee',
       speakerZh: '竞技场裁判',
       portraitId: 'referee',
-      text: "ARCHON NULL HAS FALLEN! The eight shards reunite in golden light—peace returns to Monkey's Law! What a legendary co-op victory!",
+      text: 'Wait—High Censor Vellum is hijacking the reforged Crown! Counter-Balance Law invoked: grab Gilded’s anchor and rewind to Day Minus Seven!',
       textZh:
-        '虚无执政官轰然倒下！八枚碎片在金色光芒中重铸合一——竞技场重归和平！一场载入史册的合作凯旋！',
+        '等等——大宪章官维勒姆正在劫夺重铸圣冠！因果等价反制律紧急介入：抓紧镀金的时停锚，全员回溯至大交汇前七日！',
     },
   ],
   trueEndingDialogue: [
@@ -174,16 +179,16 @@ export const FINALE_CAMPAIGN_CHAPTER: CampaignMissionDef = {
       speaker: 'Archon Null (Restored)',
       speakerZh: '复原的星穹守护者·努尔',
       portraitId: 'archon_null',
-      text: 'The curse lifts... Because you sought hidden truths and showed mercy along the journey, the Crown awakens in harmony rather than tyranny.',
-      textZh:
-        '诅咒终于散去……正因为你们在旅途中探寻隐秘真相并心怀仁慈，星穹之冠在和谐而非暴政中重获新生。',
+      text: 'The curse lifts... You carry the mercy I severed into Vault Seven twelve years ago. Carry this resonance back through the rewind!',
+      textZh: '诅咒散去了……你们身上带着我十二年前锁进第七秘库的暖意。带着这份共鸣穿越纪元溯时吧！',
     },
     {
       speaker: 'Arena Referee',
       speakerZh: '竞技场裁判',
       portraitId: 'referee',
-      text: 'TRUE ENDING UNLOCKED! Keepers of the Shattered Crown—your squad has earned eternal legend status across all eight worlds!',
-      textZh: '真结局达成！碎冠守护者们——你们的小队已在八大星域镌刻下永恒的传奇勋章！',
+      text: 'AWAKENED RESONANCE UNLOCKED! Keepers of the Shattered Crown—Chronicle II opens across all six parallel realms with full Null memory!',
+      textZh:
+        '觉醒共鸣解锁！碎冠守护者们——你们已携满级努尔记忆迈入跨越六大平行界域的二周目溯时真章！',
     },
   ],
 };

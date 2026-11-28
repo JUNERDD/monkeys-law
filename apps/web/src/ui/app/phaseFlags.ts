@@ -1,4 +1,4 @@
-import type { GamePhase } from '@monkeys-law/shared';
+import type { GamePhase, PackedPveState } from '@monkeys-law/shared';
 
 const MODAL_BLOCKING_PHASES: ReadonlySet<GamePhase> = new Set<GamePhase>([
   'WISH_PHASE',
@@ -21,7 +21,21 @@ const MATCH_ACTIVE_PHASES: ReadonlySet<GamePhase> = new Set<GamePhase>([
   'WAVE_CLEAR',
 ]);
 
-export function isModalBlockingPhase(phase: GamePhase): boolean {
+export function isWalkableTownPhase(
+  phase: GamePhase,
+  pveState: PackedPveState | null | undefined,
+): boolean {
+  return phase === 'PVE_TOWN' && pveState?.stageStyle === 'walkable_town';
+}
+
+export function isInteractiveCutsceneActive(pveState?: PackedPveState | null): boolean {
+  const mode = pveState?.activeCutscene?.mode;
+  return mode === 'playable_setpiece' || mode === 'non_blocking_overlay';
+}
+
+export function isModalBlockingPhase(phase: GamePhase, pveState?: PackedPveState | null): boolean {
+  if (isWalkableTownPhase(phase, pveState)) return false;
+  if (isInteractiveCutsceneActive(pveState)) return false;
   return MODAL_BLOCKING_PHASES.has(phase);
 }
 

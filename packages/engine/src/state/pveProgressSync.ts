@@ -1,8 +1,8 @@
 import {
   DEFAULT_CAMPAIGN_MISSION_ID,
   EASTER_EGG_IDS,
-  clamp,
   computeSquadRelicBonuses,
+  createInitialEpochState,
   getInitialUnlockedMapNodeIds,
   isCampaignMissionId,
   isMainChapterId,
@@ -26,14 +26,11 @@ import {
   type PveWorldRuntimeState,
   type WorldState,
 } from '../sim/world.js';
+import { cloneEpochState } from './epochTransition.js';
 import type { PveAsyncEpochState } from './pveRuntimeHooks.js';
-import { mergeSyncedTownProgress } from './pveTownSync.js';
+import { mergeSyncedStoreProgress } from './pveTownSync.js';
 import { enterPveCampaignVictory, type PveTransitionContext } from './pveTransitions.js';
-import {
-  isValidWorldMapNodeId,
-  recomputeUnlockedMapNodes,
-  type PersistentWorldMapStore,
-} from './pveWorldMap.js';
+import type { PersistentWorldMapStore } from './pveWorldMap.js';
 import type { RoomRosterManager } from './roomRoster.js';
 import type { CampaignProgressSyncInput, PveActionResult } from './types.js';
 
@@ -76,6 +73,8 @@ export function createInitialPveDirectorState(): {
       activeBounties: [],
       completedBountyIds: [],
       purchasedCurioIds: [],
+      epochState: createInitialEpochState(),
+      pvpSketchBrawlMatches: 0,
     },
     epochs: {
       storyEpoch: null,
@@ -119,6 +118,7 @@ export function snapshotPersistentCampaignProgress(
     activeBounties: store.activeBounties.map(cloneBountyProgress),
     completedBountyIds: [...store.completedBountyIds],
     purchasedCurioIds: [...store.purchasedCurioIds],
+    epochState: cloneEpochState(store.epochState),
   };
 }
 
@@ -147,6 +147,7 @@ export function syncTrackersAndStoreFromWorld(
   store.activeBounties = pve.activeBounties.map(cloneBountyProgress);
   store.completedBountyIds = [...pve.completedBountyIds];
   store.purchasedCurioIds = [...pve.purchasedCurioIds];
+  store.epochState = cloneEpochState(pve.epochState);
   for (const [id, prog] of Object.entries(pve.heroProgress)) {
     store.heroProgress[id] = cloneHeroProgress(prog);
   }
@@ -176,6 +177,7 @@ export function buildLobbyPveStateFallback(
     activeBounties: store.activeBounties.map(cloneBountyProgress),
     completedBountyIds: [...store.completedBountyIds],
     purchasedCurioIds: [...store.purchasedCurioIds],
+    epochState: cloneEpochState(store.epochState),
   };
 }
 
@@ -204,44 +206,7 @@ export function mergeSyncedCampaignProgress(
     }
   }
   if (!store) return;
-
-  if (progress.partyGold !== undefined) {
-    store.partyGold = Math.max(store.partyGold, clamp(Math.trunc(progress.partyGold), 0, 999999));
-  }
-  if (progress.completedNodeIds) {
-    for (const nid of progress.completedNodeIds) {
-      if (isValidWorldMapNodeId(nid) && !store.completedNodeIds.includes(nid)) {
-        store.completedNodeIds.push(nid);
-      }
-    }
-  }
-  if (progress.unlockedNodeIds) {
-    for (const nid of progress.unlockedNodeIds) {
-      if (isValidWorldMapNodeId(nid) && !store.unlockedNodeIds.includes(nid)) {
-        store.unlockedNodeIds.push(nid);
-      }
-    }
-  }
-  const recomputed = recomputeUnlockedMapNodes(
-    store.completedNodeIds,
-    completedChapters,
-    completedSideQuests,
-    store.unlockedNodeIds,
-  );
-  store.completedNodeIds = recomputed.completedNodeIds;
-  store.unlockedNodeIds = recomputed.unlockedNodeIds;
-
-  if (progress.heroProgress && syncPlayerId) {
-    store.heroProgress[syncPlayerId] = cloneHeroProgress(progress.heroProgress);
-  }
-  if (progress.forgedGear) {
-    for (const gear of progress.forgedGear) {
-      if (!store.forgedGear.some((g) => g.id === gear.id) && store.forgedGear.length < 24) {
-        store.forgedGear.push({ ...gear });
-      }
-    }
-  }
-  mergeSyncedTownProgress(store, progress);
+  mergeSyncedStoreProgress(store, completedChapters, completedSideQuests, progress, syncPlayerId);
 }
 
 export function resolveNextChapterMission(
@@ -302,7 +267,9 @@ export function syncCampaignProgressAction(
   if (world.phase !== 'LOBBY_WARMUP') return { ok: false, reason: 'INVALID_PHASE' };
   const isHost = roster.isAuthorizedHost(playerId);
   const isPerPlayerV2HeroSync =
-    (progress.schemaVersion === 2 || progress.schemaVersion === 3) &&
+    (progress.schemaVersion === 2 ||
+      progress.schemaVersion === 3 ||
+      progress.schemaVersion === 4) &&
     progress.heroProgress !== undefined &&
     findPlayer(world, playerId) !== undefined;
   if (!isHost && !isPerPlayerV2HeroSync) {

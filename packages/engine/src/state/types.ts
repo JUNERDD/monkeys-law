@@ -1,7 +1,9 @@
 import type {
   ActiveRuleSlot,
+  AllTownNpcId,
   CampaignMissionId,
   CampaignRelicId,
+  ConservedEpochState,
   CrossroadsEncounterId,
   DifficultyLevel,
   EasterEggId,
@@ -10,25 +12,71 @@ import type {
   ForgedPveGear,
   GamePhase,
   HeroPveProgress,
+  InteractTownPropMessage,
+  LlmStatusSummary,
   MainChapterId,
+  MatchAward,
   ModRuntimePort,
+  OracleProphecySnapshot,
   PackedCrossroadsResolution,
   PackedPveBountyProgress,
   PveBountyId,
   PveCurioOfferId,
-  PveNpcId,
+  PveShopItemKind,
+  PveStatKey,
   PveTownBuffId,
   RoomConfig,
+  RoomConfigPatch,
+  RoomStatePayload,
+  RoundSummary,
   RuleCardMeta,
+  RuleDeckEntry,
+  RuleDeckSnapshot,
   RuleEvictReason,
+  SensoryEvent,
   ServerSnapshot,
   SideQuestId,
+  SketchCommitPayload,
+  SketchVectorDef,
+  SkipStageCutsceneMessage,
   StoryDialogueLine,
+  TownMoveIntentMessage,
   WishSlotStatus,
 } from '@monkeys-law/shared';
 import type { BreakerTripEvent } from '../sim/circuitBreaker.js';
 import type { StepResult } from '../sim/step.js';
 import type { PlayerState } from '../sim/world.js';
+
+export type {
+  ActiveRuleSlot,
+  AllTownNpcId,
+  CampaignMissionId,
+  CampaignRelicId,
+  ConservedEpochState,
+  FighterId,
+  GamePhase,
+  InteractTownPropMessage,
+  LlmStatusSummary,
+  MatchAward,
+  ModRuntimePort,
+  OracleProphecySnapshot,
+  PveBountyId,
+  PveCurioOfferId,
+  PveShopItemKind,
+  PveStatKey,
+  PveTownBuffId,
+  RoomConfig,
+  RoomConfigPatch,
+  RoomStatePayload,
+  RoundSummary,
+  RuleDeckEntry,
+  RuleDeckSnapshot,
+  SensoryEvent,
+  SketchCommitPayload,
+  SkipStageCutsceneMessage,
+  TownMoveIntentMessage,
+  WishSlotStatus,
+};
 
 export interface CompiledRuleInput {
   readonly meta: RuleCardMeta;
@@ -102,11 +150,13 @@ export interface CampaignProgressSyncInput {
   readonly completedNodeIds?: readonly string[];
   readonly heroProgress?: HeroPveProgress;
   readonly forgedGear?: readonly ForgedPveGear[];
-  readonly talkedNpcIds?: readonly PveNpcId[];
+  readonly talkedNpcIds?: readonly AllTownNpcId[];
   readonly activeTownBuff?: PveTownBuffId;
   readonly activeBounties?: readonly PackedPveBountyProgress[];
   readonly completedBountyIds?: readonly PveBountyId[];
   readonly purchasedCurioIds?: readonly PveCurioOfferId[];
+  readonly epochState?: ConservedEpochState;
+  readonly profileId?: string;
 }
 
 export interface DynamicStoryBriefingInput {
@@ -132,7 +182,7 @@ export interface BossBanterInput {
   readonly bossActorId: string;
   readonly text: string;
   readonly textZh: string;
-  readonly tone?: 'taunt' | 'panic' | 'chronicler';
+  readonly tone?: 'taunt' | 'panic' | 'chronicler' | 'paradox' | 'awakening';
   readonly source: 'gemini' | 'fallback';
 }
 
@@ -251,6 +301,12 @@ export type MatchSideEffect =
       readonly bossHpPct: number;
       readonly chronicleSummary?: string;
       readonly epoch: string;
+    }
+  | {
+      readonly type: 'SKETCH_DEFINED';
+      readonly sketch: SketchVectorDef;
+      readonly peelX?: number;
+      readonly peelY?: number;
     };
 
 export interface MatchTickResult {

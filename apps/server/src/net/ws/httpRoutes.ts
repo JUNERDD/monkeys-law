@@ -6,6 +6,7 @@ import {
   CreateRoomResponseSchema,
   GetDeckResponseSchema,
 } from '@monkeys-law/shared';
+import { isValidEpochProfileId } from '../../api/epochStore.js';
 import { extractClientNetworkContext } from '../../config.js';
 import { createProviderRouteHandler } from '../../providers/providerRoutes.js';
 import type { HttpWsServerDeps } from '../wsHandler.js';
@@ -68,7 +69,17 @@ export function createHttpRequestHandler(
       })
     : null;
 
-  const serveStaticSpa = createStaticSpaHandler(deps.config.staticWebDir, { nowMs });
+  const configWithStaticCors = deps.config as typeof deps.config & {
+    readonly staticCorsOrigin?: string | undefined;
+  };
+  const staticCorsOrigin =
+    'staticCorsOrigin' in configWithStaticCors
+      ? configWithStaticCors.staticCorsOrigin
+      : process.env['STATIC_CORS_ORIGIN'];
+  const serveStaticSpa = createStaticSpaHandler(deps.config.staticWebDir, {
+    nowMs,
+    staticCorsOrigin,
+  });
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const method = (req.method ?? 'GET').toUpperCase();
@@ -212,7 +223,24 @@ export function createHttpRequestHandler(
       return;
     }
 
-    // 5. POST / DELETE /api/rooms/:code/llm-config (Host RAM-Only BYOK)
+    // 5. GET /api/epoch/:profileId (Read-Only ConservedEpochState + Sketch-Brawl Counter)
+    const getEpochMatch = /^\/api\/epoch\/([^/]+)\/?$/.exec(pathname);
+    if (method === 'GET' && getEpochMatch?.[1]) {
+      const profileId = safeDecodePathSegment(getEpochMatch[1]);
+      if (!profileId || !isValidEpochProfileId(profileId)) {
+        sendApiError(res, 400, 'INVALID_REQUEST', 'Invalid epoch profile identifier.');
+        return;
+      }
+      const record = deps.epochStore?.getProfile(profileId) ?? null;
+      if (!record) {
+        sendApiError(res, 404, 'NOT_FOUND', 'Epoch profile not found.');
+        return;
+      }
+      sendJson(res, 200, record, { 'cache-control': 'no-store' });
+      return;
+    }
+
+    // 6. POST / DELETE /api/rooms/:code/llm-config (Host RAM-Only BYOK)
     const llmConfigMatch = /^\/api\/rooms\/([^/]+)\/llm-config\/?$/.exec(pathname);
     if (llmConfigMatch?.[1] && (method === 'POST' || method === 'DELETE')) {
       await handleRoomLlmConfigRoute(
@@ -234,7 +262,7 @@ export function createHttpRequestHandler(
     }
 
     // 7. Static Web SPA Serving (`apps/web/dist` when built)
-    if ((method === 'GET' || method === 'HEAD') && pathname !== '/ws') {
+    if ((method === 'GET' || method === 'HEAD' || method === 'OPTIONS') && pathname !== '/ws') {
       if (await serveStaticSpa(req, res, pathname)) {
         return;
       }

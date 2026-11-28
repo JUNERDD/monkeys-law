@@ -69,6 +69,8 @@ export function performPlayerJump(world: WorldState, p: PlayerState): boolean {
     p.fastFalling = false;
     p.canHitCancel = false;
     p.activeWeaponKind = null;
+    p.activeWeaponSketchId = null;
+    p.activeWeaponSketchMeleeSpec = null;
     p.attackDir = null;
     p.pendingSmashChargeRatio = 0;
     p.actionState = 'jump';
@@ -89,6 +91,8 @@ export function performPlayerJump(world: WorldState, p: PlayerState): boolean {
     p.fastFalling = false;
     p.canHitCancel = false;
     p.activeWeaponKind = null;
+    p.activeWeaponSketchId = null;
+    p.activeWeaponSketchMeleeSpec = null;
     p.attackDir = null;
     p.pendingSmashChargeRatio = 0;
     p.actionState = 'jump';

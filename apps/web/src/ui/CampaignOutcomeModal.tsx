@@ -88,7 +88,7 @@ export function CampaignOutcomeModal({
             </span>
           )}
           <ArtImage
-            src="/art/champion-trophy-crest.jpg"
+            src="/art/champion-trophy-crest.webp"
             alt={messages.matchAwards.trophyAlt}
             aspectClassName="h-12 w-12 aspect-square"
             className={`shrink-0 overflow-hidden rounded-xl border-[2.5px] border-[#181412] bg-[#14100c] shadow-[0_3px_0_#0d0a08] ${

@@ -14,12 +14,19 @@ import { ATTACK_DIRS, KO_TYPES, PLAYER_ACTION_STATES, PLAYER_LIFECYCLES } from '
 import type { PackedPlayer } from '../snapshot.js';
 import { bitMask, optMask, type BinaryReader, type BinaryWriter } from './io.js';
 import type { CachedPlayerStatic } from './snapshotDeltaTypes.js';
+import {
+  PLAYER_OPT_EXT_RESERVED_MASK,
+  computePlayerOptExt,
+  readPlayerOptExtFields,
+  writePlayerOptExtFields,
+} from './snapshotPlayerOptExt.js';
 
 // ---------------------------------------------------------------------------
 // Split Static / Dynamic Player Codec for `0x93` Roster Deduplication
 // ---------------------------------------------------------------------------
 
-const MAX_DYNAMIC_OPT_MASK = 0x01ffffff; // 25 dynamic optional fields (bits 0..24)
+const DELTA_HAS_EXT_OPT_MASK = 1 << 27;
+const MAX_DYNAMIC_OPT_MASK = 0x0fffffff; // bits 0..26 dynamic + bit 27 HAS_EXT_OPT_MASK
 
 export function writePlayerStatic(w: BinaryWriter, p: PackedPlayer): void {
   w.u8(
@@ -72,6 +79,7 @@ export function readPlayerStatic(r: BinaryReader): CachedPlayerStatic | null {
 }
 
 export function writePlayerDynamic(w: BinaryWriter, p: PackedPlayer): void {
+  const optExt = computePlayerOptExt(p);
   w.u8(
     bitMask(
       p.connected,
@@ -84,7 +92,7 @@ export function writePlayerDynamic(w: BinaryWriter, p: PackedPlayer): void {
       p.badgeEmoji !== null,
     ),
   );
-  w.vu(
+  const dynOpt =
     optMask(
       p.upSpecialCooldownRatio,
       p.downSpecialCooldownRatio,
@@ -111,8 +119,11 @@ export function writePlayerDynamic(w: BinaryWriter, p: PackedPlayer): void {
       p.speedMult,
       p.jumpMult,
       p.gravityMult,
-    ),
-  );
+      p.chalk,
+      p.heldSketchId,
+    ) | (optExt !== 0 ? DELTA_HAS_EXT_OPT_MASK : 0);
+  w.vu(dynOpt);
+  if (optExt !== 0) w.u16(optExt);
 
   w.en(p.lifecycle, PLAYER_LIFECYCLES);
   w.en(p.actionState, PLAYER_ACTION_STATES);
@@ -160,12 +171,20 @@ export function writePlayerDynamic(w: BinaryWriter, p: PackedPlayer): void {
   if (p.speedMult !== undefined) w.num(p.speedMult);
   if (p.jumpMult !== undefined) w.num(p.jumpMult);
   if (p.gravityMult !== undefined) w.num(p.gravityMult);
+  if (p.chalk !== undefined) w.num(p.chalk);
+  if (p.heldSketchId !== undefined) w.str(p.heldSketchId);
+  writePlayerOptExtFields(w, p, optExt);
 }
 
 export function readPlayerDynamic(r: BinaryReader, stat: CachedPlayerStatic): PackedPlayer | null {
   const bf = r.u8();
   const opt = r.vu();
   if (!r.check(opt <= MAX_DYNAMIC_OPT_MASK)) return null;
+  const hasOptExt = (opt & DELTA_HAS_EXT_OPT_MASK) !== 0;
+  const optExt = hasOptExt ? r.u16() : 0;
+  if (hasOptExt && !r.check(optExt !== 0 && (optExt & PLAYER_OPT_EXT_RESERVED_MASK) === 0)) {
+    return null;
+  }
 
   const lifecycle = r.en(PLAYER_LIFECYCLES);
   const actionState = r.en(PLAYER_ACTION_STATES);
@@ -249,6 +268,9 @@ export function readPlayerDynamic(r: BinaryReader, stat: CachedPlayerStatic): Pa
   if (opt & (1 << 22)) p.speedMult = r.numIn(0, 10, true);
   if (opt & (1 << 23)) p.jumpMult = r.numIn(0, 10, true);
   if (opt & (1 << 24)) p.gravityMult = r.numIn(0, 10);
+  if (opt & (1 << 25)) p.chalk = r.numIn(0, 100);
+  if (opt & (1 << 26)) p.heldSketchId = r.str(1, 32);
+  readPlayerOptExtFields(r, p, optExt);
 
   return r.failed ? null : p;
 }

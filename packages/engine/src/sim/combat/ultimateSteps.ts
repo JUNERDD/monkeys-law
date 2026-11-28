@@ -6,6 +6,7 @@ import {
   type PlayerState,
   type WorldState,
 } from '../world.js';
+import { stepChallengerUltimate } from './challengerUltimates.js';
 import {
   pushCoalescedShake,
   spawnEngineProjectile,
@@ -286,6 +287,13 @@ export function stepPlayerUltimate(
     case 'blossom_tempest':
     case 'sovereign_beam':
       // Zone / beam entities drive their own pulses and telegraph->active fire!
+      break;
+
+    case 'valkyrie_mach_bridge':
+    case 'audit_proof_overload':
+    case 'verdict_of_open_eyes':
+    case 'grand_ledger_rewrite':
+      stepChallengerUltimate(world, player, def, events);
       break;
   }
 }

@@ -1,3 +1,4 @@
+import { CAMP_DIALOGUES_EARLY } from './campDialoguesEarly.js';
 import { buildScrollStage, mt, plat, pr, reinf, sp } from './scrollStageHelpers.js';
 import type { PveScrollStageSpec } from './scrollStageTypes.js';
 
@@ -39,7 +40,12 @@ export const PVE_SCROLL_STAGES_PART1: readonly PveScrollStageSpec[] = [
       lockMaxX: 4980,
       kind: 'wayfarer_camp',
       props: [pr('crate', 4100, -70), pr('treasure_chest', 4640, 75)],
-      campEncounter: { npcId: 'elder_rowan', healPct: 0.35, bonusGold: 45 },
+      campEncounter: {
+        npcId: 'elder_rowan',
+        healPct: 0.35,
+        bonusGold: 45,
+        ...CAMP_DIALOGUES_EARLY.ch1_crownhold_keep,
+      },
       spawns: [sp('ironpaw_raider', 'minion', 2, 1), sp('bomb_goblin', 'minion', 1, -1)],
     },
     {
@@ -107,6 +113,7 @@ export const PVE_SCROLL_STAGES_PART1: readonly PveScrollStageSpec[] = [
         healPct: 0.4,
         bonusGold: 50,
         grantBuffId: 'hearth_stew',
+        ...CAMP_DIALOGUES_EARLY.ch_1b_river_rapids,
       },
       spawns: [sp('bomb_goblin', 'minion', 2, 1), sp('vine_stalker', 'minion', 1, -1)],
     },
@@ -133,7 +140,7 @@ export const PVE_SCROLL_STAGES_PART1: readonly PveScrollStageSpec[] = [
       hazard: 'rapid_current',
       props: [pr('treasure_chest', 7700, 85), pr('crate', 8620, -60)],
       elevatedPlatforms: [plat(7960, 82, 240), plat(8560, 82, 240)],
-      spawns: [sp('siege_brute', 'boss', 1, 1), sp('bomb_goblin', 'minion', 2, -1, 5)],
+      spawns: [sp('brigand_weld', 'boss', 1, 1), sp('bomb_goblin', 'minion', 2, -1, 5)],
       reinforcementWaves: [reinf(11, [sp('vine_stalker', 'minion', 2, 1)])],
     },
   ]),
@@ -171,6 +178,7 @@ export const PVE_SCROLL_STAGES_PART1: readonly PveScrollStageSpec[] = [
         healPct: 0.35,
         bonusGold: 55,
         grantBuffId: 'stormbrew_tea',
+        ...CAMP_DIALOGUES_EARLY.ch2_emerald_canopy,
       },
       spawns: [sp('vine_stalker', 'minion', 3, 1)],
     },
@@ -228,7 +236,12 @@ export const PVE_SCROLL_STAGES_PART1: readonly PveScrollStageSpec[] = [
       lockMaxX: 5620,
       kind: 'wayfarer_camp',
       props: [pr('pillar', 4620, -65), pr('treasure_chest', 5240, 75)],
-      campEncounter: { npcId: 'warden_kael', healPct: 0.35, bonusGold: 60 },
+      campEncounter: {
+        npcId: 'warden_kael',
+        healPct: 0.35,
+        bonusGold: 60,
+        ...CAMP_DIALOGUES_EARLY.ch3_sky_citadel,
+      },
       spawns: [sp('frost_sentinel', 'minion', 2, 1), sp('bomb_goblin', 'minion', 1, -1)],
     },
     {

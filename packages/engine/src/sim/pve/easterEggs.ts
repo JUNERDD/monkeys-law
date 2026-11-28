@@ -90,8 +90,14 @@ export function triggerOracleMonolith(
   pve.oracleTriggered = true;
   pve.oracleProphecy = buildFallbackOracleProphecy(world);
 
-  // +40% Ultimate Charge to all alive heroes
+  // +40% Ultimate Charge to all alive heroes & record heroes remembered by the Oracle across rewinds
   for (const hero of getActiveHeroPlayers(world)) {
+    if (
+      !pve.epochState.oracleRememberedHeroIds.includes(hero.fighterId) &&
+      pve.epochState.oracleRememberedHeroIds.length < 10
+    ) {
+      pve.epochState.oracleRememberedHeroIds.push(hero.fighterId);
+    }
     if (hero.lifecycle === 'ALIVE') {
       grantHeroUltCharge(world, hero, 40);
     }

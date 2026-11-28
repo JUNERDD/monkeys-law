@@ -53,6 +53,10 @@ export const ZH_CN_GAMEPLAY_MESSAGES: GameplayMessages = {
     aiChaosWishes: 'AI 混乱许愿',
     pureDeckReplay: '纯卡组重玩',
     pureDeckReplayDesc: '跳过许愿阶段并锁定当前卡组',
+    sketchDisplayMode: '灵墨画风显示',
+    sketchDisplayModeDesc: '规范化将手绘重绘为漫画风安全剪影；原始笔触保留玩家真实手绘线条',
+    sketchStyleStylized: '规范化',
+    sketchStyleRaw: '原始笔触',
   },
   wishModal: {
     titleCompose: '改写竞技场规则',
@@ -145,6 +149,8 @@ export const ZH_CN_GAMEPLAY_MESSAGES: GameplayMessages = {
     skill2Short: '↑K',
     skill3Short: 'I',
     ultShort: 'U',
+    chalkShort: '灵墨',
+    chalkDrawHint: '按住 V 拖拽绘制 · B 换色',
   },
   matchAwards: {
     title: '最终领奖台与奖项',

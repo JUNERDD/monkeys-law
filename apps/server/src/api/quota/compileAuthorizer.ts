@@ -90,6 +90,9 @@ export function createByokCompileAuthorizer(params: {
     buildAdapter,
   } = params;
   const isNarrative = category === 'narrative';
+  if (ctx.isHostConnected && !ctx.isHostConnected()) {
+    return { tier: 'fallback_only', fallbackOnly: true, fallbackReason: 'host_disconnected' };
+  }
   const initialSnap = ctx.vault.getCredentialsSnapshot();
   if (!initialSnap) {
     return { tier: 'fallback_only', fallbackOnly: true, fallbackReason: 'byok_unavailable' };
@@ -103,6 +106,9 @@ export function createByokCompileAuthorizer(params: {
     fallbackOnly: false,
     byokSignal,
     beforeAttempt: (attempt: 1 | 2): BeforeAttemptResult => {
+      if (ctx.isHostConnected && !ctx.isHostConnected()) {
+        return { ok: false, reason: 'host_disconnected' };
+      }
       if (!ctx.vault.isGenerationActive(pinnedGeneration)) {
         return { ok: false, reason: 'byok_revoked_or_rotated' };
       }

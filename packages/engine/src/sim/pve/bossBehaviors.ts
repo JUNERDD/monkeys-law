@@ -13,6 +13,7 @@ import {
   type WorldState,
 } from '../world.js';
 import { BELT_AOE_Z_TOLERANCE, isWithinZLane } from './beltScroll.js';
+import { executeExpansionBossPattern } from './bossExpansionPatterns.js';
 
 /**
  * Emits a deduplicated `PVE_BOSS_BANTER_REQUESTED` side effect when a boss is active
@@ -189,6 +190,15 @@ export function stepBossChoreography(world: WorldState, events: TickPhysicsEvent
     boss.bossActionCooldownSec = baseCd * boss.pveCooldownMult;
     const pattern = boss.bossPatternIdx % 3;
     boss.bossPatternIdx += 1;
+
+    if (
+      executeExpansionBossPattern(world, boss, target, pattern, events, {
+        fireSlam: fireBossShockwaveSlam,
+        fireFan: fireBossProjectileFan,
+      })
+    ) {
+      continue;
+    }
 
     if (pattern === 0) {
       // Pattern A: Choreographed lane charge + shockwave slam

@@ -62,17 +62,22 @@ export function dispatchModHook<H extends ModHookName>(
   const wasmMemBefore = getWasmMemoryByteLength(wasmModule);
 
   let hookArg: QuickJSHandle | null = null;
+  let ownsHookArg = false;
   let worldArg: QuickJSHandle | null = null;
   let eventArg: QuickJSHandle | null = null;
   let startMs = performance.now();
 
   try {
-    hookArg = context.newString(hook);
+    const cachedHook = entry.hookHandles.get(hook);
+    if (cachedHook !== undefined && cachedHook.alive) {
+      hookArg = cachedHook;
+    } else {
+      hookArg = context.newString(hook);
+      ownsHookArg = true;
+    }
     worldArg = context.newString(worldJson);
-    const args: QuickJSHandle[] = [hookArg, worldArg];
     if (event !== undefined) {
       eventArg = context.newString(JSON.stringify(event));
-      args.push(eventArg);
     }
 
     // Start CPU budget right at guest entry so host string marshaling doesn't eat guest budget
@@ -81,7 +86,10 @@ export function dispatchModHook<H extends ModHookName>(
     interrupt.oomExceeded = false;
     interrupt.deadlineMs = startMs + config.hookCpuHardMs;
 
-    const callResult = context.callFunction(dispatchFn, context.undefined, args);
+    const callResult =
+      eventArg !== null
+        ? context.callFunction(dispatchFn, context.undefined, hookArg, worldArg, eventArg)
+        : context.callFunction(dispatchFn, context.undefined, hookArg, worldArg);
     const cpuMs = Math.max(0, performance.now() - startMs);
     interrupt.deadlineMs = 0;
 
@@ -138,10 +146,7 @@ export function dispatchModHook<H extends ModHookName>(
         );
       }
 
-      return parseSandboxEnvelope(rawRead.value, cpuMs, {
-        maxCommands: config.maxCommandsPerTick,
-        maxBatchBytes: config.maxBatchBytes,
-      });
+      return parseSandboxEnvelope(rawRead.value, cpuMs, config.envelopeParseOptions);
     } finally {
       callResult.dispose();
     }
@@ -154,7 +159,7 @@ export function dispatchModHook<H extends ModHookName>(
     interrupt.deadlineMs = 0;
     interrupt.interrupted = false;
     interrupt.oomExceeded = false;
-    if (hookArg !== null && hookArg.alive) {
+    if (ownsHookArg && hookArg !== null && hookArg.alive) {
       hookArg.dispose();
     }
     if (worldArg !== null && worldArg.alive) {

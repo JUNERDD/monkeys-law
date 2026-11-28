@@ -1,6 +1,27 @@
 import type { QuickJSContext, QuickJSHandle } from 'quickjs-emscripten';
 import type { BoundedStringReadResult } from './types.js';
 
+const EMPTY_CMDS_JSON = '{"cmds":[]}';
+const EMPTY_CMDS_BYTES = [123, 34, 99, 109, 100, 115, 34, 58, 91, 93, 125] as const;
+const EMPTY_CMDS_READ_RESULT: BoundedStringReadResult = Object.freeze({
+  ok: true,
+  value: EMPTY_CMDS_JSON,
+  byteLength: EMPTY_CMDS_BYTES.length,
+  truncated: false,
+});
+
+function isEmptyCmdsEnvelope(heap: Uint8Array, ptr: number, byteLength: number): boolean {
+  if (byteLength !== EMPTY_CMDS_BYTES.length) {
+    return false;
+  }
+  for (let i = 0; i < EMPTY_CMDS_BYTES.length; i++) {
+    if (heap[ptr + i] !== EMPTY_CMDS_BYTES[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 interface QuickJsContextFfiInternals {
   readonly ctx: { readonly value: number };
   readonly ffi: {
@@ -101,6 +122,10 @@ export function readBoundedGuestString(
         const safeLen = alignUtf8TruncationBoundary(heap, cstrPtr, maxBytes);
         const partial = internals.module.UTF8ToString(cstrPtr, safeLen);
         return { ok: true, value: partial, byteLength: safeLen, truncated: true };
+      }
+
+      if (isEmptyCmdsEnvelope(heap, cstrPtr, byteLength)) {
+        return EMPTY_CMDS_READ_RESULT;
       }
 
       const decoded = internals.module.UTF8ToString(cstrPtr, byteLength);

@@ -4,6 +4,7 @@ import type { GraphicsQualityTier, GraphicsSettings } from '../../render/graphic
 import { ArenaIcon } from '../icons.js';
 import { ModalFrame } from '../primitives.js';
 import { GraphicsSettingsPanel } from '../shared/GraphicsSettingsPanel.js';
+import { TouchControlsSettingsSection } from '../touch/TouchControlsSettingsSection.js';
 
 export const DISPLAY_SETTINGS_MODAL_TITLE_ID = 'start-display-settings-title';
 
@@ -43,12 +44,17 @@ export function DisplaySettingsModal({
         </button>
       }
     >
-      <GraphicsSettingsPanel
-        settings={settings}
-        autoEffectiveTier={autoEffectiveTier}
-        detectedHardwareTier={detectedHardwareTier}
-        onChangeSettings={onChangeSettings}
-      />
+      <div className="space-y-5">
+        <GraphicsSettingsPanel
+          settings={settings}
+          autoEffectiveTier={autoEffectiveTier}
+          detectedHardwareTier={detectedHardwareTier}
+          onChangeSettings={onChangeSettings}
+        />
+        <div className="border-t-2 border-[#181412] pt-4">
+          <TouchControlsSettingsSection compact />
+        </div>
+      </div>
     </ModalFrame>
   );
 }

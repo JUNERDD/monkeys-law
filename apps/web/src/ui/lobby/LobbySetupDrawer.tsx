@@ -127,7 +127,13 @@ export function LobbySetupDrawer({
           onClose();
         }
       }}
-      className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-[var(--surface-scrim-matte)] p-3 sm:p-5"
+      style={{
+        paddingTop: 'max(12px, env(safe-area-inset-top, 0px))',
+        paddingBottom: 'max(12px, env(safe-area-inset-bottom, 0px))',
+        paddingLeft: 'max(12px, env(safe-area-inset-left, 0px))',
+        paddingRight: 'max(12px, env(safe-area-inset-right, 0px))',
+      }}
+      className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-[var(--surface-scrim-matte)] sm:p-5"
     >
       <div
         role="dialog"
@@ -136,7 +142,7 @@ export function LobbySetupDrawer({
         data-lobby-drawer="setup"
         data-modal-layer="modal"
         data-testid="lobby-settings-dialog"
-        className="va-pop-in relative flex h-[min(760px,calc(100dvh-64px))] w-[min(1080px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border-[3px] border-[#181412] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 md:flex-row"
+        className="va-pop-in relative flex h-[min(760px,calc(100dvh-24px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))] w-[min(1080px,calc(100vw-24px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))] flex-col overflow-hidden rounded-2xl border-[3px] border-[#181412] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 md:flex-row"
       >
         <div
           aria-hidden="true"

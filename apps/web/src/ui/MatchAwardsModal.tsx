@@ -4,17 +4,15 @@ import type {
   MatchAward,
   RoomPlayerSummary,
 } from '@monkeys-law/shared';
-import { useState } from 'react';
 import type { JSX } from 'react';
-import { localizeRuleCard, localizeServerError, useI18n } from '../i18n/index.js';
-import { ApiClientError } from '../transport/GameTransport.js';
+import { useI18n } from '../i18n/index.js';
 import { AwardsGrid } from './awards/AwardsGrid.js';
+import { buildDeckShareUrl, DeckShareSection } from './awards/DeckShareSection.js';
 import { formatCampaignElapsed } from './CampaignOutcomeModal.js';
 import { ArenaIcon, FighterAvatar } from './icons.js';
 import { ArtImage, ModalFrame } from './primitives.js';
-import { useClipboardCopy } from './shared/timeoutRegistry.js';
 
-export { formatCampaignElapsed };
+export { buildDeckShareUrl, formatCampaignElapsed };
 
 export interface MatchAwardsModalProps {
   readonly roomId: string;
@@ -24,6 +22,7 @@ export interface MatchAwardsModalProps {
   readonly awards: readonly MatchAward[];
   readonly activeRules: readonly ActiveRuleSlot[];
   readonly isHost: boolean;
+  readonly isLocalSolo?: boolean;
   readonly onSaveDeck: (roomId: string, matchId: string) => Promise<CreateDeckResponse>;
   readonly onPlayAgain: (mode: 'replay' | 'remix') => void;
   readonly onLeaveRoom?: () => void;
@@ -37,51 +36,16 @@ export function MatchAwardsModal({
   awards,
   activeRules,
   isHost,
+  isLocalSolo = false,
   onSaveDeck,
   onPlayAgain,
   onLeaveRoom,
 }: MatchAwardsModalProps): JSX.Element {
-  const { locale, messages } = useI18n();
-  const [savingDeck, setSavingDeck] = useState(false);
-  const [shareUrl, setShareUrl] = useState<string | null>(null);
-  const [shareError, setShareError] = useState<string | null>(null);
-  const { copied, copy: copyShareLink, timers } = useClipboardCopy(2000);
+  const { messages } = useI18n();
 
   const ranked = [...players].sort((a, b) => b.score - a.score);
   const topThree = ranked.slice(0, 3);
-  const canShareDeck = activeRules.length > 0;
   const clampedTime = Math.max(0, Math.ceil(timeLeftSec));
-
-  const handleShareDeck = async () => {
-    setShareError(null);
-    if (shareUrl) {
-      await copyShareLink(shareUrl, 2000);
-      return;
-    }
-
-    setSavingDeck(true);
-    try {
-      const res = await onSaveDeck(roomId, matchId);
-      if (timers.isDisposed) return;
-      const origin = typeof window !== 'undefined' ? window.location.origin : '';
-      const fullUrl = `${origin}/?deck=${encodeURIComponent(res.deckId)}`;
-      setShareUrl(fullUrl);
-      await copyShareLink(fullUrl, 2400);
-    } catch (err: unknown) {
-      if (timers.isDisposed) return;
-      const msg =
-        err instanceof ApiClientError
-          ? localizeServerError(err.code, err.message, locale)
-          : err instanceof Error
-            ? localizeServerError(undefined, err.message, locale)
-            : messages.matchAwards.saveDeckFailed;
-      setShareError(msg);
-    } finally {
-      if (!timers.isDisposed) {
-        setSavingDeck(false);
-      }
-    }
-  };
 
   return (
     <ModalFrame
@@ -90,7 +54,7 @@ export function MatchAwardsModal({
       subtitle={messages.matchAwards.returningIn(clampedTime)}
       headerRight={
         <ArtImage
-          src="/art/champion-trophy-crest.jpg"
+          src="/art/champion-trophy-crest.webp"
           alt={messages.matchAwards.trophyAlt}
           aspectClassName="h-14 w-14 aspect-square"
           className="shrink-0 overflow-hidden rounded-xl border-[2.5px] border-[#181412] bg-[#14100c] shadow-[0_3px_0_#0d0a08] ring-1 ring-inset ring-[#f4c430]/70"
@@ -205,56 +169,14 @@ export function MatchAwardsModal({
 
       <AwardsGrid awards={awards} />
 
-      <section className="mt-5 rounded-xl border-2 border-[#181412] bg-gradient-to-b from-[#211a14] to-[#15110d] p-4 shadow-[0_3px_0_#0d0a08] ring-1 ring-inset ring-[#d4a44a]/32">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <h3 className="va-text-body font-extrabold text-[#fff8e6]">
-              {messages.matchAwards.shareDeckTitle(activeRules.length)}
-            </h3>
-            <p className="va-text-sm mt-0.5 text-[#cbb996]">{messages.matchAwards.shareDeckDesc}</p>
-          </div>
-          <button
-            type="button"
-            disabled={!canShareDeck || savingDeck}
-            onClick={() => void handleShareDeck()}
-            className="va-hardware-switch va-text-sm inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 font-extrabold text-[#fde68a] disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <ArenaIcon name={copied ? 'check' : 'share'} size={15} />
-            <span>
-              {savingDeck
-                ? messages.matchAwards.savingDeck
-                : copied
-                  ? messages.matchAwards.linkCopied
-                  : shareUrl
-                    ? messages.matchAwards.copyDeckLink
-                    : messages.matchAwards.sharePlayableDeck}
-            </span>
-          </button>
-        </div>
-
-        {activeRules.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {activeRules.map((slot) => (
-              <span
-                key={slot.rule.id}
-                className="va-stamped-tag rounded-[6px] px-2 py-0.5 text-[11px] font-bold text-[#f0e4cc]"
-              >
-                {localizeRuleCard(slot.rule, locale).title}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {shareUrl && (
-          <div className="va-recessed-well va-text-sm mt-2.5 truncate rounded-lg px-3 py-2 tabular-nums font-semibold text-[#54d6b4]">
-            {shareUrl}
-          </div>
-        )}
-
-        {shareError && (
-          <p className="va-text-sm mt-2 font-bold text-[var(--tone-danger)]">{shareError}</p>
-        )}
-      </section>
+      {!isLocalSolo && (
+        <DeckShareSection
+          roomId={roomId}
+          matchId={matchId}
+          activeRules={activeRules}
+          onSaveDeck={onSaveDeck}
+        />
+      )}
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#d4a44a]/25 pt-4">
         {onLeaveRoom ? (

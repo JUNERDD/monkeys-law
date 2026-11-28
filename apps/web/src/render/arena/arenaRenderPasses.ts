@@ -18,6 +18,7 @@ import {
 } from './arenaBackdropLayers.js';
 import { drawAirWallBarriers } from './airWallBarrierDraw.js';
 import type { ArenaCamera } from './arenaCamera.js';
+import type { ArenaLoreLayers } from './arenaLoreLayers.js';
 import type { ArenaSensoryState } from './arenaSensoryState.js';
 import { drawBeltWorldMidWall } from './beltBiomePanorama.js';
 import { drawBeltScrollRoad, readArenaBeltPlane } from './beltScrollBackdrop.js';
@@ -25,11 +26,15 @@ import { drawCanvasFpsBadge } from './fpsBadgeDraw.js';
 import type { GroundDecalPool } from './groundDecalPool.js';
 import type { KoEffectsDirector } from './koEffectsDirector.js';
 import type { LocalFeedbackController } from './localFeedbackFx.js';
-import { drawOffScreenMagnifiers } from './offscreenMagnifiers.js';
+import {
+  drawOffScreenMagnifiers,
+  resolveOffscreenMagnifierOptions,
+} from './offscreenMagnifiers.js';
 import type { ParticleSystem } from './particleSystem.js';
 import type { SpeechBubblePool } from './speechBubblePool.js';
 import { drawStageMinimap } from './stageMinimap.js';
 import type { ResolvedGraphicsProfile, WorldBounds } from './types.js';
+import { drawSketchWorldOverlays } from '../sketch/sketchOverlayDraw.js';
 
 const ZERO_SHAKE = { shakeX: 0, shakeY: 0 } as const;
 const ZERO_IMPULSE = { x: 0, y: 0 } as const;
@@ -100,6 +105,7 @@ export interface ArenaRenderPassInput {
   readonly profile: ResolvedGraphicsProfile;
   readonly currentFps: number | null;
   readonly packetLossPct: number | null;
+  readonly loreLayers?: ArenaLoreLayers;
 }
 
 export function renderArenaPasses(input: ArenaRenderPassInput): void {
@@ -127,6 +133,7 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     profile,
     currentFps,
     packetLossPct,
+    loreLayers,
   } = input;
   const { arena, players, entities, zones } = frame;
   const props = arena.props ?? [];
@@ -152,9 +159,24 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
 
   const beltPlane = readArenaBeltPlane(arena);
   const hasBeltPlane = beltPlane !== null;
+  const isWalkableTown =
+    !isAttractMode &&
+    frame.pveState?.stageStyle === 'walkable_town' &&
+    Boolean(frame.pveState.currentTownId);
   drawLayer1StageBoundaries(ctx, arena, players, nowMs);
-  drawBeltWorldMidWall(ctx, arena, theme, viewport, dpr, profile);
+  if (!isWalkableTown) drawBeltWorldMidWall(ctx, arena, theme, viewport, dpr, profile);
   drawBeltScrollRoad(ctx, arena, theme, nowMs, viewport, dpr, profile);
+  if (!isAttractMode) {
+    loreLayers?.drawWorldTownBack(
+      ctx,
+      frame,
+      localPlayer,
+      viewport,
+      nowMs,
+      locale,
+      profile.spriteCacheMaxScale,
+    );
+  }
   drawPlatformsLayer(
     ctx,
     arena.platforms,
@@ -175,15 +197,8 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   }
 
   const orderedProps = depthSortIfNeeded(props, scratchSortedProps, hasBeltPlane);
-  drawPropsLayer(
-    ctx,
-    orderedProps,
-    theme,
-    nowMs,
-    viewport,
-    hasBeltPlane,
-    profile.spriteCacheMaxScale,
-  );
+  const maxSpriteScale = profile.spriteCacheMaxScale;
+  drawPropsLayer(ctx, orderedProps, theme, nowMs, viewport, hasBeltPlane, maxSpriteScale);
   scratchSortedProps.length = 0;
 
   const orderedEntities = depthSortIfNeeded(entities, scratchSortedEntities, hasBeltPlane);
@@ -195,11 +210,13 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
       locale,
       viewport,
       hasBeltPlane,
-      profile.spriteCacheMaxScale,
+      maxSpriteScale,
     );
   }
   scratchSortedEntities.length = 0;
 
+  const isCycle2 =
+    frame.pveState?.epochState !== undefined && frame.pveState.epochState.cycle !== 'chronicle_1';
   drawPlayersLayer(
     ctx,
     players,
@@ -209,33 +226,28 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     localActionOverride,
     viewport,
     theme,
-    profile.spriteCacheMaxScale,
+    maxSpriteScale,
+    isCycle2,
   );
+  if (!isAttractMode) loreLayers?.drawWorldTownFront(ctx, frame, viewport, maxSpriteScale);
   koDirector.draw(ctx, nowMs, viewport);
   if (!isAttractMode && (hasBeltPlane || isPve)) {
-    drawAirWallBarriers(
-      ctx,
-      arena,
-      players,
-      theme,
-      nowMs,
-      frame.pveState?.scrollBounds ?? null,
-      viewport,
-    );
+    const scrollBounds = frame.pveState?.scrollBounds ?? null;
+    drawAirWallBarriers(ctx, arena, players, theme, nowMs, scrollBounds, viewport);
   }
 
-  if (!isAttractMode) {
-    localFeedback.drawOverlay(ctx, localPlayer, hasBeltPlane);
-  }
+  if (!isAttractMode) localFeedback.drawOverlay(ctx, localPlayer, hasBeltPlane);
   if (localPlayer && localPlayer.lifecycle === 'ALIVE') {
     drawLocalPlayerChevron(ctx, localPlayer, mascotSprings, nowMs, hasBeltPlane);
   }
-  if (arena.lavaY !== null) {
-    drawLavaHazard(ctx, arena.lavaY, arena.blastZone, nowMs, viewport);
-  }
+  if (arena.lavaY !== null) drawLavaHazard(ctx, arena.lavaY, arena.blastZone, nowMs, viewport);
 
   particleSystem.draw(ctx, viewport);
-  speechBubbles.draw(ctx, viewport);
+  if (!isAttractMode) {
+    drawSketchWorldOverlays(ctx, localPlayer, nowMs, locale);
+    loreLayers?.drawWorldTownBarks(ctx, frame, localPlayer, viewport, nowMs, locale);
+  }
+  if (frame.pveState?.activeCutscene == null) speechBubbles.draw(ctx, viewport);
   ctx.restore();
 
   if (!isAttractMode) {
@@ -247,6 +259,14 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
       frame.pveState !== undefined,
       profile.tier === 'low',
       hasBeltPlane,
+      resolveOffscreenMagnifierOptions(
+        profile,
+        hasBeltPlane,
+        arena,
+        localPlayerId,
+        camera,
+        frame.phase,
+      ),
     );
   }
 
@@ -281,9 +301,10 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     profile.enableBackdropVignette,
   );
   sensory.drawScreenImpactFlash(ctx, camera.width, camera.height, profile.enableScreenShake);
+  loreLayers?.drawScreenOverlays(ctx, camera, frame, nowMs, locale, isAttractMode);
 
   const fpsToShow = profile.showFps && currentFps !== null ? currentFps : null;
-  const lossToShow = profile.showPacketLoss ? (packetLossPct ?? 0) : null;
+  const lossToShow = profile.showPacketLoss && packetLossPct !== null ? packetLossPct : null;
   if (fpsToShow !== null || lossToShow !== null) {
     drawCanvasFpsBadge(
       ctx,
@@ -295,6 +316,5 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
       packetLossPct !== null,
     );
   }
-
   ctx.restore();
 }

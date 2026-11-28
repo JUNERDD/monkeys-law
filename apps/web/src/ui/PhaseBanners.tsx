@@ -1,4 +1,5 @@
 import type {
+  ActiveRuleSlot,
   GamePhase,
   MapId,
   PackedArenaEvent,
@@ -11,6 +12,7 @@ import type {
 import { memo, useCallback, useMemo, useState } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../i18n/index.js';
+import type { InputMode } from '../input/touchCapabilities.js';
 import type { ConnectionState } from '../transport/GameTransport.js';
 import { BossHealthBar, findActiveBoss, hasActiveChapterBoss } from './banners/BossHealthBar.js';
 import { BottomUtilityRail } from './banners/BottomUtilityRail.js';
@@ -23,6 +25,8 @@ import { PveObjectiveHud } from './banners/PveObjectiveHud.js';
 import { TopBroadcastRails } from './banners/TopBroadcastRails.js';
 import { DEFAULT_CAMERA_MODE } from './cameraMode.js';
 import type { CameraMode } from './cameraMode.js';
+import { TouchHudHeader } from './mobile/TouchHudHeader.js';
+import { useTouchHudActive } from './mobile/touchHudMode.js';
 
 export { filterHeroDockPlayers, findActiveBoss, hasActiveChapterBoss };
 export type { AnnouncementToast };
@@ -57,6 +61,9 @@ export interface PhaseBannersProps {
   readonly onDismissError: () => void;
   readonly onOpenCodex?: () => void;
   readonly onOpenMatchMenu?: () => void;
+  readonly activeRules?: readonly ActiveRuleSlot[];
+  readonly sketchEnabled?: boolean;
+  readonly inputMode?: InputMode;
 }
 
 function isHeroOrRoomPlayer(player: RoomPlayerSummary | PackedPlayer): boolean {
@@ -96,8 +103,12 @@ function PhaseBannersInner({
   onDismissError,
   onOpenCodex,
   onOpenMatchMenu,
+  activeRules,
+  sketchEnabled = false,
+  inputMode,
 }: PhaseBannersProps): JSX.Element {
   const { messages } = useI18n();
+  const touchHudActive = useTouchHudActive(inputMode);
   const [controlsOpen, setControlsOpen] = useState(false);
   const handleToggleControls = useCallback(() => {
     setControlsOpen((open) => !open);
@@ -143,6 +154,7 @@ function PhaseBannersInner({
     phase === 'ROUND_END' ||
     phase === 'WAVE_CLEAR';
   const isLobbyPhase = phase === 'LOBBY_WARMUP';
+  const isWalkableTown = phase === 'PVE_TOWN' && pveState?.stageStyle === 'walkable_town';
   const isBeltScrollHud =
     isPveActive && (pveState?.stageStyle === 'belt_scroll' || hasBeltPlane) && isMatchActivePhase;
 
@@ -162,13 +174,45 @@ function PhaseBannersInner({
     );
 
   const activeMapName = activeMapId ? messages.maps[activeMapId].name : null;
+  const showTouchCombatHeader = touchHudActive && isMatchActivePhase;
 
   return (
     <>
-      {activeBoss && <BossHealthBar activeBoss={activeBoss} isBeltScrollHud={isBeltScrollHud} />}
+      {showTouchCombatHeader && (
+        <TouchHudHeader
+          phase={phase}
+          phaseTimeLeftSec={phaseTimeLeftInt}
+          round={round}
+          totalRounds={totalRounds}
+          shrinkWarning={shrinkWarning}
+          suddenDeath={suddenDeath}
+          maxStocks={maxStocks}
+          isPveActive={isPveActive}
+          isBeltScrollHud={isBeltScrollHud}
+          pveState={pveState}
+          localPlayer={localPlayer}
+          resolvedLocalId={resolvedLocalId}
+          heroDockPlayers={heroDockPlayers}
+          activeBoss={activeBoss}
+          hasDownedAlly={hasDownedAlly}
+          {...(activeRules ? { activeRules } : {})}
+          sketchEnabled={sketchEnabled}
+          cameraMode={cameraMode}
+          {...(onChangeCameraMode ? { onChangeCameraMode } : {})}
+          {...(onOpenMatchMenu ? { onOpenMatchMenu } : {})}
+        />
+      )}
+
+      {activeBoss && !showTouchCombatHeader && (
+        <BossHealthBar activeBoss={activeBoss} isBeltScrollHud={isBeltScrollHud} />
+      )}
 
       {isPveActive && pveState && isMatchActivePhase && !isBeltScrollHud && (
-        <PveObjectiveHud pveState={pveState} />
+        <PveObjectiveHud
+          pveState={pveState}
+          touchHudActive={showTouchCombatHeader}
+          hasBossBar={Boolean(activeBoss)}
+        />
       )}
 
       {isPveActive && pveState?.scrollBounds && isMatchActivePhase && (
@@ -199,6 +243,8 @@ function PhaseBannersInner({
         onToggleMute={onToggleMute}
         onToggleMusic={onToggleMusic}
         {...(onOpenCodex ? { onOpenCodex } : {})}
+        touchHudActive={showTouchCombatHeader}
+        hideMatchBannerInTouchHeader={showTouchCombatHeader}
       />
 
       <CombatAlertOverlays
@@ -216,6 +262,7 @@ function PhaseBannersInner({
         connectionState={connectionState}
         errorBanner={errorBanner}
         onDismissError={onDismissError}
+        touchHudActive={showTouchCombatHeader}
       />
 
       <PhaseTransitionOverlays
@@ -243,6 +290,7 @@ function PhaseBannersInner({
           hasDownedAlly={hasDownedAlly}
           topScore={topScore}
           maxStocks={maxStocks}
+          touchHudActive={showTouchCombatHeader}
         />
       )}
 
@@ -259,6 +307,7 @@ function PhaseBannersInner({
         onToggleMute={onToggleMute}
         onToggleMusic={onToggleMusic}
         {...(onOpenMatchMenu ? { onOpenMatchMenu } : {})}
+        touchHudActive={showTouchCombatHeader || (touchHudActive && isWalkableTown)}
       />
     </>
   );

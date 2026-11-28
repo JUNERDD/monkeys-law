@@ -58,6 +58,10 @@ export interface ResolvedRuntimeConfig {
   readonly maxBatchBytes: number;
   readonly maxStoreBytes: number;
   readonly storeCheckIntervalTicks: number;
+  readonly envelopeParseOptions: {
+    readonly maxCommands: number;
+    readonly maxBatchBytes: number;
+  };
 }
 
 export type BoundedStringReadResult =
@@ -83,6 +87,7 @@ export interface LoadedModEntry {
   readonly resetRoundFn: QuickJSHandle;
   readonly resetGuardFn: QuickJSHandle;
   readonly hooks: ReadonlySet<ModHookName>;
+  readonly hookHandles: ReadonlyMap<ModHookName, QuickJSHandle>;
   readonly interrupt: InterruptState;
   dispatchCount: number;
 }
@@ -91,6 +96,8 @@ export function resolveRuntimeConfig(
   options: QuickJsModRuntimeOptions = {},
 ): ResolvedRuntimeConfig {
   const requestedStack = options.maxStackSizeBytes ?? MOD_STACK_LIMIT_BYTES;
+  const maxCommandsPerTick = options.maxCommandsPerTick ?? MAX_COMMANDS_PER_TICK_PER_MOD;
+  const maxBatchBytes = options.maxBatchBytes ?? MAX_COMMAND_BATCH_BYTES;
   return {
     memoryLimitBytes: options.memoryLimitBytes ?? MOD_HEAP_LIMIT_BYTES,
     effectiveStackLimitBytes: Math.max(
@@ -99,9 +106,13 @@ export function resolveRuntimeConfig(
     ),
     initCpuHardMs: options.initCpuHardMs ?? MOD_INIT_CPU_HARD_MS,
     hookCpuHardMs: options.hookCpuHardMs ?? MOD_CPU_HARD_MS,
-    maxCommandsPerTick: options.maxCommandsPerTick ?? MAX_COMMANDS_PER_TICK_PER_MOD,
-    maxBatchBytes: options.maxBatchBytes ?? MAX_COMMAND_BATCH_BYTES,
+    maxCommandsPerTick,
+    maxBatchBytes,
     maxStoreBytes: options.maxStoreBytes ?? MAX_STORE_BYTES,
     storeCheckIntervalTicks: options.storeCheckIntervalTicks ?? STORE_CHECK_INTERVAL_TICKS,
+    envelopeParseOptions: {
+      maxCommands: maxCommandsPerTick,
+      maxBatchBytes,
+    },
   };
 }

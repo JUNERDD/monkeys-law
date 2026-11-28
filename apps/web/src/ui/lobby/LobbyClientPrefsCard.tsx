@@ -5,8 +5,11 @@ import { CAMERA_MODES } from '../cameraMode.js';
 import type { CameraMode } from '../cameraMode.js';
 import { ArenaIcon } from '../icons.js';
 import { LanguageToggle } from '../LanguageToggle.js';
+import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
+import { useInputMode } from '../mobile/useMobileShellEffects.js';
 import { ToggleSwitch } from '../primitives.js';
 import { GraphicsSettingsPanel } from '../shared/GraphicsSettingsPanel.js';
+import { TouchControlsSettingsSection } from '../touch/TouchControlsSettingsSection.js';
 
 export interface LobbyClientPrefsCardProps {
   readonly cameraMode: CameraMode;
@@ -34,6 +37,9 @@ export function LobbyClientPrefsCard({
   onToggleMusic,
 }: LobbyClientPrefsCardProps): JSX.Element {
   const { messages } = useI18n();
+  const { hasTouch, isTouchPrimary } = useDeviceCapabilities();
+  const activeInputMode = useInputMode();
+  const showTouchSettings = hasTouch || isTouchPrimary || activeInputMode === 'touch';
   const sfxEnabled = !muted;
   const musicEnabled = !musicMuted && !muted;
 
@@ -97,6 +103,12 @@ export function LobbyClientPrefsCard({
             detectedHardwareTier={detectedHardwareTier}
             onChangeSettings={onChangeGraphicsSettings}
           />
+        </div>
+      )}
+
+      {showTouchSettings && (
+        <div data-testid="lobby-touch-settings" className="border-t-2 border-[#181412] pt-5">
+          <TouchControlsSettingsSection compact />
         </div>
       )}
 

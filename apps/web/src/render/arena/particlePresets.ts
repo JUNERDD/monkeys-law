@@ -242,6 +242,19 @@ export function initPresetParticle(
       out.spin = (Math.random() - 0.5) * 14;
       break;
     }
+    case 'chalk_dust': {
+      const speed = 34 + Math.random() * 92;
+      out.x = x + (Math.random() - 0.5) * 18;
+      out.y = y + (Math.random() - 0.5) * 14;
+      out.vx = cosA * speed * 0.8;
+      out.vy = sinA * speed * 0.65 - 26;
+      out.size = 5 + Math.random() * 4.5;
+      out.color = color ?? '#FFFDF5';
+      out.life = 0.38 + Math.random() * 0.2;
+      out.rotation = Math.random() * Math.PI * 2;
+      out.spin = (Math.random() - 0.5) * 6;
+      break;
+    }
     default: {
       const isSpark = preset === 'sparks';
       const directional = dirAngleOverride !== undefined;

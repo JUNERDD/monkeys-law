@@ -2,6 +2,7 @@ import {
   DEFAULT_DIFFICULTY,
   canonicalizePveRoomConfig,
   isPveMatchMode,
+  isSketchBrawlMode,
   quantize,
   toDeckPreview,
 } from '@monkeys-law/shared';
@@ -118,6 +119,7 @@ export function createMatchSubsystems(opts: CreateMatchSubsystemsOptions): Match
     markRoomStateDirty: opts.markRoomStateDirty,
     setAwards: opts.setAwards,
     onPveRoundActive: () => pveRef?.onRoundActiveStart(),
+    onSketchBrawlCompleted: () => void pveRef?.recordSketchBrawlCompletion(),
   });
   wishFlowRef = wishFlow;
 
@@ -156,6 +158,7 @@ export function createMatchWiring(opts: CreateMatchLifecycleOptions): {
     nextMatchSequence: opts.nextMatchSequence,
     ...subsystems,
     pendingSideEffects: opts.pendingSideEffects,
+    pendingSensoryEvents: opts.pendingSensoryEvents,
     markRoomStateDirty: opts.markRoomStateDirty,
     setAwards: opts.setAwards,
   };
@@ -195,6 +198,7 @@ export function buildMatchRoomStatePayload(
     ...(awards !== undefined ? { awards: [...awards] } : {}),
     loadedDeck: originalDeck ? toDeckPreview(originalDeck) : null,
     ...(pveState !== undefined ? { pveState } : {}),
+    ...(isSketchBrawlMode(world.matchMode) ? { sketches: [...world.sketches] } : {}),
   };
 }
 
@@ -209,6 +213,7 @@ export interface RunMatchTickContext {
   readonly pendingSensoryEvents: SensoryEvent[];
   readonly resetDirtyRoomState: () => void;
   readonly isRoomStateDirty: () => boolean;
+  readonly pushSideEffect: (effect: MatchSideEffect) => void;
   readonly drainSideEffects: () => MatchSideEffect[];
   readonly onAutoReplay: () => void;
 }
@@ -232,7 +237,22 @@ export function runMatchMachineTick(ctx: RunMatchTickContext): MatchTickResult {
   ctx.subsystems.wishFlow.trackRoundIntroCountdown(introSecBefore);
   advanceMatchPhase(ctx.lifecycleCtx, core.roundShouldEnd, ctx.onAutoReplay);
 
+  if (world.pendingDefinedSketches.length > 0) {
+    const queued = world.pendingDefinedSketches.splice(0);
+    for (const item of queued) {
+      ctx.pushSideEffect({
+        type: 'SKETCH_DEFINED',
+        sketch: item.sketch,
+        ...(item.peelX !== undefined ? { peelX: item.peelX } : {}),
+        ...(item.peelY !== undefined ? { peelY: item.peelY } : {}),
+      });
+    }
+  }
+
   const phaseChanged = world.phase !== previousPhase;
+  if (phaseChanged) {
+    ctx.subsystems.roster.clampDisconnectGraceForCombat();
+  }
   const dirty = ctx.isRoomStateDirty();
   const snapshot = assemblePostTickSnapshot(
     world,
@@ -274,42 +294,46 @@ export function applyMatchConfigSync(
 }
 
 export function applyMatchLobbyConfigPatch(
-  world: WorldState,
+  ctx: MatchLifecycleContext,
   currentConfig: RoomConfig,
-  rules: RuleSlotManager,
   patch: RoomConfigPatch,
 ): { readonly config: RoomConfig; readonly changed: boolean } {
-  if (world.phase !== 'LOBBY_WARMUP') {
+  if (ctx.world.phase !== 'LOBBY_WARMUP') {
     return { config: currentConfig, changed: false };
   }
   const prevMapId = currentConfig.mapId;
-  const next = buildUpdatedRoomConfig(currentConfig, patch, rules.getOriginalDeck() !== null);
-  const canonical = applyMatchConfigSync(world, currentConfig, next, {
+  const wasSketchMode =
+    isSketchBrawlMode(currentConfig.matchMode) || isSketchBrawlMode(ctx.world.matchMode);
+  const next = buildUpdatedRoomConfig(currentConfig, patch, ctx.rules.getOriginalDeck() !== null);
+  const canonical = applyMatchConfigSync(ctx.world, currentConfig, next, {
     patch,
     prevMapId,
     rebuildLobbyMap: true,
     syncLobbyMembers: true,
   });
+  if (canonical.mapId !== prevMapId || (wasSketchMode && !isSketchBrawlMode(canonical.matchMode))) {
+    ctx.pendingSensoryEvents.length = 0;
+  }
   return { config: canonical, changed: true };
 }
 
 export function applyMatchDeckSnapshot(
-  world: WorldState,
+  ctx: MatchLifecycleContext,
   currentConfig: RoomConfig,
-  rules: RuleSlotManager,
   snapshot: RuleDeckSnapshot,
   options?: { readonly pureDeckReplay?: boolean },
 ): RoomConfig {
+  ctx.pendingSensoryEvents.length = 0;
   const pureReplay = options?.pureDeckReplay ?? currentConfig.pureDeckReplay;
   const nextMode = pureReplay ? 'pure_deck_replay' : 'deck';
-  rules.loadDeckRules(snapshot);
+  ctx.rules.loadDeckRules(snapshot);
   return applyMatchConfigSync(
-    world,
+    ctx.world,
     currentConfig,
     { ...currentConfig, deckId: snapshot.deckId, pureDeckReplay: pureReplay, matchMode: nextMode },
     {
       patch: { matchMode: nextMode, deckId: snapshot.deckId, pureDeckReplay: pureReplay },
-      syncLobbyMembers: world.phase === 'LOBBY_WARMUP',
+      syncLobbyMembers: ctx.world.phase === 'LOBBY_WARMUP',
     },
   );
 }

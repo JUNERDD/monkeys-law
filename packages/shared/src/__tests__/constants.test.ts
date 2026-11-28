@@ -608,8 +608,8 @@ describe('Arena 2D side-view platform fighter constants & contracts', () => {
 
     expect(MAP_PICKUP_KINDS).toHaveLength(13);
     expect(MOD_SFX_IDS).toHaveLength(12);
-    expect(ENGINE_SFX_IDS).toHaveLength(54);
-    expect(SFX_IDS).toHaveLength(66);
+    expect(ENGINE_SFX_IDS).toHaveLength(57);
+    expect(SFX_IDS).toHaveLength(69);
     expect(ENGINE_SFX_IDS).toEqual(
       expect.arrayContaining([
         'wood_crack',
@@ -644,6 +644,9 @@ describe('Arena 2D side-view platform fighter constants & contracts', () => {
         'char_hurt',
         'char_focus',
         'char_ko',
+        'chalk_draw',
+        'chalk_peel',
+        'chalk_erase',
       ]),
     );
     expect(ANNOUNCER_VOICE_IDS).toHaveLength(23);
@@ -673,7 +676,7 @@ describe('Arena 2D side-view platform fighter constants & contracts', () => {
       expect(getAnnouncerAudioPath(voiceId, 'en')).toBe(ANNOUNCER_AUDIO_PATHS[voiceId]);
       expect(getAnnouncerAudioPath(voiceId, 'zh-CN')).toBe(ANNOUNCER_AUDIO_PATHS_ZH[voiceId]);
     }
-    expect(PARTICLE_PRESETS).toHaveLength(29);
+    expect(PARTICLE_PRESETS).toHaveLength(30);
     expect(PARTICLE_PRESETS).toEqual(
       expect.arrayContaining([
         'debris_stone',
@@ -691,6 +694,7 @@ describe('Arena 2D side-view platform fighter constants & contracts', () => {
         'loot_fountain',
         'magic_cast_burst',
         'level_up_pillar',
+        'chalk_dust',
       ]),
     );
     expect(MOD_ANNOUNCE_TONES).toHaveLength(4);

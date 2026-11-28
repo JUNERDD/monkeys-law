@@ -11,5 +11,7 @@ export * from './protocol.js';
 export * from './providers.js';
 export * from './rules.js';
 export * from './sensory.js';
+export * from './sketch.js';
 export * from './weapons.js';
 export * from './kinematics/index.js';
+export * from './utils/redactSecrets.js';

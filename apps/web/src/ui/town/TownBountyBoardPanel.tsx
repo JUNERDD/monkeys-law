@@ -4,6 +4,7 @@ import { memo } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
+import { resolveAssetImgProps } from '../../render/assetUrl.js';
 import { PlaqueCornerRivets } from '../banners/HeroDockArtwork.js';
 import { ArenaIcon } from '../icons.js';
 import { BountySealGlyph } from '../icons/townEmblems.js';
@@ -64,7 +65,7 @@ function TownBountyBoardPanelInner({
           }}
         >
           <img
-            src={kael.portraitPath}
+            {...resolveAssetImgProps(kael.portraitPath)}
             alt={pickBilingualText(kael.name, kael.nameZh, locale)}
             className="h-full w-full object-contain object-bottom drop-shadow-[0_3px_4px_rgba(0,0,0,0.65)] select-none"
           />

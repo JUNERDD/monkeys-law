@@ -172,6 +172,16 @@ export class SoloSideEffectCoordinator {
             break;
           }
 
+          case 'SKETCH_DEFINED': {
+            this.emit({
+              type: 'SKETCH_DEFINED',
+              sketch: effect.sketch,
+              ...(effect.peelX !== undefined ? { peelX: effect.peelX } : {}),
+              ...(effect.peelY !== undefined ? { peelY: effect.peelY } : {}),
+            });
+            break;
+          }
+
           case 'COMPILE_BUDGET_EXPIRED':
           case 'HOST_MIGRATED':
           case 'PLAYER_REMOVED':

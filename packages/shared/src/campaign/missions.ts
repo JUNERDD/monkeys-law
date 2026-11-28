@@ -3,10 +3,13 @@ import { ACT1_CAMPAIGN_CHAPTERS } from './chaptersAct1.js';
 import { ACT2_CAMPAIGN_CHAPTERS } from './chaptersAct2.js';
 import { ACT3_CAMPAIGN_CHAPTERS } from './chaptersAct3.js';
 import { ACT4_CAMPAIGN_CHAPTERS } from './chaptersAct4.js';
+import { ACT5_CAMPAIGN_CHAPTERS } from './chaptersAct5.js';
 import { EXPANSION_EARLY_CHAPTERS } from './chaptersExpansionEarly.js';
 import { EXPANSION_HARBOR_CHAPTERS } from './chaptersExpansionHarbor.js';
 import { EXPANSION_LATE_CHAPTERS } from './chaptersExpansionLate.js';
 import { EXPANSION_SUNSPIRE_CHAPTERS } from './chaptersExpansionSunspire.js';
+import type { CampaignCycle } from './epochTypes.js';
+import { CYCLE2_SIDE_QUEST_MISSIONS } from './sideQuestsCycle2.js';
 import { EARLY_SIDE_QUEST_MISSIONS } from './sideQuestsEarly.js';
 import { EXPANSION_SIDE_QUEST_MISSIONS } from './sideQuestsExpansion.js';
 import { LATE_SIDE_QUEST_MISSIONS } from './sideQuestsLate.js';
@@ -22,7 +25,7 @@ import {
 } from './types.js';
 
 // ---------------------------------------------------------------------------
-// Unified Campaign & Side-Quest Mission Registry (16 Main + 6 Side Quests)
+// Unified Campaign & Side-Quest Mission Registry (20 Main + 10 Side Quests)
 // ---------------------------------------------------------------------------
 
 export const MAIN_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
@@ -42,12 +45,14 @@ export const MAIN_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
   EXPANSION_LATE_CHAPTERS[1]!, // 14: ch_4a_astral_gauntlet
   EXPANSION_HARBOR_CHAPTERS[1]!, // 15: ch_4b_obsidian_tribunal
   FINALE_CAMPAIGN_CHAPTER, // 16: ch8_astral_colosseum
+  ...ACT5_CAMPAIGN_CHAPTERS, // 17..20: ch17..ch20
 ];
 
 export const SIDE_QUEST_MISSIONS: readonly CampaignMissionDef[] = [
   ...EARLY_SIDE_QUEST_MISSIONS,
   ...LATE_SIDE_QUEST_MISSIONS,
   ...EXPANSION_SIDE_QUEST_MISSIONS,
+  ...CYCLE2_SIDE_QUEST_MISSIONS,
 ];
 
 export const CAMPAIGN_MISSIONS: readonly CampaignMissionDef[] = [
@@ -85,7 +90,18 @@ export function getCampaignMission(id: CampaignMissionId): CampaignMissionDef {
   return CAMPAIGN_MISSION_BY_ID[id];
 }
 
-export function getNextMainChapterId(current: MainChapterId): MainChapterId | null {
+/**
+ * Resolves the next main chapter id for the given campaign cycle.
+ * In `chronicle_1` and `chronicle_2`, progression halts at Ch 16 (`ch8_astral_colosseum`)
+ * until the lawful T_apex fork transitions into `convergence_act5`, which then advances Ch 17 -> Ch 20.
+ */
+export function getNextMainChapterId(
+  current: MainChapterId,
+  cycle: CampaignCycle = 'chronicle_1',
+): MainChapterId | null {
+  if (current === 'ch8_astral_colosseum') {
+    return cycle === 'convergence_act5' ? 'ch17_shattered_chancellery' : null;
+  }
   const idx = MAIN_CHAPTER_IDS.indexOf(current);
   if (idx < 0 || idx + 1 >= MAIN_CHAPTER_IDS.length) {
     return null;

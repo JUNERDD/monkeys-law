@@ -1,7 +1,9 @@
+import { CYCLE2_OVERRIDES_LATE } from './cycle2OverridesLate.js';
 import type { CampaignMissionDef } from './types.js';
+import { PVE_WAVE_INTROS } from './waveIntroDialogues.js';
 
 // ---------------------------------------------------------------------------
-// Act III — Chapters 5 & 6 (Magma Foundry, Neon Arcade)
+// Act III — Chapters 9 & 10 (Magma Foundry, Neon Arcade)
 // ---------------------------------------------------------------------------
 
 export const ACT3_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
@@ -20,6 +22,7 @@ export const ACT3_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
     nextChapterId: 'ch6_neon_arcade',
     unlocksSideQuestId: 'sq_forge_trials',
     easterEggIds: [],
+    cycle2Override: CYCLE2_OVERRIDES_LATE.ch5_magma_foundry,
     sideObjective: {
       id: 'so_ch5_smelters',
       kind: 'crystal_speed',
@@ -51,6 +54,7 @@ export const ACT3_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         label: 'Molten Core Purge',
         labelZh: '熔火核心净化',
         objectiveTarget: 4,
+        introDialogue: PVE_WAVE_INTROS.ch9_w2,
         spawns: [
           { archetypeId: 'ironpaw_raider', role: 'elite', count: 2, side: -1 },
           { archetypeId: 'abyss_shade', role: 'minion', count: 2, side: 1, delaySec: 6 },
@@ -114,8 +118,8 @@ export const ACT3_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Forgemaster Cinder Ignis',
         speakerZh: '余烬锻炉主·伊格尼斯',
         portraitId: 'cinder_ignis',
-        text: 'Stoke the bellows! Every blast barrel in this foundry sings my hymn of fire!',
-        textZh: '拉响风箱！这座锻炉里的每一只油桶都在高歌我的烈焰圣咏！',
+        text: "Fresh ore at 2,000 degrees! If heaven's anvil strikes crooked, mortals forge their own crown!",
+        textZh: '两千度的新鲜好铁！既然苍天的铁砧打歪了，凡人就得亲手敲一顶自己的冠！',
       },
     ],
     bossEnrageDialogue: [
@@ -155,6 +159,7 @@ export const ACT3_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
     unlocksSideQuestId: 'sq_monkey_archive',
     mutatorOnBossEnrage: true,
     easterEggIds: ['easter_arcade_ghost', 'easter_mercy_courier'],
+    cycle2Override: CYCLE2_OVERRIDES_LATE.ch6_neon_arcade,
     sideObjective: {
       id: 'so_ch6_signal',
       kind: 'holdout_with_rule',
@@ -187,6 +192,7 @@ export const ACT3_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         spawnMercyCourier: true,
         triggerBossMutator: true,
         mutatorCount: 1,
+        introDialogue: PVE_WAVE_INTROS.ch10_w2,
         spawns: [
           { archetypeId: 'abyss_shade', role: 'minion', count: 3, side: -1 },
           { archetypeId: 'frost_sentinel', role: 'elite', count: 2, side: 1, delaySec: 12 },
@@ -251,8 +257,8 @@ export const ACT3_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Glitch Nine',
         speakerZh: '故障九号·格利奇',
         portraitId: 'glitch_nine',
-        text: 'Compiling chaos payload... Hope your squad brought patch notes for this rooftop!',
-        textZh: '正在编译混沌规则补丁……希望你们小队提前读过这份更新日志！',
+        text: '0x09_WISH_GRANTED! Twenty ticks of life is still a life—who gave the author a reset button?!',
+        textZh: '0x09_许愿生效！二十帧的人生也是人生——谁给写书的混蛋权限按下清空键的？！',
       },
     ],
     bossEnrageDialogue: [
@@ -269,9 +275,9 @@ export const ACT3_CAMPAIGN_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Arena Referee',
         speakerZh: '竞技场裁判',
         portraitId: 'referee',
-        text: 'Firewall restored! The Monkey Paw Archive side-quest is unlocked, and the seventh shard pulses deep beneath the ocean in Sunken Abyss.',
+        text: 'Firewall restored—wait! That 20-tick overflow tore a live Rift Seam straight into Brass Anchorage and Clockwork Harbor! Sensors read another Cinder Ignis firing steamship boilers across the mist!',
         textZh:
-          '防火墙已恢复！猴爪档案馆支线试炼已解锁，而第七枚碎片正在深海之下的沉渊遗殿深处脉动。',
+          '防火墙已恢复——等等！刚才那次 20 帧溢出把空间撕开了一条活体裂隙接缝，直通黄铜锚港镇与机枢锚港！传感器在海雾对面扫到了另一个正在暴走的伊格尼斯！',
       },
     ],
   },

@@ -7,7 +7,7 @@ import {
 
 export const MAX_PVE_LOOT_SPRITE_CACHE = 64;
 
-const pveLootSpriteCache = new CelSpriteLruCache(MAX_PVE_LOOT_SPRITE_CACHE);
+const pveLootSpriteCache = new CelSpriteLruCache(MAX_PVE_LOOT_SPRITE_CACHE, 'pve-loot');
 
 export function clearPveLootSpriteCache(ctx?: CanvasRenderingContext2D): void {
   pveLootSpriteCache.clear(ctx);

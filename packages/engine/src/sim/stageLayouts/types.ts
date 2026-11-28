@@ -61,6 +61,11 @@ export interface InstantiatedPlatform {
   respawnTimer: number;
   rebuildTicks: number;
   activeFlashTimer: number;
+  sketchOwnerId?: string;
+  sketchId?: string;
+  sketchTtlTicks?: number;
+  sketchReflects?: boolean;
+  sketchSpringUsesLeft?: number;
 }
 
 export interface PropAnchorBlueprint {

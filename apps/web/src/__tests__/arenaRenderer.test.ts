@@ -325,8 +325,9 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(drawOps[zoneIdx]!.alpha).toBeLessThanOrEqual(ZONE_MAX_ALPHA);
   });
 
-  it('supports all 29 ParticlePresets (including frost, petals, ultimate_aura, KO & 4 debris presets) and enforces disciplined 120 active particle cap', () => {
-    expect(PARTICLE_PRESETS).toHaveLength(29);
+  it('supports all 30 ParticlePresets (including chalk_dust, frost, petals, ultimate_aura, KO & 4 debris presets) and enforces disciplined 120 active particle cap', () => {
+    expect(PARTICLE_PRESETS).toHaveLength(30);
+    expect(PARTICLE_PRESETS).toContain('chalk_dust');
     expect(PARTICLE_PRESETS).toContain('debris_stone');
     expect(PARTICLE_PRESETS).toContain('debris_wood');
     expect(PARTICLE_PRESETS).toContain('debris_metal');
@@ -1172,7 +1173,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       expect(theme.id).toBe(mapId);
       expect(theme.themeStyle).toBe(getMapCatalogEntry(mapId).themeStyle);
       expect(theme.artPath).toBe(getMapCatalogEntry(mapId).artPath);
-      expect(STAGE_PARALLAX_BY_ID[mapId]).toMatch(/^\/art\/stages\/parallax-[a-z]+\.png$/);
+      expect(STAGE_PARALLAX_BY_ID[mapId]).toMatch(/^\/art\/stages\/parallax-[a-z]+\.webp$/);
       seenStyles.add(theme.themeStyle);
       seenSkyPalettes.add(theme.skyStops.join(','));
     }
@@ -3163,8 +3164,12 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
         (call): call is [FakeOffscreenCanvas, ...number[]] =>
           call[0] instanceof FakeOffscreenCanvas,
       );
-      // Stationary sky vista blitted at screen (0, 0)
-      expect(offscreenBlits.some(([, dx, dy]) => dx === 0 && dy === 0)).toBe(true);
+      // Stationary sky vista blitted at screen (0, 0) (supports 5-arg & 9-arg source-crop drawImage)
+      expect(
+        offscreenBlits.some((call) =>
+          call.length >= 9 ? call[5] === 0 && call[6] === 0 : call[1] === 0 && call[2] === 0,
+        ),
+      ).toBe(true);
       // World-locked 1024px (1536px at 1.5x HiDPI high tier) mid-wall (height 285) & road tiles
       expect(offscreenBlits.some(([surf]) => surf.width === 1536 && surf.height === 285)).toBe(
         true,
@@ -4236,9 +4241,9 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     }
   });
 
-  it('resolves all 12 distinct cel-vector biomes across all 16 PVE_SCROLL_BIOMES, bakes HiDPI OffscreenCanvas caches with VRAM cleanup, feathers PvP parallax seams, and avoids hot-path allocations', () => {
-    // 1) All 16 campaign biome themes map to 12 distinct cel-vector biome geometries
-    expect(PVE_SCROLL_BIOMES).toHaveLength(16);
+  it('resolves all 12 distinct cel-vector biomes across all 17 PVE_SCROLL_BIOMES, bakes HiDPI OffscreenCanvas caches with VRAM cleanup, feathers PvP parallax seams, and avoids hot-path allocations', () => {
+    // 1) All 17 campaign biome themes map to 12 distinct cel-vector biome geometries
+    expect(PVE_SCROLL_BIOMES).toHaveLength(17);
     expect(resolveBeltBiome('arcade', 'arcade').id).toBe('arcade');
     expect(resolveBeltBiome('foundry', 'foundry').id).toBe('foundry');
     expect(resolveBeltBiome('keep', 'keep').id).toBe('ramparts');
@@ -4249,6 +4254,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(resolveBeltBiome('abyss', 'abyss').id).toBe('abyss');
     expect(resolveBeltBiome('abyss', 'crypt').variant).toBe('crypt');
     expect(resolveBeltBiome('citadel', 'citadel').id).toBe('citadel');
+    expect(resolveBeltBiome('citadel', 'six_bridges').variant).toBe('six_bridges');
     expect(resolveBeltBiome('astral', 'astral').variant).toBe('astral');
     expect(resolveBeltBiome('astral', 'gauntlet').variant).toBe('gauntlet');
     expect(resolveBeltBiome('keep', 'sunspire').id).toBe('sunspire');
@@ -4257,7 +4263,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(resolveBeltBiome('astral', 'obsidian').id).toBe('obsidian');
     expect(new Set(PVE_SCROLL_BIOMES.map((b) => resolveBeltBiome('keep', b).id)).size).toBe(12);
     expect(new Set(PVE_SCROLL_BIOMES.map((b) => resolveBeltBiome('keep', b).variant)).size).toBe(
-      16,
+      17,
     );
 
     // 2) Zero per-frame object allocations in ArenaCamera.getImpulseOffset() & ArenaSensoryState

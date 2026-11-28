@@ -45,7 +45,7 @@ export function LobbyModeDifficultyCard({
         <div
           role="radiogroup"
           aria-label={messages.pve.modeAria}
-          className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-xl border-2 border-[#181412] bg-[#0d1611] p-1.5 shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)]"
+          className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-xl border-2 border-[#181412] bg-[#0d1611] p-1.5 shadow-[inset_0_2px_3px_rgba(0,0,0,0.55)] sm:grid-cols-4"
         >
           {modeOptions.map((opt) => {
             const selected = modeGroup === opt.id;
@@ -77,7 +77,9 @@ export function LobbyModeDifficultyCard({
             ? messages.pve.modeCoopDesc
             : modeGroup === 'pve_side_quest'
               ? messages.pve.modeSideQuestDesc
-              : messages.pve.modePvpDesc}
+              : modeGroup === 'sketch_brawl'
+                ? messages.pve.modeSketchBrawlDesc
+                : messages.pve.modePvpDesc}
         </p>
       </div>
 

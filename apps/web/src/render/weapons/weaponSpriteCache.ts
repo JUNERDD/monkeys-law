@@ -8,7 +8,7 @@ import type { WeaponDrawMode } from './types.js';
 
 export const MAX_WEAPON_SPRITE_CACHE = 64;
 
-const weaponSpriteCache = new CelSpriteLruCache(MAX_WEAPON_SPRITE_CACHE);
+const weaponSpriteCache = new CelSpriteLruCache(MAX_WEAPON_SPRITE_CACHE, 'weapon');
 
 export function clearWeaponSpriteCache(ctx?: CanvasRenderingContext2D): void {
   weaponSpriteCache.clear(ctx);

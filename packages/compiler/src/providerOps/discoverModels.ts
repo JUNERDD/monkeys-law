@@ -8,6 +8,7 @@ import {
   ANTHROPIC_API_VERSION,
   GEMINI_API_ORIGIN,
   executeHardenedHttpRequest,
+  isDeprecatedGeminiModel,
   openCodeRequestHeaders,
   validateProviderUrl,
 } from '../providers.js';
@@ -102,7 +103,7 @@ function parseDiscoveredModels(
         ? entry.name.slice('models/'.length)
         : entry.name;
       const id = stripped.trim();
-      if (id.length === 0 || !isValidModelId(id, 'gemini')) {
+      if (id.length === 0 || !isValidModelId(id, 'gemini') || isDeprecatedGeminiModel(id)) {
         continue;
       }
       const label = sanitizeLabel(entry.displayName);
@@ -117,6 +118,7 @@ function parseDiscoveredModels(
       { id: 'gemini-4-hydrogen', label: 'gemini-4-hydrogen' },
       { id: 'gemini-4-neon', label: 'gemini-4-neon' },
       { id: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite' },
+      { id: 'gemini-3.1-flash-lite', label: 'gemini-3.1-flash-lite' },
       { id: 'gemini-4-argon', label: 'gemini-4-argon' },
       { id: 'gemini-4-carbon', label: 'gemini-4-carbon' },
     ];

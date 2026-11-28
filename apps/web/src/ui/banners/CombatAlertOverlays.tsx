@@ -1,6 +1,5 @@
 import { ARENA_EVENT_BY_ID } from '@monkeys-law/shared';
 import type {
-  EngineAnnounceTone,
   GamePhase,
   PackedArenaEvent,
   PackedPlayer,
@@ -12,66 +11,18 @@ import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
 import type { ConnectionState } from '../../transport/GameTransport.js';
 import { ArenaIcon } from '../icons.js';
-import type { ArenaIconName } from '../icons.js';
 import { ArenaEventFallbackGlyph, ToastGlyph } from '../icons/hudEmblems.js';
+import {
+  SHORT_LANDSCAPE_MAX_HEIGHT_PX,
+  useDeviceCapabilities,
+} from '../mobile/useDeviceCapabilities.js';
 import { ArtImage } from '../primitives.js';
 import { ArcadeComboBadge } from './ArcadeComboBadge.js';
+import { CombatAlertCompactTicker } from './CombatAlertCompactTicker.js';
+import { TONE_META, computeTopAlertOffsetClass, pickVisibleToast } from './combatAlertHelpers.js';
+import type { AnnouncementToast } from './combatAlertHelpers.js';
 
-export interface AnnouncementToast {
-  readonly id: number;
-  readonly text: string;
-  readonly tone: EngineAnnounceTone;
-  readonly icon?: string;
-}
-
-const TONE_META: Readonly<
-  Record<
-    EngineAnnounceTone,
-    { readonly railClass: string; readonly iconClass: string; readonly iconName: ArenaIconName }
-  >
-> = {
-  referee: {
-    railClass: 'border-l-[#d19eff]',
-    iconClass: 'text-[#d19eff]',
-    iconName: 'paw',
-  },
-  karma: {
-    railClass: 'border-l-[#5ee08d]',
-    iconClass: 'text-[#5ee08d]',
-    iconName: 'shield',
-  },
-  hype: {
-    railClass: 'border-l-[#ffd15c]',
-    iconClass: 'text-[#ffd15c]',
-    iconName: 'spark',
-  },
-  warning: {
-    railClass: 'border-l-[#ff8c8c]',
-    iconClass: 'text-[#ff8c8c]',
-    iconName: 'alert',
-  },
-  ko: {
-    railClass: 'border-l-[#ff6e4a]',
-    iconClass: 'text-[#ff6e4a]',
-    iconName: 'bolt',
-  },
-};
-
-const DUPLICATE_GO_ADVANCE_TOAST_RE = /(?:GO!\s*(?:➔|->)|ADVANCE!|全军突击|向前推进|向右推进)/i;
-
-function pickVisibleToast(
-  toasts: readonly AnnouncementToast[],
-  suppressGoAdvance: boolean,
-): AnnouncementToast | null {
-  for (let i = toasts.length - 1; i >= 0; i--) {
-    const t = toasts[i]!;
-    if (suppressGoAdvance && DUPLICATE_GO_ADVANCE_TOAST_RE.test(t.text)) {
-      continue;
-    }
-    return t;
-  }
-  return null;
-}
+export type { AnnouncementToast };
 
 export interface CombatAlertOverlaysProps {
   readonly phase: GamePhase;
@@ -88,6 +39,7 @@ export interface CombatAlertOverlaysProps {
   readonly connectionState: ConnectionState;
   readonly errorBanner: string | null;
   readonly onDismissError: () => void;
+  readonly touchHudActive?: boolean;
 }
 
 function CombatAlertOverlaysInner({
@@ -105,8 +57,10 @@ function CombatAlertOverlaysInner({
   connectionState,
   errorBanner,
   onDismissError,
+  touchHudActive = false,
 }: CombatAlertOverlaysProps): JSX.Element {
   const { locale, messages } = useI18n();
+  const { viewportHeight } = useDeviceCapabilities();
 
   const isGoArrowVisible = Boolean(
     isPveActive && isMatchActivePhase && pveState?.scrollBounds?.goArrow,
@@ -114,22 +68,44 @@ function CombatAlertOverlaysInner({
   const latestToast = pickVisibleToast(toasts, isGoArrowVisible);
   const hasOracleProphecy = Boolean(isPveActive && pveState?.oracleProphecy && isMatchActivePhase);
   const hasTopBossBar = hasActiveBoss && !isBeltScrollHud;
+  const useCompactTicker = touchHudActive || viewportHeight < SHORT_LANDSCAPE_MAX_HEIGHT_PX;
 
-  const topAlertOffsetClass = isBeltScrollHud
-    ? phase === 'ROUND_ACTIVE' && arenaEvents.length > 0
-      ? 'top-[164px]'
-      : 'top-[96px]'
-    : hasTopBossBar
-      ? 'top-[136px]'
-      : suddenDeath && phase === 'ROUND_ACTIVE' && arenaEvents.length > 0
-        ? 'top-[178px]'
-        : phase === 'ROUND_ACTIVE' && arenaEvents.length > 0
-          ? 'top-[132px]'
-          : suddenDeath
-            ? 'top-[106px]'
-            : isPveActive
-              ? 'top-[48px]'
-              : 'top-[104px] md:top-[64px]';
+  if (useCompactTicker) {
+    return (
+      <>
+        <ArcadeComboBadge
+          isPveActive={isPveActive}
+          isBeltScrollHud={isBeltScrollHud}
+          isMatchActivePhase={isMatchActivePhase}
+          hasOracleProphecy={false}
+          pveState={pveState}
+          localPlayer={localPlayer}
+          {...(heroDockPlayers ? { heroDockPlayers } : {})}
+        />
+        <CombatAlertCompactTicker
+          phase={phase}
+          hasActiveBoss={hasActiveBoss}
+          suddenDeath={suddenDeath}
+          hasOracleProphecy={hasOracleProphecy}
+          pveState={pveState}
+          arenaEvents={arenaEvents}
+          latestToast={latestToast}
+          connectionState={connectionState}
+          errorBanner={errorBanner}
+          onDismissError={onDismissError}
+        />
+      </>
+    );
+  }
+
+  const topAlertOffsetClass = computeTopAlertOffsetClass({
+    phase,
+    isPveActive,
+    isBeltScrollHud,
+    hasTopBossBar,
+    suddenDeath,
+    hasArenaEvents: arenaEvents.length > 0,
+  });
 
   return (
     <>

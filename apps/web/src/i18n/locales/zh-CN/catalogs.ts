@@ -1,4 +1,5 @@
 import type { CatalogMessages } from '../../types.js';
+import { ZH_CN_CHALLENGER_FIGHTERS } from './fightersChallengers.js';
 
 export const ZH_CN_CATALOG_MESSAGES: CatalogMessages = {
   maps: {
@@ -168,6 +169,7 @@ export const ZH_CN_CATALOG_MESSAGES: CatalogMessages = {
       ultimateName: '君王圣印光炮',
       ultimateDesc: '金色准星蓄能后发射贯穿全场的巨型圣光激光炮。',
     },
+    ...ZH_CN_CHALLENGER_FIGHTERS,
   },
   items: {
     hammer: '碎冠重锤',

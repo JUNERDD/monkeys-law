@@ -47,7 +47,6 @@ export function ProviderCatalogPicker({
   services = PROVIDER_SERVICES,
   selectedServiceId = null,
   onSelectService,
-  compact = false,
 }: ProviderCatalogPickerProps): JSX.Element {
   const { locale, messages } = useI18n();
   const [query, setQuery] = useState('');
@@ -104,13 +103,7 @@ export function ProviderCatalogPicker({
           {messages.providers.noMatchingProviders}
         </div>
       ) : (
-        <div
-          className={`grid gap-2.5 ${
-            compact
-              ? 'max-h-72 grid-cols-1 overflow-y-auto pr-1 sm:grid-cols-2'
-              : 'grid-cols-1 sm:grid-cols-2'
-          }`}
-        >
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {filteredServices.map((service) => {
             const isSelected = service.serviceId === selectedServiceId;
             const firstPlan = service.plans[0];

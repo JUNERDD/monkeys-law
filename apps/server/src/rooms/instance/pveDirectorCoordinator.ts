@@ -8,6 +8,7 @@ import type { MatchMachine, MatchSideEffect } from '@monkeys-law/engine';
 import type { ServerMessage } from '@monkeys-law/shared';
 import type { CompileQueue } from '../../api/compileQueue.js';
 import type { LlmQuotaManager, RoomLlmKeyVault } from '../../api/llmQuota.js';
+import { readMachineEpochState } from './epochPersistenceBridge.js';
 import { launchBossMutatorCompile } from './pveBossMutator.js';
 import { launchBossBanter, launchCrossroadsBargain } from './pveCrossroadsCoordinator.js';
 import {
@@ -26,6 +27,7 @@ export interface PveDirectorHost {
   readonly llmKeyVault: RoomLlmKeyVault;
   readonly isDisposed: () => boolean;
   readonly getHostIp: () => string | null;
+  readonly isHostConnected: () => boolean;
   readonly nextModId: (prefix: string) => string;
   readonly trackInFlight: (promise: Promise<void>) => void;
   readonly broadcastUpdatedLlmStatusAfterCompile: () => void;
@@ -133,6 +135,7 @@ export class PveDirectorCoordinator {
       roomId: this.host.roomId,
       matchId: this.host.machine.getMatchId(),
       getHostIp: () => initialHostIp,
+      isHostConnected: () => this.host.isHostConnected(),
       vault: this.host.llmKeyVault,
     });
     if (authorizer.fallbackOnly || !authorizer.beforeAttempt) {
@@ -172,6 +175,7 @@ export class PveDirectorCoordinator {
     const completedChapters = [...pve.completedChapters];
     const discoveredSecrets = [...pve.discoveredSecrets];
     const chronicleSummary = readOptionalChronicleSummary(effect);
+    const epochState = readMachineEpochState(this.host.machine);
 
     const jobPromise = (async () => {
       try {
@@ -185,6 +189,7 @@ export class PveDirectorCoordinator {
             completedChapters,
             discoveredSecrets,
             ...(chronicleSummary ? { chronicleSummary } : {}),
+            ...(epochState ? { cycle: epochState.cycle, epochState } : {}),
           },
           {
             ...(auth.provider ? { provider: auth.provider } : {}),
@@ -236,6 +241,7 @@ export class PveDirectorCoordinator {
       auth.hostSessionSignal,
     ]);
     const activeRelicIds = [...pve.activeRelicIds];
+    const epochState = readMachineEpochState(this.host.machine);
 
     const jobPromise = (async () => {
       try {
@@ -247,6 +253,7 @@ export class PveDirectorCoordinator {
             squadFighters: effect.squadFighters,
             discoveredSecrets: effect.discoveredSecrets,
             activeRelicIds,
+            ...(epochState ? { epochState } : {}),
             seed: `${this.host.roomId}:${this.host.machine.world.matchSeed}:${effect.epoch}`,
           },
           {

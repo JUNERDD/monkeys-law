@@ -179,6 +179,8 @@ export function startPlayerAttack(
   player.pendingSmashChargeRatio = 0;
   player.canHitCancel = false;
   player.activeWeaponKind = null;
+  player.activeWeaponSketchId = null;
+  player.activeWeaponSketchMeleeSpec = null;
 
   if (!player.grounded) {
     // Airborne attacks: Down-Air, Up-Air, Forward-Air, Neutral-Air

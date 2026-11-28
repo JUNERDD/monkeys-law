@@ -8,48 +8,40 @@ import type {
 } from '@monkeys-law/shared';
 import { clearAirWallBarrierState } from './arena/airWallBarrierDraw.js';
 import { ArenaCamera } from './arena/arenaCamera.js';
+import {
+  acquireOpaque2dContext,
+  applyArenaCanvasResolution,
+  clearArenaQualityCaches,
+  disposeArenaRendererResources,
+  resolveArenaRenderFrame,
+} from './arena/arenaCanvasLifecycle.js';
+import { ArenaLoreLayers } from './arena/arenaLoreLayers.js';
 import { renderArenaPasses } from './arena/arenaRenderPasses.js';
 import { ArenaSensoryState } from './arena/arenaSensoryState.js';
 import { CanvasRectCache } from './arena/canvasRectCache.js';
+import { warmVfxSpriteCaches } from './arena/decalSpriteCache.js';
 import { GroundDecalPool } from './arena/groundDecalPool.js';
 import { KoEffectsDirector } from './arena/koEffectsDirector.js';
 import { LocalFeedbackController } from './arena/localFeedbackFx.js';
-import { drawOffScreenMagnifiers } from './arena/offscreenMagnifiers.js';
+import {
+  drawOffScreenMagnifiers,
+  resolveOffscreenMagnifierOptions,
+} from './arena/offscreenMagnifiers.js';
 import { ParticleSystem } from './arena/particleSystem.js';
 import { SpeechBubblePool } from './arena/speechBubblePool.js';
-import type {
-  ArenaRenderer,
-  FloatingText,
-  Particle,
-  ResolvedGraphicsProfile,
-  ViewportSafeInsets,
-} from './arena/types.js';
+import type { ArenaRenderer, ResolvedGraphicsProfile, ViewportSafeInsets } from './arena/types.js';
 import { arenaAssets, resolveMapTheme } from './arenaTheme.js';
-import {
-  buildAttractSnapshot,
-  collectAttractBurstEvents,
-  prefersReducedMotion,
-} from './attractMode.js';
 import {
   DEFAULT_GRAPHICS_SETTINGS,
   areResolvedGraphicsProfilesEqual,
   resolveGraphicsProfile,
 } from './graphicsSettings.js';
 import { MascotSpringStore } from './mascotDraw.js';
-import { clearBeltScrollRoadCache } from './arena/beltScrollBackdrop.js';
-import { clearVfxSpriteCaches, warmVfxSpriteCaches } from './arena/decalSpriteCache.js';
-import { clearStaticPlatformCache } from './props/platformSpriteCache.js';
+import { clearSketchSpriteCache } from './sketch/sketchSpriteCache.js';
+import { beginVramFrame, endVramFrame } from './vramBudget.js';
 
 export { CAMERA_MODES, DEFAULT_CAMERA_MODE };
 export type { ArenaRenderer, CameraMode, ResolvedGraphicsProfile, ViewportSafeInsets };
-
-function acquireOpaque2dContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
-  try {
-    return canvas.getContext('2d', { alpha: false }) ?? canvas.getContext('2d');
-  } catch {
-    return canvas.getContext('2d');
-  }
-}
 
 /** 60fps 2.5D Arcade Canvas Renderer with adaptive scaling, cached cel-vector scenes & zero-GC FX. */
 export class CanvasArenaRenderer implements ArenaRenderer {
@@ -75,15 +67,14 @@ export class CanvasArenaRenderer implements ArenaRenderer {
   private readonly groundDecals = new GroundDecalPool();
   private readonly koDirector = new KoEffectsDirector();
   private readonly speechBubbles = new SpeechBubblePool();
+  private readonly loreLayers = new ArenaLoreLayers();
   private lastArena: PackedArena | null = null;
   private prevAttractTimeSec: number | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const context = acquireOpaque2dContext(canvas);
-    if (!context) {
-      throw new Error('Failed to acquire 2D canvas context');
-    }
+    if (!context) throw new Error('Failed to acquire 2D canvas context');
     this.ctx = context;
     this.rectCache = new CanvasRectCache(canvas);
     arenaAssets.preloadAll();
@@ -96,10 +87,10 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     this.resize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
   }
 
-  private get particles(): Particle[] {
+  private get particles() {
     return this.particleSystem.particles;
   }
-  private get floatingTexts(): FloatingText[] {
+  private get floatingTexts() {
     return this.particleSystem.floatingTexts;
   }
   private get activeCenterX(): number {
@@ -110,14 +101,14 @@ export class CanvasArenaRenderer implements ArenaRenderer {
   }
 
   private applyCanvasResolution(): void {
-    const maxDpr = Math.max(1, this.graphicsProfile.maxDpr);
-    const resScale = Number.isFinite(this.graphicsProfile.resolutionScale)
-      ? Math.max(0.5, this.graphicsProfile.resolutionScale)
-      : 1;
-    this.dpr = Math.max(0.5, clamp(this.rawDpr, 1, maxDpr) * resScale);
-    this.canvas.width = Math.max(1, Math.round(this.camera.width * this.dpr));
-    this.canvas.height = Math.max(1, Math.round(this.camera.height * this.dpr));
-    this.rectCache.invalidate();
+    this.dpr = applyArenaCanvasResolution(
+      this.canvas,
+      this.camera.width,
+      this.camera.height,
+      this.rawDpr,
+      this.graphicsProfile,
+      this.rectCache,
+    );
   }
 
   resize(width: number, height: number, dpr?: number): void {
@@ -140,9 +131,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
       this.applyCanvasResolution();
     }
     if (prev.spriteCacheMaxScale !== profile.spriteCacheMaxScale || prev.tier !== profile.tier) {
-      clearStaticPlatformCache(this.ctx);
-      clearBeltScrollRoadCache(this.ctx);
-      clearVfxSpriteCaches();
+      clearArenaQualityCaches(this.ctx);
     }
   }
 
@@ -223,19 +212,18 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     this.groundDecals.clear();
     this.koDirector.clear();
     this.speechBubbles.clear();
+    this.loreLayers.reset();
     this.sensory.reset();
     this.lastArena = null;
     this.prevAttractTimeSec = null;
     this.camera.reset();
     clearAirWallBarrierState(this.ctx);
+    clearSketchSpriteCache(this.ctx);
   }
 
   dispose(): void {
     this.clearEffects();
-    clearStaticPlatformCache(this.ctx);
-    clearBeltScrollRoadCache(this.ctx);
-    clearVfxSpriteCaches();
-    this.rectCache.dispose();
+    disposeArenaRendererResources(this.ctx, this.rectCache);
   }
 
   render(
@@ -244,87 +232,91 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     dtSec: number,
     localPlayerId: string | null,
   ): void {
-    const safeDt = clamp(dtSec, 0, 0.05);
-    const { hitstopActive, particleDt } = this.sensory.stepTimers(safeDt);
+    beginVramFrame(this.ctx);
+    try {
+      const safeDt = clamp(dtSec, 0, 0.05);
+      const { hitstopActive, particleDt } = this.sensory.stepTimers(safeDt);
 
-    const isAttractMode = frame === null;
-    const reducedMotion = isAttractMode ? prefersReducedMotion() : false;
-    const effectiveFrame = isAttractMode
-      ? buildAttractSnapshot(nowMs, reducedMotion, this.locale)
-      : frame;
+      const { isAttractMode, reducedMotion, effectiveFrame, nextAttractTimeSec, attractBursts } =
+        resolveArenaRenderFrame(frame, nowMs, this.locale, this.prevAttractTimeSec);
+      this.prevAttractTimeSec = nextAttractTimeSec;
 
-    const { arena, players } = effectiveFrame;
-    this.lastArena = arena;
-    this.particleSystem.setBlastZone(arena.blastZone);
-    const theme = resolveMapTheme(arena.mapId);
-    const localPlayer =
-      !isAttractMode && localPlayerId !== null
-        ? (players.find((p) => p.id === localPlayerId) ?? null)
-        : null;
+      const { arena, players } = effectiveFrame;
+      this.lastArena = arena;
+      this.particleSystem.setBlastZone(arena.blastZone);
+      const theme = resolveMapTheme(arena.mapId);
+      const localPlayer =
+        !isAttractMode && localPlayerId !== null
+          ? (players.find((p) => p.id === localPlayerId) ?? null)
+          : null;
+      if (attractBursts.length > 0) this.ingestSensoryEvents(attractBursts);
 
-    if (isAttractMode) {
-      const nowSec = nowMs * 0.001;
-      if (this.prevAttractTimeSec !== null) {
-        const bursts = collectAttractBurstEvents(this.prevAttractTimeSec, nowSec, reducedMotion);
-        if (bursts.length > 0) this.ingestSensoryEvents(bursts);
-      }
-      this.prevAttractTimeSec = nowSec;
-    } else this.prevAttractTimeSec = null;
-
-    this.mascotSprings.step(players, safeDt, localPlayerId, hitstopActive);
-    const localActionOverride = isAttractMode
-      ? null
-      : this.localFeedback.step(safeDt, localPlayer, this.mascotSprings);
-    this.koDirector.observeAndStep(
-      effectiveFrame.phase,
-      effectiveFrame.round,
-      arena,
-      players,
-      safeDt,
-      isAttractMode,
-      this.particleSystem,
-      this.groundDecals,
-      this.sensory,
-      this.camera,
-    );
-    this.particleSystem.stepParticles(particleDt);
-    this.particleSystem.stepFloatingTexts(safeDt);
-    this.groundDecals.step(safeDt);
-    this.speechBubbles.step(safeDt, players, arena.beltPlane !== undefined);
-    this.camera.update(
-      arena,
-      players,
-      isAttractMode,
-      effectiveFrame.pveState !== undefined,
-      localPlayerId,
-      safeDt,
-      effectiveFrame.pveState?.scrollBounds ?? null,
-    );
-    renderArenaPasses({
-      ctx: this.ctx,
-      dpr: this.dpr,
-      camera: this.camera,
-      sensory: this.sensory,
-      mascotSprings: this.mascotSprings,
-      localFeedback: this.localFeedback,
-      particleSystem: this.particleSystem,
-      groundDecals: this.groundDecals,
-      koDirector: this.koDirector,
-      speechBubbles: this.speechBubbles,
-      frame: effectiveFrame,
-      theme,
-      localPlayer,
-      localPlayerId,
-      localActionOverride,
-      locale: this.locale,
-      isAttractMode,
-      reducedMotion,
-      nowMs,
-      viewport: this.camera.getWorldViewportBounds(140),
-      profile: this.graphicsProfile,
-      currentFps: this.currentFps,
-      packetLossPct: this.packetLossPct,
-    });
+      this.mascotSprings.step(players, safeDt, localPlayerId, hitstopActive);
+      const localActionOverride = isAttractMode
+        ? null
+        : this.localFeedback.step(safeDt, localPlayer, this.mascotSprings);
+      this.koDirector.observeAndStep(
+        effectiveFrame.phase,
+        effectiveFrame.round,
+        arena,
+        players,
+        safeDt,
+        isAttractMode,
+        this.particleSystem,
+        this.groundDecals,
+        this.sensory,
+        this.camera,
+      );
+      this.particleSystem.stepParticles(particleDt);
+      this.particleSystem.stepFloatingTexts(safeDt);
+      this.groundDecals.step(safeDt);
+      if (effectiveFrame.pveState?.activeCutscene != null) this.speechBubbles.clear();
+      else this.speechBubbles.step(safeDt, players, arena.beltPlane !== undefined);
+      this.camera.update(
+        arena,
+        players,
+        isAttractMode,
+        effectiveFrame.pveState !== undefined,
+        localPlayerId,
+        safeDt,
+        effectiveFrame.pveState?.scrollBounds ?? null,
+      );
+      this.loreLayers.stepBeforeRender(
+        this.camera,
+        effectiveFrame,
+        localPlayer,
+        safeDt,
+        isAttractMode,
+      );
+      renderArenaPasses({
+        ctx: this.ctx,
+        dpr: this.dpr,
+        camera: this.camera,
+        sensory: this.sensory,
+        mascotSprings: this.mascotSprings,
+        localFeedback: this.localFeedback,
+        particleSystem: this.particleSystem,
+        groundDecals: this.groundDecals,
+        koDirector: this.koDirector,
+        speechBubbles: this.speechBubbles,
+        frame: effectiveFrame,
+        theme,
+        localPlayer,
+        localPlayerId,
+        localActionOverride,
+        locale: this.locale,
+        isAttractMode,
+        reducedMotion,
+        nowMs,
+        viewport: this.camera.getWorldViewportBounds(140),
+        profile: this.graphicsProfile,
+        currentFps: this.currentFps,
+        packetLossPct: this.packetLossPct,
+        loreLayers: this.loreLayers,
+      });
+    } finally {
+      endVramFrame(this.ctx);
+    }
   }
 
   private drawOffScreenMagnifiers(
@@ -333,15 +325,16 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     nowMs: number,
     isPve = false,
   ): void {
-    const low = this.graphicsProfile.tier === 'low';
+    const hasBelt = this.lastArena?.beltPlane !== undefined;
     drawOffScreenMagnifiers(
       ctx,
       this.camera,
       players,
       nowMs,
       isPve,
-      low,
-      this.lastArena?.beltPlane !== undefined,
+      this.graphicsProfile.tier === 'low',
+      hasBelt,
+      resolveOffscreenMagnifierOptions(this.graphicsProfile, hasBelt, this.lastArena),
     );
   }
 }

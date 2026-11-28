@@ -21,6 +21,7 @@ const REPO_ROOT = path.resolve(WEB_DIR, '../..');
 const PUBLIC_DIR = path.join(WEB_DIR, 'public');
 
 const ASSET_LITERAL_RE = /(["'`])(\/(?:art|audio)\/[A-Za-z0-9._/-]+)\1/g;
+const HTML_PUBLIC_REF_RE = /\b(?:href|content)=(["'])(\/[A-Za-z0-9._/-]+)\1/g;
 
 function walkFiles(dir: string, predicate: (filePath: string) => boolean): string[] {
   const out: string[] = [];
@@ -79,12 +80,39 @@ function collectReferencedAssetPaths(): Set<string> {
 
   const referenced = new Set<string>();
   for (const filePath of sourceFiles) {
-    const content = stripNonCodeComments(fs.readFileSync(filePath, 'utf8'));
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const content = filePath.endsWith('.html') ? raw : stripNonCodeComments(raw);
     for (const match of content.matchAll(ASSET_LITERAL_RE)) {
       const assetPath = match[2];
       if (assetPath) referenced.add(assetPath);
     }
+    if (filePath.endsWith('.html')) {
+      for (const match of content.matchAll(HTML_PUBLIC_REF_RE)) {
+        const publicPath = match[2];
+        if (
+          publicPath &&
+          (publicPath.startsWith('/art/') ||
+            publicPath.startsWith('/audio/') ||
+            publicPath === '/manifest.webmanifest')
+        ) {
+          referenced.add(publicPath);
+        }
+      }
+    }
   }
+
+  const manifestPath = path.join(PUBLIC_DIR, 'manifest.webmanifest');
+  if (fs.existsSync(manifestPath)) {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
+      readonly icons?: readonly { readonly src?: unknown }[];
+    };
+    for (const icon of manifest.icons ?? []) {
+      if (typeof icon.src === 'string' && icon.src.startsWith('/')) {
+        referenced.add(icon.src);
+      }
+    }
+  }
+
   return referenced;
 }
 
@@ -127,5 +155,20 @@ describe('public static asset lifecycle hygiene', () => {
   it('contains zero orphaned or superseded static files in apps/web/public', () => {
     const orphaned = onDiskPaths.filter((assetPath) => !referencedPaths.has(assetPath));
     expect(orphaned).toEqual([]);
+  });
+
+  it('tracks manifest.webmanifest and /art/brand/*.png icons with 1:1 coverage', () => {
+    for (const expectedBrandAsset of [
+      '/manifest.webmanifest',
+      '/art/brand/apple-touch-icon.png',
+      '/art/brand/icon-192.png',
+      '/art/brand/icon-512.png',
+      '/art/brand/og-cover.png',
+    ]) {
+      expect(referencedPaths.has(expectedBrandAsset)).toBe(true);
+      expect(onDiskSet.has(expectedBrandAsset)).toBe(true);
+      const fullPath = path.join(PUBLIC_DIR, expectedBrandAsset.slice(1));
+      expect(fs.statSync(fullPath).size).toBeGreaterThan(0);
+    }
   });
 });

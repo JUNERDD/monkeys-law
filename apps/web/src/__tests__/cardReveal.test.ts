@@ -123,8 +123,8 @@ describe('CardReveal component rendering', () => {
     const enMessages = getMessages('en');
     expect(html).toContain(enMessages.cardReveal.heading);
     expect(html).toContain(enMessages.cardReveal.roundUpdate(3));
-    expect(html).toContain('/art/card-back-sigil.jpg');
-    expect(html).toContain('/art/card-back-legendary.jpg');
+    expect(html).toContain('/art/card-back-sigil.webp');
+    expect(html).toContain('/art/card-back-legendary.webp');
     expect(html).toContain('va-foil-sheen');
     expect(html).toContain('Ice Floor');
     expect(html).toContain('Meteor Rain');
@@ -158,7 +158,7 @@ describe('CardReveal component rendering', () => {
 
     expect(html).toContain('重力风暴');
     expect(html).toContain('全员失重坠落。');
-    expect(html).toContain('/art/card-back-legendary.jpg');
+    expect(html).toContain('/art/card-back-legendary.webp');
     expect(html).toContain('va-edict-tablet-legendary');
     expect(html).not.toContain('va-shred-evict');
   });

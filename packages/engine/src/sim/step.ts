@@ -16,14 +16,13 @@ import {
   createEmptyTickPhysicsEvents,
   sanitizeAllStoredInputs,
   stepEndgameShrink,
-  stepFallAndKo,
-  stepPhysics,
   type TickPhysicsEvents,
 } from './physics.js';
-import { stepPveSimulation } from './pve.js';
+import { stepSketchBots } from './sketch.js';
 import type { ResourceQuotaTracker } from './quotaTracker.js';
 import { buildServerSnapshot, buildWorldView } from './snapshot.js';
 import { dispatchSingleModHook, type ModHookExecutionRecord } from './step/modHookDispatch.js';
+import { stepPhasePhysicsAndPve } from './step/phasePhysics.js';
 import {
   assertWorldFinite,
   expireTimedModifiers,
@@ -269,6 +268,7 @@ export function stepSimulationCore(world: WorldState, options: StepOptions): Ste
 
   sanitizeAllStoredInputs(world);
   stepBots(world);
+  stepSketchBots(world);
 
   const wasSuddenDeath = world.arena.suddenDeath;
   const preStepEvents = createEmptyTickPhysicsEvents();
@@ -281,21 +281,7 @@ export function stepSimulationCore(world: WorldState, options: StepOptions): Ste
   }
   stepEndgameShrink(world, preStepEvents);
 
-  let physicsEvents = preStepEvents;
-  if (world.phase === 'LOBBY_WARMUP' || world.phase === 'ROUND_ACTIVE') {
-    const stepEvs = stepPhysics(world);
-    stepFallAndKo(world, stepEvs);
-    if (world.phase === 'ROUND_ACTIVE' && world.pve !== null) {
-      stepPveSimulation(world, stepEvs);
-    }
-    physicsEvents =
-      preStepEvents.outEvents.length > 0
-        ? {
-            ...stepEvs,
-            outEvents: [...preStepEvents.outEvents, ...stepEvs.outEvents],
-          }
-        : stepEvs;
-  }
+  const physicsEvents = stepPhasePhysicsAndPve(world, preStepEvents);
 
   const { modExecutions, breakerTrips, totalModCpuMs, roomBudgetExceeded } = runTickModHooks(
     world,

@@ -10,7 +10,9 @@ import type {
   MatchSideEffect,
 } from '@monkeys-law/engine';
 import type {
+  AllTownNpcId,
   CampaignMissionId,
+  ConservedEpochState,
   CrossroadsEncounterId,
   DifficultyLevel,
   EnemyArchetypeId,
@@ -21,7 +23,6 @@ import type {
   PackedPveBountyProgress,
   PveBountyId,
   PveCurioOfferId,
-  PveNpcId,
   PveShopItemKind,
   PveStatKey,
   PveTownBuffId,
@@ -45,11 +46,12 @@ export interface ExtendedCampaignProgressSyncInput extends CampaignProgressSyncI
   readonly completedNodeIds?: readonly string[];
   readonly heroProgress?: HeroPveProgress;
   readonly forgedGear?: readonly ForgedPveGear[];
-  readonly talkedNpcIds?: readonly PveNpcId[];
+  readonly talkedNpcIds?: readonly AllTownNpcId[];
   readonly activeTownBuff?: PveTownBuffId;
   readonly activeBounties?: readonly PackedPveBountyProgress[];
   readonly completedBountyIds?: readonly PveBountyId[];
   readonly purchasedCurioIds?: readonly PveCurioOfferId[];
+  readonly epochState?: ConservedEpochState;
 }
 
 export interface PveCrossroadsBargainRequestedEffect {
@@ -95,7 +97,7 @@ export interface ExtendedPveMachineMethods {
     playerId: string,
     bargain: { readonly choiceId?: string; readonly customWishText?: string },
   ): ExtendedPveActionResult;
-  townTalkNpc(playerId: string, npcId: PveNpcId): ExtendedPveActionResult;
+  townTalkNpc(playerId: string, npcId: AllTownNpcId): ExtendedPveActionResult;
   townOrderMeal(playerId: string, buffId: PveTownBuffId): ExtendedPveActionResult;
   townAcceptBounty(playerId: string, bountyId: PveBountyId): ExtendedPveActionResult;
   townClaimBounty(playerId: string, bountyId: PveBountyId): ExtendedPveActionResult;

@@ -125,7 +125,12 @@ export function stepDynamicStageMechanics(world: WorldState): void {
     if (plat.activeFlashTimer > 0) {
       plat.activeFlashTimer = Math.max(0, plat.activeFlashTimer - DT);
       if (plat.activeFlashTimer <= 0 && plat.state === 'active') {
-        plat.state = 'intact';
+        const isCracked =
+          plat.destructible === true &&
+          plat.hp !== undefined &&
+          plat.maxHp !== undefined &&
+          plat.hp <= plat.maxHp * 0.55;
+        plat.state = isCracked ? 'cracked' : 'intact';
       }
     }
 
@@ -161,6 +166,11 @@ export function stepDynamicStageMechanics(world: WorldState): void {
         SEESAW_MAX_TILT_RAD,
       );
       plat.tilt = Math.abs(targetTilt) < 1e-4 ? 0 : targetTilt;
+    }
+
+    // Sketch constructs are managed exclusively by sketchLifecycle (never rebuilt or crumbled here)
+    if (plat.sketchId !== undefined) {
+      continue;
     }
 
     // Destructible platform rebuild timer (breakable_floor / breakable_wall)

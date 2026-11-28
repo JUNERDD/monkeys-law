@@ -4,6 +4,7 @@ import {
   SCORE_SHARED_SURVIVOR,
   SCORE_SOLE_SURVIVOR,
   hash32,
+  isSketchBrawlMode,
   mulberry32,
 } from '@monkeys-law/shared';
 import type {
@@ -18,6 +19,7 @@ import type { ResourceQuotaTracker } from '../sim/quotaTracker.js';
 import {
   clearPlayerTransientInputs,
   isRoundContender,
+  recomputeAllModifiers,
   resetArenaAndWorldTransientState,
   type PlayerState,
   type WorldState,
@@ -39,6 +41,7 @@ export interface PvpRoundFlowBridge {
   readonly markRoomStateDirty: () => void;
   readonly setAwards: (awards: MatchAward[] | undefined) => void;
   readonly onPveRoundActive: () => void;
+  readonly onSketchBrawlCompleted?: () => void;
 }
 
 export interface PvpRoundFlowState {
@@ -69,6 +72,9 @@ export function enterPvpMatchAwards(bridge: PvpRoundFlowBridge): void {
   const world = bridge.world;
   const from = world.phase;
   bridge.setAwards(computeMatchAwards(world, getRoomMembers(world)));
+  if (isSketchBrawlMode(world.matchMode)) {
+    bridge.onSketchBrawlCompleted?.();
+  }
   world.phase = 'MATCH_AWARDS';
   world.phaseTimeLeftSec = PHASE_DURATIONS.MATCH_AWARDS;
   world.koBeatTimer = null;
@@ -106,6 +112,7 @@ export function enterPvpRoundIntro(bridge: PvpRoundFlowBridge, state: PvpRoundFl
   const from = world.phase;
   world.round += 1;
   world.phase = 'ROUND_INTRO';
+  bridge.roster.clampDisconnectGraceForCombat();
   world.phaseTimeLeftSec = PHASE_DURATIONS.ROUND_INTRO;
   world.roundTick = 0;
   world.roundStocks = config.stocks;
@@ -117,8 +124,10 @@ export function enterPvpRoundIntro(bridge: PvpRoundFlowBridge, state: PvpRoundFl
   resetArenaAndWorldTransientState(world);
   populateMapLayout(world);
   resetCombatantsOnStage(world);
+  recomputeAllModifiers(world);
   bridge.rules.syncWorldModSlots();
 
+  bridge.pendingSensoryEvents.length = 0;
   bridge.pendingSensoryEvents.push(
     { k: 'sfx', id: 'countdown_tick' },
     { k: 'voice', id: 'announce_ready' },
@@ -136,6 +145,7 @@ export function enterRoundActivePhase(bridge: PvpRoundFlowBridge): void {
   const world = bridge.world;
   const from = world.phase;
   world.phase = 'ROUND_ACTIVE';
+  bridge.roster.clampDisconnectGraceForCombat();
   world.roundTick = 0;
   world.koBeatTimer = null;
   for (let i = 0; i < world.players.length; i++) {
@@ -211,6 +221,7 @@ export function enterPvpRoundEnd(bridge: PvpRoundFlowBridge, state: PvpRoundFlow
 
   state.lastRoundSummary = { round: world.round, winnerIds, scoreDeltas, koCounts };
   world.phase = 'ROUND_END';
+  bridge.roster.clampDisconnectGraceForCombat();
   world.phaseTimeLeftSec = PHASE_DURATIONS.ROUND_END;
   world.koBeatTimer = null;
 

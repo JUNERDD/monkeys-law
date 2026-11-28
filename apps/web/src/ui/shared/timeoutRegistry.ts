@@ -124,6 +124,191 @@ export function createInviteCopyController(
   };
 }
 
+export type ShareOrCopyOutcome = 'shared' | 'copied' | 'aborted' | 'fallback';
+
+export interface ShareOrCopyLinkInput {
+  readonly url: string;
+  readonly title?: string;
+  readonly text?: string;
+}
+
+export interface ShareOrCopyNavigatorLike {
+  readonly maxTouchPoints?: number;
+  readonly share?: (data: ShareData) => Promise<void>;
+  readonly clipboard?: {
+    readonly writeText?: (text: string) => Promise<void>;
+    readonly write?: (items: readonly ClipboardItem[]) => Promise<void>;
+  };
+}
+
+export interface ShareOrCopyEnv {
+  readonly navigator?: ShareOrCopyNavigatorLike;
+  readonly document?: Document;
+  readonly matchMedia?: (query: string) => { readonly matches: boolean };
+  readonly isTouchPreferred?: boolean;
+}
+
+function isAbortError(err: unknown): boolean {
+  return (
+    err !== null &&
+    typeof err === 'object' &&
+    'name' in err &&
+    (err as { name?: unknown }).name === 'AbortError'
+  );
+}
+
+export function isCoarsePointerDevice(env?: ShareOrCopyEnv): boolean {
+  if (env?.isTouchPreferred !== undefined) {
+    return env.isTouchPreferred;
+  }
+  const mm =
+    env?.matchMedia ??
+    (typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia.bind(window)
+      : undefined);
+  if (mm) {
+    if (mm('(pointer: coarse)').matches) return true;
+    if (mm('(pointer: fine)').matches) return false;
+  }
+  const nav =
+    env?.navigator ??
+    (typeof navigator !== 'undefined'
+      ? (navigator as unknown as ShareOrCopyNavigatorLike)
+      : undefined);
+  return typeof nav?.maxTouchPoints === 'number' && nav.maxTouchPoints > 0;
+}
+
+export function shouldPreferNativeShare(env?: ShareOrCopyEnv): boolean {
+  const nav =
+    env?.navigator ??
+    (typeof navigator !== 'undefined'
+      ? (navigator as unknown as ShareOrCopyNavigatorLike)
+      : undefined);
+  return isCoarsePointerDevice(env) && typeof nav?.share === 'function';
+}
+
+export function canWriteClipboardItemPromise(env?: ShareOrCopyEnv): boolean {
+  const nav =
+    env?.navigator ??
+    (typeof navigator !== 'undefined'
+      ? (navigator as unknown as ShareOrCopyNavigatorLike)
+      : undefined);
+  return typeof nav?.clipboard?.write === 'function' && typeof ClipboardItem === 'function';
+}
+
+export function copyTextWithExecCommand(text: string, doc?: Document): boolean {
+  const targetDoc = doc ?? (typeof document !== 'undefined' ? document : undefined);
+  if (
+    !targetDoc ||
+    typeof targetDoc.createElement !== 'function' ||
+    typeof targetDoc.execCommand !== 'function' ||
+    !targetDoc.body
+  ) {
+    return false;
+  }
+
+  const prevActive = targetDoc.activeElement;
+  const textarea = targetDoc.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.setAttribute('aria-hidden', 'true');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '0';
+  textarea.style.left = '-9999px';
+  textarea.style.opacity = '0';
+  textarea.style.fontSize = '16px';
+
+  targetDoc.body.appendChild(textarea);
+  try {
+    if (typeof textarea.focus === 'function') {
+      textarea.focus({ preventScroll: true });
+    }
+    if (typeof textarea.select === 'function') {
+      textarea.select();
+    }
+    if (typeof textarea.setSelectionRange === 'function') {
+      textarea.setSelectionRange(0, text.length);
+    }
+    return Boolean(targetDoc.execCommand('copy'));
+  } catch {
+    return false;
+  } finally {
+    if (typeof textarea.remove === 'function') {
+      textarea.remove();
+    } else if (textarea.parentNode) {
+      textarea.parentNode.removeChild(textarea);
+    }
+    if (
+      prevActive &&
+      prevActive !== textarea &&
+      typeof (prevActive as { focus?: unknown }).focus === 'function'
+    ) {
+      try {
+        (prevActive as HTMLElement).focus({ preventScroll: true });
+      } catch {
+        // Ignore focus restoration errors on detached nodes
+      }
+    }
+  }
+}
+
+export async function copyTextWithFallback(text: string, env?: ShareOrCopyEnv): Promise<boolean> {
+  const nav =
+    env?.navigator ??
+    (typeof navigator !== 'undefined'
+      ? (navigator as unknown as ShareOrCopyNavigatorLike)
+      : undefined);
+
+  if (typeof nav?.clipboard?.writeText === 'function') {
+    try {
+      await nav.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback on insecure HTTP / restricted WebViews
+    }
+  }
+
+  return copyTextWithExecCommand(text, env?.document);
+}
+
+/**
+ * Cross-platform share / copy helper:
+ * 1. On coarse-pointer/touch devices with `navigator.share`, invokes native share sheet.
+ *    If the user cancels (`AbortError`), returns `'aborted'` immediately WITHOUT touching clipboard.
+ * 2. Otherwise falls through `navigator.clipboard.writeText` -> hidden `<textarea>` + `execCommand('copy')`
+ *    -> `'fallback'` so UI can prompt manual selection.
+ */
+export async function shareOrCopyLink(
+  input: ShareOrCopyLinkInput,
+  env?: ShareOrCopyEnv,
+): Promise<ShareOrCopyOutcome> {
+  const nav =
+    env?.navigator ??
+    (typeof navigator !== 'undefined'
+      ? (navigator as unknown as ShareOrCopyNavigatorLike)
+      : undefined);
+
+  if (shouldPreferNativeShare(env) && typeof nav?.share === 'function') {
+    try {
+      const shareData: ShareData = {
+        url: input.url,
+        ...(input.title ? { title: input.title } : {}),
+        ...(input.text ? { text: input.text } : {}),
+      };
+      await nav.share(shareData);
+      return 'shared';
+    } catch (err: unknown) {
+      if (isAbortError(err)) {
+        return 'aborted';
+      }
+      // Non-abort share error -> gracefully degrade to clipboard fallback
+    }
+  }
+
+  const copied = await copyTextWithFallback(input.url, env);
+  return copied ? 'copied' : 'fallback';
+}
+
 export interface UseClipboardCopyResult {
   readonly copied: boolean;
   readonly copy: (text: string, delayMs?: number) => Promise<void>;
@@ -136,7 +321,12 @@ export function useClipboardCopy(defaultResetDelayMs = 1800): UseClipboardCopyRe
   const [controller] = useState(() =>
     createInviteCopyController(
       setCopied,
-      (text) => navigator.clipboard.writeText(text),
+      async (text) => {
+        const ok = await copyTextWithFallback(text);
+        if (!ok) {
+          throw new Error('Clipboard copy unavailable');
+        }
+      },
       defaultResetDelayMs,
       timers,
     ),

@@ -33,7 +33,7 @@ describe('Data-driven Arena Weapon Catalog (13 Weapons)', () => {
       expect(WeaponRaritySchema.safeParse(weapon.rarity).success).toBe(true);
       expect(WEAPON_BY_ID[weapon.id]).toEqual(weapon);
       expect(getWeaponDef(weapon.id)).toEqual(weapon);
-      expect(weapon.iconPath).toBe(`/art/weapons/${weapon.id}.png`);
+      expect(weapon.iconPath).toBe(`/art/weapons/${weapon.id}.webp`);
       expect(weapon.weight).toBeGreaterThan(0);
       expect(weapon.uses).toBe(STAGE_ITEM_STATS[weapon.id].uses);
       expect(weapon.ttlSec).toBe(STAGE_ITEM_STATS[weapon.id].ttlSec);

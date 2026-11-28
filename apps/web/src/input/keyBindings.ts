@@ -224,14 +224,20 @@ export function applyKeyboardRelease(
   pressedKeys: Set<string>,
   mouseLeftDown: boolean,
   latches: ActionLatchState,
+  touchAttackHeld = false,
+  touchShieldHeld = false,
 ): boolean {
   if (META_KEY_CODES.has(code)) {
     if (pressedKeys.size === 0) {
       return false;
     }
     pressedKeys.clear();
-    markActionReleased(latches, 'attack');
-    markActionReleased(latches, 'shield');
+    if (!mouseLeftDown && !touchAttackHeld) {
+      markActionReleased(latches, 'attack');
+    }
+    if (!touchShieldHeld) {
+      markActionReleased(latches, 'shield');
+    }
     return true;
   }
   const wasAttackHeld = isAttackHeld(pressedKeys, mouseLeftDown);
@@ -239,10 +245,10 @@ export function applyKeyboardRelease(
   if (!pressedKeys.delete(code)) {
     return false;
   }
-  if (wasAttackHeld && !isAttackHeld(pressedKeys, mouseLeftDown)) {
+  if (wasAttackHeld && !isAttackHeld(pressedKeys, mouseLeftDown) && !touchAttackHeld) {
     markActionReleased(latches, 'attack');
   }
-  if (wasShieldHeld && !isShieldHeld(pressedKeys)) {
+  if (wasShieldHeld && !isShieldHeld(pressedKeys) && !touchShieldHeld) {
     markActionReleased(latches, 'shield');
   }
   return true;
@@ -274,4 +280,28 @@ export function applyMouseButtonPress(
     return { setMouseLeftDown: false, triggered: true };
   }
   return { setMouseLeftDown: false, triggered: false };
+}
+
+/** Handles a DOM `keydown` with IME, OS modifier, and editable-element guards. Returns `true` if flush needed. */
+export function handleGuardedKeyDown(params: {
+  readonly ev: KeyDownEventLike;
+  readonly composing: boolean;
+  readonly paused: boolean;
+  readonly isInputFocused: boolean;
+  readonly beltScrollMode: boolean;
+  readonly pressedKeys: Set<string>;
+  readonly latches: ActionLatchState;
+  readonly options: InputControllerOptions;
+  readonly onActiveKeyboard: () => void;
+}): boolean {
+  const { ev, composing, paused, isInputFocused, beltScrollMode, pressedKeys, latches, options } =
+    params;
+  if (ev.isComposing || ev.keyCode === 229 || ev.key === 'Process' || composing) return false;
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return false;
+  options.onUserGesture?.();
+  if (paused || isEditableElement(ev.target) || isInputFocused) return false;
+  params.onActiveKeyboard();
+  const res = applyKeyboardPress(ev.code, ev.repeat, pressedKeys, latches, options, beltScrollMode);
+  if (res.handled) ev.preventDefault();
+  return res.actionTriggered || res.changed;
 }

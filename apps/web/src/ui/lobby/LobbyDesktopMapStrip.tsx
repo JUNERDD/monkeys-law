@@ -47,16 +47,21 @@ export function LobbyDesktopMapStrip({
   }, []);
 
   if (isPve) {
+    const secretsFullLabel = messages.pve.codexSecretsCount(
+      discoveredSecretsCount,
+      EASTER_EGG_IDS.length,
+    );
     return (
-      <div className="relative z-10 flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+      <div className="relative z-10 flex min-w-[200px] flex-1 items-center gap-1.5 overflow-hidden">
         <button
           type="button"
+          data-testid="lobby-mission-picker-btn"
           aria-expanded={missionPickerOpen}
           onClick={(ev) => {
             ev.currentTarget.blur();
             onToggleMissionPicker();
           }}
-          className={`inline-flex h-10 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[11px] px-2.5 text-left ${
+          className={`inline-flex h-10 min-w-[164px] flex-1 cursor-pointer items-center gap-2 rounded-[11px] px-2 text-left 2xl:gap-2.5 2xl:px-2.5 ${
             missionPickerOpen ? 'va-hardware-switch-active' : 'va-hardware-switch'
           }`}
         >
@@ -92,16 +97,19 @@ export function LobbyDesktopMapStrip({
         {onOpenCodex && (
           <button
             type="button"
+            title={secretsFullLabel}
+            aria-label={secretsFullLabel}
             onClick={(ev) => {
               ev.currentTarget.blur();
               onOpenCodex();
             }}
-            className="va-hardware-switch-active va-text-sm inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[11px] px-2.5 font-extrabold"
+            className="va-hardware-switch-active inline-flex h-10 shrink-0 cursor-pointer items-center gap-1 rounded-[11px] px-2 text-[11.5px] font-extrabold 2xl:gap-1.5 2xl:px-2.5 2xl:text-[12.5px]"
           >
             <ArenaIcon name="star" size={14} className="text-[#F4C430]" />
-            <span className="hidden xl:inline">
-              {messages.pve.codexSecretsCount(discoveredSecretsCount, EASTER_EGG_IDS.length)}
+            <span className="tabular-nums 2xl:hidden">
+              {discoveredSecretsCount}/{EASTER_EGG_IDS.length}
             </span>
+            <span className="hidden 2xl:inline">{secretsFullLabel}</span>
           </button>
         )}
       </div>

@@ -24,6 +24,7 @@ export interface SoloRouterHost {
   readonly emitLlmStatus: () => void;
   readonly handleJoinRoom: (msg: Extract<ClientMessage, { type: 'JOIN_ROOM' }>) => void;
   readonly handleLeaveRoom: (playerId: string) => void;
+  readonly handleClientVisibility: (hidden: boolean) => void;
 }
 
 function sendError(host: SoloRouterHost, code: ServerErrorCode, message: string): void {
@@ -49,6 +50,11 @@ export function routeSoloClientMessage(host: SoloRouterHost, msg: ClientMessage)
     return;
   }
 
+  if (msg.type === 'CLIENT_VISIBILITY') {
+    host.handleClientVisibility(msg.hidden);
+    return;
+  }
+
   const playerId = host.getPlayerId();
   if (!playerId) {
     sendError(host, 'UNAUTHORIZED', 'Join the solo session before sending actions.');
@@ -59,6 +65,19 @@ export function routeSoloClientMessage(host: SoloRouterHost, msg: ClientMessage)
     case 'INPUT':
       host.machine.ingestInput(playerId, msg);
       return;
+
+    case 'COMMIT_SKETCH': {
+      const payload = {
+        ...(msg.strokes !== undefined ? { strokes: msg.strokes } : {}),
+        ...(msg.gamepadPreset !== undefined ? { gamepadPreset: msg.gamepadPreset } : {}),
+        ...(msg.color !== undefined ? { color: msg.color } : {}),
+      };
+      const res = host.machine.commitSketch(playerId, payload);
+      if (res.ok) {
+        host.sideEffects.dispatch(host.machine.drainPendingSideEffects());
+      }
+      return;
+    }
 
     case 'SELECT_FIGHTER': {
       if (!isFighterId(msg.fighterId)) {
@@ -224,6 +243,7 @@ export function routeSoloClientMessage(host: SoloRouterHost, msg: ClientMessage)
 
     case 'ADVANCE_STORY':
     case 'SKIP_STORY':
+    case 'SKIP_STAGE_CUTSCENE':
     case 'PICK_RELIC':
     case 'NEXT_CHAPTER':
     case 'RETRY_CHAPTER':
@@ -235,6 +255,8 @@ export function routeSoloClientMessage(host: SoloRouterHost, msg: ClientMessage)
     case 'SUBMIT_CROSSROADS_BARGAIN':
     case 'SYNC_CAMPAIGN_PROGRESS':
     case 'TOWN_TALK_NPC':
+    case 'INTERACT_TOWN_PROP':
+    case 'TOWN_MOVE_INTENT':
     case 'TOWN_ORDER_MEAL':
     case 'TOWN_ACCEPT_BOUNTY':
     case 'TOWN_CLAIM_BOUNTY':

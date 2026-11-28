@@ -146,10 +146,31 @@ export const BIOME_OBSIDIAN: BeltBiomeSpec = {
   flame: ['#D9A438', '#FFF0A6'],
 };
 
+export const BIOME_SIX_BRIDGES: BeltBiomeSpec = {
+  ...BIOME_CITADEL,
+  variant: 'six_bridges',
+  isNight: false,
+  sky: ['#2D3B5E', '#576E96', '#C2A27A'],
+  cloud: ['#E8E0D1', '#BEB5A6'],
+  celestial: ['#FBF0C9', '#D6B062'],
+  farInk: 'rgba(26, 22, 34, 0.44)',
+  farHill: ['#3D4966', '#566485'],
+  wall: ['#8A857C', '#646059', '#AFA89B'],
+  accent: ['#B89A5B', '#688FA3'],
+  ground: ['#585D6C', '#4A4F5D'],
+  curb: ['#96896C', '#6F644D'],
+  patch: ['#646A7A', '#4D5263'],
+  tuft: ['#6B828E', '#485A66'],
+  pebble: ['#8A857A', '#625E57'],
+  fg: ['#212532', '#313749'],
+  flame: ['#FACC15', '#FFFBEB'],
+};
+
 export function resolveExpansionBeltBiome(key: string): BeltBiomeSpec | null {
   if (key === 'sunspire') return BIOME_SUNSPIRE;
   if (key === 'bamboo') return BIOME_BAMBOO;
   if (key === 'harbor') return BIOME_HARBOR;
   if (key === 'obsidian') return BIOME_OBSIDIAN;
+  if (key === 'six_bridges') return BIOME_SIX_BRIDGES;
   return null;
 }

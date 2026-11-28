@@ -13,6 +13,7 @@ import {
   getTownBuffAttackDamageMult,
   getTownBuffMoveSpeedMult,
 } from '../pve/pveTownBuffsAndBounties.js';
+import { syncHeroAwakeningState } from '../pve/enemyRigState.js';
 import {
   computeEffectiveHeroBuild,
   computeHeroAgiSpeedMult,
@@ -146,9 +147,10 @@ function multiplyPerModNumeric(
 
 export function recomputePlayerModifiers(world: WorldState, player: PlayerState): void {
   const orderedModIds = getOrderedActiveModIds(world);
+  const sketchSpeedPenalty = player.heldSketchSpec ? player.heldSketchSpec.speedPenaltyMult : 1;
   const acc: Record<NumericPlayerModKey, number> = {
     scale: player.scale,
-    speedMult: player.pveSpeedMult,
+    speedMult: player.pveSpeedMult * sketchSpeedPenalty,
     dashPowerMult: 1,
     dashCooldownMult: 1,
     knockbackTakenMult: 1,
@@ -161,13 +163,15 @@ export function recomputePlayerModifiers(world: WorldState, player: PlayerState)
   let slippery = false;
   let badgeEmoji: string | null = null;
 
-  // Apply persistent PvE Squad Relic + RPG + Titan + Mount modifiers to active Heroes
+  // Apply persistent PvE Squad Relic + RPG + Awakening + Titan + Mount modifiers to active Heroes
   if (world.pve && isPveSquadHero(player)) {
     const relic = world.pve.relicBonuses;
-    acc.speedMult *= relic.speedMult;
+    const awakenMods = syncHeroAwakeningState(world, player);
+    acc.speedMult *= relic.speedMult * awakenMods.speedMult;
     acc.knockbackTakenMult *= relic.knockbackTakenMult;
     acc.jumpMult *= relic.jumpMult;
-    acc.damageDealtMult *= relic.damageDealtMult;
+    acc.damageDealtMult *= relic.damageDealtMult * awakenMods.damageDealtMult;
+    acc.dashCooldownMult *= awakenMods.cooldownMult;
 
     const prog = world.pve.heroProgress[player.id];
     if (prog) {
@@ -186,6 +190,9 @@ export function recomputePlayerModifiers(world: WorldState, player: PlayerState)
       acc.speedMult *= getTownBuffMoveSpeedMult(world.pve.activeTownBuff);
       acc.damageDealtMult *= getTownBuffAttackDamageMult(world.pve.activeTownBuff);
     }
+  } else {
+    player.awakenedTier = 0;
+    delete player.sealAuraMask;
   }
 
   for (const modId of orderedModIds) {

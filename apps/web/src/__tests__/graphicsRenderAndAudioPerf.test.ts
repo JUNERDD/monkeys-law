@@ -8,6 +8,7 @@ import {
   drawLayer8EdgeVignette,
 } from '../render/arena/arenaBackdropLayers.js';
 import { ArenaCamera } from '../render/arena/arenaCamera.js';
+import { resolveCanvasFpsBadgeRect } from '../render/arena/fpsBadgeDraw.js';
 import { GroundDecalPool, MAX_GROUND_DECALS } from '../render/arena/groundDecalPool.js';
 import { drawOffScreenMagnifiers } from '../render/arena/offscreenMagnifiers.js';
 import { drawParticlesAndFloats } from '../render/arena/particleDraw.js';
@@ -289,12 +290,19 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
     expect(firstWorldTranslate?.[0]).toBe(640);
     expect(firstWorldTranslate?.[1]).toBe(360);
 
-    // Clearing FPS hides FPS segment while keeping Packet Loss segment (and localized zh-CN label)
+    // Clearing FPS and live packet loss (e.g. offline Local Solo) hides both segments cleanly
     renderer.setCurrentFps(null);
     renderer.setPacketLossPct(null);
     renderer.setLocale('zh-CN');
     ctx.fillText.mockClear();
     renderer.render(snap, 1016, 1 / 60, 'p1');
+    expect(ctx.fillText.mock.calls.some((c) => String(c[0]).includes('FPS'))).toBe(false);
+    expect(ctx.fillText.mock.calls.some((c) => String(c[0]).includes('丢包'))).toBe(false);
+
+    // Providing live 0% packet loss renders localized zh-CN Packet Loss segment while FPS stays hidden
+    renderer.setPacketLossPct(0);
+    ctx.fillText.mockClear();
+    renderer.render(snap, 1024, 1 / 60, 'p1');
     expect(ctx.fillText.mock.calls.some((c) => String(c[0]).includes('FPS'))).toBe(false);
     expect(ctx.fillText.mock.calls.some((c) => String(c[0]).includes('丢包 0.0%'))).toBe(true);
 
@@ -304,7 +312,7 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
     renderer.render(snap, 1032, 1 / 60, 'p1');
     expect(ctx.fillText.mock.calls.some((c) => String(c[0]).includes('丢包'))).toBe(false);
 
-    // Belt-scroll top safe inset (108px) positions telemetry plaque cleanly below ~106px PvePartyHudCards
+    // Zero-collision telemetry plaque anchors bottom-right on desktop (>=960x500), clear of top bars/party cards
     renderer.setSafeInsets({ top: 108, bottom: 24, left: 16, right: 16 });
     renderer.setGraphicsProfile(lowWithFps);
     renderer.setCurrentFps(60);
@@ -313,10 +321,32 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
     ctx.roundRect.mockClear();
     renderer.render(snap, 1048, 1 / 60, 'p1');
     const plaqueRoundRects = ctx.roundRect.mock.calls.filter(
-      (c) => Number(c[0]) === 28 && Number(c[3]) === 24,
+      (c) => Number(c[3]) === 24 && Number(c[0]) > 800,
     );
-    expect(plaqueRoundRects.map((c) => Number(c[1]))).toEqual([118, 116]);
+    expect(plaqueRoundRects.map((c) => Number(c[1]))).toEqual([688, 686]);
     renderer.dispose();
+
+    // Zero-collision FPS badge placement across desktop lobby/town and mobile 844x390 lobby/town/cutscene
+    const desktopLobbyRect = resolveCanvasFpsBadgeRect(
+      { width: 1280, height: 720, safeInsets: { top: 56, bottom: 130, left: 16, right: 16 } },
+      180,
+      24,
+    );
+    expect(desktopLobbyRect.x).toBe(1072);
+    expect(desktopLobbyRect.y).toBe(618);
+    const mobileLobbyRect = resolveCanvasFpsBadgeRect(
+      { width: 844, height: 390, safeInsets: { top: 100, bottom: 64, left: 12, right: 12 } },
+      180,
+      24,
+    );
+    expect(mobileLobbyRect.y).toBe(106);
+    const mobileCutsceneRect = resolveCanvasFpsBadgeRect(
+      { width: 844, height: 390, safeInsets: { top: 44, bottom: 16, left: 12, right: 12 } },
+      180,
+      24,
+    );
+    expect(mobileCutsceneRect.x).toBe(332);
+    expect(mobileCutsceneRect.y).toBe(350);
 
     // Backdrop overdraw elimination: loaded stageImg skips sky gradient fillRect & motes/vignette gate
     const bgCanvas = createMockCanvas2d();
@@ -823,6 +853,29 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
     expect(suspendedEngine.play('pop')).toBe(false);
     expect(suspendedResume).toHaveBeenCalledTimes(2);
     expect(suspendedAudio.oscillators).toHaveLength(0);
+
+    // 5b. iOS 'interrupted' AudioContext also drops play() with 0 nodes created and attempts resume once unlocked
+    const interruptedAudio = createTrackingAudioContext();
+    const interruptedResume = vi.fn(async () => {});
+    const interruptedEngine = new SfxEngine({
+      createAudioContext: () => ({
+        ...interruptedAudio.ctx,
+        state: 'interrupted',
+        resume: interruptedResume,
+      }),
+      createMediaAudio: () => null,
+      nowMs: () => now,
+      rng: () => 0.5,
+    });
+    expect(interruptedEngine.play('pop')).toBe(false);
+    expect(interruptedResume).not.toHaveBeenCalled();
+    expect(interruptedAudio.oscillators).toHaveLength(0);
+    expect(interruptedEngine.unlock()).toBe(true);
+    expect(interruptedResume).toHaveBeenCalledTimes(1);
+    expect(interruptedEngine.play('pop')).toBe(false);
+    expect(interruptedResume).toHaveBeenCalledTimes(2);
+    expect(interruptedAudio.oscillators).toHaveLength(0);
+    interruptedEngine.dispose();
 
     const closedAudio = createTrackingAudioContext();
     const closedEngine = new SfxEngine({

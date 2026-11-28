@@ -3,15 +3,13 @@ import { useEffect, useRef } from 'react';
 import type { MutableRefObject } from 'react';
 import type { SfxEngine } from '../../audio/sfxEngine.js';
 import type { Locale } from '../../i18n/index.js';
-import { InputController } from '../../input/inputController.js';
-import {
-  LocalInputFeedbackTracker,
-  isNeutralLocomotionState,
-} from '../../render/arena/localInputFeedbackTracker.js';
+import type { InputController } from '../../input/inputController.js';
+import { LocalInputFeedbackTracker } from '../../render/arena/localInputFeedbackTracker.js';
 import type { ArenaRenderer } from '../../render/arenaRenderer.js';
 import { createArenaRenderer } from '../../render/createArenaRenderer.js';
 import type { FpsGovernor } from '../../render/fpsMonitor.js';
-import { resolveGraphicsProfile } from '../../render/graphicsSettings.js';
+import { MobileRafPacer } from '../../render/framePacing.js';
+import { isMobileGraphicsDevice } from '../../render/graphicsSettings.js';
 import type {
   GraphicsQualityTier,
   GraphicsSettings,
@@ -22,8 +20,17 @@ import { LocalPlayerPredictor } from '../../render/interpolator/localPredictor.j
 import type { GameTransport } from '../../transport/GameTransport.js';
 import { syncSfxListenerForCameraMode } from '../cameraMode.js';
 import type { CameraMode } from '../cameraMode.js';
+import { publishActiveInputMode } from '../mobile/touchHudMode.js';
+import { publishArenaInputController } from '../touch/ArenaTouchOverlayBridge.js';
+import {
+  createArenaInputController,
+  createCanvasResizeGuard,
+  shouldAllowGovernorUpgrade,
+  stepGovernorAndTelemetry,
+  syncCanvasBackingSizeIfChanged,
+  syncMinimapProfileOverride,
+} from './arenaLoopHelpers.js';
 import { useArenaSafeInsets } from './arenaSafeInsets.js';
-import { resolveAimOriginPlayer } from './pveSessionHelpers.js';
 
 export interface UseArenaCanvasLoopParams {
   readonly canvasRef: MutableRefObject<HTMLCanvasElement | null>;
@@ -47,6 +54,10 @@ export interface UseArenaCanvasLoopParams {
   readonly isBeltScrollCombat?: boolean;
   readonly modalBlocking: boolean;
   readonly pauseCanvasRender?: boolean;
+}
+
+function isDocumentHidden(): boolean {
+  return typeof document !== 'undefined' && document.hidden === true;
 }
 
 export function useArenaCanvasLoop({
@@ -74,6 +85,8 @@ export function useArenaCanvasLoop({
 }: UseArenaCanvasLoopParams): void {
   const isBeltScrollCombatRef = useRef(isBeltScrollCombat);
   const pauseCanvasRenderRef = useRef(pauseCanvasRender);
+  const activePhaseRef = useRef(activePhase);
+  const isInRoomRef = useRef(isInRoom);
   const hasBeltPlaneRef = useRef(false);
 
   useEffect(() => {
@@ -82,6 +95,7 @@ export function useArenaCanvasLoop({
       return;
     }
 
+    const isMobileDevice = isMobileGraphicsDevice();
     const renderer: ArenaRenderer = createArenaRenderer(canvas, {
       initialTier: resolvedGraphicsProfileRef?.current.tier,
     });
@@ -92,11 +106,8 @@ export function useArenaCanvasLoop({
     }
     rendererRef.current = renderer;
 
-    const handleResize = () => {
-      renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio);
-    };
-    handleResize();
-    window.addEventListener('resize', handleResize);
+    const resizeGuard = createCanvasResizeGuard();
+    syncCanvasBackingSizeIfChanged(canvas, renderer, resizeGuard);
 
     const feedbackTracker = new LocalInputFeedbackTracker();
     const predictor = new LocalPlayerPredictor();
@@ -112,136 +123,93 @@ export function useArenaCanvasLoop({
       return joined;
     };
 
-    const input = new InputController({
-      onInputFrame: (frame) => {
-        const nowMs = performance.now();
-        feedbackTracker.onInputFrame(frame, latestLocalPlayerRef.current, nowMs);
-        predictor.recordInputFrame(frame);
-        transport.sendInput(frame);
-      },
-      canEmitInput: () => syncJoinedState(),
-      getLocalPlayerScreenPos: () => {
-        const p = resolveAimOriginPlayer(
-          sampledLocalPlayerRef.current,
-          latestLocalPlayerRef.current,
-        );
-        if (!p) {
-          return renderer.worldToScreen(0, 0);
-        }
-        const zOff = hasBeltPlaneRef.current || isBeltScrollCombatRef.current ? (p.z ?? 0) : 0;
-        return renderer.worldToScreen(p.x, p.y + zOff);
-      },
-      onLocalJump: () => {
-        const nowMs = performance.now();
-        const jumpCtx = predictor.getJumpFeedbackContext(latestLocalPlayerRef.current);
-        if (jumpCtx) {
-          const p = jumpCtx.player;
-          const zOff = hasBeltPlaneRef.current || isBeltScrollCombatRef.current ? (p.z ?? 0) : 0;
-          renderer.triggerLocalJumpFeedback(p.x, p.y + zOff, p.color);
-          sfx.play(jumpCtx.sfxId, { vol: 0.55 });
-          predictor.recordLocalJumpSfx(jumpCtx.sfxId, p.x, p.y + zOff, nowMs);
-        }
-      },
-      onLocalAttack: (ctx) => {
-        const p = latestLocalPlayerRef.current;
-        if (p && p.lifecycle === 'ALIVE' && isNeutralLocomotionState(p.actionState)) {
-          const facing = feedbackTracker.resolveActionFacing(ctx?.moveX, p, performance.now());
-          renderer.triggerLocalAttackFeedback(facing, p.color);
-        }
-      },
-      onLocalSpecial: (ctx) => {
-        const p = latestLocalPlayerRef.current;
-        if (
-          p &&
-          p.lifecycle === 'ALIVE' &&
-          isNeutralLocomotionState(p.actionState) &&
-          p.abilityCooldownRatio <= 0.05
-        ) {
-          const facing = feedbackTracker.resolveActionFacing(ctx?.moveX, p, performance.now());
-          renderer.triggerLocalSpecialFeedback(facing, p.color);
-        }
-      },
-      onLocalDownSkill: (ctx) => {
-        const p = latestLocalPlayerRef.current;
-        if (
-          p &&
-          p.lifecycle === 'ALIVE' &&
-          isNeutralLocomotionState(p.actionState) &&
-          (p.downSpecialCooldownRatio ?? 0) <= 0.05
-        ) {
-          const facing = feedbackTracker.resolveActionFacing(ctx?.moveX, p, performance.now());
-          renderer.triggerLocalSpecialFeedback(facing, p.color);
-        }
-      },
-      onLocalUltimate: (ctx) => {
-        const p = latestLocalPlayerRef.current;
-        if (
-          p &&
-          p.lifecycle === 'ALIVE' &&
-          isNeutralLocomotionState(p.actionState) &&
-          (p.ultimateCharge ?? 0) >= 100
-        ) {
-          const facing = feedbackTracker.resolveActionFacing(ctx?.moveX, p, performance.now());
-          renderer.triggerLocalUltimateFeedback?.(facing, p.color);
-        }
-      },
-      onLocalThrowItem: (ctx) => {
-        const p = latestLocalPlayerRef.current;
-        if (
-          p &&
-          p.lifecycle === 'ALIVE' &&
-          isNeutralLocomotionState(p.actionState) &&
-          p.heldItem &&
-          p.heldItemUses > 0
-        ) {
-          const facing = feedbackTracker.resolveActionFacing(ctx?.moveX, p, performance.now());
-          renderer.triggerLocalAttackFeedback(facing, p.color);
-        }
-      },
-      onUserGesture: () => {
-        sfx.unlock();
-      },
+    const input = createArenaInputController({
+      renderer,
+      sfx,
+      transport,
+      feedbackTracker,
+      predictor,
+      latestLocalPlayerRef,
+      sampledLocalPlayerRef,
+      hasBeltPlaneRef,
+      isBeltScrollCombatRef,
+      syncJoinedState,
     });
     inputRef.current = input;
+    publishArenaInputController(input);
     input.setBeltScrollMode(isBeltScrollCombatRef.current);
     input.attach(window, canvas);
+    publishActiveInputMode(input.getInputMode());
+    const unsubscribeInputMode = input.subscribeInputMode(publishActiveInputMode);
 
+    const pacer = new MobileRafPacer();
     let rafId = 0;
+    let disposed = false;
     let lastNow = performance.now();
-    let lastAppliedShowMinimap: boolean | null =
-      resolvedGraphicsProfileRef?.current.showMinimap ?? null;
-    let lastAppliedBaseProfile: ResolvedGraphicsProfile | null =
-      resolvedGraphicsProfileRef?.current ?? null;
+    const minimapSync = {
+      lastAppliedShowMinimap: resolvedGraphicsProfileRef?.current.showMinimap ?? null,
+      lastAppliedBaseProfile: resolvedGraphicsProfileRef?.current ?? null,
+    };
+
+    const scheduleNextFrame = () => {
+      if (disposed || rafId !== 0 || isDocumentHidden()) {
+        return;
+      }
+      rafId = window.requestAnimationFrame(loop);
+    };
+
+    const cancelPendingFrame = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
 
     const loop = (now: number) => {
+      rafId = 0;
+      if (disposed || isDocumentHidden()) {
+        return;
+      }
       syncJoinedState();
+
+      if (pauseCanvasRenderRef.current) {
+        pacer.reset();
+        fpsGovernor?.resetFrameTimers();
+        lastNow = now;
+        scheduleNextFrame();
+        return;
+      }
+
+      const pacingEnabled = isMobileDevice && !graphicsSettingsRef?.current.highRefreshMode;
+      const pacing = pacer.evaluateFrame(now, pacingEnabled);
+      if (pacing.shouldSkip) {
+        // Keep lastNow intact so the next rendered frame receives the full ~16.67ms delta.
+        scheduleNextFrame();
+        return;
+      }
+
       const rawDtMs = now - lastNow;
       const dtSec = Math.min(0.05, Math.max(0, rawDtMs / 1000));
       lastNow = now;
 
-      if (pauseCanvasRenderRef.current) {
-        rafId = window.requestAnimationFrame(loop);
-        return;
-      }
+      syncCanvasBackingSizeIfChanged(canvas, renderer, resizeGuard);
 
       if (fpsGovernor && graphicsSettingsRef && resolvedGraphicsProfileRef) {
-        const isHidden = typeof document !== 'undefined' && document.hidden;
-        const govSnap = fpsGovernor.recordFrame(rawDtMs, now, isHidden);
-        const curSettings = graphicsSettingsRef.current;
-        if (curSettings.preset === 'auto' && govSnap.tierChanged) {
-          const nextProfile = resolveGraphicsProfile(curSettings, govSnap.effectiveTier);
-          resolvedGraphicsProfileRef.current = nextProfile;
-          const appliedProfile =
-            lastAppliedShowMinimap === false && nextProfile.showMinimap
-              ? { ...nextProfile, showMinimap: false }
-              : nextProfile;
-          renderer.setGraphicsProfile?.(appliedProfile);
-          onAutoTierChanged?.(govSnap.effectiveTier);
-        }
-        renderer.setCurrentFps?.(resolvedGraphicsProfileRef.current.showFps ? govSnap.fps : null);
-        renderer.setPacketLossPct?.(
-          resolvedGraphicsProfileRef.current.showPacketLoss ? transport.getPacketLossPct() : null,
-        );
+        stepGovernorAndTelemetry({
+          fpsGovernor,
+          graphicsSettingsRef,
+          resolvedGraphicsProfileRef,
+          renderer,
+          transport,
+          rawDtMs,
+          nowMs: now,
+          isHidden: false,
+          allowUpgrade: shouldAllowGovernorUpgrade(isInRoomRef.current, activePhaseRef.current),
+          pacedTargetFrameMs: pacing.pacedTargetFrameMs,
+          isMobile: isMobileDevice,
+          lastAppliedShowMinimap: minimapSync.lastAppliedShowMinimap,
+          onAutoTierChanged,
+        });
       }
 
       const aim = input.getLocalAim();
@@ -267,17 +235,15 @@ export function useArenaCanvasLoop({
       );
       input.setBeltScrollMode(isBeltScrollCombatRef.current || hasBeltPlane);
       if (resolvedGraphicsProfileRef) {
-        const baseProfile = resolvedGraphicsProfileRef.current;
-        const desiredMinimap = inBeltScrollActive ? false : baseProfile.showMinimap;
-        if (desiredMinimap !== lastAppliedShowMinimap || baseProfile !== lastAppliedBaseProfile) {
-          lastAppliedShowMinimap = desiredMinimap;
-          lastAppliedBaseProfile = baseProfile;
-          renderer.setGraphicsProfile?.(
-            desiredMinimap === baseProfile.showMinimap
-              ? baseProfile
-              : { ...baseProfile, showMinimap: desiredMinimap },
-          );
-        }
+        syncMinimapProfileOverride({
+          baseProfile: resolvedGraphicsProfileRef.current,
+          phase: sampledSnapshot?.phase,
+          inBeltScrollActive,
+          isMobileDevice,
+          canvas,
+          renderer,
+          state: minimapSync,
+        });
       }
       const activeLocalId = localPlayerIdRef.current;
       renderer.render(sampledSnapshot, now, dtSec, activeLocalId);
@@ -288,22 +254,45 @@ export function useArenaCanvasLoop({
           : null;
       sampledLocalPlayerRef.current = sampledLocal;
       syncSfxListenerForCameraMode(sfx, cameraModeRef.current, sampledLocal, renderer);
-      rafId = window.requestAnimationFrame(loop);
+      scheduleNextFrame();
     };
 
-    rafId = window.requestAnimationFrame(loop);
+    const handleVisibilityChange = () => {
+      if (disposed) return;
+      if (isDocumentHidden()) {
+        cancelPendingFrame();
+        pacer.reset();
+        fpsGovernor?.resetFrameTimers();
+      } else {
+        pacer.reset();
+        fpsGovernor?.resetFrameTimers();
+        lastNow = performance.now();
+        scheduleNextFrame();
+      }
+    };
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+    scheduleNextFrame();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', handleResize);
+      disposed = true;
+      cancelPendingFrame();
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
       interpolator.attachLocalPredictor(null);
       predictor.reset();
       feedbackTracker.reset();
+      unsubscribeInputMode();
+      publishActiveInputMode(undefined);
       input.detach();
       renderer.dispose();
       sampledLocalPlayerRef.current = null;
       rendererRef.current = null;
       inputRef.current = null;
+      publishArenaInputController(null);
     };
   }, [
     cameraModeRef,
@@ -329,14 +318,13 @@ export function useArenaCanvasLoop({
 
   useEffect(() => {
     pauseCanvasRenderRef.current = pauseCanvasRender;
-  }, [pauseCanvasRender]);
-
-  useEffect(() => {
+    activePhaseRef.current = activePhase;
+    isInRoomRef.current = isInRoom;
     isBeltScrollCombatRef.current = isBeltScrollCombat;
     if (isBeltScrollCombat) {
       inputRef.current?.setBeltScrollMode(true);
     }
-  }, [inputRef, isBeltScrollCombat]);
+  }, [activePhase, inputRef, isBeltScrollCombat, isInRoom, pauseCanvasRender]);
 
   useArenaSafeInsets(rendererRef, isInRoom, activePhase, hasBossBar, isBeltScrollCombat);
 }

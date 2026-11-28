@@ -1,4 +1,4 @@
-import { SHIELD_MAX_HP, getFighterDef } from '@monkeys-law/shared';
+import { SHIELD_MAX_HP, SKETCH_CHALK_INITIAL, getFighterDef } from '@monkeys-law/shared';
 import type { ActionInputBuffers, BufferedActionKind, PlayerState } from './playerTypes.js';
 
 export const BUFFERED_ACTION_KINDS: readonly BufferedActionKind[] = [
@@ -67,6 +67,8 @@ export function clearTransientCombatState(player: PlayerState): void {
   player.pendingSmashChargeRatio = 0;
   player.canHitCancel = false;
   player.activeWeaponKind = null;
+  player.activeWeaponSketchId = null;
+  player.activeWeaponSketchMeleeSpec = null;
   player.counterStanceTicks = 0;
   player.ultimateActiveTicks = 0;
   player.ultimateBurstPhase = 0;
@@ -140,6 +142,12 @@ export function resetPlayerTransientCombatState(
   player.heldItem = null;
   player.heldItemUses = 0;
   player.heldItemMaxUses = 0;
+  player.chalk = SKETCH_CHALK_INITIAL;
+  player.sketchCooldownTicks = 0;
+  player.sketchShieldTicks = 0;
+  player.lastSketchWarnTick = -100;
+  player.heldSketchId = null;
+  player.heldSketchSpec = null;
   player.koType = null;
   player.lastHitBy = null;
   delete player.lastHitTeam;
@@ -159,4 +167,6 @@ export function resetPlayerTransientCombatState(
   player.bossPatternIdx = 0;
   player.cprLastTapTick = -100;
   player.necroSummonCooldownSec = 0;
+  delete player.cutscenePose;
+  delete player.veilGlitchPct;
 }

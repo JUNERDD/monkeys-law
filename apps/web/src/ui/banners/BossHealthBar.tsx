@@ -44,11 +44,14 @@ export function hasActiveChapterBoss(packedPlayers: readonly PackedPlayer[]): bo
 export interface BossHealthBarProps {
   readonly activeBoss: PackedPlayer;
   readonly isBeltScrollHud?: boolean;
+  /** Docks a slim cel-vector boss bar directly into `TouchHudHeader` (never colliding with `bottom-3` touch controls). */
+  readonly compactTop?: boolean;
 }
 
 function BossHealthBarInner({
   activeBoss,
   isBeltScrollHud = false,
+  compactTop = false,
 }: BossHealthBarProps): JSX.Element {
   const { locale, messages } = useI18n();
   const bossArchetype = activeBoss.enemyKind ? ENEMY_ARCHETYPES[activeBoss.enemyKind] : null;
@@ -66,7 +69,70 @@ function BossHealthBarInner({
   const bossSubtitle = bossArchetype
     ? pickBilingualText(bossArchetype.title, bossArchetype.titleZh, locale)
     : null;
-  const bossPortraitSrc = bossArchetype?.portraitPath ?? '/art/referee-forge-medallion.jpg';
+  const bossPortraitSrc = bossArchetype?.portraitPath ?? '/art/referee-forge-medallion.webp';
+
+  if (compactTop) {
+    return (
+      <section
+        aria-label={bossName}
+        data-testid="touch-hud-boss-bar"
+        className="va-hud-contain pointer-events-none flex w-full justify-center px-2 pt-0.5"
+      >
+        <div className="flex w-full max-w-[460px] items-center gap-1.5 rounded-lg border-[2px] border-[#181412] bg-[#1a1111]/95 px-2 py-0.5 shadow-[0_2px_0_#12100e]">
+          <span className="shrink-0 rounded border-[1.5px] border-[#181412] bg-[#D32F2F] px-1 py-[1px] text-[8.5px] font-black uppercase leading-none text-[#FFFDF5]">
+            {activeBoss.role === 'miniboss' ? messages.pve.minibossLabel : messages.pve.bossLabel}
+          </span>
+          <span
+            className="va-cel-ink-text-sm max-w-[116px] shrink-0 truncate text-[10.5px] font-black uppercase leading-none text-[#FFFDF5]"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            {bossName}
+          </span>
+          <div
+            role="progressbar"
+            aria-valuenow={bossHp}
+            aria-valuemax={Math.round(bossMaxHp)}
+            aria-label={`${bossName} ${bossHp} / ${Math.round(bossMaxHp)}`}
+            className="relative h-[13px] min-w-[90px] flex-1 overflow-hidden rounded-[4px] border-[2px] border-[#181412] bg-[#1e1212]"
+          >
+            <div
+              className="relative h-full w-full origin-left transition-transform duration-150 ease-out"
+              style={{
+                transform: `scaleX(${bossHpRatio})`,
+                background: activeBoss.bossEnraged
+                  ? 'linear-gradient(90deg, #B71C1C, #E53935, #FB8C00)'
+                  : 'linear-gradient(90deg, #B71C1C, #E53935)',
+              }}
+            >
+              <div className="h-[2.5px] w-full bg-[#FF8A80]/90" />
+            </div>
+            {bossNotches.map((pct) => (
+              <span
+                key={pct}
+                aria-hidden="true"
+                style={{ left: `${pct}%` }}
+                className="pointer-events-none absolute inset-y-0 w-[2px] bg-[#181412]"
+              />
+            ))}
+            <div className="va-cel-ink-text-sm absolute inset-0 flex items-center justify-end px-1.5 text-[9px] font-black tabular-nums text-[#FFFDF5]">
+              {bossHp} / {Math.round(bossMaxHp)}
+            </div>
+          </div>
+          {activeBoss.bossEnraged && (
+            <span className="inline-flex shrink-0 animate-pulse items-center gap-0.5 rounded-full border-[1.5px] border-[#181412] bg-[#EA580C] px-1.5 py-[1px] text-[8.5px] font-black leading-none text-[#FEF08A]">
+              <ArenaIcon name="bolt" size={9} />
+              <span>{messages.pve.enragedBadge}</span>
+            </span>
+          )}
+          {bossMaxPhases > 1 && (
+            <span className="va-cel-ink-text-sm shrink-0 text-[9px] font-black leading-none tabular-nums text-[#FFD54F]">
+              {messages.pve.bossPhaseBadge(bossCurrentPhase, bossMaxPhases)}
+            </span>
+          )}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section

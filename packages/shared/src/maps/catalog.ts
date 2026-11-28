@@ -14,7 +14,7 @@ const CORE_MAP_CATALOG: readonly MapCatalogEntry[] = [
     tagline:
       'Sprawling twin-tower sky fortress with breakable stone bridges, an under-stage vault, and siege props.',
     taglineZh: '四倍宏大双塔浮空石堡，配有可破坏石桥、地下拱库与攻城补给木箱。',
-    artPath: '/art/stages/stage-crownhold-keep.jpg',
+    artPath: '/art/stages/stage-crownhold-keep.webp',
     sizeTier: 'standard',
     themeStyle: 'keep',
     playableBounds: { left: -1260, right: 1260, top: -340, bottom: 560 },
@@ -39,7 +39,7 @@ const CORE_MAP_CATALOG: readonly MapCatalogEntry[] = [
     tagline:
       'Vast floating emerald archipelago linked by drifting cloud lifts, crystal spires, and outer bounce springs.',
     taglineZh: '广袤浮空翡翠群岛，由漂浮云梯、能量水晶尖塔与外侧回场弹簧相连。',
-    artPath: '/art/stages/stage-sky-citadel.jpg',
+    artPath: '/art/stages/stage-sky-citadel.webp',
     sizeTier: 'standard',
     themeStyle: 'citadel',
     playableBounds: { left: -1355, right: 1355, top: -340, bottom: 560 },
@@ -64,7 +64,7 @@ const CORE_MAP_CATALOG: readonly MapCatalogEntry[] = [
     tagline:
       'Colossal volcanic clockwork mega-foundry with rising lava tide, stacked conveyors, blast barrels, and breakable grates.',
     taglineZh: '巨型火山机械锻炉，配备涨落岩浆潮、多层传送带、爆裂油桶与可碎铁栅。',
-    artPath: '/art/stages/stage-magma-foundry.jpg',
+    artPath: '/art/stages/stage-magma-foundry.webp',
     sizeTier: 'standard',
     themeStyle: 'foundry',
     playableBounds: { left: -1300, right: 1300, top: -360, bottom: 495 },
@@ -90,7 +90,7 @@ const CORE_MAP_CATALOG: readonly MapCatalogEntry[] = [
     tagline:
       'Sweeping twilight cyberpunk rooftop skyline with pinball bumper towers, glass skylights, neon billboards, and seesaws.',
     taglineZh: '赛博朋克黄昏屋顶天际线，布满弹球柱高塔、可碎玻璃天窗、霓虹广告牌与中央跷跷板。',
-    artPath: '/art/stages/stage-neon-arcade.jpg',
+    artPath: '/art/stages/stage-neon-arcade.webp',
     sizeTier: 'standard',
     themeStyle: 'arcade',
     playableBounds: { left: -1320, right: 1320, top: -355, bottom: 520 },
@@ -115,7 +115,7 @@ const CORE_MAP_CATALOG: readonly MapCatalogEntry[] = [
     tagline:
       'Towering ancient great-tree battlefield with giant spring mushrooms, crumbling canopy bridges, and a root-hollow sanctuary.',
     taglineZh: '高耸入云的远古巨树战场，拥有巨型弹跳蘑菇、易碎藤桥、幽深树根圣所与高空树冠神龛。',
-    artPath: '/art/stages/stage-emerald-canopy.jpg',
+    artPath: '/art/stages/stage-emerald-canopy.webp',
     sizeTier: 'large',
     themeStyle: 'canopy',
     playableBounds: { left: -1900, right: 1900, top: -820, bottom: 880 },
@@ -140,7 +140,7 @@ const CORE_MAP_CATALOG: readonly MapCatalogEntry[] = [
     tagline:
       'Expansive alpine twin-spire glacier featuring opposing ice-slide conveyors, vertical cable-lifts, and a crystal skylight vault.',
     taglineZh: '辽阔极地双峰冰川，配备双向冰滑传送带、垂直缆车升降梯、碎冰天窗地窖与孤峰神谕碑。',
-    artPath: '/art/stages/stage-frostpeak-glacier.jpg',
+    artPath: '/art/stages/stage-frostpeak-glacier.webp',
     sizeTier: 'large',
     themeStyle: 'glacier',
     playableBounds: { left: -2000, right: 2000, top: -860, bottom: 890 },
@@ -165,7 +165,7 @@ const CORE_MAP_CATALOG: readonly MapCatalogEntry[] = [
     tagline:
       'Grand low-gravity drowned sandstone temple packed with thermal geyser trenches, aqueduct tiers, and breakable coral vaults.',
     taglineZh: '低重力宏伟水下砂岩遗殿，遍布深海热泉喷口、多层引水廊桥、可碎珊瑚宝库与隐藏暗室。',
-    artPath: '/art/stages/stage-sunken-abyss.jpg',
+    artPath: '/art/stages/stage-sunken-abyss.webp',
     sizeTier: 'grand',
     themeStyle: 'abyss',
     playableBounds: { left: -2200, right: 2200, top: -920, bottom: 980 },
@@ -191,7 +191,7 @@ const CORE_MAP_CATALOG: readonly MapCatalogEntry[] = [
       'Colossal celestial arena suspended above the cosmos with orbiting starlight bridges, bumper conduits, and twin sanctum wings.',
     taglineZh:
       '悬于浩瀚星海之上的超巨型星穹圣殿，拥有轨道星光浮桥、星体弹球导管、双翼圣厅与观星高台。',
-    artPath: '/art/stages/stage-astral-colosseum.jpg',
+    artPath: '/art/stages/stage-astral-colosseum.webp',
     sizeTier: 'colossal',
     themeStyle: 'astral',
     playableBounds: { left: -2500, right: 2500, top: -1020, bottom: 1080 },

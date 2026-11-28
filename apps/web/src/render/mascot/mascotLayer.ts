@@ -1,10 +1,11 @@
 import { clamp } from '@monkeys-law/shared';
-import type { PackedArena, PackedPlayer } from '@monkeys-law/shared';
+import type { MapId, PackedArena, PackedPlayer } from '@monkeys-law/shared';
 import type { WorldBounds } from '../arena/types.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
 import { resolveActorHandPalette } from './celArtStyle.js';
 import { drawAliveActorBackOverlays, drawAliveActorFrontOverlays } from './mascotActorOverlays.js';
+import { drawAwakeningBackOverlay, drawAwakeningFrontOverlay } from './mascotAwakeningOverlays.js';
 import { drawFighterMascotBody } from './mascotBodiesSpecial.js';
 import { drawSmashChargeAura } from './mascotCombatOverlays.js';
 import { computeHandRig } from './mascotHandRigUnarmed.js';
@@ -20,6 +21,7 @@ import type { MascotSpringStore } from './mascotSprings.js';
 import { drawVectorCelRimAccent, sortMascotBucketByDepth } from './mascotSpriteDraw.js';
 import { drawStatusRings } from './mascotStatusOverlays.js';
 import { drawHeroCompanion } from './pveCompanionAndLootDraw.js';
+import { drawHeldSketchWeapon } from '../sketch/sketchSpriteCache.js';
 
 function getEffectiveVisualRadius(p: PackedPlayer): number {
   return Math.max(12, p.radius);
@@ -38,11 +40,13 @@ const scratchFalling: PackedPlayer[] = [];
 const scratchStandard: PackedPlayer[] = [];
 const scratchBosses: PackedPlayer[] = [];
 const scratchPlayerBuckets = [scratchFalling, scratchStandard, scratchBosses] as const;
+const scratchRigCtx: { mapId?: MapId; isCycle2?: boolean; maxSpriteScale?: number } = {};
 
 /**
  * Draws Layer 5: Unified hand-inked 2D vector-cel puppet rigs for all
- * 6 Heroes, 11 PvE Enemies, 8 Chapter Bosses, Spirit Companions, and Battle Mounts,
- * depth-sorted back-to-front by `(z, y)` with clean ground shadows and de-cluttered PvE HUDs.
+ * 10 Heroes (6 core + 4 challengers), 3-tier PvE Enemies (minions, elites, 14 bespoke bosses),
+ * Spirit Companions, Sovereign Awakening overlays, and Battle Mounts,
+ * depth-sorted back-to-front by `(z, y)` with clean ground shadows.
  */
 export function drawPlayersLayer(
   ctx: CanvasRenderingContext2D,
@@ -54,6 +58,7 @@ export function drawPlayersLayer(
   viewport?: WorldBounds,
   theme?: MapVisualTheme,
   maxSpriteScale?: number,
+  isCycle2 = false,
 ): void {
   const time = nowMs * 0.001;
   let highestScore = 0;
@@ -61,6 +66,9 @@ export function drawPlayersLayer(
   scratchFalling.length = 0;
   scratchStandard.length = 0;
   scratchBosses.length = 0;
+  scratchRigCtx.mapId = arena.mapId;
+  scratchRigCtx.isCycle2 = isCycle2;
+  scratchRigCtx.maxSpriteScale = maxSpriteScale;
 
   try {
     for (let i = 0; i < players.length; i++) {
@@ -112,7 +120,9 @@ export function drawPlayersLayer(
         }
 
         const visualR = getEffectiveVisualRadius(p);
-        if (isOutsideViewport(viewport, p.x, renderY, visualR * 3 + 96, visualR * 3 + 112)) {
+        const cullX = p.enemyKind ? visualR * 3.8 + 140 : visualR * 3 + 96;
+        const cullY = p.enemyKind ? visualR * 3.8 + 150 : visualR * 3 + 112;
+        if (isOutsideViewport(viewport, p.x, renderY, cullX, cullY)) {
           continue;
         }
         const spring = springs.get(p.id);
@@ -132,6 +142,16 @@ export function drawPlayersLayer(
 
         if (p.lifecycle === 'ALIVE') {
           drawAliveActorBackOverlays(ctx, p, visualR, time, zOff, true);
+          if ((p.awakenedTier ?? 0) > 0) {
+            if (zOff !== 0) {
+              ctx.save();
+              ctx.translate(0, zOff);
+              drawAwakeningBackOverlay(ctx, p, visualR, time);
+              ctx.restore();
+            } else {
+              drawAwakeningBackOverlay(ctx, p, visualR, time);
+            }
+          }
         }
         ctx.save();
         ctx.translate(p.x, renderY);
@@ -198,26 +218,39 @@ export function drawPlayersLayer(
           ctx.scale(spring.scaleX * p.facing, spring.scaleY);
         }
 
+        const isEnemyRig = p.enemyKind !== undefined;
         const visibleWeapon =
           p.lifecycle === 'ALIVE'
             ? p.actionState === 'item_use'
               ? (p.activeWeaponKind ?? p.heldItem)
               : p.heldItem
             : null;
-        const handPalette = resolveActorHandPalette(p);
-        const handRig = computeHandRig(p, visualR, visibleWeapon, time);
+        const handPalette = isEnemyRig ? undefined : resolveActorHandPalette(p);
+        const handRig =
+          !isEnemyRig || visibleWeapon
+            ? computeHandRig(p, visualR, visibleWeapon, time)
+            : undefined;
 
-        drawCartoonHand(ctx, handRig.back, visualR, handPalette, 'back');
-        drawFighterMascotBody(ctx, p, visualR, edgePanic, time);
+        if (!isEnemyRig && handRig && handPalette) {
+          drawCartoonHand(ctx, handRig.back, visualR, handPalette, 'back');
+        }
+        drawFighterMascotBody(ctx, p, visualR, edgePanic, time, false, scratchRigCtx);
         drawVectorCelRimAccent(ctx, visualR, theme);
 
-        if (p.lifecycle === 'ALIVE' && visibleWeapon) {
-          drawHeldWeaponInHand(ctx, visualR, visibleWeapon, handRig, time, maxSpriteScale);
-        } else if (p.lifecycle === 'ALIVE') {
+        if (p.lifecycle === 'ALIVE' && visibleWeapon && handRig) {
+          if (
+            !p.heldSketchId ||
+            !drawHeldSketchWeapon(ctx, p.heldSketchId, visualR, handRig, time, maxSpriteScale)
+          ) {
+            drawHeldWeaponInHand(ctx, visualR, visibleWeapon, handRig, time, maxSpriteScale);
+          }
+        } else if (p.lifecycle === 'ALIVE' && !isEnemyRig && handRig) {
           drawDefaultFighterAccessory(ctx, p, visualR, handRig, time);
         }
 
-        drawCartoonHand(ctx, handRig.front, visualR, handPalette, 'front');
+        if (!isEnemyRig && handRig && handPalette) {
+          drawCartoonHand(ctx, handRig.front, visualR, handPalette, 'front');
+        }
         if (p.lifecycle === 'ALIVE' && spring.hitFlashMs > 0) {
           drawVictimHitFlashOverlay(
             ctx,
@@ -228,6 +261,7 @@ export function drawPlayersLayer(
             handRig,
             handPalette,
             edgePanic,
+            scratchRigCtx,
           );
         }
 
@@ -245,6 +279,21 @@ export function drawPlayersLayer(
         }
         if (p.lifecycle === 'ALIVE') {
           drawAliveActorFrontOverlays(ctx, p, visualR, time, highestScore, pveActor, zOff);
+          if (
+            (p.awakenedTier ?? 0) > 0 ||
+            (p.sealAuraMask ?? 0) > 0 ||
+            (p.cutscenePose ?? 0) > 0 ||
+            (p.veilGlitchPct ?? 0) > 0.01
+          ) {
+            if (zOff !== 0) {
+              ctx.save();
+              ctx.translate(0, zOff);
+              drawAwakeningFrontOverlay(ctx, p, visualR, time);
+              ctx.restore();
+            } else {
+              drawAwakeningFrontOverlay(ctx, p, visualR, time);
+            }
+          }
         }
 
         ctx.restore();

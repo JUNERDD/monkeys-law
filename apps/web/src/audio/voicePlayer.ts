@@ -1,193 +1,142 @@
+import { clamp } from '@monkeys-law/shared';
 import {
-  STORY_INTRO_CLIP_IDS,
-  clamp,
-  getAnnouncerAudioPath,
-  getStoryNarrationAudioPath,
-} from '@monkeys-law/shared';
-import type { AnnouncerVoiceId, StoryIntroClipId } from '@monkeys-law/shared';
+  isValidStoryClipId,
+  resolveAnnouncerAudioPath,
+  resolveStoryClipAudioPath,
+} from './audioLoreCatalog.js';
+import type { ExtendedAnnouncerVoiceId, ExtendedStoryClipId } from './audioLoreCatalog.js';
+import {
+  LruAudioBufferCache,
+  fetchAndDecodeAudioBuffer,
+  getOrCreateMediaVoiceElement,
+  releaseBufferVoiceHandle,
+  startMediaVoiceElement,
+  startOneShotBufferVoice,
+  type ActiveBufferVoiceHandle,
+} from './audioBufferLoader.js';
 import type { BgmPlayer } from './bgmPlayer.js';
-import { releaseMediaAudioElement } from './types.js';
-import type { AudioLocale, MediaAudioElementLike, MediaAudioFactory } from './types.js';
+import { releaseMediaAudioElement, silenceMediaAudio } from './types.js';
+import type {
+  AudioBufferLike,
+  AudioLocale,
+  FetchAudioFn,
+  MediaAudioElementLike,
+  MediaAudioFactory,
+  WebAudioBusContext,
+} from './types.js';
 
 const BGM_DUCK_FALLBACK_MS = 1600;
 const STORY_BGM_DUCK_FALLBACK_MS = 15_000;
 const ANNOUNCER_COOLDOWN_MS = 180;
 const MAX_STORY_NARRATION_CACHE = 2;
-const STORY_CLIP_ID_SET: ReadonlySet<string> = new Set<string>(STORY_INTRO_CLIP_IDS);
+export const MAX_CALLOUT_BUFFER_CACHE = 6;
 
 export interface VoiceAudioState {
   readonly volume: number;
   readonly muted: boolean;
   readonly locale: AudioLocale;
+  readonly unlocked: boolean;
+  readonly backgroundPaused: boolean;
+  readonly webAudioBus: WebAudioBusContext | null;
+  readonly waitForContextRunning?: (signal?: AbortSignal) => Promise<boolean>;
+  readonly fetchAudio?: FetchAudioFn;
 }
 
-/**
- * Manages lazy-loaded bilingual referee announcer clips and bounded-LRU story narration clips,
- * evicting prior-locale audio buffers on locale switch and releasing media elements on dispose.
- */
 export class VoicePlayer {
-  private readonly createMediaAudio: MediaAudioFactory;
-  private readonly nowMs: () => number;
-  private readonly bgm: BgmPlayer;
-  private readonly getState: () => VoiceAudioState;
-
-  private readonly lastVoiceAt = new Map<AnnouncerVoiceId, number>();
+  private readonly lastVoiceAt = new Map<ExtendedAnnouncerVoiceId, number>();
+  private readonly calloutBufferCache = new LruAudioBufferCache(MAX_CALLOUT_BUFFER_CACHE);
+  private readonly activeCalloutVoices = new Map<string, ActiveBufferVoiceHandle>();
+  private readonly calloutGenByKey = new Map<string, number>();
+  private readonly calloutAbortsByKey = new Map<string, AbortController>();
+  private activeStoryVoice: ActiveBufferVoiceHandle | null = null;
+  private storyAbortController: AbortController | null = null;
   private readonly announcerPool = new Map<string, MediaAudioElementLike>();
   private readonly activeAnnouncerCleanups = new Map<string, () => void>();
   private readonly storyNarrationPool = new Map<string, MediaAudioElementLike>();
   private activeStoryAudio: MediaAudioElementLike | null = null;
   private activeStoryCleanup: (() => void) | null = null;
+  private localeGen = 0;
+  private storyGen = 0;
+  private calloutSeq = 0;
+  private disposed = false;
 
   constructor(
-    createMediaAudio: MediaAudioFactory,
-    nowMs: () => number,
-    bgm: BgmPlayer,
-    getState: () => VoiceAudioState,
-  ) {
-    this.createMediaAudio = createMediaAudio;
-    this.nowMs = nowMs;
-    this.bgm = bgm;
-    this.getState = getState;
-  }
+    private readonly createMediaAudio: MediaAudioFactory,
+    private readonly nowMs: () => number,
+    private readonly bgm: BgmPlayer,
+    private readonly getState: () => VoiceAudioState,
+  ) {}
 
-  clearCooldowns(): void {
-    this.lastVoiceAt.clear();
-  }
+  getCachedCalloutKeys = (): readonly string[] => this.calloutBufferCache.keys();
+  hasActiveStoryBuffer = (): boolean => this.activeStoryVoice !== null;
+  clearCooldowns = (): void => this.lastVoiceAt.clear();
 
+  onLocaleChanged(activeLocale: AudioLocale): void {
+    this.localeGen += 1;
+    this.storyAbortController?.abort();
+    this.storyAbortController = null;
+    this.evictOtherLocales(activeLocale);
+  }
   evictOtherLocales(activeLocale: AudioLocale): void {
-    const activePrefix = `${activeLocale}:`;
-    for (const [poolKey, el] of Array.from(this.announcerPool.entries())) {
-      if (poolKey.startsWith(activePrefix)) {
-        continue;
-      }
+    const keepPrefix = `${activeLocale}:`;
+    this.calloutBufferCache.deleteByPredicate((key) => !key.startsWith(keepPrefix));
+    this.stopWebAudioCallouts((key) => !key.startsWith(keepPrefix));
+    for (const [poolKey, el] of this.announcerPool) {
+      if (poolKey.startsWith(keepPrefix)) continue;
       this.activeAnnouncerCleanups.get(poolKey)?.();
       this.activeAnnouncerCleanups.delete(poolKey);
       releaseMediaAudioElement(el);
       this.announcerPool.delete(poolKey);
     }
   }
-
   syncActiveStoryVolume(): void {
-    if (!this.activeStoryAudio) {
-      return;
-    }
+    if (!this.activeStoryAudio) return;
     const { muted, volume } = this.getState();
     this.activeStoryAudio.volume = muted ? 0 : clamp(volume, 0, 1);
   }
-
   playStoryNarration(clipId: string, locale: AudioLocale): void {
     this.stopStoryNarration();
-    const { muted, volume } = this.getState();
-    if (muted || volume <= 0 || !STORY_CLIP_ID_SET.has(clipId)) {
-      return;
-    }
-
-    const validClipId = clipId as StoryIntroClipId;
-    const poolKey = `${locale}:${validClipId}`;
-    let audio = this.storyNarrationPool.get(poolKey);
-    if (audio) {
-      // Refresh LRU recency
-      this.storyNarrationPool.delete(poolKey);
-      this.storyNarrationPool.set(poolKey, audio);
-    } else {
-      const created = this.createMediaAudio(getStoryNarrationAudioPath(validClipId, locale));
-      if (!created) {
-        return;
-      }
-      created.loop = false;
-      this.storyNarrationPool.set(poolKey, created);
-      audio = created;
-      this.trimStoryNarrationPool(poolKey);
-    }
-
-    audio.volume = clamp(volume, 0, 1);
-    resetAudioCursor(audio);
-
-    const releaseDuck = this.bgm.acquireDuckLease(STORY_BGM_DUCK_FALLBACK_MS, () => {
-      if (this.activeStoryCleanup === releaseDuck) {
-        this.activeStoryCleanup = null;
-      }
-      if (this.activeStoryAudio === audio) {
-        this.activeStoryAudio = null;
-      }
-    });
-
-    this.activeStoryAudio = audio;
-    this.activeStoryCleanup = releaseDuck;
-    audio.onended = releaseDuck;
-    audio.onerror = releaseDuck;
-    playWithFallbackRelease(audio, releaseDuck);
+    const state = this.getState();
+    if (!this.canPlay(state) || !isValidStoryClipId(clipId)) return;
+    if (state.webAudioBus) this.playWebAudioStory(clipId, locale, state);
+    else this.playMediaStory(clipId, locale, state.volume);
   }
-
   stopStoryNarration(): void {
-    const audio = this.activeStoryAudio;
-    const cleanup = this.activeStoryCleanup;
+    this.storyGen += 1;
+    this.storyAbortController?.abort();
+    this.storyAbortController = null;
+    const webVoice = this.activeStoryVoice;
+    this.activeStoryVoice = null;
+    releaseBufferVoiceHandle(webVoice);
+    const [audio, cleanup] = [this.activeStoryAudio, this.activeStoryCleanup];
     this.activeStoryAudio = null;
     this.activeStoryCleanup = null;
-
-    if (audio) {
-      silenceAudio(audio, true);
-    }
+    if (audio) silenceMediaAudio(audio, true);
     cleanup?.();
   }
-
-  playAnnouncer(id: AnnouncerVoiceId, volMultiplier = 1): boolean {
-    const { muted, volume, locale } = this.getState();
-    if (muted || volume <= 0) {
-      return false;
-    }
+  playAnnouncer(id: ExtendedAnnouncerVoiceId, volMultiplier = 1): boolean {
+    const state = this.getState();
+    if (!this.canPlay(state)) return false;
     const now = this.nowMs();
     const prev = this.lastVoiceAt.get(id);
-    if (prev !== undefined && now - prev < ANNOUNCER_COOLDOWN_MS) {
-      return false;
-    }
-
-    const poolKey = `${locale}:${id}`;
-    let audio = this.announcerPool.get(poolKey);
-    if (!audio) {
-      const created = this.createMediaAudio(getAnnouncerAudioPath(id, locale));
-      if (!created) {
-        return false;
-      }
-      created.loop = false;
-      this.announcerPool.set(poolKey, created);
-      audio = created;
-    }
-
-    this.activeAnnouncerCleanups.get(poolKey)?.();
-    this.lastVoiceAt.set(id, now);
-    audio.volume = clamp(volMultiplier * volume, 0, 1);
-    resetAudioCursor(audio);
-
-    const releaseDuck = this.bgm.acquireDuckLease(BGM_DUCK_FALLBACK_MS, () => {
-      if (this.activeAnnouncerCleanups.get(poolKey) === releaseDuck) {
-        this.activeAnnouncerCleanups.delete(poolKey);
-      }
-    });
-
-    this.activeAnnouncerCleanups.set(poolKey, releaseDuck);
-    audio.onended = releaseDuck;
-    audio.onerror = releaseDuck;
-    return playWithFallbackRelease(audio, releaseDuck);
+    if (prev !== undefined && now - prev < ANNOUNCER_COOLDOWN_MS) return false;
+    return state.webAudioBus
+      ? this.playWebAudioCallout(id, volMultiplier, now, state)
+      : this.playMediaAnnouncer(id, volMultiplier, now, state);
   }
-
   stopAllAnnouncers(detachHandlers: boolean): void {
-    for (const cleanup of Array.from(this.activeAnnouncerCleanups.values())) {
-      cleanup();
-    }
+    this.stopWebAudioCallouts(() => true);
+    for (const cleanup of Array.from(this.activeAnnouncerCleanups.values())) cleanup();
     this.activeAnnouncerCleanups.clear();
-    for (const el of this.announcerPool.values()) {
-      silenceAudio(el, detachHandlers);
-    }
+    for (const el of this.announcerPool.values()) silenceMediaAudio(el, detachHandlers);
   }
-
   dispose(): void {
+    this.disposed = true;
+    this.localeGen += 1;
     this.stopAllAnnouncers(true);
     this.stopStoryNarration();
-    for (const el of this.announcerPool.values()) {
-      releaseMediaAudioElement(el);
-    }
-    for (const el of this.storyNarrationPool.values()) {
+    this.calloutBufferCache.clear();
+    for (const el of [...this.announcerPool.values(), ...this.storyNarrationPool.values()]) {
       releaseMediaAudioElement(el);
     }
     this.announcerPool.clear();
@@ -195,56 +144,206 @@ export class VoicePlayer {
     this.lastVoiceAt.clear();
   }
 
-  private trimStoryNarrationPool(protectedKey: string): void {
-    for (const [key, el] of Array.from(this.storyNarrationPool.entries())) {
-      if (this.storyNarrationPool.size <= MAX_STORY_NARRATION_CACHE) {
-        break;
-      }
-      if (key === protectedKey || el === this.activeStoryAudio) {
-        continue;
-      }
-      this.storyNarrationPool.delete(key);
-      releaseMediaAudioElement(el);
+  private canPlay = (s: VoiceAudioState): boolean =>
+    !this.disposed && !s.muted && s.volume > 0 && !s.backgroundPaused;
+  private canUseBus = (bus: WebAudioBusContext, s: VoiceAudioState): boolean =>
+    bus.ctx.state !== 'closed' && (bus.ctx.state === 'running' || s.unlocked);
+
+  private stopWebAudioCallouts(predicate: (key: string) => boolean): void {
+    for (const key of this.calloutGenByKey.keys()) {
+      if (!predicate(key)) continue;
+      this.calloutAbortsByKey.get(key)?.abort();
+      this.calloutAbortsByKey.delete(key);
+      this.calloutGenByKey.delete(key);
+    }
+    for (const [key, voice] of this.activeCalloutVoices) {
+      if (!predicate(key)) continue;
+      this.activeCalloutVoices.delete(key);
+      releaseBufferVoiceHandle(voice);
     }
   }
-}
 
-function resetAudioCursor(audio: MediaAudioElementLike): void {
-  try {
-    audio.currentTime = 0;
-  } catch {
-    // Ignore if media hasn't loaded metadata yet
+  private playWebAudioStory(clipId: ExtendedStoryClipId, locale: AudioLocale, s: VoiceAudioState) {
+    const bus = s.webAudioBus;
+    if (!bus || !this.canUseBus(bus, s)) return;
+    const [gen, locGen, ctrl] = [++this.storyGen, this.localeGen, new AbortController()];
+    this.storyAbortController = ctrl;
+    this.runPendingVoice({
+      path: resolveStoryClipAudioPath(clipId, locale),
+      cached: null,
+      ctrl,
+      bus,
+      state: s,
+      isStale: () =>
+        gen !== this.storyGen || this.localeGen !== locGen || !this.canPlay(this.getState()),
+      onSettled: () => {
+        if (this.storyAbortController === ctrl) this.storyAbortController = null;
+      },
+      onReady: (buffer, latestBus) => {
+        const prev = this.activeStoryVoice;
+        this.activeStoryVoice = null;
+        releaseBufferVoiceHandle(prev);
+        this.activeStoryVoice = this.launchOneShot(
+          buffer,
+          1,
+          STORY_BGM_DUCK_FALLBACK_MS,
+          latestBus,
+          (h) => {
+            if (this.activeStoryVoice === h) this.activeStoryVoice = null;
+          },
+        );
+      },
+    });
   }
-}
 
-function silenceAudio(audio: MediaAudioElementLike, detachHandlers: boolean): void {
-  if (detachHandlers) {
-    audio.onended = null;
-    audio.onerror = null;
-  }
-  audio.volume = 0;
-  try {
-    audio.pause();
-    audio.currentTime = 0;
-  } catch {
-    // Ignore headless media pause/seek errors
-  }
-}
+  private playWebAudioCallout(
+    id: ExtendedAnnouncerVoiceId,
+    vol: number,
+    now: number,
+    s: VoiceAudioState,
+  ) {
+    const bus = s.webAudioBus;
+    if (!bus || !this.canUseBus(bus, s)) return false;
+    const key = `${s.locale}:${id}`;
+    this.lastVoiceAt.set(id, now);
+    const [gen, locGen] = [++this.calloutSeq, this.localeGen];
+    this.calloutGenByKey.set(key, gen);
+    this.calloutAbortsByKey.get(key)?.abort();
+    this.calloutAbortsByKey.delete(key);
+    const cached = this.calloutBufferCache.get(key) ?? null;
+    if (cached && bus.ctx.state === 'running') return this.startCalloutVoice(key, cached, vol, bus);
 
-function playWithFallbackRelease(audio: MediaAudioElementLike, onFail: () => void): boolean {
-  try {
-    if ('preload' in audio) {
-      audio.preload = 'auto';
-    }
-    const playRes = audio.play();
-    if (playRes && typeof (playRes as Promise<void>).catch === 'function') {
-      void (playRes as Promise<void>).catch(() => {
-        onFail();
-      });
-    }
+    const ctrl = new AbortController();
+    this.calloutAbortsByKey.set(key, ctrl);
+    this.runPendingVoice({
+      path: resolveAnnouncerAudioPath(id, s.locale),
+      cached,
+      ctrl,
+      bus,
+      state: s,
+      isStale: () => {
+        const latest = this.getState();
+        return (
+          this.localeGen !== locGen ||
+          this.calloutGenByKey.get(key) !== gen ||
+          !this.canPlay(latest) ||
+          latest.locale !== s.locale
+        );
+      },
+      onSettled: () => {
+        if (this.calloutAbortsByKey.get(key) === ctrl) this.calloutAbortsByKey.delete(key);
+      },
+      onReady: (buffer, latestBus) => {
+        if (!cached) this.calloutBufferCache.set(key, buffer);
+        this.startCalloutVoice(key, buffer, vol, latestBus);
+      },
+    });
     return true;
-  } catch {
-    onFail();
-    return false;
+  }
+
+  private runPendingVoice(req: {
+    path: string;
+    cached: AudioBufferLike | null;
+    ctrl: AbortController;
+    bus: WebAudioBusContext;
+    state: VoiceAudioState;
+    isStale: () => boolean;
+    onSettled: () => void;
+    onReady: (buffer: AudioBufferLike, latestBus: WebAudioBusContext) => void;
+  }): void {
+    const { path, cached, ctrl, bus, state, isStale, onSettled, onReady } = req;
+    const resumeWait =
+      bus.ctx.state === 'running'
+        ? Promise.resolve(true)
+        : (state.waitForContextRunning?.(ctrl.signal) ?? Promise.resolve(false));
+    const bufferWait = cached
+      ? Promise.resolve<AudioBufferLike | null>(cached)
+      : fetchAndDecodeAudioBuffer(bus.ctx, path, {
+          signal: ctrl.signal,
+          fetchAudio: state.fetchAudio,
+          isStale,
+        });
+    void Promise.all([bufferWait, resumeWait]).then(([buffer, resumed]) => {
+      onSettled();
+      if (!resumed || !buffer || ctrl.signal.aborted || isStale()) return;
+      const latest = this.getState().webAudioBus;
+      if (latest && latest.ctx === bus.ctx && latest.ctx.state === 'running') {
+        onReady(buffer, latest);
+      }
+    });
+  }
+  private startCalloutVoice(
+    key: string,
+    buffer: AudioBufferLike,
+    vol: number,
+    bus: WebAudioBusContext,
+  ): boolean {
+    const prev = this.activeCalloutVoices.get(key) ?? null;
+    this.activeCalloutVoices.delete(key);
+    releaseBufferVoiceHandle(prev);
+    const started = this.launchOneShot(buffer, vol, BGM_DUCK_FALLBACK_MS, bus, (h) => {
+      if (this.activeCalloutVoices.get(key) === h) this.activeCalloutVoices.delete(key);
+    });
+    if (!started) return false;
+    this.activeCalloutVoices.set(key, started);
+    return true;
+  }
+  private launchOneShot(
+    buffer: AudioBufferLike,
+    volMultiplier: number,
+    baseFallbackMs: number,
+    bus: WebAudioBusContext,
+    onEndedCleanup: (handle: ActiveBufferVoiceHandle) => void,
+  ): ActiveBufferVoiceHandle | null {
+    return startOneShotBufferVoice({
+      buffer,
+      volMultiplier,
+      baseFallbackMs,
+      bus,
+      acquireDuckLease: (ms, onRelease) => this.bgm.acquireDuckLease(ms, onRelease),
+      onEndedCleanup,
+    });
+  }
+  private playMediaStory(clipId: ExtendedStoryClipId, locale: AudioLocale, volume: number): void {
+    const audio = getOrCreateMediaVoiceElement(
+      this.storyNarrationPool,
+      `${locale}:${clipId}`,
+      resolveStoryClipAudioPath(clipId, locale),
+      this.createMediaAudio,
+      MAX_STORY_NARRATION_CACHE,
+      this.activeStoryAudio,
+    );
+    if (!audio) return;
+    const releaseDuck = this.bgm.acquireDuckLease(STORY_BGM_DUCK_FALLBACK_MS, () => {
+      if (this.activeStoryCleanup === releaseDuck) this.activeStoryCleanup = null;
+      if (this.activeStoryAudio === audio) this.activeStoryAudio = null;
+    });
+    this.activeStoryAudio = audio;
+    this.activeStoryCleanup = releaseDuck;
+    startMediaVoiceElement(audio, volume, releaseDuck);
+  }
+  private playMediaAnnouncer(
+    id: ExtendedAnnouncerVoiceId,
+    vol: number,
+    now: number,
+    s: VoiceAudioState,
+  ) {
+    const key = `${s.locale}:${id}`;
+    const audio = getOrCreateMediaVoiceElement(
+      this.announcerPool,
+      key,
+      resolveAnnouncerAudioPath(id, s.locale),
+      this.createMediaAudio,
+    );
+    if (!audio) return false;
+    this.activeAnnouncerCleanups.get(key)?.();
+    this.lastVoiceAt.set(id, now);
+    const releaseDuck = this.bgm.acquireDuckLease(BGM_DUCK_FALLBACK_MS, () => {
+      if (this.activeAnnouncerCleanups.get(key) === releaseDuck) {
+        this.activeAnnouncerCleanups.delete(key);
+      }
+    });
+    this.activeAnnouncerCleanups.set(key, releaseDuck);
+    return startMediaVoiceElement(audio, vol * s.volume, releaseDuck);
   }
 }

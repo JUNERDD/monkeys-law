@@ -1,4 +1,6 @@
+import { CYCLE2_OVERRIDES_EARLY } from './cycle2OverridesEarly.js';
 import type { CampaignMissionDef } from './types.js';
+import { PVE_WAVE_INTROS } from './waveIntroDialogues.js';
 
 // ---------------------------------------------------------------------------
 // Sunspire Dunes & Bamboo Sanctum Expansion Chapters (Ch. 7 & Ch. 8)
@@ -16,10 +18,11 @@ export const EXPANSION_SUNSPIRE_CHAPTERS: readonly CampaignMissionDef[] = [
     subtitleZh: '第三王国 · 日尖沙海集市攻防',
     estimatedMinutes: 11,
     mapId: 'sunspire_bazaar',
-    bossId: 'siege_brute',
+    bossId: 'dune_sultan',
     nextChapterId: 'ch_2d_mirage_citadel',
     unlocksSideQuestId: 'sq_caravan_escort',
     easterEggIds: ['easter_golden_paw'],
+    cycle2Override: CYCLE2_OVERRIDES_EARLY.ch_2c_sunspire_caravan,
     sideObjective: {
       id: 'so_ch2c_caravan',
       kind: 'crystal_speed',
@@ -50,6 +53,7 @@ export const EXPANSION_SUNSPIRE_CHAPTERS: readonly CampaignMissionDef[] = [
         label: 'Silk Canopy Signal Jam',
         labelZh: '丝绸天幕魔晶净除',
         objectiveTarget: 3,
+        introDialogue: PVE_WAVE_INTROS.ch7_w2,
         spawns: [
           { archetypeId: 'bastion_knight', role: 'elite', count: 2, side: 1 },
           { archetypeId: 'vine_stalker', role: 'minion', count: 3, side: -1, delaySec: 4 },
@@ -69,11 +73,11 @@ export const EXPANSION_SUNSPIRE_CHAPTERS: readonly CampaignMissionDef[] = [
       {
         waveIndex: 4,
         kind: 'boss_battle',
-        label: 'Dune-Crusher Caravan Brute',
-        labelZh: '首领战：沙海碎车蛮兽',
+        label: 'Vizier Qasim of the Golden Scale',
+        labelZh: '首领战：金秤宰相·卡西姆',
         objectiveTarget: 1,
         spawns: [
-          { archetypeId: 'siege_brute', role: 'boss', count: 1, side: 1 },
+          { archetypeId: 'dune_sultan', role: 'boss', count: 1, side: 1 },
           { archetypeId: 'bomb_goblin', role: 'minion', count: 2, side: -1, delaySec: 6 },
         ],
       },
@@ -82,10 +86,10 @@ export const EXPANSION_SUNSPIRE_CHAPTERS: readonly CampaignMissionDef[] = [
       {
         speaker: 'Elder Rowan',
         speakerZh: '罗文长老',
-        portraitId: 'referee',
-        text: 'Sunspire Bazaar was once the golden artery of the six realms—now goblin raiders collect spice tolls across every sandstone awning!',
+        portraitId: 'elder_rowan',
+        text: 'Sunspire Bazaar was once the golden artery of the six parallel realms—now Vizier Qasim enforces crushing tariff algorithms across every awning!',
         textZh:
-          '日尖集市曾是六大王国的黄金商脉——如今哥布林沙匪霸占了每座砂岩天幕，逢车就收天价过路费！',
+          '日尖集市曾是六大平行界域的黄金商脉——如今金秤宰相卡西姆霸占每座砂岩天幕，征收冷酷抵押重税！',
         audioClipId: 'ch4-intro',
       },
       {
@@ -96,29 +100,29 @@ export const EXPANSION_SUNSPIRE_CHAPTERS: readonly CampaignMissionDef[] = [
         textZh: '米拉老板娘说集市中段有座旅人补给营地正被围攻。杀出重围去解救他们！',
       },
       {
-        speaker: 'Goblin Siege Brute',
-        speakerZh: '攻城重锤蛮兽',
-        portraitId: 'siege_brute',
-        text: 'NO FREE SAMPLES! Every cart of saffron and roast drumsticks belongs to the Dune Toll Guild!',
-        textZh: '概不免费试吃！每车藏红花和烤鸡腿都归沙海过路费工会所有！',
+        speaker: 'Vizier Qasim',
+        speakerZh: '金秤宰相·卡西姆',
+        portraitId: 'dune_sultan',
+        text: 'Preaching charity over toppled spice stalls? Mercy without collateral is just tomorrow’s whip changing hands!',
+        textZh: '掀翻香料摊还谈仁慈？没有抵押物的慈悲，不过是明天的鞭子换了一只手握！',
       },
     ],
     bossIntroDialogue: [
       {
-        speaker: 'Goblin Siege Brute',
-        speakerZh: '攻城重锤蛮兽',
-        portraitId: 'siege_brute',
-        text: 'You toppled my best spice stalls! Taste a desert-baked hammer smash!',
-        textZh: '你们掀翻了我最赚钱的香料摊！尝尝烈日铁锤的滋味吧！',
+        speaker: 'Vizier Qasim',
+        speakerZh: '金秤宰相·卡西姆',
+        portraitId: 'dune_sultan',
+        text: 'No untaxed saffron leaves my bazaar! Step onto the Golden Scale and weigh your resolve!',
+        textZh: '休想带着免税藏红花离开集市！踏上黄金巨秤，称称你们的觉悟吧！',
       },
     ],
     bossEnrageDialogue: [
       {
-        speaker: 'Goblin Siege Brute',
-        speakerZh: '攻城重锤蛮兽',
-        portraitId: 'siege_brute',
-        text: 'CARAVAN STAMPEDE! Lob every pepper bomb off the roof!',
-        textZh: '商队狂潮！把屋顶上的辣椒炸弹全给我扔下来！',
+        speaker: 'Vizier Qasim',
+        speakerZh: '金秤宰相·卡西姆',
+        portraitId: 'dune_sultan',
+        text: 'DOUBLE GOLDEN WEIGHTS! They stole my kin’s freedom with empty vows—every ounce of grace pays collateral!',
+        textZh: '黄金砝码加倍！当年他们用口头承诺骗走我全族自由，如今每克恩情都得称足斤两！',
       },
     ],
     chapterClearDialogue: [
@@ -126,8 +130,9 @@ export const EXPANSION_SUNSPIRE_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Cursed Paw Chronicler',
         speakerZh: '诅咒猴爪编年史官',
         portraitId: 'referee',
-        text: 'The bazaar bells ring free again! Beyond the eastern dunes shimmers a misty jade valley—Whispering Bamboo awaits.',
-        textZh: '集市铜铃重获自由！东方沙丘尽头浮现出云雾缭绕的翡翠山谷——听风翠竹圣境就在前方。',
+        text: 'The bazaar bells ring free and the Caravan Escort quest unlocks! Beyond the eastern heat-haze shimmers Whispering Bamboo.',
+        textZh:
+          '集市铜铃重鸣、香料商队支线已解锁！东方热浪尽头浮现出翠绿冷雾——听风翠竹圣境就在前方。',
       },
     ],
   },
@@ -143,9 +148,10 @@ export const EXPANSION_SUNSPIRE_CHAPTERS: readonly CampaignMissionDef[] = [
     subtitleZh: '第三王国 · 翠竹云桥与古灯幻殿',
     estimatedMinutes: 11,
     mapId: 'whispering_bamboo',
-    bossId: 'thornveil',
+    bossId: 'mirage_siren',
     nextChapterId: 'ch5_magma_foundry',
     easterEggIds: ['easter_mercy_courier'],
+    cycle2Override: CYCLE2_OVERRIDES_EARLY.ch_2d_mirage_citadel,
     sideObjective: {
       id: 'so_ch2d_no_loss',
       kind: 'no_stock_loss',
@@ -175,6 +181,7 @@ export const EXPANSION_SUNSPIRE_CHAPTERS: readonly CampaignMissionDef[] = [
         label: 'Stone Lantern Bridge Defense',
         labelZh: '石灯悬桥据点防卫',
         objectiveTarget: 7,
+        introDialogue: PVE_WAVE_INTROS.ch8_w2,
         spawns: [
           { archetypeId: 'vine_stalker', role: 'elite', count: 2, side: 1 },
           { archetypeId: 'ironpaw_raider', role: 'minion', count: 3, side: -1 },
@@ -196,10 +203,10 @@ export const EXPANSION_SUNSPIRE_CHAPTERS: readonly CampaignMissionDef[] = [
       {
         waveIndex: 4,
         kind: 'boss_battle',
-        label: 'Mirage Matriarch Thornveil',
-        labelZh: '首领战：翠竹幻影主母',
+        label: 'Lady Sheng, Weaver of Jade Echoes',
+        labelZh: '首领战：听风竹主·笙夫人',
         objectiveTarget: 1,
-        spawns: [{ archetypeId: 'thornveil', role: 'boss', count: 1, side: 1 }],
+        spawns: [{ archetypeId: 'mirage_siren', role: 'boss', count: 1, side: 1 }],
       },
     ],
     storyBriefing: [
@@ -207,42 +214,42 @@ export const EXPANSION_SUNSPIRE_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Cursed Paw Chronicler',
         speakerZh: '诅咒猴爪编年史官',
         portraitId: 'referee',
-        text: 'Step through the desert heat-haze and—surprise!—a cool mountain sanctum of jade bamboo, stone lanterns, and suspiciously sharp vines.',
+        text: 'Step through the desert heat-haze and—surprise!—a cool mountain sanctum of jade bamboo, stone lanterns, and suspiciously cozy daydreams!',
         textZh:
-          '穿过沙海热浪，眼前豁然开朗——清凉幽静的翠竹山巅、古朴石灯，还有一群不太友善的利藤守卫！',
+          '穿过沙海热浪，眼前豁然开朗——清凉幽静的翠竹山巅、古朴石灯，还有一座让人不想醒来的温柔幻梦！',
         audioClipId: 'ch5-intro',
       },
       {
         speaker: 'Volt Bean',
         speakerZh: '电光豆',
         portraitId: 'voltbean',
-        text: 'Mystic Lyra warned us that Crown shards spun a living mirage here. Use the elevated bamboo walkways to flank their ambushers!',
-        textZh: '莱拉灵语者提醒过我们，碎冠在这里织出了活体幻境。善用高处竹桥绕后包抄敌军！',
+        text: 'Mystic Lyra warned us that Lady Sheng’s shard spun a living mirage here. Use the elevated bamboo walkways to flank her echoes!',
+        textZh: '莱拉灵语者提醒过我们，笙夫人的残片在这里织出了活体幻境。善用高处竹桥绕后包抄！',
       },
       {
-        speaker: 'Matriarch Thornveil',
-        speakerZh: '荆棘主母·索恩维尔',
-        portraitId: 'thornveil',
-        text: 'Mist and thorn keep this mountain untouched by restless brawlers. Turn back before the bridge gives way!',
-        textZh: '云雾与荆棘令此山隔绝喧嚣。趁悬桥尚未断绝，立刻止步退去！',
+        speaker: 'Lady Sheng',
+        speakerZh: '听风竹主·笙夫人',
+        portraitId: 'mirage_siren',
+        text: 'Hush, let the bamboo hum. When truth outside is desert ash, a gentle mirage is the last mercy left.',
+        textZh: '嘘，听竹林低吟吧。若外面的真相全是炙烤人骨的沙灰，一场温柔幻梦便是最后的慈悲。',
       },
     ],
     bossIntroDialogue: [
       {
-        speaker: 'Matriarch Thornveil',
-        speakerZh: '荆棘主母·索恩维尔',
-        portraitId: 'thornveil',
-        text: 'Every rustling bamboo stalk obeys the sanctuary echo—show me your poise!',
-        textZh: '满山翠竹皆听幻境回响号令——展现你们真正的身法吧！',
+        speaker: 'Lady Sheng',
+        speakerZh: '听风竹主·笙夫人',
+        portraitId: 'mirage_siren',
+        text: 'Why drag weary travelers back into the burning dunes? Rest beneath my twelve jade echo lanterns!',
+        textZh: '为何非要把疲惫的旅人拖回灼热荒漠？留在我十二盏翡翠回声灯下歇歇脚吧！',
       },
     ],
     bossEnrageDialogue: [
       {
-        speaker: 'Matriarch Thornveil',
-        speakerZh: '荆棘主母·索恩维尔',
-        portraitId: 'thornveil',
-        text: 'JADE TEMPEST! Scatter them across the lantern ravine!',
-        textZh: '翠岚狂潮！将他们吹散在石灯峡谷之中！',
+        speaker: 'Lady Sheng',
+        speakerZh: '听风竹主·笙夫人',
+        portraitId: 'mirage_siren',
+        text: 'JADE ECHO TEMPEST! Would you really tear the drowning out of their sweetest dream?!',
+        textZh: '翠玉风岚！你们非要把溺水的人从最甜的美梦里拖回干涸荒漠吗？！',
       },
     ],
     chapterClearDialogue: [
@@ -250,8 +257,9 @@ export const EXPANSION_SUNSPIRE_CHAPTERS: readonly CampaignMissionDef[] = [
         speaker: 'Bramble',
         speakerZh: '莓刃骑士',
         portraitId: 'bramble',
-        text: 'The mist parts toward the volcanic ridge—Magma Foundry’s chimney smoke is already glowing red on the horizon!',
-        textZh: '山雾散去，通往火山脊的道路已现——地平线上已经能看见熔岩锻炉通红的烟柱！',
+        text: 'Four full Crown Shards—our exact halfway mark! Beyond the bamboo mist glow the chimneys of Crucible Undercity and Magma Foundry!',
+        textZh:
+          '四枚完整律令残片——正好抵达十六章半程！竹雾散开，东方天际已见熔炉下城与熔岩锻炉的赤红烟柱！',
       },
     ],
   },

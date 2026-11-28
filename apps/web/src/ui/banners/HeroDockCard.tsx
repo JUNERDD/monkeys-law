@@ -3,7 +3,11 @@ import type { PackedPlayer } from '@monkeys-law/shared';
 import { memo, useEffect, useRef } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
+import type { InputMode } from '../../input/touchCapabilities.js';
 import { FighterAvatar } from '../icons.js';
+import { useInputMode } from '../mobile/useMobileShellEffects.js';
+import { resolveHeroDockPromptLabels } from '../shared/ControlsLegend.js';
+import { HeroChalkMeter } from './HeroChalkMeter.js';
 import { ComboStarburstTag, PlaqueCornerRivets, StockShieldToken } from './HeroDockArtwork.js';
 import { HeroDockSkillStrip, HeroDockWeaponBadge } from './HeroDockSubparts.js';
 
@@ -20,6 +24,7 @@ export interface HeroDockCardProps {
   readonly isPveActive: boolean;
   readonly topScore: number;
   readonly maxStocks: number;
+  readonly inputMode?: InputMode;
 }
 
 function HeroDockCardInner({
@@ -28,8 +33,10 @@ function HeroDockCardInner({
   isPveActive,
   topScore,
   maxStocks,
+  inputMode,
 }: HeroDockCardProps): JSX.Element {
   const { messages } = useI18n();
+  const activeInputMode = useInputMode(inputMode);
   const isLocal = resolvedLocalId !== null && p.id === resolvedLocalId;
   const isLeader = !isPveActive && topScore > 0 && p.score === topScore;
   const isAlly = isPveActive && !isLocal && (p.team === 'heroes' || p.role === 'ally');
@@ -60,25 +67,30 @@ function HeroDockCardInner({
 
   const ultPct = Math.min(100, Math.max(0, Math.round(p.ultimateCharge ?? 0)));
   const ultReady = ultPct >= 100 && !isEliminated;
+  const chalkPct = p.chalk !== undefined ? Math.min(100, Math.max(0, Math.round(p.chalk))) : null;
   const comboCount = p.comboCount ?? 0;
   const accentBarColor = ultReady ? '#F4C430' : p.color;
 
   const fighterText = messages.fighters[p.fighterId];
+  const { skillKeys, ultReadyLabel, ultShortLabel } = resolveHeroDockPromptLabels(
+    activeInputMode,
+    messages,
+  );
   const skillSlots = [
     {
-      keyLabel: messages.phaseBanners.skill1Short,
+      keyLabel: skillKeys[0],
       cdRatio: p.abilityCooldownRatio,
       name: fighterText.specialName,
       accent: '#38BDF8',
     },
     {
-      keyLabel: messages.phaseBanners.skill2Short,
+      keyLabel: skillKeys[1],
       cdRatio: p.upSpecialCooldownRatio ?? 0,
       name: fighterText.upSpecialName,
       accent: '#5EE08D',
     },
     {
-      keyLabel: messages.phaseBanners.skill3Short,
+      keyLabel: skillKeys[2],
       cdRatio: p.downSpecialCooldownRatio ?? 0,
       name: fighterText.downSpecialName,
       accent: '#D19EFF',
@@ -219,6 +231,16 @@ function HeroDockCardInner({
         </div>
       )}
 
+      {/* Ink Forge Arcane Chalk Meter (Sketch Brawl only) */}
+      {chalkPct !== null && !isEliminated && (
+        <HeroChalkMeter
+          playerId={p.id}
+          chalkPct={chalkPct}
+          isLocal={isLocal}
+          inputMode={activeInputMode}
+        />
+      )}
+
       {/* Forged Ultimate Rage Gauge with Diagonal Sheen & Notched Ticks */}
       <div className="relative z-10 w-full">
         <div
@@ -253,7 +275,7 @@ function HeroDockCardInner({
           <div className="absolute inset-0 flex items-center justify-between px-1.5 text-[9.5px] font-black leading-none tracking-wide">
             {ultReady && isLocal ? (
               <span className="w-full text-center text-[#181412] [text-shadow:0_1px_0_rgba(255,253,245,0.6)]">
-                ★ {messages.phaseBanners.ultimateReady}
+                ★ {ultReadyLabel}
               </span>
             ) : (
               <>
@@ -264,9 +286,7 @@ function HeroDockCardInner({
                       : 'va-cel-ink-text-sm text-[#FFFDF5]'
                   }
                 >
-                  {ultReady
-                    ? `★ ${messages.phaseBanners.ultShort}`
-                    : messages.phaseBanners.ultimateCharging(ultPct)}
+                  {ultReady ? `★ ${ultShortLabel}` : messages.phaseBanners.ultimateCharging(ultPct)}
                 </span>
                 {ultReady && (
                   <span className="tabular-nums text-[#181412] [text-shadow:0_1px_0_rgba(255,253,245,0.5)]">
@@ -294,7 +314,7 @@ function heroHudSignature(p: PackedPlayer): string {
   const cd2 = Math.round((p.upSpecialCooldownRatio ?? 0) * 100);
   const cd3 = Math.round((p.downSpecialCooldownRatio ?? 0) * 100);
   const rev = Math.round((p.downedReviveProgress ?? 0) * 100);
-  return `${p.id}|${p.name}|${p.color}|${p.fighterId}|${p.isBot ? 1 : 0}|${p.lifecycle}|${p.team ?? ''}|${p.role ?? ''}|${p.score}|${p.stocks}|${Math.round(p.damagePct)}|${p.heldItem ?? ''}|${p.heldItemUses}|${p.heldItemMaxUses ?? 0}|${Math.round(p.ultimateCharge ?? 0)}|${p.comboCount ?? 0}|${cd1}|${cd2}|${cd3}|${rev}`;
+  return `${p.id}|${p.name}|${p.color}|${p.fighterId}|${p.isBot ? 1 : 0}|${p.lifecycle}|${p.team ?? ''}|${p.role ?? ''}|${p.score}|${p.stocks}|${Math.round(p.damagePct)}|${p.heldItem ?? ''}|${p.heldItemUses}|${p.heldItemMaxUses ?? 0}|${Math.round(p.ultimateCharge ?? 0)}|${Math.round(p.chalk ?? -1)}|${p.heldSketchId ?? ''}|${p.comboCount ?? 0}|${cd1}|${cd2}|${cd3}|${rev}`;
 }
 
 export function areHeroDockCardPropsEqual(
@@ -306,6 +326,7 @@ export function areHeroDockCardPropsEqual(
     prev.isPveActive === next.isPveActive &&
     prev.topScore === next.topScore &&
     prev.maxStocks === next.maxStocks &&
+    prev.inputMode === next.inputMode &&
     (prev.player === next.player || heroHudSignature(prev.player) === heroHudSignature(next.player))
   );
 }

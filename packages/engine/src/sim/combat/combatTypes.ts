@@ -2,6 +2,7 @@ import {
   MAX_ENTITIES_PER_ROOM,
   ULTIMATE_CHARGE_MAX,
   clamp,
+  getEffectiveAwakeningModifiers,
   type AttackSpec,
   type CombatantTeam,
   type EntityHitEvent,
@@ -162,6 +163,7 @@ const NON_REFLECTABLE_PROJECTILE_KINDS: ReadonlySet<EngineProjectileKind> = new 
   'vault_trap',
   'petal_bomb',
   'supply_crate',
+  'spring_mine_trap',
 ]);
 
 /**
@@ -205,9 +207,16 @@ export function addPlayerUltimateCharge(
     return player.ultimateCharge;
   }
   const prev = player.ultimateCharge;
+  const awakenUltMult =
+    delta > 0 && world.pve && isPveSquadHero(player)
+      ? getEffectiveAwakeningModifiers(player.fighterId, {
+          matchMode: world.matchMode,
+          awakenedTier: player.awakenedTier,
+        }).ultChargeMult
+      : 1;
   const scaledDelta =
     delta > 0 && world.pve && isPveSquadHero(player)
-      ? delta * world.pve.relicBonuses.ultChargeMult
+      ? delta * world.pve.relicBonuses.ultChargeMult * awakenUltMult
       : delta;
   const next = clamp(prev + scaledDelta, 0, ULTIMATE_CHARGE_MAX);
   player.ultimateCharge = next >= ULTIMATE_CHARGE_MAX - 1e-6 ? ULTIMATE_CHARGE_MAX : next;

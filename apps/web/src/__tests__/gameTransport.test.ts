@@ -8,7 +8,12 @@ import {
 } from '@monkeys-law/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  DEFAULT_WS_CLIENT_PING_INTERVAL_MS,
+  DEFAULT_WS_CLIENT_PONG_TIMEOUT_MS,
   GameTransport,
+  RECONNECT_FALLBACK_MAX_KEYS,
+  RECONNECT_FALLBACK_TTL_MS,
+  clearStoredReconnectToken,
   createRoom,
   deleteHostLlmConfig,
   fetchDeckPreview,
@@ -16,6 +21,7 @@ import {
   getStoredReconnectToken,
   saveDeckSnapshot,
   setHostLlmConfig,
+  setStoredReconnectToken,
 } from '../transport/GameTransport.js';
 import type {
   FetchLike,
@@ -23,7 +29,10 @@ import type {
   WebSocketCloseEventLike,
   WebSocketLike,
 } from '../transport/GameTransport.js';
-import { createLocalSoloSocket } from '../transport/localWorker/localSoloSocket.js';
+import {
+  WORKER_READY_TIMEOUT_MS,
+  createLocalSoloSocket,
+} from '../transport/localWorker/localSoloSocket.js';
 import { bindSoloWorkerScope } from '../transport/localWorker/soloEngine.worker.js';
 import { PacketLossMonitor } from '../transport/packetLossMonitor.js';
 import {
@@ -1150,6 +1159,10 @@ describe('GameTransport & REST BYOK/Deck helpers', () => {
       },
     };
     const binding = bindSoloWorkerScope(mockScope);
+    // Worker emits { type: 'ready' } once on boot before any room messages
+    expect(workerOut).toEqual([{ type: 'ready' }]);
+    workerOut.length = 0;
+
     mockScope.onmessage?.({ data: { kind: 'init', matchSeed: 9001, tickMs: 80 } });
 
     // Advancing 500ms after init BEFORE JOIN_ROOM MUST emit 0 messages (no pre-WELCOME SNAPSHOT!)
@@ -1296,8 +1309,14 @@ describe('GameTransport & REST BYOK/Deck helpers', () => {
     });
     const workerMsgs: unknown[] = [];
     const workerErrs: unknown[] = [];
+    const workerCloses: WebSocketCloseEventLike[] = [];
+    let workerOpened = false;
+    workerSock.onopen = () => {
+      workerOpened = true;
+    };
     workerSock.onmessage = (ev) => workerMsgs.push(ev.data);
     workerSock.onerror = (ev) => workerErrs.push(ev);
+    workerSock.onclose = (ev) => workerCloses.push(ev);
 
     expect(postedToWorker[0]).toMatchObject({
       kind: 'init',
@@ -1306,23 +1325,34 @@ describe('GameTransport & REST BYOK/Deck helpers', () => {
       matchSeed: 77,
       tickMs: 50,
     });
+    // Socket remains CONNECTING until worker posts { type: 'ready' }
     await flushMicrotasks();
+    expect(workerSock.readyState).toBe(0);
+    expect(workerOpened).toBe(false);
+
+    workerHooks.onmessage?.({ data: { type: 'ready' } } as MessageEvent<unknown>);
     expect(workerSock.readyState).toBe(1);
+    expect(workerOpened).toBe(true);
+    expect(workerMsgs).toHaveLength(0); // 'ready' control envelope is consumed internally
 
     workerSock.send(JSON.stringify({ type: 'PING', clientTimeMs: 42 }));
     expect(postedToWorker[1]).toEqual({ type: 'PING', clientTimeMs: 42 });
+
+    // CLIENT_VISIBILITY is forwarded across the worker boundary
+    workerSock.send(JSON.stringify({ type: 'CLIENT_VISIBILITY', hidden: true }));
+    expect(postedToWorker[2]).toEqual({ type: 'CLIENT_VISIBILITY', hidden: true });
 
     workerHooks.onmessage?.({
       data: { type: 'PONG', clientTimeMs: 42, serverTimeMs: 50 },
     } as MessageEvent<unknown>);
     expect(workerMsgs).toEqual([{ type: 'PONG', clientTimeMs: 42, serverTimeMs: 50 }]);
 
+    // Post-ready runtime error MUST NOT fall back to in-thread host; closes cleanly with WS 1011
     workerHooks.onerror?.({ message: 'boom' } as ErrorEvent);
     expect(workerErrs).toHaveLength(1);
-
-    workerSock.close(1000, 'bye');
-    expect(postedToWorker.at(-1)).toEqual({ kind: 'dispose' });
     expect(workerTerminated).toBe(true);
+    expect(workerSock.readyState).toBe(3);
+    expect(workerCloses).toEqual([{ code: 1011, reason: 'solo_worker_runtime_error' }]);
 
     // 3. Direct visibilityMonitor unit tests
     vi.stubGlobal('document', undefined);
@@ -1362,5 +1392,453 @@ describe('GameTransport & REST BYOK/Deck helpers', () => {
     controller.detach();
     controller.detach(); // idempotent
     expect(visListeners.size).toBe(0);
+  });
+
+  it('enforces foreground 5s PING / 3s timeout heartbeat, resets liveness on any inbound message, pauses when hidden/solo, and wakes on pageshow/online', () => {
+    const docListeners = new Set<() => void>();
+    const winListeners = new Map<string, Set<(ev?: { persisted?: boolean }) => void>>();
+    const fakeDoc = {
+      hidden: false,
+      addEventListener: vi.fn((type: string, fn: () => void) => {
+        if (type === 'visibilitychange') docListeners.add(fn);
+      }),
+      removeEventListener: vi.fn((type: string, fn: () => void) => {
+        if (type === 'visibilitychange') docListeners.delete(fn);
+      }),
+    };
+    const fakeWin = {
+      addEventListener: vi.fn((type: string, fn: (ev?: { persisted?: boolean }) => void) => {
+        if (!winListeners.has(type)) winListeners.set(type, new Set());
+        winListeners.get(type)!.add(fn);
+      }),
+      removeEventListener: vi.fn((type: string, fn: (ev?: { persisted?: boolean }) => void) => {
+        winListeners.get(type)?.delete(fn);
+      }),
+    };
+    vi.stubGlobal('document', fakeDoc);
+    vi.stubGlobal('window', fakeWin);
+
+    let now = 100_000;
+    const sockets: FakeWebSocket[] = [];
+    const transport = new GameTransport(
+      {},
+      {
+        wsUrl: 'ws://localhost:3001/ws',
+        storage: new MemoryStorage(),
+        nowMs: () => now,
+        createWebSocket: () => {
+          const ws = new FakeWebSocket();
+          sockets.push(ws);
+          return ws;
+        },
+      },
+    );
+
+    transport.connect({ playerName: 'LivePlayer', roomCode: 'HB01' });
+    const sock1 = sockets[0]!;
+    sock1.open();
+    sock1.receive({
+      type: 'WELCOME',
+      playerId: 'p1',
+      reconnectToken: 'tok_hb',
+      roomCode: 'HB01',
+      roomId: 'r_hb',
+      isHost: true,
+      serverTimeMs: now,
+    });
+    sock1.sent.length = 0;
+
+    // Inbound non-PONG message (SNAPSHOT) at 4s resets the 5s liveness timer -> 0 PINGs at 8s!
+    now += 4_000;
+    vi.advanceTimersByTime(4_000);
+    expect(sock1.sent).toHaveLength(0);
+    sock1.receive({ type: 'SNAPSHOT', snapshot: makeSnapshot({ tick: 1, phase: 'ROUND_ACTIVE' }) });
+
+    now += 4_000;
+    vi.advanceTimersByTime(4_000);
+    expect(sock1.sent).toHaveLength(0);
+
+    // 1s more of silence (5s total since last inbound) -> sends PING
+    now += 1_000;
+    vi.advanceTimersByTime(1_000);
+    expect(sock1.sent).toHaveLength(1);
+    expect(JSON.parse(sock1.sent[0]!)).toEqual({ type: 'PING', clientTimeMs: now });
+
+    // Any inbound message (PONG) within 3s cancels timeout
+    now += 2_000;
+    vi.advanceTimersByTime(2_000);
+    sock1.receive({ type: 'PONG', clientTimeMs: now - 2_000, serverTimeMs: now });
+    expect(transport.getConnectionState()).toBe('connected');
+
+    // Hidden tab pauses heartbeat -> 20s silence sends 0 PINGs and stays connected
+    fakeDoc.hidden = true;
+    for (const fn of docListeners) fn();
+    sock1.sent.length = 0;
+    now += 20_000;
+    vi.advanceTimersByTime(20_000);
+    expect(sock1.sent).toHaveLength(0);
+    expect(transport.getConnectionState()).toBe('connected');
+
+    // Foreground return sends CLIENT_VISIBILITY { hidden: false } + immediate liveness probe PING
+    fakeDoc.hidden = false;
+    for (const fn of docListeners) fn();
+    expect(JSON.parse(sock1.sent[0]!)).toEqual({ type: 'CLIENT_VISIBILITY', hidden: false });
+    expect(JSON.parse(sock1.sent[1]!)).toMatchObject({ type: 'PING' });
+
+    // Unacknowledged probe times out after 3s -> forces close & enters reconnecting
+    now += DEFAULT_WS_CLIENT_PONG_TIMEOUT_MS;
+    vi.advanceTimersByTime(DEFAULT_WS_CLIENT_PONG_TIMEOUT_MS);
+    expect(transport.getConnectionState()).toBe('reconnecting');
+
+    // Simulate mobile background suspension > 45s while reconnecting -> foreground return resets retry window!
+    fakeDoc.hidden = true;
+    for (const fn of docListeners) fn();
+    now += 60_000;
+    vi.advanceTimersByTime(60_000);
+    // Still paused in reconnecting waiting for foreground return (not permanently abandoned!)
+    expect(transport.getConnectionState()).toBe('reconnecting');
+    const socketsBeforeWake = sockets.length;
+
+    fakeDoc.hidden = false;
+    for (const fn of docListeners) fn();
+    expect(sockets.length).toBe(socketsBeforeWake + 1);
+    const sock2 = sockets.at(-1)!;
+    sock2.open();
+    sock2.receive({
+      type: 'WELCOME',
+      playerId: 'p1',
+      reconnectToken: 'tok_hb',
+      roomCode: 'HB01',
+      roomId: 'r_hb',
+      isHost: true,
+      serverTimeMs: now,
+    });
+    sock2.sent.length = 0;
+
+    // pageshow (persisted=false ignored; persisted=true probes) & online wakeups probe liveness
+    for (const fn of winListeners.get('pageshow') ?? []) fn({ persisted: false });
+    expect(sock2.sent).toHaveLength(0);
+    for (const fn of winListeners.get('pageshow') ?? []) fn({ persisted: true });
+    expect(sock2.sent).toHaveLength(1);
+    expect(JSON.parse(sock2.sent[0]!)).toMatchObject({ type: 'PING' });
+    sock2.receive({ type: 'PONG', clientTimeMs: now, serverTimeMs: now });
+    sock2.sent.length = 0;
+
+    for (const fn of winListeners.get('online') ?? []) fn();
+    expect(sock2.sent).toHaveLength(1);
+    expect(JSON.parse(sock2.sent[0]!)).toMatchObject({ type: 'PING' });
+
+    // Verify default constants match 5s / 3s
+    expect(DEFAULT_WS_CLIENT_PING_INTERVAL_MS).toBe(5_000);
+    expect(DEFAULT_WS_CLIENT_PONG_TIMEOUT_MS).toBe(3_000);
+
+    transport.disconnect();
+    expect(docListeners.size).toBe(0);
+    expect(winListeners.get('pageshow')?.size ?? 0).toBe(0);
+    expect(winListeners.get('online')?.size ?? 0).toBe(0);
+  });
+
+  it('enforces >= 45s default reconnect window, bounded 90s/2-key localStorage fallback, and safe WS 4000 multi-tab token retention', () => {
+    let now = 500_000;
+    const tab1Session = new MemoryStorage();
+    const tab2Session = new MemoryStorage();
+    const sharedLocal = new MemoryStorage();
+
+    // 1. Primary sessionStorage takes precedence over localStorage fallback
+    setStoredReconnectToken('ROOMA', 'tok_a', tab1Session, sharedLocal, () => now);
+    expect(getStoredReconnectToken('ROOMA', tab1Session, sharedLocal, () => now)).toBe('tok_a');
+
+    // Empty tab2 sessionStorage falls back to sharedLocal within 90s TTL
+    expect(getStoredReconnectToken('ROOMA', tab2Session, sharedLocal, () => now)).toBe('tok_a');
+
+    // 2. Bounded max 2 room keys in localStorage fallback
+    expect(RECONNECT_FALLBACK_MAX_KEYS).toBe(2);
+    expect(RECONNECT_FALLBACK_TTL_MS).toBe(90_000);
+    now += 1_000;
+    setStoredReconnectToken('ROOMB', 'tok_b', tab1Session, sharedLocal, () => now);
+    now += 1_000;
+    setStoredReconnectToken('ROOMC', 'tok_c', tab1Session, sharedLocal, () => now);
+    expect(sharedLocal.length).toBe(2);
+    expect(getStoredReconnectToken('ROOMA', tab2Session, sharedLocal, () => now)).toBeNull();
+    expect(getStoredReconnectToken('ROOMB', tab2Session, sharedLocal, () => now)).toBe('tok_b');
+    expect(getStoredReconnectToken('ROOMC', tab2Session, sharedLocal, () => now)).toBe('tok_c');
+
+    // 3. Strict 90s absolute TTL expiry clears both storages on read
+    now += RECONNECT_FALLBACK_TTL_MS - 1;
+    expect(getStoredReconnectToken('ROOMC', tab2Session, sharedLocal, () => now)).toBe('tok_c');
+    now += 1;
+    expect(getStoredReconnectToken('ROOMC', tab2Session, sharedLocal, () => now)).toBeNull();
+    expect(sharedLocal.getItem(getReconnectStorageKey('ROOMC'))).toBeNull();
+
+    // 4. Multi-tab WS close 4000 (replaced_by_reconnect) MUST NOT wipe another tab's newer token!
+    const sockets: FakeWebSocket[] = [];
+    const tab1Transport = new GameTransport(
+      {},
+      {
+        wsUrl: 'ws://localhost:3001/ws',
+        storage: tab1Session,
+        fallbackStorage: sharedLocal,
+        nowMs: () => now,
+        createWebSocket: () => {
+          const ws = new FakeWebSocket();
+          sockets.push(ws);
+          return ws;
+        },
+      },
+    );
+
+    tab1Transport.connect({ playerName: 'Tab1', roomCode: 'MULTI' });
+    sockets[0]!.open();
+    sockets[0]!.receive({
+      type: 'WELCOME',
+      playerId: 'p1',
+      reconnectToken: 'tok_tab1_old',
+      roomCode: 'MULTI',
+      roomId: 'r_m',
+      isHost: true,
+      serverTimeMs: now,
+    });
+
+    // Tab 2 writes a newer token into sharedLocal for the same room
+    now += 500;
+    setStoredReconnectToken('MULTI', 'tok_tab2_new', tab2Session, sharedLocal, () => now);
+
+    // Tab 1 receives 4000 replaced_by_reconnect -> clears Tab 1's own sessionStorage, preserves Tab 2's sharedLocal!
+    sockets[0]!.close(4000, 'replaced_by_reconnect');
+    expect(tab1Session.getItem(getReconnectStorageKey('MULTI'))).toBeNull();
+    expect(getStoredReconnectToken('MULTI', tab2Session, sharedLocal, () => now)).toBe(
+      'tok_tab2_new',
+    );
+    expect(getStoredReconnectToken('MULTI', new MemoryStorage(), sharedLocal, () => now)).toBe(
+      'tok_tab2_new',
+    );
+
+    // Matching 4000 token IS removed when no newer token replaced it
+    clearStoredReconnectToken('MULTI', tab2Session, sharedLocal, {
+      expectedToken: 'tok_tab2_new',
+    });
+    expect(sharedLocal.getItem(getReconnectStorageKey('MULTI'))).toBeNull();
+
+    // 5. Default reconnect window stays active past 30s and >= 45s
+    const longSession = new MemoryStorage();
+    const longSockets: FakeWebSocket[] = [];
+    const longTransport = new GameTransport(
+      {},
+      {
+        wsUrl: 'ws://localhost:3001/ws',
+        storage: longSession,
+        fallbackStorage: sharedLocal,
+        nowMs: () => now,
+        createWebSocket: () => {
+          const ws = new FakeWebSocket();
+          longSockets.push(ws);
+          return ws;
+        },
+      },
+    );
+    longTransport.connect({ playerName: 'Patient', roomCode: 'LONG45' });
+    longSockets[0]!.open();
+    longSockets[0]!.receive({
+      type: 'WELCOME',
+      playerId: 'p1',
+      reconnectToken: 'tok_long',
+      roomCode: 'LONG45',
+      roomId: 'r_long',
+      isHost: true,
+      serverTimeMs: now,
+    });
+    longSockets[0]!.close(1006);
+
+    // Advance 36s with failing attempts -> still reconnecting (45s default window!)
+    for (let i = 0; i < 12; i++) {
+      now += 3_000;
+      vi.advanceTimersByTime(3_000);
+      const latest = longSockets.at(-1)!;
+      if (latest.readyState === 0) {
+        latest.close(1006);
+      }
+    }
+    expect(longTransport.getConnectionState()).toBe('reconnecting');
+
+    // Advance into the next retry socket so it is the active socket, then ROOM_NOT_FOUND clears both storages
+    now += 3_000;
+    vi.advanceTimersByTime(3_000);
+    const roomErrSock = longSockets.at(-1)!;
+    roomErrSock.open();
+    roomErrSock.receive({ type: 'ERROR', code: 'ROOM_NOT_FOUND', message: 'gone' });
+    expect(longSession.getItem(getReconnectStorageKey('LONG45'))).toBeNull();
+    expect(sharedLocal.getItem(getReconnectStorageKey('LONG45'))).toBeNull();
+    longTransport.disconnect();
+  });
+
+  it('drives Offline Solo composite CLIENT_VISIBILITY pause (document.hidden || soloMenuPaused) and enforces pre-ready atomic worker fallback', async () => {
+    const flushMicrotasks = async (rounds = 8): Promise<void> => {
+      for (let i = 0; i < rounds; i++) {
+        await Promise.resolve();
+      }
+    };
+
+    // 1. Offline Solo composite pause: document.hidden || soloMenuPaused
+    const docListeners = new Set<() => void>();
+    const fakeDoc = {
+      hidden: false,
+      addEventListener: vi.fn((type: string, fn: () => void) => {
+        if (type === 'visibilitychange') docListeners.add(fn);
+      }),
+      removeEventListener: vi.fn((type: string, fn: () => void) => {
+        if (type === 'visibilitychange') docListeners.delete(fn);
+      }),
+    };
+    vi.stubGlobal('document', fakeDoc);
+
+    let now = 70_000;
+    const snapshots: SnapshotMessage[] = [];
+    const transport = new GameTransport(
+      { onSnapshot: (m) => snapshots.push(m) },
+      { storage: new MemoryStorage(), nowMs: () => now },
+    );
+
+    transport.connectLocalSolo({ playerName: 'SoloPause', tickMs: 50, matchSeed: 9191 });
+    await flushMicrotasks();
+    expect(transport.isJoined()).toBe(true);
+    expect(docListeners.size).toBe(1); // visibilityMonitor stays active in Local Solo!
+
+    // Menu pause stops ticks cleanly
+    snapshots.length = 0;
+    transport.setSoloMenuPaused(true);
+    await flushMicrotasks();
+    now += 1_000;
+    vi.advanceTimersByTime(1_000);
+    await flushMicrotasks();
+    expect(snapshots).toHaveLength(0);
+
+    // Document also becomes hidden -> closing menu while still hidden keeps Solo paused!
+    fakeDoc.hidden = true;
+    for (const fn of docListeners) fn();
+    transport.setSoloMenuPaused(false);
+    await flushMicrotasks();
+    now += 1_000;
+    vi.advanceTimersByTime(1_000);
+    await flushMicrotasks();
+    expect(snapshots).toHaveLength(0);
+
+    // Returning to foreground resumes Solo cleanly with 0 burst (1 tick after 50ms)
+    fakeDoc.hidden = false;
+    for (const fn of docListeners) fn();
+    await flushMicrotasks();
+    now += 50;
+    vi.advanceTimersByTime(50);
+    await flushMicrotasks();
+    expect(snapshots).toHaveLength(1);
+
+    // Starting connectLocalSolo while document.hidden === true immediately pauses on WELCOME!
+    transport.disconnect();
+    fakeDoc.hidden = true;
+    snapshots.length = 0;
+    transport.connectLocalSolo({ playerName: 'HiddenStart', tickMs: 50, matchSeed: 9193 });
+    await flushMicrotasks();
+    snapshots.length = 0;
+    now += 500;
+    vi.advanceTimersByTime(500);
+    await flushMicrotasks();
+    expect(snapshots).toHaveLength(0);
+    fakeDoc.hidden = false;
+
+    // disconnect() resets soloMenuPaused = false so next connectLocalSolo starts unpaused
+    transport.setSoloMenuPaused(true);
+    transport.disconnect();
+    expect(docListeners.size).toBe(0);
+
+    snapshots.length = 0;
+    transport.connectLocalSolo({ playerName: 'SoloFresh', tickMs: 50, matchSeed: 9192 });
+    await flushMicrotasks();
+    snapshots.length = 0;
+    now += 50;
+    vi.advanceTimersByTime(50);
+    await flushMicrotasks();
+    expect(snapshots).toHaveLength(1);
+    transport.disconnect();
+
+    // 2. Pre-ready worker onerror -> worker.terminate() FIRST + atomic in-thread fallback (zero dual-host)
+    let terminateCount1 = 0;
+    const errWorkerHooks: {
+      onmessage: ((ev: MessageEvent<unknown>) => void) | null;
+      onerror: ((ev: ErrorEvent) => void) | null;
+    } = { onmessage: null, onerror: null };
+
+    class FailingBootWorker {
+      set onmessage(fn: ((ev: MessageEvent<unknown>) => void) | null) {
+        errWorkerHooks.onmessage = fn;
+      }
+      set onerror(fn: ((ev: ErrorEvent) => void) | null) {
+        errWorkerHooks.onerror = fn;
+      }
+      postMessage(): void {}
+      terminate(): void {
+        terminateCount1 += 1;
+      }
+    }
+    vi.stubGlobal('Worker', FailingBootWorker);
+
+    const errFallbackSock = createLocalSoloSocket({ tickMs: 50, nowMs: () => now });
+    let errOpens = 0;
+    const errMsgs: Array<{ type?: string }> = [];
+    errFallbackSock.onopen = () => {
+      errOpens += 1;
+    };
+    errFallbackSock.onmessage = (ev) => errMsgs.push(ev.data as { type?: string });
+
+    // Pre-ready error triggers immediate worker.terminate() + fallback open
+    errWorkerHooks.onerror?.({ message: 'script_load_failed' } as ErrorEvent);
+    expect(terminateCount1).toBe(1);
+    await flushMicrotasks();
+    expect(errOpens).toBe(1);
+    expect(errFallbackSock.readyState).toBe(1);
+
+    // Advancing past 2000ms timeout & sending late ready MUST NOT spawn a second host or fire onopen again!
+    vi.advanceTimersByTime(WORKER_READY_TIMEOUT_MS + 500);
+    errWorkerHooks.onmessage?.({ data: { type: 'ready' } } as MessageEvent<unknown>);
+    await flushMicrotasks();
+    expect(errOpens).toBe(1);
+
+    // Fallback in-thread host handles JOIN_ROOM cleanly
+    errFallbackSock.send(JSON.stringify({ type: 'JOIN_ROOM', playerName: 'FallbackHero' }));
+    await flushMicrotasks();
+    expect(errMsgs[0]?.type).toBe('WELCOME');
+    errFallbackSock.close();
+
+    // 3. Pre-ready 2000ms timeout -> worker.terminate() FIRST + atomic in-thread fallback
+    let terminateCount2 = 0;
+    class HangingBootWorker {
+      onmessage: ((ev: MessageEvent<unknown>) => void) | null = null;
+      onerror: ((ev: ErrorEvent) => void) | null = null;
+      postMessage(): void {}
+      terminate(): void {
+        terminateCount2 += 1;
+      }
+    }
+    vi.stubGlobal('Worker', HangingBootWorker);
+
+    const timeoutFallbackSock = createLocalSoloSocket({ tickMs: 50, nowMs: () => now });
+    let timeoutOpens = 0;
+    const timeoutMsgs: Array<{ type?: string }> = [];
+    timeoutFallbackSock.onopen = () => {
+      timeoutOpens += 1;
+    };
+    timeoutFallbackSock.onmessage = (ev) => timeoutMsgs.push(ev.data as { type?: string });
+
+    vi.advanceTimersByTime(WORKER_READY_TIMEOUT_MS - 1);
+    await flushMicrotasks();
+    expect(terminateCount2).toBe(0);
+    expect(timeoutOpens).toBe(0);
+
+    vi.advanceTimersByTime(1);
+    expect(terminateCount2).toBe(1);
+    await flushMicrotasks();
+    expect(timeoutOpens).toBe(1);
+    timeoutFallbackSock.send(JSON.stringify({ type: 'JOIN_ROOM', playerName: 'TimeoutHero' }));
+    await flushMicrotasks();
+    expect(timeoutMsgs[0]?.type).toBe('WELCOME');
+    timeoutFallbackSock.close();
   });
 });

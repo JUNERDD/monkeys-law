@@ -11,11 +11,14 @@ import type {
 import { memo, useCallback } from 'react';
 import type { JSX } from 'react';
 import type { GameTransport } from '../../transport/GameTransport.js';
-import { CampaignCodexModal } from '../CampaignCodexModal.js';
-import { DeckPreviewModal } from '../DeckPreviewModal.js';
-import { HostByokModal } from '../HostByokModal.js';
-import { ServerProvidersModal } from '../ServerProvidersModal.js';
+import { LazyModalErrorBoundary } from '../shared/LazyModalErrorBoundary.js';
 import type { LocalCampaignProgress } from './campaignProgressStorage.js';
+import {
+  LazyCampaignCodexModal,
+  LazyDeckPreviewModal,
+  LazyHostByokModal,
+  LazyServerProvidersModal,
+} from './lazyModals.js';
 
 export interface ArenaOverlayModalsProps {
   readonly transport: GameTransport;
@@ -24,6 +27,7 @@ export interface ArenaOverlayModalsProps {
   readonly activeRelicIds: readonly CampaignRelicId[];
   readonly isHost: boolean;
   readonly campaignProgress: LocalCampaignProgress;
+  readonly sketchBrawlMatches?: number;
   readonly byokOpen: boolean;
   readonly codexOpen: boolean;
   readonly serverProvidersOpen: boolean;
@@ -54,6 +58,7 @@ function ArenaOverlayModalsInner({
   activeRelicIds,
   isHost,
   campaignProgress,
+  sketchBrawlMatches = 0,
   byokOpen,
   codexOpen,
   serverProvidersOpen,
@@ -102,45 +107,59 @@ function ArenaOverlayModalsInner({
   return (
     <>
       {codexOpen && (
-        <CampaignCodexModal
-          completedChapters={campaignProgress.completedChapters}
-          completedSideQuests={campaignProgress.completedSideQuests}
-          discoveredSecrets={campaignProgress.discoveredSecrets}
-          activeRelicIds={activeRelicIds}
-          onClose={handleCloseCodex}
-        />
+        <LazyModalErrorBoundary zIndex="top" onClose={handleCloseCodex}>
+          <LazyCampaignCodexModal
+            completedChapters={campaignProgress.completedChapters}
+            completedSideQuests={campaignProgress.completedSideQuests}
+            discoveredSecrets={campaignProgress.discoveredSecrets}
+            activeRelicIds={activeRelicIds}
+            {...(campaignProgress.epochState ? { epochState: campaignProgress.epochState } : {})}
+            sketchBrawlMatches={sketchBrawlMatches}
+            onClose={handleCloseCodex}
+          />
+        </LazyModalErrorBoundary>
       )}
 
       {hasRoom && isHost && byokOpen && llmStatus && (
-        <HostByokModal
-          llmStatus={llmStatus}
-          onSubmit={onByokSubmit}
-          onRevoke={onByokRevoke}
-          onVerify={onByokVerify}
-          onRefresh={onByokRefresh}
-          onClose={handleCloseByok}
-        />
+        <LazyModalErrorBoundary zIndex="top" onClose={handleCloseByok}>
+          <LazyHostByokModal
+            llmStatus={llmStatus}
+            onSubmit={onByokSubmit}
+            onRevoke={onByokRevoke}
+            onVerify={onByokVerify}
+            onRefresh={onByokRefresh}
+            onClose={handleCloseByok}
+          />
+        </LazyModalErrorBoundary>
       )}
 
       {serverProvidersOpen && providerAccess && (
-        <ServerProvidersModal
-          access={providerAccess}
-          adminToken={providerAdminToken}
-          onAdminTokenChange={onSetProviderAdminToken}
-          onAccessChange={onSetProviderAccess}
-          onClose={handleCloseServerProviders}
-        />
+        <LazyModalErrorBoundary zIndex="top" onClose={handleCloseServerProviders}>
+          <LazyServerProvidersModal
+            access={providerAccess}
+            adminToken={providerAdminToken}
+            onAdminTokenChange={onSetProviderAdminToken}
+            onAccessChange={onSetProviderAccess}
+            onClose={handleCloseServerProviders}
+          />
+        </LazyModalErrorBoundary>
       )}
 
       {previewDeckId !== null && (
-        <DeckPreviewModal
-          key={previewDeckId}
-          deckId={previewDeckId}
-          fetchDeckPreview={handleFetchDeckPreview}
-          onSoloPlayDeck={handleSoloPlayDeck}
-          onHostRoomWithDeck={handleHostRoomWithDeck}
-          onDismiss={handleDismissDeckPreview}
-        />
+        <LazyModalErrorBoundary
+          zIndex="top"
+          resetKey={previewDeckId}
+          onClose={handleDismissDeckPreview}
+        >
+          <LazyDeckPreviewModal
+            key={previewDeckId}
+            deckId={previewDeckId}
+            fetchDeckPreview={handleFetchDeckPreview}
+            onSoloPlayDeck={handleSoloPlayDeck}
+            onHostRoomWithDeck={handleHostRoomWithDeck}
+            onDismiss={handleDismissDeckPreview}
+          />
+        </LazyModalErrorBoundary>
       )}
     </>
   );

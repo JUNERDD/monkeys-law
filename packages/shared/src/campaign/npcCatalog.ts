@@ -1,7 +1,8 @@
-import type { PveNpcDef, PveNpcId } from './townTypes.js';
+import type { PveNpcDef, PveNpcId, PveTownId } from './townTypes.js';
+import type { LocalTownResidentId } from './walkableTownTypes.js';
 
 // ---------------------------------------------------------------------------
-// 6 Recurring Sanctuary Town & Wayfarer Camp NPC Specialists
+// 6 Recurring Lantern-Road Guild NPCs + 6 Local Sanctuary Town Residents
 // ---------------------------------------------------------------------------
 
 export const PVE_NPC_CATALOG: readonly PveNpcDef[] = [
@@ -12,7 +13,7 @@ export const PVE_NPC_CATALOG: readonly PveNpcDef[] = [
     nameZh: '罗文长老',
     title: 'Keeper of the Crown Ledger',
     titleZh: '碎冠编年史书记官',
-    portraitPath: '/art/story/npc-elder-rowan.png',
+    portraitPath: '/art/story/npc-elder-rowan.webp',
     accentHex: '#84CC16',
     serviceKind: 'chronicle',
     firstTalkGift: {
@@ -41,7 +42,7 @@ export const PVE_NPC_CATALOG: readonly PveNpcDef[] = [
     nameZh: '凯尔巡防官',
     title: 'Frontier Bounty Marshal',
     titleZh: '边境赏金总巡官',
-    portraitPath: '/art/story/npc-warden-kael.png',
+    portraitPath: '/art/story/npc-warden-kael.webp',
     accentHex: '#D97706',
     serviceKind: 'bounty_board',
     firstTalkGift: {
@@ -68,7 +69,7 @@ export const PVE_NPC_CATALOG: readonly PveNpcDef[] = [
     nameZh: '米拉老板娘',
     title: 'Hearth & Kettle Tavern Keeper',
     titleZh: '炉火酒馆老板娘',
-    portraitPath: '/art/story/npc-innkeeper-mira.png',
+    portraitPath: '/art/story/npc-innkeeper-mira.webp',
     accentHex: '#FB7185',
     serviceKind: 'inn',
     firstTalkGift: {
@@ -95,7 +96,7 @@ export const PVE_NPC_CATALOG: readonly PveNpcDef[] = [
     nameZh: '戈林铁匠宗师',
     title: 'Guild Forge Master',
     titleZh: '公会锻炉宗师',
-    portraitPath: '/art/story/npc-smith-gorim.png',
+    portraitPath: '/art/story/npc-smith-gorim.webp',
     accentHex: '#F97316',
     serviceKind: 'armory',
     firstTalkGift: {
@@ -122,7 +123,7 @@ export const PVE_NPC_CATALOG: readonly PveNpcDef[] = [
     nameZh: '莱拉灵语者',
     title: 'Spirit Lantern Whisperer',
     titleZh: '星灯灵宠引路人',
-    portraitPath: '/art/story/npc-mystic-lyra.png',
+    portraitPath: '/art/story/npc-mystic-lyra.webp',
     accentHex: '#A855F7',
     serviceKind: 'spirit_shrine',
     firstTalkGift: {
@@ -149,7 +150,7 @@ export const PVE_NPC_CATALOG: readonly PveNpcDef[] = [
     nameZh: '皮普奇珍商',
     title: 'Traveling Curio Broker',
     titleZh: '行商奇珍百货主',
-    portraitPath: '/art/story/npc-peddler-pip.png',
+    portraitPath: '/art/story/npc-peddler-pip.webp',
     accentHex: '#06B6D4',
     serviceKind: 'curios',
     firstTalkGift: {
@@ -178,4 +179,119 @@ export const PVE_NPC_BY_ID: Readonly<Record<PveNpcId, PveNpcDef>> = Object.fromE
 
 export function getPveNpcDef(id: PveNpcId): PveNpcDef {
   return PVE_NPC_BY_ID[id];
+}
+
+export interface LocalTownResidentDef {
+  readonly id: LocalTownResidentId;
+  readonly townId: PveTownId;
+  readonly name: string;
+  readonly nameZh: string;
+  readonly role: string;
+  readonly roleZh: string;
+  readonly portraitPath: string;
+  readonly accentHex: string;
+  readonly barkCycle1: string;
+  readonly barkCycle1Zh: string;
+  readonly barkCycle2: string;
+  readonly barkCycle2Zh: string;
+}
+
+export const LOCAL_TOWN_RESIDENT_DEFS: readonly LocalTownResidentDef[] = [
+  {
+    id: 'npc_oakhaven_maren',
+    townId: 'town_oakhaven',
+    name: 'Sluice-Keeper Maren',
+    nameZh: '闸门老匠·马伦',
+    role: 'River Sluice Engineer',
+    roleZh: '东河水闸老工匠',
+    portraitPath: '/art/story/npc-oakhaven-maren.webp',
+    accentHex: '#64748B',
+    barkCycle1: 'Funny how the dam burst right when the party started, eh?',
+    barkCycle1Zh: '真巧，城堡刚开宴会，下游大坝就蓄满水了，哈？',
+    barkCycle2: 'Kraggor begged the Keep to open the sluice. The castle answered with spears.',
+    barkCycle2Zh: '克拉戈跪求堡垒开闸救村。高墙回给他的只有长矛。',
+  },
+  {
+    id: 'npc_frosthearth_tova',
+    townId: 'town_frosthearth',
+    name: 'Relay-Scout Tova',
+    nameZh: '雪风信鸽手·托娃',
+    role: 'Retired Sky-Relay Trainer',
+    roleZh: '退役苍穹信使教官',
+    portraitPath: '/art/story/npc-frosthearth-tova.webp',
+    accentHex: '#0284C7',
+    barkCycle1: 'Fastest courier in the clouds, grounded by one bad memo.',
+    barkCycle1Zh: '云端最快的信使，竟栽在一封破公文上。',
+    barkCycle2:
+      'Masked spark-kid, stop trembling—Aeris cut the bridge to block a poisoned dispatch!',
+    barkCycle2Zh: '蒙面电光小子，别发抖了——艾瑞丝断桥是为了拦下害死信使的假急报！',
+  },
+  {
+    id: 'npc_sunspire_nadir',
+    townId: 'town_sunspire_oasis',
+    name: 'Glassblower Nadir',
+    nameZh: '沙晶吹匠·纳迪尔',
+    role: 'Sand-Prism Artisan',
+    roleZh: '绿洲沙晶棱镜匠',
+    portraitPath: '/art/story/npc-sunspire-nadir.webp',
+    accentHex: '#D97706',
+    barkCycle1: 'Desert heat makes everyone see extra gold on the scale!',
+    barkCycle1Zh: '大漠热浪太重，连秤上的金子都看着重影啦！',
+    barkCycle2: 'Qasim broke our chains, then forged heavier ones. Take this lens into the bamboo.',
+    barkCycle2Zh: '卡西姆砸断了奴隶枷锁，却铸了更重的秤。拿这块棱镜去竹林吧。',
+  },
+  {
+    id: 'npc_undercity_bit',
+    townId: 'town_cinder_undercity',
+    name: 'Debugger Bit-04',
+    nameZh: '残帧检修童·比特四号',
+    role: '20-Tick Dry-Run Watcher',
+    roleZh: '廿帧残影观测员',
+    portraitPath: '/art/story/npc-undercity-bit.webp',
+    accentHex: '#22D3EE',
+    barkCycle1: "Don't blink! If I freeze for twenty frames, I'll forget my name!",
+    barkCycle1Zh: '别眨眼！如果我卡住二十帧，就会忘掉自己的名字啦！',
+    barkCycle2: "Nine kept the lantern burning for us. Please—tell the Crown we aren't bugs!",
+    barkCycle2Zh: '九号一直替我们守着这盏灯。求你们——告诉圣冠，我们不是漏洞！',
+  },
+  {
+    id: 'npc_harbor_brine',
+    townId: 'town_brass_anchorage',
+    name: 'Quartermaster Brine',
+    nameZh: '锈锚舵手·布莱恩',
+    role: 'Drydock Hull Warden',
+    roleZh: '干船坞老舵手',
+    portraitPath: '/art/story/npc-harbor-brine.webp',
+    accentHex: '#0F766E',
+    barkCycle1: 'Two ship names on one hull? Must be a typo from the paint boys!',
+    barkCycle1Zh: '一条船身刻着俩船名？肯定是油漆工喝醉写串行啦！',
+    barkCycle2:
+      "This bow belongs to a drowning sea that ain't ours. Ignis wasn't stealing—he was evacuating!",
+    barkCycle2Zh: '这船头来自另一片正在沉没的海。伊格尼斯不是走私——他在大撤离！',
+  },
+  {
+    id: 'npc_cloister_vesper',
+    townId: 'town_starlight_cloister',
+    name: 'Apprentice Vespera',
+    nameZh: '星灯墨徒·薇丝帕',
+    role: 'Lantern-Road Ink Apprentice',
+    roleZh: '星灯同盟灵墨学徒',
+    portraitPath: '/art/story/npc-cloister-vesper.webp',
+    accentHex: '#818CF8',
+    barkCycle1: 'Rowan taught me to sketch stairs from wall-ink. Care to test your brush?',
+    barkCycle1Zh: '罗文老师教我从墙面剥取灵墨画阶梯。要来试一笔吗？',
+    barkCycle2: "The red ink on Vellum's edicts isn't Crown ink—let's cross it out together!",
+    barkCycle2Zh: '维勒姆法令上的红墨根本不是圣冠灵墨——咱们一起亲手划掉它！',
+  },
+] as const;
+
+export const LOCAL_TOWN_RESIDENT_BY_ID: Readonly<
+  Record<LocalTownResidentId, LocalTownResidentDef>
+> = Object.fromEntries(LOCAL_TOWN_RESIDENT_DEFS.map((npc) => [npc.id, npc])) as Record<
+  LocalTownResidentId,
+  LocalTownResidentDef
+>;
+
+export function getLocalTownResidentDef(id: LocalTownResidentId): LocalTownResidentDef {
+  return LOCAL_TOWN_RESIDENT_BY_ID[id];
 }

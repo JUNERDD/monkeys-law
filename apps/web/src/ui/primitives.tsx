@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
+import { isCrossOriginAssetUrl, resolveAssetUrl } from '../render/assetUrl.js';
 import { useModalEscape } from './shared/modalStack.js';
 
 export {
@@ -167,7 +168,7 @@ export function Keycap({ children, accent = 'neutral', className }: KeycapProps)
   );
 }
 
-export type ModalMaxWidth = 'md' | 'lg' | 'xl' | '2xl';
+export type ModalMaxWidth = 'md' | 'lg' | 'xl' | '2xl' | '3xl';
 
 export interface ModalFrameProps {
   readonly title: string;
@@ -187,6 +188,7 @@ const MODAL_MAX_WIDTH: Readonly<Record<ModalMaxWidth, string>> = {
   lg: 'max-w-lg',
   xl: 'max-w-2xl',
   '2xl': 'max-w-3xl',
+  '3xl': 'max-w-4xl',
 };
 
 export function ModalFrame({
@@ -242,9 +244,7 @@ export function ModalFrame({
           </div>
           {headerRight && <div className="shrink-0">{headerRight}</div>}
         </div>
-        <div className="va-scrollbar max-h-[calc(100dvh-8rem)] overflow-y-auto px-6 py-5">
-          {children}
-        </div>
+        <div className="va-scrollbar min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
       </div>
     </div>
   );
@@ -267,26 +267,29 @@ export function ArtImage({
   className,
   imgClassName,
 }: ArtImageProps): JSX.Element {
+  const resolvedSrc = resolveAssetUrl(src);
+  const crossOrigin = isCrossOriginAssetUrl(resolvedSrc) ? 'anonymous' : undefined;
   const [imageStatus, setImageStatus] = useState<{
     readonly src: string;
     readonly state: 'loading' | 'loaded' | 'failed';
-  }>({ src, state: 'loading' });
+  }>({ src: resolvedSrc, state: 'loading' });
 
-  const loaded = imageStatus.src === src && imageStatus.state === 'loaded';
-  const failed = imageStatus.src === src && imageStatus.state === 'failed';
+  const loaded = imageStatus.src === resolvedSrc && imageStatus.state === 'loaded';
+  const failed = imageStatus.src === resolvedSrc && imageStatus.state === 'failed';
 
   return (
     <div className={`relative overflow-hidden ${aspectClassName} ${className ?? ''}`}>
       <div className="absolute inset-0 flex items-center justify-center">{fallback}</div>
       {!failed && (
         <img
-          src={src}
+          src={resolvedSrc}
           alt={alt}
+          {...(crossOrigin ? { crossOrigin } : {})}
           onLoad={() => {
-            setImageStatus({ src, state: 'loaded' });
+            setImageStatus({ src: resolvedSrc, state: 'loaded' });
           }}
           onError={() => {
-            setImageStatus({ src, state: 'failed' });
+            setImageStatus({ src: resolvedSrc, state: 'failed' });
           }}
           className={`absolute inset-0 h-full w-full object-cover transition-[opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             loaded ? 'opacity-100' : 'opacity-0'

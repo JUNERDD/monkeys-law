@@ -14,6 +14,7 @@ import {
   ULTIMATE_CHARGE_MAX,
   UP_SPECIAL_COOLDOWN_SEC,
   clamp,
+  isSketchBrawlMode,
   quantize,
 } from '@monkeys-law/shared';
 import type {
@@ -104,6 +105,10 @@ function packSnapshotPlayer(world: WorldState, p: PlayerState): PackedPlayer {
   const qSpeedMult = clamp(quantize(p.mods.speedMult * starSpeedMult, RATIO_QUANT_SCALE), 0.01, 10);
   const qJumpMult = clamp(quantize(p.mods.jumpMult, RATIO_QUANT_SCALE), 0.01, 10);
   const qGravityMult = clamp(quantize(p.mods.gravityMult, RATIO_QUANT_SCALE), 0, 10);
+  const sketchId =
+    p.actionState === 'item_use' && p.activeWeaponKind !== null
+      ? p.activeWeaponSketchId
+      : p.heldSketchId;
 
   return {
     id: p.id,
@@ -190,12 +195,28 @@ function packSnapshotPlayer(world: WorldState, p: PlayerState): PackedPlayer {
                 level: clamp(Math.trunc(p.level), 1, 99),
               }
             : {}),
+          ...(p.awakenedTier > 0 ? { awakenedTier: p.awakenedTier } : {}),
+          ...(p.visualTier !== undefined ? { visualTier: p.visualTier } : {}),
+          ...(p.rigPartMask !== undefined ? { rigPartMask: p.rigPartMask & 0xffff } : {}),
+          ...(p.cutscenePose !== undefined
+            ? { cutscenePose: clamp(Math.trunc(p.cutscenePose), 0, 255) }
+            : {}),
+          ...(p.veilGlitchPct !== undefined && p.veilGlitchPct > 0
+            ? { veilGlitchPct: clamp(quantize(p.veilGlitchPct, RATIO_QUANT_SCALE), 0, 1) }
+            : {}),
+          ...(p.sealAuraMask !== undefined && p.sealAuraMask > 0
+            ? { sealAuraMask: p.sealAuraMask & 0x3f }
+            : {}),
         }
       : {}),
     ...(!p.isBot && p.lastAckSeq >= 0 ? { lastAckSeq: Math.trunc(p.lastAckSeq) } : {}),
     ...(Math.abs(qSpeedMult - 1) > 1e-3 ? { speedMult: qSpeedMult } : {}),
     ...(Math.abs(qJumpMult - 1) > 1e-3 ? { jumpMult: qJumpMult } : {}),
     ...(Math.abs(qGravityMult - 1) > 1e-3 ? { gravityMult: qGravityMult } : {}),
+    ...(isSketchBrawlMode(world.matchMode)
+      ? { chalk: clamp(quantize(p.chalk, SNAPSHOT_QUANT_SCALE), 0, 100) }
+      : {}),
+    ...(sketchId ? { heldSketchId: sketchId.slice(0, 32) } : {}),
   };
 }
 

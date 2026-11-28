@@ -1,25 +1,61 @@
 import { FIGHTER_CATALOG } from '@monkeys-law/shared';
-import type { FighterId } from '@monkeys-law/shared';
+import type { ConservedEpochState, FighterId } from '@monkeys-law/shared';
+import { useState } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
+import type { InputMode } from '../../input/touchCapabilities.js';
+import type { LocalCampaignProgress } from '../app/campaignProgressStorage.js';
 import { ArenaIcon } from '../icons.js';
-import { ArtImage } from '../primitives.js';
-import { computeFighterStatBars } from '../shared/fighterStats.js';
+import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
+import { useInputMode } from '../mobile/useMobileShellEffects.js';
+import {
+  buildChallengerUnlockProgress,
+  getFighterRosterStatus,
+} from '../shared/fighterUnlockHelpers.js';
 import { useModalEscape } from '../shared/modalStack.js';
+import { LobbyFighterCard } from './LobbyFighterCard.js';
+import { LobbyFighterSkillStrip } from './LobbyFighterSkillStrip.js';
 
 export interface LobbyFighterPickerTrayProps {
   readonly activeFighterId: FighterId;
+  readonly campaignProgress?: LocalCampaignProgress;
+  readonly epochState?: ConservedEpochState;
+  readonly isPve?: boolean;
+  readonly sketchBrawlMatches?: number;
   readonly onSelectFighter: (fighterId: FighterId) => void;
   readonly onClose: () => void;
+  readonly inputMode?: InputMode;
 }
 
 export function LobbyFighterPickerTray({
   activeFighterId,
+  campaignProgress,
+  epochState,
+  isPve = false,
+  sketchBrawlMatches,
   onSelectFighter,
   onClose,
+  inputMode,
 }: LobbyFighterPickerTrayProps): JSX.Element {
-  const { messages } = useI18n();
-  const activeFighterText = messages.fighters[activeFighterId];
+  const { locale, messages } = useI18n();
+  const activeInputMode = useInputMode(inputMode);
+  const { isShortLandscape, viewportHeight } = useDeviceCapabilities();
+  const compactLandscape = isShortLandscape || viewportHeight < 500;
+  const [previewFighterId, setPreviewFighterId] = useState<FighterId | null>(null);
+  const unlockProgress = buildChallengerUnlockProgress(
+    campaignProgress,
+    epochState,
+    sketchBrawlMatches,
+  );
+  const effectiveEpoch = epochState ?? campaignProgress?.epochState;
+  const inspectedFighterId = previewFighterId ?? activeFighterId;
+  const activeFighterText = messages.fighters[inspectedFighterId];
+  const inspectedStatus = getFighterRosterStatus(
+    inspectedFighterId,
+    locale,
+    unlockProgress,
+    effectiveEpoch,
+  );
 
   useModalEscape(true, 'modal', onClose);
 
@@ -32,22 +68,57 @@ export function LobbyFighterPickerTray({
       />
       <section
         aria-label={messages.lobby.fighterRosterAria}
-        className="va-medieval-panel va-pop-in va-scrollbar pointer-events-auto fixed inset-x-3 bottom-4 z-45 mx-auto max-h-[calc(100dvh-2rem)] max-w-4xl overflow-y-auto rounded-2xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] p-4 shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 sm:bottom-6"
+        data-testid="lobby-fighter-picker-tray"
+        data-compact-landscape={compactLandscape ? 'true' : 'false'}
+        style={{
+          bottom: `calc(env(safe-area-inset-bottom, 0px) + ${compactLandscape ? 6 : 10}px)`,
+          left: `calc(env(safe-area-inset-left, 0px) + ${compactLandscape ? 6 : 12}px)`,
+          right: `calc(env(safe-area-inset-right, 0px) + ${compactLandscape ? 6 : 12}px)`,
+          maxHeight: `calc(100dvh - ${compactLandscape ? 12 : 20}px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`,
+        }}
+        className={`va-medieval-panel va-pop-in va-scrollbar pointer-events-auto fixed z-45 mx-auto overflow-y-auto rounded-2xl border-[2.5px] border-[#181412] bg-[var(--surface-panel)] shadow-[var(--shadow-modal)] ring-1 ring-inset ring-[#d4a44a]/45 ${
+          compactLandscape ? 'max-w-none p-2' : 'max-w-5xl p-3'
+        }`}
       >
-        <div className="flex items-center justify-between gap-3 border-b-2 border-[#181412]/70 pb-3">
-          <div className="min-w-0">
-            <h3 className="va-text-heading text-[var(--ink-primary)]">
+        <div
+          className={`flex items-center justify-between gap-2 border-b-2 border-[#181412]/70 ${
+            compactLandscape ? 'pb-1.5' : 'pb-2'
+          }`}
+        >
+          <div
+            className={compactLandscape ? 'flex min-w-0 flex-wrap items-center gap-2' : 'min-w-0'}
+          >
+            <h3
+              className={`font-black text-[var(--ink-primary)] ${
+                compactLandscape ? 'text-[14px]' : 'va-text-heading'
+              }`}
+            >
               {messages.lobby.chooseFighter}
             </h3>
-            <p className="va-text-sm mt-0.5 font-semibold text-[#f4d474]">
-              {activeFighterText.name} · {activeFighterText.title}
+            <p
+              className={`flex flex-wrap items-center gap-1.5 font-semibold text-[#f4d474] ${
+                compactLandscape ? 'text-[11px]' : 'va-text-sm mt-0.5'
+              }`}
+            >
+              <span>
+                {activeFighterText.name} · {activeFighterText.title}
+              </span>
+              {isPve && (
+                <span
+                  style={{ borderColor: inspectedStatus.rimStrokeHex }}
+                  className="inline-flex items-center gap-1 rounded-full border bg-[#1b150b] px-2 py-0.5 text-[10px] font-extrabold text-[#fde047]"
+                >
+                  <ArenaIcon name="spark" size={10} />
+                  <span>{inspectedStatus.resonanceTitle}</span>
+                </span>
+              )}
             </p>
           </div>
           <button
             type="button"
             aria-label={messages.common.close}
             onClick={onClose}
-            className="va-btn-brawler-utility inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg"
+            className="va-btn-brawler-utility inline-flex h-10 w-10 min-h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg"
           >
             <ArenaIcon name="close" size={16} />
           </button>
@@ -56,138 +127,47 @@ export function LobbyFighterPickerTray({
         <div
           role="radiogroup"
           aria-label={messages.lobby.fighterRosterAria}
-          className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6"
+          className={
+            compactLandscape
+              ? 'mt-1.5 grid grid-cols-5 gap-1.5'
+              : 'mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5'
+          }
         >
           {FIGHTER_CATALOG.map((fighter) => {
-            const selected = fighter.id === activeFighterId;
-            const fText = messages.fighters[fighter.id];
-            const { weightPct, speedPct, totalJumps } = computeFighterStatBars(fighter);
-
+            const status = getFighterRosterStatus(
+              fighter.id,
+              locale,
+              unlockProgress,
+              effectiveEpoch,
+            );
             return (
-              <button
+              <LobbyFighterCard
                 key={fighter.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={(ev) => {
-                  onSelectFighter(fighter.id);
-                  ev.currentTarget.blur();
+                fighter={fighter}
+                selected={fighter.id === activeFighterId}
+                inspected={fighter.id === inspectedFighterId}
+                status={status}
+                compactLandscape={compactLandscape}
+                onSelect={() => {
+                  if (status.unlocked) {
+                    setPreviewFighterId(null);
+                    onSelectFighter(fighter.id);
+                  } else {
+                    setPreviewFighterId(fighter.id);
+                  }
                 }}
-                className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border-[2.5px] p-2 text-left transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 ${
-                  selected
-                    ? 'border-[#f4c430] bg-[var(--surface-elevated)] shadow-[0_4px_0_#12100e] ring-2 ring-[#181412]'
-                    : 'border-[#181412] bg-[var(--surface-input)]/95 shadow-[0_3px_0_#12100e] hover:border-[#d4a44a]/75 hover:bg-[var(--surface-elevated)]'
-                }`}
-              >
-                <div
-                  className="w-full overflow-hidden rounded-lg border-2 border-[#181412]"
-                  style={{
-                    background: `radial-gradient(circle at 50% 30%, ${fighter.color}42 0%, #192d22 62%, #0c1710 100%)`,
-                    boxShadow: selected
-                      ? 'inset 0 1px 0 rgba(255,253,244,0.34), 0 0 0 1px rgba(244,196,48,0.55)'
-                      : 'inset 0 1px 0 rgba(255,253,244,0.14)',
-                  }}
-                >
-                  <ArtImage
-                    src={fighter.portraitPath}
-                    alt={fText.name}
-                    aspectClassName="w-full aspect-square"
-                    fallback={
-                      <div
-                        className="flex h-full w-full items-center justify-center text-lg font-extrabold text-[#111c15]"
-                        style={{ backgroundColor: fighter.color }}
-                      >
-                        {fText.name.slice(0, 2)}
-                      </div>
-                    }
-                  />
-                </div>
-                <div className="mt-2 min-w-0">
-                  <div className="va-text-sm truncate font-extrabold text-[var(--ink-primary)]">
-                    {fText.name}
-                  </div>
-                  <div className="line-clamp-2 min-h-[26px] text-[10.5px] leading-tight font-semibold text-[var(--ink-muted)]">
-                    {fText.title}
-                  </div>
-                </div>
-
-                <div className="mt-2 space-y-1 text-[10px] font-bold text-[var(--ink-muted)]">
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span>{messages.lobby.weightStat}</span>
-                    <div className="h-2 w-14 overflow-hidden rounded-[3px] border-[1.5px] border-[#181412] bg-[var(--surface-panel)]">
-                      <div className="h-full bg-[#e68a2e]" style={{ width: `${weightPct}%` }}>
-                        <div className="h-[2px] w-full bg-[#ffd28a]/85" />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span>{messages.lobby.speedStat}</span>
-                    <div className="h-2 w-14 overflow-hidden rounded-[3px] border-[1.5px] border-[#181412] bg-[var(--surface-panel)]">
-                      <div className="h-full bg-[#38c7a3]" style={{ width: `${speedPct}%` }}>
-                        <div className="h-[2px] w-full bg-[#a7f3e0]/85" />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span>{messages.lobby.jumpsStat}</span>
-                    <span className="tabular-nums text-[var(--tone-warning)]">×{totalJumps}</span>
-                  </div>
-                </div>
-              </button>
+              />
             );
           })}
         </div>
 
-        <div className="mt-3 grid grid-cols-1 gap-2 border-t-2 border-[#181412]/70 pt-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-2.5 shadow-[0_2.5px_0_#12100e]">
-            <div className="text-[11px] font-extrabold text-[var(--tone-info)]">
-              {messages.lobby.specialStatLabel}
-            </div>
-            <div className="va-text-sm mt-0.5 font-extrabold text-[var(--ink-primary)]">
-              {activeFighterText.specialName}
-            </div>
-            <p className="mt-1 text-[11px] leading-snug text-[var(--ink-muted)]">
-              {activeFighterText.specialDesc}
-            </p>
-          </div>
-
-          <div className="rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-2.5 shadow-[0_2.5px_0_#12100e]">
-            <div className="text-[11px] font-extrabold text-[var(--tone-success)]">
-              {messages.lobby.recoveryStatLabel}
-            </div>
-            <div className="va-text-sm mt-0.5 font-extrabold text-[var(--ink-primary)]">
-              {activeFighterText.upSpecialName}
-            </div>
-            <p className="mt-1 text-[11px] leading-snug text-[var(--ink-muted)]">
-              {activeFighterText.upSpecialDesc}
-            </p>
-          </div>
-
-          <div className="rounded-xl border-2 border-[#181412] bg-[var(--surface-input)] p-2.5 shadow-[0_2.5px_0_#12100e]">
-            <div className="text-[11px] font-extrabold text-[var(--cat-chaos)]">
-              {messages.lobby.downSpecialStatLabel}
-            </div>
-            <div className="va-text-sm mt-0.5 font-extrabold text-[var(--ink-primary)]">
-              {activeFighterText.downSpecialName}
-            </div>
-            <p className="mt-1 text-[11px] leading-snug text-[var(--ink-muted)]">
-              {activeFighterText.downSpecialDesc}
-            </p>
-          </div>
-
-          <div className="rounded-xl border-2 border-[#f4c430]/75 bg-[#2a210c]/92 p-2.5 shadow-[0_2.5px_0_#12100e] ring-1 ring-[#181412]">
-            <div className="flex items-center gap-1 text-[11px] font-extrabold text-[#f4c430]">
-              <ArenaIcon name="spark" size={12} className="shrink-0" />
-              <span>{messages.lobby.ultimateStatLabel}</span>
-            </div>
-            <div className="va-text-sm mt-0.5 font-extrabold text-[var(--ink-primary)]">
-              {activeFighterText.ultimateName}
-            </div>
-            <p className="mt-1 text-[11px] leading-snug text-[#f5e7b8]/92">
-              {activeFighterText.ultimateDesc}
-            </p>
-          </div>
-        </div>
+        <LobbyFighterSkillStrip
+          inspectedFighterId={inspectedFighterId}
+          inspectedStatus={inspectedStatus}
+          activeInputMode={activeInputMode}
+          isPve={isPve}
+          compact={compactLandscape}
+        />
       </section>
     </>
   );
