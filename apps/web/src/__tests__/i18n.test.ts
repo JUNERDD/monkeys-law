@@ -844,7 +844,40 @@ describe('i18n server/engine dynamic text localization', () => {
       expect(msg.matchMenu.cancel.length).toBeGreaterThan(0);
       expect(msg.matchMenu.leaveRoomButton.length).toBeGreaterThan(0);
       expect(msg.matchMenu.quickAudioHeading.length).toBeGreaterThan(0);
+
+      // Mobile namespace (lazy modal error boundary & cross-platform share) parity
+      expect(msg.mobile.lazyModal.loading.length).toBeGreaterThan(0);
+      expect(msg.mobile.lazyModal.errorTitle.length).toBeGreaterThan(0);
+      expect(msg.mobile.lazyModal.errorSubtitle.length).toBeGreaterThan(0);
+      expect(msg.mobile.lazyModal.errorHint.length).toBeGreaterThan(0);
+      expect(msg.mobile.lazyModal.retry.length).toBeGreaterThan(0);
+      expect(msg.mobile.lazyModal.close.length).toBeGreaterThan(0);
+      expect(msg.mobile.share.saveDeckAction.length).toBeGreaterThan(0);
+      expect(msg.mobile.share.shareDeckAction.length).toBeGreaterThan(0);
+      expect(msg.mobile.share.copyLinkAction.length).toBeGreaterThan(0);
+      expect(msg.mobile.share.deckShareTitle.length).toBeGreaterThan(0);
+      expect(msg.mobile.share.deckShareText(3).length).toBeGreaterThan(0);
+      expect(msg.mobile.share.sharedSuccess.length).toBeGreaterThan(0);
+      expect(msg.mobile.share.copiedSuccess.length).toBeGreaterThan(0);
+      expect(msg.mobile.share.manualCopyHint.length).toBeGreaterThan(0);
+      expect(msg.mobile.share.shareUrlAria.length).toBeGreaterThan(0);
     }
+
+    expect(Object.keys(ZH_CN_MESSAGES.mobile).sort()).toEqual(
+      Object.keys(EN_MESSAGES.mobile).sort(),
+    );
+    expect(Object.keys(ZH_CN_MESSAGES.mobile.lazyModal).sort()).toEqual(
+      Object.keys(EN_MESSAGES.mobile.lazyModal).sort(),
+    );
+    expect(Object.keys(ZH_CN_MESSAGES.mobile.share).sort()).toEqual(
+      Object.keys(EN_MESSAGES.mobile.share).sort(),
+    );
+    expect(ZH_CN_MESSAGES.mobile.lazyModal.errorTitle).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.lazyModal.retry).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.share.saveDeckAction).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.share.shareDeckAction).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.share.deckShareText(4)).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.share.manualCopyHint).toMatch(/[\u3400-\u9fff]/);
 
     expect(ZH_CN_MESSAGES.camera.modes.personal.label).toBe('固定个人视角');
     expect(ZH_CN_MESSAGES.camera.modes.global.label).toBe('固定全局视角');

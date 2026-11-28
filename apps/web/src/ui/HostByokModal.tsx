@@ -82,7 +82,6 @@ export function HostByokModal({
           <ProviderCatalogPicker
             selectedServiceId={controller.selectedService.serviceId}
             onSelectService={controller.handleSelectService}
-            compact
           />
         </div>
       ) : (

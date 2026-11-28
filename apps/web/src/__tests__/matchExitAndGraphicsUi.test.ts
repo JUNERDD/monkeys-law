@@ -104,6 +104,12 @@ import { resetRoomSessionState } from '../ui/app/transportCallbacks.js';
 import type { RoomSessionResetDeps, TransportCallbackDeps } from '../ui/app/transportCallbacks.js';
 import { useGraphicsSettings } from '../ui/app/useGraphicsSettings.js';
 import { shouldOpenMatchMenuOnEscape, useMatchMenuEscape } from '../ui/app/useMatchMenuEscape.js';
+import {
+  SOLO_BACKGROUND_AUTO_PAUSE_MS,
+  computeSoloMenuPaused,
+  shouldAutoOpenSoloMatchMenuOnReturn,
+  useSoloPauseSync,
+} from '../ui/app/useSoloPauseSync.js';
 import { BossHealthBar } from '../ui/banners/BossHealthBar.js';
 import { BottomUtilityRail } from '../ui/banners/BottomUtilityRail.js';
 import { CombatAlertOverlays } from '../ui/banners/CombatAlertOverlays.js';
@@ -1028,5 +1034,154 @@ describe('Match exit menu, Escape coordination, graphics settings UI, and HUD me
     expect(clearListener).toHaveBeenCalledTimes(1);
     expect(clearEffects).toHaveBeenCalledTimes(1);
     expect(resetDeps.refs.currentPhaseRef.current).toBe('LOBBY_WARMUP');
+  });
+
+  it('syncs transport.setSoloMenuPaused and auto-opens MatchMenuModal after >3s hidden in offline Solo combat', () => {
+    // Pure contract checks
+    expect(computeSoloMenuPaused(true, true, 'ROUND_ACTIVE')).toBe(true);
+    expect(computeSoloMenuPaused(true, true, 'LOBBY_WARMUP')).toBe(false);
+    expect(computeSoloMenuPaused(true, false, 'ROUND_ACTIVE')).toBe(false);
+    expect(computeSoloMenuPaused(false, true, 'ROUND_ACTIVE')).toBe(false);
+
+    for (const activePhase of ['ROUND_INTRO', 'ROUND_ACTIVE', 'WAVE_CLEAR', 'ROUND_END'] as const) {
+      expect(
+        shouldAutoOpenSoloMatchMenuOnReturn({
+          isLocalSolo: true,
+          isInRoom: true,
+          activePhase,
+          matchMenuOpen: false,
+          hasOpenEscapeModal: false,
+          hiddenDurationMs: SOLO_BACKGROUND_AUTO_PAUSE_MS + 1,
+        }),
+      ).toBe(true);
+    }
+
+    // Never auto-open at <= 3000ms, in LOBBY_WARMUP, in blocking modal phases, with open Escape modal, or online
+    expect(
+      shouldAutoOpenSoloMatchMenuOnReturn({
+        isLocalSolo: true,
+        isInRoom: true,
+        activePhase: 'ROUND_ACTIVE',
+        matchMenuOpen: false,
+        hasOpenEscapeModal: false,
+        hiddenDurationMs: SOLO_BACKGROUND_AUTO_PAUSE_MS,
+      }),
+    ).toBe(false);
+    expect(
+      shouldAutoOpenSoloMatchMenuOnReturn({
+        isLocalSolo: true,
+        isInRoom: true,
+        activePhase: 'LOBBY_WARMUP',
+        matchMenuOpen: false,
+        hasOpenEscapeModal: false,
+        hiddenDurationMs: 10_000,
+      }),
+    ).toBe(false);
+    expect(
+      shouldAutoOpenSoloMatchMenuOnReturn({
+        isLocalSolo: true,
+        isInRoom: true,
+        activePhase: 'WISH_PHASE',
+        matchMenuOpen: false,
+        hasOpenEscapeModal: false,
+        hiddenDurationMs: 10_000,
+      }),
+    ).toBe(false);
+    expect(
+      shouldAutoOpenSoloMatchMenuOnReturn({
+        isLocalSolo: true,
+        isInRoom: true,
+        activePhase: 'ROUND_ACTIVE',
+        matchMenuOpen: false,
+        hasOpenEscapeModal: true,
+        hiddenDurationMs: 10_000,
+      }),
+    ).toBe(false);
+    expect(
+      shouldAutoOpenSoloMatchMenuOnReturn({
+        isLocalSolo: false,
+        isInRoom: true,
+        activePhase: 'ROUND_ACTIVE',
+        matchMenuOpen: false,
+        hasOpenEscapeModal: false,
+        hiddenDurationMs: 10_000,
+      }),
+    ).toBe(false);
+
+    // Mounted useSoloPauseSync visibility + transport.setSoloMenuPaused integration
+    let clockMs = 1000;
+    const visListeners = new Set<() => void>();
+    const fakeDocument = {
+      hidden: false,
+      activeElement: null,
+      addEventListener: vi.fn((type: string, fn: () => void) => {
+        if (type === 'visibilitychange') visListeners.add(fn);
+      }),
+      removeEventListener: vi.fn((type: string, fn: () => void) => {
+        if (type === 'visibilitychange') visListeners.delete(fn);
+      }),
+    };
+    const fakeWindow = {
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal('document', fakeDocument);
+    vi.stubGlobal('window', fakeWindow);
+
+    const setSoloMenuPaused = vi.fn();
+    const setMatchMenuOpen = vi.fn();
+    let hookProps: Parameters<typeof useSoloPauseSync>[0] = {
+      transport: { setSoloMenuPaused },
+      isLocalSolo: true,
+      isInRoom: true,
+      activePhase: 'ROUND_ACTIVE',
+      matchMenuOpen: false,
+      setMatchMenuOpen,
+      nowMs: () => clockMs,
+    };
+
+    effectHarness.beginSession();
+    function SoloPauseHarness() {
+      effectHarness.beginRender();
+      useSoloPauseSync(hookProps);
+      return null;
+    }
+    renderToStaticMarkup(createElement(SoloPauseHarness));
+    effectHarness.flushCommit();
+
+    expect(setSoloMenuPaused).toHaveBeenLastCalledWith(false);
+    expect(visListeners.size).toBe(1);
+
+    // Brief 2s background does NOT open match menu
+    fakeDocument.hidden = true;
+    for (const fn of visListeners) fn();
+    clockMs += 2000;
+    fakeDocument.hidden = false;
+    for (const fn of visListeners) fn();
+    expect(setMatchMenuOpen).not.toHaveBeenCalled();
+
+    // >3s background in ROUND_ACTIVE auto-opens MatchMenuModal
+    fakeDocument.hidden = true;
+    for (const fn of visListeners) fn();
+    clockMs += 3500;
+    fakeDocument.hidden = false;
+    for (const fn of visListeners) fn();
+    expect(setMatchMenuOpen).toHaveBeenCalledWith(true);
+
+    // Opening MatchMenuModal during combat pauses Solo simulation
+    hookProps = { ...hookProps, matchMenuOpen: true };
+    renderToStaticMarkup(createElement(SoloPauseHarness));
+    effectHarness.flushCommit();
+    expect(setSoloMenuPaused).toHaveBeenLastCalledWith(true);
+
+    // Returning to LOBBY_WARMUP unpauses Solo simulation
+    hookProps = { ...hookProps, activePhase: 'LOBBY_WARMUP', matchMenuOpen: true };
+    renderToStaticMarkup(createElement(SoloPauseHarness));
+    effectHarness.flushCommit();
+    expect(setSoloMenuPaused).toHaveBeenLastCalledWith(false);
+
+    // Unmount cleans up visibility listener and unpauses
+    effectHarness.endSession();
+    expect(visListeners.size).toBe(0);
   });
 });

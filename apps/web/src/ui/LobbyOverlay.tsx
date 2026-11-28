@@ -15,6 +15,7 @@ import type { JSX } from 'react';
 import { useI18n } from '../i18n/index.js';
 import type { GraphicsQualityTier, GraphicsSettings } from '../render/graphicsSettings.js';
 import type { LocalCampaignProgress } from './app/campaignProgressStorage.js';
+import { LazyWorldMapOverlay } from './app/lazyModals.js';
 import { DEFAULT_CAMERA_MODE } from './cameraMode.js';
 import type { CameraMode } from './cameraMode.js';
 import { LobbyDesktopBar } from './lobby/LobbyDesktopBar.js';
@@ -29,7 +30,7 @@ import {
 } from './lobby/lobbyRoomView.js';
 import type { LobbyActiveDrawer, LobbyModeGroup } from './lobby/lobbyRoomView.js';
 import { resolveEffectiveLobbyDrawer, useLobbyController } from './lobby/useLobbyController.js';
-import { WorldMapOverlay } from './worldMap/WorldMapOverlay.js';
+import { LazyModalErrorBoundary } from './shared/LazyModalErrorBoundary.js';
 
 export { canStartLobbyMatch, resolveEffectiveLobbyDrawer, resolveLobbyModeGroup };
 export type { LobbyActiveDrawer, LobbyModeGroup };
@@ -189,47 +190,55 @@ function LobbyOverlayInner({
       )}
 
       {worldMapDrawerOpen && isPve && (
-        <WorldMapOverlay
-          pveState={roomState.pveState ?? null}
-          localPlayerId={localPlayerId}
-          isHost={isHost}
-          variant="drawer"
-          activeMissionId={activeMissionId}
-          {...(campaignProgress?.unlockedNodeIds
-            ? { fallbackUnlockedNodeIds: campaignProgress.unlockedNodeIds }
-            : {})}
-          {...(campaignProgress?.completedNodeIds
-            ? { fallbackCompletedNodeIds: campaignProgress.completedNodeIds }
-            : {})}
-          {...(campaignProgress?.partyGold !== undefined
-            ? { fallbackPartyGold: campaignProgress.partyGold }
-            : {})}
-          {...(campaignProgress?.heroProgress
-            ? { fallbackHeroProgress: campaignProgress.heroProgress }
-            : {})}
-          {...(campaignProgress?.forgedGear
-            ? { fallbackForgedGear: campaignProgress.forgedGear }
-            : {})}
-          onSelectMission={controller.handleSelectMission}
-          {...(onSelectNode ? { onSelectNode } : {})}
-          {...(onEnterNode
-            ? {
-                onEnterNode: (nodeId) => {
-                  onEnterNode(nodeId);
-                  setWorldMapDrawerOpen(false);
-                  onDrawerOpenChange?.(false);
-                },
-              }
-            : {})}
-          {...(onAllocateStat ? { onAllocateStat } : {})}
-          {...(onEquipLoadout ? { onEquipLoadout } : {})}
-          {...(onBuyItem ? { onBuyItem } : {})}
-          {...(onOpenCodex ? { onOpenCodex } : {})}
+        <LazyModalErrorBoundary
+          zIndex="top"
           onClose={() => {
             setWorldMapDrawerOpen(false);
             onDrawerOpenChange?.(false);
           }}
-        />
+        >
+          <LazyWorldMapOverlay
+            pveState={roomState.pveState ?? null}
+            localPlayerId={localPlayerId}
+            isHost={isHost}
+            variant="drawer"
+            activeMissionId={activeMissionId}
+            {...(campaignProgress?.unlockedNodeIds
+              ? { fallbackUnlockedNodeIds: campaignProgress.unlockedNodeIds }
+              : {})}
+            {...(campaignProgress?.completedNodeIds
+              ? { fallbackCompletedNodeIds: campaignProgress.completedNodeIds }
+              : {})}
+            {...(campaignProgress?.partyGold !== undefined
+              ? { fallbackPartyGold: campaignProgress.partyGold }
+              : {})}
+            {...(campaignProgress?.heroProgress
+              ? { fallbackHeroProgress: campaignProgress.heroProgress }
+              : {})}
+            {...(campaignProgress?.forgedGear
+              ? { fallbackForgedGear: campaignProgress.forgedGear }
+              : {})}
+            onSelectMission={controller.handleSelectMission}
+            {...(onSelectNode ? { onSelectNode } : {})}
+            {...(onEnterNode
+              ? {
+                  onEnterNode: (nodeId) => {
+                    onEnterNode(nodeId);
+                    setWorldMapDrawerOpen(false);
+                    onDrawerOpenChange?.(false);
+                  },
+                }
+              : {})}
+            {...(onAllocateStat ? { onAllocateStat } : {})}
+            {...(onEquipLoadout ? { onEquipLoadout } : {})}
+            {...(onBuyItem ? { onBuyItem } : {})}
+            {...(onOpenCodex ? { onOpenCodex } : {})}
+            onClose={() => {
+              setWorldMapDrawerOpen(false);
+              onDrawerOpenChange?.(false);
+            }}
+          />
+        </LazyModalErrorBoundary>
       )}
 
       <LobbyDesktopBar

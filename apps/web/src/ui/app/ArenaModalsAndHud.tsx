@@ -19,12 +19,12 @@ import type { ConnectionState, GameTransport } from '../../transport/GameTranspo
 import type { CameraMode } from '../cameraMode.js';
 import { CardReveal } from '../CardReveal.js';
 import { LobbyOverlay } from '../LobbyOverlay.js';
-import { MatchAwardsModal } from '../MatchAwardsModal.js';
 import { PhaseBanners } from '../PhaseBanners.js';
 import type { AnnouncementToast } from '../PhaseBanners.js';
+import { LazyModalErrorBoundary } from '../shared/LazyModalErrorBoundary.js';
 import { TopRuleBar } from '../TopRuleBar.js';
-import { WishModal } from '../WishModal.js';
 import type { LocalCampaignProgress } from './campaignProgressStorage.js';
+import { LazyMatchAwardsModal, LazyWishModal } from './lazyModals.js';
 import { MatchMenuOverlay } from './MatchMenuOverlay.js';
 import { PveCampaignModals } from './PveCampaignModals.js';
 
@@ -152,6 +152,8 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
     (activePveState?.stageStyle === 'belt_scroll' || Boolean(hudSnapshot?.arena.beltPlane)) &&
     isMatchActivePhase;
 
+  const isLocalSolo = typeof transport.isLocalSolo === 'function' && transport.isLocalSolo();
+
   return (
     <>
       <TopRuleBar
@@ -221,24 +223,26 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
       />
 
       {activePhase === 'WISH_PHASE' && (
-        <WishModal
-          key={`${roomState.matchId}:${roomState.round}`}
-          round={roomState.round}
-          matchId={roomState.matchId}
-          timeLeftSec={effectiveTimeLeft}
-          localPlayerId={localPlayerId}
-          wishSlots={effectiveWishSlots}
-          activeRules={roomState.activeRules}
-          onSubmitWish={(text, wishEpoch) => {
-            transport.submitWish(text, wishEpoch);
-          }}
-          onVoteEvict={(ruleId) => {
-            transport.voteEvict(ruleId);
-          }}
-          onVibeReact={(emoji) => {
-            transport.sendVibeReact(emoji);
-          }}
-        />
+        <LazyModalErrorBoundary zIndex="modal" resetKey={`${roomState.matchId}:${roomState.round}`}>
+          <LazyWishModal
+            key={`${roomState.matchId}:${roomState.round}`}
+            round={roomState.round}
+            matchId={roomState.matchId}
+            timeLeftSec={effectiveTimeLeft}
+            localPlayerId={localPlayerId}
+            wishSlots={effectiveWishSlots}
+            activeRules={roomState.activeRules}
+            onSubmitWish={(text, wishEpoch) => {
+              transport.submitWish(text, wishEpoch);
+            }}
+            onVoteEvict={(ruleId) => {
+              transport.voteEvict(ruleId);
+            }}
+            onVibeReact={(emoji) => {
+              transport.sendVibeReact(emoji);
+            }}
+          />
+        </LazyModalErrorBoundary>
       )}
 
       {activePhase === 'CARD_REVEAL' && (
@@ -253,20 +257,23 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
       )}
 
       {activePhase === 'MATCH_AWARDS' && (
-        <MatchAwardsModal
-          roomId={roomState.roomId}
-          matchId={roomState.matchId}
-          timeLeftSec={effectiveTimeLeft}
-          players={roomState.players}
-          awards={roomState.awards ?? EMPTY_AWARDS}
-          activeRules={roomState.activeRules}
-          isHost={isHost}
-          onSaveDeck={(roomId, matchId) => transport.saveDeckSnapshot(roomId, matchId)}
-          onPlayAgain={(mode) => {
-            transport.playAgain(mode);
-          }}
-          onLeaveRoom={onLeaveRoom}
-        />
+        <LazyModalErrorBoundary zIndex="modal" resetKey={roomState.matchId}>
+          <LazyMatchAwardsModal
+            roomId={roomState.roomId}
+            matchId={roomState.matchId}
+            timeLeftSec={effectiveTimeLeft}
+            players={roomState.players}
+            awards={roomState.awards ?? EMPTY_AWARDS}
+            activeRules={roomState.activeRules}
+            isHost={isHost}
+            isLocalSolo={isLocalSolo}
+            onSaveDeck={(roomId, matchId) => transport.saveDeckSnapshot(roomId, matchId)}
+            onPlayAgain={(mode) => {
+              transport.playAgain(mode);
+            }}
+            onLeaveRoom={onLeaveRoom}
+          />
+        </LazyModalErrorBoundary>
       )}
 
       <PhaseBanners

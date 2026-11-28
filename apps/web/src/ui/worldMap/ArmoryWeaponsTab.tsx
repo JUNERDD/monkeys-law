@@ -40,7 +40,7 @@ export function ArmoryWeaponsTab({
   const unlockedWeapons = new Set(heroProgress.unlockedWeaponIds);
 
   return (
-    <div className="va-scrollbar grid max-h-[54vh] grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
       {PVE_ARMORY_WEAPONS.map((weapon) => {
         const owned = unlockedWeapons.has(weapon.id) || weapon.shopCost === 0;
         const equipped = heroProgress.equippedWeaponId === weapon.id;

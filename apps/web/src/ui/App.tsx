@@ -27,9 +27,9 @@ import { resolveActivePveState } from './app/roomSnapshotReconciler.js';
 import { useArenaAudioSync } from './app/useArenaAudioSync.js';
 import { useArenaCanvasLoop } from './app/useArenaCanvasLoop.js';
 import { useArenaSessionState } from './app/useArenaSessionState.js';
-import { useMatchMenuEscape } from './app/useMatchMenuEscape.js';
 import { useRoomActions } from './app/useRoomActions.js';
 import { useSketchInputBridge } from './app/useSketchInputBridge.js';
+import { useSoloPauseSync } from './app/useSoloPauseSync.js';
 import { getNextCameraMode } from './cameraMode.js';
 import { findActiveBoss, hasActiveChapterBoss } from './PhaseBanners.js';
 import { StartScreen } from './StartScreen.js';
@@ -101,7 +101,10 @@ function ArenaApp(): JSX.Element {
     activePveState,
   });
 
-  useMatchMenuEscape({
+  const isLocalSoloSession = s.isInRoom && s.transport.isLocalSolo();
+  useSoloPauseSync({
+    transport: s.transport,
+    isLocalSolo: isLocalSoloSession,
     isInRoom: s.isInRoom,
     activePhase: s.activePhase,
     matchMenuOpen: s.matchMenuOpen,

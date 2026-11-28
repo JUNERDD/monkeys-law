@@ -11,11 +11,14 @@ import type { SfxEngine } from '../../audio/sfxEngine.js';
 import type { GameTransport } from '../../transport/GameTransport.js';
 import { CampaignOutcomeModal } from '../CampaignOutcomeModal.js';
 import { RelicDraftModal } from '../RelicDraftModal.js';
-import { StoryBriefingModal } from '../StoryBriefingModal.js';
-import { TownHubOverlay } from '../town/TownHubOverlay.js';
-import { CrossroadsBargainModal } from '../worldMap/CrossroadsBargainModal.js';
-import { WorldMapOverlay } from '../worldMap/WorldMapOverlay.js';
+import { LazyModalErrorBoundary } from '../shared/LazyModalErrorBoundary.js';
 import type { LocalCampaignProgress } from './campaignProgressStorage.js';
+import {
+  LazyCrossroadsBargainModal,
+  LazyStoryBriefingModal,
+  LazyTownHubOverlay,
+  LazyWorldMapOverlay,
+} from './lazyModals.js';
 
 export interface PveCampaignModalsProps {
   readonly transport: GameTransport;
@@ -69,164 +72,172 @@ function PveCampaignModalsInner({
   return (
     <>
       {activePhase === 'WORLD_MAP' && (
-        <WorldMapOverlay
-          pveState={activePveState}
-          localPlayerId={localPlayerId}
-          isHost={canControlPve}
-          variant="fullscreen"
-          {...(campaignProgress.unlockedNodeIds
-            ? { fallbackUnlockedNodeIds: campaignProgress.unlockedNodeIds }
-            : {})}
-          {...(campaignProgress.completedNodeIds
-            ? { fallbackCompletedNodeIds: campaignProgress.completedNodeIds }
-            : {})}
-          {...(campaignProgress.partyGold !== undefined
-            ? { fallbackPartyGold: campaignProgress.partyGold }
-            : {})}
-          {...(campaignProgress.heroProgress
-            ? { fallbackHeroProgress: campaignProgress.heroProgress }
-            : {})}
-          {...(campaignProgress.forgedGear
-            ? { fallbackForgedGear: campaignProgress.forgedGear }
-            : {})}
-          onSelectNode={(nodeId) => {
-            sfx.unlock();
-            transport.selectMapNode(nodeId);
-          }}
-          onEnterNode={(nodeId) => {
-            sfx.unlock();
-            transport.enterMapNode(nodeId);
-          }}
-          onAllocateStat={(stat) => {
-            sfx.unlock();
-            sfx.play('item_pickup', { vol: 0.5 });
-            transport.allocateStatPoint(stat);
-          }}
-          onEquipLoadout={(payload) => {
-            sfx.unlock();
-            sfx.play('item_pickup', { vol: 0.5 });
-            transport.equipPveLoadout(payload);
-          }}
-          onBuyItem={(itemKind, itemId) => {
-            sfx.unlock();
-            sfx.play('loot_gold_chime', { vol: 0.65 });
-            transport.buyShopItem(itemKind, itemId);
-          }}
-          onOpenCodex={onOpenCodex}
-        />
+        <LazyModalErrorBoundary zIndex="modal" resetKey={activePhase}>
+          <LazyWorldMapOverlay
+            pveState={activePveState}
+            localPlayerId={localPlayerId}
+            isHost={canControlPve}
+            variant="fullscreen"
+            {...(campaignProgress.unlockedNodeIds
+              ? { fallbackUnlockedNodeIds: campaignProgress.unlockedNodeIds }
+              : {})}
+            {...(campaignProgress.completedNodeIds
+              ? { fallbackCompletedNodeIds: campaignProgress.completedNodeIds }
+              : {})}
+            {...(campaignProgress.partyGold !== undefined
+              ? { fallbackPartyGold: campaignProgress.partyGold }
+              : {})}
+            {...(campaignProgress.heroProgress
+              ? { fallbackHeroProgress: campaignProgress.heroProgress }
+              : {})}
+            {...(campaignProgress.forgedGear
+              ? { fallbackForgedGear: campaignProgress.forgedGear }
+              : {})}
+            onSelectNode={(nodeId) => {
+              sfx.unlock();
+              transport.selectMapNode(nodeId);
+            }}
+            onEnterNode={(nodeId) => {
+              sfx.unlock();
+              transport.enterMapNode(nodeId);
+            }}
+            onAllocateStat={(stat) => {
+              sfx.unlock();
+              sfx.play('item_pickup', { vol: 0.5 });
+              transport.allocateStatPoint(stat);
+            }}
+            onEquipLoadout={(payload) => {
+              sfx.unlock();
+              sfx.play('item_pickup', { vol: 0.5 });
+              transport.equipPveLoadout(payload);
+            }}
+            onBuyItem={(itemKind, itemId) => {
+              sfx.unlock();
+              sfx.play('loot_gold_chime', { vol: 0.65 });
+              transport.buyShopItem(itemKind, itemId);
+            }}
+            onOpenCodex={onOpenCodex}
+          />
+        </LazyModalErrorBoundary>
       )}
 
       {activePhase === 'PVE_TOWN' && (
-        <TownHubOverlay
-          pveState={activePveState}
-          localPlayerId={localPlayerId}
-          isHost={canControlPve}
-          {...(campaignProgress.partyGold !== undefined
-            ? { fallbackPartyGold: campaignProgress.partyGold }
-            : {})}
-          {...(campaignProgress.heroProgress
-            ? { fallbackHeroProgress: campaignProgress.heroProgress }
-            : {})}
-          {...(campaignProgress.forgedGear
-            ? { fallbackForgedGear: campaignProgress.forgedGear }
-            : {})}
-          {...(campaignProgress.talkedNpcIds
-            ? { fallbackTalkedNpcIds: campaignProgress.talkedNpcIds }
-            : {})}
-          {...(campaignProgress.activeTownBuff
-            ? { fallbackActiveTownBuff: campaignProgress.activeTownBuff }
-            : {})}
-          {...(campaignProgress.activeBounties
-            ? { fallbackActiveBounties: campaignProgress.activeBounties }
-            : {})}
-          {...(campaignProgress.completedBountyIds
-            ? { fallbackCompletedBountyIds: campaignProgress.completedBountyIds }
-            : {})}
-          {...(campaignProgress.purchasedCurioIds
-            ? { fallbackPurchasedCurioIds: campaignProgress.purchasedCurioIds }
-            : {})}
-          onTalkNpc={(npcId) => {
-            sfx.unlock();
-            sfx.play('item_pickup', { vol: 0.55 });
-            transport.send({ type: 'TOWN_TALK_NPC', npcId });
-          }}
-          onOrderMeal={(buffId) => {
-            sfx.unlock();
-            sfx.play('loot_gold_chime', { vol: 0.65 });
-            transport.send({ type: 'TOWN_ORDER_MEAL', buffId });
-          }}
-          onAcceptBounty={(bountyId) => {
-            sfx.unlock();
-            sfx.play('bargain_seal', { vol: 0.6 });
-            transport.send({ type: 'TOWN_ACCEPT_BOUNTY', bountyId });
-          }}
-          onClaimBounty={(bountyId) => {
-            sfx.unlock();
-            sfx.play('loot_gold_chime', { vol: 0.7 });
-            transport.send({ type: 'TOWN_CLAIM_BOUNTY', bountyId });
-          }}
-          onBuyCurio={(offerId) => {
-            sfx.unlock();
-            sfx.play('loot_gold_chime', { vol: 0.65 });
-            transport.send({ type: 'TOWN_BUY_CURIO', offerId });
-          }}
-          onLeaveTown={() => {
-            sfx.unlock();
-            transport.send({ type: 'LEAVE_TOWN' });
-          }}
-          onAllocateStat={(stat) => {
-            sfx.unlock();
-            sfx.play('item_pickup', { vol: 0.5 });
-            transport.allocateStatPoint(stat);
-          }}
-          onEquipLoadout={(payload) => {
-            sfx.unlock();
-            sfx.play('item_pickup', { vol: 0.5 });
-            transport.equipPveLoadout(payload);
-          }}
-          onBuyItem={(itemKind, itemId) => {
-            sfx.unlock();
-            sfx.play('loot_gold_chime', { vol: 0.65 });
-            transport.buyShopItem(itemKind, itemId);
-          }}
-          onOpenCodex={onOpenCodex}
-        />
+        <LazyModalErrorBoundary zIndex="modal" resetKey={activePhase}>
+          <LazyTownHubOverlay
+            pveState={activePveState}
+            localPlayerId={localPlayerId}
+            isHost={canControlPve}
+            {...(campaignProgress.partyGold !== undefined
+              ? { fallbackPartyGold: campaignProgress.partyGold }
+              : {})}
+            {...(campaignProgress.heroProgress
+              ? { fallbackHeroProgress: campaignProgress.heroProgress }
+              : {})}
+            {...(campaignProgress.forgedGear
+              ? { fallbackForgedGear: campaignProgress.forgedGear }
+              : {})}
+            {...(campaignProgress.talkedNpcIds
+              ? { fallbackTalkedNpcIds: campaignProgress.talkedNpcIds }
+              : {})}
+            {...(campaignProgress.activeTownBuff
+              ? { fallbackActiveTownBuff: campaignProgress.activeTownBuff }
+              : {})}
+            {...(campaignProgress.activeBounties
+              ? { fallbackActiveBounties: campaignProgress.activeBounties }
+              : {})}
+            {...(campaignProgress.completedBountyIds
+              ? { fallbackCompletedBountyIds: campaignProgress.completedBountyIds }
+              : {})}
+            {...(campaignProgress.purchasedCurioIds
+              ? { fallbackPurchasedCurioIds: campaignProgress.purchasedCurioIds }
+              : {})}
+            onTalkNpc={(npcId) => {
+              sfx.unlock();
+              sfx.play('item_pickup', { vol: 0.55 });
+              transport.send({ type: 'TOWN_TALK_NPC', npcId });
+            }}
+            onOrderMeal={(buffId) => {
+              sfx.unlock();
+              sfx.play('loot_gold_chime', { vol: 0.65 });
+              transport.send({ type: 'TOWN_ORDER_MEAL', buffId });
+            }}
+            onAcceptBounty={(bountyId) => {
+              sfx.unlock();
+              sfx.play('bargain_seal', { vol: 0.6 });
+              transport.send({ type: 'TOWN_ACCEPT_BOUNTY', bountyId });
+            }}
+            onClaimBounty={(bountyId) => {
+              sfx.unlock();
+              sfx.play('loot_gold_chime', { vol: 0.7 });
+              transport.send({ type: 'TOWN_CLAIM_BOUNTY', bountyId });
+            }}
+            onBuyCurio={(offerId) => {
+              sfx.unlock();
+              sfx.play('loot_gold_chime', { vol: 0.65 });
+              transport.send({ type: 'TOWN_BUY_CURIO', offerId });
+            }}
+            onLeaveTown={() => {
+              sfx.unlock();
+              transport.send({ type: 'LEAVE_TOWN' });
+            }}
+            onAllocateStat={(stat) => {
+              sfx.unlock();
+              sfx.play('item_pickup', { vol: 0.5 });
+              transport.allocateStatPoint(stat);
+            }}
+            onEquipLoadout={(payload) => {
+              sfx.unlock();
+              sfx.play('item_pickup', { vol: 0.5 });
+              transport.equipPveLoadout(payload);
+            }}
+            onBuyItem={(itemKind, itemId) => {
+              sfx.unlock();
+              sfx.play('loot_gold_chime', { vol: 0.65 });
+              transport.buyShopItem(itemKind, itemId);
+            }}
+            onOpenCodex={onOpenCodex}
+          />
+        </LazyModalErrorBoundary>
       )}
 
       {activePhase === 'PVE_CROSSROADS' && activePveState && (
-        <CrossroadsBargainModal
-          pveState={activePveState}
-          timeLeftSec={effectiveTimeLeft}
-          isHost={canControlPve}
-          onSubmitBargain={(payload) => {
-            sfx.unlock();
-            sfx.play('bargain_seal', { vol: 0.7 });
-            transport.submitCrossroadsBargain(payload);
-          }}
-          onContinueFromCrossroads={() => {
-            sfx.unlock();
-            transport.selectMapNode(findNextMapNodeId(activePveState));
-          }}
-        />
+        <LazyModalErrorBoundary zIndex="modal" resetKey={activePhase}>
+          <LazyCrossroadsBargainModal
+            pveState={activePveState}
+            timeLeftSec={effectiveTimeLeft}
+            isHost={canControlPve}
+            onSubmitBargain={(payload) => {
+              sfx.unlock();
+              sfx.play('bargain_seal', { vol: 0.7 });
+              transport.submitCrossroadsBargain(payload);
+            }}
+            onContinueFromCrossroads={() => {
+              sfx.unlock();
+              transport.selectMapNode(findNextMapNodeId(activePveState));
+            }}
+          />
+        </LazyModalErrorBoundary>
       )}
 
       {activePhase === 'STORY_BRIEFING' && activePveState && (
-        <StoryBriefingModal
-          pveState={activePveState}
-          timeLeftSec={effectiveTimeLeft}
-          isHost={canControlPve}
-          onAdvanceStory={() => {
-            sfx.unlock();
-            transport.advanceStory();
-          }}
-          onSkipStory={() => {
-            sfx.unlock();
-            sfx.stopStoryNarration();
-            transport.skipStory();
-          }}
-          onPlayNarration={onPlayStoryNarration}
-          onStopNarration={onStopStoryNarration}
-        />
+        <LazyModalErrorBoundary zIndex="modal" resetKey={activePhase}>
+          <LazyStoryBriefingModal
+            pveState={activePveState}
+            timeLeftSec={effectiveTimeLeft}
+            isHost={canControlPve}
+            onAdvanceStory={() => {
+              sfx.unlock();
+              transport.advanceStory();
+            }}
+            onSkipStory={() => {
+              sfx.unlock();
+              sfx.stopStoryNarration();
+              transport.skipStory();
+            }}
+            onPlayNarration={onPlayStoryNarration}
+            onStopNarration={onStopStoryNarration}
+          />
+        </LazyModalErrorBoundary>
       )}
 
       {activePhase === 'CHAPTER_COMPLETE' && activePveState && (
