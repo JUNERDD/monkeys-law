@@ -265,7 +265,12 @@ function ArenaApp(): JSX.Element {
       )}
 
       {s.roomState && (
-        <LazyModalErrorBoundary zIndex="modal" resetKey={s.roomState.roomId}>
+        <LazyModalErrorBoundary
+          zIndex="modal"
+          resetKey={s.roomState.roomId}
+          onClose={actions.handleLeaveRoom}
+          blockEscapeWhileLoading
+        >
           <LazyArenaModalsAndHud
             transport={s.transport}
             sfx={s.sfx}

@@ -110,6 +110,7 @@ describe('LazyModalErrorBoundary, CardReveal sync safety, nested scroll cleanup,
       onClose,
       resetKey: 'k1',
       zIndex: 'top',
+      blockEscapeWhileLoading: false,
     });
 
     // Simulate React error lifecycle transition
@@ -168,6 +169,7 @@ describe('LazyModalErrorBoundary, CardReveal sync safety, nested scroll cleanup,
         children: null,
         resetKey: 'k2',
         zIndex: 'modal',
+        blockEscapeWhileLoading: false,
       },
       { hasError: true, retryAttempt: 1, prevResetKey: 'k1' },
     );

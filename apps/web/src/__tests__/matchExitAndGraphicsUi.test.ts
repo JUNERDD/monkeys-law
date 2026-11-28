@@ -1131,6 +1131,7 @@ describe('Match exit menu, Escape coordination, graphics settings UI, and HUD me
     };
     vi.stubGlobal('document', fakeDocument);
     vi.stubGlobal('window', fakeWindow);
+    vi.stubGlobal('HTMLElement', class {});
 
     const setSoloMenuPaused = vi.fn();
     const setMatchMenuOpen = vi.fn();
@@ -1213,6 +1214,7 @@ describe('Match exit menu, Escape coordination, graphics settings UI, and HUD me
     };
     vi.stubGlobal('document', fakeDocument);
     vi.stubGlobal('window', fakeWindow);
+    vi.stubGlobal('HTMLElement', class {});
 
     const dispatchEscape = () => {
       let defaultPrevented = false;
@@ -1337,6 +1339,143 @@ describe('Match exit menu, Escape coordination, graphics settings UI, and HUD me
     clockMs += 4500;
     fakeDocument.hidden = false;
     for (const fn of visListeners) fn();
+    expect(setMatchMenuOpen).toHaveBeenCalledWith(true);
+
+    effectHarness.endSession();
+  });
+
+  it('prevents LazyArenaModalsAndHud chunk failure from soft-locking room exit and blocks wedging matchMenuOpen during Suspense loading', () => {
+    let clockMs = 10_000;
+    const keydownListeners = new Set<(ev: KeyboardEvent) => void>();
+    const visListeners = new Set<() => void>();
+    const fakeDocument = {
+      hidden: false,
+      activeElement: null,
+      addEventListener: vi.fn((type: string, fn: () => void) => {
+        if (type === 'visibilitychange') visListeners.add(fn);
+      }),
+      removeEventListener: vi.fn((type: string, fn: () => void) => {
+        if (type === 'visibilitychange') visListeners.delete(fn);
+      }),
+    };
+    const fakeWindow = {
+      addEventListener: vi.fn((type: string, fn: (ev: KeyboardEvent) => void) => {
+        if (type === 'keydown') keydownListeners.add(fn);
+      }),
+      removeEventListener: vi.fn((type: string, fn: (ev: KeyboardEvent) => void) => {
+        if (type === 'keydown') keydownListeners.delete(fn);
+      }),
+    };
+    vi.stubGlobal('document', fakeDocument);
+    vi.stubGlobal('window', fakeWindow);
+    vi.stubGlobal('HTMLElement', class {});
+
+    const dispatchEscape = () => {
+      let defaultPrevented = false;
+      const ev = {
+        key: 'Escape',
+        repeat: false,
+        get defaultPrevented() {
+          return defaultPrevented;
+        },
+        preventDefault: vi.fn(() => {
+          defaultPrevented = true;
+        }),
+      } as unknown as KeyboardEvent;
+      for (const listener of Array.from(keydownListeners)) {
+        listener(ev);
+      }
+      return ev;
+    };
+
+    const setMatchMenuOpen = vi.fn();
+    const handleLeaveRoom = vi.fn();
+    const setSoloMenuPaused = vi.fn();
+    let hudState: 'loading' | 'error' | 'loaded' = 'loading';
+
+    function ArenaHudBoundaryHarness() {
+      effectHarness.beginRender();
+      useSoloPauseSync({
+        transport: { setSoloMenuPaused },
+        isLocalSolo: true,
+        isInRoom: true,
+        activePhase: 'ROUND_ACTIVE',
+        matchMenuOpen: false,
+        setMatchMenuOpen,
+        hasOpenOverlayModal: false,
+        nowMs: () => clockMs,
+      });
+      if (hudState === 'loading') {
+        return createElement(LazyModalLoadingFallback, {
+          label: getMessages('en').mobile.lazyModal.loading,
+          zIndex: 'modal',
+          onClose: handleLeaveRoom,
+          blockEscapeWhileLoading: true,
+        });
+      }
+      if (hudState === 'error') {
+        return createElement(LazyModalErrorCard, {
+          labels: getMessages('en').mobile.lazyModal,
+          zIndex: 'modal',
+          onRetry: () => {},
+          onClose: handleLeaveRoom,
+        });
+      }
+      return null;
+    }
+
+    // Counterexample B (LazyArenaModalsAndHud suspended in <Suspense>):
+    // Escape is a safe no-op (does NOT leave room and does NOT wedge matchMenuOpen = true);
+    // Solo >3s background return also does NOT wedge matchMenuOpen = true while MatchMenuOverlay is unmounted.
+    effectHarness.beginSession();
+    renderToStaticMarkup(createElement(ArenaHudBoundaryHarness));
+    effectHarness.flushCommit();
+    expect(globalModalEscapeStack.hasAny()).toBe(true);
+
+    const loadEsc = dispatchEscape();
+    expect(loadEsc.preventDefault).toHaveBeenCalledTimes(1);
+    expect(handleLeaveRoom).not.toHaveBeenCalled();
+    expect(setMatchMenuOpen).not.toHaveBeenCalled();
+
+    fakeDocument.hidden = true;
+    for (const fn of visListeners) fn();
+    clockMs += 4500;
+    fakeDocument.hidden = false;
+    for (const fn of visListeners) fn();
+    expect(setMatchMenuOpen).not.toHaveBeenCalled();
+    expect(setSoloMenuPaused).toHaveBeenLastCalledWith(false);
+
+    // Counterexample A (LazyArenaModalsAndHud failed to load into LazyModalErrorCard):
+    // Close button + Escape invoke handleLeaveRoom cleanly without soft-locking or opening MatchMenuModal.
+    effectHarness.endSession();
+    hudState = 'error';
+    effectHarness.beginSession();
+    const errHtml = renderToStaticMarkup(createElement(ArenaHudBoundaryHarness));
+    effectHarness.flushCommit();
+    expect(errHtml).toContain('data-testid="lazy-modal-close"');
+    expect(globalModalEscapeStack.hasAny()).toBe(true);
+
+    const errEsc = dispatchEscape();
+    expect(errEsc.preventDefault).toHaveBeenCalledTimes(1);
+    expect(handleLeaveRoom).toHaveBeenCalledTimes(1);
+    expect(setMatchMenuOpen).not.toHaveBeenCalled();
+
+    fakeDocument.hidden = true;
+    for (const fn of visListeners) fn();
+    clockMs += 4500;
+    fakeDocument.hidden = false;
+    for (const fn of visListeners) fn();
+    expect(setMatchMenuOpen).not.toHaveBeenCalled();
+
+    // Once LazyArenaModalsAndHud resolves (fallback unmounted), Escape and >3s return open MatchMenuModal normally
+    effectHarness.endSession();
+    hudState = 'loaded';
+    effectHarness.beginSession();
+    renderToStaticMarkup(createElement(ArenaHudBoundaryHarness));
+    effectHarness.flushCommit();
+    expect(globalModalEscapeStack.hasAny()).toBe(false);
+
+    dispatchEscape();
     expect(setMatchMenuOpen).toHaveBeenCalledWith(true);
 
     effectHarness.endSession();

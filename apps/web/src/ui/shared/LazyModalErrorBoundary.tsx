@@ -6,6 +6,7 @@ import { ArenaIcon } from '../icons.js';
 import { useModalEscape } from './modalStack.js';
 
 const LazyModalRetryContext = createContext(0);
+const NOOP_ESCAPE_HANDLER = (): void => {};
 
 interface RetryableLazySlot<TProps extends object> {
   readonly loader: () => Promise<ComponentType<TProps>>;
@@ -49,14 +50,18 @@ export interface LazyModalLoadingFallbackProps {
   readonly label: string;
   readonly zIndex?: 'modal' | 'top';
   readonly onClose?: () => void;
+  /** When true, Escape is consumed as a safe no-op while suspended instead of triggering `onClose`. */
+  readonly blockEscapeWhileLoading?: boolean;
 }
 
 export function LazyModalLoadingFallback({
   label,
   zIndex = 'modal',
   onClose,
+  blockEscapeWhileLoading = false,
 }: LazyModalLoadingFallbackProps): JSX.Element {
-  useModalEscape(onClose !== undefined, zIndex, onClose);
+  const escapeHandler = blockEscapeWhileLoading ? NOOP_ESCAPE_HANDLER : onClose;
+  useModalEscape(escapeHandler !== undefined, zIndex, escapeHandler);
 
   return (
     <div
@@ -146,6 +151,7 @@ interface LazyModalErrorBoundaryInnerProps {
   readonly resetKey?: string | number | boolean | null;
   readonly fallback?: ReactNode;
   readonly zIndex: 'modal' | 'top';
+  readonly blockEscapeWhileLoading: boolean;
 }
 
 interface LazyModalErrorBoundaryState {
@@ -196,7 +202,7 @@ export class LazyModalErrorBoundaryCore extends Component<
   };
 
   override render(): ReactNode {
-    const { labels, children, onClose, fallback, zIndex } = this.props;
+    const { labels, children, onClose, fallback, zIndex, blockEscapeWhileLoading } = this.props;
     const { hasError, retryAttempt } = this.state;
 
     if (hasError) {
@@ -219,6 +225,7 @@ export class LazyModalErrorBoundaryCore extends Component<
               <LazyModalLoadingFallback
                 label={labels.loading}
                 zIndex={zIndex}
+                blockEscapeWhileLoading={blockEscapeWhileLoading}
                 {...(onClose ? { onClose } : {})}
               />
             )
@@ -238,6 +245,7 @@ export interface LazyModalErrorBoundaryProps {
   readonly resetKey?: string | number | boolean | null;
   readonly fallback?: ReactNode;
   readonly zIndex?: 'modal' | 'top';
+  readonly blockEscapeWhileLoading?: boolean;
 }
 
 export function LazyModalErrorBoundary({
@@ -247,6 +255,7 @@ export function LazyModalErrorBoundary({
   resetKey,
   fallback,
   zIndex = 'modal',
+  blockEscapeWhileLoading = false,
 }: LazyModalErrorBoundaryProps): JSX.Element {
   const { messages } = useI18n();
   return (
@@ -257,6 +266,7 @@ export function LazyModalErrorBoundary({
       {...(resetKey !== undefined ? { resetKey } : {})}
       {...(fallback !== undefined ? { fallback } : {})}
       zIndex={zIndex}
+      blockEscapeWhileLoading={blockEscapeWhileLoading}
     >
       {children}
     </LazyModalErrorBoundaryCore>
