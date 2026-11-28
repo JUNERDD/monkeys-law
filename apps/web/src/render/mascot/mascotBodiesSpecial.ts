@@ -1,6 +1,7 @@
-import { clamp } from '@monkeys-law/shared';
+import { clamp, isChallengerFighterId } from '@monkeys-law/shared';
 import type { FighterId, PackedPlayer } from '@monkeys-law/shared';
 import { CANVAS_MINT } from '../arenaTheme.js';
+import type { RigRenderContext } from './bossRigCache.js';
 import {
   CEL_INK,
   CEL_INNER_LINE,
@@ -11,6 +12,7 @@ import {
   getContourWidth,
 } from './celArtStyle.js';
 import { drawEnemyOrBossPuppetBody } from './celEnemyAndBossBodies.js';
+import { drawChallengerSilhouette } from './mascotBodiesChallengers.js';
 import {
   drawAubergoliathSilhouette,
   drawBrambleSilhouette,
@@ -247,7 +249,7 @@ function drawSideViewMascotFace(
 }
 
 /**
- * Draws any combatant (all 6 Heroes, all 11 PvE Enemies, and all 8 Chapter Bosses)
+ * Draws any combatant (all 10 Playable Heroes, all 17 Tier-1/2 Enemies, and all 14 Tier-3 Bosses)
  * as a razor-sharp hand-inked 2D vector-cel puppet rig.
  */
 export function drawFighterMascotBody(
@@ -257,41 +259,46 @@ export function drawFighterMascotBody(
   edgePanic: boolean,
   time: number,
   forceDeadEyes = false,
+  renderCtx?: RigRenderContext,
 ): void {
   if (p.enemyKind) {
-    drawEnemyOrBossPuppetBody(ctx, p, p.enemyKind, r, time, forceDeadEyes);
+    drawEnemyOrBossPuppetBody(ctx, p, p.enemyKind, r, time, forceDeadEyes, renderCtx);
     return;
   }
 
   const fighterId: FighterId = p.fighterId;
   drawMascotFeet(ctx, p, r, time);
 
-  switch (fighterId) {
-    case 'bramble':
-      drawBrambleSilhouette(ctx, r, p, time);
-      break;
-    case 'voltbean':
-      drawVoltBeanSilhouette(ctx, r, p, time);
-      break;
-    case 'aubergoliath':
-      drawAubergoliathSilhouette(ctx, r, p, time);
-      break;
-    case 'peachy':
-      drawPeachySilhouette(ctx, r, p, time);
-      break;
-    case 'zestlock':
-      drawZestlockSilhouette(ctx, r, p, time);
-      break;
-    case 'gilded':
-      drawGildedSilhouette(ctx, r, p, time);
-      break;
+  if (isChallengerFighterId(fighterId)) {
+    drawChallengerSilhouette(ctx, fighterId, r, p, time);
+  } else {
+    switch (fighterId) {
+      case 'bramble':
+        drawBrambleSilhouette(ctx, r, p, time);
+        break;
+      case 'voltbean':
+        drawVoltBeanSilhouette(ctx, r, p, time);
+        break;
+      case 'aubergoliath':
+        drawAubergoliathSilhouette(ctx, r, p, time);
+        break;
+      case 'peachy':
+        drawPeachySilhouette(ctx, r, p, time);
+        break;
+      case 'zestlock':
+        drawZestlockSilhouette(ctx, r, p, time);
+        break;
+      case 'gilded':
+        drawGildedSilhouette(ctx, r, p, time);
+        break;
+    }
   }
 
   if (p.isBot && p.team !== 'heroes') {
     drawBotAntenna(ctx, r, computePuppetStrideBob(p, r, time));
   }
 
-  if (fighterId !== 'gilded') {
+  if (fighterId !== 'gilded' && fighterId !== 'glitch_playable') {
     drawSideViewMascotFace(ctx, p, r, edgePanic, time, forceDeadEyes);
   }
 }

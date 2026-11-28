@@ -164,7 +164,27 @@ function drawBiomeRoadSurfaceDetails(
   }
   ctx.globalAlpha = 1;
 
-  if (b.id === 'foundry' || b.id === 'glacier' || b.id === 'obsidian') {
+  if (b.variant === 'six_bridges') {
+    // Six-Realm Sky-Bridge gilded span trusses + six-hued realm inlay medallions
+    const realmMedallions = ['#22C55E', '#38BDF8', '#FACC15', '#F97316', '#14B8A6', '#A855F7'];
+    ctx.strokeStyle = CEL_INK;
+    ctx.lineWidth = 2.0;
+    for (let x = 64; x < w; x += 128) {
+      ctx.beginPath();
+      ctx.moveTo(x, 18);
+      ctx.lineTo(x, playableBottom - 4);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 6; i++) {
+      const mx = (i + 0.5) * (w / 6);
+      const my = 24 + span * 0.5;
+      ctx.fillStyle = realmMedallions[(i + variant * 3) % realmMedallions.length]!;
+      ctx.beginPath();
+      ctx.ellipse(mx, my, 18, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (b.id === 'foundry' || b.id === 'glacier' || b.id === 'obsidian') {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (let i = 0; i < 9; i++) {
@@ -237,7 +257,13 @@ function drawBiomeRoadSurfaceDetails(
     ctx.globalAlpha = 1;
   }
 
-  if (b.id !== 'foundry' && b.id !== 'arcade' && b.id !== 'harbor' && b.id !== 'obsidian') {
+  if (
+    b.id !== 'foundry' &&
+    b.id !== 'arcade' &&
+    b.id !== 'harbor' &&
+    b.id !== 'obsidian' &&
+    b.variant !== 'six_bridges'
+  ) {
     for (let i = 0; i < 12; i++) {
       const tx = ((i + 0.3 + hashUnit(i * 7.1 + seedOff) * 0.4) / 12) * w;
       drawThreeBladeGrassTuft(ctx, tx, 20 + (i % 3) * 2, 0.88 + (i % 2) * 0.14, b);

@@ -13,7 +13,9 @@ import {
   applyArenaCanvasResolution,
   clearArenaQualityCaches,
   disposeArenaRendererResources,
+  resolveArenaRenderFrame,
 } from './arena/arenaCanvasLifecycle.js';
+import { ArenaLoreLayers } from './arena/arenaLoreLayers.js';
 import { renderArenaPasses } from './arena/arenaRenderPasses.js';
 import { ArenaSensoryState } from './arena/arenaSensoryState.js';
 import { CanvasRectCache } from './arena/canvasRectCache.js';
@@ -24,19 +26,8 @@ import { LocalFeedbackController } from './arena/localFeedbackFx.js';
 import { drawOffScreenMagnifiers } from './arena/offscreenMagnifiers.js';
 import { ParticleSystem } from './arena/particleSystem.js';
 import { SpeechBubblePool } from './arena/speechBubblePool.js';
-import type {
-  ArenaRenderer,
-  FloatingText,
-  Particle,
-  ResolvedGraphicsProfile,
-  ViewportSafeInsets,
-} from './arena/types.js';
+import type { ArenaRenderer, ResolvedGraphicsProfile, ViewportSafeInsets } from './arena/types.js';
 import { arenaAssets, resolveMapTheme } from './arenaTheme.js';
-import {
-  buildAttractSnapshot,
-  collectAttractBurstEvents,
-  prefersReducedMotion,
-} from './attractMode.js';
 import {
   DEFAULT_GRAPHICS_SETTINGS,
   areResolvedGraphicsProfilesEqual,
@@ -73,15 +64,14 @@ export class CanvasArenaRenderer implements ArenaRenderer {
   private readonly groundDecals = new GroundDecalPool();
   private readonly koDirector = new KoEffectsDirector();
   private readonly speechBubbles = new SpeechBubblePool();
+  private readonly loreLayers = new ArenaLoreLayers();
   private lastArena: PackedArena | null = null;
   private prevAttractTimeSec: number | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const context = acquireOpaque2dContext(canvas);
-    if (!context) {
-      throw new Error('Failed to acquire 2D canvas context');
-    }
+    if (!context) throw new Error('Failed to acquire 2D canvas context');
     this.ctx = context;
     this.rectCache = new CanvasRectCache(canvas);
     arenaAssets.preloadAll();
@@ -94,10 +84,10 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     this.resize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
   }
 
-  private get particles(): Particle[] {
+  private get particles() {
     return this.particleSystem.particles;
   }
-  private get floatingTexts(): FloatingText[] {
+  private get floatingTexts() {
     return this.particleSystem.floatingTexts;
   }
   private get activeCenterX(): number {
@@ -219,6 +209,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     this.groundDecals.clear();
     this.koDirector.clear();
     this.speechBubbles.clear();
+    this.loreLayers.reset();
     this.sensory.reset();
     this.lastArena = null;
     this.prevAttractTimeSec = null;
@@ -243,11 +234,9 @@ export class CanvasArenaRenderer implements ArenaRenderer {
       const safeDt = clamp(dtSec, 0, 0.05);
       const { hitstopActive, particleDt } = this.sensory.stepTimers(safeDt);
 
-      const isAttractMode = frame === null;
-      const reducedMotion = isAttractMode ? prefersReducedMotion() : false;
-      const effectiveFrame = isAttractMode
-        ? buildAttractSnapshot(nowMs, reducedMotion, this.locale)
-        : frame;
+      const { isAttractMode, reducedMotion, effectiveFrame, nextAttractTimeSec, attractBursts } =
+        resolveArenaRenderFrame(frame, nowMs, this.locale, this.prevAttractTimeSec);
+      this.prevAttractTimeSec = nextAttractTimeSec;
 
       const { arena, players } = effectiveFrame;
       this.lastArena = arena;
@@ -257,15 +246,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
         !isAttractMode && localPlayerId !== null
           ? (players.find((p) => p.id === localPlayerId) ?? null)
           : null;
-
-      if (isAttractMode) {
-        const nowSec = nowMs * 0.001;
-        if (this.prevAttractTimeSec !== null) {
-          const bursts = collectAttractBurstEvents(this.prevAttractTimeSec, nowSec, reducedMotion);
-          if (bursts.length > 0) this.ingestSensoryEvents(bursts);
-        }
-        this.prevAttractTimeSec = nowSec;
-      } else this.prevAttractTimeSec = null;
+      if (attractBursts.length > 0) this.ingestSensoryEvents(attractBursts);
 
       this.mascotSprings.step(players, safeDt, localPlayerId, hitstopActive);
       const localActionOverride = isAttractMode
@@ -296,6 +277,13 @@ export class CanvasArenaRenderer implements ArenaRenderer {
         safeDt,
         effectiveFrame.pveState?.scrollBounds ?? null,
       );
+      this.loreLayers.stepBeforeRender(
+        this.camera,
+        effectiveFrame,
+        localPlayer,
+        safeDt,
+        isAttractMode,
+      );
       renderArenaPasses({
         ctx: this.ctx,
         dpr: this.dpr,
@@ -320,6 +308,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
         profile: this.graphicsProfile,
         currentFps: this.currentFps,
         packetLossPct: this.packetLossPct,
+        loreLayers: this.loreLayers,
       });
     } finally {
       endVramFrame(this.ctx);

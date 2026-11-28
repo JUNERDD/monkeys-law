@@ -18,6 +18,7 @@ import {
 } from './arenaBackdropLayers.js';
 import { drawAirWallBarriers } from './airWallBarrierDraw.js';
 import type { ArenaCamera } from './arenaCamera.js';
+import type { ArenaLoreLayers } from './arenaLoreLayers.js';
 import type { ArenaSensoryState } from './arenaSensoryState.js';
 import { drawBeltWorldMidWall } from './beltBiomePanorama.js';
 import { drawBeltScrollRoad, readArenaBeltPlane } from './beltScrollBackdrop.js';
@@ -101,6 +102,7 @@ export interface ArenaRenderPassInput {
   readonly profile: ResolvedGraphicsProfile;
   readonly currentFps: number | null;
   readonly packetLossPct: number | null;
+  readonly loreLayers?: ArenaLoreLayers;
 }
 
 export function renderArenaPasses(input: ArenaRenderPassInput): void {
@@ -128,6 +130,7 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     profile,
     currentFps,
     packetLossPct,
+    loreLayers,
   } = input;
   const { arena, players, entities, zones } = frame;
   const props = arena.props ?? [];
@@ -156,6 +159,17 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   drawLayer1StageBoundaries(ctx, arena, players, nowMs);
   drawBeltWorldMidWall(ctx, arena, theme, viewport, dpr, profile);
   drawBeltScrollRoad(ctx, arena, theme, nowMs, viewport, dpr, profile);
+  if (!isAttractMode) {
+    loreLayers?.drawWorldTownBack(
+      ctx,
+      frame,
+      localPlayer,
+      viewport,
+      nowMs,
+      locale,
+      profile.spriteCacheMaxScale,
+    );
+  }
   drawPlatformsLayer(
     ctx,
     arena.platforms,
@@ -201,6 +215,8 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   }
   scratchSortedEntities.length = 0;
 
+  const isCycle2 =
+    frame.pveState?.epochState !== undefined && frame.pveState.epochState.cycle !== 'chronicle_1';
   drawPlayersLayer(
     ctx,
     players,
@@ -211,7 +227,11 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     viewport,
     theme,
     profile.spriteCacheMaxScale,
+    isCycle2,
   );
+  if (!isAttractMode) {
+    loreLayers?.drawWorldTownFront(ctx, frame, viewport);
+  }
   koDirector.draw(ctx, nowMs, viewport);
   if (!isAttractMode && (hasBeltPlane || isPve)) {
     drawAirWallBarriers(
@@ -285,6 +305,7 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     profile.enableBackdropVignette,
   );
   sensory.drawScreenImpactFlash(ctx, camera.width, camera.height, profile.enableScreenShake);
+  loreLayers?.drawScreenOverlays(ctx, camera, frame, nowMs, locale, isAttractMode);
 
   const fpsToShow = profile.showFps && currentFps !== null ? currentFps : null;
   const lossToShow = profile.showPacketLoss ? (packetLossPct ?? 0) : null;
