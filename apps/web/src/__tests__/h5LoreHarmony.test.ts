@@ -1,4 +1,4 @@
-import { FIGHTER_IDS, createInitialEpochState } from '@monkeys-law/shared';
+import { FIGHTER_IDS, createInitialEpochState, getWalkableTownStage } from '@monkeys-law/shared';
 import type { PackedPlayer, PackedPveState } from '@monkeys-law/shared';
 import { createElement } from 'react';
 import type { ReactElement } from 'react';
@@ -186,8 +186,18 @@ describe('H5 × Shattered Crown harmony integration', () => {
       'touch',
     );
     expect(townHtml).toContain('data-testid="walkable-town-hud"');
+    expect(townHtml).toContain('data-compact-hud="true"');
+    expect(townHtml).toContain('padding-top:calc(env(safe-area-inset-top, 0px) + 6px)');
+    expect(townHtml).toContain('data-testid="walkable-town-top-bar"');
+    expect(townHtml).toContain('flex-nowrap');
     expect(townHtml).toContain('data-testid="walkable-town-menu-btn"');
     expect(townHtml).toContain('z-[41]');
+    // Compact touch prop dock stays strictly clear of VirtualJoystick (`x: 20..142`) and uses single scrollable row
+    expect(townHtml).toContain('data-testid="walkable-town-prop-dock-region"');
+    expect(townHtml).toContain('data-compact-dock="true"');
+    expect(townHtml).toContain('padding-left:158px');
+    expect(townHtml).toContain('overflow-x-auto');
+    expect(townHtml).toContain('min-h-9');
 
     const bridgeHtml = renderWithProviders(
       createElement(ArenaTouchOverlayBridge, {
@@ -410,5 +420,111 @@ describe('H5 × Shattered Crown harmony integration', () => {
     );
     expect(archiveHtml).toContain('data-testid="story-archive-drawer"');
     expect(archiveHtml).toContain('env(safe-area-inset-top');
+  });
+
+  it('hides keyboard [E] prefix in WalkableTownHud nearby prompt on touch while preserving desktop layout and [E] prompt on keyboard', () => {
+    const oakhaven = getWalkableTownStage('town_oakhaven');
+    const firstProp = oakhaven.props[0]!;
+    const heroAtProp = makeAliveHero({ x: firstProp.x, z: firstProp.z });
+    const act5Epoch = {
+      ...createInitialEpochState(),
+      cycle: 'convergence_act5' as const,
+      rewindCount: 1,
+      chronometerMainspringSnapped: true,
+    };
+    const townPve = makeBasePveState({
+      stageStyle: 'walkable_town',
+      currentTownId: 'town_oakhaven',
+      epochState: act5Epoch,
+    });
+    const baseProps = {
+      pveState: townPve,
+      localPlayerId: heroAtProp.id,
+      localPlayer: heroAtProp,
+      isHost: true,
+      onInteractProp: () => {},
+      onTalkNpc: () => {},
+      onOrderMeal: () => {},
+      onAcceptBounty: () => {},
+      onClaimBounty: () => {},
+      onBuyCurio: () => {},
+      onLeaveTown: () => {},
+      onEnterPvpMode: () => {},
+      onOpenDeckReplay: () => {},
+      onOpenMatchMenu: () => {},
+    };
+
+    const touchTownHtml = renderWithProviders(
+      createElement(WalkableTownHud, { ...baseProps, inputMode: 'touch' }),
+      'en',
+      'touch',
+    );
+    expect(touchTownHtml).toContain('data-testid="walkable-town-nearby-prompt"');
+    expect(touchTownHtml).toContain(firstProp.label);
+    expect(touchTownHtml).not.toContain(`[E] ${firstProp.label}`);
+    expect(touchTownHtml).toContain('data-touch-mode="true"');
+    // Compact EpochCycleBanner omits verbose Rewind / Chronometer badges on compact mobile top bar
+    expect(touchTownHtml).not.toContain('Chronometer Locked');
+
+    const desktopTownHtml = renderWithProviders(
+      createElement(WalkableTownHud, { ...baseProps, inputMode: 'keyboard' }),
+      'en',
+      'keyboard',
+    );
+    expect(desktopTownHtml).toContain('data-compact-hud="false"');
+    expect(desktopTownHtml).toContain(`[E] ${firstProp.label}`);
+    expect(desktopTownHtml).toContain('pt-12');
+    expect(desktopTownHtml).toContain('flex-wrap');
+  });
+
+  it('switches LobbyFighterPickerTray to compact 5x2 grid showing all 10 fighters on 844x390 short landscape', () => {
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      writable: true,
+      value: {
+        innerWidth: 844,
+        innerHeight: 390,
+        matchMedia: (query: string) => ({
+          matches: query.includes('coarse'),
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      },
+    });
+    try {
+      const compactTrayHtml = renderWithProviders(
+        createElement(LobbyFighterPickerTray, {
+          activeFighterId: 'peachy',
+          isPve: true,
+          inputMode: 'touch',
+          onSelectFighter: () => {},
+          onClose: () => {},
+        }),
+        'en',
+        'touch',
+      );
+      expect(compactTrayHtml).toContain('data-testid="lobby-fighter-picker-tray"');
+      expect(compactTrayHtml).toContain('data-compact-landscape="true"');
+      expect(compactTrayHtml).toContain('grid-cols-5 gap-1.5');
+      expect(compactTrayHtml).toContain('h-11 w-11');
+      expect(compactTrayHtml).toContain('grid-cols-4 gap-1.5');
+      expect(compactTrayHtml).toContain('data-testid="fighter-awakening-strip"');
+      for (const id of FIGHTER_IDS) {
+        expect(compactTrayHtml).toContain(`data-testid="lobby-fighter-${id}"`);
+      }
+    } finally {
+      if (prevWindow === undefined) {
+        delete (globalThis as { window?: unknown }).window;
+      } else {
+        Object.defineProperty(globalThis, 'window', {
+          configurable: true,
+          writable: true,
+          value: prevWindow,
+        });
+      }
+    }
   });
 });

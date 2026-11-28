@@ -49,7 +49,11 @@ export function EpochCycleBanner({
       data-testid="epoch-cycle-banner"
       data-epoch-cycle={cycle}
       title={epochText.dormantSealsNote}
-      className={`inline-flex flex-wrap items-center gap-1.5 rounded-xl border-2 border-[#181412] bg-[#0e1712]/92 px-2.5 py-1 text-[11px] font-black shadow-[0_2.5px_0_#12100e] ring-1 ring-inset ${style.ring}`}
+      className={`inline-flex items-center rounded-xl border-2 border-[#181412] bg-[#0e1712]/92 font-black shadow-[0_2.5px_0_#12100e] ring-1 ring-inset ${style.ring} ${
+        compact
+          ? 'h-8 shrink-0 flex-nowrap gap-1 whitespace-nowrap px-1.5 py-0.5 text-[10px]'
+          : 'flex-wrap gap-1.5 px-2.5 py-1 text-[11px]'
+      }`}
     >
       <span
         className={`inline-flex items-center gap-1 rounded-md border border-[#181412] px-1.5 py-0.5 ${style.badgeBg} ${style.textColor}`}

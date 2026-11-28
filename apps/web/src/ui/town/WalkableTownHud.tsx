@@ -10,14 +10,14 @@ import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import type { WalkableTownDrawerServiceKind } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
-import { ArenaIcon } from '../icons.js';
-import { TownBastionGlyph, TownMealGlyph } from '../icons/townEmblems.js';
 import { useTouchHudActive } from '../mobile/touchHudMode.js';
+import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
+import { useInputMode } from '../mobile/useMobileShellEffects.js';
 import { HeroStatsPanel } from '../worldMap/HeroStatsPanel.js';
-import { EpochCycleBanner } from './EpochCycleBanner.js';
 import { TownHubOverlay } from './TownHubOverlay.js';
 import { WalkableTownPropDock } from './WalkableTownPropDock.js';
 import { WalkableTownPropDrawer } from './WalkableTownPropDrawer.js';
+import { WalkableTownTopBar } from './WalkableTownTopBar.js';
 import {
   DEFAULT_WALKABLE_HERO_PROGRESS,
   TOWN_KINGDOM_BY_ID,
@@ -46,7 +46,11 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
     onDrawerOpenChange,
   } = props;
   const { locale, messages } = useI18n();
+  const activeInputMode = useInputMode(inputMode);
   const isTouchHud = useTouchHudActive(inputMode);
+  const { viewportHeight } = useDeviceCapabilities();
+  const isCompactTownHud = isTouchHud || viewportHeight < 520;
+  const isTouchMode = isTouchHud || activeInputMode === 'touch';
   const [activeDrawer, setActiveDrawer] = useState<WalkableTownDrawerServiceKind | null>(null);
   const [pendingPropId, setPendingPropId] = useState<string | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -163,88 +167,42 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
       role="region"
       aria-label={wtText.hudAria}
       data-testid="walkable-town-hud"
+      data-compact-hud={isCompactTownHud ? 'true' : 'false'}
       style={{
-        paddingTop: 'max(48px, calc(env(safe-area-inset-top, 0px) + 48px))',
-        paddingBottom: isTouchHud
-          ? 'max(10px, calc(env(safe-area-inset-bottom, 0px) + 8px))'
+        paddingTop: isCompactTownHud
+          ? 'calc(env(safe-area-inset-top, 0px) + 6px)'
+          : 'max(48px, calc(env(safe-area-inset-top, 0px) + 48px))',
+        paddingBottom: isCompactTownHud
+          ? 'max(8px, calc(env(safe-area-inset-bottom, 0px) + 6px))'
           : undefined,
-        paddingLeft: 'max(12px, env(safe-area-inset-left, 0px))',
-        paddingRight: 'max(12px, env(safe-area-inset-right, 0px))',
+        paddingLeft: isCompactTownHud
+          ? 'max(10px, env(safe-area-inset-left, 0px))'
+          : 'max(12px, env(safe-area-inset-left, 0px))',
+        paddingRight: isCompactTownHud
+          ? 'max(10px, env(safe-area-inset-right, 0px))'
+          : 'max(12px, env(safe-area-inset-right, 0px))',
       }}
-      className="pointer-events-none fixed inset-0 z-[41] flex flex-col justify-between px-3 pb-12 pt-12 sm:px-4"
+      className={
+        isCompactTownHud
+          ? 'pointer-events-none fixed inset-0 z-[41] flex flex-col justify-between'
+          : 'pointer-events-none fixed inset-0 z-[41] flex flex-col justify-between px-3 pb-12 pt-12 sm:px-4'
+      }
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-          {isTouchHud && onOpenMatchMenu && (
-            <button
-              type="button"
-              data-testid="walkable-town-menu-btn"
-              onClick={(ev) => {
-                onOpenMatchMenu();
-                ev.currentTarget.blur();
-              }}
-              title={messages.matchMenu.buttonTitle}
-              aria-label={messages.matchMenu.buttonTitle}
-              className="va-hardware-switch inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[#F4C430]"
-            >
-              <ArenaIcon name="menu" size={14} />
-            </button>
-          )}
-          <div className="va-overworld-ribbon flex items-center gap-2 rounded-xl px-3 py-1.5">
-            <TownBastionGlyph size={20} />
-            <h2 className="truncate text-[13.5px] font-black text-[#fef08a]">{townName}</h2>
-            {kingdomName && (
-              <span
-                style={{ color: townDef.accentHex }}
-                className="hidden rounded border border-[#181412] bg-[#14110c] px-1.5 py-[1px] text-[9.5px] font-black sm:inline"
-              >
-                {kingdomName}
-              </span>
-            )}
-          </div>
-          <EpochCycleBanner epochState={pveState.epochState ?? null} />
-        </div>
-
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
-          {activeBuffDef && (
-            <div className="va-overworld-purse hidden items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-black text-[#fef08a] md:flex">
-              <TownMealGlyph buffId={activeBuffDef.id} size={16} />
-              <span>{pickBilingualText(activeBuffDef.name, activeBuffDef.nameZh, locale)}</span>
-            </div>
-          )}
-          <div className="va-overworld-purse flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] font-black tabular-nums text-[#fef08a]">
-            <ArenaIcon name="coin" size={13} className="text-[#f4c430]" />
-            <span>{partyGold}G</span>
-          </div>
-          <button
-            type="button"
-            data-testid="walkable-town-rift-gate-btn"
-            onClick={() => setActiveDrawer('pvp_crucible')}
-            className="va-btn-brawler-slate inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11.5px] font-black text-[#7dd3fc]"
-          >
-            <ArenaIcon name="spark" size={13} />
-            <span>{messages.loreExpansion.riftGate.openButton}</span>
-          </button>
-          <button
-            type="button"
-            data-testid="walkable-town-directory-btn"
-            onClick={() => setFullDirectoryOpen(true)}
-            className="va-hardware-switch inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11.5px] font-black"
-          >
-            <span>{wtText.fullMenuButton}</span>
-          </button>
-          <button
-            type="button"
-            data-testid="walkable-town-leave-btn"
-            disabled={!isHost}
-            onClick={props.onLeaveTown}
-            className="va-btn-start-brawl inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-[11.5px] font-black disabled:cursor-default disabled:opacity-45"
-          >
-            <ArenaIcon name="map" size={13} />
-            <span>{messages.town.leaveTown}</span>
-          </button>
-        </div>
-      </div>
+      <WalkableTownTopBar
+        townDef={townDef}
+        townName={townName}
+        kingdomName={kingdomName}
+        epochState={pveState.epochState ?? null}
+        activeBuffDef={activeBuffDef}
+        partyGold={partyGold}
+        isHost={isHost}
+        isTouchHud={isTouchHud}
+        isCompactTownHud={isCompactTownHud}
+        {...(onOpenMatchMenu ? { onOpenMatchMenu } : {})}
+        onOpenRiftGate={() => setActiveDrawer('pvp_crucible')}
+        onOpenFullDirectory={() => setFullDirectoryOpen(true)}
+        onLeaveTown={props.onLeaveTown}
+      />
 
       {statsOpen && (
         <div className="pointer-events-auto flex justify-end">
@@ -263,6 +221,8 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
         nearbyProp={nearbyProp}
         pendingPropId={pendingPropId}
         heroLevel={heroProgress.level}
+        compact={isCompactTownHud}
+        isTouchMode={isTouchMode}
         onActivateInRangeProp={handleActivateInRangeProp}
         onSelectPropChip={handleSelectPropChip}
         onToggleStats={() => setStatsOpen((open) => !open)}
