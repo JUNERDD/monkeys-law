@@ -64,131 +64,135 @@ export function SketchTouchControls({
   const stopBubble = (e: ReactPointerEvent<HTMLElement>) => e.stopPropagation();
 
   return (
-    <div
-      data-testid="sketch-touch-controls"
-      data-gesture-mode={g.mode}
-      className="va-touch-none pointer-events-none relative z-40 select-none"
-      style={{
-        opacity: g.mode === 'idle' ? safeOpacity : Math.max(safeOpacity, 0.92),
-        transform: `scale(${safeScale})`,
-        transformOrigin: leftHandedMirror ? 'bottom left' : 'bottom right',
-      }}
-    >
+    <>
       {g.mode === 'wheel_active' && (
-        <div className="mb-2">
-          <SketchTouchWheelOverlay
-            locale={locale}
-            text={text}
-            selectedIndex={g.selectedIndex}
-            inCancelDeadzone={g.inCancelDeadzone}
-            selectedAttachment={g.selectedAttachment}
-            selectedColor={g.selectedColor}
-            previewDraft={g.previewDraft}
-            leftHandedMirror={leftHandedMirror}
-            onSelectAttachment={g.handleSelectAttachment}
-            onCycleColor={g.handleCycleColor}
-          />
-        </div>
+        <SketchTouchWheelOverlay
+          locale={locale}
+          text={text}
+          selectedIndex={g.selectedIndex}
+          inCancelDeadzone={g.inCancelDeadzone}
+          selectedAttachment={g.selectedAttachment}
+          selectedColor={g.selectedColor}
+          previewDraft={g.previewDraft}
+          leftHandedMirror={leftHandedMirror}
+          anchorX={g.anchorX}
+          anchorY={g.anchorY}
+          onSelectAttachment={g.handleSelectAttachment}
+          onCycleColor={g.handleCycleColor}
+        />
       )}
 
-      {g.mode === 'freehand_active' ? (
-        <div
-          data-testid="sketch-touch-freehand-bar"
-          onPointerDown={stopBubble}
-          className="va-touch-none pointer-events-auto flex flex-col gap-1.5 rounded-2xl border-[2.5px] border-[#181412] bg-[#101c16]/94 p-2 shadow-[0_4px_0_#181412]"
-        >
-          <div className="flex items-center justify-between gap-2 px-1 text-[10px] font-black text-[#BAE6FD]">
-            <span className="va-cel-ink-text-sm">{text.sketchFreehandBarTitle}</span>
-            <span className="tabular-nums text-[#FDE047]">{chalkPct}/100</span>
+      <div
+        data-testid="sketch-touch-controls"
+        data-gesture-mode={g.mode}
+        className="va-touch-none pointer-events-none relative z-40 select-none"
+        style={{
+          opacity: g.mode === 'idle' ? safeOpacity : Math.max(safeOpacity, 0.92),
+          transform: `scale(${safeScale})`,
+          transformOrigin: leftHandedMirror ? 'bottom left' : 'bottom right',
+        }}
+      >
+        {g.mode === 'freehand_active' ? (
+          <div
+            data-testid="sketch-touch-freehand-bar"
+            onPointerDown={stopBubble}
+            className="va-touch-none pointer-events-auto flex flex-col gap-1.5 rounded-2xl border-[2.5px] border-[#181412] bg-[#101c16]/94 p-2 shadow-[0_4px_0_#181412]"
+          >
+            <div className="flex items-center justify-between gap-2 px-1 text-[10px] font-black text-[#BAE6FD]">
+              <span className="va-cel-ink-text-sm">{text.sketchFreehandBarTitle}</span>
+              <span className="tabular-nums text-[#FDE047]">{chalkPct}/100</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="sketch-touch-color-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  g.handleCycleColor();
+                }}
+                className="flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 border-[#181412] bg-[#1e293b] px-2.5 text-xs font-black text-[#FFFDF5] shadow-[0_2px_0_#181412]"
+              >
+                <span
+                  className="inline-block h-3.5 w-3.5 rounded-full border-2 border-[#181412]"
+                  style={{ backgroundColor: g.selectedColor }}
+                />
+                <span>{text.sketchColorCycle}</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="sketch-touch-commit-btn"
+                onClick={g.handleCommitFreehand}
+                className="relative min-h-[40px] overflow-hidden rounded-xl border-2 border-[#181412] bg-[#FDE047] px-3 text-xs font-black text-[#181412] shadow-[0_2px_0_#181412]"
+              >
+                <span className="relative z-10 flex items-center gap-1">
+                  <span>{text.sketchCommitDone}</span>
+                  {g.countdownMs > 0 && (
+                    <span data-testid="sketch-touch-countdown" className="tabular-nums text-[10px]">
+                      {(g.countdownMs / 1000).toFixed(1)}s
+                    </span>
+                  )}
+                </span>
+                {g.countdownRatio > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-1 origin-left bg-[#0284C7]"
+                    style={{ transform: `scaleX(${g.countdownRatio})` }}
+                  />
+                )}
+              </button>
+
+              <button
+                type="button"
+                data-testid="sketch-touch-cancel-btn"
+                onClick={g.handleCancelFreehand}
+                className="min-h-[40px] rounded-xl border-2 border-[#181412] bg-[#991B1B] px-2.5 text-xs font-black text-[#FFFDF5] shadow-[0_2px_0_#181412]"
+              >
+                {text.sketchCancel}
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              data-testid="sketch-touch-color-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                g.handleCycleColor();
-              }}
-              className="flex min-h-[40px] items-center gap-1.5 rounded-xl border-2 border-[#181412] bg-[#1e293b] px-2.5 text-xs font-black text-[#FFFDF5] shadow-[0_2px_0_#181412]"
-            >
+        ) : (
+          <button
+            type="button"
+            data-testid="sketch-touch-trigger"
+            disabled={!canTrigger && g.mode === 'idle'}
+            aria-label={text.sketchBtnLabel}
+            onPointerDown={g.handleTriggerPointerDown}
+            onPointerMove={g.handleGestureMove}
+            onPointerUp={g.handleGestureUp}
+            onPointerCancel={g.handleGestureCancel}
+            className={`va-touch-none pointer-events-auto relative flex h-[56px] min-w-[68px] flex-col items-center justify-center overflow-hidden rounded-2xl border-[2.5px] border-[#181412] px-2.5 shadow-[0_3px_0_#181412] transition-transform ${
+              g.mode === 'wheel_active'
+                ? 'opacity-0'
+                : g.mode === 'pending_tap'
+                  ? 'scale-95 bg-[#0284C7] text-[#FFFDF5]'
+                  : canTrigger
+                    ? 'bg-[#101c16]/90 text-[#FFFDF5]'
+                    : 'bg-[#1e293b]/70 text-[#94A3B8] opacity-60'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-1.5 origin-left bg-gradient-to-r from-[#0284C7] via-[#38BDF8] to-[#FDE047]"
+              style={{ transform: `scaleX(${chalkPct / 100})` }}
+            />
+            <span className="va-cel-ink-text-sm relative z-10 flex items-center gap-1 text-xs font-black leading-none">
               <span
-                className="inline-block h-3.5 w-3.5 rounded-full border-2 border-[#181412]"
+                className="inline-block h-2.5 w-2.5 rounded-full border border-[#181412]"
                 style={{ backgroundColor: g.selectedColor }}
               />
-              <span>{text.sketchColorCycle}</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="sketch-touch-commit-btn"
-              onClick={g.handleCommitFreehand}
-              className="relative min-h-[40px] overflow-hidden rounded-xl border-2 border-[#181412] bg-[#FDE047] px-3 text-xs font-black text-[#181412] shadow-[0_2px_0_#181412]"
-            >
-              <span className="relative z-10 flex items-center gap-1">
-                <span>{text.sketchCommitDone}</span>
-                {g.countdownMs > 0 && (
-                  <span data-testid="sketch-touch-countdown" className="tabular-nums text-[10px]">
-                    {(g.countdownMs / 1000).toFixed(1)}s
-                  </span>
-                )}
-              </span>
-              {g.countdownRatio > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-1 origin-left bg-[#0284C7]"
-                  style={{ transform: `scaleX(${g.countdownRatio})` }}
-                />
-              )}
-            </button>
-
-            <button
-              type="button"
-              data-testid="sketch-touch-cancel-btn"
-              onClick={g.handleCancelFreehand}
-              className="min-h-[40px] rounded-xl border-2 border-[#181412] bg-[#991B1B] px-2.5 text-xs font-black text-[#FFFDF5] shadow-[0_2px_0_#181412]"
-            >
-              {text.sketchCancel}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          data-testid="sketch-touch-trigger"
-          disabled={!canTrigger && g.mode === 'idle'}
-          aria-label={text.sketchBtnLabel}
-          onPointerDown={g.handleTriggerPointerDown}
-          onPointerMove={g.handleGestureMove}
-          onPointerUp={g.handleGestureUp}
-          onPointerCancel={g.handleGestureCancel}
-          className={`va-touch-none pointer-events-auto relative flex h-[56px] min-w-[68px] flex-col items-center justify-center overflow-hidden rounded-2xl border-[2.5px] border-[#181412] px-2.5 shadow-[0_3px_0_#181412] transition-transform ${
-            g.mode === 'pending_tap' || g.mode === 'wheel_active'
-              ? 'scale-95 bg-[#0284C7] text-[#FFFDF5]'
-              : canTrigger
-                ? 'bg-[#101c16]/90 text-[#FFFDF5]'
-                : 'bg-[#1e293b]/70 text-[#94A3B8] opacity-60'
-          }`}
-        >
-          <span
-            aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-1.5 origin-left bg-gradient-to-r from-[#0284C7] via-[#38BDF8] to-[#FDE047]"
-            style={{ transform: `scaleX(${chalkPct / 100})` }}
-          />
-          <span className="va-cel-ink-text-sm relative z-10 flex items-center gap-1 text-xs font-black leading-none">
-            <span
-              className="inline-block h-2.5 w-2.5 rounded-full border border-[#181412]"
-              style={{ backgroundColor: g.selectedColor }}
-            />
-            <span>{text.sketchBtnLabel}</span>
-          </span>
-          <span className="relative z-10 mt-0.5 text-[9px] font-extrabold leading-none text-[#BAE6FD]">
-            {cooldownRemainingMs > 0
-              ? `${(cooldownRemainingMs / 1000).toFixed(1)}s`
-              : `${chalkPct}`}
-          </span>
-          <span className="sr-only">{text.sketchHoldWheelHint}</span>
-        </button>
-      )}
-    </div>
+              <span>{text.sketchBtnLabel}</span>
+            </span>
+            <span className="relative z-10 mt-0.5 text-[9px] font-extrabold leading-none text-[#BAE6FD]">
+              {cooldownRemainingMs > 0
+                ? `${(cooldownRemainingMs / 1000).toFixed(1)}s`
+                : `${chalkPct}`}
+            </span>
+            <span className="sr-only">{text.sketchHoldWheelHint}</span>
+          </button>
+        )}
+      </div>
+    </>
   );
 }

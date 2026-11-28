@@ -104,10 +104,10 @@ function WorldMapOverlayInner({
   onClose,
 }: WorldMapOverlayProps): JSX.Element {
   const { messages } = useI18n();
-  const { isCompactViewport } = useDeviceCapabilities();
+  const { isCompactViewport, isShortLandscape } = useDeviceCapabilities();
   const panZoom = useTouchPanZoom();
   const [armoryOpen, setArmoryOpen] = useState(false);
-  const [compactDrawerOpen, setCompactDrawerOpen] = useState(true);
+  const [compactDrawerOpen, setCompactDrawerOpen] = useState(() => !isShortLandscape);
 
   useModalEscape(variant === 'drawer' && !armoryOpen && Boolean(onClose), 'modal', () => {
     onClose?.();
@@ -244,7 +244,9 @@ function WorldMapOverlayInner({
           currentNodeId={currentNodeId}
           selectedNodeId={selectedNodeId}
           unlockedNodeSet={unlockedNodeSet}
+          labelUnlockedNodeSet={serverUnlockedNodeSet}
           completedNodeSet={completedNodeSet}
+          isCompactViewport={isCompactViewport}
           mapPlaneStyle={panZoom.mapPlaneStyle}
           onSelectNode={handleSelectPin}
         />
@@ -252,6 +254,7 @@ function WorldMapOverlayInner({
         <WorldMapZoomControls
           scale={panZoom.transform.scale}
           isCompactViewport={isCompactViewport}
+          isShortLandscape={isShortLandscape}
           isZoomedOrPanned={panZoom.isZoomedOrPanned}
           onZoomIn={panZoom.zoomIn}
           onZoomOut={panZoom.zoomOut}
@@ -264,6 +267,7 @@ function WorldMapOverlayInner({
         partyGold={partyGold}
         potions={heroProgress.potions}
         tonics={heroProgress.tonics}
+        compact={isShortLandscape}
         onOpenArmory={() => setArmoryOpen(true)}
         {...(onOpenCodex ? { onOpenCodex } : {})}
         {...(onClose ? { onClose } : {})}
@@ -271,6 +275,7 @@ function WorldMapOverlayInner({
 
       <WorldMapBottomDock
         isCompactViewport={isCompactViewport}
+        isShortLandscape={isShortLandscape}
         compactDrawerOpen={compactDrawerOpen}
         onSetCompactDrawerOpen={setCompactDrawerOpen}
         selectedNode={selectedNode}

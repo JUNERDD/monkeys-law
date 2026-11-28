@@ -98,7 +98,12 @@ export function isIosSafariEnvironment(env?: {
   const isIosDevice =
     /iPhone|iPad|iPod/i.test(ua) || (nav?.platform === 'MacIntel' && (nav.maxTouchPoints ?? 0) > 1);
   if (!isIosDevice) return false;
-  return /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|MicroMessenger|QQ\//i.test(ua);
+  return (
+    /Safari/i.test(ua) &&
+    !/Chrome|Chromium|CriOS|FxiOS|EdgiOS|Edg\/|EdgA|OPiOS|OPR\/|Firefox|MicroMessenger|QQ\//i.test(
+      ua,
+    )
+  );
 }
 
 export function isStandaloneDisplayMode(env?: IosInstallHintEnv): boolean {

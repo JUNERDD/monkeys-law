@@ -27,6 +27,8 @@ export interface SketchTouchViewState {
   readonly selectedAttachment: SketchAttachment;
   readonly selectedColor: string;
   readonly previewDraft: ActiveGamepadWheelDraft | null;
+  readonly anchorX: number;
+  readonly anchorY: number;
 }
 
 export interface SketchTouchMachineHost {
@@ -83,6 +85,8 @@ export class SketchTouchGestureMachine {
       selectedAttachment: this.selectedAttachment,
       selectedColor: this.selectedColor,
       previewDraft: this.previewDraft,
+      anchorX: this.originX,
+      anchorY: this.originY,
     };
   }
 

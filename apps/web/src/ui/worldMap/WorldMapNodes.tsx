@@ -14,7 +14,9 @@ export interface WorldMapNodesProps {
   readonly currentNodeId: PveWorldMapNodeId;
   readonly selectedNodeId: PveWorldMapNodeId;
   readonly unlockedNodeSet: ReadonlySet<string>;
+  readonly labelUnlockedNodeSet?: ReadonlySet<string>;
   readonly completedNodeSet: ReadonlySet<string>;
+  readonly isCompactViewport?: boolean;
   readonly mapPlaneStyle?: CSSProperties;
   readonly onSelectNode: (nodeId: PveWorldMapNodeId) => void;
 }
@@ -23,7 +25,9 @@ function WorldMapNodesInner({
   currentNodeId,
   selectedNodeId,
   unlockedNodeSet,
+  labelUnlockedNodeSet,
   completedNodeSet,
+  isCompactViewport = false,
   mapPlaneStyle,
   onSelectNode,
 }: WorldMapNodesProps): JSX.Element {
@@ -33,6 +37,7 @@ function WorldMapNodesInner({
     [unlockedNodeSet, completedNodeSet],
   );
   const currentNode = PVE_WORLD_MAP_NODE_BY_ID[currentNodeId] ?? PVE_WORLD_MAP_NODES[0]!;
+  const labelSet = labelUnlockedNodeSet ?? unlockedNodeSet;
 
   return (
     <div
@@ -119,9 +124,11 @@ function WorldMapNodesInner({
             key={node.id}
             node={node}
             unlocked={unlockedNodeSet.has(node.id)}
+            labelUnlocked={labelSet.has(node.id)}
             completed={completedNodeSet.has(node.id)}
             isCurrent={node.id === currentNodeId}
             isSelected={node.id === selectedNodeId}
+            compact={isCompactViewport}
             onSelectNode={onSelectNode}
           />
         ))}
@@ -137,14 +144,20 @@ function WorldMapNodesInner({
       {/* 6 Hand-Inked Cartography Realm Scroll Banners (Unscaled) */}
       <div
         data-testid="world-map-realm-banners"
-        className="pointer-events-none absolute inset-x-3 top-2 z-25 flex flex-wrap items-center justify-between gap-1 min-[1152px]:top-[58px]"
+        className={`pointer-events-none absolute z-25 flex items-center gap-1 min-[1152px]:inset-x-3 min-[1152px]:top-[58px] min-[1152px]:flex-wrap min-[1152px]:justify-between ${
+          isCompactViewport
+            ? 'inset-x-2 top-1.5 flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+            : 'inset-x-3 top-2 flex-wrap justify-between'
+        }`}
       >
         {PVE_KINGDOMS.map((kingdom) => {
           const inkColor = KINGDOM_SCROLL_INK[kingdom.id] ?? kingdom.accentHex;
           return (
             <div
               key={kingdom.id}
-              className="va-realm-scroll-banner relative inline-flex items-center gap-1 rounded-[5px] px-2 py-[2px]"
+              className={`va-realm-scroll-banner relative inline-flex shrink-0 items-center gap-1 rounded-[5px] ${
+                isCompactViewport ? 'px-1.5 py-[1px]' : 'px-2 py-[2px]'
+              }`}
             >
               <span
                 aria-hidden="true"
@@ -153,7 +166,9 @@ function WorldMapNodesInner({
               />
               <span
                 style={{ color: inkColor, fontFamily: 'var(--font-display)' }}
-                className="va-cel-ink-text-sm whitespace-nowrap text-[9.5px] font-black uppercase tracking-[0.03em] sm:text-[10px]"
+                className={`va-cel-ink-text-sm whitespace-nowrap font-black uppercase tracking-[0.03em] ${
+                  isCompactViewport ? 'text-[8.5px]' : 'text-[9.5px] sm:text-[10px]'
+                }`}
               >
                 {pickBilingualText(kingdom.name, kingdom.nameZh, locale)}
               </span>

@@ -25,7 +25,10 @@ import { drawCanvasFpsBadge } from './fpsBadgeDraw.js';
 import type { GroundDecalPool } from './groundDecalPool.js';
 import type { KoEffectsDirector } from './koEffectsDirector.js';
 import type { LocalFeedbackController } from './localFeedbackFx.js';
-import { drawOffScreenMagnifiers } from './offscreenMagnifiers.js';
+import {
+  drawOffScreenMagnifiers,
+  resolveOffscreenMagnifierOptions,
+} from './offscreenMagnifiers.js';
 import type { ParticleSystem } from './particleSystem.js';
 import type { SpeechBubblePool } from './speechBubblePool.js';
 import { drawStageMinimap } from './stageMinimap.js';
@@ -251,6 +254,7 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
       frame.pveState !== undefined,
       profile.tier === 'low',
       hasBeltPlane,
+      resolveOffscreenMagnifierOptions(profile, hasBeltPlane, arena, localPlayerId),
     );
   }
 

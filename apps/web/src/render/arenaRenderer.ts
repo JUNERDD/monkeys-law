@@ -21,7 +21,10 @@ import { warmVfxSpriteCaches } from './arena/decalSpriteCache.js';
 import { GroundDecalPool } from './arena/groundDecalPool.js';
 import { KoEffectsDirector } from './arena/koEffectsDirector.js';
 import { LocalFeedbackController } from './arena/localFeedbackFx.js';
-import { drawOffScreenMagnifiers } from './arena/offscreenMagnifiers.js';
+import {
+  drawOffScreenMagnifiers,
+  resolveOffscreenMagnifierOptions,
+} from './arena/offscreenMagnifiers.js';
 import { ParticleSystem } from './arena/particleSystem.js';
 import { SpeechBubblePool } from './arena/speechBubblePool.js';
 import type {
@@ -332,15 +335,16 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     nowMs: number,
     isPve = false,
   ): void {
-    const low = this.graphicsProfile.tier === 'low';
+    const hasBelt = this.lastArena?.beltPlane !== undefined;
     drawOffScreenMagnifiers(
       ctx,
       this.camera,
       players,
       nowMs,
       isPve,
-      low,
-      this.lastArena?.beltPlane !== undefined,
+      this.graphicsProfile.tier === 'low',
+      hasBelt,
+      resolveOffscreenMagnifierOptions(this.graphicsProfile, hasBelt, this.lastArena),
     );
   }
 }

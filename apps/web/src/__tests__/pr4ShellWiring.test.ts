@@ -190,6 +190,7 @@ vi.mock('../i18n/index.js', async () => {
       locale: mockLocale,
       messages: actual.getMessages(mockLocale),
       setLocale: vi.fn(),
+      supportedLocales: actual.SUPPORTED_LOCALES,
     }),
   };
 });
@@ -202,14 +203,18 @@ import {
   writeTouchControlsSettings,
 } from '../input/touchSettings.js';
 import { DEFAULT_GRAPHICS_SETTINGS } from '../render/graphicsSettings.js';
+import { resolveOffscreenMagnifierOptions } from '../render/arena/offscreenMagnifiers.js';
 import { clearSketchRenderStore } from '../render/sketch/sketchStore.js';
 import { ArenaModalsAndHud } from '../ui/app/ArenaModalsAndHud.js';
 import { computeArenaSafeInsets } from '../ui/app/arenaSafeInsets.js';
+import { LobbyClientPrefsCard } from '../ui/lobby/LobbyClientPrefsCard.js';
 import {
   OrientationGuardOverlay,
+  canRequestFullscreen,
+  isIosSafariEnvironment,
   shouldShowOrientationGuard,
 } from '../ui/mobile/OrientationGuardOverlay.js';
-import { resetTouchHudBridgeForTests } from '../ui/mobile/touchHudMode.js';
+import { publishActiveInputMode, resetTouchHudBridgeForTests } from '../ui/mobile/touchHudMode.js';
 import { DisplaySettingsModal } from '../ui/start/DisplaySettingsModal.js';
 import {
   ArenaTouchOverlayBridge,
@@ -217,7 +222,12 @@ import {
   publishArenaSketchController,
   resetArenaControllerStoreForTests,
 } from '../ui/touch/ArenaTouchOverlayBridge.js';
+import {
+  SKETCH_WHEEL_SIZE_PX,
+  computeClampedSketchWheelLayout,
+} from '../ui/touch/sketchWheelLayout.js';
 import { TouchControlsSettingsSection } from '../ui/touch/TouchControlsSettingsSection.js';
+import { WorldMapOverlay } from '../ui/worldMap/WorldMapOverlay.js';
 import { makePlayer } from './helpers/snapshotFixtures.js';
 import { findElements, makeRoomState, renderWithLocale } from './uiTestUtils.js';
 
@@ -748,5 +758,173 @@ describe('PR4 Shell Wiring: ArenaTouchOverlayBridge + SketchTouchControls + Touc
     clearTouchSpy.mockClear();
     session.unmount();
     expect(clearTouchSpy).toHaveBeenCalled();
+  });
+
+  it('clamps SketchTouchWheelOverlay strictly below TouchHudHeader and clear of side bezels across 844x390 landscape, 375x667 portrait, and leftHandedMirror', () => {
+    const scenarios = [
+      {
+        name: '844x390 right-handed near top/right edge (buttonScale=1.25 worst case)',
+        params: {
+          anchorX: 810,
+          anchorY: 70,
+          viewportWidth: 844,
+          viewportHeight: 390,
+          leftHandedMirror: false,
+          safeTop: 0,
+          safeBottom: 21,
+          safeLeft: 0,
+          safeRight: 0,
+        },
+      },
+      {
+        name: '844x390 left-handed mirror near left bezel',
+        params: {
+          anchorX: 30,
+          anchorY: 148,
+          viewportWidth: 844,
+          viewportHeight: 390,
+          leftHandedMirror: true,
+          safeTop: 0,
+          safeBottom: 21,
+          safeLeft: 20,
+          safeRight: 0,
+        },
+      },
+      {
+        name: '375x667 portrait with notch & home indicator',
+        params: {
+          anchorX: 340,
+          anchorY: 425,
+          viewportWidth: 375,
+          viewportHeight: 667,
+          leftHandedMirror: false,
+          safeTop: 47,
+          safeBottom: 34,
+          safeLeft: 0,
+          safeRight: 0,
+        },
+      },
+    ];
+
+    for (const { name, params } of scenarios) {
+      const layout = computeClampedSketchWheelLayout(params);
+      expect(layout.wheelTop, `${name}: wheelTop below header`).toBeGreaterThanOrEqual(
+        params.safeTop + 52,
+      );
+      expect(
+        layout.attachTop + 42,
+        `${name}: attach bar inside bottom safe area`,
+      ).toBeLessThanOrEqual(params.viewportHeight - params.safeBottom - 12);
+      expect(layout.wheelCenterX, `${name}: left bezel drag clearance`).toBeGreaterThanOrEqual(
+        params.safeLeft + 108,
+      );
+      expect(layout.wheelCenterX, `${name}: right bezel drag clearance`).toBeLessThanOrEqual(
+        params.viewportWidth - params.safeRight - 108,
+      );
+      expect(layout.wheelLeft, `${name}: wheel left visible`).toBeGreaterThanOrEqual(
+        params.safeLeft,
+      );
+      expect(
+        layout.wheelLeft + SKETCH_WHEEL_SIZE_PX,
+        `${name}: wheel right visible`,
+      ).toBeLessThanOrEqual(params.viewportWidth - params.safeRight);
+      expect(layout.attachLeft, `${name}: attach bar left visible`).toBeGreaterThanOrEqual(
+        params.safeLeft + 12,
+      );
+    }
+  });
+
+  it('floats collapsed WorldMapBottomDrawer on 844x390 short landscape and keeps realm banners non-wrapping', () => {
+    stubTouchViewport(844, 390);
+    const html = renderWithLocale(
+      'en',
+      createElement(WorldMapOverlay, {
+        isHost: true,
+        variant: 'drawer',
+        onSelectNode: () => {},
+        onEnterNode: () => {},
+      }),
+    );
+
+    expect(html).toContain('data-testid="world-map-bottom-drawer"');
+    expect(html).toContain('data-floating="true"');
+    expect(html).toContain('data-testid="world-map-expand-drawer-btn"');
+    expect(html).not.toContain('data-testid="world-map-collapse-drawer-btn"');
+    expect(html).toContain('bottom-[60px]');
+    expect(html).toContain('flex-nowrap');
+  });
+
+  it('resolves explicit OffscreenMagnifierOptions across iPad 1024x768, desktop showMinimap:false, and mobile showMinimap:true', () => {
+    // 1024x768 iPad landscape (touch-primary, minimap off) -> both !showMinimap cues & touchSafeZones ON
+    stubTouchViewport(1024, 768);
+    publishActiveInputMode('touch');
+    expect(resolveOffscreenMagnifierOptions({ showMinimap: false }, false)).toEqual({
+      showMinimap: false,
+      touchSafeZones: true,
+    });
+
+    // 844x390 mobile with minimap explicitly enabled -> showMinimap: true (no duplicate cues), touchSafeZones: true
+    stubTouchViewport(844, 390);
+    expect(resolveOffscreenMagnifierOptions({ showMinimap: true }, false)).toEqual({
+      showMinimap: true,
+      touchSafeZones: true,
+    });
+    // Belt-scroll always hides minimap regardless of profile
+    expect(resolveOffscreenMagnifierOptions({ showMinimap: true }, true)).toEqual({
+      showMinimap: false,
+      touchSafeZones: true,
+    });
+
+    // 1280x720 desktop with showMinimap: false -> showMinimap: false, touchSafeZones: false
+    vi.stubGlobal('window', {
+      innerWidth: 1280,
+      innerHeight: 720,
+      matchMedia: () => ({ matches: false }),
+    });
+    vi.stubGlobal('navigator', { maxTouchPoints: 0 });
+    publishActiveInputMode('keyboard');
+    expect(resolveOffscreenMagnifierOptions({ showMinimap: false }, false)).toEqual({
+      showMinimap: false,
+      touchSafeZones: false,
+    });
+  });
+
+  it('exposes TouchControlsSettingsSection in LobbyClientPrefsCard on touch devices and excludes macOS Chromium from isIosSafariEnvironment', () => {
+    stubTouchViewport(844, 390);
+    const touchLobbyHtml = renderWithLocale(
+      'en',
+      createElement(LobbyClientPrefsCard, {
+        cameraMode: 'auto',
+      }),
+    );
+    expect(touchLobbyHtml).toContain('data-testid="lobby-touch-settings"');
+    expect(touchLobbyHtml).toContain('data-testid="touch-controls-settings-section"');
+
+    // Emulated / touch-capable macOS Chromium MUST NOT be misclassified as iOS Safari
+    const macChromiumEnv = {
+      navigator: {
+        userAgent:
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+        platform: 'MacIntel',
+        maxTouchPoints: 5,
+      },
+      document: {
+        fullscreenElement: null,
+        documentElement: { requestFullscreen: vi.fn() },
+      },
+    };
+    expect(isIosSafariEnvironment(macChromiumEnv)).toBe(false);
+    expect(canRequestFullscreen(macChromiumEnv)).toBe(true);
+
+    // Real iPadOS Safari (MacIntel + maxTouchPoints > 1 without Chrome/Edge/Firefox) STILL matches
+    const realIpadSafariEnv = {
+      navigator: {
+        userAgent:
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+        platform: 'MacIntel',
+        maxTouchPoints: 5,
+      },
+    };
+    expect(isIosSafariEnvironment(realIpadSafariEnv)).toBe(true);
   });
 });

@@ -9,6 +9,12 @@ import {
 } from '../../input/sketchWheelHelpers.js';
 import { CEL_INK } from '../../render/mascot/celArtStyle.js';
 import type { ActiveGamepadWheelDraft } from '../../render/sketch/sketchStore.js';
+import { readSafeAreaInsetsFromDom } from '../app/arenaSafeInsets.js';
+import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
+import { SKETCH_WHEEL_SIZE_PX, computeClampedSketchWheelLayout } from './sketchWheelLayout.js';
+
+export { computeClampedSketchWheelLayout } from './sketchWheelLayout.js';
+export type { ClampedSketchWheelLayout, SketchWheelLayoutParams } from './sketchWheelLayout.js';
 
 export interface SketchMobileText {
   readonly sketchBtnLabel: string;
@@ -59,7 +65,7 @@ function sectorPathD(cx: number, cy: number, r: number, startRad: number, endRad
   return `M ${cx} ${cy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`;
 }
 
-const WHEEL_SIZE = TOUCH_WHEEL_RADIUS_PX * 2 + 12;
+const WHEEL_SIZE = SKETCH_WHEEL_SIZE_PX;
 const WHEEL_CX = WHEEL_SIZE * 0.5;
 const WHEEL_CY = WHEEL_SIZE * 0.5;
 const SECTOR_STEP = (Math.PI * 2) / SKETCH_KINDS.length;
@@ -74,6 +80,8 @@ export interface SketchTouchWheelOverlayProps {
   readonly selectedColor: string;
   readonly previewDraft: ActiveGamepadWheelDraft | null;
   readonly leftHandedMirror: boolean;
+  readonly anchorX?: number;
+  readonly anchorY?: number;
   readonly onSelectAttachment: (att: SketchAttachment) => void;
   readonly onCycleColor: () => void;
 }
@@ -87,9 +95,24 @@ export function SketchTouchWheelOverlay({
   selectedColor,
   previewDraft,
   leftHandedMirror,
+  anchorX,
+  anchorY,
   onSelectAttachment,
   onCycleColor,
 }: SketchTouchWheelOverlayProps): JSX.Element {
+  const { viewportWidth, viewportHeight } = useDeviceCapabilities();
+  const safeInsets = readSafeAreaInsetsFromDom();
+  const layout = computeClampedSketchWheelLayout({
+    ...(anchorX !== undefined ? { anchorX } : {}),
+    ...(anchorY !== undefined ? { anchorY } : {}),
+    viewportWidth,
+    viewportHeight,
+    leftHandedMirror,
+    safeTop: safeInsets.top,
+    safeBottom: safeInsets.bottom,
+    safeLeft: safeInsets.left,
+    safeRight: safeInsets.right,
+  });
   const activeKind: SketchKind | null =
     selectedIndex !== null ? (SKETCH_KINDS[selectedIndex] ?? null) : null;
   const effectiveAttachment = activeKind
@@ -121,11 +144,20 @@ export function SketchTouchWheelOverlay({
       data-testid="sketch-touch-wheel"
       data-cancel-deadzone={inCancelDeadzone ? 'true' : 'false'}
       data-selected-kind={activeKind ?? 'none'}
-      className={`va-touch-none pointer-events-auto flex flex-col items-center gap-2 select-none ${
-        leftHandedMirror ? 'items-start' : 'items-end'
-      }`}
+      data-wheel-center-x={String(layout.wheelCenterX)}
+      data-wheel-center-y={String(layout.wheelCenterY)}
+      className="va-touch-none pointer-events-none fixed inset-0 z-[45] select-none"
     >
-      <div className="relative" style={{ width: WHEEL_SIZE, height: WHEEL_SIZE }}>
+      <div
+        data-testid="sketch-touch-wheel-dial"
+        className="pointer-events-auto fixed"
+        style={{
+          left: `${layout.wheelLeft}px`,
+          top: `${layout.wheelTop}px`,
+          width: `${WHEEL_SIZE}px`,
+          height: `${WHEEL_SIZE}px`,
+        }}
+      >
         <svg
           width={WHEEL_SIZE}
           height={WHEEL_SIZE}
@@ -207,7 +239,12 @@ export function SketchTouchWheelOverlay({
 
       <div
         data-testid="sketch-wheel-attachments"
-        className="flex flex-wrap items-center justify-center gap-1 rounded-xl border-[2.5px] border-[#181412] bg-[#101c16]/92 px-1.5 py-1 shadow-[0_3px_0_#181412]"
+        style={{
+          left: `${layout.attachLeft}px`,
+          top: `${layout.attachTop}px`,
+          maxWidth: `${layout.attachMaxWidth}px`,
+        }}
+        className="pointer-events-auto fixed flex flex-wrap items-center justify-center gap-1 rounded-xl border-[2.5px] border-[#181412] bg-[#101c16]/94 px-1.5 py-1 shadow-[0_3px_0_#181412]"
       >
         {SKETCH_ATTACHMENTS.map((att) => {
           const active = selectedAttachment === att;

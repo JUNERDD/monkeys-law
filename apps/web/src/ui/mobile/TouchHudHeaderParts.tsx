@@ -30,7 +30,7 @@ export function TouchChalkBar({ chalkPct }: TouchChalkBarProps): JSX.Element {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-label={`${messages.phaseBanners.chalkShort} ${clamped}/100`}
-      className="relative flex h-6 w-[84px] shrink-0 items-center overflow-hidden rounded-[6px] border-[2px] border-[#181412] bg-[#0c1519] shadow-[0_2px_0_#12100e]"
+      className="relative flex h-6 w-[74px] shrink-0 items-center overflow-hidden rounded-[6px] border-[2px] border-[#181412] bg-[#0c1519] shadow-[0_2px_0_#12100e] min-[900px]:w-[84px]"
     >
       <div
         className="h-full w-full origin-left transition-transform duration-100 ease-out"
@@ -96,23 +96,23 @@ export function TouchPvpCombatStrip({
   return (
     <div
       data-testid="touch-hud-pvp-roster"
-      className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[640px]:gap-1.5"
     >
       {/* Local Player Primary Readout */}
       <div
         data-testid="touch-hud-local-stats"
-        className={`flex shrink-0 items-center gap-1.5 rounded-lg border-[2px] border-[#181412] bg-[#1a2920] px-2 py-0.5 shadow-[0_2px_0_#12100e] ${
+        className={`flex min-w-0 shrink-0 items-center gap-1 rounded-lg border-[2px] border-[#181412] bg-[#1a2920] px-1.5 py-0.5 shadow-[0_2px_0_#12100e] min-[480px]:gap-1.5 min-[480px]:px-2 ${
           ultReady ? 'ring-1 ring-[#F4C430]' : ''
         } ${localEliminated ? 'opacity-60 grayscale' : ''}`}
       >
         <span
           aria-hidden="true"
-          className="h-2.5 w-2.5 shrink-0 rounded-full border-[1.5px] border-[#181412]"
+          className="h-2 w-2 shrink-0 rounded-full border-[1.5px] border-[#181412] min-[480px]:h-2.5 min-[480px]:w-2.5"
           style={{ backgroundColor: local.color }}
         />
 
         <span
-          className={`va-cel-ink-text-sm tabular-nums text-[12.5px] font-black leading-none ${getDamageToneClass(localDmg)}`}
+          className={`va-cel-ink-text-sm tabular-nums text-[11.5px] font-black leading-none min-[480px]:text-[12.5px] ${getDamageToneClass(localDmg)}`}
           style={{ fontFamily: 'var(--font-display)' }}
         >
           {localDmg}%
@@ -137,7 +137,7 @@ export function TouchPvpCombatStrip({
         {/* 0-99% / 100% Ultimate Charge Badge */}
         <span
           data-testid="touch-hud-ult-badge"
-          className={`rounded-[5px] border-[1.5px] border-[#181412] px-1.5 py-[1px] text-[9px] font-black leading-none tabular-nums ${
+          className={`rounded-[5px] border-[1.5px] border-[#181412] px-1 py-[1px] text-[8.5px] font-black leading-none tabular-nums min-[480px]:px-1.5 min-[480px]:text-[9px] ${
             ultReady
               ? 'va-ult-ready-pulse bg-[#F4C430] text-[#181412]'
               : 'bg-[#281b0c] text-[#FDE68A]'
@@ -169,7 +169,10 @@ export function TouchPvpCombatStrip({
 
         {/* Skill Cooldown Readiness Dots */}
         {!localEliminated && (
-          <div data-testid="touch-hud-skill-cds" className="flex items-center gap-0.5">
+          <div
+            data-testid="touch-hud-skill-cds"
+            className="hidden items-center gap-0.5 min-[430px]:flex"
+          >
             {skillReadiness.map((s) => (
               <span
                 key={s.id}
@@ -190,7 +193,7 @@ export function TouchPvpCombatStrip({
           <div
             key={opp.id}
             data-testid={`touch-hud-opponent-${opp.id}`}
-            className={`flex shrink-0 items-center gap-1 rounded-lg border-[2px] border-[#181412] bg-[#131d17] px-1.5 py-0.5 text-[10px] font-black shadow-[0_2px_0_#12100e] ${
+            className={`hidden min-w-0 shrink items-center gap-1 rounded-lg border-[2px] border-[#181412] bg-[#131d17] px-1.5 py-0.5 text-[9.5px] font-black shadow-[0_2px_0_#12100e] min-[460px]:flex min-[900px]:text-[10px] ${
               oppElim ? 'opacity-45 grayscale' : ''
             }`}
           >
@@ -199,11 +202,13 @@ export function TouchPvpCombatStrip({
               className="h-2 w-2 shrink-0 rounded-full border border-[#181412]"
               style={{ backgroundColor: opp.color }}
             />
-            <span className="max-w-[54px] truncate text-[#D1DEC8]">{opp.name}</span>
-            <span className={`tabular-nums ${getDamageToneClass(oppDmg)}`}>{oppDmg}%</span>
+            <span className="max-w-[40px] truncate text-[#D1DEC8] min-[900px]:max-w-[54px]">
+              {opp.name}
+            </span>
+            <span className={`shrink-0 tabular-nums ${getDamageToneClass(oppDmg)}`}>{oppDmg}%</span>
             <span
               aria-label={messages.phaseBanners.stocksAria(opp.stocks)}
-              className="tabular-nums text-[9px] text-[#94A3B8]"
+              className="shrink-0 tabular-nums text-[9px] text-[#94A3B8]"
             >
               ×{Math.max(0, opp.stocks)}
             </span>

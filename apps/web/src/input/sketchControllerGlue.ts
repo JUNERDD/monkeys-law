@@ -94,6 +94,7 @@ export function createSketchControllerCallbacks(
     startSecondStrokeTimer: (ms) => host.secondStrokeWindow.start(ms),
     resumeOrCommitPendingStrokes: host.resumeOrCommitPendingStrokes,
     getLocalPlayer: options.getLocalPlayer,
+    ...(options.getBlastZone ? { getBlastZone: options.getBlastZone } : {}),
     screenToWorld: options.screenToWorld,
     scheduleDraftSync: () => host.draftBatcher.schedule(),
     flushDraftSyncNow: () => host.draftBatcher.flushNow(),
@@ -181,6 +182,7 @@ export function commitCollectedFreehandStrokes(params: CommitFreehandParams): vo
   const strokes = getActiveFreehandStrokes(params.freehand);
   const freeze = params.freehand.cameraFreeze;
   params.freehand.cameraFreeze = null;
+  params.freehand.activeStrokeCameraFreeze = null;
   params.freehand.completedStrokes = [];
   params.freehand.activeStroke = [];
   params.freehand.drawing = false;

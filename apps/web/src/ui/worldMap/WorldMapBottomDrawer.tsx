@@ -9,6 +9,7 @@ import { WorldMapNodeDetailCard } from './WorldMapDock.js';
 export interface WorldMapZoomControlsProps {
   readonly scale: number;
   readonly isCompactViewport: boolean;
+  readonly isShortLandscape?: boolean;
   readonly isZoomedOrPanned: boolean;
   readonly onZoomIn: () => void;
   readonly onZoomOut: () => void;
@@ -18,6 +19,7 @@ export interface WorldMapZoomControlsProps {
 export function WorldMapZoomControls({
   scale,
   isCompactViewport,
+  isShortLandscape = false,
   isZoomedOrPanned,
   onZoomIn,
   onZoomOut,
@@ -29,13 +31,14 @@ export function WorldMapZoomControls({
   const resetZoomLabel = messages.mobile.worldMapResetZoom;
   const panHintLabel = messages.mobile.worldMapPanHint;
   const zoomPercent = Math.round(scale * 100);
+  const bottomOffsetClass = isShortLandscape ? 'bottom-[60px]' : 'bottom-2';
 
   return (
     <>
       <div
         data-testid="world-map-zoom-controls"
         onPointerDown={(ev) => ev.stopPropagation()}
-        className="pointer-events-auto absolute right-2 bottom-2 z-30 flex items-center gap-1 rounded-xl border-[2px] border-[#181412] bg-[#0f1913]/92 p-1 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/45 min-[1152px]:bottom-auto min-[1152px]:top-[66px]"
+        className={`pointer-events-auto absolute right-2 ${bottomOffsetClass} z-30 flex items-center gap-1 rounded-xl border-[2px] border-[#181412] bg-[#0f1913]/92 p-1 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/45 min-[1152px]:bottom-auto min-[1152px]:top-[66px]`}
       >
         <button
           type="button"
@@ -73,7 +76,7 @@ export function WorldMapZoomControls({
       {isCompactViewport && !isZoomedOrPanned && (
         <div
           data-testid="world-map-pan-hint"
-          className="pointer-events-none absolute left-2 bottom-2 z-25 rounded-lg border-[1.5px] border-[#181412] bg-[#0e1712]/88 px-2 py-1 text-[10px] font-bold text-[#D7CAB4]"
+          className={`pointer-events-none absolute left-2 ${bottomOffsetClass} z-25 rounded-lg border-[1.5px] border-[#181412] bg-[#0e1712]/88 px-2 py-1 text-[10px] font-bold text-[#D7CAB4]`}
         >
           {panHintLabel}
         </div>
@@ -84,6 +87,7 @@ export function WorldMapZoomControls({
 
 export interface WorldMapBottomDockProps {
   readonly isCompactViewport: boolean;
+  readonly isShortLandscape?: boolean;
   readonly compactDrawerOpen: boolean;
   readonly onSetCompactDrawerOpen: (open: boolean) => void;
   readonly selectedNode: PveWorldMapNodeDef;
@@ -103,6 +107,7 @@ export interface WorldMapBottomDockProps {
 
 export function WorldMapBottomDock({
   isCompactViewport,
+  isShortLandscape = false,
   compactDrawerOpen,
   onSetCompactDrawerOpen,
   selectedNode,
@@ -131,8 +136,13 @@ export function WorldMapBottomDock({
     return (
       <div
         data-testid="world-map-bottom-drawer"
+        data-floating={isShortLandscape ? 'true' : 'false'}
         style={safeBottomStyle}
-        className="va-scrollbar order-3 z-30 flex max-h-[46dvh] shrink-0 flex-col gap-2 overflow-y-auto border-t-2 border-[#181412] bg-[#0b140e]/96 pt-2"
+        className={`va-scrollbar z-30 flex shrink-0 flex-col gap-2 overflow-y-auto border-t-2 border-[#181412] bg-[#0b140e]/94 pt-1.5 ${
+          isShortLandscape
+            ? 'pointer-events-auto absolute inset-x-0 bottom-0 max-h-[58dvh] shadow-[0_-6px_18px_rgba(0,0,0,0.6)]'
+            : 'order-3 max-h-[46dvh]'
+        }`}
       >
         {compactDrawerOpen ? (
           <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">

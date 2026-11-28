@@ -16,6 +16,7 @@ export interface WorldMapHeaderProps {
   readonly partyGold: number;
   readonly potions: number;
   readonly tonics: number;
+  readonly compact?: boolean;
   readonly onOpenArmory: () => void;
   readonly onOpenCodex?: () => void;
   readonly onClose?: () => void;
@@ -39,6 +40,7 @@ export function WorldMapHeader({
   partyGold,
   potions,
   tonics,
+  compact = false,
   onOpenArmory,
   onOpenCodex,
   onClose,
@@ -49,11 +51,15 @@ export function WorldMapHeader({
     <div
       data-testid="world-map-top-bar"
       style={{
-        paddingTop: 'max(8px, env(safe-area-inset-top, 0px))',
+        paddingTop: compact
+          ? 'max(4px, env(safe-area-inset-top, 0px))'
+          : 'max(8px, env(safe-area-inset-top, 0px))',
         paddingLeft: 'max(8px, env(safe-area-inset-left, 0px))',
         paddingRight: 'max(8px, env(safe-area-inset-right, 0px))',
       }}
-      className="order-1 z-30 flex shrink-0 flex-wrap items-start justify-between gap-2 pb-1.5 min-[1152px]:pointer-events-none min-[1152px]:order-none min-[1152px]:absolute min-[1152px]:inset-x-3 min-[1152px]:top-3 min-[1152px]:p-0"
+      className={`order-1 z-30 flex shrink-0 flex-wrap items-center justify-between gap-1.5 ${
+        compact ? 'pb-1' : 'pb-1.5'
+      } min-[1152px]:pointer-events-none min-[1152px]:order-none min-[1152px]:absolute min-[1152px]:inset-x-3 min-[1152px]:top-3 min-[1152px]:p-0`}
     >
       {/* Top-Left Royal Heraldic Campaign Ribbon */}
       <div

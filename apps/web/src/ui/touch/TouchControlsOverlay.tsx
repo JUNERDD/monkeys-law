@@ -139,9 +139,13 @@ export function TouchControlsOverlay({
   }
 
   const effectiveInverted = invertControls ?? Boolean(localPlayer?.invertControls);
+  const sketchSlotInset = hideCombatPad
+    ? `max(14px, calc(var(--${settings.leftHandedMirror ? 'sal' : 'sar'}, 0px) + 10px))`
+    : `max(108px, calc(var(--${settings.leftHandedMirror ? 'sal' : 'sar'}, 0px) + 96px))`;
   const sketchSlotStyle = settings.leftHandedMirror
-    ? { left: 'max(14px, calc(var(--sal, 0px) + 10px))' }
-    : { right: 'max(14px, calc(var(--sar, 0px) + 10px))' };
+    ? { left: sketchSlotInset }
+    : { right: sketchSlotInset };
+  const sketchIdleBottom = `min(calc(max(12px, var(--sab, 0px) + 8px) + ${Math.round(202 * settings.buttonScale)}px), calc(100dvh - var(--sat, 0px) - 52px - ${Math.round(56 * settings.buttonScale)}px))`;
 
   return (
     <div
@@ -184,9 +188,7 @@ export function TouchControlsOverlay({
           className="va-touch-none pointer-events-none fixed z-40 select-none"
           style={{
             ...sketchSlotStyle,
-            bottom: hideCombatPad
-              ? 'max(14px, calc(var(--sab, 0px) + 10px))'
-              : `calc(max(12px, var(--sab, 0px) + 8px) + ${Math.round(218 * settings.buttonScale)}px)`,
+            bottom: hideCombatPad ? 'max(14px, calc(var(--sab, 0px) + 10px))' : sketchIdleBottom,
           }}
         >
           {sketchControlsSlot}

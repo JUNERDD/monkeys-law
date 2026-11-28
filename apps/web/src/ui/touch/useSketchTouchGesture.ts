@@ -195,6 +195,8 @@ export function useSketchTouchGesture({
     selectedAttachment: view.selectedAttachment,
     selectedColor: view.selectedColor,
     previewDraft: view.previewDraft,
+    anchorX: view.anchorX,
+    anchorY: view.anchorY,
     countdownMs,
     countdownRatio,
     handleTriggerPointerDown,

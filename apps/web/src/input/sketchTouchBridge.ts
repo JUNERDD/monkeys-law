@@ -1,10 +1,13 @@
 import { CHALK_PALETTE, isSketchConstructKind, recognizeSketchStrokes } from '@monkeys-law/shared';
-import type { PackedPlayer, SketchPoint } from '@monkeys-law/shared';
+import type { BlastZone, PackedPlayer, SketchPoint } from '@monkeys-law/shared';
 import { META_KEY_CODES, isEditableElement } from './keyBindings.js';
 import {
   captureCameraFreezeSnapshot,
+  computeFrozenStrokesShift,
+  projectWithAlignedCameraFreeze,
   projectWithCameraFreeze,
   type CameraFreezeSnapshot,
+  type StrokeCameraFreezeProjection,
 } from './sketchCameraFreeze.js';
 import { appendSampledStrokePoint, clampSketchPoint } from './sketchInputHelpers.js';
 
@@ -33,6 +36,7 @@ export interface SketchFreehandState {
   activeSecondStrokeWindowMs: number;
   drawing: boolean;
   cameraFreeze: CameraFreezeSnapshot | null;
+  activeStrokeCameraFreeze: StrokeCameraFreezeProjection | null;
   completedStrokes: SketchPoint[][];
   activeStroke: SketchPoint[];
 }
@@ -45,6 +49,7 @@ export interface SketchPointerCallbacks {
   readonly startSecondStrokeTimer: (windowMs: number) => void;
   readonly resumeOrCommitPendingStrokes: () => void;
   readonly getLocalPlayer?: () => PackedPlayer | null;
+  readonly getBlastZone?: () => BlastZone | null;
   readonly screenToWorld: (screenX: number, screenY: number) => SketchPoint;
   readonly scheduleDraftSync: () => void;
   readonly flushDraftSyncNow: () => void;
@@ -62,6 +67,7 @@ export function createSketchFreehandState(): SketchFreehandState {
     activeSecondStrokeWindowMs: DESKTOP_SECOND_STROKE_WINDOW_MS,
     drawing: false,
     cameraFreeze: null,
+    activeStrokeCameraFreeze: null,
     completedStrokes: [],
     activeStroke: [],
   };
@@ -73,6 +79,7 @@ export function resetSketchFreehandState(state: SketchFreehandState): void {
   state.activeSecondStrokeWindowMs = DESKTOP_SECOND_STROKE_WINDOW_MS;
   state.drawing = false;
   state.cameraFreeze = null;
+  state.activeStrokeCameraFreeze = null;
   state.completedStrokes = [];
   state.activeStroke = [];
 }
@@ -142,10 +149,31 @@ export function handleSketchPointerDown(
       cb.getLocalPlayer?.() ?? null,
     );
     state.cameraFreeze = snapshot;
+    state.activeStrokeCameraFreeze = { snapshot, offsetX: 0, offsetY: 0 };
     startWorld = { x: snapshot.originWorldX, y: snapshot.originWorldY };
   } else if (state.cameraFreeze) {
-    startWorld = projectWithCameraFreeze(state.cameraFreeze, ev.clientX, ev.clientY);
+    const currentPlayer = cb.getLocalPlayer?.() ?? null;
+    const stroke2Snapshot = captureCameraFreezeSnapshot(
+      ev.clientX,
+      ev.clientY,
+      cb.screenToWorld,
+      currentPlayer,
+    );
+    const shift = computeFrozenStrokesShift(
+      state.completedStrokes,
+      state.cameraFreeze,
+      currentPlayer,
+      cb.getBlastZone?.() ?? null,
+    );
+    const projection: StrokeCameraFreezeProjection = {
+      snapshot: stroke2Snapshot,
+      offsetX: -(shift?.shiftX ?? 0),
+      offsetY: -(shift?.shiftY ?? 0),
+    };
+    state.activeStrokeCameraFreeze = projection;
+    startWorld = projectWithAlignedCameraFreeze(projection, ev.clientX, ev.clientY);
   } else {
+    state.activeStrokeCameraFreeze = null;
     startWorld = cb.screenToWorld(ev.clientX, ev.clientY);
   }
   state.activeStroke = [clampSketchPoint(startWorld)];
@@ -163,9 +191,11 @@ export function handleSketchPointerMove(
   if (!state.drawing) return;
   if (!shouldAcceptSketchPointer(ev, state.touchFreehandActive)) return;
   if (!matchesActiveStrokePointer(state, ev)) return;
-  const raw = state.cameraFreeze
-    ? projectWithCameraFreeze(state.cameraFreeze, ev.clientX, ev.clientY)
-    : cb.screenToWorld(ev.clientX, ev.clientY);
+  const raw = state.activeStrokeCameraFreeze
+    ? projectWithAlignedCameraFreeze(state.activeStrokeCameraFreeze, ev.clientX, ev.clientY)
+    : state.cameraFreeze
+      ? projectWithCameraFreeze(state.cameraFreeze, ev.clientX, ev.clientY)
+      : cb.screenToWorld(ev.clientX, ev.clientY);
   if (appendSampledStrokePoint(state.activeStroke, raw.x, raw.y)) {
     cb.scheduleDraftSync();
   }
@@ -182,6 +212,7 @@ export function handleSketchPointerUp(
   cb.flushDraftSyncNow();
   state.drawing = false;
   state.activeStrokePointerId = null;
+  state.activeStrokeCameraFreeze = null;
   if (state.activeStroke.length < 2) {
     state.activeStroke = [];
     if (state.completedStrokes.length === 0) state.cameraFreeze = null;
@@ -221,6 +252,7 @@ export function handleSketchPointerCancel(
   cb.cancelDraftBatcher();
   state.drawing = false;
   state.activeStrokePointerId = null;
+  state.activeStrokeCameraFreeze = null;
   state.activeStroke = [];
   if (state.completedStrokes.length === 0) state.cameraFreeze = null;
   cb.resumeOrCommitPendingStrokes();

@@ -9,18 +9,22 @@ import { KINGDOM_COLOR, NODE_KIND_ICON_NAME } from './worldMapGeometry.js';
 export interface WorldMapNodeButtonProps {
   readonly node: PveWorldMapNodeDef;
   readonly unlocked: boolean;
+  readonly labelUnlocked?: boolean;
   readonly completed: boolean;
   readonly isCurrent: boolean;
   readonly isSelected: boolean;
+  readonly compact?: boolean;
   readonly onSelectNode: (nodeId: PveWorldMapNodeId) => void;
 }
 
 export function WorldMapNodeButton({
   node,
   unlocked,
+  labelUnlocked,
   completed,
   isCurrent,
   isSelected,
+  compact = false,
   onSelectNode,
 }: WorldMapNodeButtonProps): JSX.Element {
   const { locale, messages } = useI18n();
@@ -28,7 +32,7 @@ export function WorldMapNodeButton({
   const title = pickBilingualText(node.title, node.titleZh, locale);
   const isBigStage = node.kind === 'stage';
   const isTown = node.kind === 'town';
-  const isAvailable = unlocked && !completed;
+  const isAvailable = (labelUnlocked ?? unlocked) && !completed;
   const alwaysShowLabel = isSelected || isCurrent || isAvailable;
 
   return (
@@ -66,7 +70,15 @@ export function WorldMapNodeButton({
         }}
         className={`relative flex items-center justify-center border-[2.5px] ${
           isTown ? 'rounded-[10px]' : 'rounded-full'
-        } ${isBigStage || isTown ? 'h-8 w-8 sm:h-9 sm:w-9' : 'h-7 w-7 sm:h-8 sm:w-8'} ${
+        } ${
+          compact
+            ? isBigStage || isTown
+              ? 'h-7 w-7'
+              : 'h-6 w-6'
+            : isBigStage || isTown
+              ? 'h-8 w-8 sm:h-9 sm:w-9'
+              : 'h-7 w-7 sm:h-8 sm:w-8'
+        } ${
           isTown && unlocked
             ? 'bg-gradient-to-b from-[#4c3410] to-[#231807] text-[#FEF08A]'
             : completed
@@ -109,9 +121,11 @@ export function WorldMapNodeButton({
       <span
         aria-hidden="true"
         data-testid={`map-node-label-${node.id}`}
-        className={`pointer-events-none absolute top-full mt-0.5 whitespace-nowrap rounded-[6px] border-[2px] border-[#181412] bg-[#1e1710] px-2 py-[2px] text-[10px] font-black tracking-[0.02em] text-[#FFFDF5] shadow-[0_2.5px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/55 transition-opacity duration-150 ${
-          alwaysShowLabel ? 'z-30 opacity-100' : 'opacity-0 group-hover:opacity-100'
-        }`}
+        className={`pointer-events-none absolute top-full mt-0.5 whitespace-nowrap rounded-[6px] border-[2px] border-[#181412] bg-[#1e1710] font-black tracking-[0.02em] text-[#FFFDF5] shadow-[0_2.5px_0_#12100e] ring-1 ring-inset ring-[#d4a44a]/55 transition-opacity duration-150 ${
+          compact
+            ? 'max-w-[92px] truncate px-1.5 py-[1px] text-[8.5px]'
+            : 'px-2 py-[2px] text-[10px]'
+        } ${alwaysShowLabel ? 'z-30 opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
       >
         {title}
       </span>

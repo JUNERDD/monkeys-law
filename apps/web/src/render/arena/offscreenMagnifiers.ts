@@ -1,4 +1,6 @@
 import type { PackedArena, PackedPlayer } from '@monkeys-law/shared';
+import { detectTouchCapabilities } from '../../input/touchCapabilities.js';
+import { getActiveInputMode } from '../../ui/mobile/touchHudMode.js';
 import { CANVAS_FONT_BADGE, CANVAS_GOLD, CANVAS_INK, arenaAssets } from '../arenaTheme.js';
 import type { ArenaCamera } from './arenaCamera.js';
 import { isCompactCameraViewport } from './arenaCameraFraming.js';
@@ -14,6 +16,28 @@ export interface OffscreenMagnifierOptions {
   readonly arena?: PackedArena | null;
   readonly touchSafeZones?: boolean;
   readonly localPlayerId?: string | null;
+}
+
+/**
+ * Resolves explicit magnifier options from the live graphics profile and active touch state so
+ * `!showMinimap` PvE cues and bottom touch-corner avoidance stay accurate across `1024x768` iPad
+ * landscape, desktop `showMinimap: false`, and mobile `showMinimap: true`.
+ */
+export function resolveOffscreenMagnifierOptions(
+  profile: { readonly showMinimap: boolean },
+  hasBeltPlane: boolean,
+  arena?: PackedArena | null,
+  localPlayerId?: string | null,
+): OffscreenMagnifierOptions {
+  const inputMode = getActiveInputMode();
+  const { isTouchPrimary } = detectTouchCapabilities();
+  const touchSafeZones = inputMode === 'touch' || (isTouchPrimary && inputMode !== 'gamepad');
+  return {
+    showMinimap: hasBeltPlane ? false : profile.showMinimap,
+    touchSafeZones,
+    ...(arena !== undefined ? { arena } : {}),
+    ...(localPlayerId !== undefined ? { localPlayerId } : {}),
+  };
 }
 
 const MAX_OFFSCREEN_PVE_MINION_CUES = 4;

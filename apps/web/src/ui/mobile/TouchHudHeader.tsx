@@ -96,7 +96,7 @@ function TouchHudHeaderInner({
       }}
       className="va-hud-contain pointer-events-none fixed inset-x-0 top-0 z-35 flex flex-col"
     >
-      <div className="pointer-events-auto flex min-h-[40px] items-center gap-1.5 border-b-[2.5px] border-[#181412] bg-[#111a14]/95 px-1.5 py-1 shadow-[0_3px_0_#12100e]">
+      <div className="pointer-events-auto flex min-h-[40px] items-center gap-1 border-b-[2.5px] border-[#181412] bg-[#111a14]/95 px-1.5 py-1 shadow-[0_3px_0_#12100e] min-[480px]:gap-1.5">
         {onOpenMatchMenu && (
           <button
             type="button"
@@ -107,9 +107,9 @@ function TouchHudHeaderInner({
             }}
             title={messages.matchMenu.buttonTitle}
             aria-label={messages.matchMenu.buttonTitle}
-            className="va-hardware-switch inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#F4C430]"
+            className="va-hardware-switch inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#F4C430] min-[480px]:h-8 min-[480px]:w-8"
           >
-            <ArenaIcon name="menu" size={15} />
+            <ArenaIcon name="menu" size={14} />
           </button>
         )}
 
@@ -135,7 +135,7 @@ function TouchHudHeaderInner({
           {!isBeltScrollHud && (
             <div
               data-testid="touch-hud-timer"
-              className={`flex h-7 items-center gap-1 rounded-lg border-[2px] border-[#181412] px-1.5 text-[10px] font-black leading-none tabular-nums shadow-[0_2px_0_#12100e] ${
+              className={`flex h-7 items-center gap-0.5 rounded-lg border-[2px] border-[#181412] px-1 text-[9.5px] font-black leading-none tabular-nums shadow-[0_2px_0_#12100e] min-[480px]:gap-1 min-[480px]:px-1.5 min-[480px]:text-[10px] ${
                 isDangerClock ? 'bg-[#451215] text-[#FFE4E6]' : 'bg-[#17251d] text-[#F4D474]'
               }`}
               style={{ fontFamily: 'var(--font-display)' }}
@@ -162,7 +162,7 @@ function TouchHudHeaderInner({
               setRulesDrawerOpen((open) => !open);
               ev.currentTarget.blur();
             }}
-            className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg border-[2px] border-[#181412] px-2 text-[10px] font-black leading-none shadow-[0_2px_0_#12100e] ${
+            className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg border-[2px] border-[#181412] px-1.5 text-[9.5px] font-black leading-none shadow-[0_2px_0_#12100e] min-[480px]:px-2 min-[480px]:text-[10px] ${
               rulesDrawerOpen
                 ? 'bg-[#F4C430] text-[#181412]'
                 : activeRules.length > 0

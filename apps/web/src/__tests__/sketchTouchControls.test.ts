@@ -624,6 +624,165 @@ describe('PR4 T3.3: First-stroke camera snapshot freeze & 440px commit clamp', (
     expect(clampedRec!.bounds.centerX).toBeCloseTo(100 + SKETCH_MAX_COMMIT_DISTANCE_PX, 3);
     ctrl.detach();
   });
+
+  it('keeps 2-stroke ranged + scope aligned with 0px tear across auto-camera zoom changes and global-camera walks (camDelta !== playerDelta)', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(15_000);
+    vi.stubGlobal('PointerEvent', FakePointerEvent);
+    const { win, canvas } = createMockDomEnv();
+    const commits: SketchCommitPayload[] = [];
+
+    let camWorldX = 200;
+    let camWorldY = 0;
+    let activeScale = 0.8;
+    const centerX = 400;
+    const centerY = 200;
+    const screenToWorld = (sx: number, sy: number) => ({
+      x: camWorldX + (sx - centerX) / activeScale,
+      y: camWorldY + (sy - centerY) / activeScale,
+    });
+    const worldToScreen = (wx: number, wy: number) => ({
+      x: centerX + (wx - camWorldX) * activeScale,
+      y: centerY + (wy - camWorldY) * activeScale,
+    });
+
+    let player = makePlayer({ x: 0, y: 0, chalk: 95 });
+    const ctrl = new SketchInputController({
+      isEnabled: () => true,
+      getActivePhase: () => 'ROUND_ACTIVE',
+      getLocalPlayer: () => player,
+      getStagePlatforms: () => [],
+      getBlastZone: () => ({ left: -1200, right: 1200, top: -900, bottom: 900 }),
+      screenToWorld,
+      onCommitSketch: (p) => commits.push(p),
+      onSuppressMouseAttack: vi.fn(),
+    });
+    ctrl.attach(win as unknown as Window, canvas as unknown as HTMLElement);
+    ctrl.setTouchFreehandActive(true);
+
+    // Case A: 'auto' camera zooms 0.8 -> 1.0 and pans +150 while player walks +300
+    const s1a = worldToScreen(40, 60);
+    const s1b = worldToScreen(40, 0);
+    const s1c = worldToScreen(160, 0);
+    canvas.dispatch('pointerdown', {
+      pointerType: 'touch',
+      pointerId: 41,
+      button: 0,
+      clientX: s1a.x,
+      clientY: s1a.y,
+    });
+    win.dispatch('pointermove', {
+      pointerType: 'touch',
+      pointerId: 41,
+      clientX: s1b.x,
+      clientY: s1b.y,
+    });
+    win.dispatch('pointermove', {
+      pointerType: 'touch',
+      pointerId: 41,
+      clientX: s1c.x,
+      clientY: s1c.y,
+    });
+    win.dispatch('pointerup', { pointerType: 'touch', pointerId: 41, button: 0 });
+    expect(commits).toHaveLength(0);
+
+    // Player walks +300; 'auto' camera pans only +150 and zooms 0.8 -> 1.0
+    vi.advanceTimersByTime(250);
+    player = makePlayer({ x: 300, y: 0, chalk: 95 });
+    camWorldX = 350;
+    activeScale = 1.0;
+
+    // Draw Stroke 2 directly over rendered Stroke 1's shifted world position (+300) on screen
+    const s2a = worldToScreen(76 + 300, -22);
+    const s2b = worldToScreen(118 + 300, -22);
+    canvas.dispatch('pointerdown', {
+      pointerType: 'touch',
+      pointerId: 42,
+      button: 0,
+      clientX: s2a.x,
+      clientY: s2a.y,
+    });
+    // Live camera moves further mid-Stroke-2; Stroke 2's own snapshot remains frozen!
+    camWorldX = 480;
+    activeScale = 1.2;
+    win.dispatch('pointermove', {
+      pointerType: 'touch',
+      pointerId: 42,
+      clientX: s2b.x,
+      clientY: s2b.y,
+    });
+    win.dispatch('pointerup', { pointerType: 'touch', pointerId: 42, button: 0 });
+
+    expect(commits).toHaveLength(1);
+    const autoRec = recognizeSketchStrokes(commits[0]!.strokes!);
+    expect(autoRec?.kind).toBe('ranged');
+    expect(autoRec?.attachment).toBe('scope');
+    expect(autoRec?.weaponKind).toBe('railgun');
+    expect(autoRec?.bounds.width).toBeCloseTo(120, 1);
+    expect(autoRec?.bounds.centerX).toBeCloseTo(400, 1);
+
+    // Case B: 'global' camera (camDelta === 0, scale fixed at 0.8) while player walks +300
+    camWorldX = 200;
+    camWorldY = 0;
+    activeScale = 0.8;
+    player = makePlayer({ x: 0, y: 0, chalk: 95 });
+    ctrl.setTouchFreehandActive(true);
+
+    const g1a = worldToScreen(40, 60);
+    const g1b = worldToScreen(40, 0);
+    const g1c = worldToScreen(160, 0);
+    canvas.dispatch('pointerdown', {
+      pointerType: 'touch',
+      pointerId: 51,
+      button: 0,
+      clientX: g1a.x,
+      clientY: g1a.y,
+    });
+    win.dispatch('pointermove', {
+      pointerType: 'touch',
+      pointerId: 51,
+      clientX: g1b.x,
+      clientY: g1b.y,
+    });
+    win.dispatch('pointermove', {
+      pointerType: 'touch',
+      pointerId: 51,
+      clientX: g1c.x,
+      clientY: g1c.y,
+    });
+    win.dispatch('pointerup', { pointerType: 'touch', pointerId: 51, button: 0 });
+    expect(commits).toHaveLength(1);
+
+    // Player walks +300 while global camera stays completely stationary (camDelta === 0)
+    vi.advanceTimersByTime(250);
+    player = makePlayer({ x: 300, y: 0, chalk: 95 });
+    const g2a = worldToScreen(76 + 300, -22);
+    const g2b = worldToScreen(118 + 300, -22);
+    canvas.dispatch('pointerdown', {
+      pointerType: 'touch',
+      pointerId: 52,
+      button: 0,
+      clientX: g2a.x,
+      clientY: g2a.y,
+    });
+    win.dispatch('pointermove', {
+      pointerType: 'touch',
+      pointerId: 52,
+      clientX: g2b.x,
+      clientY: g2b.y,
+    });
+    win.dispatch('pointerup', { pointerType: 'touch', pointerId: 52, button: 0 });
+
+    expect(commits).toHaveLength(2);
+    const globalRec = recognizeSketchStrokes(commits[1]!.strokes!);
+    expect(globalRec?.kind).toBe('ranged');
+    expect(globalRec?.attachment).toBe('scope');
+    expect(globalRec?.weaponKind).toBe('railgun');
+    expect(globalRec?.bounds.width).toBeCloseTo(120, 1);
+    expect(globalRec?.bounds.centerX).toBeCloseTo(400, 1);
+
+    ctrl.detach();
+  });
 });
 
 describe('PR4 T3.3: SketchTouchControls 3-state gesture machine, attachments, color, and unmount cleanup', () => {
