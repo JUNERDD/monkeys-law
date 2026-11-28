@@ -8,9 +8,16 @@ import type {
 } from '@monkeys-law/shared';
 import { clearAirWallBarrierState } from './arena/airWallBarrierDraw.js';
 import { ArenaCamera } from './arena/arenaCamera.js';
+import {
+  acquireOpaque2dContext,
+  applyArenaCanvasResolution,
+  clearArenaQualityCaches,
+  disposeArenaRendererResources,
+} from './arena/arenaCanvasLifecycle.js';
 import { renderArenaPasses } from './arena/arenaRenderPasses.js';
 import { ArenaSensoryState } from './arena/arenaSensoryState.js';
 import { CanvasRectCache } from './arena/canvasRectCache.js';
+import { warmVfxSpriteCaches } from './arena/decalSpriteCache.js';
 import { GroundDecalPool } from './arena/groundDecalPool.js';
 import { KoEffectsDirector } from './arena/koEffectsDirector.js';
 import { LocalFeedbackController } from './arena/localFeedbackFx.js';
@@ -36,21 +43,10 @@ import {
   resolveGraphicsProfile,
 } from './graphicsSettings.js';
 import { MascotSpringStore } from './mascotDraw.js';
-import { clearBeltScrollRoadCache } from './arena/beltScrollBackdrop.js';
-import { clearVfxSpriteCaches, warmVfxSpriteCaches } from './arena/decalSpriteCache.js';
-import { clearStaticPlatformCache } from './props/platformSpriteCache.js';
 import { clearSketchSpriteCache } from './sketch/sketchSpriteCache.js';
 
 export { CAMERA_MODES, DEFAULT_CAMERA_MODE };
 export type { ArenaRenderer, CameraMode, ResolvedGraphicsProfile, ViewportSafeInsets };
-
-function acquireOpaque2dContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
-  try {
-    return canvas.getContext('2d', { alpha: false }) ?? canvas.getContext('2d');
-  } catch {
-    return canvas.getContext('2d');
-  }
-}
 
 /** 60fps 2.5D Arcade Canvas Renderer with adaptive scaling, cached cel-vector scenes & zero-GC FX. */
 export class CanvasArenaRenderer implements ArenaRenderer {
@@ -111,14 +107,14 @@ export class CanvasArenaRenderer implements ArenaRenderer {
   }
 
   private applyCanvasResolution(): void {
-    const maxDpr = Math.max(1, this.graphicsProfile.maxDpr);
-    const resScale = Number.isFinite(this.graphicsProfile.resolutionScale)
-      ? Math.max(0.5, this.graphicsProfile.resolutionScale)
-      : 1;
-    this.dpr = Math.max(0.5, clamp(this.rawDpr, 1, maxDpr) * resScale);
-    this.canvas.width = Math.max(1, Math.round(this.camera.width * this.dpr));
-    this.canvas.height = Math.max(1, Math.round(this.camera.height * this.dpr));
-    this.rectCache.invalidate();
+    this.dpr = applyArenaCanvasResolution(
+      this.canvas,
+      this.camera.width,
+      this.camera.height,
+      this.rawDpr,
+      this.graphicsProfile,
+      this.rectCache,
+    );
   }
 
   resize(width: number, height: number, dpr?: number): void {
@@ -141,9 +137,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
       this.applyCanvasResolution();
     }
     if (prev.spriteCacheMaxScale !== profile.spriteCacheMaxScale || prev.tier !== profile.tier) {
-      clearStaticPlatformCache(this.ctx);
-      clearBeltScrollRoadCache(this.ctx);
-      clearVfxSpriteCaches();
+      clearArenaQualityCaches(this.ctx);
     }
   }
 
@@ -234,10 +228,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
 
   dispose(): void {
     this.clearEffects();
-    clearStaticPlatformCache(this.ctx);
-    clearBeltScrollRoadCache(this.ctx);
-    clearVfxSpriteCaches();
-    this.rectCache.dispose();
+    disposeArenaRendererResources(this.ctx, this.rectCache);
   }
 
   render(

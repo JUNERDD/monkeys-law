@@ -21,5 +21,9 @@ export const ZH_CN_MOBILE_MESSAGES: MobileMessages = {
       manualCopyHint: '当前环境无法自动复制，请长按选中下方链接手动复制。',
       shareUrlAria: '可分享的规则牌组链接',
     },
+    graphics: {
+      highRefreshLabel: '高刷模式 (120Hz)',
+      highRefreshDesc: '在 120Hz 及以上移动端屏幕上解除 60fps 分频限制（会增加耗电与发热）。',
+    },
   },
 };

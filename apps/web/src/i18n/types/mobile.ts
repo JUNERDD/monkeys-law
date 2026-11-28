@@ -19,5 +19,9 @@ export interface MobileMessages {
       readonly manualCopyHint: string;
       readonly shareUrlAria: string;
     };
+    readonly graphics: {
+      readonly highRefreshLabel: string;
+      readonly highRefreshDesc: string;
+    };
   };
 }

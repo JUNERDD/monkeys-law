@@ -21,5 +21,10 @@ export const EN_MOBILE_MESSAGES: MobileMessages = {
       manualCopyHint: 'Clipboard unavailable — select and copy the link below.',
       shareUrlAria: 'Shareable rule deck link',
     },
+    graphics: {
+      highRefreshLabel: 'High Refresh Rate (120Hz)',
+      highRefreshDesc:
+        'Render at native 120Hz+ on mobile displays instead of 60fps pacing (uses more battery and heat).',
+    },
   },
 };

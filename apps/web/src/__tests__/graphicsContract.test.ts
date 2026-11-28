@@ -6,8 +6,11 @@ import {
   GRAPHICS_PRESETS,
   GRAPHICS_QUALITY_TIERS,
   GRAPHICS_SETTINGS_STORAGE_KEY,
+  MOBILE_MAX_DPR,
   areResolvedGraphicsProfilesEqual,
   detectHardwareQualityTier,
+  isMobileAppleGpu,
+  isMobileGraphicsDevice,
   normalizeGraphicsSettings,
   probeHardwareCapabilities,
   readStoredGraphicsSettings,
@@ -61,6 +64,7 @@ describe('graphicsSettings contract', () => {
     expect(GRAPHICS_PRESETS).toEqual(['auto', 'high', 'medium', 'low']);
     expect(GRAPHICS_QUALITY_TIERS).toEqual(['high', 'medium', 'low']);
     expect(GRAPHICS_SETTINGS_STORAGE_KEY).toBe('monkeys-law:graphics-settings:v2');
+    expect(Object.isFrozen(DEFAULT_GRAPHICS_SETTINGS)).toBe(true);
     expect(DEFAULT_GRAPHICS_SETTINGS).toEqual({
       preset: 'auto',
       particles: true,
@@ -69,6 +73,7 @@ describe('graphicsSettings contract', () => {
       showMinimap: true,
       showFps: true,
       showPacketLoss: true,
+      highRefreshMode: false,
     });
   });
 
@@ -135,6 +140,71 @@ describe('graphicsSettings contract', () => {
         webglRenderer: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4070)',
       }),
     ).toBe('high');
+
+    // macOS Safari Apple Silicon desktop (`Apple GPU`, maxTouchPoints=0) MUST retain 'high'
+    const macDesktopSafari = {
+      hardwareConcurrency: 10,
+      deviceMemory: 16,
+      devicePixelRatio: 2,
+      maxTouchPoints: 0,
+      coarsePointer: false,
+      viewportWidth: 1512,
+      viewportHeight: 982,
+      userAgent:
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15',
+      webglRenderer: 'Apple GPU',
+    };
+    expect(isMobileAppleGpu(macDesktopSafari)).toBe(false);
+    expect(isMobileGraphicsDevice(macDesktopSafari)).toBe(false);
+    expect(detectHardwareQualityTier(macDesktopSafari)).toBe('high');
+
+    // iPadOS with Magic Keyboard (desktop Safari UA + fine pointer, but Apple GPU + maxTouchPoints > 0) -> 'medium'
+    const ipadMagicKeyboard = {
+      hardwareConcurrency: 8,
+      deviceMemory: 8,
+      devicePixelRatio: 2,
+      maxTouchPoints: 5,
+      coarsePointer: false,
+      viewportWidth: 1194,
+      viewportHeight: 834,
+      userAgent:
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15',
+      webglRenderer: 'Apple GPU',
+    };
+    expect(isMobileAppleGpu(ipadMagicKeyboard)).toBe(true);
+    expect(isMobileGraphicsDevice(ipadMagicKeyboard)).toBe(true);
+    expect(detectHardwareQualityTier(ipadMagicKeyboard)).toBe('medium');
+
+    // iPhone Safari -> 'medium' (or 'low' on 4-core/<=4GB)
+    const iphoneSample = {
+      hardwareConcurrency: 6,
+      devicePixelRatio: 3,
+      maxTouchPoints: 5,
+      coarsePointer: true,
+      viewportWidth: 844,
+      viewportHeight: 390,
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15',
+      webglRenderer: 'Apple GPU',
+    };
+    expect(isMobileAppleGpu(iphoneSample)).toBe(true);
+    expect(isMobileGraphicsDevice(iphoneSample)).toBe(true);
+    expect(detectHardwareQualityTier(iphoneSample)).toBe('medium');
+    expect(detectHardwareQualityTier({ ...iphoneSample, hardwareConcurrency: 4 })).toBe('low');
+
+    // Windows touchscreen laptop retains desktop classification
+    const winTouchLaptop = {
+      hardwareConcurrency: 12,
+      deviceMemory: 16,
+      devicePixelRatio: 1.5,
+      maxTouchPoints: 10,
+      coarsePointer: false,
+      viewportWidth: 1920,
+      viewportHeight: 1080,
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0',
+      webglRenderer: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4060)',
+    };
+    expect(isMobileGraphicsDevice(winTouchLaptop)).toBe(false);
+    expect(detectHardwareQualityTier(winTouchLaptop)).toBe('high');
   });
 
   it('resolves tier profiles accurately and applies user toggle overrides', () => {
@@ -211,6 +281,28 @@ describe('graphicsSettings contract', () => {
       showPacketLoss: false,
       spriteCacheMaxScale: 1.35,
     });
+
+    // Mobile clamps maxDpr <= 1.5 across ALL presets while preserving tighter particle caps (56 / 20)
+    const mobileHigh = resolveGraphicsProfile(
+      { ...DEFAULT_GRAPHICS_SETTINGS, preset: 'high' },
+      'high',
+      { isMobile: true },
+    );
+    const mobileMed = resolveGraphicsProfile(
+      { ...DEFAULT_GRAPHICS_SETTINGS, preset: 'medium' },
+      'medium',
+      { isMobile: true },
+    );
+    const mobileLow = resolveGraphicsProfile(
+      { ...DEFAULT_GRAPHICS_SETTINGS, preset: 'low' },
+      'low',
+      { isMobile: true },
+    );
+    expect(mobileHigh.maxDpr).toBe(MOBILE_MAX_DPR);
+    expect(mobileMed.maxDpr).toBe(1.25);
+    expect(mobileMed.particleCap).toBe(56);
+    expect(mobileLow.maxDpr).toBe(1);
+    expect(mobileLow.particleCap).toBe(20);
   });
 
   it('normalizes malformed settings, migrates legacy v1 storage, and persists cleanly via StorageLike', () => {
@@ -252,6 +344,7 @@ describe('graphicsSettings contract', () => {
       showMinimap: false,
       showFps: true,
       showPacketLoss: true,
+      highRefreshMode: false,
     });
 
     const storage = createMemoryStorage();
@@ -263,9 +356,32 @@ describe('graphicsSettings contract', () => {
       showMinimap: false,
       showFps: false,
       showPacketLoss: false,
+      highRefreshMode: true,
     };
     writeStoredGraphicsSettings(custom, storage);
     expect(readStoredGraphicsSettings(storage)).toEqual(custom);
+
+    // Mobile defaults showMinimap & showFps to false ONLY when no persisted v2 settings exist
+    const freshMobileStorage = createMemoryStorage();
+    expect(readStoredGraphicsSettings(freshMobileStorage, { isMobile: true })).toEqual({
+      ...DEFAULT_GRAPHICS_SETTINGS,
+      showMinimap: false,
+      showFps: false,
+    });
+    expect(DEFAULT_GRAPHICS_SETTINGS.showMinimap).toBe(true);
+    expect(DEFAULT_GRAPHICS_SETTINGS.showFps).toBe(true);
+
+    // Persisted v2 settings on mobile are honored verbatim without overwriting showMinimap/showFps
+    writeStoredGraphicsSettings(
+      { ...DEFAULT_GRAPHICS_SETTINGS, showMinimap: true, showFps: true, highRefreshMode: true },
+      freshMobileStorage,
+    );
+    expect(readStoredGraphicsSettings(freshMobileStorage, { isMobile: true })).toEqual({
+      ...DEFAULT_GRAPHICS_SETTINGS,
+      showMinimap: true,
+      showFps: true,
+      highRefreshMode: true,
+    });
 
     storage.setItem(GRAPHICS_SETTINGS_STORAGE_KEY, '{corrupt json');
     expect(readStoredGraphicsSettings(storage)).toEqual(DEFAULT_GRAPHICS_SETTINGS);
@@ -429,5 +545,57 @@ describe('FpsGovernor hysteresis contract', () => {
     partialRenderer.setCurrentFps?.(60);
     partialRenderer.setPacketLossPct?.(0.5);
     expect(partialRenderer.getGraphicsProfile?.()).toEqual(profile);
+  });
+
+  it('gates upgrades on allowUpgrade, decouples intentional 60fps pacing from downgrades, and supports resetFrameTimers()', () => {
+    const gov = new FpsGovernor('low', { maxTier: 'medium' });
+
+    // 10s of fast 8ms frames with allowUpgrade=false must never promote tier
+    let now = 0;
+    for (let i = 0; i < 1250; i++) {
+      now += 8;
+      const snap = gov.recordFrame(8, now, false, { allowUpgrade: false });
+      expect(snap.effectiveTier).toBe('low');
+      expect(snap.tierChanged).toBe(false);
+    }
+
+    // Enabling allowUpgrade requires a full fresh 8000ms sustain before stepping up
+    for (let i = 0; i < 900; i++) {
+      now += 8;
+      expect(gov.recordFrame(8, now, false, { allowUpgrade: true }).effectiveTier).toBe('low');
+    }
+    let promoted = false;
+    for (let i = 0; i < 200; i++) {
+      now += 8;
+      const snap = gov.recordFrame(8, now, false, { allowUpgrade: true });
+      if (snap.tierChanged && snap.effectiveTier === 'medium') promoted = true;
+    }
+    expect(promoted).toBe(true);
+
+    // Under intentional 60fps pacing (pacedTargetFrameMs = 16.67), 20.5ms EMA jitter does NOT downgrade
+    const pacedGov = new FpsGovernor('medium', { maxTier: 'medium' });
+    let t = 0;
+    for (let i = 0; i < 250; i++) {
+      t += 20.5;
+      const snap = pacedGov.recordFrame(20.5, t, false, {
+        allowUpgrade: true,
+        pacedTargetFrameMs: 1000 / 60,
+      });
+      expect(snap.effectiveTier).toBe('medium');
+    }
+    // Resetting frame timers preserves tier while clearing accumulated pressure
+    pacedGov.resetFrameTimers();
+    expect(pacedGov.getSnapshot().effectiveTier).toBe('medium');
+    expect(pacedGov.getSnapshot().fps).toBe(60);
+
+    // Genuine sustained 28ms slowdowns still downgrade to 'low' even when paced
+    for (let i = 0; i < 120; i++) {
+      t += 28;
+      pacedGov.recordFrame(28, t, false, {
+        allowUpgrade: true,
+        pacedTargetFrameMs: 1000 / 60,
+      });
+    }
+    expect(pacedGov.getSnapshot().effectiveTier).toBe('low');
   });
 });

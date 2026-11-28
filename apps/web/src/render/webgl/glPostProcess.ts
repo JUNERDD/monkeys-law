@@ -1,24 +1,21 @@
 import type { SensoryEvent } from '@monkeys-law/shared';
-import {
-  createProgram,
-  createRenderTarget,
-  destroyRenderTarget,
-  resizeRenderTarget,
-} from './glContext.js';
 import type { GlRenderTarget } from './glContext.js';
 import type { GlInstancedBatch } from './glInstancedBatch.js';
-import { parseCssColorInto } from './glSceneExtract.js';
+import {
+  SHOCKWAVE_STRIDE,
+  allocateBloomTargets,
+  allocateBloomTargetsSafely,
+  createPostProcessCoreResources,
+  destroyBloomTargets,
+  packShockwavesIntoUniforms,
+  resizeBloomTargets,
+  uploadCompositeTintAndVignette,
+} from './glPostProcessTargets.js';
+import type { ProgramQuad, TargetTriple } from './glPostProcessTargets.js';
 import type { WorldToUvTransform } from './glSceneExtract.js';
 import { dispatchPostProcessSensoryEvents } from './glSensoryEvents.js';
 import type { PostProcessEventTarget } from './glSensoryEvents.js';
-import {
-  COMPOSITE_FRAG_SRC,
-  FULLSCREEN_VERT_SRC,
-  KAWASE_DOWN_FRAG_SRC,
-  KAWASE_UP_FRAG_SRC,
-  MAX_SHOCKWAVES,
-  PASSTHROUGH_BLIT_FRAG_SRC,
-} from './glShaders.js';
+import { MAX_SHOCKWAVES } from './glShaders.js';
 
 export interface CompositePassOptions {
   readonly sceneTexture: WebGLTexture;
@@ -31,20 +28,8 @@ export interface CompositePassOptions {
   readonly themeTint: string | null;
 }
 
-type ProgramQuad = [WebGLProgram, WebGLProgram, WebGLProgram, WebGLProgram];
-type TargetTriple = [GlRenderTarget, GlRenderTarget, GlRenderTarget];
-
-const SW_STRIDE = 8; // [worldX, worldY, age, duration, startRad, endRad, strength, thickness]
+const SW_STRIDE = SHOCKWAVE_STRIDE;
 const CHROMA_DECAY_SEC = 0.18;
-const COMP_UNIFORMS =
-  'uScene,uBloom,uAspect,uBloomIntensity,uChromaStrength,uLightTint,uVignette,uShockwaveCount,uShockwaves,uShockwaveParams'.split(
-    ',',
-  );
-const KAWASE_UNIFORMS = [
-  ['Tex', 'uTex'],
-  ['HalfPx', 'uHalfPixel'],
-  ['Offset', 'uOffset'],
-] as const;
 
 /**
  * Half-res Emissive FBO + 2-pass Dual-Kawase bloom + up to 4 concurrent radial shockwaves
@@ -54,6 +39,7 @@ export class GlPostProcessPipeline implements PostProcessEventTarget {
   private programs: ProgramQuad | null = null;
   private fullscreenVao: WebGLVertexArrayObject | null = null;
   private targets: TargetTriple | null = null;
+  private targetsAllocationFailed = false;
   private locs: Record<string, WebGLUniformLocation | null> = {};
 
   private readonly swActive = new Uint8Array(MAX_SHOCKWAVES);
@@ -67,74 +53,98 @@ export class GlPostProcessPipeline implements PostProcessEventTarget {
   private chromaRemainingSec = 0;
   private chromaDurationSec = CHROMA_DECAY_SEC;
 
-  constructor(gl: WebGL2RenderingContext, backingWidth: number, backingHeight: number) {
-    this.initGpuResources(gl, backingWidth, backingHeight);
+  constructor(
+    gl: WebGL2RenderingContext,
+    backingWidth: number,
+    backingHeight: number,
+    allocateTargets = true,
+  ) {
+    this.initGpuResources(gl, backingWidth, backingHeight, allocateTargets, true);
   }
 
-  private initGpuResources(gl: WebGL2RenderingContext, bw: number, bh: number): void {
-    const progs: WebGLProgram[] = [];
-    const rts: GlRenderTarget[] = [];
-    try {
-      for (const frag of [
-        PASSTHROUGH_BLIT_FRAG_SRC,
-        KAWASE_DOWN_FRAG_SRC,
-        KAWASE_UP_FRAG_SRC,
-        COMPOSITE_FRAG_SRC,
-      ]) {
-        progs.push(createProgram(gl, FULLSCREEN_VERT_SRC, frag));
-      }
-      this.fullscreenVao = gl.createVertexArray();
-      if (!this.fullscreenVao) throw new Error('Failed to allocate WebGL2 fullscreen VAO');
+  private initGpuResources(
+    gl: WebGL2RenderingContext,
+    bw: number,
+    bh: number,
+    allocateTargets: boolean,
+    throwOnTargetFailure: boolean,
+  ): void {
+    const core = createPostProcessCoreResources(gl);
+    this.programs = core.programs;
+    this.fullscreenVao = core.fullscreenVao;
+    this.locs = core.locs;
+    this.targetsAllocationFailed = false;
 
-      const hw = Math.max(1, bw >> 1);
-      const hh = Math.max(1, bh >> 1);
-      rts.push(
-        createRenderTarget(gl, hw, hh),
-        createRenderTarget(gl, Math.max(1, bw >> 2), Math.max(1, bh >> 2)),
-        createRenderTarget(gl, hw, hh),
-      );
-      const quad = progs as ProgramQuad;
-      this.programs = quad;
-      this.targets = rts as TargetTriple;
-      const map: Record<string, WebGLUniformLocation | null> = {
-        blitScene: gl.getUniformLocation(quad[0], 'uScene'),
-      };
-      for (const [k, glName] of KAWASE_UNIFORMS) {
-        map[`down${k}`] = gl.getUniformLocation(quad[1], glName);
-        map[`up${k}`] = gl.getUniformLocation(quad[2], glName);
-      }
-      for (const name of COMP_UNIFORMS) map[name] = gl.getUniformLocation(quad[3], name);
-      this.locs = map;
-    } catch (err) {
-      for (const rt of rts) destroyRenderTarget(gl, rt);
-      if (this.fullscreenVao) gl.deleteVertexArray(this.fullscreenVao);
-      for (const p of progs) gl.deleteProgram(p);
-      this.fullscreenVao = this.programs = this.targets = null;
-      throw err;
+    if (!allocateTargets) {
+      this.targets = null;
+      return;
     }
+
+    if (throwOnTargetFailure) {
+      try {
+        this.targets = allocateBloomTargets(gl, bw, bh);
+      } catch (err) {
+        gl.deleteVertexArray(core.fullscreenVao);
+        for (const p of core.programs) gl.deleteProgram(p);
+        this.fullscreenVao = this.programs = this.targets = null;
+        throw err;
+      }
+      return;
+    }
+
+    const allocated = allocateBloomTargetsSafely(gl, bw, bh);
+    this.targets = allocated;
+    this.targetsAllocationFailed = allocated === null;
+  }
+
+  hasTargets(): boolean {
+    return this.targets !== null;
+  }
+
+  /** Releases all 3 Bloom FBOs and textures while retaining shader programs for fast-blit mode. */
+  releaseTargets(gl: WebGL2RenderingContext): void {
+    if (this.targets) {
+      destroyBloomTargets(gl, this.targets);
+      this.targets = null;
+    }
+    this.targetsAllocationFailed = false;
+  }
+
+  /** Lazily allocates (or resizes) the 3 Bloom FBOs; returns false on failure for clean fast-blit fallback. */
+  ensureTargets(gl: WebGL2RenderingContext, bw: number, bh: number): boolean {
+    if (!this.programs || !this.fullscreenVao) return false;
+    if (this.targets) {
+      resizeBloomTargets(gl, this.targets, bw, bh);
+      return true;
+    }
+    const allocated = allocateBloomTargetsSafely(gl, bw, bh);
+    if (!allocated) {
+      this.targetsAllocationFailed = true;
+      return false;
+    }
+    this.targets = allocated;
+    this.targetsAllocationFailed = false;
+    return true;
   }
 
   resize(gl: WebGL2RenderingContext, bw: number, bh: number): void {
+    this.targetsAllocationFailed = false;
     if (!this.targets) return;
-    const hw = Math.max(1, bw >> 1);
-    const hh = Math.max(1, bh >> 1);
-    resizeRenderTarget(gl, this.targets[0], hw, hh);
-    resizeRenderTarget(gl, this.targets[1], Math.max(1, bw >> 2), Math.max(1, bh >> 2));
-    resizeRenderTarget(gl, this.targets[2], hw, hh);
+    resizeBloomTargets(gl, this.targets, bw, bh);
   }
 
-  rebuild(gl: WebGL2RenderingContext, bw: number, bh: number): void {
+  rebuild(gl: WebGL2RenderingContext, bw: number, bh: number, allocateTargets = true): void {
     this.programs = null;
     this.targets = null;
     this.fullscreenVao = null;
-    this.initGpuResources(gl, bw, bh);
+    this.targetsAllocationFailed = false;
+    this.initGpuResources(gl, bw, bh, allocateTargets, false);
   }
 
   dispose(gl: WebGL2RenderingContext): void {
-    if (this.targets) for (const t of this.targets) destroyRenderTarget(gl, t);
+    this.releaseTargets(gl);
     if (this.fullscreenVao) gl.deleteVertexArray(this.fullscreenVao);
     if (this.programs) for (const p of this.programs) gl.deleteProgram(p);
-    this.targets = null;
     this.fullscreenVao = null;
     this.programs = null;
   }
@@ -241,7 +251,11 @@ export class GlPostProcessPipeline implements PostProcessEventTarget {
   }
 
   renderHighTier(gl: WebGL2RenderingContext, opts: CompositePassOptions): void {
-    if (!this.programs || !this.targets || !this.fullscreenVao) {
+    if (!this.programs || !this.fullscreenVao) return;
+    if (!this.targets && !this.targetsAllocationFailed) {
+      this.ensureTargets(gl, opts.backingWidth, opts.backingHeight);
+    }
+    if (!this.targets) {
       this.renderFastBlit(gl, opts.sceneTexture, opts.backingWidth, opts.backingHeight);
       return;
     }
@@ -259,7 +273,14 @@ export class GlPostProcessPipeline implements PostProcessEventTarget {
     this.runKawasePass(gl, downProg, 'down', emissive, quarter, 1.15);
     this.runKawasePass(gl, upProg, 'up', quarter, half, 1.25);
 
-    const activeSw = this.packShockwaves(opts.transform);
+    const activeSw = packShockwavesIntoUniforms(
+      opts.transform,
+      this.swActive,
+      this.swSlots,
+      this.swRimGlow,
+      this.shockwaveData,
+      this.shockwaveParams,
+    );
     const l = this.locs;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, Math.max(1, opts.backingWidth), Math.max(1, opts.backingHeight));
@@ -273,7 +294,15 @@ export class GlPostProcessPipeline implements PostProcessEventTarget {
     gl.uniform1f(l.uAspect ?? null, opts.backingWidth / Math.max(1, opts.backingHeight));
     gl.uniform1f(l.uBloomIntensity ?? null, 0.46);
     gl.uniform1f(l.uChromaStrength ?? null, this.getChromaStrength());
-    this.uploadTintAndVignette(gl, opts);
+    uploadCompositeTintAndVignette(
+      gl,
+      this.locs,
+      opts.instancedBatch.ambientTint,
+      opts.themeTint,
+      opts.enableVignette,
+      opts.vignetteColor,
+      this.colorScratch,
+    );
     gl.uniform1i(l.uShockwaveCount ?? null, activeSw);
     if (activeSw > 0) {
       gl.uniform4fv(l.uShockwaves ?? null, this.shockwaveData);
@@ -281,47 +310,5 @@ export class GlPostProcessPipeline implements PostProcessEventTarget {
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
-  }
-
-  private packShockwaves(t: WorldToUvTransform): number {
-    let n = 0;
-    const sw = this.swSlots;
-    const d = this.shockwaveData;
-    const pr = this.shockwaveParams;
-    for (let i = 0; i < MAX_SHOCKWAVES; i++) {
-      if (this.swActive[i] === 0) continue;
-      const o = i * SW_STRIDE;
-      const p = Math.min(1, (sw[o + 2] ?? 0) / Math.max(0.01, sw[o + 3] ?? 0.35));
-      const fade = (1 - p) * (1 - p);
-      const b = n * 4;
-      const r0 = sw[o + 4] ?? 0.018;
-      d[b] = (t.originX + (sw[o] ?? 0) * t.scale) / t.cssWidth;
-      d[b + 1] = 1 - (t.originY + (sw[o + 1] ?? 0) * t.scale) / t.cssHeight;
-      d[b + 2] = r0 + ((sw[o + 5] ?? 0.34) - r0) * (1 - fade);
-      d[b + 3] = (sw[o + 6] ?? 0.028) * fade;
-      pr[b] = (sw[o + 7] ?? 0.045) * (0.85 + 0.5 * p);
-      pr[b + 1] = (this.swRimGlow[i] ?? 0.55) * fade;
-      pr[b + 2] = pr[b + 3] = 0;
-      n += 1;
-    }
-    return n;
-  }
-
-  private uploadTintAndVignette(gl: WebGL2RenderingContext, opts: CompositePassOptions): void {
-    const amb = opts.instancedBatch.ambientTint;
-    let [r = 1, g = 1, b = 1, a = 0] = amb;
-    if (opts.themeTint && a < 0.08) {
-      parseCssColorInto(opts.themeTint, this.colorScratch, 1, 1, 1);
-      [r = 1, g = 1, b = 1] = this.colorScratch;
-      a = 0.07;
-    }
-    gl.uniform4f(this.locs.uLightTint ?? null, r, g, b, a);
-    if (opts.enableVignette) {
-      parseCssColorInto(opts.vignetteColor, this.colorScratch, 0.09, 0.08, 0.07);
-      const [vr = 0.09, vg = 0.08, vb = 0.07] = this.colorScratch;
-      gl.uniform4f(this.locs.uVignette ?? null, vr, vg, vb, 0.24);
-    } else {
-      gl.uniform4f(this.locs.uVignette ?? null, 0, 0, 0, 0);
-    }
   }
 }
