@@ -39,6 +39,8 @@ export function resolveCutsceneActor(world: WorldState, actorId: string): Player
 /**
  * Emits non-blocking in-stage `speech_bubble` sensory events for wave intro or
  * wayfarer camp dialogue arrays (M0 F5 & M0 F6) without freezing simulation.
+ * Deduplicates same-speaker/identical lines and caps simultaneous emissions so
+ * entering a wave or camp never overwrites a speaker or slams 3 bubbles onto one spot.
  */
 export function emitStoryDialogueBubbles(
   world: WorldState,
@@ -49,21 +51,59 @@ export function emitStoryDialogueBubbles(
   if (!lines || lines.length === 0) {
     return;
   }
-  const leadHero = world.players.find((p) => isPveSquadHero(p) && p.lifecycle === 'ALIVE');
-  const maxLines = Math.min(lines.length, 3);
-  for (let i = 0; i < maxLines; i++) {
+  const aliveHeroes = world.players.filter((p) => isPveSquadHero(p) && p.lifecycle === 'ALIVE');
+  const seenSpeakers = new Set<string>();
+  const seenPortraits = new Set<string>();
+  const seenTexts = new Set<string>();
+  for (let i = 0; i < world.events.length; i++) {
+    const existing = world.events[i];
+    if (existing?.k === 'speech_bubble') {
+      seenSpeakers.add(existing.speakerId);
+      seenTexts.add(existing.text);
+    }
+  }
+
+  const maxSimultaneous = 2;
+  let emitted = 0;
+  for (let i = 0; i < lines.length && emitted < maxSimultaneous; i++) {
     const line = lines[i];
     if (!line) continue;
+    const text = sanitizeText(line.text, 160) || '...';
+    const textZh = sanitizeText(line.textZh, 160) || '…';
+    if (seenTexts.has(text)) continue;
+    if (line.portraitId && seenPortraits.has(line.portraitId)) continue;
+
     const matched = resolveCutsceneActor(world, line.portraitId);
-    const speakerId = (matched?.id ?? leadHero?.id ?? fallbackSpeakerId).slice(0, 64) || 'narrator';
+    let rawSpeaker = matched?.id;
+    if (!rawSpeaker) {
+      if (emitted === 0) {
+        rawSpeaker = aliveHeroes[0]?.id ?? (line.portraitId || fallbackSpeakerId);
+      } else {
+        const altHero = aliveHeroes.find((h) => !seenSpeakers.has(h.id));
+        const portraitFallback = line.portraitId || fallbackSpeakerId;
+        rawSpeaker = !seenSpeakers.has(portraitFallback)
+          ? portraitFallback
+          : (altHero?.id ?? portraitFallback);
+      }
+    }
+
+    const speakerId = rawSpeaker.slice(0, 64) || 'narrator';
+    if (seenSpeakers.has(speakerId)) {
+      continue;
+    }
+
+    seenSpeakers.add(speakerId);
+    if (line.portraitId) seenPortraits.add(line.portraitId);
+    seenTexts.add(text);
     world.events.push({
       k: 'speech_bubble',
       speakerId,
-      text: sanitizeText(line.text, 160) || '...',
-      textZh: sanitizeText(line.textZh, 160) || '…',
+      text,
+      textZh,
       tone,
-      durationMs: clamp(3200 + i * 1100, 1500, 9500),
+      durationMs: clamp(3200 + emitted * 1400, 1500, 9500),
     });
+    emitted += 1;
   }
 }
 

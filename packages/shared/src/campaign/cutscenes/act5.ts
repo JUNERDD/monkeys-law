@@ -26,7 +26,7 @@ export const ACT5_CUTSCENES: Readonly<Record<string, readonly StageBeatScript[]>
             '史书不属于你上了锁的铁抽屉，维勒姆——它活在旅人传递的每一盏星灯里！',
           ),
           'hero',
-          105,
+          100,
           { camera: { op: 'zoom', scale: 1.25, durationTicks: 45 } },
         ),
         say(

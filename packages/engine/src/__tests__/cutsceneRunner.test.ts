@@ -15,6 +15,7 @@ import { ResourceQuotaTracker, applyModCommands } from '../index.js';
 import { applyCombatHit, createEmptyTickPhysicsEvents } from '../sim/combat.js';
 import {
   activateScrollZone,
+  emitStoryDialogueBubbles,
   startMissionCutsceneTrigger,
   triggerWayfarerCampEncounter,
 } from '../sim/pve.js';
@@ -185,6 +186,52 @@ describe('M1 Live 30Hz Cutscene Runner, Dialogue Triggers & Ch 20 Clash Lock', (
     if (campZone.campEncounter!.cycle2Dialogue && campZone.campEncounter!.rescueDialogue) {
       expect(c2Bubbles[0]?.text).not.toBe(c1Bubbles[0]?.text);
     }
+
+    // Deduplication & staggering: 3 simultaneous lines must never overwrite same speaker or emit 3 at once
+    mC1.world.events.length = 0;
+    emitStoryDialogueBubbles(
+      mC1.world,
+      [
+        {
+          speaker: 'Elder Rowan',
+          speakerZh: '罗文长老',
+          portraitId: 'elder_rowan',
+          text: 'First camp warning.',
+          textZh: '第一条营地提醒。',
+        },
+        {
+          speaker: 'Elder Rowan',
+          speakerZh: '罗文长老',
+          portraitId: 'elder_rowan',
+          text: 'Second line from same speaker should not overwrite the first.',
+          textZh: '同一说话人的第二句不应直接覆盖第一句。',
+        },
+        {
+          speaker: 'Warden Kael',
+          speakerZh: '凯尔巡防官',
+          portraitId: 'warden_kael',
+          text: 'Distinct speaker staggered alongside.',
+          textZh: '不同说话人错峰弹出。',
+        },
+        {
+          speaker: 'Mystic Lyra',
+          speakerZh: '莱拉灵语者',
+          portraitId: 'mystic_lyra',
+          text: 'Third simultaneous speaker capped to prevent screen pileup.',
+          textZh: '第三个同时说话人被限流避免堆叠。',
+        },
+      ],
+      'narrator',
+      'chronicler',
+    );
+    const dedupBubbles = mC1.world.events.filter(
+      (ev): ev is SpeechBubbleSensoryEvent => ev.k === 'speech_bubble',
+    );
+    expect(dedupBubbles).toHaveLength(2);
+    expect(dedupBubbles[0]?.text).toBe('First camp warning.');
+    expect(dedupBubbles[1]?.text).toBe('Distinct speaker staggered alongside.');
+    expect(dedupBubbles[0]?.speakerId).not.toBe(dedupBubbles[1]?.speakerId);
+    expect(dedupBubbles[1]!.durationMs).toBeGreaterThan(dedupBubbles[0]!.durationMs);
   });
 
   it('runs the 15s (450-tick) playable epochal_rewind_field setpiece on NG1 Ch 16 clear with time-ribbon catch', () => {
