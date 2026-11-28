@@ -10,7 +10,7 @@ import {
   SOVEREIGN_SEAL_DEFS,
   createInitialEpochState,
 } from '@monkeys-law/shared';
-import type { PackedPlayer, PackedPveState } from '@monkeys-law/shared';
+import type { PackedPlayer, PackedPveState, TownInteractivePropDef } from '@monkeys-law/shared';
 import { createElement } from 'react';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -36,12 +36,20 @@ import { CampaignCodexModal } from '../ui/CampaignCodexModal.js';
 import { StoryBriefingModal } from '../ui/StoryBriefingModal.js';
 import {
   buildV4SyncCampaignProgressMessage,
+  mergeConservedEpochState,
+  parseConservedEpochState,
+  sameEpochOrCutsceneState,
   withSketchBrawlVesperUnlock,
 } from '../ui/app/epochProgressMerge.js';
+import { isModalBlockingPhase, isWalkableTownPhase } from '../ui/app/phaseFlags.js';
 import { CutsceneSkipOverlay } from '../ui/banners/CutsceneSkipOverlay.js';
 import { PveHeroStatusStrip } from '../ui/banners/PveHeroStatusStrip.js';
 import { FighterAvatar } from '../ui/icons/FighterAvatar.js';
 import { LobbyFighterPickerTray } from '../ui/lobby/LobbyFighterPickerTray.js';
+import {
+  buildChallengerUnlockProgress,
+  getFighterRosterStatus,
+} from '../ui/shared/fighterUnlockHelpers.js';
 import { ChallengerFighterCard } from '../ui/start/ChallengerFighterCard.js';
 import {
   resolveStoryCgBackdrop,
@@ -51,6 +59,7 @@ import {
 import { RiftCrucibleGateModal } from '../ui/town/RiftCrucibleGateModal.js';
 import { WalkableTownHud } from '../ui/town/WalkableTownHud.js';
 import { WalkableTownPropDrawer } from '../ui/town/WalkableTownPropDrawer.js';
+import { findNearbyWalkableProp, resolveTownCycleLayer } from '../ui/town/walkableTownHelpers.js';
 import { CrossroadsBargainModal } from '../ui/worldMap/CrossroadsBargainModal.js';
 
 class MemoryStorage {
@@ -587,5 +596,163 @@ describe('3-Choice Paradox Crossroads, Cutscene Skip, Walkable Town HUD, and Exp
     for (const resident of LOCAL_TOWN_RESIDENT_DEFS) {
       expect(townsHtml).toContain(resident.portraitPath);
     }
+  });
+});
+
+describe('Direct helper unit coverage (fighterUnlockHelpers, walkableTownHelpers, phaseFlags, epochProgressMerge)', () => {
+  it('evaluates fighterUnlockHelpers across core heroes, locked challengers, dual Vespera unlock paths, and awakened titles', () => {
+    const baseUnlock = buildChallengerUnlockProgress(null, null, 2);
+    const brambleStatus = getFighterRosterStatus('bramble', 'en', baseUnlock, null);
+    expect(brambleStatus.isChallenger).toBe(false);
+    expect(brambleStatus.unlocked).toBe(true);
+    expect(brambleStatus.awakened).toBe(false);
+    expect(brambleStatus.resonanceTitle).toBe('Thorn-Crown Sovereign');
+
+    const vesperLocked = getFighterRosterStatus('vesper_playable', 'en', baseUnlock, null);
+    expect(vesperLocked.isChallenger).toBe(true);
+    expect(vesperLocked.unlocked).toBe(false);
+    expect(vesperLocked.sketchBrawlMatches).toBe(2);
+    expect(vesperLocked.sketchBrawlRequired).toBe(VESPER_SKETCH_BRAWL_MATCHES_REQUIRED);
+
+    // Path A: unlocked via 5 sketch_brawl PvP matches
+    const pvpUnlock = buildChallengerUnlockProgress(null, null, 5);
+    expect(getFighterRosterStatus('vesper_playable', 'zh-CN', pvpUnlock, null).unlocked).toBe(true);
+
+    // Path B: unlocked via Cycle 2 side quest sq2_ink_apprentice + awakened state
+    const questEpoch = {
+      ...createInitialEpochState(),
+      cycle: 'chronicle_2' as const,
+      awakenedFighterIds: ['vesper_playable' as const],
+    };
+    const questUnlock = buildChallengerUnlockProgress(
+      {
+        schemaVersion: 4,
+        completedChapters: [],
+        completedSideQuests: ['sq2_ink_apprentice'],
+        discoveredSecrets: [],
+        epochState: questEpoch,
+      },
+      questEpoch,
+      0,
+    );
+    const vesperQuestStatus = getFighterRosterStatus(
+      'vesper_playable',
+      'zh-CN',
+      questUnlock,
+      questEpoch,
+    );
+    expect(vesperQuestStatus.unlocked).toBe(true);
+    expect(vesperQuestStatus.awakened).toBe(true);
+    expect(vesperQuestStatus.resonanceTitle).toMatch(/[\u3400-\u9fff]/);
+  });
+
+  it('resolves walkableTownHelpers cycle layers, proximity filtering, and non-blocking phaseFlags', () => {
+    expect(resolveTownCycleLayer(undefined)).toBe('cycle1_veiled');
+    expect(resolveTownCycleLayer('chronicle_1')).toBe('cycle1_veiled');
+    expect(resolveTownCycleLayer('chronicle_2')).toBe('cycle2_crisis');
+    expect(resolveTownCycleLayer('convergence_act5')).toBe('act5_convergence');
+
+    const props: TownInteractivePropDef[] = [
+      {
+        propId: 'p_anvil',
+        kind: 'anvil',
+        x: 200,
+        z: 0,
+        elevationTier: 0,
+        interactRadius: 80,
+        label: 'Anvil',
+        labelZh: '铁砧',
+        serviceKind: 'armory',
+      },
+      {
+        propId: 'p_alcove',
+        kind: 'secret_alcove',
+        x: 210,
+        z: 0,
+        elevationTier: 0,
+        interactRadius: 80,
+        label: 'Seal Alcove',
+        labelZh: '暗印龛',
+        serviceKind: 'epoch_shrine',
+        cycleMask: ['cycle2_crisis', 'act5_convergence'],
+      },
+    ];
+    expect(findNearbyWalkableProp(props, 208, 'cycle1_veiled')?.propId).toBe('p_anvil');
+    expect(findNearbyWalkableProp(props, 208, 'cycle2_crisis')?.propId).toBe('p_alcove');
+    expect(findNearbyWalkableProp(props, 900, 'cycle2_crisis')).toBeNull();
+    expect(findNearbyWalkableProp(props, undefined, 'cycle1_veiled')?.propId).toBe('p_anvil');
+
+    const walkableState = makeBasePveState({ stageStyle: 'walkable_town' });
+    const menuTownState = makeBasePveState({ stageStyle: 'arena' });
+    expect(isWalkableTownPhase('PVE_TOWN', walkableState)).toBe(true);
+    expect(isWalkableTownPhase('PVE_TOWN', menuTownState)).toBe(false);
+    expect(isModalBlockingPhase('PVE_TOWN', walkableState)).toBe(false);
+    expect(isModalBlockingPhase('PVE_TOWN', menuTownState)).toBe(true);
+  });
+
+  it('parses, merges, and diffs ConservedEpochState and activeCutscene via epochProgressMerge', () => {
+    expect(
+      parseConservedEpochState({
+        ...createInitialEpochState(),
+        plantedSeals: ['invalid_seal_ignored'],
+      }),
+    ).toBeUndefined();
+
+    const parsed = parseConservedEpochState({
+      ...createInitialEpochState(),
+      cycle: 'chronicle_2',
+      rewindCount: 1,
+      plantedSeals: ['seal_crownlands_quarantine'],
+      blindSpotFlags: ['evacuated_flooded_valley'],
+      awakenedFighterIds: ['bramble'],
+      unlockedChallengerIds: ['aeris_playable'],
+    });
+    expect(parsed?.cycle).toBe('chronicle_2');
+    expect(parsed?.plantedSeals).toEqual(['seal_crownlands_quarantine']);
+
+    const mergedResult = mergeConservedEpochState(parsed, {
+      ...createInitialEpochState(),
+      cycle: 'convergence_act5',
+      rewindCount: 1,
+      plantedSeals: ['seal_highpeaks_bridge_oath'],
+      awakenedFighterIds: ['vesper_playable'],
+      chronometerMainspringSnapped: true,
+    });
+    expect(mergedResult.changed).toBe(true);
+    const merged = mergedResult.value;
+    expect(merged?.cycle).toBe('convergence_act5');
+    expect(merged?.chronometerMainspringSnapped).toBe(true);
+    expect(merged?.plantedSeals).toEqual([
+      'seal_crownlands_quarantine',
+      'seal_highpeaks_bridge_oath',
+    ]);
+    expect(merged?.awakenedFighterIds).toEqual(['bramble', 'vesper_playable']);
+
+    const sameArr = (a: readonly string[] | undefined, b: readonly string[] | undefined) =>
+      JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
+    expect(parsed).toBeDefined();
+    expect(merged).toBeDefined();
+    const baseState = makeBasePveState({ epochState: parsed! });
+    expect(
+      sameEpochOrCutsceneState(baseState, makeBasePveState({ epochState: parsed! }), sameArr),
+    ).toBe(true);
+    expect(
+      sameEpochOrCutsceneState(baseState, makeBasePveState({ epochState: merged! }), sameArr),
+    ).toBe(false);
+    expect(
+      sameEpochOrCutsceneState(
+        baseState,
+        makeBasePveState({
+          epochState: parsed!,
+          activeCutscene: {
+            scriptId: 'cs_ch1_intro',
+            mode: 'micro_cutscene',
+            elapsedTicks: 10,
+            skippable: true,
+          },
+        }),
+        sameArr,
+      ),
+    ).toBe(false);
   });
 });

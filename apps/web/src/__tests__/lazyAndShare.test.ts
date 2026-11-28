@@ -481,20 +481,32 @@ describe('LazyModalErrorBoundary, CardReveal sync safety, nested scroll cleanup,
   });
 
   it('covers DeckShareSection Step-1 error handling, Step-2 synchronous share/copy re-click, manual-copy fallback, and detectLiveBossFlags', async () => {
-    // 1. detectLiveBossFlags matches BossHealthBar semantics
-    expect(detectLiveBossFlags(undefined)).toEqual({ hasBossBar: false, activeChapterBoss: false });
+    // 1. detectLiveBossFlags matches BossHealthBar semantics and extracts activeBossKind
+    expect(detectLiveBossFlags(undefined)).toEqual({
+      hasBossBar: false,
+      activeChapterBoss: false,
+      activeBossKind: null,
+    });
     expect(
       detectLiveBossFlags([
-        { role: 'boss', lifecycle: 'ELIMINATED', hp: 0 } as never,
-        { role: 'miniboss', lifecycle: 'ALIVE', hp: 50 } as never,
+        { role: 'boss', lifecycle: 'ELIMINATED', hp: 0, enemyKind: 'warden_crag' } as never,
+        { role: 'miniboss', lifecycle: 'ALIVE', hp: 50, enemyKind: 'ash_sentinel' } as never,
       ]),
-    ).toEqual({ hasBossBar: true, activeChapterBoss: false });
+    ).toEqual({
+      hasBossBar: true,
+      activeChapterBoss: false,
+      activeBossKind: 'ash_sentinel',
+    });
     expect(
       detectLiveBossFlags([
         { role: 'miniboss', lifecycle: 'ALIVE', hp: 50 } as never,
-        { role: 'boss', lifecycle: 'ALIVE', hp: 100 } as never,
+        { role: 'boss', lifecycle: 'ALIVE', hp: 100, enemyKind: 'censor_vellum' } as never,
       ]),
-    ).toEqual({ hasBossBar: true, activeChapterBoss: true });
+    ).toEqual({
+      hasBossBar: true,
+      activeChapterBoss: true,
+      activeBossKind: 'censor_vellum',
+    });
 
     // 2. DeckShareSection full stateful Step-1 -> Step-2 -> manual-copy fallback -> Step-1 error
     const room = makeRoomState({ phase: 'MATCH_AWARDS', activeRules: [SAMPLE_RULE_SLOT] });
