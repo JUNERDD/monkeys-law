@@ -5,28 +5,12 @@ import type { JSX } from 'react';
 import { I18nProvider, useI18n } from '../i18n/index.js';
 import { ArenaOverlayModals } from './app/ArenaOverlayModals.js';
 import {
-  CAMPAIGN_PROGRESS_STORAGE_KEY,
-  loadLocalCampaignProgress,
-  mergeAndPersistCampaignProgress,
-  mergeCampaignProgress,
-  parseCampaignProgressJson,
-  saveLocalCampaignProgress,
-} from './app/campaignProgressStorage.js';
-import type { LocalCampaignProgress } from './app/campaignProgressStorage.js';
-import {
   LazyArenaModalsAndHud,
   detectLiveBossFlags,
   usePreloadArenaHud,
 } from './app/lazyModals.js';
 import { isMatchActivePhase, isModalBlockingPhase } from './app/phaseFlags.js';
-import {
-  canControlPveIntermission,
-  collectDedupedSnapshotVoices,
-  resolveAimOriginPlayer,
-  shouldBufferRevealCards,
-  shouldClearRevealCards,
-} from './app/pveSessionHelpers.js';
-import type { DedupedVoiceDispatch } from './app/pveSessionHelpers.js';
+import { canControlPveIntermission } from './app/pveSessionHelpers.js';
 import { resolveActivePveState } from './app/roomSnapshotReconciler.js';
 import { useArenaAudioSync } from './app/useArenaAudioSync.js';
 import { useArenaCanvasLoop } from './app/useArenaCanvasLoop.js';
@@ -40,18 +24,21 @@ import { StartScreen } from './StartScreen.js';
 
 export {
   CAMPAIGN_PROGRESS_STORAGE_KEY,
-  canControlPveIntermission,
-  collectDedupedSnapshotVoices,
   loadLocalCampaignProgress,
   mergeAndPersistCampaignProgress,
   mergeCampaignProgress,
   parseCampaignProgressJson,
-  resolveAimOriginPlayer,
   saveLocalCampaignProgress,
+} from './app/campaignProgressStorage.js';
+export type { LocalCampaignProgress } from './app/campaignProgressStorage.js';
+export {
+  canControlPveIntermission,
+  collectDedupedSnapshotVoices,
+  resolveAimOriginPlayer,
   shouldBufferRevealCards,
   shouldClearRevealCards,
-};
-export type { DedupedVoiceDispatch, LocalCampaignProgress };
+} from './app/pveSessionHelpers.js';
+export type { DedupedVoiceDispatch } from './app/pveSessionHelpers.js';
 
 const EMPTY_RELIC_IDS: readonly CampaignRelicId[] = [];
 
@@ -226,7 +213,10 @@ function ArenaApp(): JSX.Element {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[var(--bg-stage)]">
-      <canvas ref={s.canvasRef} className="relative z-0 block h-full w-full cursor-crosshair" />
+      <canvas
+        ref={s.canvasRef}
+        className="relative z-0 block h-full w-full cursor-crosshair touch-none"
+      />
 
       {isStartScreenVisible && (
         <StartScreen

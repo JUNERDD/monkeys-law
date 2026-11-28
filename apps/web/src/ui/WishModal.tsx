@@ -1,10 +1,10 @@
 import { PHASE_DURATIONS, WISH_TEXT_MAX_LEN } from '@monkeys-law/shared';
 import type { ActiveRuleSlot, WishSlotStatus } from '@monkeys-law/shared';
 import { useState } from 'react';
-import type { FormEvent, KeyboardEvent } from 'react';
 import { useI18n } from '../i18n/index.js';
 import { ArenaIcon } from './icons.js';
 import { VibeEmoteGlyph } from './icons/cardEmblems.js';
+import { MobileWishComposer } from './mobile/MobileWishComposer.js';
 import { ModalFrame, formatWishSlotStatus } from './primitives.js';
 import { useTimeoutRegistry } from './shared/timeoutRegistry.js';
 import { WishEvictionPanel } from './WishEvictionPanel.js';
@@ -71,9 +71,8 @@ export function WishModal({
         ? messages.wishModal.titleLocked
         : messages.wishModal.titleVote;
 
-  const handleSubmit = (ev?: FormEvent) => {
-    ev?.preventDefault();
-    const cleaned = wishText.trim().slice(0, WISH_TEXT_MAX_LEN);
+  const submitWishText = (rawText: string) => {
+    const cleaned = rawText.trim().slice(0, WISH_TEXT_MAX_LEN);
     if (!cleaned || alreadySubmitted || !isWisher) {
       return;
     }
@@ -81,11 +80,18 @@ export function WishModal({
     onSubmitWish(cleaned, wishEpoch);
   };
 
-  const handleKeyDown = (ev: KeyboardEvent<HTMLTextAreaElement>) => {
-    if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
-      ev.preventDefault();
-      handleSubmit();
+  const handleQuickLockIdea = (idea: string) => {
+    const cleaned = idea.trim().slice(0, WISH_TEXT_MAX_LEN);
+    if (!cleaned || alreadySubmitted || !isWisher) {
+      return;
     }
+    setWishText(cleaned);
+    setLocalSubmitted(true);
+    onSubmitWish(cleaned, wishEpoch);
+  };
+
+  const handleShuffleIdeas = () => {
+    setIdeaIndices((prev) => pickRandomWishIdeaIndices(3, prev, messages.wishModal.ideas.length));
   };
 
   const handleVibeClick = (emoji: string) => {
@@ -176,73 +182,14 @@ export function WishModal({
 
         {/* Active wisher decree composer */}
         {isWisher && !alreadySubmitted ? (
-          <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-            <div>
-              <textarea
-                value={wishText}
-                onChange={(ev) => setWishText(ev.target.value.slice(0, WISH_TEXT_MAX_LEN))}
-                onKeyDown={handleKeyDown}
-                maxLength={WISH_TEXT_MAX_LEN}
-                rows={3}
-                placeholder={messages.wishModal.placeholder}
-                className="va-recessed-well va-text-body w-full resize-none rounded-xl border-[2.5px] border-[#181412] p-3.5 text-[#fff8e6] placeholder:text-[#a9c2b1]/60 ring-1 ring-inset ring-[#d4a44a]/28 transition-[border-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus:border-[#f4c430] focus:ring-[#f4c430]/60 focus:outline-none"
-                autoFocus
-              />
-              <div className="va-text-sm mt-1.5 flex items-center justify-between gap-2 text-[var(--ink-muted)]">
-                <span>{messages.wishModal.refereeHint}</span>
-                <span className="va-stamped-tag rounded-md px-2 py-0.5 text-[11px] tabular-nums font-extrabold text-[#fde68a]">
-                  {wishText.length}/{WISH_TEXT_MAX_LEN}
-                </span>
-              </div>
-            </div>
-
-            {/* 3 randomized riveted inspiration plaques */}
-            <div className="border-t border-[#d4a44a]/25 pt-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="va-text-sm inline-flex items-center gap-1.5 font-extrabold text-[#fff8e6]">
-                  <ArenaIcon name="spark" size={14} className="text-[#f4c430]" />
-                  <span>{messages.wishModal.inspirationPrompts}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setIdeaIndices((prev) =>
-                      pickRandomWishIdeaIndices(3, prev, messages.wishModal.ideas.length),
-                    )
-                  }
-                  className="va-hardware-switch va-text-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 font-extrabold text-[#fde68a]"
-                >
-                  <ArenaIcon name="shuffle" size={14} />
-                  <span>{messages.wishModal.shuffle}</span>
-                </button>
-              </div>
-              <div className="mt-2.5 grid grid-cols-1 gap-2">
-                {ideas.map((idea) => (
-                  <button
-                    key={idea}
-                    type="button"
-                    onClick={() => setWishText(idea.slice(0, WISH_TEXT_MAX_LEN))}
-                    className="group va-text-body flex cursor-pointer items-center gap-2.5 rounded-xl border-2 border-[#181412] bg-gradient-to-b from-[#251e16] to-[#16120d] px-3.5 py-2.5 text-left text-[#f5ebd6] shadow-[0_3px_0_#0d0a08] ring-1 ring-inset ring-[#d4a44a]/30 transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:from-[#30261b] hover:to-[#1d1710] hover:ring-[#f4c430]/65 active:translate-y-0.5"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="h-2 w-2 shrink-0 rotate-45 border border-[#181412] bg-[#d4a44a] transition-colors group-hover:bg-[#f4c430]"
-                    />
-                    <span>{idea}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={wishText.trim().length === 0}
-              className="va-btn-start-brawl va-text-body inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-3 font-black tracking-wide disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              <ArenaIcon name="spark" size={17} />
-              <span>{messages.wishModal.lockInWish}</span>
-            </button>
-          </form>
+          <MobileWishComposer
+            wishText={wishText}
+            ideas={ideas}
+            onChangeWishText={setWishText}
+            onShuffleIdeas={handleShuffleIdeas}
+            onSubmitWishText={submitWishText}
+            onQuickLockIdea={handleQuickLockIdea}
+          />
         ) : (
           <WishEvictionPanel
             showLockedNotice={isWisher && alreadySubmitted}

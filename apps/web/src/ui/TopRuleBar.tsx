@@ -40,7 +40,7 @@ function TopRuleBarInner({
 
   if (isPve && activeRules.length === 0) {
     return (
-      <div className="va-hud-contain pointer-events-none fixed inset-x-0 top-2 z-30 flex flex-col items-center px-2 sm:px-3">
+      <div className="va-hud-contain va-safe-top pointer-events-none fixed inset-x-0 top-2 z-30 flex flex-col items-center pl-[calc(0.5rem+var(--sal))] pr-[calc(0.5rem+var(--sar))] sm:pl-[calc(0.75rem+var(--sal))] sm:pr-[calc(0.75rem+var(--sar))]">
         <div
           data-testid="top-rule-bar-pve-clear"
           className="va-tarot-tray pointer-events-auto inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[12px] font-extrabold text-[#f4d474]"
@@ -60,7 +60,7 @@ function TopRuleBarInner({
 
   return (
     <div
-      className={`va-hud-contain pointer-events-none fixed inset-x-0 z-30 flex flex-col items-center px-2 sm:px-3 ${
+      className={`va-hud-contain va-safe-top pointer-events-none fixed inset-x-0 z-30 flex flex-col items-center pl-[calc(0.5rem+var(--sal))] pr-[calc(0.5rem+var(--sar))] sm:pl-[calc(0.75rem+var(--sal))] sm:pr-[calc(0.75rem+var(--sar))] ${
         isBeltScrollCombat ? 'top-[88px]' : 'top-2'
       }`}
     >

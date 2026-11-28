@@ -26,5 +26,17 @@ export const EN_MOBILE_MESSAGES: MobileMessages = {
       highRefreshDesc:
         'Render at native 120Hz+ on mobile displays instead of 60fps pacing (uses more battery and heat).',
     },
+    wishQuickFill: 'Fill to Edit',
+    wishQuickLock: 'Lock Now',
+    wishIdeasHeading: 'Quick Wish Ideas',
+    wishCollapseKeyboard: 'Hide Keyboard',
+    worldMapResetZoom: 'Reset View',
+    worldMapZoomIn: 'Zoom In',
+    worldMapZoomOut: 'Zoom Out',
+    worldMapPanHint: 'Drag to pan · Pinch to zoom · Double-tap to reset',
+    worldMapCloseDrawer: 'Close Details',
+    storyTapToContinue: 'Tap dialogue to continue',
+    lobbyOpenSetup: 'Match Setup',
+    lobbyOpenFighters: 'Fighters',
   },
 };

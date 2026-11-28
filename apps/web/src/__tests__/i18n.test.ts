@@ -861,6 +861,20 @@ describe('i18n server/engine dynamic text localization', () => {
       expect(msg.mobile.share.copiedSuccess.length).toBeGreaterThan(0);
       expect(msg.mobile.share.manualCopyHint.length).toBeGreaterThan(0);
       expect(msg.mobile.share.shareUrlAria.length).toBeGreaterThan(0);
+      expect(msg.mobile.graphics.highRefreshLabel.length).toBeGreaterThan(0);
+      expect(msg.mobile.graphics.highRefreshDesc.length).toBeGreaterThan(0);
+      expect(msg.mobile.wishQuickFill.length).toBeGreaterThan(0);
+      expect(msg.mobile.wishQuickLock.length).toBeGreaterThan(0);
+      expect(msg.mobile.wishIdeasHeading.length).toBeGreaterThan(0);
+      expect(msg.mobile.wishCollapseKeyboard.length).toBeGreaterThan(0);
+      expect(msg.mobile.worldMapResetZoom.length).toBeGreaterThan(0);
+      expect(msg.mobile.worldMapZoomIn.length).toBeGreaterThan(0);
+      expect(msg.mobile.worldMapZoomOut.length).toBeGreaterThan(0);
+      expect(msg.mobile.worldMapPanHint.length).toBeGreaterThan(0);
+      expect(msg.mobile.worldMapCloseDrawer.length).toBeGreaterThan(0);
+      expect(msg.mobile.storyTapToContinue.length).toBeGreaterThan(0);
+      expect(msg.mobile.lobbyOpenSetup.length).toBeGreaterThan(0);
+      expect(msg.mobile.lobbyOpenFighters.length).toBeGreaterThan(0);
     }
 
     expect(Object.keys(ZH_CN_MESSAGES.mobile).sort()).toEqual(
@@ -872,12 +886,28 @@ describe('i18n server/engine dynamic text localization', () => {
     expect(Object.keys(ZH_CN_MESSAGES.mobile.share).sort()).toEqual(
       Object.keys(EN_MESSAGES.mobile.share).sort(),
     );
+    expect(Object.keys(ZH_CN_MESSAGES.mobile.graphics).sort()).toEqual(
+      Object.keys(EN_MESSAGES.mobile.graphics).sort(),
+    );
     expect(ZH_CN_MESSAGES.mobile.lazyModal.errorTitle).toMatch(/[\u3400-\u9fff]/);
     expect(ZH_CN_MESSAGES.mobile.lazyModal.retry).toMatch(/[\u3400-\u9fff]/);
     expect(ZH_CN_MESSAGES.mobile.share.saveDeckAction).toMatch(/[\u3400-\u9fff]/);
     expect(ZH_CN_MESSAGES.mobile.share.shareDeckAction).toMatch(/[\u3400-\u9fff]/);
     expect(ZH_CN_MESSAGES.mobile.share.deckShareText(4)).toMatch(/[\u3400-\u9fff]/);
     expect(ZH_CN_MESSAGES.mobile.share.manualCopyHint).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.graphics.highRefreshLabel).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.wishQuickFill).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.wishQuickLock).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.wishIdeasHeading).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.wishCollapseKeyboard).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.worldMapResetZoom).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.worldMapZoomIn).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.worldMapZoomOut).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.worldMapPanHint).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.worldMapCloseDrawer).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.storyTapToContinue).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.lobbyOpenSetup).toMatch(/[\u3400-\u9fff]/);
+    expect(ZH_CN_MESSAGES.mobile.lobbyOpenFighters).toMatch(/[\u3400-\u9fff]/);
 
     expect(ZH_CN_MESSAGES.camera.modes.personal.label).toBe('固定个人视角');
     expect(ZH_CN_MESSAGES.camera.modes.global.label).toBe('固定全局视角');

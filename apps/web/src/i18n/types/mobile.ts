@@ -23,5 +23,17 @@ export interface MobileMessages {
       readonly highRefreshLabel: string;
       readonly highRefreshDesc: string;
     };
+    readonly wishQuickFill: string;
+    readonly wishQuickLock: string;
+    readonly wishIdeasHeading: string;
+    readonly wishCollapseKeyboard: string;
+    readonly worldMapResetZoom: string;
+    readonly worldMapZoomIn: string;
+    readonly worldMapZoomOut: string;
+    readonly worldMapPanHint: string;
+    readonly worldMapCloseDrawer: string;
+    readonly storyTapToContinue: string;
+    readonly lobbyOpenSetup: string;
+    readonly lobbyOpenFighters: string;
   };
 }

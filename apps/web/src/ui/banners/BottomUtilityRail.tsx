@@ -54,8 +54,8 @@ function BottomUtilityRailInner({
           data-testid="bottom-utility-rail"
           className={`pointer-events-none fixed z-35 flex items-center gap-[3px] 2xl:gap-1.5 [&>button]:pointer-events-auto ${
             isBeltScrollHud
-              ? 'bottom-1.5 left-2 h-8 origin-bottom-left scale-90 opacity-50 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100'
-              : 'bottom-2.5 left-2 h-8 2xl:left-3 2xl:h-11'
+              ? 'bottom-[calc(0.375rem+var(--sab))] left-[calc(0.5rem+var(--sal))] h-8 origin-bottom-left scale-90 opacity-50 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100'
+              : 'bottom-[calc(0.625rem+var(--sab))] left-[calc(0.5rem+var(--sal))] h-8 2xl:left-[calc(0.75rem+var(--sal))] 2xl:h-11'
           }`}
         >
           {onOpenMatchMenu && (

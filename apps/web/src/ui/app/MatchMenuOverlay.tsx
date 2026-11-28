@@ -78,7 +78,7 @@ function MatchMenuOverlayInner({
           }}
           title={messages.matchMenu.buttonTitle}
           aria-label={messages.matchMenu.buttonTitle}
-          className="va-hardware-switch pointer-events-auto fixed bottom-3 left-3 z-[48] inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-black tracking-wide"
+          className="va-hardware-switch pointer-events-auto fixed bottom-[calc(0.75rem+var(--sab))] left-[calc(0.75rem+var(--sal))] z-[48] inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-3 text-[12px] font-black tracking-wide"
         >
           <ArenaIcon name="menu" size={15} className="shrink-0 text-[#F4C430]" />
           <span>{messages.matchMenu.buttonLabel}</span>
