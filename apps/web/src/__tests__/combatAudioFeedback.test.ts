@@ -1,3 +1,8 @@
+import {
+  decodeBinarySnapshot,
+  encodeBinarySnapshot,
+  isFastValidSnapshotMessage,
+} from '@monkeys-law/shared';
 import type { PackedEntity, PackedPlayer, ServerSnapshot } from '@monkeys-law/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { SnapshotInterpolator } from '../render/interpolator.js';
@@ -47,6 +52,7 @@ function column(overrides: Partial<PackedEntity> = {}): PackedEntity {
     kind: 'lightning_strike',
     ownerModId: '__engine__',
     visualKind: 'lightning_bolt',
+    shape: 'column',
     x: 0,
     y: -220,
     z: 0,
@@ -63,6 +69,14 @@ function column(overrides: Partial<PackedEntity> = {}): PackedEntity {
     phase: 'telegraph',
     ...overrides,
   };
+}
+
+function discharge(id: 'boom' | 'zap', x: number, y: number, offset = 0): ServerSnapshot['events'] {
+  return [
+    { k: 'sfx', id, x, y, pitch: 0.85 },
+    { k: 'fx', preset: 'lightning', x, y: y + offset, color: '#facc15', count: 6 },
+    { k: 'fx', preset: 'shockwave', x, y: y + 2 * offset, color: '#FACC15', count: 1 },
+  ];
 }
 
 describe('combat cues on the received snapshot path', () => {
@@ -262,5 +276,143 @@ describe('combat cues on the received snapshot path', () => {
     const rivalSwing = makePlayer({ id: 'e2', x: 200, actionState: 'jab_1' });
     push(5, [hero, enemy, rivalSwing], { events: [{ k: 'sfx', id: 'whoosh', x: 200, y: 0 }] });
     expect(play).toHaveBeenLastCalledWith('whoosh', { x: 200, y: 0, focus: 'other' });
+  });
+});
+
+describe('thunder on the received snapshot path', () => {
+  it('plays a single thunder cue when a legacy wave countdown precedes the discharge', () => {
+    const { play, push } = session();
+    const x = 25,
+      y = 160;
+    const packet = {
+      phase: 'ROUND_INTRO',
+      round: 2,
+      phaseTimeLeftSec: 2,
+      pveState: makePveState({ waveIndex: 2 }),
+      entities: [column({ x, y: 0, phase: 'active' })],
+      events: [
+        { k: 'sfx', id: 'countdown_tick' },
+        { k: 'voice', id: 'announce_ready' },
+        ...discharge('zap', x, y),
+      ],
+    } satisfies Partial<ServerSnapshot>;
+    push(20, [], packet);
+    push(20, [], packet);
+    expect(play.mock.calls).toEqual([['thunder_strike', { x, y }]]);
+  });
+
+  it('reads a first-packet impact in both wire formats and preserves colocated arcs and explosions', () => {
+    const x = 30,
+      y = 160;
+    const msg = {
+      type: 'SNAPSHOT',
+      snapshot: makeSnapshot({
+        events: [
+          { k: 'sfx', id: 'zap', x, y, pitch: 0.85 },
+          ...discharge('boom', x, y),
+          { k: 'sfx', id: 'boom', x, y },
+          { k: 'fx', preset: 'flame', x, y, count: 6 },
+          { k: 'fx', preset: 'shockwave', x, y, count: 1 },
+          ...discharge('boom', x + 125, y - 240, 20),
+        ],
+      }),
+    } as const;
+    for (const decoded of [
+      JSON.parse(JSON.stringify(msg)),
+      decodeBinarySnapshot(encodeBinarySnapshot(msg)),
+    ]) {
+      if (!isFastValidSnapshotMessage(decoded)) throw new Error('Invalid snapshot after transport');
+      const { play, push } = session();
+      const snap = decoded.snapshot;
+      push(snap.tick, snap.players, snap);
+      push(snap.tick, snap.players, snap);
+      push(snap.tick - 1, snap.players, { events: snap.events });
+      expect(play.mock.calls).toEqual([
+        ['zap', { x, y, pitch: 0.85 }],
+        ['thunder_strike', { x, y }],
+        ['boom', { x, y }],
+        ['thunder_strike', { x: x + 125, y: y - 240 }],
+      ]);
+    }
+  });
+
+  it('keeps a warning and its short windup separate from a road column reaching the active phase', () => {
+    const { play, push } = session();
+    const arena = {
+      ...makeSnapshot().arena,
+      beltPlane: { minZ: -200, maxZ: 200, groundY: 220, biomeTheme: 'keep' },
+    };
+    const hero = makePlayer({ x: 25, y: 198, z: 40 });
+    const warning = column({ x: 25, y: -20, z: 40, tag: 'lightning_storm' });
+    push(20, [hero], { arena });
+    push(21, [hero], {
+      arena,
+      entities: [warning],
+      events: [{ k: 'sfx', id: 'zap', x: 25, y: 198, pitch: 1.4, vol: 0.34 }],
+    });
+    const events = discharge('zap', 25, 260);
+    const active = { ...warning, phase: 'active' } as const;
+    push(24, [hero], { arena, entities: [active], events });
+    // Old servers repeated the group in the next tick. Both must enter the same thunder cooldown.
+    push(25, [hero], { arena, entities: [active], events });
+    expect(play.mock.calls).toEqual([
+      ['danger_warning'],
+      ['zap', { x: 25, y: 198, pitch: 1.4, vol: 0.34 }],
+      ['thunder_strike', { x: 25, y: 260 }],
+      ['thunder_strike', { x: 25, y: 260 }],
+    ]);
+  });
+
+  it('uses legacy reported slope and suspended impact points even when packets or the column have expired', () => {
+    const { play, push } = session();
+    const slope = column({ x: 30, y: -70, tag: 'lightning_rod', phase: 'active' });
+    // Any surface which the column crosses can supply this common impact point.
+    push(18, [], { entities: [slope], events: discharge('zap', 30, 163.64) });
+    const arena = {
+      ...makeSnapshot().arena,
+      beltPlane: { minZ: -200, maxZ: 200, groundY: 220, biomeTheme: 'keep' },
+    };
+    const suspended = column({ x: 72, y: -480, z: 90, tag: 'boss_strike' });
+    push(24, [], { arena, entities: [suspended] });
+    push(29, [], { arena, entities: [], events: discharge('zap', 72, -210, 20) });
+    expect(play.mock.calls).toEqual([
+      ['thunder_strike', { x: 30, y: 163.64 }],
+      ['thunder_strike', { x: 72, y: -210 }],
+    ]);
+  });
+
+  it('leaves mechanical columns, ambiguous overlaps and unrelated same-position arcs on their original cues', () => {
+    const x = 45,
+      y = 20;
+    const { play, push } = session();
+    const columnAt = (tag: string) => column({ id: tag, tag, x, y: -160, phase: 'active' });
+    const impact = discharge('zap', x, y, 20);
+    const bolt = columnAt('thunder_overdrive');
+    const bell = columnAt('auditor_bell_toll');
+    push(1, [], { entities: [bell], events: impact });
+    push(2, [], { entities: [bolt, bell], events: impact });
+    push(3, [], { entities: [], events: impact }); // Neither overlapping source survives the packet.
+    push(12, [], { entities: [{ ...bolt, phase: 'telegraph' }], events: impact });
+    push(13, [], { entities: [{ ...bolt, phase: 'telegraph' }], events: impact }); // Still visibly winding up.
+    push(14, [], {
+      entities: [bolt],
+      events: [
+        { k: 'sfx', id: 'zap', x, y, pitch: 1.25, vol: 0.7 },
+        { k: 'fx', preset: 'lightning', x, y, color: bolt.color, count: 4 },
+        { k: 'fx', preset: 'ring', x, y, color: bolt.color, count: 1 },
+        ...impact,
+      ],
+    });
+    push(15, [], { entities: [bolt], events: discharge('zap', x, y + 900) });
+    expect(play.mock.calls.map(([id]) => id)).toEqual([
+      'zap',
+      'zap',
+      'zap',
+      'zap',
+      'zap',
+      'zap',
+      'thunder_strike',
+      'zap',
+    ]);
   });
 });

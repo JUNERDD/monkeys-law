@@ -18,6 +18,17 @@ export const MAGMA_GEYSER_GEOMETRY = {
 } as const;
 export const METEOR_IMPACT_GEOMETRY = { markerOffsetY: -10, blastRadius: 110 } as const;
 
+/** Several non-electrical boss attacks also use the lightning column projectile. */
+export function isThunderColumnTag(tag: string | null | undefined): boolean {
+  return (
+    tag === 'lightning_storm' ||
+    tag === 'boss_strike' ||
+    tag === 'lightning_rod' ||
+    tag === 'thunder_overdrive' ||
+    tag === 'audit_proof_overload'
+  );
+}
+
 export const VISUAL_PHASES = ['telegraph', 'active', 'decay'] as const;
 export type VisualPhase = (typeof VISUAL_PHASES)[number];
 export const VisualPhaseSchema = z.enum(VISUAL_PHASES);

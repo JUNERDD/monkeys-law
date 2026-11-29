@@ -123,7 +123,7 @@ function spawnLightningBoltEntity(world: WorldState, ev: ActiveArenaEventState, 
     labelZh: '高压雷柱',
   });
   ev.spawnedIds.push(id);
-  world.events.push({ k: 'sfx', id: 'zap', x: tx, y: ty, pitch: 1.4, vol: 0.55 });
+  world.events.push({ k: 'sfx', id: 'zap', x: tx, y: ty, pitch: 1.4, vol: 0.34 });
 }
 
 function spawnSupplyCrateEntity(world: WorldState, ev: ActiveArenaEventState, idx: number): void {

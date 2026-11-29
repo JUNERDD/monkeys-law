@@ -16,6 +16,7 @@ import {
   shouldClearRevealCards,
 } from './pveSessionHelpers.js';
 import { hasPackedPveStateChanged } from './roomSnapshotReconciler.js';
+import { isThunderDischarge } from './thunderAudio.js';
 import type { TransportCallbackDeps } from './transportCallbacks.js';
 
 export type LocalSnapshotFastPathListener = (
@@ -268,9 +269,14 @@ export function handleIncomingSnapshot(
           );
     refs.rendererRef.current?.ingestSensoryEvents(localizedEvents);
     const singleImpact = singleImpactIn(events);
-    for (const ev of events) {
+    for (let i = 0; i < events.length; i++) {
+      const ev = events[i]!;
       if (ev.k === 'sfx') {
         if (ev === releaseEcho) continue;
+        if (isThunderDischarge(ev, i, snap, previous)) {
+          sfx.play('thunder_strike', { x: ev.x, y: ev.y });
+          continue;
+        }
         if (
           predictor &&
           (ev.id === 'jump_whoosh' || ev.id === 'double_jump') &&

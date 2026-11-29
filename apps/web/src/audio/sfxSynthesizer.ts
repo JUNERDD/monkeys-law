@@ -16,6 +16,7 @@ import type { AudioBufferLike, AudioContextLike } from './types.js';
 export type PlayableSfxId = SfxId | ArcadeExtendedSfxId | ActionFeedbackId;
 
 const SPATIAL_ATTENUATION_RANGE = 1800;
+const THUNDER_ATTENUATION_RANGE = 2700;
 const SPATIAL_MIN_GAIN = 0.35;
 
 const GLOBAL_NON_SPATIAL_SFX_IDS: ReadonlySet<string> = new Set<string>([
@@ -60,7 +61,8 @@ export function computeSpatialAttenuation(
     return 1.0;
   }
   const dist = Math.hypot(x - listenerX, y - listenerY);
-  return clamp(1 - dist / SPATIAL_ATTENUATION_RANGE, SPATIAL_MIN_GAIN, 1.0);
+  const range = id === 'thunder_strike' ? THUNDER_ATTENUATION_RANGE : SPATIAL_ATTENUATION_RANGE;
+  return clamp(1 - dist / range, SPATIAL_MIN_GAIN, 1.0);
 }
 
 export function createNoiseBuffer(ctx: AudioContextLike, rng: () => number): AudioBufferLike {

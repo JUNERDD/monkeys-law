@@ -46,6 +46,7 @@ const cues: Partial<Record<PlayableSfxId, FoleyCue>> = {
   skill_cast: { slice: 'resonantCast', gain: 0.83 },
   magic_cast: { slice: 'resonantCast', gain: 0.69, rate: 0.78 },
   zap: { slice: 'arc', gain: 0.75 },
+  thunder_strike: { slice: 'thunder', alternate: 'thunderAlt', gain: 1.03 },
   katana_slash: { slice: 'blade', gain: 0.9 },
   frost_cast: { slice: 'frost', gain: 0.82 },
   railgun_fire: { slice: 'burst', gain: 1.05 },
