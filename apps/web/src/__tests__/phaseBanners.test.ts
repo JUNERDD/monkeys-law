@@ -204,8 +204,8 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
     expect(html).toContain('/art/events/overdrive_surge.webp');
     expect(html).toContain('Overdrive Surge');
     expect(html).toContain('ACTIVE');
-    expect(html).toContain('style="width:45%;background:linear-gradient(');
-    expect(html).toContain('style="width:70%;background:linear-gradient(');
+    expect(html).toContain('style="transform:scaleX(0.45);background:linear-gradient(');
+    expect(html).toContain('style="transform:scaleX(0.7);background:linear-gradient(');
     const eventPlaques = html.match(/<div style="border-left-color:[^"]+" class="[^"]+"/g) ?? [];
     expect(eventPlaques).toHaveLength(2);
     for (const plaque of eventPlaques) {
@@ -301,7 +301,7 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
     expect(html).not.toContain('2s<');
   });
 
-  it('renders dedicated Boss Health Bar with Phase 3 notches & ENRAGED badge, excludes enemies/couriers from Fighter Dock and standings, and renders PvE HUD + Oracle Prophecy + WAVE_CLEAR', () => {
+  it('renders boss health, hero standings, and the PvE objective and prophecy in both locales', () => {
     const hero = makePackedPlayer({
       id: 'h1',
       name: 'HeroOne',
@@ -444,15 +444,6 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
     expect(zhHtml).toContain('救援中 65%');
     expect(zhHtml).not.toContain('Ironpaw Mob');
     expect(zhHtml).not.toContain('Timid Courier');
-
-    const waveClearHtml = renderPhaseBanners('en', {
-      phase: 'WAVE_CLEAR',
-      packedPlayers: [hero],
-      localPlayerId: 'h1',
-      pveState: { ...pveState, waveIndex: 2, totalWaves: 5 },
-    });
-    expect(waveClearHtml).toContain('Wave 2/5 Cleared!');
-    expect(waveClearHtml).toContain('Next wave in 42s');
   });
 
   it('distinguishes Chapter Bosses (bgm-boss) from Mini-Bosses (battle BGM) while keeping the Boss Health Bar for both', () => {
@@ -518,7 +509,7 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
     );
   });
 
-  it('omits the match countdown in PvE ROUND_ACTIVE top-right pill while preserving PvP ROUND_ACTIVE, PvE ROUND_INTRO, and PvE WAVE_CLEAR timers', () => {
+  it('keeps the objective HUD through PvE waves and shows the opening and PvP countdowns', () => {
     const hero = makePackedPlayer({
       id: 'h1',
       name: 'HeroOne',
@@ -576,24 +567,36 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
     expect(pveActiveZh).toContain('3/8');
     expect(pveActiveZh).not.toContain('600秒');
 
-    const pveWaveClearEn = renderPhaseBanners('en', {
-      phase: 'WAVE_CLEAR',
-      phaseTimeLeftSec: 4,
-      packedPlayers: [hero],
-      localPlayerId: 'h1',
-      pveState,
-    });
-    expect(pveWaveClearEn).toContain('Wave 2/4');
-    expect(pveWaveClearEn).toContain('>4s<');
+    for (const phase of ['WAVE_CLEAR', 'ROUND_INTRO'] as const) {
+      for (const locale of ['en', 'zh-CN'] as const) {
+        const legacyHud = renderPhaseBanners(locale, {
+          phase,
+          phaseTimeLeftSec: 2,
+          packedPlayers: [hero],
+          localPlayerId: 'h1',
+          pveState,
+        });
+        expect(legacyHud).toBe(locale === 'en' ? pveActiveEn : pveActiveZh);
+      }
+    }
 
     const pveIntroEn = renderPhaseBanners('en', {
       phase: 'ROUND_INTRO',
       phaseTimeLeftSec: 3,
       packedPlayers: [hero],
       localPlayerId: 'h1',
-      pveState,
+      pveState: { ...pveState, waveIndex: 1 },
     });
     expect(pveIntroEn).toContain('>3s<');
+    expect(pveIntroEn).toContain('va-text-countdown');
+
+    const pvpIntro = renderPhaseBanners('en', {
+      phase: 'ROUND_INTRO',
+      phaseTimeLeftSec: 2,
+      packedPlayers: [hero],
+    });
+    expect(pvpIntro).toContain('va-text-countdown');
+    expect(pvpIntro).toContain('Round 2/5');
 
     const pvpActiveEn = renderPhaseBanners('en', {
       phase: 'ROUND_ACTIVE',

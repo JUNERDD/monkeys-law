@@ -4,7 +4,6 @@ import {
   MAX_ACTIVE_COMBATANTS,
   MatchAwardSchema,
   PHASE_DURATIONS,
-  PVE_PHASE_DURATIONS,
   R_BASE,
   RECONNECT_GRACE_COMBAT_SEC,
   RECONNECT_GRACE_LOBBY_SEC,
@@ -819,15 +818,9 @@ describe('MatchMachine 8-Phase Lifecycle, Fighter Selection, Stocks, Sudden Deat
         machine.world.players.splice(i, 1);
       }
     }
-    machine.tick();
-    expect(machine.getPhase()).toBe('WAVE_CLEAR');
-    advanceTicks(machine, PVE_PHASE_DURATIONS.WAVE_CLEAR * TICK_RATE);
-    expect(machine.getPhase()).toBe('ROUND_INTRO');
-    const { effects: wave2Effects } = advanceTicks(
-      machine,
-      PHASE_DURATIONS.ROUND_INTRO * TICK_RATE,
-    );
+    const { sideEffects: wave2Effects } = machine.tick();
     expect(machine.getPhase()).toBe('ROUND_ACTIVE');
+    expect(machine.world.pve?.waveIndex).toBe(2);
 
     const mutReqs = wave2Effects.filter(
       (ef): ef is Extract<(typeof wave2Effects)[number], { type: 'PVE_BOSS_MUTATOR_REQUESTED' }> =>

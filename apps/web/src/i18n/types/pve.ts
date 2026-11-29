@@ -107,9 +107,6 @@ export interface PveMessages {
     readonly downedBadge: string;
     readonly revivingBadge: (pct: number) => string;
     readonly revivePrompt: string;
-    readonly waveClearTitle: (wave: number, total: number) => string;
-    readonly waveClearSubtitle: string;
-    readonly nextWaveIn: (sec: number) => string;
     readonly codexShort: string;
     readonly activeRelicsAria: string;
     readonly campaignVictoryTitle: string;

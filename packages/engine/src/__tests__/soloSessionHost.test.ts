@@ -17,6 +17,7 @@ import {
   buildWorldView,
   createPlayerState,
   createWorld,
+  finalizePveEnemyDefeat,
   formatNativeSoloRuleCode,
   populateMapLayout,
   toCompiledSoloRule,
@@ -617,6 +618,37 @@ describe('SoloSessionHost — Full Solo PvP Lifecycle', () => {
 });
 
 describe('SoloSessionHost — Full Solo PvE Campaign Lifecycle', () => {
+  it('installs both new arena mutators on the clearing tick and resumes a legacy cleared wave', () => {
+    const { host, messages } = createTestSoloHost({
+      initialConfig: { matchMode: 'pve_side_quest', campaignMissionId: 'sq_monkey_archive' },
+    });
+    host.handleClientMessage({ type: 'JOIN_ROOM', playerName: 'Archivist' });
+    host.stopLoop();
+    host.handleClientMessage({ type: 'START_MATCH' });
+    host.handleClientMessage({ type: 'SKIP_STORY' });
+    const machine = host.getMachine();
+    stepUntil(host, () => machine.getPhase() === 'ROUND_ACTIVE');
+    const world = machine.world;
+    const pve = world.pve!;
+    pve.pendingSpawns.length = 0;
+    for (const enemy of world.players.filter((p) => p.team === 'enemies')) {
+      finalizePveEnemyDefeat(world, enemy, null, 'hp');
+    }
+    pve.pendingEffects.push({ type: 'PVE_ORACLE_TRIGGERED' });
+    messages.length = 0;
+    expect(host.stepTick()).toMatchObject({ phase: 'ROUND_ACTIVE', round: 2, roundTick: 0 });
+    expect(messages.filter((m) => m.type === 'RULE_REVEAL' && m.round === 2)).toHaveLength(2);
+    expect(pve.oracleProphecy).toBeNull();
+    expect(machine.getActiveRules()).toHaveLength(3);
+
+    world.phase = 'WAVE_CLEAR';
+    world.phaseTimeLeftSec = 4;
+    const resumed = host.stepTick();
+    expect(resumed).toMatchObject({ phase: 'ROUND_ACTIVE', round: 3, roundTick: 0 });
+    expect(resumed?.players.some((p) => p.role === 'boss')).toBe(true);
+    host.dispose();
+  });
+
   it('runs join -> campaign progress sync -> story briefing -> skip -> combat -> boss mutator/banter -> crossroads -> town forward-compat', () => {
     const { host, messages } = createTestSoloHost({
       matchSeed: 8888,

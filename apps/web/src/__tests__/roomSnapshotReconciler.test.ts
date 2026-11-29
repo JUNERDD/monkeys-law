@@ -13,6 +13,32 @@ import { makePlayer, makePveState, makeSnapshot } from './helpers/snapshotFixtur
 import { makeRoomState } from './uiTestUtils.js';
 
 describe('roomSnapshotReconciler & reliable ROOM_STATE HUD reconciliation', () => {
+  it('advances the objective immediately and drops the prior wave boss when only room state arrives', () => {
+    const hero = makePlayer({ team: 'heroes', role: 'hero' });
+    const boss = makePlayer({ id: 'wave-1-boss', team: 'enemies', role: 'miniboss', hp: 30 });
+    const prev = makeSnapshot({ players: [hero, boss], round: 1, pveState: makePveState() });
+    const next = makePveState({
+      waveIndex: 2,
+      enemiesRemaining: 6,
+      objective: {
+        kind: 'elimination',
+        label: 'Defeat the raiders',
+        labelZh: '击败掠夺者',
+        progress: 0,
+        target: 6,
+      },
+    });
+    const room = makeRoomState({
+      phase: 'ROUND_ACTIVE',
+      round: 2,
+      players: [hero],
+      pveState: next,
+    });
+    const hud = reconcileHudSnapshotWithRoomState(prev, room);
+    expect(hud?.pveState).toBe(next);
+    expect(hud?.players).toEqual([hero]);
+  });
+
   it('reconciles stale/backpressured hudSnapshot when reliable ROOM_STATE transitions phase, timer, or STORY_BRIEFING dialogue', () => {
     let hudSnapshot: ServerSnapshot | null = makeSnapshot({
       phase: 'ROUND_ACTIVE',

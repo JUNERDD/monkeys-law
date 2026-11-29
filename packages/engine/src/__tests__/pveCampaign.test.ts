@@ -144,11 +144,12 @@ function triggerCurrentBeltZone(machine: MatchMachine): MatchSideEffect[] {
   return advanceTicks(machine, 2);
 }
 
-function clearCurrentWave(machine: MatchMachine): void {
+function clearCurrentWave(machine: MatchMachine): MatchSideEffect[] {
   const pve = machine.world.pve;
-  if (!pve) return;
+  if (!pve) return [];
+  const effects: MatchSideEffect[] = [];
   if (pve.stageStyle === 'belt_scroll' && isMainChapterId(pve.missionId)) {
-    triggerCurrentBeltZone(machine);
+    effects.push(...triggerCurrentBeltZone(machine));
   }
   const hero = machine.world.players.find((p) => p.team === 'heroes' && p.role === 'hero')!;
   const events = createEmptyTickPhysicsEvents();
@@ -174,16 +175,15 @@ function clearCurrentWave(machine: MatchMachine): void {
     }
   }
 
-  clearAllActiveEnemiesByHp(machine);
-  advanceTicks(machine, 3);
+  effects.push(...clearAllActiveEnemiesByHp(machine), ...advanceTicks(machine, 3));
+  return effects;
 }
 
 function clearAllBeltZones(machine: MatchMachine): MatchSideEffect[] {
   const effects: MatchSideEffect[] = [];
   for (let guard = 0; guard < 12 && machine.getPhase() === 'ROUND_ACTIVE'; guard++) {
     effects.push(...triggerCurrentBeltZone(machine));
-    clearCurrentWave(machine);
-    effects.push(...machine.drainPendingSideEffects());
+    effects.push(...clearCurrentWave(machine));
   }
   return effects;
 }
@@ -214,13 +214,11 @@ function advanceToBeltZoneWithEnemy(machine: MatchMachine, enemyKind: string): v
   triggerCurrentBeltZone(machine);
 }
 
-function advanceThroughWaveTransition(machine: MatchMachine): MatchSideEffect[] {
-  return advanceTicks(machine, 4 * TICK_RATE + 5 + PHASE_DURATIONS.ROUND_INTRO * TICK_RATE + 3);
-}
-
-function clearAllActiveEnemiesByHp(machine: MatchMachine): void {
+function clearAllActiveEnemiesByHp(machine: MatchMachine): MatchSideEffect[] {
   const hero = machine.world.players.find((p) => p.team === 'heroes' && p.role === 'hero')!;
   const events = createEmptyTickPhysicsEvents();
+  const waveIndex = machine.world.pve?.waveIndex;
+  const effects: MatchSideEffect[] = [];
   // Flush pending staggered spawns, timed reinforcementWaves, and outpost_defense holdout timers
   for (let guard = 0; guard < 35; guard++) {
     if (machine.getPhase() !== 'ROUND_ACTIVE') {
@@ -264,8 +262,14 @@ function clearAllActiveEnemiesByHp(machine: MatchMachine): void {
         h.invulnTicks = Math.max(h.invulnTicks, 65);
       }
     }
-    advanceTicks(machine, 30);
+    for (let i = 0; i < TICK_RATE; i++) {
+      effects.push(...machine.tick().sideEffects);
+      if (machine.getPhase() !== 'ROUND_ACTIVE' || machine.world.pve?.waveIndex !== waveIndex) {
+        return effects;
+      }
+    }
   }
+  return effects;
 }
 
 describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
@@ -560,8 +564,86 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     ).toBe(false);
   });
 
+  it('keeps a moving hero and a buffered attack live on the last KO while rescuing a downed teammate', () => {
+    const machine = createPveMachine({ missionId: 'sq_sprite_sanctuary', playerCount: 2 });
+    enterWaveActive(machine);
+    const world = machine.world;
+    const hero = findPlayer(world, 'h1')!;
+    const ally = findPlayer(world, 'h2')!;
+    const enemies = world.players.filter((p) => p.team === 'enemies');
+    const lastEnemy = enemies.pop()!;
+    for (const enemy of enemies) finalizePveEnemyDefeat(world, enemy, null, 'hp');
+    lastEnemy.x = world.arena.blastZone.right + 160;
+
+    const loot = createStageItemEntity(world, 'hammer', -500, -150);
+    const hazard = { ...loot, id: 'enemy_hammer', ownerTeam: 'enemies' as const };
+    world.entities.push(loot, hazard);
+    ally.lifecycle = 'ELIMINATED';
+    ally.stocks = 0;
+    hero.hp = 37;
+    hero.stocks = 2;
+    hero.upSpecialCooldown = 3;
+    hero.grounded = false;
+    hero.standingPlatformId = null;
+    hero.x = 40;
+    hero.y = world.arena.playableBounds.top + 80;
+    hero.vx = 180;
+    hero.vy = -240;
+    hero.hitstunTicks = 2;
+    const position = { x: hero.x, y: hero.y };
+    const input = { moveX: 1, moveY: 0, jump: false, special: false, shield: false };
+    machine.ingestInput(hero.id, { ...input, seq: 1, attack: true });
+    machine.ingestInput(hero.id, { ...input, seq: 2, attack: false });
+    const cleared = machine.tick();
+
+    expect(cleared.phaseChanged).toBe(false);
+    expect(cleared.roomStateChanged).toBe(true);
+    expect(cleared.snapshot).toMatchObject({
+      phase: 'ROUND_ACTIVE',
+      round: 2,
+      roundTick: 0,
+      phaseTimeLeftSec: 0,
+      pveState: { waveIndex: 2, enemiesRemaining: 5, objective: { kind: 'beacon_holdout' } },
+    });
+    expect(cleared.snapshot.events.some((event) => event.k === 'ko_burst')).toBe(true);
+    expect(
+      cleared.snapshot.events.some(
+        (event) =>
+          ((event.k === 'voice' || event.k === 'sfx') &&
+            [
+              'countdown_tick',
+              'countdown_go',
+              'announce_ready',
+              'announce_fight',
+              'event_alert',
+              'announce_wave_start',
+            ].includes(event.id)) ||
+          (event.k === 'announce' && event.voiceId === 'announce_wave_start'),
+      ),
+    ).toBe(false);
+    expect(ally).toMatchObject({ lifecycle: 'ALIVE', stocks: 1 });
+    expect(world.entities).toContain(loot);
+    expect(world.entities).not.toContain(hazard);
+    expect(hero).toMatchObject({ lifecycle: 'ALIVE', hp: 37, stocks: 2, hitstunTicks: 1 });
+    expect(hero.x).toBeGreaterThan(position.x);
+    expect(hero.y).toBeLessThan(position.y);
+    expect(hero.vx).toBeGreaterThan(0);
+    expect(hero.vy).toBeLessThan(0);
+    expect(hero.upSpecialCooldown).toBeGreaterThan(2.9);
+    expect(hero.upSpecialCooldown).toBeLessThan(3);
+    expect(hero.actionBuffers.attack.ticksLeft).toBeGreaterThan(0);
+
+    const next = machine.tick().snapshot;
+    expect(next.tick).toBe(cleared.snapshot.tick + 1);
+    expect(next.players.find((p) => p.id === hero.id)).toMatchObject({
+      actionState: 'forward_air',
+      lastAckSeq: 2,
+    });
+    expect(hero.actionBuffers.attack.ticksLeft).toBe(0);
+  });
+
   it('implements dual minion KO (HP + ring-out), Boss 20% ring-out break anti-cheese, Phase 2 enrage, and Hard/Nightmare boss mutator delivery', () => {
-    // Part A: Arena trial shrine (`sq_sprite_sanctuary`) verifies ring-out minion KO, WAVE_CLEAR transitions & Boss 20% ring-out break
+    // Arena trial shrine covers ring-out minion KO, consecutive waves and Boss 20% ring-out break.
     const arenaMachine = createPveMachine({
       missionId: 'sq_sprite_sanctuary',
       difficulty: 'hard',
@@ -582,13 +664,9 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
 
     // Clear Wave 1 (elimination) -> Wave 2 (beacon_holdout) -> Wave 3 (boss_battle)
     clearCurrentWave(arenaMachine);
-    expect(arenaMachine.getPhase()).toBe('WAVE_CLEAR');
-    advanceThroughWaveTransition(arenaMachine);
     expect(arenaMachine.getPhase()).toBe('ROUND_ACTIVE');
     expect(arenaMachine.world.pve!.waveIndex).toBe(2);
     clearCurrentWave(arenaMachine);
-    expect(arenaMachine.getPhase()).toBe('WAVE_CLEAR');
-    advanceThroughWaveTransition(arenaMachine);
     expect(arenaMachine.getPhase()).toBe('ROUND_ACTIVE');
     expect(arenaMachine.world.pve!.waveIndex).toBe(3);
 
@@ -689,9 +767,7 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     enterWaveActive(sqForge);
     expect(sqForge.world.pve?.waveKind).toBe('elimination');
     clearCurrentWave(sqForge);
-    expect(sqForge.getPhase()).toBe('WAVE_CLEAR');
-
-    advanceThroughWaveTransition(sqForge);
+    expect(sqForge.getPhase()).toBe('ROUND_ACTIVE');
     expect(sqForge.world.pve?.waveKind).toBe('crystal_purge');
     const corrupted = sqForge.world.arena.props.filter((pr) => pr.corrupted);
     expect(corrupted.length).toBeGreaterThanOrEqual(3);
@@ -710,19 +786,20 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     expect(sqForge.world.pve?.waveObjectiveLabel).toBe('Defeat Remaining Enemies');
     clearAllActiveEnemiesByHp(sqForge);
     advanceTicks(sqForge, 2);
-    expect(sqForge.getPhase()).toBe('WAVE_CLEAR');
+    expect(sqForge.getPhase()).toBe('ROUND_ACTIVE');
+    expect(sqForge.world.pve?.waveIndex).toBe(3);
 
     // 2. Arena beacon_holdout (`sq_sprite_sanctuary` W2 — untimed; clears only once all assaulting enemies are defeated)
     const sqBeacon = createPveMachine({ missionId: 'sq_sprite_sanctuary', playerCount: 1 });
     enterWaveActive(sqBeacon);
     clearCurrentWave(sqBeacon);
-    advanceThroughWaveTransition(sqBeacon);
     expect(sqBeacon.world.pve?.waveKind).toBe('beacon_holdout');
     expect(sqBeacon.world.pve?.waveTimeLeftSec).toBeNull();
     expect(buildServerSnapshot(sqBeacon.world).pveState?.objective?.timeLeftSec).toBeUndefined();
     expect(sqBeacon.world.zones.some((z) => z.id === sqBeacon.world.pve?.beaconZoneId)).toBe(true);
     clearCurrentWave(sqBeacon);
-    expect(sqBeacon.getPhase()).toBe('WAVE_CLEAR');
+    expect(sqBeacon.getPhase()).toBe('ROUND_ACTIVE');
+    expect(sqBeacon.world.pve?.waveKind).toBe('boss_battle');
 
     // 3. Belt-scroll miniboss_lock + treasure_mimic (`ch4_frostpeak_glacier` — seamless GO! transition)
     const ch4 = createPveMachine({ missionId: 'ch4_frostpeak_glacier', playerCount: 1 });
@@ -1024,9 +1101,6 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     enterWaveActive(machine);
     for (let w = 1; w <= 3; w++) {
       clearCurrentWave(machine);
-      if (w < 3) {
-        advanceThroughWaveTransition(machine);
-      }
     }
     expect(machine.getPhase()).toBe('CHAPTER_COMPLETE');
     expect(machine.world.pve?.activeRelicIds).toContain('relic_canopy_grace');
@@ -1234,14 +1308,14 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     }
 
     // Clear Wave 1 -> Wave 2 (sq_monkey_archive W2: Double Rule Chaos, mutatorCount = 2!)
-    clearCurrentWave(machine);
-    expect(machine.getPhase()).toBe('WAVE_CLEAR');
-    const w2Effects = advanceThroughWaveTransition(machine);
+    const w2Effects = clearCurrentWave(machine);
     expect(machine.getPhase()).toBe('ROUND_ACTIVE');
     expect(machine.world.pve?.waveIndex).toBe(2);
 
     const w2MutReqs = w2Effects.filter((e) => e.type === 'PVE_BOSS_MUTATOR_REQUESTED');
     expect(w2MutReqs.length).toBe(2);
+    expect(resetCalls.filter((c) => c.round === 2 && !c.modId)).toHaveLength(1);
+    expect(roundStartCalls.filter((id) => id === 'boss_mut_gravity_crush')).toHaveLength(2);
     const [reqA, reqB] = w2MutReqs;
     expect(
       reqA &&
@@ -1287,8 +1361,7 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     }
 
     // Stale mutator epoch fencing across CAMPAIGN_DEFEAT -> retryChapter -> Wave 1!
-    clearCurrentWave(machine); // -> WAVE_CLEAR
-    const w3Effects = advanceThroughWaveTransition(machine); // -> Wave 3 (triggers another mutator)
+    const w3Effects = clearCurrentWave(machine); // Wave 3 requests another mutator.
     const w3Mut = w3Effects.find((e) => e.type === 'PVE_BOSS_MUTATOR_REQUESTED');
     expect(w3Mut).toBeDefined();
     const h1 = findPlayer(machine.world, 'h1')!;
@@ -1716,7 +1789,6 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     enterWaveActive(ch5);
     for (let w = 1; w <= 3; w++) {
       clearCurrentWave(ch5);
-      if (w < 3) advanceThroughWaveTransition(ch5);
     }
     expect(ch5.getPhase()).toBe('CHAPTER_COMPLETE');
     expect(ch5.world.pve?.activeRelicIds).toContain('relic_molten_edge');
@@ -2314,16 +2386,14 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     expect(longRun.world.arena.suddenDeath).toBe(false);
     expect(longRun.world.arena.shrinkWarning).toBe(false);
 
-    // Defeating all enemies on arena shrine transitions cleanly to timed WAVE_CLEAR intermission (4s -> Wave 2)
+    // The new encounter remains untimed after the last enemy falls.
     clearAllActiveEnemiesByHp(longRun);
     advanceTicks(longRun, 3);
-    expect(longRun.getPhase()).toBe('WAVE_CLEAR');
-    expect(longRun.world.phaseTimeLeftSec).toBeGreaterThan(3);
+    expect(longRun.getPhase()).toBe('ROUND_ACTIVE');
+    expect(longRun.world.phaseTimeLeftSec).toBe(0);
 
     // (b1) crystal_purge (sq_forge_trials W2): destroying crystals alone does NOT clear while enemies remain;
     // clearing remaining enemies after crystals finishes the wave.
-    advanceThroughWaveTransition(longRun);
-    expect(longRun.getPhase()).toBe('ROUND_ACTIVE');
     expect(longRun.world.pve?.waveKind).toBe('crystal_purge');
     expect(longRun.world.pve?.waveTimeLeftSec).toBeNull();
     const forgeHero = findPlayer(longRun.world, 'h1')!;
@@ -2338,7 +2408,8 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
 
     clearAllActiveEnemiesByHp(longRun);
     advanceTicks(longRun, 3);
-    expect(longRun.getPhase()).toBe('WAVE_CLEAR');
+    expect(longRun.getPhase()).toBe('ROUND_ACTIVE');
+    expect(longRun.world.pve?.waveIndex).toBe(3);
 
     // (b2) beacon_holdout (sq_sprite_sanctuary W2): NEVER clears on timer expiration (even >60s); clears ONLY when all enemies defeated
     const sqBeacon = createPveMachine({
@@ -2348,7 +2419,6 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     });
     enterWaveActive(sqBeacon);
     clearCurrentWave(sqBeacon);
-    advanceThroughWaveTransition(sqBeacon);
     expect(sqBeacon.getPhase()).toBe('ROUND_ACTIVE');
     expect(sqBeacon.world.pve?.waveKind).toBe('beacon_holdout');
     expect(sqBeacon.world.pve?.waveTimeLeftSec).toBeNull();
@@ -2381,7 +2451,8 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
 
     clearAllActiveEnemiesByHp(sqBeacon);
     advanceTicks(sqBeacon, 3);
-    expect(sqBeacon.getPhase()).toBe('WAVE_CLEAR');
+    expect(sqBeacon.getPhase()).toBe('ROUND_ACTIVE');
+    expect(sqBeacon.world.pve?.waveKind).toBe('boss_battle');
 
     // (b3) Belt-scroll mimic encounter (Ch 4 miniboss_lock): mimic NEVER escapes on timer expiration (>60s),
     // and zone unlocks GO! ONLY once ALL zone enemies are defeated.
@@ -2448,7 +2519,7 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     expect(wipeRun.world.phaseTimeLeftSec).toBeGreaterThan(20);
   });
 
-  it('exposes upcoming waveIndex & wave objective immediately during Wave 1 and Wave 2+ ROUND_INTRO without double-spawning', () => {
+  it('previews the first wave during chapter intro and publishes the live next objective with its enemies', () => {
     const mission = getCampaignMission('sq_forge_trials');
     const wave1Def = mission.waves[0]!;
     const wave2Def = mission.waves[1]!;
@@ -2487,21 +2558,19 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     expect(w1ActiveSnap.pveState?.objective?.target).toBe(expectedW1Target);
     expect(w1ActiveSnap.pveState?.enemiesRemaining).toBe(expectedW1Target);
 
-    // Clear Wave 1 -> WAVE_CLEAR -> advance just into Wave 2 ROUND_INTRO
     clearCurrentWave(m);
-    expect(m.getPhase()).toBe('WAVE_CLEAR');
-    advanceTicks(m, 4 * TICK_RATE + 5);
-    expect(m.getPhase()).toBe('ROUND_INTRO');
-
-    const w2IntroSnap = buildServerSnapshot(m.world);
-    expect(ServerSnapshotSchema.safeParse(w2IntroSnap).success).toBe(true);
-    expect(w2IntroSnap.pveState?.waveIndex).toBe(2);
-    expect(w2IntroSnap.pveState?.enemiesRemaining).toBe(0);
-    expect(w2IntroSnap.pveState?.objective?.kind).toBe(wave2Def.kind);
-    expect(w2IntroSnap.pveState?.objective?.label).toBe(wave2Def.label);
-    expect(w2IntroSnap.pveState?.objective?.labelZh).toBe(wave2Def.labelZh);
-    expect(w2IntroSnap.pveState?.objective?.progress).toBe(0);
-    expect(w2IntroSnap.pveState?.objective?.target).toBe(wave2Def.objectiveTarget);
+    const w2Snap = buildServerSnapshot(m.world);
+    expect(ServerSnapshotSchema.safeParse(w2Snap).success).toBe(true);
+    expect(w2Snap.phase).toBe('ROUND_ACTIVE');
+    expect(w2Snap.pveState?.waveIndex).toBe(2);
+    expect(w2Snap.pveState?.enemiesRemaining).toBeGreaterThan(0);
+    expect(w2Snap.pveState?.objective).toMatchObject({
+      kind: wave2Def.kind,
+      label: wave2Def.label,
+      labelZh: wave2Def.labelZh,
+      progress: 0,
+      target: wave2Def.objectiveTarget,
+    });
 
     // Also verify belt-scroll ROUND_INTRO exposes Zone 1/N metadata cleanly with 0 pre-spawned enemies
     const beltM = createPveMachine({ missionId: 'ch1_crownhold_keep', playerCount: 1, seed: 9405 });
@@ -2577,7 +2646,6 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     });
     enterWaveActive(m);
     clearCurrentWave(m);
-    advanceThroughWaveTransition(m);
     expect(m.getPhase()).toBe('ROUND_ACTIVE');
     expect(m.world.pve?.waveKind).toBe('crystal_purge');
 

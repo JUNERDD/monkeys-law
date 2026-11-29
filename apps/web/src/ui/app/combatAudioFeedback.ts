@@ -15,6 +15,7 @@ import type {
 import type { SfxEngine } from '../../audio/sfxEngine.js';
 import { hasPlayerDiscontinuity } from '../../render/interpolator/types.js';
 import { enteredTelegraph } from './combatDangerAudio.js';
+import { getCombatPresentationPhase } from './phaseFlags.js';
 
 type FxPlayer = Pick<SfxEngine, 'play'>;
 
@@ -38,6 +39,30 @@ const ACTION_SOUNDS = new Set<SfxId>([
   'ultimate_burst',
   'ultimate_ready',
 ]);
+
+export function playRoundCountdown(
+  sfx: FxPlayer,
+  snap: ServerSnapshot,
+  previousSecond: number | null,
+): number | null {
+  if (getCombatPresentationPhase(snap.phase, snap.pveState) === 'ROUND_INTRO') {
+    const second = Math.ceil(snap.phaseTimeLeftSec);
+    if (second === previousSecond) return second;
+    if (second >= 1 && second <= 3) sfx.play('countdown_tick');
+    else if (second <= 0) sfx.play('countdown_go');
+    return second;
+  }
+  if (
+    previousSecond !== null &&
+    previousSecond > 0 &&
+    snap.phase === 'ROUND_ACTIVE' &&
+    (snap.pveState?.waveIndex ?? 1) <= 1
+  ) {
+    sfx.play('countdown_go');
+  }
+  return null;
+}
+
 export function precedingCombatSnapshot(
   previous: ServerSnapshot | undefined,
   next: ServerSnapshot,
@@ -45,7 +70,10 @@ export function precedingCombatSnapshot(
   if (
     previous &&
     previous.phase === next.phase &&
-    previous.round === next.round &&
+    (previous.round === next.round ||
+      (previous.pveState &&
+        next.pveState?.missionId === previous.pveState.missionId &&
+        next.pveState.waveIndex === previous.pveState.waveIndex + 1)) &&
     previous.arena.mapId === next.arena.mapId &&
     next.tick > previous.tick &&
     next.tick - previous.tick <= 6 &&

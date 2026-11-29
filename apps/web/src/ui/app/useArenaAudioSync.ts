@@ -4,6 +4,7 @@ import type { MutableRefObject } from 'react';
 import type { SfxEngine } from '../../audio/sfxEngine.js';
 import type { Locale, TranslationMessages } from '../../i18n/index.js';
 import type { ArenaRenderer } from '../../render/arenaRenderer.js';
+import { getCombatPresentationPhase } from './phaseFlags.js';
 
 export interface UseArenaAudioSyncParams {
   readonly sfx: SfxEngine;
@@ -72,11 +73,12 @@ export function useArenaAudioSync({
   const activeCycle = activePveState?.epochState?.cycle;
   const activeTownId = activePveState?.currentTownId;
   const activeCutsceneScriptId = activePveState?.activeCutscene?.scriptId ?? null;
+  const musicPhase = getCombatPresentationPhase(activePhase, activePveState);
   useEffect(() => {
     if (!isInRoom) {
       sfx.setBgmTrack('lobby');
     } else {
-      sfx.setBgmForPhase(activePhase, activeChapterBoss, activeMissionId, {
+      sfx.setBgmForPhase(musicPhase, activeChapterBoss, activeMissionId, {
         ...(activeCycle ? { cycle: activeCycle } : {}),
         ...(activeTownId ? { currentTownId: activeTownId } : {}),
         ...(activeBossKind ? { activeBossKind } : {}),
@@ -85,7 +87,7 @@ export function useArenaAudioSync({
     }
   }, [
     isInRoom,
-    activePhase,
+    musicPhase,
     activeChapterBoss,
     activeMissionId,
     activeCycle,

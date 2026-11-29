@@ -264,16 +264,12 @@ export function advanceMatchPhase(
         ctx.wishFlow.enterRoundActive();
       }
       break;
+    case 'WAVE_CLEAR': // Resume an encounter already cleared under the previous phase flow.
     case 'ROUND_ACTIVE':
       if (world.pve !== null) {
         ctx.pve.handleRoundActiveTick();
       } else if (roundShouldEnd) {
         ctx.wishFlow.enterRoundEnd();
-      }
-      break;
-    case 'WAVE_CLEAR':
-      if (world.phaseTimeLeftSec <= 0 && world.pve !== null) {
-        ctx.pve.enterWaveIntro(world.pve.waveIndex + 1);
       }
       break;
     case 'CHAPTER_COMPLETE':
