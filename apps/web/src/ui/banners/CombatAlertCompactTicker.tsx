@@ -25,6 +25,8 @@ export interface CombatAlertCompactTickerProps {
   readonly onDismissError: () => void;
 }
 
+const NO_EVENTS: readonly PackedArenaEvent[] = [];
+
 /**
  * Single-line compressed combat alert ticker for short viewports (`viewportHeight < 500`
  * or `TouchHudHeader` active). Collapses `suddenDeath`, active stage events, `api.announce`
@@ -45,9 +47,18 @@ export const CombatAlertCompactTicker = memo(function CombatAlertCompactTicker({
 }: CombatAlertCompactTickerProps): JSX.Element | null {
   const { locale, messages } = useI18n();
   const showSuddenDeath = suddenDeath && phase === 'ROUND_ACTIVE';
-  const primaryEvent = phase === 'ROUND_ACTIVE' && arenaEvents.length > 0 ? arenaEvents[0]! : null;
-  const extraEventCount =
-    phase === 'ROUND_ACTIVE' && arenaEvents.length > 1 ? arenaEvents.length - 1 : 0;
+  const events = phase === 'ROUND_ACTIVE' ? arenaEvents : NO_EVENTS;
+  const warnings =
+    events.length > 0
+      ? events
+          .filter((event) => event.phase === 'telegraph')
+          .sort((a, b) => a.timeLeftSec - b.timeLeftSec)
+      : NO_EVENTS;
+  const primaryEvent = warnings[0] ?? events[0] ?? null;
+  const additionalActive =
+    primaryEvent && events.length > 1
+      ? events.filter((event) => event.id !== primaryEvent.id && event.phase !== 'telegraph')
+      : NO_EVENTS;
   const isReconnecting = connectionState === 'reconnecting';
   const prophecy = hasOracleProphecy ? (pveState?.oracleProphecy ?? null) : null;
 
@@ -124,11 +135,31 @@ export const CombatAlertCompactTicker = memo(function CombatAlertCompactTicker({
               <span className="tabular-nums text-[#F4C430]">
                 {messages.common.secondsShort(eventRemainingSec)}
               </span>
-              {extraEventCount > 0 && (
-                <span className="tabular-nums text-[#CBD5E1]">+{extraEventCount}</span>
+              {additionalActive.length > 0 && (
+                <span
+                  className="tabular-nums text-[#d5c7ab]"
+                  title={additionalActive
+                    .map((event) => messages.arenaEvents[event.kind].name)
+                    .join(', ')}
+                >
+                  +{additionalActive.length}
+                </span>
               )}
             </span>
           )}
+          {warnings.length > 1 &&
+            warnings.slice(1).map((event) => (
+              <span
+                key={event.id}
+                className="inline-flex min-w-0 items-center gap-1 text-[#ffe0aa]"
+                title={messages.arenaEvents[event.kind].name}
+              >
+                <span className="truncate">{messages.arenaEvents[event.kind].name}</span>
+                <span className="shrink-0 tabular-nums">
+                  {messages.common.secondsShort(Math.max(0, Math.ceil(event.timeLeftSec)))}
+                </span>
+              </span>
+            ))}
 
           {isReconnecting && (
             <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold text-[var(--tone-warning)]">

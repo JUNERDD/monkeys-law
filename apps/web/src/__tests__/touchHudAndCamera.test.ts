@@ -830,6 +830,7 @@ describe('Mode-Aware TouchHudHeader, Activation Gate, TopRuleBar Coordination & 
       const events: readonly PackedArenaEvent[] = [
         { id: 'ev1', kind: 'meteor_shower', phase: 'active', progress: 0.5, timeLeftSec: 4 },
         { id: 'ev2', kind: 'overdrive_surge', phase: 'telegraph', progress: 0.2, timeLeftSec: 2 },
+        { id: 'ev3', kind: 'lightning_storm', phase: 'telegraph', progress: 0.8, timeLeftSec: 1 },
       ];
       const toasts: readonly AnnouncementToast[] = [
         { id: 9, text: 'Gravity inverted by Monkey Paw!', tone: 'referee' },
@@ -865,6 +866,9 @@ describe('Mode-Aware TouchHudHeader, Activation Gate, TopRuleBar Coordination & 
       expect(html).toContain('data-testid="combat-alert-compact-ticker"');
       expect(html).toContain('data-testid="compact-sudden-death-chip"');
       expect(html).toContain('data-testid="compact-event-chip"');
+      expect(html).toContain('Thunderstorm Strike');
+      expect(html).toContain('Overdrive Surge');
+      expect(html.indexOf('Thunderstorm Strike')).toBeLessThan(html.indexOf('Overdrive Surge'));
       expect(html).toContain('Meteor Shower');
       expect(html).toContain('+1');
       expect(html).toContain('Gravity inverted by Monkey Paw!');
