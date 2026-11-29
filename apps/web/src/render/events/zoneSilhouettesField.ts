@@ -3,80 +3,10 @@ import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
 import { traceRegularPolygon } from '../canvasShapes.js';
 import { EMPTY_LINE_DASH } from './eventCommon.js';
 import type { ZoneSilhouetteDrawer } from './eventCommon.js';
+import { fillLinearZone, fillRadialZone } from './zoneFill.js';
 
-const MAX_ZONE_GRADIENT_CACHE = 24;
 const WIND_TUNNEL_DASH: number[] = [14, 10];
 const VORTEX_RING_MULTS = [0.94, 0.66] as const;
-const iceGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<number, CanvasGradient>>();
-const vortexGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<number, CanvasGradient>>();
-const acidGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<number, CanvasGradient>>();
-
-function evictOldestZoneGrad(map: Map<number, CanvasGradient>): void {
-  if (map.size >= MAX_ZONE_GRADIENT_CACHE) {
-    const oldest = map.keys().next().value;
-    if (oldest !== undefined) map.delete(oldest);
-  }
-}
-
-function getCachedIceGradient(
-  ctx: CanvasRenderingContext2D,
-  bhw: number,
-  bhh: number,
-): CanvasGradient {
-  const qw = Math.max(8, Math.round(bhw / 4) * 4);
-  const qh = Math.max(8, Math.round(bhh / 4) * 4);
-  const key = qw * 65536 + qh;
-  let map = iceGradCacheByCtx.get(ctx);
-  if (!map) {
-    map = new Map();
-    iceGradCacheByCtx.set(ctx, map);
-  }
-  const existing = map.get(key);
-  if (existing) return existing;
-  evictOldestZoneGrad(map);
-  const grad = ctx.createLinearGradient(-qw, -qh, qw, qh);
-  grad.addColorStop(0, '#E0F2FE');
-  grad.addColorStop(0.5, '#38BDF8');
-  grad.addColorStop(1, '#0284C7');
-  map.set(key, grad);
-  return grad;
-}
-
-function getCachedVortexGradient(ctx: CanvasRenderingContext2D, r: number): CanvasGradient {
-  const qr = Math.max(8, Math.round(r / 4) * 4);
-  let map = vortexGradCacheByCtx.get(ctx);
-  if (!map) {
-    map = new Map();
-    vortexGradCacheByCtx.set(ctx, map);
-  }
-  const existing = map.get(qr);
-  if (existing) return existing;
-  evictOldestZoneGrad(map);
-  const grad = ctx.createRadialGradient(0, 0, qr * 0.08, 0, 0, qr);
-  grad.addColorStop(0, '#3B0764');
-  grad.addColorStop(0.55, '#7E22CE');
-  grad.addColorStop(1, 'rgba(168, 85, 247, 0.15)');
-  map.set(qr, grad);
-  return grad;
-}
-
-function getCachedAcidGradient(ctx: CanvasRenderingContext2D, phh: number): CanvasGradient {
-  const qh = Math.max(8, Math.round(phh / 4) * 4);
-  let map = acidGradCacheByCtx.get(ctx);
-  if (!map) {
-    map = new Map();
-    acidGradCacheByCtx.set(ctx, map);
-  }
-  const existing = map.get(qh);
-  if (existing) return existing;
-  evictOldestZoneGrad(map);
-  const grad = ctx.createLinearGradient(0, -qh, 0, qh);
-  grad.addColorStop(0, '#BEF264');
-  grad.addColorStop(0.45, '#84CC16');
-  grad.addColorStop(1, '#365314');
-  map.set(qh, grad);
-  return grad;
-}
 
 export const drawIceSheetZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   const { isRectShape, w, h, r, maxFillAlpha, maxStrokeAlpha, time } = zctx;
@@ -86,10 +16,9 @@ export const drawIceSheetZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   const bhh = boxH * 0.5;
 
   ctx.globalAlpha = maxFillAlpha;
-  ctx.fillStyle = getCachedIceGradient(ctx, bhw, bhh);
   ctx.beginPath();
   ctx.roundRect(-bhw, -bhh, boxW, boxH, 10);
-  ctx.fill();
+  fillLinearZone(ctx, 'ice', -bhw, -bhh, bhw, bhh, Math.min(boxW, boxH));
 
   ctx.save();
   ctx.beginPath();
@@ -234,9 +163,8 @@ export const drawTrampolinePadZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
 export const drawGravityVortexZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   const { r, maxFillAlpha, maxStrokeAlpha, time } = zctx;
   ctx.globalAlpha = maxFillAlpha;
-  ctx.fillStyle = getCachedVortexGradient(ctx, r);
   traceRegularPolygon(ctx, 8, r, time * 0.45);
-  ctx.fill();
+  fillRadialZone(ctx, 'gravity', r);
 
   // Faceted octagonal singularity core (no plain circle)
   ctx.save();
@@ -283,7 +211,6 @@ export const drawAcidPoolZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   const phh = poolH * 0.5;
 
   ctx.globalAlpha = maxFillAlpha;
-  ctx.fillStyle = getCachedAcidGradient(ctx, phh);
   ctx.beginPath();
   ctx.moveTo(-phw, phh);
   ctx.lineTo(-phw, -phh * 0.5);
@@ -295,7 +222,7 @@ export const drawAcidPoolZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   }
   ctx.lineTo(phw, phh);
   ctx.closePath();
-  ctx.fill();
+  fillLinearZone(ctx, 'acid', 0, -phh, 0, phh, phw);
 
   ctx.globalAlpha = maxStrokeAlpha;
   ctx.strokeStyle = '#D9F99D';

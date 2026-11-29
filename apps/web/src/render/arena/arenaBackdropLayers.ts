@@ -12,7 +12,7 @@ import { isOutsideViewport } from '../canvasRenderUtils.js';
 import { getActorVisualOffset } from '../mascotDraw.js';
 import type { MascotSpringStore } from '../mascotDraw.js';
 import type { ArenaCamera } from './arenaCamera.js';
-import { getCachedDangerGradient, getCachedVignetteGradient } from './backdropGradientCache.js';
+import { drawCachedVignette } from './backdropGradientCache.js';
 import { drawPvpStageBackdrop, readArenaBeltPlane } from './beltScrollBackdrop.js';
 import { drawBeltPanoramaBackdrop } from './beltBiomePanorama.js';
 import type { BeltPlaneSpec, ResolvedGraphicsProfile, WorldBounds } from './types.js';
@@ -102,8 +102,7 @@ export function drawLayer0StageBackdrop(
   }
 
   if (profile?.enableBackdropVignette ?? true) {
-    ctx.fillStyle = getCachedVignetteGradient(ctx, width, height, theme.id, theme.vignetteEdge);
-    ctx.fillRect(0, 0, width, height);
+    drawCachedVignette(ctx, width, height, theme.vignetteEdge);
   }
 }
 
@@ -289,8 +288,7 @@ export function drawLayer8EdgeVignette(
   ctx.save();
   ctx.globalAlpha = arena.suddenDeath ? 0.24 + pulse * 0.14 : 0.12 + pulse * 0.08;
   if (enableVignette) {
-    ctx.fillStyle = getCachedDangerGradient(ctx, width, height);
-    ctx.fillRect(0, 0, width, height);
+    drawCachedVignette(ctx, width, height);
   } else {
     ctx.strokeStyle = 'rgba(212, 59, 24, 1)';
     ctx.lineWidth = 8;

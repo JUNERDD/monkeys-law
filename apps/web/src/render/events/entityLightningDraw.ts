@@ -1,14 +1,19 @@
 import { CEL_INK } from '../arenaTheme.js';
 import {
+  BEAM_FADE_BANDS,
   BEAM_TOP_FADE_SPAN,
   BEAM_VIEWPORT_PAD,
-  createTopEdgeTaperStyle,
-} from './entitySilhouettesBeams.js';
+  beamBandAlpha,
+  beamBandTop,
+} from './beamTaper.js';
+import { drawLightningStrand } from './lightningStrands.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
 
 const BOLT_MAX_NODES = 16;
 const scratchBoltX = new Float32Array(BOLT_MAX_NODES);
 const scratchBoltY = new Float32Array(BOLT_MAX_NODES);
+const branchX = new Float32Array(3);
+const branchY = new Float32Array(3);
 const STORM_CLOUD_PUFFS: readonly (readonly [number, number, number])[] = [
   [-0.35, 2, 0.22],
   [0.34, 3, 0.21],
@@ -94,9 +99,8 @@ function traceForkedLightningBolt(
   coreWidth: number,
   baseAlpha: number,
   branchCount: number,
-  inkStroke: string | CanvasGradient = CEL_INK,
-  glowStroke: string | CanvasGradient = '#38BDF8',
-  coreStroke: string | CanvasGradient = '#FFFDF5',
+  fadeStart: number,
+  fadeEnd: number,
 ): void {
   const count = Math.min(BOLT_MAX_NODES - 1, Math.max(6, segments));
   scratchBoltX[0] = startX;
@@ -114,26 +118,18 @@ function traceForkedLightningBolt(
 
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(scratchBoltX[0]!, scratchBoltY[0]!);
-  for (let i = 1; i <= count; i++) {
-    ctx.lineTo(scratchBoltX[i]!, scratchBoltY[i]!);
-  }
-  // Bold #181412 outer cel ink silhouette around bright cyan-white core
-  ctx.globalAlpha = baseAlpha * 0.94;
-  ctx.strokeStyle = inkStroke;
-  ctx.lineWidth = glowWidth + 3.4;
-  ctx.stroke();
-
-  ctx.globalAlpha = baseAlpha * 0.96;
-  ctx.strokeStyle = glowStroke;
-  ctx.lineWidth = glowWidth * 0.72;
-  ctx.stroke();
-
-  ctx.globalAlpha = baseAlpha * 0.98;
-  ctx.strokeStyle = coreStroke;
-  ctx.lineWidth = coreWidth;
-  ctx.stroke();
+  drawLightningStrand(
+    ctx,
+    scratchBoltX,
+    scratchBoltY,
+    count,
+    glowWidth,
+    coreWidth,
+    baseAlpha,
+    false,
+    fadeStart,
+    fadeEnd,
+  );
 
   for (let b = 0; b < branchCount; b++) {
     const nodeIdx = Math.max(
@@ -148,25 +144,24 @@ function traceForkedLightningBolt(
     const mx = ox + reachX * 0.52 + boltHashSigned(seed + 7, b) * 7;
     const my = oy + reachY * 0.48;
 
-    ctx.beginPath();
-    ctx.moveTo(ox, oy);
-    ctx.lineTo(mx, my);
-    ctx.lineTo(ox + reachX, oy + reachY);
-
-    ctx.globalAlpha = baseAlpha * 0.92;
-    ctx.strokeStyle = inkStroke;
-    ctx.lineWidth = Math.max(5.0, glowWidth * 0.62);
-    ctx.stroke();
-
-    ctx.globalAlpha = baseAlpha * 0.95;
-    ctx.strokeStyle = glowStroke;
-    ctx.lineWidth = Math.max(2.8, glowWidth * 0.36);
-    ctx.stroke();
-
-    ctx.globalAlpha = baseAlpha * 0.98;
-    ctx.strokeStyle = coreStroke;
-    ctx.lineWidth = Math.max(1.4, coreWidth * 0.58);
-    ctx.stroke();
+    branchX[0] = ox;
+    branchX[1] = mx;
+    branchX[2] = ox + reachX;
+    branchY[0] = oy;
+    branchY[1] = my;
+    branchY[2] = oy + reachY;
+    drawLightningStrand(
+      ctx,
+      branchX,
+      branchY,
+      2,
+      glowWidth,
+      coreWidth,
+      baseAlpha,
+      true,
+      fadeStart,
+      fadeEnd,
+    );
   }
 }
 
@@ -197,16 +192,6 @@ export const drawLightningBoltSilhouette: EntitySilhouetteDrawer = (
   ctx.save();
   try {
     const spread = Math.max(18, hw * 0.65);
-    const inkStroke = taperTop
-      ? createTopEdgeTaperStyle(ctx, fadeStartY, fadeEndY, CEL_INK)
-      : CEL_INK;
-    const glowStroke = taperTop
-      ? createTopEdgeTaperStyle(ctx, fadeStartY, fadeEndY, '#38BDF8')
-      : '#38BDF8';
-    const coreStroke = taperTop
-      ? createTopEdgeTaperStyle(ctx, fadeStartY, fadeEndY, '#FFFDF5')
-      : '#FFFDF5';
-
     traceForkedLightningBolt(
       ctx,
       0,
@@ -220,9 +205,8 @@ export const drawLightningBoltSilhouette: EntitySilhouetteDrawer = (
       2.8,
       baseAlpha,
       3,
-      inkStroke,
-      glowStroke,
-      coreStroke,
+      fadeStartY,
+      taperTop ? fadeEndY : fadeStartY,
     );
     traceForkedLightningBolt(
       ctx,
@@ -237,18 +221,38 @@ export const drawLightningBoltSilhouette: EntitySilhouetteDrawer = (
       1.6,
       baseAlpha * 0.84,
       0,
-      inkStroke,
-      glowStroke,
-      coreStroke,
+      fadeStartY,
+      taperTop ? fadeEndY : fadeStartY,
     );
 
     if (taperTop) {
-      // Soft storm-cloud haze emerging gently below the top HUD rail
-      ctx.globalAlpha = baseAlpha * 0.38;
-      ctx.fillStyle = createTopEdgeTaperStyle(ctx, fadeStartY, fadeEndY, '#334155');
-      ctx.beginPath();
-      ctx.ellipse(0, fadeEndY - 22, Math.max(hw * 1.15, 42), 24, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const hazeWidth = Math.max(hw * 1.15, 42);
+      const hazeY = fadeEndY - 22;
+      ctx.fillStyle = '#334155';
+      if (fadeEndY <= fadeStartY + 1) {
+        ctx.globalAlpha = baseAlpha * 0.38;
+        ctx.beginPath();
+        ctx.ellipse(0, hazeY, hazeWidth, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        for (let i = 0; i <= BEAM_FADE_BANDS; i++) {
+          const y = Math.max(hazeY - 24, beamBandTop(i, fadeStartY, fadeEndY));
+          const end =
+            i === BEAM_FADE_BANDS
+              ? hazeY + 24
+              : Math.min(hazeY + 24, beamBandTop(i + 1, fadeStartY, fadeEndY));
+          if (end <= y) continue;
+          // Join the right and left ellipse arcs at the actual band edges.
+          const upperAngle = Math.asin(Math.max(-1, Math.min(1, (y - hazeY) / 24)));
+          const lowerAngle = Math.asin(Math.max(-1, Math.min(1, (end - hazeY) / 24)));
+          ctx.globalAlpha = baseAlpha * 0.38 * beamBandAlpha(i);
+          ctx.beginPath();
+          ctx.ellipse(0, hazeY, hazeWidth, 24, 0, upperAngle, lowerAngle);
+          ctx.ellipse(0, hazeY, hazeWidth, 24, 0, Math.PI - lowerAngle, Math.PI - upperAngle);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
     } else {
       drawVectorStormCloud(ctx, hw, -hh + 4, baseAlpha);
     }

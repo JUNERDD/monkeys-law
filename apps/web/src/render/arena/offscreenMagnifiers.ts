@@ -4,6 +4,7 @@ import { getActiveInputMode } from '../../ui/mobile/touchHudMode.js';
 import { CANVAS_FONT_BADGE, CANVAS_GOLD, CANVAS_INK, arenaAssets } from '../arenaTheme.js';
 import type { ArenaCamera } from './arenaCamera.js';
 import { isCompactCameraViewport } from './arenaCameraFraming.js';
+import { drawMagnifierPortrait } from './magnifierPortraitCache.js';
 import {
   computeMagnifierLayoutBounds,
   drawCompactEdgeMarker,
@@ -194,27 +195,19 @@ export function drawOffScreenMagnifiers(
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fill();
 
-      if (simplifyClip) {
+      const portrait = simplifyClip
+        ? null
+        : p.enemyKind
+          ? (arenaAssets.getBossPortrait(p.enemyKind) ??
+            arenaAssets.getFighterPortrait(p.fighterId))
+          : arenaAssets.getFighterPortrait(p.fighterId);
+      if (portrait && typeof ctx.drawImage === 'function') {
+        drawMagnifierPortrait(ctx, portrait, r - 3, width);
+      } else {
         ctx.fillStyle = p.color;
         ctx.beginPath();
         ctx.arc(0, 0, r - 3, 0, Math.PI * 2);
         ctx.fill();
-      } else {
-        const portrait = p.enemyKind
-          ? (arenaAssets.getBossPortrait(p.enemyKind) ??
-            arenaAssets.getFighterPortrait(p.fighterId))
-          : arenaAssets.getFighterPortrait(p.fighterId);
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(0, 0, r - 3, 0, Math.PI * 2);
-        ctx.clip();
-        if (portrait && typeof ctx.drawImage === 'function') {
-          ctx.drawImage(portrait, -r + 3, -r + 3, (r - 3) * 2, (r - 3) * 2);
-        } else {
-          ctx.fillStyle = p.color;
-          ctx.fillRect(-r, -r, r * 2, r * 2);
-        }
-        ctx.restore();
       }
 
       const pulse = 0.7 + Math.sin(nowMs * 0.015) * 0.3;

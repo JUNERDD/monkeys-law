@@ -469,7 +469,7 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
     expect(sctx.translate).toHaveBeenCalledWith(handRig.back.x, handRig.back.y);
   });
 
-  it('caches per-frame gradients via WeakMap across floating text, minimap, zones, beams, and bowling ball', () => {
+  it('reuses cached paints and avoids gradient shaders on moving zones and projectiles', () => {
     // 1) Floating text numerals (damage, gold, heal) allocate 1 gradient per kind per ctx
     const floatMock = createMockCtx();
     const floats: FloatingText[] = [
@@ -502,7 +502,23 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
     );
     expect(mapMock.ctx.createLinearGradient).toHaveBeenCalledTimes(2);
 
-    // 3) Arena & field zone silhouettes cache linear + radial gradients across repeated frames
+    // 3) Animated zone silhouettes sample six fixed CPU paint tiles at every world size.
+    const tiles: ReturnType<typeof createMockCtx>[] = [];
+    const tileContexts = vi.fn(() => {
+      const tile = createMockCtx();
+      tiles.push(tile);
+      return tile.typedCtx;
+    });
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        constructor(
+          readonly width: number,
+          readonly height: number,
+        ) {}
+        getContext = tileContexts;
+      },
+    );
     const zoneMock = createMockCtx();
     const baseZone: PackedZone = {
       id: 'z1',
@@ -534,7 +550,7 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
       time: 1.0,
     };
     for (let f = 0; f < 3; f++) {
-      const frameCtx = { ...zctx, time: 1 + f * 0.1 };
+      const frameCtx = { ...zctx, r: 90 + f * 12, w: 180 + f * 25, time: 1 + f * 0.1 };
       drawOverdriveBeaconZone(zoneMock.typedCtx, frameCtx);
       drawBlossomVortexZone(zoneMock.typedCtx, frameCtx);
       drawMagmaVentZone(zoneMock.typedCtx, frameCtx);
@@ -542,11 +558,32 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
       drawGravityVortexZone(zoneMock.typedCtx, frameCtx);
       drawAcidPoolZone(zoneMock.typedCtx, frameCtx);
     }
-    // 4 linear (overdrive, magma, ice, acid) + 2 radial (blossom, gravity) across 3 frames
-    expect(zoneMock.ctx.createLinearGradient).toHaveBeenCalledTimes(4);
-    expect(zoneMock.ctx.createRadialGradient).toHaveBeenCalledTimes(2);
+    expect(tiles).toHaveLength(6);
+    expect(tileContexts).toHaveBeenCalledWith('2d', { willReadFrequently: true });
+    expect(tiles.flatMap((tile) => tile.linearGrads)).toHaveLength(4);
+    expect(tiles.flatMap((tile) => tile.radialGrads)).toHaveLength(2);
+    expect(zoneMock.ctx.createLinearGradient).not.toHaveBeenCalled();
+    expect(zoneMock.ctx.createRadialGradient).not.toHaveBeenCalled();
+    expect(zoneMock.ctx.drawImage).toHaveBeenCalledTimes(18);
 
-    // 4) Beam, frost lance, and bowling ball silhouettes cache gradients across repeated frames
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        getContext() {
+          return null;
+        }
+      },
+    );
+    const fallback = createMockCtx();
+    drawIceSheetZone(fallback.typedCtx, zctx);
+    drawBlossomVortexZone(fallback.typedCtx, zctx);
+    expect(fallback.ctx.drawImage).not.toHaveBeenCalled();
+    expect(fallback.ctx.fillRect).toHaveBeenCalledTimes(3);
+    expect(fallback.ctx.fill).toHaveBeenCalledWith('evenodd');
+    expect(fallback.ctx.createLinearGradient).not.toHaveBeenCalled();
+    expect(fallback.ctx.createRadialGradient).not.toHaveBeenCalled();
+
+    // 4) The small moving silhouettes retain their vector contour and use solid cel tones.
     const entMock = createMockCtx();
     const ent: PackedEntity = {
       id: 'e1',
@@ -572,8 +609,10 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
       drawFrostLanceSilhouette(entMock.typedCtx, ent, 26, 1 + f * 0.1, 1);
       drawBowlingBallSilhouette(entMock.typedCtx, ent, 26, 1 + f * 0.1, 1);
     }
-    expect(entMock.ctx.createLinearGradient).toHaveBeenCalledTimes(2);
-    expect(entMock.ctx.createRadialGradient).toHaveBeenCalledTimes(1);
+    expect(entMock.ctx.createLinearGradient).not.toHaveBeenCalled();
+    expect(entMock.ctx.createRadialGradient).not.toHaveBeenCalled();
+    expect(entMock.ctx.fill).toHaveBeenCalled();
+    expect(entMock.ctx.stroke).toHaveBeenCalled();
   });
 
   it('preloads only fighter portraits in ArenaAssetCache.preloadAll() with zero unused combat sprite/atlas preloads', () => {

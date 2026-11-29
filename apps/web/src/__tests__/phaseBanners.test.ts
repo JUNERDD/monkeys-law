@@ -204,6 +204,14 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
     expect(html).toContain('/art/events/overdrive_surge.webp');
     expect(html).toContain('Overdrive Surge');
     expect(html).toContain('ACTIVE');
+    expect(html).toContain('style="width:45%;background:linear-gradient(');
+    expect(html).toContain('style="width:70%;background:linear-gradient(');
+    const eventPlaques = html.match(/<div style="border-left-color:[^"]+" class="[^"]+"/g) ?? [];
+    expect(eventPlaques).toHaveLength(2);
+    for (const plaque of eventPlaques) {
+      expect(plaque).not.toContain('va-pop-in');
+      expect(plaque).not.toContain('overflow-hidden');
+    }
 
     expect(html).toContain('/art/weapons/katana.webp');
     expect(html).toContain('Storm Katana: 4 of 6 uses remaining');
@@ -916,6 +924,13 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
     expect(enHtml).toContain('data-testid="pve-hero-hp-bar"');
     expect(enHtml).toContain('data-testid="pve-hero-mp-bar"');
     expect(enHtml).toContain('data-testid="pve-hero-xp-bar"');
+    expect(enHtml).toContain('aria-valuenow="220" aria-valuemax="264"');
+    expect(enHtml).toContain(`style="width:${(220 / 264) * 100}%"`);
+    expect(enHtml).toContain('aria-valuenow="67" aria-valuemax="100"');
+    expect(enHtml).toContain('style="width:67%"');
+    expect(enHtml).toContain('aria-valuenow="32" aria-valuemax="100"');
+    expect(enHtml).toContain(`style="width:${(45 / 140) * 100}%;background-color:#BA68C8"`);
+    expect(enHtml).toContain('style="width:73%;background-color:#FFD54F"');
     expect(enHtml).toContain('data-testid="pve-hero-gold-row"');
     expect(enHtml).toContain('TurboGoliath &lt;1&gt;');
     expect(enHtml).toContain('VoltBot &lt;2&gt;');
@@ -1014,6 +1029,8 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
     expect(html).toContain('ENRAGED');
     expect(html).toContain('Phase 2/3');
     expect(html).toContain('420 / 780');
+    expect(html).toContain('aria-valuenow="420" aria-valuemax="780"');
+    expect(html).toContain(`style="width:${(420 / 780) * 100}%;background:linear-gradient(`);
   });
 
   it('caps CombatAlertOverlays to a single latest combat toast banner even when 4 toasts are supplied', () => {

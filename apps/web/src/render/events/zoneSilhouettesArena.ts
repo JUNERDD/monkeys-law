@@ -2,90 +2,21 @@ import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
 import { traceRegularPolygon } from '../canvasShapes.js';
 import { EMPTY_LINE_DASH } from './eventCommon.js';
 import type { ZoneSilhouetteDrawer } from './eventCommon.js';
+import { fillLinearZone, fillRadialZone } from './zoneFill.js';
 
-const MAX_ZONE_GRAD_CACHE = 24;
 const GENERIC_ZONE_DASH: number[] = [10, 7];
 const BEACON_LIFT_MULTS = [0, 0.55] as const;
-
-const overdriveGradCacheByCtx = new WeakMap<
-  CanvasRenderingContext2D,
-  Map<number, CanvasGradient>
->();
-const blossomGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<number, CanvasGradient>>();
-const magmaGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<number, CanvasGradient>>();
-
-function evictOldestGrad(map: Map<number, CanvasGradient>): void {
-  if (map.size >= MAX_ZONE_GRAD_CACHE) {
-    const oldest = map.keys().next().value;
-    if (oldest !== undefined) map.delete(oldest);
-  }
-}
-
-function getCachedOverdriveGrad(ctx: CanvasRenderingContext2D, r: number): CanvasGradient {
-  const key = Math.max(8, Math.round(r * 2));
-  let cache = overdriveGradCacheByCtx.get(ctx);
-  if (!cache) {
-    cache = new Map();
-    overdriveGradCacheByCtx.set(ctx, cache);
-  }
-  const existing = cache.get(key);
-  if (existing) return existing;
-  evictOldestGrad(cache);
-  const grad = ctx.createLinearGradient(0, -r * 1.35, 0, r * 0.8);
-  grad.addColorStop(0, 'rgba(244, 196, 48, 0.08)');
-  grad.addColorStop(0.55, '#A855F7');
-  grad.addColorStop(1, '#F4C430');
-  cache.set(key, grad);
-  return grad;
-}
-
-function getCachedBlossomGrad(ctx: CanvasRenderingContext2D, r: number): CanvasGradient {
-  const key = Math.max(8, Math.round(r * 2));
-  let cache = blossomGradCacheByCtx.get(ctx);
-  if (!cache) {
-    cache = new Map();
-    blossomGradCacheByCtx.set(ctx, cache);
-  }
-  const existing = cache.get(key);
-  if (existing) return existing;
-  evictOldestGrad(cache);
-  const grad = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r);
-  grad.addColorStop(0, '#FFB5C2');
-  grad.addColorStop(0.65, '#FB7185');
-  grad.addColorStop(1, 'rgba(255, 181, 194, 0.1)');
-  cache.set(key, grad);
-  return grad;
-}
-
-function getCachedMagmaGrad(ctx: CanvasRenderingContext2D, vhh: number): CanvasGradient {
-  const key = Math.max(8, Math.round(vhh * 2));
-  let cache = magmaGradCacheByCtx.get(ctx);
-  if (!cache) {
-    cache = new Map();
-    magmaGradCacheByCtx.set(ctx, cache);
-  }
-  const existing = cache.get(key);
-  if (existing) return existing;
-  evictOldestGrad(cache);
-  const grad = ctx.createLinearGradient(0, vhh, 0, -vhh);
-  grad.addColorStop(0, '#DC2626');
-  grad.addColorStop(0.55, '#F97316');
-  grad.addColorStop(1, '#FDE047');
-  cache.set(key, grad);
-  return grad;
-}
 
 export const drawOverdriveBeaconZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   const { r, maxFillAlpha, maxStrokeAlpha, time } = zctx;
   ctx.globalAlpha = maxFillAlpha;
-  ctx.fillStyle = getCachedOverdriveGrad(ctx, r);
   ctx.beginPath();
   ctx.moveTo(-r * 0.78, r * 0.72);
   ctx.lineTo(-r * 0.36, -r * 1.3);
   ctx.lineTo(r * 0.36, -r * 1.3);
   ctx.lineTo(r * 0.78, r * 0.72);
   ctx.closePath();
-  ctx.fill();
+  fillLinearZone(ctx, 'beacon', 0, -r * 1.35, 0, r * 0.8, r);
 
   ctx.globalAlpha = maxStrokeAlpha;
   ctx.strokeStyle = CANVAS_GOLD;
@@ -114,9 +45,8 @@ export const drawOverdriveBeaconZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
 export const drawBlossomVortexZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   const { r, maxFillAlpha, maxStrokeAlpha, time } = zctx;
   ctx.globalAlpha = maxFillAlpha;
-  ctx.fillStyle = getCachedBlossomGrad(ctx, r);
   traceRegularPolygon(ctx, 10, r, time * 1.2);
-  ctx.fill();
+  fillRadialZone(ctx, 'blossom', r);
 
   // Swept curved gust ribbons & notched blossom petals (replaces bare circular arc strokes)
   ctx.globalAlpha = maxStrokeAlpha;
@@ -165,7 +95,6 @@ export const drawMagmaVentZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   const vhh = ventH * 0.5;
 
   ctx.globalAlpha = maxFillAlpha;
-  ctx.fillStyle = getCachedMagmaGrad(ctx, vhh);
   ctx.beginPath();
   ctx.moveTo(-vhw, vhh);
   ctx.lineTo(-vhw * 0.72, -vhh * 0.45);
@@ -175,7 +104,7 @@ export const drawMagmaVentZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   ctx.lineTo(vhw * 0.76, -vhh * 0.42);
   ctx.lineTo(vhw, vhh);
   ctx.closePath();
-  ctx.fill();
+  fillLinearZone(ctx, 'magma', 0, vhh, 0, -vhh, vhw);
 
   ctx.globalAlpha = maxStrokeAlpha;
   ctx.strokeStyle = '#FEF08A';

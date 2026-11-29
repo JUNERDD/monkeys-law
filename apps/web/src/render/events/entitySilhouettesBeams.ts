@@ -7,63 +7,6 @@ import type { EntitySilhouetteDrawer } from './eventCommon.js';
 import { isPickupKind } from './eventVisualInference.js';
 
 const THROWN_SPIN_DASH: number[] = [10, 6];
-const MAX_BEAM_GRADIENT_CACHE = 24;
-const MAX_TOP_TAPER_GRADIENT_CACHE = 64;
-const solarBeamGradCacheByCtx = new WeakMap<
-  CanvasRenderingContext2D,
-  Map<number, CanvasGradient>
->();
-const frostLanceGradCacheByCtx = new WeakMap<
-  CanvasRenderingContext2D,
-  Map<number, CanvasGradient>
->();
-const topEdgeTaperGradCacheByCtx = new WeakMap<
-  CanvasRenderingContext2D,
-  Map<string, CanvasGradient>
->();
-
-function evictOldestIfFull<K>(map: Map<K, CanvasGradient>, maxSize: number): void {
-  if (map.size >= maxSize) {
-    const oldest = map.keys().next().value;
-    if (oldest !== undefined) map.delete(oldest);
-  }
-}
-
-function getCachedSolarBeamGradient(ctx: CanvasRenderingContext2D, hh: number): CanvasGradient {
-  const key = Math.max(4, Math.round(hh));
-  let map = solarBeamGradCacheByCtx.get(ctx);
-  if (!map) {
-    map = new Map();
-    solarBeamGradCacheByCtx.set(ctx, map);
-  }
-  const existing = map.get(key);
-  if (existing) return existing;
-  evictOldestIfFull(map, MAX_BEAM_GRADIENT_CACHE);
-  const grad = ctx.createLinearGradient(0, -key, 0, key);
-  grad.addColorStop(0, '#F4C430');
-  grad.addColorStop(0.5, '#FFFFFF');
-  grad.addColorStop(1, '#F4C430');
-  map.set(key, grad);
-  return grad;
-}
-
-function getCachedFrostLanceGradient(ctx: CanvasRenderingContext2D, r: number): CanvasGradient {
-  const key = Math.max(4, Math.round(r));
-  let map = frostLanceGradCacheByCtx.get(ctx);
-  if (!map) {
-    map = new Map();
-    frostLanceGradCacheByCtx.set(ctx, map);
-  }
-  const existing = map.get(key);
-  if (existing) return existing;
-  evictOldestIfFull(map, MAX_BEAM_GRADIENT_CACHE);
-  const grad = ctx.createLinearGradient(-key * 1.4, 0, key * 1.6, 0);
-  grad.addColorStop(0, '#0284C7');
-  grad.addColorStop(0.55, '#38BDF8');
-  grad.addColorStop(1, '#F0F9FF');
-  map.set(key, grad);
-  return grad;
-}
 
 export const drawRailBeamSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time, baseAlpha) => {
   const w = ent.w ?? Math.max(240, r * 12);
@@ -126,9 +69,15 @@ export const drawSolarBeamSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, tim
   ctx.fill();
 
   ctx.globalAlpha = baseAlpha * 0.96;
-  ctx.fillStyle = getCachedSolarBeamGradient(ctx, hh);
+  ctx.fillStyle = '#F8DB75';
   ctx.beginPath();
   ctx.roundRect(-hw + 4, -hh * 0.68, w - 8, h * 1.36 * 0.5, hh * 0.5);
+  ctx.fill();
+
+  const inset = Math.min(6, w * 0.25);
+  ctx.fillStyle = '#FFFBE4';
+  ctx.beginPath();
+  ctx.roundRect(-hw + inset, -hh * 0.36, w - 2 * inset, hh * 0.72, hh * 0.28);
   ctx.fill();
 
   // Ornate hexagonal vault aperture crest at origin edge
@@ -199,7 +148,7 @@ export const drawFrostLanceSilhouette: EntitySilhouetteDrawer = (ctx, ent, r) =>
   ctx.save();
   ctx.rotate(ang);
 
-  ctx.fillStyle = getCachedFrostLanceGradient(ctx, r);
+  ctx.fillStyle = '#38BDF8';
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 2.6;
   ctx.lineJoin = 'round';
@@ -216,6 +165,16 @@ export const drawFrostLanceSilhouette: EntitySilhouetteDrawer = (ctx, ent, r) =>
   ctx.fill();
   ctx.stroke();
 
+  ctx.fillStyle = '#0284C7';
+  ctx.beginPath();
+  ctx.moveTo(-r * 1.05, r * 0.54);
+  ctx.lineTo(-r * 0.75, 0);
+  ctx.lineTo(r * 1.33, 0);
+  ctx.lineTo(r * 0.25, r * 0.45);
+  ctx.lineTo(-r * 0.35, r * 0.18);
+  ctx.closePath();
+  ctx.fill();
+
   ctx.strokeStyle = '#FFFFFF';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -224,42 +183,6 @@ export const drawFrostLanceSilhouette: EntitySilhouetteDrawer = (ctx, ent, r) =>
   ctx.stroke();
   ctx.restore();
 };
-
-export const BEAM_TOP_FADE_SPAN = 84;
-export const BEAM_VIEWPORT_PAD = 140;
-
-/**
- * Returns a vertical linear gradient that gently fades a top-edge sky strike/column from
- * transparent at `fadeStartY` to full `solidColor` at `fadeEndY` so beams emerge organically
- * beneath the top HUD rail rather than slamming as a flat hard-edged bar.
- */
-export function createTopEdgeTaperStyle(
-  ctx: CanvasRenderingContext2D,
-  fadeStartY: number,
-  fadeEndY: number,
-  solidColor: string,
-): string | CanvasGradient {
-  if (fadeEndY <= fadeStartY + 1 || typeof ctx.createLinearGradient !== 'function') {
-    return solidColor;
-  }
-  const qStartY = Math.round(fadeStartY / 4) * 4;
-  const qEndY = Math.max(qStartY + 4, Math.round(fadeEndY / 4) * 4);
-  const key = `${qStartY}:${qEndY}:${solidColor}`;
-  let map = topEdgeTaperGradCacheByCtx.get(ctx);
-  if (!map) {
-    map = new Map();
-    topEdgeTaperGradCacheByCtx.set(ctx, map);
-  }
-  const existing = map.get(key);
-  if (existing) return existing;
-  evictOldestIfFull(map, MAX_TOP_TAPER_GRADIENT_CACHE);
-  const grad = ctx.createLinearGradient(0, qStartY, 0, qEndY);
-  grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  grad.addColorStop(0.24, 'rgba(0, 0, 0, 0)');
-  grad.addColorStop(1, solidColor);
-  map.set(key, grad);
-  return grad;
-}
 
 export const drawThrownWeaponSilhouette: EntitySilhouetteDrawer = (
   ctx,

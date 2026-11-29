@@ -220,7 +220,8 @@ export function getDecalSpriteSheet(): DecalSpriteSurface | null {
           width: DECAL_SHEET_WIDTH,
           height: DECAL_SHEET_HEIGHT,
         });
-    const ctx = surface.getContext('2d');
+    // Rasterize this immutable sheet up front so the first combat blit only uploads pixels.
+    const ctx = surface.getContext('2d', { willReadFrequently: true });
     if (!isCapableDecalCtx(ctx)) {
       surface.width = 0;
       surface.height = 0;

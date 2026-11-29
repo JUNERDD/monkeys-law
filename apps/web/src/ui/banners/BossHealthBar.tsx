@@ -96,9 +96,9 @@ function BossHealthBarInner({
             className="relative h-[13px] min-w-[90px] flex-1 overflow-hidden rounded-[4px] border-[2px] border-[#181412] bg-[#1e1212]"
           >
             <div
-              className="relative h-full w-full origin-left transition-transform duration-150 ease-out"
+              className="absolute inset-y-0 left-0 transition-[width] duration-150 ease-out"
               style={{
-                transform: `scaleX(${bossHpRatio})`,
+                width: `${bossHpRatio * 100}%`,
                 background: activeBoss.bossEnraged
                   ? 'linear-gradient(90deg, #B71C1C, #E53935, #FB8C00)'
                   : 'linear-gradient(90deg, #B71C1C, #E53935)',
@@ -201,9 +201,9 @@ function BossHealthBarInner({
               className="relative h-[18px] flex-1 overflow-hidden rounded-r-[5px] border-[3px] border-[#181412] bg-[#1e1212]/90 shadow-[0_4px_0_#141110,0_6px_14px_rgba(0,0,0,0.5)]"
             >
               <div
-                className="relative h-full w-full origin-left transition-transform duration-150 ease-out"
+                className="absolute inset-y-0 left-0 transition-[width] duration-150 ease-out"
                 style={{
-                  transform: `scaleX(${bossHpRatio})`,
+                  width: `${bossHpRatio * 100}%`,
                   background: activeBoss.bossEnraged
                     ? 'linear-gradient(90deg, #B71C1C, #E53935, #FB8C00)'
                     : 'linear-gradient(90deg, #B71C1C, #E53935)',
