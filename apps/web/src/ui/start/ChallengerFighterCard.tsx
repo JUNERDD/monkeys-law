@@ -113,8 +113,8 @@ export function ChallengerFighterCard({
                 compactLandscape ? 'h-[62px] w-[62px] rounded-xl' : 'h-[86px] w-[86px] rounded-2xl'
               }`}
               style={{
-                background: `radial-gradient(circle at 38% 28%, ${activeFighterDef.color}66 0%, #1c3124 62%, #0b1610 100%)`,
-                boxShadow: `0 0 0 2px #d4a44a, 0 5px 0 #09120c, inset 0 1px 0 rgba(255,253,244,0.28)`,
+                backgroundColor: `color-mix(in srgb, ${activeFighterDef.color} 28%, #35392d)`,
+                boxShadow: '0 0 0 1px #b29765',
               }}
             >
               <ArtImage

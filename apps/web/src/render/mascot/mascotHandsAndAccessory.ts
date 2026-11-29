@@ -15,6 +15,8 @@ export function drawCartoonHand(
   r: number,
   palette: HandPalette,
   side: 'back' | 'front',
+  reflectedLight?: string,
+  titanTicks = 0,
 ): void {
   const handR = Math.max(3.2, r * (side === 'front' ? 0.21 : 0.18)) * pose.scale;
   const shoulderX = side === 'front' ? r * 0.22 : -r * 0.24;
@@ -54,6 +56,18 @@ export function drawCartoonHand(
   ctx.fill();
   ctx.stroke();
 
+  if (titanTicks > 0) {
+    ctx.save();
+    ctx.globalAlpha *= clamp(titanTicks / 21, 0, 1);
+    ctx.fillStyle = '#F3BC69';
+    ctx.beginPath();
+    ctx.moveTo(-handR * 0.97, -handR * 0.42);
+    ctx.quadraticCurveTo(-handR * 0.88, -handR * 0.61, -handR * 0.56, -handR * 0.51);
+    ctx.lineTo(-handR * 0.56, handR * 0.37);
+    ctx.quadraticCurveTo(-handR * 0.72, handR * 0.22, -handR * 0.97, -handR * 0.42);
+    ctx.fill();
+    ctx.restore();
+  }
   // The gauntlet plate breaks at the knuckles. Fingers splay on an open hand.
   const reach = pose.style === 'open' ? 1.26 : pose.style === 'grip' ? 0.8 : 1.06;
   ctx.fillStyle = palette.glove;
@@ -89,7 +103,7 @@ export function drawCartoonHand(
     ctx.quadraticCurveTo(handR * 0.08, -handR * 0.67, handR * 0.38, -handR * 0.28);
     if (pose.style === 'grip') ctx.lineTo(handR * 0.15, handR * 0.13);
     ctx.stroke();
-    ctx.strokeStyle = '#DFC393';
+    ctx.strokeStyle = reflectedLight ?? '#DFC393';
     ctx.lineWidth = Math.max(1, handR * 0.2);
     ctx.beginPath();
     ctx.moveTo(-handR * 0.46, -handR * 0.58);

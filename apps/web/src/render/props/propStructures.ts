@@ -7,10 +7,10 @@ import {
   drawCelWoodGrain,
   strokeCelContour,
 } from '../mascot/celDetailPrimitives.js';
-import { drawFractureCracks } from './platformCommon.js';
 import { drawTreasureChestGlint } from './propAuras.js';
-import { drawOrCachePropSprite, quantizePropDamageBucket } from './propSpriteCache.js';
+import { drawOrCachePropSprite } from './propSpriteCache.js';
 
+export { drawCastleGateProp } from './castleGateSprite.js';
 export { drawCatapultProp } from './propCatapult.js';
 
 function bakeTreasureChestBody(
@@ -148,114 +148,4 @@ export function drawTreasureChestProp(
     ctx.restore();
   }
   drawTreasureChestGlint(ctx, prop.w, prop.h, isPopped, time);
-}
-
-function bakeCastleGateBody(
-  ctx: CanvasRenderingContext2D,
-  prop: PackedProp,
-  damageBucket: 0 | 1 | 2,
-): void {
-  const hw = prop.w * 0.5;
-  const hh = prop.h * 0.5;
-  const archR = Math.min(hw * 0.9, prop.h * 0.24);
-
-  const traceGate = (): void => {
-    ctx.beginPath();
-    ctx.moveTo(-hw, hh);
-    ctx.lineTo(-hw, -hh + archR);
-    ctx.quadraticCurveTo(-hw, -hh, 0, -hh);
-    ctx.quadraticCurveTo(hw, -hh, hw, -hh + archR);
-    ctx.lineTo(hw, hh);
-    ctx.closePath();
-  };
-
-  ctx.fillStyle = '#7D583A';
-  traceGate();
-  ctx.fill();
-  ctx.fillStyle = '#5C3E27';
-  ctx.fillRect(0, -hh + archR * 0.5, hw - 1, prop.h - archR * 0.5 - 2);
-  drawCelInkHatching(
-    ctx,
-    2,
-    -hh + archR,
-    hw - 4,
-    prop.h - archR - 4,
-    6.5,
-    0.85,
-    'rgba(24,20,18,0.28)',
-  );
-
-  const grateW = prop.w * 0.62;
-  const grateH = Math.max(14, archR * 0.92);
-  const grateY = -hh + archR * 0.42;
-  ctx.fillStyle = '#262220';
-  ctx.beginPath();
-  ctx.roundRect(-grateW * 0.5, grateY, grateW, grateH, 4);
-  ctx.fill();
-  ctx.strokeStyle = '#64748B';
-  ctx.lineWidth = 2.0;
-  ctx.beginPath();
-  for (const gx of [-grateW * 0.25, 0, grateW * 0.25]) {
-    ctx.moveTo(gx, grateY + 1);
-    ctx.lineTo(gx, grateY + grateH - 1);
-  }
-  ctx.moveTo(-grateW * 0.48, grateY + grateH * 0.5);
-  ctx.lineTo(grateW * 0.48, grateY + grateH * 0.5);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.roundRect(-grateW * 0.5, grateY, grateW, grateH, 4);
-  strokeCelContour(ctx, 2.0);
-
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 1.6;
-  const plankCount = Math.max(3, Math.round(prop.w / 14));
-  for (let i = 1; i < plankCount; i++) {
-    const px = -hw + (prop.w * i) / plankCount;
-    ctx.beginPath();
-    ctx.moveTo(px, grateY + grateH + 2);
-    ctx.lineTo(px, hh - 3);
-    ctx.stroke();
-  }
-
-  for (const by of [0, hh * 0.56]) {
-    ctx.fillStyle = '#4E525C';
-    ctx.beginPath();
-    ctx.moveTo(-hw + 1, by - 5.5);
-    ctx.lineTo(hw - 9, by - 5.5);
-    ctx.lineTo(hw - 1, by);
-    ctx.lineTo(hw - 9, by + 5.5);
-    ctx.lineTo(-hw + 1, by + 5.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#363942';
-    ctx.fillRect(-hw + 1, by + 0.5, prop.w - 10, 4.5);
-    strokeCelContour(ctx, 2.1);
-    drawCelRivetRow(ctx, -hw * 0.62, by, hw * 0.45, by, 3, 1.8, '#CBD5E1');
-  }
-
-  traceGate();
-  strokeCelContour(ctx, 2.8);
-  if (damageBucket > 0) {
-    drawFractureCracks(ctx, prop.w * 0.88, prop.h * 0.82, damageBucket === 2 ? 0.78 : 0.42, false);
-  }
-}
-
-export function drawCastleGateProp(
-  ctx: CanvasRenderingContext2D,
-  prop: PackedProp,
-  damageRatio: number,
-  maxScale?: number,
-): void {
-  const damageBucket = quantizePropDamageBucket(prop, damageRatio);
-  const cached = drawOrCachePropSprite(
-    ctx,
-    prop,
-    { themeId: 'gate', damageBucket, maxScale },
-    (targetCtx) => bakeCastleGateBody(targetCtx, prop, damageBucket),
-  );
-  if (!cached) {
-    ctx.save();
-    bakeCastleGateBody(ctx, prop, damageBucket);
-    ctx.restore();
-  }
 }

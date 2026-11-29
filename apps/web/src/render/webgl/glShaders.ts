@@ -46,7 +46,7 @@ precision highp float;
 
 layout(location = 0) in vec4 aPosSize; // xy = UV center [0,1], zw = half-extents in CSS px
 layout(location = 1) in vec4 aColor;   // rgb = linear/sRGB tint, a = emissive intensity
-layout(location = 2) in vec2 aMeta;    // x = rotation radians, y = shape kind (0=light, 1=spark, 2=star)
+layout(location = 2) in vec2 aMeta;    // x = rotation radians, y = shape kind (0=light, 1=spark, 2=split spark)
 
 uniform vec2 uViewportInv; // vec2(1.0 / cssWidth, 1.0 / cssHeight)
 
@@ -92,38 +92,31 @@ in float vKind;
 out vec4 fragColor;
 
 void main() {
-  vec3 col = vec3(0.0);
-
   if (vKind < 0.5) {
-    // Tight, crisp 2D point light accent that avoids hazy radial fog washes
-    float d2 = dot(vLocal, vLocal);
-    if (d2 >= 1.0) discard;
-    float falloff = 1.0 - d2;
-    float halo = falloff * falloff * sqrt(falloff);
-    float core = exp(-d2 * 6.4) * 0.32;
-    col = vColor.rgb * (halo + core) * vColor.a;
-  } else if (vKind < 1.5) {
-    // High-energy elongated cel spark streak
-    vec2 p = abs(vLocal);
-    float d = length(vec2(p.x * 0.68, p.y * 1.48));
-    if (d >= 1.0) discard;
-    float streak = pow(max(0.0, 1.0 - d), 1.6);
-    vec3 hotCore = mix(vColor.rgb, vec3(1.0, 0.98, 0.9), streak * 0.62);
-    col = hotCore * streak * vColor.a;
-  } else {
-    // Four-point emissive shock-spark / star glint
-    vec2 p = abs(vLocal);
-    float d = length(vLocal);
-    if (d >= 1.0) discard;
-    float crossGlint =
-      exp(-(p.x * 6.2 + p.y * 1.35)) +
-      exp(-(p.y * 6.2 + p.x * 1.35));
-    float orb = pow(max(0.0, 1.0 - d), 2.1);
-    vec3 starTint = mix(vColor.rgb, vec3(1.0, 0.99, 0.94), orb * 0.5);
-    col = starTint * (orb + crossGlint * 0.68) * vColor.a;
+    // Spill on nearby surfaces. The visible emitter and its hot edge live in the cel scene.
+    float distanceSq = dot(vLocal, vLocal);
+    if (distanceSq >= 1.0) discard;
+    float edge = 1.0 - distanceSq;
+    float spill = edge * edge * edge / (1.0 + 3.5 * distanceSq);
+    fragColor = vec4(vColor.rgb * (spill * vColor.a * 0.54), 1.0);
+    return;
   }
 
-  fragColor = vec4(col, 1.0);
+  // A widening molten head sheds a curved tail in the local velocity direction.
+  float u = vLocal.x * 0.5 + 0.5;
+  float axis = 0.23 * (1.0 - u) * (1.0 - u) - 0.07;
+  float width = mix(0.065, 0.38, u);
+  float body = 1.0 - smoothstep(width * 0.13, width, abs(vLocal.y - axis));
+  float tips = smoothstep(0.015, 0.46, u) * (1.0 - smoothstep(0.68, 0.98, u));
+  float heat = body * tips;
+  if (vKind > 1.5) {
+    float tornEdge = axis - (0.68 - u) * (0.68 - u) * 1.9;
+    float split = 1.0 - smoothstep(0.025, 0.16, abs(vLocal.y - tornEdge));
+    heat = max(heat, split * smoothstep(0.05, 0.44, u) * (1.0 - smoothstep(0.51, 0.72, u)) * 0.76);
+  }
+  if (heat <= 0.002) discard;
+  vec3 hotTint = mix(vColor.rgb, vec3(1.0, 0.93, 0.78), heat * u * 0.7);
+  fragColor = vec4(hotTint * heat * vColor.a, 1.0);
 }
 `;
 
@@ -182,7 +175,7 @@ void main() {
 /**
  * Final Hybrid WebGL2 composite shader:
  * - Samples the razor-sharp 2D vector-cel scene texture (`uScene`)
- * - Applies up to 4 concurrent localized radial shockwave UV distortion rings
+ * - Applies up to 4 localized, directional impact fronts in screen space
  * - Applies decaying radial KO / heavy-hit chromatic aberration punch
  * - Additively composites the Dual-Kawase Emissive Bloom (`uBloom`) with soft highlight rolloff
  * - Applies subtle dynamic lighting tint and optional edge vignette (`profile.enableBackdropVignette`)
@@ -214,15 +207,20 @@ void main() {
     vec4 params = uShockwaveParams[i];
     vec2 delta = vUv - sw.xy;
     vec2 aspectDelta = vec2(delta.x * uAspect, delta.y);
-    float dist = length(aspectDelta);
-    float ringDist = dist - sw.z;
-    float thickness = max(0.014, params.x);
-    float normDist = ringDist / thickness;
-    float mask = exp(-(normDist * normDist));
-    vec2 dir = aspectDelta / max(dist, 0.0001);
-    vec2 push = vec2(dir.x / max(uAspect, 0.001), dir.y) * normDist * mask * sw.w;
-    uvOffset -= push;
-    shockHighlight += mask * params.y;
+    vec2 axis = params.zw;
+    vec2 tangent = vec2(-axis.y, axis.x);
+    float forward = dot(aspectDelta, axis);
+    float breadth = max(0.014, params.x) + sw.z * 0.72;
+    float across = dot(aspectDelta, tangent) / breadth;
+    // A compressed lip travels away from contact with a long trailing shoulder on one side.
+    if (forward <= 0.0 || across <= -1.0 || across >= 0.64) continue;
+    float shoulder = smoothstep(-1.0, -0.31, across) * (1.0 - smoothstep(0.14, 0.64, across));
+    float crest = sw.z * (1.0 - 0.43 * across * across + 0.12 * across);
+    float profile = (forward - crest) / max(0.014, params.x);
+    float pressure = exp(-profile * profile) * shoulder * smoothstep(0.0, params.x * 0.62, forward);
+    vec2 shear = axis * profile + tangent * (0.20 + 0.63 * across);
+    uvOffset -= vec2(shear.x / max(uAspect, 0.001), shear.y) * pressure * sw.w;
+    shockHighlight += pressure * params.y * smoothstep(-0.24, 0.45, profile);
   }
 
   vec2 sampleUv = clamp(vUv + uvOffset, vec2(0.0005), vec2(0.9995));
@@ -244,8 +242,9 @@ void main() {
   float luma = dot(sceneColor, vec3(0.299, 0.587, 0.114));
   float inkProtect = smoothstep(0.06, 0.24, luma);
   vec3 bloomContrib = ((bloom * uBloomIntensity) / (vec3(1.0) + bloom * 0.65)) * mix(0.36, 1.0, inkProtect);
-  vec3 color = sceneColor + bloomContrib;
-  color += vec3(0.95, 0.98, 1.0) * min(shockHighlight, 1.0) * 0.075;
+  vec3 material = mix(vec3(0.38), sceneColor, 0.46) * (vec3(1.0) - sceneColor * 0.62);
+  vec3 color = sceneColor + bloomContrib * material;
+  color += material * inkProtect * min(shockHighlight, 1.0) * 0.065;
 
   if (uLightTint.a > 0.001) {
     vec3 tinted = color * mix(vec3(1.0), uLightTint.rgb, 0.55) + uLightTint.rgb * 0.035;

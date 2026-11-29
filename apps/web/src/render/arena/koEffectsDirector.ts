@@ -15,6 +15,7 @@ import {
   RecentKoBurstTracker,
   findNearestTrackedCombatant,
   isNearBlastZoneEdge,
+  resolveNearestBlastEdge,
   triggerBossCataclysmEffect,
   triggerMinionRagdollEffect,
   triggerPvpKoCannonEffect,
@@ -26,6 +27,7 @@ import {
   type TrackedCombatant,
 } from './koEffectsActions.js';
 import type { ParticleSystem } from './particleSystem.js';
+import { watchLavaCrossing } from './lavaKoDraw.js';
 import type { WorldBounds } from './types.js';
 
 export type { IncomingKoBurstEvent, KoDeathStyle } from './koEffectsActions.js';
@@ -59,7 +61,9 @@ export class KoEffectsDirector {
     const beltPlane = arena?.beltPlane;
     const prior =
       (actorKey ? this.tracked.get(actorKey) : undefined) ??
-      (beltPlane ? findNearestTrackedCombatant(this.tracked, ev) : undefined);
+      (beltPlane || arena?.lavaY != null
+        ? findNearestTrackedCombatant(this.tracked, ev)
+        : undefined);
     const actor: KoActorParams = {
       x: Number.isFinite(ev.x) ? ev.x : (prior?.x ?? 0),
       y: Number.isFinite(ev.y) ? ev.y : (prior?.y ?? 0),
@@ -92,12 +96,17 @@ export class KoEffectsDirector {
       ev.koType === 'bottom'
     ) {
       triggerPvpKoCannonEffect(
-        actor.x,
-        actor.y,
-        actor.color,
-        ev.koType === 'lava',
+        actor,
+        ev.koType === 'lava' ||
+          (ev.koType == null &&
+            arena != null &&
+            arena.lavaY != null &&
+            resolveNearestBlastEdge(actor.x, actor.y, arena.blastZone) === 'bottom'),
         arena?.blastZone ?? null,
         targets,
+        arena?.lavaY,
+        prior?.lavaContactX,
+        ev.fighterId !== undefined || prior !== undefined,
       );
       return;
     }
@@ -166,10 +175,19 @@ export class KoEffectsDirector {
         ) {
           this.onActorEliminated(p, prev, arena, targets);
         }
+        if (
+          sameActiveRound &&
+          prev?.lifecycle === 'ALIVE' &&
+          p.lifecycle === 'FALLING' &&
+          p.koType === 'star'
+        ) {
+          triggerStarKoTwinkleEffect({ ...prev, x: p.x, y: curRenderY }, targets, true);
+        }
         if (prev) {
+          watchLavaCrossing(prev, p, arena.lavaY, sameActiveRound, particles);
           this.copyToTracked(prev, p, seq, hasBelt);
         } else {
-          const slot = this.trackedFreeList.pop() ?? {
+          const slot: TrackedCombatant = this.trackedFreeList.pop() ?? {
             id: p.id,
             x: 0,
             y: 0,
@@ -188,6 +206,8 @@ export class KoEffectsDirector {
             downedReviveProgress: p.downedReviveProgress,
             seenSeq: seq,
           };
+          slot.lavaContactX = undefined;
+          slot.lavaDepth = arena.lavaY == null ? undefined : p.y + p.radius - arena.lavaY;
           this.copyToTracked(slot, p, seq, hasBelt);
           this.tracked.set(p.id, slot);
         }
@@ -214,7 +234,7 @@ export class KoEffectsDirector {
 
     this.echoes.step(dtSec, arena, particles, decals, (bx, by, isFinale) => {
       if (isFinale) {
-        sensory.triggerScreenFlash('#FFFDF5', 50, 'all', 0.55);
+        sensory.triggerScreenFlash('#FFFDF5', 50, 'all', 0.55, bx, by);
         sensory.triggerTraumaShake(0.95, 320, 0, 1);
         camera.triggerImpulse(0.08, 0, -10);
       } else {
@@ -223,8 +243,13 @@ export class KoEffectsDirector {
     });
   }
 
-  draw(ctx: CanvasRenderingContext2D, nowMs: number, viewport?: WorldBounds): void {
-    this.echoes.draw(ctx, nowMs, viewport);
+  draw(
+    ctx: CanvasRenderingContext2D,
+    nowMs: number,
+    viewport?: WorldBounds,
+    visible?: WorldBounds,
+  ): void {
+    this.echoes.draw(ctx, nowMs, viewport, visible);
   }
 
   clear(): void {
@@ -257,15 +282,15 @@ export class KoEffectsDirector {
     } else if (p.team === 'enemies' || p.team === 'neutral') {
       this.onPveActorVanished(prev, arena, targets);
     } else if (koType === 'star') {
-      triggerStarKoTwinkleEffect(prev, targets);
+      if (prev.lifecycle !== 'FALLING') triggerStarKoTwinkleEffect(prev, targets);
     } else {
       triggerPvpKoCannonEffect(
-        prev.x,
-        prev.y,
-        prev.color,
+        prev,
         koType === 'lava',
         arena.blastZone,
         targets,
+        arena.lavaY,
+        prev.lavaContactX,
       );
     }
   }
@@ -280,7 +305,7 @@ export class KoEffectsDirector {
       return;
     }
     if (isNearBlastZoneEdge(prev.x, prev.y, arena.blastZone, 140)) {
-      triggerPvpKoCannonEffect(prev.x, prev.y, prev.color, false, arena.blastZone, targets);
+      triggerPvpKoCannonEffect(prev, false, arena.blastZone, targets);
     }
     if (arena.beltPlane) {
       this.echoes.setNextGroundY(arena.beltPlane.groundY + prev.z);

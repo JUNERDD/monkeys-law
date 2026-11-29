@@ -9,9 +9,11 @@ import {
 import type { PackedArena, SensoryEvent } from '@monkeys-law/shared';
 import { localizeFloatText } from '../../i18n/serverText.js';
 import type { ArenaCamera } from './arenaCamera.js';
+import { drawImpactFlare } from './impactFlareDraw.js';
 import { FloatingTextManager } from './floatingTextManager.js';
 import type { GroundDecalPool } from './groundDecalPool.js';
 import type { IncomingKoBurstEvent, KoEffectsDirector } from './koEffectsDirector.js';
+import { isKoBurstCompanion } from './koTrajectory.js';
 import type { ParticleSystem } from './particleSystem.js';
 import type { IncomingSpeechBubbleEvent, SpeechBubblePool } from './speechBubblePool.js';
 import type {
@@ -52,6 +54,8 @@ export class ArenaSensoryState {
     totalMs: 0,
     color: '#FFFFFF',
     edge: 'all',
+    worldX: 0,
+    worldY: 0,
     maxAlpha: 0,
   };
   private hitstopRemainingMs = 0;
@@ -81,8 +85,10 @@ export class ArenaSensoryState {
   triggerScreenFlash(
     color: string,
     ms: number,
-    edge: ScreenFlashEdge = 'all',
-    maxAlpha = 0.42,
+    edge: ScreenFlashEdge,
+    maxAlpha: number,
+    worldX: number,
+    worldY: number,
   ): void {
     const safeMs = clamp(ms, 18, 120);
     if (this.flash.remainingMs <= 0 || maxAlpha >= this.flash.maxAlpha) {
@@ -90,6 +96,8 @@ export class ArenaSensoryState {
       this.flash.totalMs = safeMs;
       this.flash.color = color;
       this.flash.edge = edge;
+      this.flash.worldX = worldX;
+      this.flash.worldY = worldY;
       this.flash.maxAlpha = clamp(maxAlpha, 0.08, 0.65);
     }
   }
@@ -139,6 +147,13 @@ export class ArenaSensoryState {
         case 'fx':
           lastImpactX = ev.x;
           lastImpactY = ev.y;
+          if (
+            extras?.koDirector &&
+            extras.camera &&
+            extras.decals &&
+            isKoBurstCompanion(ev, events)
+          )
+            break;
           particleSystem.spawn(
             ev.preset as ExtendedParticlePreset,
             ev.x,
@@ -219,39 +234,36 @@ export class ArenaSensoryState {
     return this.shakeOffsetOut;
   }
 
-  drawScreenImpactFlash(
-    ctx: CanvasRenderingContext2D,
-    width: number,
-    height: number,
-    enabled = true,
-  ): void {
-    if (!enabled || this.flash.remainingMs <= 0 || this.flash.totalMs <= 0) {
-      return;
+  drawScreenImpactFlash(ctx: CanvasRenderingContext2D, camera: ArenaCamera, enabled = true): void {
+    const f = this.flash;
+    if (!enabled || f.remainingMs <= 0 || f.totalMs <= 0) return;
+    const { width, height, activeCenterX, activeCenterY, activeScale, camWorldX, camWorldY } =
+      camera;
+    let x = activeCenterX + (f.worldX - camWorldX) * activeScale;
+    let y = activeCenterY + (f.worldY - camWorldY) * activeScale;
+    const size = clamp(Math.min(width, height) * 0.11, 28, 95);
+    // A launch outside the camera still reveals which edge the fighter crossed.
+    if (f.edge !== 'all') {
+      x = clamp(x, 0, width);
+      y = clamp(y, 0, height);
     }
-    const ratio = clamp(this.flash.remainingMs / this.flash.totalMs, 0, 1);
-    const alpha = this.flash.maxAlpha * ratio;
+    if (x < -size || x > width + size || y < -size || y > height + size) return;
+    const ratio = clamp(f.remainingMs / f.totalMs, 0, 1);
+    const angle =
+      f.edge === 'top'
+        ? Math.PI / 2
+        : f.edge === 'bottom'
+          ? -Math.PI / 2
+          : f.edge === 'right'
+            ? Math.PI
+            : f.edge === 'left'
+              ? 0
+              : -0.68;
     ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = this.flash.color;
-    const edgeBandW = Math.max(48, width * 0.18);
-    const edgeBandH = Math.max(44, height * 0.18);
-    switch (this.flash.edge) {
-      case 'left':
-        ctx.fillRect(0, 0, edgeBandW, height);
-        break;
-      case 'right':
-        ctx.fillRect(width - edgeBandW, 0, edgeBandW, height);
-        break;
-      case 'top':
-        ctx.fillRect(0, 0, width, edgeBandH);
-        break;
-      case 'bottom':
-        ctx.fillRect(0, height - edgeBandH, width, edgeBandH);
-        break;
-      default:
-        ctx.fillRect(0, 0, width, height);
-        break;
-    }
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.globalAlpha *= f.maxAlpha * ratio;
+    drawImpactFlare(ctx, size * (0.46 + 0.54 * ratio), f.color, 0.61);
     ctx.restore();
   }
 

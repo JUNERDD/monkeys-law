@@ -89,34 +89,61 @@ export function drawDeathEchoSlots(
   slots: readonly DeathEchoSlot[],
   nowMs: number,
   viewport?: WorldBounds,
+  visible?: WorldBounds,
 ): void {
   const time = nowMs * 0.001;
 
   for (let i = 0; i < slots.length; i++) {
     const s = slots[i]!;
     if (!s.active) continue;
-    if (isOutsideViewport(viewport, s.x, s.y, s.radius * 3 + 64)) continue;
+    let x = s.x;
+    let y = s.y;
+    const departing = s.mode === 'star_twinkle' || s.mode === 'ring_out';
+    if (departing && s.exitU !== undefined && s.exitV !== undefined && visible) {
+      const worldX = x - s.age * s.vx;
+      const worldY = y - s.age * s.vy;
+      const outside =
+        worldX < visible.left ||
+        worldX > visible.right ||
+        worldY < visible.top ||
+        worldY > visible.bottom;
+      if (s.followsFallingActor && !outside) continue;
+      x = visible.left + s.exitU * (visible.right - visible.left) + s.age * s.vx;
+      y = visible.top + s.exitV * (visible.bottom - visible.top) + s.age * s.vy;
+    }
+    if (isOutsideViewport(viewport, x, y, s.radius * 3 + 64)) continue;
 
     ctx.save();
-    if (s.mode === 'star_twinkle') {
+    if (departing) {
       const t = clamp(s.age / s.duration, 0, 1);
-      const flare = Math.sin(t * Math.PI);
-      const r = (18 + flare * 38) * (1 - t * 0.25);
-      ctx.translate(s.x, s.y);
-      ctx.globalAlpha = flare;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.strokeStyle = CEL_INK;
-      ctx.lineWidth = 2.4;
+      const shrink = (1 - t) * (1 + t * 0.55);
+      const r = s.radius * (0.1 + shrink * 0.92);
+      const angle = Math.atan2(s.vy, s.vx);
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.globalAlpha = (1 - t) * 0.76;
+      ctx.fillStyle = '#FFF1D2';
       ctx.beginPath();
-      for (let k = 0; k < 8; k++) {
-        const a = (k * Math.PI) / 4;
-        const rad = k % 2 === 0 ? r * (k % 4 === 0 ? 1.15 : 0.85) : r * 0.22;
-        if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
-        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
-      }
-      ctx.closePath();
+      ctx.moveTo(-r * 0.2, -r * 0.55);
+      ctx.bezierCurveTo(-r * 1.6, -r * 0.2, -r * 2.6, r * 0.8, -r * (4.4 + t), r * 0.25);
+      ctx.bezierCurveTo(-r * 2.7, r * 1.15, -r * 1.2, r * 0.26, 0, r * 0.24);
       ctx.fill();
-      ctx.stroke();
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.4, r * 0.75);
+      ctx.quadraticCurveTo(-r * 2.5, r * 1.76, -r * 3.45, r * 1.2);
+      ctx.quadraticCurveTo(-r * 2.2, r * 1.48, -r * 0.4, r * 0.37);
+      ctx.fill();
+      ctx.rotate(-angle + s.spin * s.age * 0.52);
+      ctx.scale(s.facing, 1);
+      ctx.globalAlpha = clamp((1 - t) * 2.6, 0, 1);
+      scratchCorpseActor.fighterId = s.fighterId;
+      scratchCorpseActor.enemyKind = s.enemyKind ?? undefined;
+      scratchCorpseActor.color = s.color;
+      scratchCorpseActor.radius = r;
+      scratchCorpseActor.facing = s.facing;
+      scratchCorpseActor.role = 'hero';
+      drawFighterMascotBody(ctx, scratchCorpseActor, r, false, time);
       ctx.restore();
       continue;
     }

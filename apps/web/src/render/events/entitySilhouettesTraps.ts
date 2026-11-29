@@ -1,20 +1,16 @@
 import { clamp } from '@monkeys-law/shared';
-import { CANVAS_GOLD, CEL_INK, CEL_SHADOW_COLOR } from '../arenaTheme.js';
-import { traceRegularPolygon } from '../canvasShapes.js';
+import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
+import { fillSurfaceReflection } from '../props/materialReflection.js';
+import type { SurfaceCurve } from '../props/materialReflection.js';
 import { drawStageItemIcon } from '../weapons/weaponVectorDraw.js';
 import { drawCitrusMortarSilhouette, drawPetalBombSilhouette } from './entitySilhouettesFlora.js';
-import { EMPTY_LINE_DASH } from './eventCommon.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
 
 export { drawCitrusMortarSilhouette, drawPetalBombSilhouette };
+export { drawTeslaPylonSilhouette } from './entityPylonDraw.js';
 
-const VAULT_TRAP_DASH: number[] = [7, 5];
-const GENERIC_ENTITY_DASH: number[] = [6, 4];
-const TESLA_RING_SPECS: readonly (readonly [number, number])[] = [
-  [-0.28, 0.56],
-  [-0.02, 0.68],
-  [0.22, 0.78],
-];
+const LOCK_BEVEL: SurfaceCurve = [-0.65, -0.49, -0.38, -0.67, 0.47, -0.52];
+const CLAY_LIP: SurfaceCurve = [-0.88, -0.18, -0.79, -0.7, -0.22, -0.73];
 
 export const drawAcidFlaskSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, time) => {
   const wobble = Math.sin(time * 12) * 0.14;
@@ -60,176 +56,90 @@ export const drawAcidFlaskSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, ti
   ctx.restore();
 };
 
-export const drawTeslaPylonSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time, baseAlpha) => {
-  const w = ent.w ?? r * 2.1;
-  const h = ent.h ?? r * 2.8;
-  const hw = w * 0.5;
-  const hh = h * 0.5;
-  const pulse = 0.74 + Math.sin(time * 16 + ent.x * 0.05) * 0.26;
-  const tipY = -hh * 0.72;
-
-  ctx.save();
-  try {
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.globalAlpha = baseAlpha;
-    ctx.fillStyle = CEL_SHADOW_COLOR;
-    ctx.beginPath();
-    ctx.ellipse(0, hh + 2, hw * 0.98, Math.max(5, hh * 0.16), 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#736E6B';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.moveTo(-hw * 0.88, hh);
-    ctx.lineTo(-hw * 0.64, hh * 0.36);
-    ctx.lineTo(hw * 0.64, hh * 0.36);
-    ctx.lineTo(hw * 0.88, hh);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#524E4C';
-    ctx.beginPath();
-    ctx.moveTo(0, hh * 0.36);
-    ctx.lineTo(hw * 0.64, hh * 0.36);
-    ctx.lineTo(hw * 0.88, hh);
-    ctx.lineTo(0, hh);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-hw * 0.88, hh);
-    ctx.lineTo(-hw * 0.64, hh * 0.36);
-    ctx.lineTo(hw * 0.64, hh * 0.36);
-    ctx.lineTo(hw * 0.88, hh);
-    ctx.closePath();
-    ctx.stroke();
-
-    ctx.fillStyle = '#BD7037';
-    ctx.beginPath();
-    ctx.roundRect(-hw * 0.28, -hh * 0.56, hw * 0.56, hh * 0.96, 4);
-    ctx.fill();
-    ctx.fillStyle = '#8C4E22';
-    ctx.fillRect(0, -hh * 0.55, hw * 0.27, hh * 0.94);
-    ctx.beginPath();
-    ctx.roundRect(-hw * 0.28, -hh * 0.56, hw * 0.56, hh * 0.96, 4);
-    ctx.stroke();
-
-    for (let i = 0; i < TESLA_RING_SPECS.length; i++) {
-      const spec = TESLA_RING_SPECS[i]!;
-      const ry = hh * spec[0];
-      const span = spec[1];
-      ctx.fillStyle = '#E0A43B';
-      ctx.beginPath();
-      ctx.roundRect(-hw * span, ry - 4.5, w * span, 9, 4);
-      ctx.fill();
-      ctx.fillStyle = '#B07820';
-      ctx.fillRect(-hw * span + 2, ry, w * span - 4, 4);
-      ctx.beginPath();
-      ctx.roundRect(-hw * span, ry - 4.5, w * span, 9, 4);
-      ctx.stroke();
-    }
-
-    const orbR = Math.max(9.5, hw * 0.46);
-    ctx.fillStyle = '#5CD6F5';
-    ctx.beginPath();
-    ctx.moveTo(0, tipY - orbR * 1.25);
-    ctx.lineTo(orbR * 0.86, tipY - orbR * 0.12);
-    ctx.lineTo(orbR * 0.54, tipY + orbR * 0.86);
-    ctx.lineTo(-orbR * 0.54, tipY + orbR * 0.86);
-    ctx.lineTo(-orbR * 0.86, tipY - orbR * 0.12);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#2B94BF';
-    ctx.beginPath();
-    ctx.moveTo(0, tipY - orbR * 1.25);
-    ctx.lineTo(orbR * 0.86, tipY - orbR * 0.12);
-    ctx.lineTo(orbR * 0.54, tipY + orbR * 0.86);
-    ctx.lineTo(0, tipY + orbR * 0.86);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.moveTo(-orbR * 0.12, tipY - orbR * 0.9);
-    ctx.lineTo(-orbR * 0.48, tipY - orbR * 0.12);
-    ctx.lineTo(-orbR * 0.18, tipY - orbR * 0.05);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(0, tipY - orbR * 1.25);
-    ctx.lineTo(orbR * 0.86, tipY - orbR * 0.12);
-    ctx.lineTo(orbR * 0.54, tipY + orbR * 0.86);
-    ctx.lineTo(-orbR * 0.54, tipY + orbR * 0.86);
-    ctx.lineTo(-orbR * 0.86, tipY - orbR * 0.12);
-    ctx.closePath();
-    ctx.stroke();
-
-    const jitterStep = Math.floor(time * 20);
-    const flareR = Math.max(14, hw * 0.82) * pulse;
-    ctx.globalAlpha = baseAlpha * 0.34;
-    ctx.fillStyle = '#5CD6F5';
-    traceRegularPolygon(ctx, 4, flareR, Math.PI / 4);
-    ctx.fill();
-
-    ctx.lineJoin = 'bevel';
-    for (let i = 0; i < 4; i++) {
-      const a = time * 5.2 + i * Math.PI * 0.5 + ((jitterStep * 13 + i * 7) % 5) * 0.18;
-      const innerR = Math.max(6, hw * 0.34);
-      const outerR = Math.max(19, hw * (1.1 + ((jitterStep + i * 3) % 3) * 0.14));
-      const x0 = Math.cos(a) * innerR;
-      const y0 = tipY + Math.sin(a) * innerR;
-      const x2 = Math.cos(a + 0.34) * outerR;
-      const y2 = tipY + Math.sin(a + 0.34) * outerR;
-      const perp = ((jitterStep + i) % 2 === 0 ? 1 : -1) * 6;
-      const mx = (x0 + x2) * 0.5 - Math.sin(a) * perp;
-      const my = (y0 + y2) * 0.5 + Math.cos(a) * perp;
-
-      ctx.globalAlpha = baseAlpha * 0.74;
-      ctx.strokeStyle = '#38BDF8';
-      ctx.lineWidth = 3.4;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(mx, my);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-
-      ctx.globalAlpha = baseAlpha * 0.96;
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-  } finally {
-    ctx.restore();
-  }
-};
-
 export const drawVaultTrapSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, time) => {
   const hover = Math.sin(time * 6) * 3;
   ctx.save();
   ctx.translate(0, hover);
 
-  ctx.strokeStyle = CANVAS_GOLD;
-  ctx.lineWidth = 2.6;
-  ctx.setLineDash(VAULT_TRAP_DASH);
-  ctx.lineDashOffset = -time * 24;
-  traceRegularPolygon(ctx, 8, r * 1.25, time * 0.8);
-  ctx.stroke();
-  ctx.setLineDash(EMPTY_LINE_DASH);
+  const gap = r * (0.15 + 0.07 * Math.sin(time * 5));
+  ctx.strokeStyle = CEL_INK;
+  ctx.fillStyle = '#92764D';
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
+  for (let side = -1; side <= 1; side += 2) {
+    ctx.beginPath();
+    ctx.moveTo(side * r * 0.62, r * 0.55);
+    ctx.quadraticCurveTo(side * (r + gap), r * 0.25, side * (r + gap), -r * 0.48);
+    ctx.lineTo(side * r * 0.76, -r * 0.2);
+    ctx.lineTo(side * r * 0.57, r * 0.03);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
 
-  ctx.fillStyle = '#E8B838';
+  ctx.fillStyle = '#B68A52';
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 2.8;
-  traceRegularPolygon(ctx, 8, r * 0.95, Math.PI / 8);
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.82, -r * 0.39);
+  ctx.quadraticCurveTo(-r * 0.73, -r * 0.71, r * 0.46, -r * 0.6);
+  ctx.lineTo(r * 0.76, -r * 0.42);
+  ctx.lineTo(r * 0.66, r * 0.54);
+  ctx.quadraticCurveTo(r * 0.28, r * 0.85, -r * 0.58, r * 0.63);
+  ctx.lineTo(-r * 0.8, r * 0.39);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
-
-  ctx.fillStyle = '#242026';
-  traceRegularPolygon(ctx, 4, r * 0.56, 0);
+  ctx.fillStyle = '#76563D';
+  ctx.beginPath();
+  ctx.moveTo(r * 0.46, -r * 0.51);
+  ctx.lineTo(r * 0.7, -r * 0.37);
+  ctx.lineTo(r * 0.59, r * 0.5);
+  ctx.quadraticCurveTo(r * 0.22, r * 0.75, -r * 0.54, r * 0.56);
+  ctx.quadraticCurveTo(r * 0.34, r * 0.5, r * 0.42, r * 0.31);
+  ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#FEF08A';
-  traceRegularPolygon(ctx, 4, r * 0.24, Math.PI / 4);
+  ctx.fillStyle = '#F2CD82';
+  fillSurfaceReflection(ctx, LOCK_BEVEL, r, r, 0.5 + Math.sin(time * 5) * 0.45, r * 0.065);
+  ctx.fillStyle = CEL_INK;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.13, r * 0.02);
+  ctx.bezierCurveTo(-r * 0.39, -r * 0.25, r * 0.17, -r * 0.43, r * 0.17, -r * 0.11);
+  ctx.quadraticCurveTo(r * 0.18, -r * 0.03, r * 0.07, r * 0.04);
+  ctx.lineTo(r * 0.13, r * 0.29);
+  ctx.lineTo(-r * 0.15, r * 0.33);
+  ctx.closePath();
   ctx.fill();
   ctx.restore();
 };
+
+export function drawWaxSeal(ctx: CanvasRenderingContext2D, r: number, color: string): void {
+  ctx.fillStyle = color;
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.min(2.8, r * 0.17);
+  // A seal pressed into clay retains a broken edge and a low lip on its lit side.
+  ctx.beginPath();
+  ctx.moveTo(-r, r * 0.09);
+  ctx.quadraticCurveTo(-r * 0.92, -r * 0.81, -r * 0.29, -r * 0.89);
+  ctx.quadraticCurveTo(r * 0.14, -r, r * 0.53, -r * 0.7);
+  ctx.lineTo(r * 0.54, -r * 0.54);
+  ctx.lineTo(r * 0.77, -r * 0.52);
+  ctx.quadraticCurveTo(r * 1.03, -r * 0.24, r * 0.94, r * 0.31);
+  ctx.quadraticCurveTo(r * 0.69, r * 0.94, r * 0.13, r * 0.88);
+  ctx.lineTo(-r * 0.08, r * 0.96);
+  ctx.quadraticCurveTo(-r * 0.91, r * 0.82, -r, r * 0.09);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(55,36,28,0.35)';
+  ctx.beginPath();
+  ctx.moveTo(r * 0.84, -r * 0.31);
+  ctx.quadraticCurveTo(r * 0.94, r * 0.94, -r * 0.47, r * 0.76);
+  ctx.quadraticCurveTo(r * 0.57, r * 0.59, r * 0.84, -r * 0.31);
+  ctx.fill();
+  ctx.fillStyle = '#ECD4AD';
+  fillSurfaceReflection(ctx, CLAY_LIP, r, r, 0.42, r * 0.07);
+}
 
 export const drawGenericEntitySilhouette: EntitySilhouetteDrawer = (
   ctx,
@@ -239,30 +149,55 @@ export const drawGenericEntitySilhouette: EntitySilhouetteDrawer = (
   _baseAlpha,
   maxSpriteScale,
 ) => {
+  if (ent.ownerModId === '__engine__' && ent.kind === 'spring_mine' && ent.tag === 'spring_mine') {
+    // The trap's splayed feet show the reach of its trigger, even as the casing fades.
+    ctx.strokeStyle = '#514439';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(1.6, r * 0.13);
+    ctx.beginPath();
+    for (let side = -1; side <= 1; side += 2) {
+      ctx.moveTo(side * r * 0.43, r * 0.17);
+      ctx.lineTo(side * r * 0.72, r * 0.23);
+      ctx.lineTo(side * r * 0.86, r * 0.46);
+      ctx.lineTo(side * r * 0.97, r * 0.46);
+    }
+    ctx.stroke();
+    drawStageItemIcon(ctx, 'spring_mine', r * 0.75, time, maxSpriteScale);
+    return;
+  }
   const color = ent.color || CANVAS_GOLD;
   ctx.fillStyle = color;
   ctx.strokeStyle = CEL_INK;
+  ctx.lineJoin = 'round';
   ctx.lineWidth = ent.solid ? 2.8 : 2.4;
-  if (!ent.solid) ctx.setLineDash(GENERIC_ENTITY_DASH);
-  traceRegularPolygon(ctx, 6, r * 1.05, -Math.PI * 0.5);
-  ctx.fill();
-  ctx.stroke();
-  ctx.setLineDash(EMPTY_LINE_DASH);
+  if (ent.solid) {
+    drawWaxSeal(ctx, r, color);
+  } else {
+    // Loose writs turn up at one corner; the creator's mark stays upright on the page.
+    const lift =
+      r * (0.08 * Math.sin(time * 5.4 + ent.x * 0.02) + 0.12 * clamp(ent.vx / 280, -1, 1));
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.82, -r * 0.62);
+    ctx.quadraticCurveTo(-r * 0.48, -r * 0.91, r * 0.46, -r * 0.77 + lift);
+    ctx.lineTo(r * 0.85, -r * 0.43 + lift);
+    ctx.quadraticCurveTo(r * 0.71, r * 0.29, r * 0.91, r * 0.65);
+    ctx.quadraticCurveTo(r * 0.35, r * 0.89, -r * 0.18, r * 0.74);
+    ctx.lineTo(-r * 0.31, r * 0.57);
+    ctx.lineTo(-r * 0.34, r * 0.76);
+    ctx.lineTo(-r * 0.8, r * 0.67);
+    ctx.quadraticCurveTo(-r * 0.64, 0, -r * 0.82, -r * 0.62);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#E8D7B4';
+    ctx.beginPath();
+    ctx.moveTo(r * 0.46, -r * 0.77 + lift);
+    ctx.lineTo(r * 0.85, -r * 0.43 + lift);
+    ctx.quadraticCurveTo(r * 0.6, -r * 0.46 + lift, r * 0.46, -r * 0.32 + lift);
+    ctx.closePath();
+    ctx.fill();
+  }
 
-  ctx.fillStyle = 'rgba(24, 20, 18, 0.22)';
-  traceRegularPolygon(ctx, 6, r * 0.78, -Math.PI * 0.5);
-  ctx.fill();
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.45, -r * 0.52);
-  ctx.lineTo(r * 0.45, -r * 0.52);
-  ctx.stroke();
-
-  if (ent.ownerModId === '__engine__' && ent.kind === 'spring_mine' && ent.tag === 'spring_mine') {
-    drawStageItemIcon(ctx, 'spring_mine', r * 0.75, time, maxSpriteScale);
-  } else if (ent.emoji) {
+  if (ent.emoji) {
     ctx.font = `${Math.round(clamp(r * 0.96, 13, 46))}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

@@ -1,17 +1,3 @@
-import { CEL_INK, drawCelSpecularDot } from './celArtStyle.js';
-import {
-  drawCelGemFacets,
-  drawCelGripWrap,
-  drawCelHighlightRim,
-  drawCelRivetRow,
-  strokeCelContour,
-} from './celDetailPrimitives.js';
-import {
-  drawCelBladeSheen,
-  drawCelCloakShape,
-  drawCelGlowingVisor,
-  drawCelPauldron,
-} from './celRigPrimitives.js';
 import {
   computeWeaponWindupAngle,
   drawScaledRigPart,
@@ -19,255 +5,136 @@ import {
   sampleSecondaryLag,
   type BossRigDrawParams,
 } from './bossRigCache.js';
+import { contour, enterRelief, ink, rivet } from './celRigRelief.js';
 
-/**
- * 12. Justiciar Solenne (`obsidian_blind_swordmaster`) — Gilded obsidian visor-helm sovereign
- * with flowing crimson decree scarf, layered half-cape & hollow-core tribunal greatsword.
- */
-export function drawJusticiarVowRig(params: BossRigDrawParams): void {
-  const { ctx, p, r, time, phase, partMask, isCycle2, deadEyes, maxSpriteScale } = params;
-  const lag = sampleSecondaryLag(p.id, -p.vx * 0.002 + Math.sin(time * 5) * 0.25, 22, 0.74);
-  const swing = computeWeaponWindupAngle(p) * 0.65;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
+const cape = contour(
+  'M-17 -29 L-12 -20 Q-19 -3 -26 10 Q-33 17 -31 29 L-38 25 L-41 32 Q-44 18 -37 9 L-43 12 Q-47 1 -37 -6 Q-27 -15 -29 -25 Z',
+);
+const capeLining = contour('M-28 -17 Q-27 -5 -36 4 L-32 1 Q-39 13 -38 18');
+const coat = contour(
+  'M-22 -24 Q-15 -32 -2 -30 L8 -31 L23 -22 L28 -9 L21 0 L15 4 L15 15 L25 36 L18 34 L14 43 L5 32 L2 26 L-7 42 L-12 35 L-22 39 L-17 18 L-21 9 L-19 3 L-28 -7 Z',
+);
+const plate = contour(
+  'M-22 -19 Q-13 -28 -6 -23 L0 -17 L4 -14 L10 -22 Q18 -27 23 -17 L18 -9 L8 -4 L1 0 L-7 -6 L-16 -8 Z',
+);
+const belts = contour(
+  'M-16 1 L7 -4 L17 -3 L17 1 L-12 8 Z M-10 14 L-15 29 M6 11 L14 28 M-16 -21 L-7 -16 M12 -16 L20 -20',
+);
+const boot = contour('M-8 -3 L5 -6 L9 0 L6 11 L12 15 L12 18 L-9 18 L-10 14 L-7 9 Z');
+const head = contour(
+  'M-16 -46 Q-17 -58 -6 -63 Q8 -68 17 -56 L18 -52 L16 -41 L12 -34 L6 -29 L0 -32 L-7 -34 L-11 -40 L-15 -40 Z',
+);
+const ridge = contour('M-12 -46 L-6 -54 L3 -56 L7 -54 L4 -47 L3 -38 L-2 -33 L-6 -36 L-6 -43 Z');
+const crown = contour(
+  'M-16 -51 L-23 -59 L-18 -59 L-21 -68 L-11 -62 L-9 -70 L-5 -67 L0 -79 L4 -70 L10 -77 L10 -66 L19 -72 L15 -64 L23 -66 L18 -55 L10 -57 L5 -53 L-1 -57 L-8 -54 Z',
+);
+const gilt = contour('M-15 -61 L-9 -59 M0 -67 L1 -72 M7 -60 L13 -64');
+const blindfold = contour('M-12 -48 L-1 -47 L13 -51 L17 -49 L15 -44 L6 -41 L0 -42 L-9 -41 Z');
+const eyes = contour('M-9 -46 L-2 -44 M6 -45 L13 -48');
+const scarf = contour(
+  'M-15 -34 Q-29 -45 -39 -37 Q-46 -33 -55 -38 Q-52 -28 -41 -28 Q-44 -23 -47 -22 Q-36 -20 -29 -26 Q-21 -23 -11 -25 L2 -22 L15 -30 L15 -37 L2 -32 Z',
+);
+const scarfHem = contour('M-45 -31 Q-34 -36 -30 -32 M-11 -29 L-1 -26 L7 -29');
+const sword = contour(
+  'M-21 4 L-10 1 L-12 -6 L-8 -8 L-3 -3 L4 -6 L42 -15 L61 -21 L56 -13 L43 -4 L5 6 L-2 6 L-2 13 L-7 15 L-9 8 L-18 11 Z',
+);
+const fuller = contour('M2 1 L32 -8 L50 -14 L42 -7 L7 3 Z');
+const gauntlet = contour('M-10 3 L-7 -2 L-2 -4 L1 -1 L5 -2 L8 1 L5 4 L8 6 L3 10 L-3 10 L-9 7 Z');
+const blade = contour('M-2 3 L-3 -6 L0 -19 L3 -24 L5 -16 L2 -3 Z');
+const chain = contour('M-15 -28 Q-35 -37 -37 -22 Q-40 -6 -27 0 M-33 0 Q-49 3 -45 -12');
+const thumb = contour('M-8 -4 L-4 -7 L2 -6 L6 -2 L4 1 L7 3 L3 7 L-4 6 L-9 1 Z');
 
-  // Part 0 & 5: Rotating gilded decree-scale halo (snaps into 6 floating gold blades in Phase 2!)
-  if (isRigPartEnabled(partMask, 0)) {
-    ctx.save();
-    ctx.translate(0, -r * 0.56);
-    if (phase >= 2 && isRigPartEnabled(partMask, 5)) {
-      for (let i = 0; i < 6; i++) {
-        const a = -2.4 + (i / 5) * 1.8;
-        ctx.save();
-        ctx.rotate(a);
-        ctx.fillStyle = '#F59E0B';
-        ctx.beginPath();
-        ctx.moveTo(0, -r * 0.76);
-        ctx.lineTo(r * 0.11, -r * 1.5);
-        ctx.lineTo(-r * 0.11, -r * 1.5);
-        ctx.closePath();
-        ctx.fill();
-        strokeCelContour(ctx, 2.7);
-        drawCelBladeSheen(ctx, r * 0.03, -r * 0.86, r * 0.04, -r * 1.44, 1.8);
-        ctx.restore();
-      }
-    } else {
-      ctx.strokeStyle = CEL_INK;
-      ctx.lineWidth = 7.4;
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.96, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = '#F59E0B';
-      ctx.lineWidth = 3.8;
-      ctx.stroke();
+export function drawJusticiarVowRig({
+  ctx: c,
+  p,
+  r,
+  time,
+  phase,
+  partMask: mask,
+  isCycle2,
+  deadEyes,
+  maxSpriteScale,
+}: BossRigDrawParams): void {
+  const stride = Math.sin(time * 4),
+    lag = sampleSecondaryLag(p.id, -p.vx * 0.002 + stride * 0.25, 22, 0.74),
+    swing = computeWeaponWindupAngle(p);
+  enterRelief(c, r);
+  if (isRigPartEnabled(mask, 0)) {
+    ink(c, chain, null, 3.7, '#433b35');
+    ink(c, chain, null, 1.85, '#ba9764');
+  }
+  if (phase >= 2 && isRigPartEnabled(mask, 5)) {
+    for (let i = 0; i < 6; i++) {
+      c.save();
+      c.translate(-22 - (i % 3) * 8, -30 + Math.floor(i / 3) * 19 + (i % 2) * 4);
+      c.rotate(-0.63 - i * 0.1 + stride * 0.065);
+      c.scale(0.58 + i * 0.04, 0.65);
+      ink(c, blade, '#b69b65', 1.7);
+      c.restore();
     }
-    ctx.restore();
   }
-
-  // Part 1: Asymmetric ivory-and-gold left half-cape with 2-tone cel fold
-  if (isRigPartEnabled(partMask, 1)) {
-    drawCelCloakShape(
-      ctx,
-      [
-        [-r * 0.26, -r * 0.58],
-        [-r * 0.64, -r * 0.44],
-        [-r * 1.02, r * 0.88 + lag * r * 0.24],
-        [-r * 0.22, r * 0.68],
-      ],
-      [
-        [-r * 0.42, -r * 0.52],
-        [-r * 0.64, -r * 0.44],
-        [-r * 1.02, r * 0.88 + lag * r * 0.24],
-        [-r * 0.52, r * 0.74],
-      ],
-      '#F8FAFC',
-      '#CBD5E1',
-      '#FDE047',
-      r,
-    );
+  if (isRigPartEnabled(mask, 1)) {
+    c.save();
+    c.rotate(lag * 0.12);
+    ink(c, cape, '#bbac90', 2.5);
+    ink(c, capeLining, null, 1.5, '#86715e');
+    c.restore();
   }
-
-  // Part 2: Cached sculpted obsidian-and-gold armored long-coat + gilded pauldron
-  if (isRigPartEnabled(partMask, 2)) {
+  c.restore();
+  if (isRigPartEnabled(mask, 2))
     drawScaledRigPart(
-      ctx,
+      c,
       'boss',
-      `boss:justiciar_coat:c${isCycle2 ? 2 : 1}`,
+      `boss:vow_decree:${+isCycle2}`,
       r,
-      2.4,
+      2.5,
       2.8,
-      1.2,
-      1.3,
-      (c, qr) => {
-        c.lineJoin = 'round';
-        // Slate-obsidian split armored long-coat (contrasting lit slate vs deep shadow — zero black blob!)
-        c.fillStyle = '#333B4F';
-        c.beginPath();
-        c.moveTo(-qr * 0.44, -qr * 0.64);
-        c.lineTo(qr * 0.44, -qr * 0.64);
-        c.lineTo(qr * 0.54, qr * 0.96);
-        c.lineTo(qr * 0.12, qr * 0.66);
-        c.lineTo(-qr * 0.12, qr * 0.66);
-        c.lineTo(-qr * 0.54, qr * 0.96);
-        c.closePath();
-        c.fill();
-        c.fillStyle = '#181B26';
-        c.beginPath();
-        c.moveTo(-qr * 0.44, -qr * 0.64);
-        c.lineTo(-qr * 0.04, -qr * 0.64);
-        c.lineTo(-qr * 0.14, qr * 0.66);
-        c.lineTo(-qr * 0.54, qr * 0.96);
-        c.closePath();
-        c.fill();
-        // Gilded coat lapels & waist decree belt
-        c.strokeStyle = '#F59E0B';
-        c.lineWidth = 2.8;
-        c.beginPath();
-        c.moveTo(-qr * 0.34, -qr * 0.6);
-        c.lineTo(0, -qr * 0.14);
-        c.lineTo(qr * 0.34, -qr * 0.6);
-        c.stroke();
-        c.fillStyle = '#B91C1C';
-        c.fillRect(-qr * 0.44, qr * 0.14, qr * 0.88, qr * 0.16);
-        c.strokeStyle = CEL_INK;
-        c.lineWidth = 2.2;
-        c.strokeRect(-qr * 0.44, qr * 0.14, qr * 0.88, qr * 0.16);
-        c.beginPath();
-        c.moveTo(-qr * 0.44, -qr * 0.64);
-        c.lineTo(qr * 0.44, -qr * 0.64);
-        c.lineTo(qr * 0.54, qr * 0.96);
-        c.lineTo(qr * 0.12, qr * 0.66);
-        c.lineTo(-qr * 0.12, qr * 0.66);
-        c.lineTo(-qr * 0.54, qr * 0.96);
-        c.closePath();
-        strokeCelContour(c, 3.3);
-        // Asymmetric broken gold-scale pauldron + Crimson Briar chest gem
-        drawCelPauldron(
-          c,
-          -qr * 0.44,
-          -qr * 0.5,
-          qr * 0.3,
-          qr * 0.24,
-          '#F59E0B',
-          '#B45309',
-          '#FEF08A',
-          2.7,
-        );
-        drawCelGemFacets(
-          c,
-          0,
-          -qr * 0.34,
-          qr * 0.16,
-          qr * 0.2,
-          '#DC2626',
-          '#7F1D1D',
-          '#FCA5A5',
-          2.0,
-        );
-        drawCelRivetRow(c, -qr * 0.26, qr * 0.22, qr * 0.26, qr * 0.22, 3, 1.7, '#FDE047');
+      1.25,
+      1.45,
+      (s, q) => {
+        enterRelief(s, q);
+        s.save();
+        s.translate(-10, 28);
+        ink(s, boot, '#444448', 2.1);
+        s.translate(23, 0);
+        ink(s, boot, '#5c5755', 2.1);
+        s.restore();
+        ink(s, coat, '#49464c', 2.8);
+        ink(s, plate, '#72665c', 1.9);
+        ink(s, belts, null, 2.05, '#bd9c68');
+        rivet(s, 3, 1, 2.6, '#93554b');
+        s.restore();
       },
       maxSpriteScale,
     );
+  enterRelief(c, r);
+  // The engine shatters the blindfold bit in later phases. The helmet is still worn.
+  if (isRigPartEnabled(mask, 2) || isRigPartEnabled(mask, 3)) {
+    ink(c, head, '#3d3c40', 2.6);
+    ink(c, ridge, '#626064', 1.4);
+    ink(c, crown, '#b3975d', 2.2);
+    ink(c, gilt, null, 1.4, '#F59E0B');
+    rivet(c, 4, -60, 2, '#F59E0B');
+    if (isRigPartEnabled(mask, 3) && !isCycle2) ink(c, blindfold, '#76644e', 1.6);
+    ink(c, eyes, null, deadEyes ? 1 : 1.8, deadEyes ? '#797066' : '#e9bf78');
+    c.save();
+    c.rotate(lag * 0.1);
+    ink(c, scarf, '#a44c43', 2);
+    ink(c, scarfHem, null, 1.45, '#DC2626');
+    c.restore();
   }
-
-  // Part 3: Ornate gilded obsidian visor-helm/crown + billowing crimson decree scarf
-  if (isRigPartEnabled(partMask, 3)) {
-    // Flowing crimson decree scarf with gold-stitched hem
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 8.4;
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.22, -r * 0.72);
-    ctx.quadraticCurveTo(-r * 0.96, -r * 0.98 + lag * r * 0.3, -r * 1.56, -r * 0.52);
-    ctx.stroke();
-    ctx.strokeStyle = '#DC2626';
-    ctx.lineWidth = 4.6;
-    ctx.stroke();
-    ctx.strokeStyle = '#F59E0B';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-
-    // Sculpted obsidian visor-helm dome with 2-tone cel bevel
-    ctx.fillStyle = '#333B4F';
-    ctx.beginPath();
-    ctx.arc(0, -r * 0.96, r * 0.38, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#181B26';
-    ctx.beginPath();
-    ctx.arc(0, -r * 0.96, r * 0.35, Math.PI * 0.52, Math.PI * 1.52);
-    ctx.fill();
-    drawCelHighlightRim(ctx, r * 0.04, -r * 1.24, r * 0.22, r * 0.1, 2, '#FEF08A');
-    ctx.beginPath();
-    ctx.arc(0, -r * 0.96, r * 0.38, 0, Math.PI * 2);
-    strokeCelContour(ctx, 3.2);
-
-    // Ornate gilded laurel-crown crest on visor-helm
-    ctx.fillStyle = '#F59E0B';
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.42, -r * 1.02);
-    ctx.lineTo(-r * 0.58, -r * 1.44);
-    ctx.lineTo(-r * 0.18, -r * 1.22);
-    ctx.lineTo(0, -r * 1.56);
-    ctx.lineTo(r * 0.18, -r * 1.22);
-    ctx.lineTo(r * 0.56, -r * 1.42);
-    ctx.lineTo(r * 0.4, -r * 1.02);
-    ctx.closePath();
-    ctx.fill();
-    strokeCelContour(ctx, 2.8);
-
-    // Gilded tribunal visor bar (Cycle 1 sealed visor glow vs Cycle 2 open amber eyes)
-    if (isCycle2) {
-      ctx.fillStyle = deadEyes ? '#EF4444' : '#FDE047';
-      ctx.beginPath();
-      ctx.arc(r * 0.06, -r * 0.94, r * 0.085, 0, Math.PI * 2);
-      ctx.arc(r * 0.24, -r * 0.94, r * 0.085, 0, Math.PI * 2);
-      ctx.fill();
-      if (!deadEyes) drawCelSpecularDot(ctx, r * 0.26, -r * 0.97, 1.4);
-    } else {
-      drawCelGlowingVisor(ctx, -r * 0.04, -r * 1.02, r * 0.4, r * 0.14, '#F59E0B', deadEyes);
-    }
+  if (isRigPartEnabled(mask, 2)) {
+    c.save();
+    c.translate(-22, 1);
+    ink(c, thumb, '#82725e', 1.7);
+    c.restore();
   }
-
-  // Part 4: Ornate hollow-core obsidian & gilded decree greatsword with bright edge sheen
-  if (isRigPartEnabled(partMask, 4)) {
-    ctx.save();
-    ctx.translate(r * 0.38, -r * 0.18);
-    ctx.rotate(swing - 0.18);
-    drawCelGripWrap(ctx, -r * 0.34, 0, r * 0.34, r * 0.14, 3, '#7F1D1D', '#F59E0B');
-    // Sculpted gold crossguard
-    ctx.fillStyle = '#F59E0B';
-    ctx.beginPath();
-    ctx.roundRect(-r * 0.04, -r * 0.28, r * 0.14, r * 0.56, 3);
-    ctx.fill();
-    strokeCelContour(ctx, 2.7);
-    // Broad obsidian-and-silver blade
-    ctx.fillStyle = isCycle2 ? '#E2E8F0' : '#333B4F';
-    ctx.beginPath();
-    ctx.moveTo(r * 0.08, -r * 0.16);
-    ctx.lineTo(r * 1.72, 0);
-    ctx.lineTo(r * 0.08, r * 0.16);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = isCycle2 ? '#94A3B8' : '#181B26';
-    ctx.beginPath();
-    ctx.moveTo(r * 0.08, 0);
-    ctx.lineTo(r * 1.72, 0);
-    ctx.lineTo(r * 0.08, r * 0.16);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(r * 0.08, -r * 0.16);
-    ctx.lineTo(r * 1.72, 0);
-    ctx.lineTo(r * 0.08, r * 0.16);
-    ctx.closePath();
-    strokeCelContour(ctx, 3.2);
-    // Gleaming molten central fuller & bright top edge sheen
-    ctx.strokeStyle = phase >= 2 ? '#EF4444' : '#F59E0B';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(r * 0.18, 0);
-    ctx.lineTo(r * 1.38, 0);
-    ctx.stroke();
-    drawCelBladeSheen(ctx, r * 0.16, -r * 0.12, r * 1.62, -r * 0.01, 2.2);
-    ctx.restore();
+  if (isRigPartEnabled(mask, 4)) {
+    c.translate(17, 2);
+    c.rotate(-0.14 + swing * 0.77);
+    ink(c, sword, '#ba9c70', 2.4);
+    ink(c, fuller, '#575253', 1.1);
+    ink(c, gauntlet, '#846f56', 1.9);
   }
+  c.restore();
 }

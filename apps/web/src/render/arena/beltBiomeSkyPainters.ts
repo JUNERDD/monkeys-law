@@ -1,4 +1,5 @@
 import { fillStrokeClosed, hashUnit, type BeltBiomeSpec } from './beltBiomePalettes.js';
+import { drawCourtyardVista } from './beltCourtyardVista.js';
 
 function drawCelCloudCluster(
   ctx: CanvasRenderingContext2D,
@@ -270,6 +271,11 @@ export function paintStationarySkyVista(
   grad.addColorStop(1, b.sky[2]);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
+
+  if (b.variant === 'ramparts') {
+    drawCourtyardVista(ctx, w, h, b);
+    return;
+  }
 
   drawCelestialBody(ctx, w, h, b);
 

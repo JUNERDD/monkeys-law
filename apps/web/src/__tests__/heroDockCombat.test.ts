@@ -13,14 +13,14 @@ import {
   renderWithLocale,
 } from './uiTestUtils.js';
 
-function dock(overrides: Partial<PackedPlayer>, isPveActive = true) {
+function dock(overrides: Partial<PackedPlayer>, isPveActive = true, hasDownedAlly = false) {
   return createElement(HeroFighterDock, {
     heroDockPlayers: [makePlayer({ name: 'Volt', fighterId: 'voltbean', ...overrides })],
     resolvedLocalId: 'p1',
     isPveActive,
     isBeltScrollHud: false,
     isLobbyPhase: false,
-    hasDownedAlly: false,
+    hasDownedAlly,
     topScore: 1,
     maxStocks: 3,
   });
@@ -41,9 +41,9 @@ it.each([false, true])(
       tree,
       (el) => el.props['data-testid'] === 'pve-hero-portrait-frame',
     )[0]!;
-    expect(
-      findElements(frame, (el) => el.props['data-testid'] === 'pve-hero-cel-portrait'),
-    ).toHaveLength(1);
+    const art = findElements(frame, (el) => el.type === 'img')[0]!;
+    expect(art.props.src).toContain('fighter-bramble.webp');
+    expect(art.props.className).toBe('va-party-art');
     expect(frame.props.className).not.toContain('overflow-hidden');
     expect(
       findElements(frame, (el) => String(el.props.className).includes('overflow-hidden')),
@@ -52,6 +52,25 @@ it.each([false, true])(
 );
 
 describe('non-scrolling combat hero dock', () => {
+  it.each([
+    ['en', 'Stand near downed ally to revive'],
+    ['zh-CN', '靠近倒地队友站立即可复活'],
+  ] as const)('keeps the revive prompt and its shield steady in %s', (locale, label) => {
+    const tree = captureElementTree(locale, () => dock({}, true, true));
+    const prompt = findElements(
+      tree,
+      (el) =>
+        el.type === 'div' &&
+        extractNodeText(el) === label &&
+        findElements(el, (child) => child.type === 'svg').length === 1,
+    ).at(-1)!;
+    const shield = findElements(prompt, (el) => el.type === 'svg')[0]!;
+    expect(shield.props['aria-hidden']).toBe('true');
+    for (const node of [prompt, shield]) {
+      expect(node.props.className).not.toMatch(/va-pop-in|animate-|transition-opacity/);
+    }
+  });
+
   it('retains the combo badge across hits and replays only the small star', () => {
     const readCombo = (count: number, locale: Locale) => {
       const tree = captureElementTree(locale, () => dock({ comboCount: count, damagePct: 60 }));

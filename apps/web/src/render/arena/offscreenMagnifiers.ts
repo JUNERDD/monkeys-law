@@ -4,6 +4,7 @@ import { getActiveInputMode } from '../../ui/mobile/touchHudMode.js';
 import { CANVAS_FONT_BADGE, CANVAS_GOLD, CANVAS_INK, arenaAssets } from '../arenaTheme.js';
 import type { ArenaCamera } from './arenaCamera.js';
 import { isCompactCameraViewport } from './arenaCameraFraming.js';
+import { drawEdgePortraitFallback } from './edgePortraitDraw.js';
 import { drawMagnifierPortrait } from './magnifierPortraitCache.js';
 import {
   computeMagnifierLayoutBounds,
@@ -196,18 +197,20 @@ export function drawOffScreenMagnifiers(
       ctx.fill();
 
       const portrait = simplifyClip
-        ? null
+        ? arenaAssets.getReadyPortrait(p.fighterId, p.enemyKind)
         : p.enemyKind
-          ? (arenaAssets.getBossPortrait(p.enemyKind) ??
-            arenaAssets.getFighterPortrait(p.fighterId))
+          ? arenaAssets.getBossPortrait(p.enemyKind)
           : arenaAssets.getFighterPortrait(p.fighterId);
       if (portrait && typeof ctx.drawImage === 'function') {
-        drawMagnifierPortrait(ctx, portrait, r - 3, width);
+        if (simplifyClip) {
+          // Transparent portrait corners stay inside the badge without a mask or another surface.
+          const halfSize = (r - 1) * Math.SQRT1_2;
+          ctx.drawImage(portrait, -halfSize, -halfSize, halfSize * 2, halfSize * 2);
+        } else {
+          drawMagnifierPortrait(ctx, portrait, r - 3, width);
+        }
       } else {
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(0, 0, r - 3, 0, Math.PI * 2);
-        ctx.fill();
+        drawEdgePortraitFallback(ctx, p, r - 3);
       }
 
       const pulse = 0.7 + Math.sin(nowMs * 0.015) * 0.3;

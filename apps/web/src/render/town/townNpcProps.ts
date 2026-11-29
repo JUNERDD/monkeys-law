@@ -7,6 +7,7 @@ import {
   drawCelRivetRow,
   strokeCelContour,
 } from '../mascot/celDetailPrimitives.js';
+import { drawLanternGlass } from './townLanternGlass.js';
 
 /**
  * Draws each of the 12 Town NPCs' crafted signature held tool, shoulder companion, or pack
@@ -120,24 +121,23 @@ export function drawNpcSignatureProp(
     }
 
     case 'mystic_lyra': {
-      // Brass lantern staff + two orbiting mini star-lanterns
+      // Two small brass spirit lamps hover over the lantern staff.
       ctx.fillStyle = '#8A6B3F';
       ctx.fillRect(11, -h * 1.02, 4, h * 0.94);
       ctx.strokeStyle = CEL_INK;
       ctx.lineWidth = 2.0;
       ctx.strokeRect(11, -h * 1.02, 4, h * 0.94);
-      ctx.fillStyle = '#F5D68A';
-      ctx.beginPath();
-      ctx.roundRect(8, -h * 1.15, 10, 13, 3);
-      ctx.fill();
-      strokeCelContour(ctx, 2.0);
-      for (const side of [-1, 1] as const) {
-        const ly = -h - 10 + Math.sin(time * 4 + side) * 3;
-        ctx.fillStyle = '#FDE68A';
+      drawLanternGlass(ctx, 8, -h * 1.15, 10, 13, 0.85);
+      for (let side = -1; side <= 1; side += 2) {
+        const lx = side * 13 + Math.sin(time * 1.9) * side * 2;
+        const ly = -h - 10 + Math.sin(time * 2.3 + side) * 2.8;
+        drawLanternGlass(ctx, lx - 3.2, ly - 3, 6.4, 7, 0.88);
+        ctx.strokeStyle = '#62503B';
+        ctx.lineWidth = 1.45;
         ctx.beginPath();
-        ctx.arc(side * 15, ly, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-        strokeCelContour(ctx, 1.8);
+        ctx.moveTo(lx - 3.8, ly - 3.1);
+        ctx.quadraticCurveTo(lx - 0.7, ly - 5.6, lx + 3.6, ly - 3.3);
+        ctx.stroke();
       }
       break;
     }
@@ -223,22 +223,11 @@ export function drawNpcSignatureProp(
     }
 
     case 'npc_undercity_bit': {
-      // Clutched warm octagonal brass lantern + soft floating ledger spark
+      // The ledger's cool light catches in the child's old brass lamp.
       ctx.fillStyle = '#9C7B46';
       ctx.fillRect(7, -h * 0.54, 12, 4);
       ctx.strokeRect(7, -h * 0.54, 12, 4);
-      ctx.fillStyle = '#F5D68A';
-      ctx.beginPath();
-      ctx.roundRect(8, -h * 0.5, 10, 14, 2.5);
-      ctx.fill();
-      strokeCelContour(ctx, 2.0);
-      drawCelSpecularDot(ctx, 11.5, -h * 0.45, 2.0, 1.3);
-      ctx.fillStyle = '#7DD3FC';
-      ctx.globalAlpha = 0.65;
-      ctx.beginPath();
-      ctx.arc(16, -h * 0.72 + Math.sin(time * 6) * 2.5, 2.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
+      drawLanternGlass(ctx, 8, -h * 0.5, 10, 14, 0.77 + Math.sin(time * 3) * 0.14, true);
       break;
     }
 

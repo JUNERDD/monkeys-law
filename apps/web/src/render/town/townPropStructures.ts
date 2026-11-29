@@ -1,11 +1,13 @@
 import { CEL_INK } from '../arenaTheme.js';
-import { drawCelSpecularDot } from '../mascot/celArtStyle.js';
 import {
-  drawCelFourPointStar,
   drawCelInkHatching,
   drawCelWoodGrain,
   strokeCelContour,
 } from '../mascot/celDetailPrimitives.js';
+import { fillSurfaceReflection, type SurfaceCurve } from '../props/materialReflection.js';
+import { drawLanternGlass } from './townLanternGlass.js';
+
+const WELL_WATER: SurfaceCurve = [-16, -29.8, -5, -27.1, 8, -29.4];
 
 export function drawLanternTreeProp(ctx: CanvasRenderingContext2D, time: number): void {
   const traceTrunk = (): void => {
@@ -68,19 +70,7 @@ export function drawLanternTreeProp(ctx: CanvasRenderingContext2D, time: number)
     ctx.moveTo(bx, by);
     ctx.lineTo(lx, ly - 6);
     ctx.stroke();
-    ctx.save();
-    ctx.fillStyle = '#F5D68A';
-    ctx.globalAlpha = 0.28;
-    ctx.beginPath();
-    ctx.arc(lx, ly, 12, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = '#F5D68A';
-    ctx.beginPath();
-    ctx.roundRect(lx - 5, ly - 6, 10, 13, 3);
-    ctx.fill();
-    strokeCelContour(ctx, 2.0);
-    drawCelSpecularDot(ctx, lx - 1.5, ly - 2, 1.8, 1.1);
+    drawLanternGlass(ctx, lx - 5, ly - 6, 10, 13, 0.79 + 0.15 * Math.sin(time * 3.8 + bx));
   }
 }
 
@@ -266,6 +256,13 @@ export function drawWishingWellProp(ctx: CanvasRenderingContext2D, time: number)
   ctx.closePath();
   strokeCelContour(ctx, 2.6);
 
-  const glintY = -36 - ((time * 12) % 10);
-  drawCelFourPointStar(ctx, -6, glintY, 3.6, '#F5E4B0', 1.0);
+  ctx.fillStyle = '#415653';
+  ctx.beginPath();
+  ctx.moveTo(-19, -30);
+  ctx.quadraticCurveTo(-5, -32, 18, -30.5);
+  ctx.quadraticCurveTo(8, -26.4, -15, -28.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#D4D4A6';
+  fillSurfaceReflection(ctx, WELL_WATER, 1, 1, 0.5 + Math.sin(time * 1.6) * 0.47, 1.35, 0.46);
 }

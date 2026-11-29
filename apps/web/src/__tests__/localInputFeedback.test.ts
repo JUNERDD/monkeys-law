@@ -6,6 +6,8 @@ import {
   LocalInputFeedbackTracker,
   isNeutralLocomotionState,
 } from '../render/arena/localInputFeedbackTracker.js';
+import { drawActorPowerFront } from '../render/mascot/mascotActorOverlays.js';
+import { computeHandRig } from '../render/mascot/mascotHandRigUnarmed.js';
 import { MascotSpringStore } from '../render/mascotDraw.js';
 import { makePlayer } from './helpers/snapshotFixtures.js';
 
@@ -67,6 +69,52 @@ describe('LocalInputFeedbackTracker & LocalFeedbackController (B2/B12)', () => {
     tracker.onInputFrame({ moveX: 0, shield: true }, airbornePlayer, 1400);
     expect(tracker.sampleFeedback(1420, airbornePlayer).localDashing).toBe(true);
     expect(tracker.sampleFeedback(1440, groundedPlayer).localDashing).toBe(false);
+  });
+
+  it('shows the ultimate glint immediately on the predicted weapon hand and yields to the authoritative pose', () => {
+    const feedback = new LocalFeedbackController();
+    const springs = new MascotSpringStore();
+    const postActor = { save: vi.fn() };
+    const ctx = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      scale: vi.fn(),
+      beginPath: vi.fn(),
+      closePath: vi.fn(),
+      moveTo: vi.fn(),
+      quadraticCurveTo: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      globalAlpha: 1,
+    };
+    for (const facing of [-1, 1] as const) {
+      const player = makePlayer({
+        x: 20,
+        y: -30,
+        z: 45,
+        heldItem: facing < 0 ? 'greatsword' : null,
+      });
+      feedback.trigger('ultimate', facing, player.color);
+      const pose = feedback.step(0, player, springs);
+      expect(pose).toMatchObject({ x: 20, y: -30, z: 45, actionState: 'ultimate', facing });
+      const hand = computeHandRig(pose!, player.radius, player.heldItem, 0).front;
+      ctx.translate.mockClear();
+      drawActorPowerFront(
+        ctx as unknown as CanvasRenderingContext2D,
+        pose!,
+        player.radius,
+        0,
+        hand,
+      );
+      expect(ctx.translate).toHaveBeenCalledWith(hand.x, hand.y);
+      expect(ctx.quadraticCurveTo).toHaveBeenCalled();
+      feedback.drawOverlay(postActor as unknown as CanvasRenderingContext2D, player, true);
+      expect(postActor.save).not.toHaveBeenCalled();
+      expect(feedback.step(0.016, { ...player, actionState: 'ultimate' }, springs)).toBeNull();
+      expect(feedback.step(0.016, player, springs)).toBeNull();
+    }
   });
 
   it('B2: mirrors active invertControls modifier on localFacing preview and clears override on modifier toggle', () => {

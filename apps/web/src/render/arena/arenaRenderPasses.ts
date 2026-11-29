@@ -1,4 +1,6 @@
 import type { PackedEntity, PackedPlayer, PackedProp, ServerSnapshot } from '@monkeys-law/shared';
+import { prepareCastleGatePass } from '../props/castleGatePass.js';
+import { sortBackToFront } from '../depthOrder.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import { drawEventOrModZone } from '../eventDraw.js';
 import { drawPlayersLayer } from '../mascotDraw.js';
@@ -20,6 +22,7 @@ import type { ArenaCamera } from './arenaCamera.js';
 import type { ArenaLoreLayers } from './arenaLoreLayers.js';
 import type { ArenaSensoryState } from './arenaSensoryState.js';
 import { drawBeltObjectiveMarker } from './beltObjectiveMarker.js';
+import { drawActiveCourtyardWeld } from '../cutscene/stageGlitchOverlay.js';
 import { drawBeltWorldMidWall } from './beltBiomePanorama.js';
 import { drawBeltScrollRoad, readArenaBeltPlane } from './beltScrollBackdrop.js';
 import { drawCanvasFpsBadge } from './fpsBadgeDraw.js';
@@ -41,12 +44,7 @@ const ZERO_IMPULSE = { x: 0, y: 0 } as const;
 const scratchSortedProps: PackedProp[] = [];
 const scratchSortedEntities: PackedEntity[] = [];
 
-function getObjDepthKey(item: { readonly y: number; readonly z?: number }): number {
-  const z = item.z;
-  return (typeof z === 'number' && Number.isFinite(z) ? z * 1000 : 0) + item.y;
-}
-
-function depthSortIfNeeded<T extends { readonly y: number }>(
+function depthSortIfNeeded<T extends { readonly y: number; readonly z?: number }>(
   source: readonly T[],
   scratch: T[],
   hasBeltPlane: boolean,
@@ -54,7 +52,7 @@ function depthSortIfNeeded<T extends { readonly y: number }>(
   if (!hasBeltPlane || source.length <= 1) return source;
   let hasZ = false;
   for (let i = 0; i < source.length; i++) {
-    const z = (source[i] as unknown as { readonly z?: number }).z;
+    const z = source[i]!.z;
     if (typeof z === 'number' && z !== 0) {
       hasZ = true;
       break;
@@ -65,19 +63,7 @@ function depthSortIfNeeded<T extends { readonly y: number }>(
   for (let i = 0; i < source.length; i++) {
     scratch.push(source[i]!);
   }
-  for (let i = 1; i < scratch.length; i++) {
-    const cur = scratch[i]!;
-    const curKey = getObjDepthKey(cur as unknown as { readonly y: number; readonly z?: number });
-    let j = i - 1;
-    while (
-      j >= 0 &&
-      getObjDepthKey(scratch[j] as unknown as { readonly y: number; readonly z?: number }) > curKey
-    ) {
-      scratch[j + 1] = scratch[j]!;
-      j -= 1;
-    }
-    scratch[j + 1] = cur;
-  }
+  sortBackToFront(scratch);
   return scratch;
 }
 
@@ -163,7 +149,20 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     frame.pveState?.stageStyle === 'walkable_town' &&
     Boolean(frame.pveState.currentTownId);
   drawLayer1StageBoundaries(ctx, arena, players, nowMs);
-  if (!isWalkableTown) drawBeltWorldMidWall(ctx, arena, theme, viewport, dpr, profile);
+  if (!isWalkableTown) {
+    const wallTop = drawBeltWorldMidWall(ctx, arena, theme, viewport, dpr, profile);
+    if (wallTop !== undefined && !isAttractMode && frame.pveState?.activeCutscene) {
+      drawActiveCourtyardWeld(
+        ctx,
+        frame,
+        viewport,
+        wallTop,
+        loreLayers?.cutsceneCamera.state.smoothTicks,
+        nowMs,
+        reducedMotion,
+      );
+    }
+  }
   drawBeltScrollRoad(ctx, arena, theme, nowMs, viewport, dpr, profile);
   if (hasBeltPlane) drawBeltObjectiveMarker(ctx, frame.pveState, localPlayer, viewport);
   if (!isAttractMode) {
@@ -188,9 +187,20 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     profile.tier !== 'low',
     beltPlane,
   );
-  groundDecals.draw(ctx, viewport, profile.tier !== 'low');
+  groundDecals.draw(ctx, viewport);
   for (let i = 0; i < zones.length; i++) {
-    drawEventOrModZone(ctx, zones[i]!, nowMs, locale, viewport);
+    drawEventOrModZone(
+      ctx,
+      zones[i]!,
+      nowMs,
+      locale,
+      viewport,
+      beltPlane?.groundY,
+      arena,
+      reducedMotion,
+      frame,
+      profile.tier === 'low',
+    );
   }
   if (profile.enablePlatformShadows) {
     drawLayer3PlatformShadows(ctx, players, props, entities, arena.platforms, viewport, arena);
@@ -198,7 +208,19 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
 
   const orderedProps = depthSortIfNeeded(props, scratchSortedProps, hasBeltPlane);
   const maxSpriteScale = profile.spriteCacheMaxScale;
-  drawPropsLayer(ctx, orderedProps, theme, nowMs, viewport, hasBeltPlane, maxSpriteScale);
+  const gatePass = hasBeltPlane
+    ? prepareCastleGatePass(ctx, frame, theme, viewport, nowMs, maxSpriteScale)
+    : undefined;
+  drawPropsLayer(
+    ctx,
+    orderedProps,
+    theme,
+    nowMs,
+    viewport,
+    hasBeltPlane,
+    maxSpriteScale,
+    hasBeltPlane,
+  );
   scratchSortedProps.length = 0;
 
   const orderedEntities = depthSortIfNeeded(entities, scratchSortedEntities, hasBeltPlane);
@@ -211,6 +233,8 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
       viewport,
       hasBeltPlane,
       maxSpriteScale,
+      beltPlane?.groundY,
+      frame,
     );
   }
   scratchSortedEntities.length = 0;
@@ -230,9 +254,12 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     isCycle2,
     reducedMotion,
     frame.pveState,
+    gatePass,
   );
+  gatePass?.(Infinity);
   if (!isAttractMode) loreLayers?.drawWorldTownFront(ctx, frame, viewport, maxSpriteScale);
-  koDirector.draw(ctx, nowMs, viewport);
+  const visible = camera.getWorldViewportBounds(0);
+  koDirector.draw(ctx, nowMs, viewport, visible);
 
   if (!isAttractMode) localFeedback.drawOverlay(ctx, localPlayer, hasBeltPlane);
   if (localPlayer && localPlayer.lifecycle === 'ALIVE') {
@@ -240,9 +267,9 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   }
   if (arena.lavaY !== null) drawLavaHazard(ctx, arena.lavaY, arena.blastZone, nowMs, viewport);
 
-  particleSystem.draw(ctx, viewport);
+  particleSystem.draw(ctx, viewport, visible, arena.lavaY);
   if (!isAttractMode) {
-    drawSketchWorldOverlays(ctx, localPlayer, nowMs, locale);
+    drawSketchWorldOverlays(ctx, localPlayer, nowMs, locale, hasBeltPlane);
     loreLayers?.drawWorldTownBarks(ctx, frame, localPlayer, viewport, nowMs, locale);
   }
   if (frame.pveState?.activeCutscene == null) speechBubbles.draw(ctx, viewport);
@@ -298,7 +325,7 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     nowMs,
     profile.enableBackdropVignette,
   );
-  sensory.drawScreenImpactFlash(ctx, camera.width, camera.height, screenEffects);
+  sensory.drawScreenImpactFlash(ctx, camera, screenEffects);
   loreLayers?.drawScreenOverlays(ctx, camera, frame, nowMs, locale, isAttractMode, reducedMotion);
 
   const fpsToShow = profile.showFps && currentFps !== null ? currentFps : null;

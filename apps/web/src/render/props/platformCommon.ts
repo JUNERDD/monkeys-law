@@ -7,6 +7,8 @@ import type { MapVisualTheme } from '../arenaTheme.js';
 // Material, Damage Ratio, Fracture & Ghost Helpers
 // ---------------------------------------------------------------------------
 
+export { isBeltCollisionFloor } from '@monkeys-law/shared';
+
 export function resolvePlatformMaterial(
   plat: PackedPlatform,
   theme: MapVisualTheme,

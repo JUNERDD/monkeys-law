@@ -2,12 +2,12 @@ import type { PackedProp } from '@monkeys-law/shared';
 import { CEL_INK } from '../arenaTheme.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import {
-  drawCelFourPointStar,
   drawCelHighlightRim,
   drawCelInkHatching,
   strokeCelContour,
 } from '../mascot/celDetailPrimitives.js';
 import { drawFractureCracks } from './platformCommon.js';
+import { drawCrystalReflection } from './propAuras.js';
 import {
   drawOrCachePropSprite,
   quantizePropDamageBucket,
@@ -333,15 +333,11 @@ export function drawCrystalProp(
     bakeCrystalBody(ctx, prop, damageBucket);
     ctx.restore();
   }
-  const twinkle = 0.5 + Math.sin(time * (isCorrupted ? 9 : 6) + prop.x * 0.05) * 0.5;
-  if (twinkle > 0.35) {
-    drawCelFourPointStar(
-      ctx,
-      -prop.w * 0.01,
-      -prop.h * 0.52,
-      5.5 * twinkle,
-      isCorrupted ? '#F2D6FF' : isGoldenPaw ? '#FFF7C4' : '#FFFFFF',
-      1.2,
-    );
-  }
+  drawCrystalReflection(
+    ctx,
+    prop.w,
+    prop.h,
+    time + prop.x * 0.015,
+    isCorrupted ? '#E7C5EC' : isGoldenPaw ? '#F6E6A8' : '#D4F5E8',
+  );
 }

@@ -67,7 +67,7 @@ export function StartMenuColumn({
       <header className="va-pop-in pointer-events-auto lg:pt-2">
         <div className={`flex items-center ${compactLandscape ? 'gap-2' : 'gap-3 sm:gap-4'}`}>
           <div
-            className={`shrink-0 -rotate-6 overflow-hidden rounded-full border-[3px] border-[#181412] bg-[#14231a] shadow-[0_5px_0_#12100e,0_12px_24px_rgba(4,10,6,0.55)] ring-2 ring-[#f4c430] ${
+            className={`shrink-0 overflow-hidden rounded-full border-2 border-[#d2b580] bg-[#302b24] shadow-[0_2px_0_#30241d] ${
               compactLandscape ? 'h-9 w-9' : 'h-14 w-14 sm:h-[72px] sm:w-[72px]'
             }`}
           >
@@ -84,19 +84,10 @@ export function StartMenuColumn({
           </div>
           <div className="min-w-0">
             <h1
-              className={`va-title-wordmark -skew-x-6 ${compactLandscape ? '!text-[1.6rem] !leading-none' : ''}`}
+              className={`va-title-wordmark ${compactLandscape ? '!text-[1.6rem] !leading-none' : ''}`}
             >
               {messages.app.brandTitle}
             </h1>
-            <div
-              aria-hidden="true"
-              className={`flex -skew-x-12 overflow-hidden rounded-xs border-2 border-[#09120c] shadow-[0_3px_0_#09120c] ${
-                compactLandscape ? 'mt-1 h-1.5 w-24' : 'mt-1.5 h-2 w-32 sm:mt-2 sm:w-36'
-              }`}
-            >
-              <span className="w-2/3 bg-[var(--accent-primary)]" />
-              <span className="w-1/3 bg-[#f4c430]" />
-            </div>
           </div>
         </div>
 
@@ -157,17 +148,9 @@ export function StartMenuColumn({
               compactLandscape ? 'min-h-10 px-2.5 py-1.5' : 'px-4 py-3.5'
             }`}
           >
-            <span
-              aria-hidden="true"
-              className="va-comic-burst pointer-events-none absolute inset-y-0 right-0 w-2/5 opacity-60 transition-[opacity] duration-200 group-hover:opacity-95"
-            />
-            <span
-              className={`va-arcade-slab-content relative flex items-center ${
-                compactLandscape ? 'gap-2' : 'gap-3'
-              }`}
-            >
+            <span className={`relative flex items-center ${compactLandscape ? 'gap-2' : 'gap-3'}`}>
               <span
-                className={`flex shrink-0 items-center justify-center rounded-xl border-2 border-[#09120c] bg-[#09120c]/25 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] ${
+                className={`flex shrink-0 items-center justify-center rounded-sm bg-[#6e3024] text-[#ffe6b8] ${
                   compactLandscape ? 'h-8 w-8' : 'h-11 w-11'
                 }`}
               >
@@ -221,17 +204,14 @@ export function StartMenuColumn({
               compactLandscape ? 'min-h-10 px-2.5 py-1.5' : 'px-4 py-3'
             }`}
           >
+            <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-[#c6a36a]" />
             <span
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 w-2 bg-[#f4c430] shadow-[1px_0_0_#09120c]"
-            />
-            <span
-              className={`va-arcade-slab-content relative flex items-center pl-1.5 ${
+              className={`relative flex items-center pl-1.5 ${
                 compactLandscape ? 'gap-2' : 'gap-3'
               }`}
             >
               <span
-                className={`flex shrink-0 items-center justify-center rounded-xl border-2 border-[#09120c] bg-[#30240a] text-[#f4c430] ${
+                className={`flex shrink-0 items-center justify-center rounded-sm bg-[#272d25] text-[#e2c480] ${
                   compactLandscape ? 'h-8 w-8' : 'h-10 w-10'
                 }`}
               >

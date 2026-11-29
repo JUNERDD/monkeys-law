@@ -2,6 +2,7 @@ import { isChallengerFighterId } from '@monkeys-law/shared';
 import type { FighterId, PackedPlayer } from '@monkeys-law/shared';
 import { CANVAS_MINT } from '../arenaTheme.js';
 import type { RigRenderContext } from './bossRigCache.js';
+import { drawRiderBoot } from './pveMountDraw.js';
 import {
   CEL_INK,
   computePuppetStrideBob,
@@ -190,7 +191,8 @@ export function drawFighterMascotBody(
   }
 
   const fighterId: FighterId = p.fighterId;
-  drawMascotFeet(ctx, p, r, time);
+  const riding = p.lifecycle === 'ALIVE' && Boolean(p.mountKind);
+  if (!riding) drawMascotFeet(ctx, p, r, time);
 
   if (isChallengerFighterId(fighterId)) {
     drawChallengerSilhouette(ctx, fighterId, r, p, time);
@@ -217,6 +219,7 @@ export function drawFighterMascotBody(
     }
   }
 
+  if (riding) drawRiderBoot(ctx, r);
   if (p.isBot && p.team !== 'heroes') {
     drawBotAntenna(ctx, r, computePuppetStrideBob(p, r, time));
   }

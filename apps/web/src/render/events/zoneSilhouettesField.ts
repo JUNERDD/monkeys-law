@@ -1,246 +1,196 @@
-import { ZONE_MAX_ALPHA, clamp } from '@monkeys-law/shared';
-import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
-import { traceRegularPolygon } from '../canvasShapes.js';
-import { EMPTY_LINE_DASH } from './eventCommon.js';
+import { clamp } from '@monkeys-law/shared';
+import { CANVAS_GOLD } from '../arenaTheme.js';
+import { drawFlowStrands, traceEventFootprint } from './eventFootprint.js';
 import type { ZoneSilhouetteDrawer } from './eventCommon.js';
-import { fillLinearZone, fillRadialZone } from './zoneFill.js';
 
-const WIND_TUNNEL_DASH: number[] = [14, 10];
-const VORTEX_RING_MULTS = [0.94, 0.66] as const;
+export { drawIceSheetZone } from './zoneSurfaceCoatings.js';
 
-export const drawIceSheetZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
-  const { isRectShape, w, h, r, maxFillAlpha, maxStrokeAlpha, time } = zctx;
-  const boxW = isRectShape ? w : r * 2;
-  const boxH = isRectShape ? h : Math.max(46, r * 1.15);
-  const bhw = boxW * 0.5;
-  const bhh = boxH * 0.5;
-
-  ctx.globalAlpha = maxFillAlpha;
-  ctx.beginPath();
-  ctx.roundRect(-bhw, -bhh, boxW, boxH, 10);
-  fillLinearZone(ctx, 'ice', -bhw, -bhh, bhw, bhh, Math.min(boxW, boxH));
-
+export const drawWindTunnelZone: ZoneSilhouetteDrawer = (ctx, z) => {
+  const { zone, hw, hh } = z;
+  if (zone.strength === 0 && (zone.effect === 'repel' || zone.effect === 'custom')) return;
+  const warning = zone.phase === 'telegraph';
+  const sign = zone.strength < 0 ? -1 : 1;
   ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(-bhw, -bhh, boxW, boxH, 10);
+  traceEventFootprint(ctx, hw, hh, z.isRectShape);
   ctx.clip();
-  ctx.globalAlpha = Math.min(ZONE_MAX_ALPHA, maxFillAlpha * 0.85);
-  ctx.fillStyle = '#FFFFFF';
-  const step = Math.max(48, boxW / 6);
-  for (let x = -bhw - 20; x < bhw + 20; x += step) {
+  ctx.globalAlpha = z.maxStrokeAlpha;
+  ctx.fillStyle = warning ? '#F8E6B6' : '#D9EEE0';
+  if (
+    zone.effect === 'repel' &&
+    zone.visualKind !== 'wind_tunnel' &&
+    zone.dirX === undefined &&
+    zone.dirY === undefined
+  ) {
+    // Undirected repulsion acts along the radius from the field center.
     ctx.beginPath();
-    ctx.moveTo(x, -bhh);
-    ctx.lineTo(x + 14, -bhh);
-    ctx.lineTo(x - 8, bhh);
-    ctx.lineTo(x - 22, bhh);
-    ctx.closePath();
+    for (let i = 0; i < 6; i++) {
+      const angle = (i * Math.PI) / 3;
+      const t = (z.time * 0.55 + i * 0.39) % 1;
+      const radius = 0.18 + (sign > 0 ? t : 1 - t) * 0.69;
+      const x = Math.cos(angle) * hw;
+      const y = Math.sin(angle) * hh;
+      const width = Math.min(3.2, hw * 0.09, hh * 0.09) * Math.sin(t * Math.PI);
+      ctx.moveTo(x * radius, y * radius);
+      ctx.quadraticCurveTo(
+        x * radius - Math.sin(angle) * width,
+        y * radius + Math.cos(angle) * width,
+        x * (radius - sign * 0.17),
+        y * (radius - sign * 0.17),
+      );
+      ctx.closePath();
+    }
     ctx.fill();
-  }
-  ctx.restore();
-
-  ctx.globalAlpha = maxStrokeAlpha;
-  ctx.strokeStyle = '#BAE6FD';
-  ctx.lineWidth = 2.8;
-  ctx.beginPath();
-  ctx.roundRect(-bhw, -bhh, boxW, boxH, 10);
-  ctx.stroke();
-
-  ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = 1.8;
-  const flakeCount = clamp(Math.floor(boxW / 120), 1, 5);
-  for (let i = 0; i < flakeCount; i++) {
-    const fx = flakeCount === 1 ? 0 : -bhw * 0.72 + (i * boxW * 0.72) / (flakeCount - 1);
-    const fy = Math.sin(time * 2 + i * 2) * bhh * 0.25;
-    const fr = Math.min(12, bhh * 0.42);
-    for (let k = 0; k < 3; k++) {
-      const a = (k * Math.PI) / 3 + time * 0.35;
-      ctx.beginPath();
-      ctx.moveTo(fx - Math.cos(a) * fr, fy - Math.sin(a) * fr);
-      ctx.lineTo(fx + Math.cos(a) * fr, fy + Math.sin(a) * fr);
-      ctx.stroke();
+  } else {
+    const dx = zone.dirX ?? 1;
+    const dy = zone.dirY ?? 0;
+    // The simulation falls back to world +X for a near-zero direction before applying strength.
+    const angle =
+      Math.hypot(dx, dy) > 1e-4 ? Math.atan2(dy * sign, dx * sign) : sign < 0 ? Math.PI : 0;
+    const ax = Math.abs(Math.cos(angle));
+    const ay = Math.abs(Math.sin(angle));
+    const along = ax * hw + ay * hh;
+    const across = ay * hw + ax * hh;
+    const count = warning ? 4 : clamp(Math.ceil(along / 135), 3, 19);
+    ctx.rotate(angle);
+    drawFlowStrands(ctx, along, across, (z.time * (warning ? 50 : 86)) / along, count);
+    if (!warning) {
+      ctx.fillStyle = '#5E9E9B';
+      drawFlowStrands(ctx, along, across * 0.87, (z.time * 64) / along + 0.37, count);
     }
   }
+  ctx.restore();
 };
 
-export const drawWindTunnelZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
-  const { zone, isRectShape, w, h, r, maxFillAlpha, maxStrokeAlpha, time } = zctx;
-  const boxW = isRectShape ? w : r * 2.4;
-  const boxH = isRectShape ? h : r * 1.4;
-  const bhw = boxW * 0.5;
-  const bhh = boxH * 0.5;
-  const dirX = zone.dirX ?? (zone.strength >= 0 ? 1 : -1);
-  const dirY = zone.dirY ?? 0;
-  const angle = dirX === 0 && dirY === 0 ? 0 : Math.atan2(dirY, dirX);
-
-  ctx.save();
-  ctx.rotate(angle);
-
-  ctx.globalAlpha = Math.min(ZONE_MAX_ALPHA, maxFillAlpha * 0.72);
-  ctx.fillStyle = zone.color || '#06B6D4';
-  ctx.beginPath();
-  ctx.roundRect(-bhw, -bhh, boxW, boxH, 14);
-  ctx.fill();
-
-  ctx.globalAlpha = maxStrokeAlpha;
-  ctx.strokeStyle = '#A5F3FC';
-  ctx.lineWidth = 2.4;
-  ctx.setLineDash(WIND_TUNNEL_DASH);
-  ctx.lineDashOffset = -time * 120;
-  ctx.beginPath();
-  ctx.roundRect(-bhw, -bhh, boxW, boxH, 14);
-  ctx.stroke();
-  ctx.setLineDash(EMPTY_LINE_DASH);
-
-  ctx.strokeStyle = '#E0F2FE';
-  ctx.lineWidth = 2.4;
+export const drawTrampolinePadZone: ZoneSilhouetteDrawer = (ctx, z) => {
+  const hw = z.isRectShape ? z.hw : z.r;
+  const hh = z.isRectShape ? z.hh : z.r;
+  const springH = Math.min(30, hh * 0.74);
+  const foot =
+    z.groundOffsetY !== undefined && Math.abs(z.groundOffsetY) <= hh ? z.groundOffsetY : hh * 0.48;
+  const crown = foot - springH * (1.22 + Math.sin(z.time * 5) * 0.15);
+  ctx.globalAlpha = z.maxStrokeAlpha;
+  ctx.strokeStyle = '#58645D';
+  ctx.lineWidth = 2.7;
   ctx.lineCap = 'round';
-  const lanes = clamp(Math.floor(boxH / 68), 2, 5);
-  for (let i = 0; i < lanes; i++) {
-    const ly = -bhh * 0.76 + (i * boxH * 0.76) / Math.max(1, lanes - 1);
-    const phase = (time * 1.4 + i * 0.23) % 1;
-    const sx = -bhw + phase * (boxW - 90);
-    const wave = Math.sin(time * 9 + i) * 7;
-    ctx.beginPath();
-    ctx.moveTo(sx, ly);
-    ctx.quadraticCurveTo(sx + 44, ly + wave, sx + 88, ly);
-    ctx.stroke();
-  }
-
-  const chevStep = Math.max(120, boxW / 6);
-  const offset = (time * 180) % chevStep;
-  ctx.lineWidth = 3.2;
-  for (let x = -bhw + 24 + offset; x < bhw - 24; x += chevStep) {
-    ctx.beginPath();
-    ctx.moveTo(x - 10, -14);
-    ctx.lineTo(x + 6, 0);
-    ctx.lineTo(x - 10, 14);
-    ctx.stroke();
-  }
-  ctx.restore();
-};
-
-export const drawTrampolinePadZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
-  const { isRectShape, w, h, r, maxFillAlpha, maxStrokeAlpha, time } = zctx;
-  const padW = isRectShape ? w : r * 2;
-  const padH = isRectShape ? h : Math.max(38, r * 0.72);
-  const phw = padW * 0.5;
-  const phh = padH * 0.5;
-  const bounce = Math.sin(time * 10) * 3;
-
-  ctx.globalAlpha = maxFillAlpha;
-  ctx.fillStyle = '#EF4444';
   ctx.beginPath();
-  ctx.roundRect(-phw, -phh + bounce, padW, padH * 0.48, 8);
-  ctx.fill();
-
-  ctx.globalAlpha = maxStrokeAlpha;
-  ctx.strokeStyle = '#E2E8F0';
-  ctx.lineWidth = 3;
-  const springCols = clamp(Math.floor(padW / 72), 2, 5);
-  for (let i = 0; i < springCols; i++) {
-    const sx = -phw * 0.7 + (i * padW * 0.7) / Math.max(1, springCols - 1);
-    ctx.beginPath();
-    ctx.moveTo(sx, -phh + padH * 0.48 + bounce);
-    ctx.lineTo(sx - 9, 0 + bounce * 0.5);
-    ctx.lineTo(sx + 9, phh * 0.55);
-    ctx.lineTo(sx, phh);
-    ctx.stroke();
+  for (let side = -1; side <= 1; side += 2) {
+    const x = side * hw * 0.69;
+    const coil = Math.min(hw * 0.12, 9);
+    ctx.moveTo(x, foot);
+    ctx.quadraticCurveTo(x - coil, foot - springH * 0.27, x + coil, foot - springH * 0.43);
+    ctx.quadraticCurveTo(x + coil * 1.2, foot - springH * 0.53, x - coil, foot - springH * 0.64);
+    ctx.lineTo(x, crown + 4);
   }
-
-  ctx.strokeStyle = CANVAS_GOLD;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.roundRect(-phw, -phh + bounce, padW, padH * 0.48, 8);
   ctx.stroke();
-
+  ctx.fillStyle = '#B65E48';
+  ctx.strokeStyle = '#6B4638';
   ctx.beginPath();
-  ctx.moveTo(-12, -phh - 6 + bounce);
-  ctx.lineTo(0, -phh - 16 + bounce);
-  ctx.lineTo(12, -phh - 6 + bounce);
-  ctx.stroke();
-};
-
-export const drawGravityVortexZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
-  const { r, maxFillAlpha, maxStrokeAlpha, time } = zctx;
-  ctx.globalAlpha = maxFillAlpha;
-  traceRegularPolygon(ctx, 8, r, time * 0.45);
-  fillRadialZone(ctx, 'gravity', r);
-
-  // Faceted octagonal singularity core (no plain circle)
-  ctx.save();
-  ctx.globalAlpha = Math.min(ZONE_MAX_ALPHA, maxFillAlpha);
-  ctx.fillStyle = '#1C142B';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.6;
-  traceRegularPolygon(ctx, 8, r * 0.34, -time * 1.1);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-
-  // Rotating faceted rune octagons & inward-pulling gravity spiral blades
-  ctx.globalAlpha = maxStrokeAlpha;
-  ctx.strokeStyle = '#D8B4FE';
-  ctx.lineWidth = 2.2;
-  for (let i = 0; i < VORTEX_RING_MULTS.length; i++) {
-    const mult = VORTEX_RING_MULTS[i]!;
-    traceRegularPolygon(ctx, 8, r * mult, time * (i === 0 ? 1.4 : -2.1));
-    ctx.stroke();
-  }
-
-  ctx.strokeStyle = '#C084FC';
-  ctx.lineWidth = 2.6;
-  for (let i = 0; i < 4; i++) {
-    const a0 = -time * 3.2 + (i * Math.PI) / 2;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(a0) * r * 0.92, Math.sin(a0) * r * 0.92);
-    ctx.quadraticCurveTo(
-      Math.cos(a0 + 0.7) * r * 0.52,
-      Math.sin(a0 + 0.7) * r * 0.52,
-      Math.cos(a0 + 1.4) * r * 0.14,
-      Math.sin(a0 + 1.4) * r * 0.14,
-    );
-    ctx.stroke();
-  }
-};
-
-export const drawAcidPoolZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
-  const { isRectShape, w, h, r, maxFillAlpha, maxStrokeAlpha, time } = zctx;
-  const poolW = isRectShape ? w : r * 2.1;
-  const poolH = isRectShape ? h : Math.max(40, r * 0.78);
-  const phw = poolW * 0.5;
-  const phh = poolH * 0.5;
-
-  ctx.globalAlpha = maxFillAlpha;
-  ctx.beginPath();
-  ctx.moveTo(-phw, phh);
-  ctx.lineTo(-phw, -phh * 0.5);
-  const steps = 8;
-  for (let i = 0; i <= steps; i++) {
-    const px = -phw + (poolW * i) / steps;
-    const wy = -phh * 0.65 + Math.sin(time * 7 + i * 1.1) * 4;
-    ctx.lineTo(px, wy);
-  }
-  ctx.lineTo(phw, phh);
+  ctx.moveTo(-hw + 1, crown);
+  ctx.quadraticCurveTo(0, crown - springH * 0.26, hw - 1, crown);
+  ctx.lineTo(hw * 0.83, crown + springH * 0.32);
+  ctx.quadraticCurveTo(0, crown + springH * 0.08, -hw * 0.85, crown + springH * 0.32);
   ctx.closePath();
-  fillLinearZone(ctx, 'acid', 0, -phh, 0, phh, phw);
-
-  ctx.globalAlpha = maxStrokeAlpha;
-  ctx.strokeStyle = '#D9F99D';
-  ctx.lineWidth = 2.6;
+  ctx.fill();
   ctx.stroke();
+  ctx.strokeStyle = CANVAS_GOLD;
+  ctx.lineWidth = 1.7;
+  ctx.beginPath();
+  ctx.moveTo(-hw * 0.62, crown);
+  ctx.quadraticCurveTo(-hw * 0.16, crown - springH * 0.12, hw * 0.37, crown - 1);
+  ctx.stroke();
+};
 
-  // Rising asymmetric acid splash droplets
-  ctx.fillStyle = '#ECFCCB';
-  for (let i = 0; i < 3; i++) {
-    const phase = (time * 1.4 + i * 0.33) % 1;
-    const bx = -phw * 0.65 + (i * poolW * 0.65) / 2;
-    const by = phh * 0.3 - phase * (poolH + 12);
-    const sz = 2.8 + Math.sin(phase * Math.PI) * 2.4;
+export const drawGravityVortexZone: ZoneSilhouetteDrawer = (ctx, z) => {
+  const r = z.isRectShape ? Math.min(z.hw, z.hh) : z.r;
+  const grain = Math.min(8.4, r * 0.115);
+  const seed = z.zone.x * 0.012 + z.zone.y * 0.023;
+  const power = Math.min(2.2, Math.abs(z.zone.strength));
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 9; i++) {
+    const cycle = z.time * (0.22 + power * 0.055 + (i % 3) * 0.034) + seed + i * 0.371;
+    const t = cycle - Math.floor(cycle);
+    const fade = Math.min(1, t * 10, (1 - t) * 11);
+    const bearing = seed + i * 2.26 + i * i * 0.19;
+    const a = bearing - t * (1.28 + 3.6 * t);
+    const extent = r - grain;
+    const dist = extent * (0.99 - 0.92 * t * t);
+    const x = Math.cos(a) * dist;
+    const y = Math.sin(a) * dist;
+    // Dust lifts at the boundary and accelerates inwards, tracing the same path as its stone.
+    if (i === 0 || i === 2 || i === 5 || i === 8) {
+      const prev = Math.max(0, t - 0.12);
+      const pastAngle = bearing - prev * (1.28 + 3.6 * prev);
+      const pastR = extent * (0.99 - 0.92 * prev * prev);
+      const mid = (prev + t) * 0.5;
+      const angle = bearing - mid * (1.28 + 3.6 * mid);
+      const rad = extent * (0.99 - 0.92 * mid * mid);
+      ctx.globalAlpha = z.maxStrokeAlpha * fade * (0.64 + t * 0.31);
+      ctx.strokeStyle = i % 2 ? '#BAA5C8' : '#DEC4B9';
+      ctx.lineWidth = Math.min(2, r * 0.035) * (0.75 + t * 0.25);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(pastAngle) * pastR, Math.sin(pastAngle) * pastR);
+      ctx.quadraticCurveTo(Math.cos(angle) * rad, Math.sin(angle) * rad, x, y);
+      ctx.stroke();
+    }
+    const size = grain * (0.49 + (i % 3) * 0.18) * (1 - t * 0.44);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(bearing + t * (4 + i * 0.53));
+    ctx.globalAlpha = z.maxFillAlpha * fade;
+    ctx.fillStyle = i % 2 ? '#5C506B' : '#B7A4B4';
     ctx.beginPath();
-    ctx.moveTo(bx, by - sz * 1.35);
-    ctx.quadraticCurveTo(bx + sz, by, bx, by + sz);
-    ctx.quadraticCurveTo(bx - sz, by, bx, by - sz * 1.35);
-    ctx.closePath();
+    ctx.moveTo(-size, -size * 0.18);
+    ctx.lineTo(-size * 0.32, -size * 0.69);
+    ctx.lineTo(size * 0.81, -size * 0.33);
+    ctx.lineTo(size * 0.42, size * 0.68);
+    ctx.lineTo(-size * 0.62, size * 0.47);
+    ctx.fill();
+    ctx.globalAlpha = z.maxStrokeAlpha * fade;
+    ctx.strokeStyle = '#E0C6CE';
+    ctx.lineWidth = Math.min(1.4, size * 0.36);
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.84, -size * 0.14);
+    ctx.lineTo(-size * 0.27, -size * 0.55);
+    ctx.lineTo(size * 0.4, -size * 0.35);
+    ctx.stroke();
+    ctx.restore();
+  }
+};
+
+export const drawAcidPoolZone: ZoneSilhouetteDrawer = (ctx, z) => {
+  const hw = z.isRectShape ? z.hw : z.r;
+  const hh = z.isRectShape ? z.hh : z.r;
+  const floor = z.groundOffsetY;
+  const y = floor !== undefined && Math.abs(floor) <= hh ? floor : hh * 0.29;
+  const rx = !z.isRectShape && floor === y ? Math.sqrt(Math.max(0, hw * hw - y * y)) : hw;
+  const depth = Math.min(hh * 0.56, 22);
+  ctx.save();
+  ctx.translate(0, y);
+  ctx.globalAlpha = z.maxFillAlpha;
+  ctx.fillStyle = '#879F54';
+  ctx.strokeStyle = '#536648';
+  ctx.lineWidth = 2.25;
+  ctx.beginPath();
+  ctx.moveTo(-rx, 0);
+  ctx.bezierCurveTo(-rx * 0.84, -depth, -rx * 0.62, -depth * 0.27, -rx * 0.48, -depth * 0.66);
+  ctx.bezierCurveTo(-rx * 0.29, -depth * 1.12, rx * 0.08, -depth * 0.28, rx * 0.36, -depth * 0.7);
+  ctx.quadraticCurveTo(rx * 0.75, -depth * 1.03, rx, -depth * 0.16);
+  ctx.quadraticCurveTo(rx * 0.72, depth * 0.48, rx * 0.48, depth * 0.22);
+  ctx.bezierCurveTo(rx * 0.16, depth * 0.12, -rx * 0.42, depth * 0.73, -rx, 0);
+  ctx.fill();
+  ctx.stroke();
+  ctx.globalAlpha = z.maxStrokeAlpha;
+  ctx.fillStyle = '#DFE5A1';
+  for (let i = 0; i < 3; i++) {
+    const t = (((z.time * 0.84 + i * 0.37) % 1) + 1) % 1;
+    const x = (i - 1) * rx * 0.58 + Math.sin(t * 2.8 + i) * 3;
+    const fy = -depth * 0.2 - t * Math.min(34, hh);
+    const size = (0.38 + Math.sin(t * Math.PI) * 0.62) * Math.min(4, rx * 0.1);
+    ctx.beginPath();
+    ctx.moveTo(x, fy - size * 1.47);
+    ctx.quadraticCurveTo(x + size * 1.5, fy + size, x, fy + size);
+    ctx.quadraticCurveTo(x - size * 1.25, fy + size * 0.55, x, fy - size * 1.47);
     ctx.fill();
   }
+  ctx.restore();
 };

@@ -1,5 +1,6 @@
 import { ENTITY_RADIUS_MAX, ENTITY_RADIUS_MIN, clamp } from '@monkeys-law/shared';
-import type { EntityVisualKind, PackedEntity } from '@monkeys-law/shared';
+import type { PackedEntity } from '@monkeys-law/shared';
+import { isMeteorGroundWarning, meteorDrawExtent } from './entityMeteorDraw.js';
 import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_GOLD } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
@@ -44,10 +45,17 @@ import {
   safeFinite,
   safePositiveDim,
 } from './eventCommon.js';
-import type { EntitySilhouetteDrawer } from './eventCommon.js';
-import { inferEntityVisualKind } from './eventVisualInference.js';
+import {
+  getColumnSurfaceOffset,
+  type ColumnSilhouetteDrawer,
+  type ColumnSurfaceScene,
+} from './eventColumnSurface.js';
+import { drawPiercingEmblemFlow, hasWorldBox } from './eventFootprint.js';
+import { inferEntityVisualKind, type EntityRenderKind } from './eventVisualInference.js';
+import { ENGINE_PROJECTILE_DRAWERS, faceProjectileTravel } from './engineProjectileDraw.js';
 
-const ENTITY_SILHOUETTE_DRAWERS: Readonly<Record<EntityVisualKind, EntitySilhouetteDrawer>> = {
+const ENTITY_SILHOUETTE_DRAWERS: Readonly<Record<EntityRenderKind, ColumnSilhouetteDrawer>> = {
+  ...ENGINE_PROJECTILE_DRAWERS,
   anvil: drawAnvilSilhouette,
   meteor: drawMeteorSilhouette,
   lightning_bolt: drawLightningBoltSilhouette,
@@ -87,19 +95,23 @@ const scratchSafeEnt: PackedEntity = {
   ttl: 1,
 };
 
+const SPECIAL_HAZARDS = [
+  ['turret', /turret|cannon_auto/i],
+  ['portal', /portal|warp_rift/i],
+  ['black_hole', /black_?hole|singularity/i],
+  ['tornado', /tornado|twister|cyclone/i],
+  ['boulder', /boulder/i],
+] as const;
+
 function inferSpecialHazardVectorKind(ent: PackedEntity): SpecialHazardVectorKind | null {
-  const hay = `${ent.kind} ${ent.tag ?? ''}`.toLowerCase();
-  if (hay.includes('turret') || hay.includes('cannon_auto')) return 'turret';
-  if (hay.includes('portal') || hay.includes('warp_rift')) return 'portal';
-  if (hay.includes('black_hole') || hay.includes('blackhole') || hay.includes('singularity'))
-    return 'black_hole';
-  if (hay.includes('tornado') || hay.includes('twister') || hay.includes('cyclone'))
-    return 'tornado';
-  if (hay.includes('boulder')) return 'boulder';
+  for (let i = 0; i < SPECIAL_HAZARDS.length; i++) {
+    const entry = SPECIAL_HAZARDS[i]!;
+    if (entry[1].test(ent.kind) || (ent.tag && entry[1].test(ent.tag))) return entry[0];
+  }
   return null;
 }
 
-const SUPPRESSED_CAPTION_KINDS: ReadonlySet<EntityVisualKind> = new Set<EntityVisualKind>([
+const SUPPRESSED_CAPTION_KINDS: ReadonlySet<EntityRenderKind> = new Set<EntityRenderKind>([
   'tesla_pylon',
   'lightning_bolt',
   'meteor',
@@ -119,51 +131,13 @@ const SUPPRESSED_CAPTION_KINDS: ReadonlySet<EntityVisualKind> = new Set<EntityVi
   'pinball_bumper',
 ]);
 
-function shouldSuppressEntityCaption(ent: PackedEntity, visualKind: EntityVisualKind): boolean {
-  return (
-    ent.ownerModId === '__engine__' ||
-    ent.ownerModId === '__map__' ||
-    SUPPRESSED_CAPTION_KINDS.has(visualKind) ||
-    inferSpecialHazardVectorKind(ent) !== null
-  );
-}
-
-function drawEntitySilhouette(
-  ctx: CanvasRenderingContext2D,
-  visualKind: EntityVisualKind,
-  ent: PackedEntity,
-  rawR: number,
-  time: number,
-  baseAlpha: number,
-  maxSpriteScale?: number,
-  viewport?: WorldBounds,
-  renderY?: number,
-): void {
-  const r = safePositiveDim(rawR, 20, ENTITY_RADIUS_MIN, ENTITY_RADIUS_MAX);
-  const specialKind = inferSpecialHazardVectorKind(ent);
-  if (specialKind) {
-    drawSpecialHazardVector(ctx, specialKind, r, time, baseAlpha);
-    return;
-  }
-  ENTITY_SILHOUETTE_DRAWERS[visualKind](
-    ctx,
-    ent,
-    r,
-    time,
-    baseAlpha,
-    maxSpriteScale,
-    viewport,
-    renderY,
-  );
-}
-
-function getDefaultBeamHalfWidth(visualKind: EntityVisualKind, r: number): number {
+function getDefaultBeamHalfWidth(visualKind: EntityRenderKind, r: number): number {
   if (visualKind === 'solar_beam') return Math.max(160, r * 7);
   if (visualKind === 'rail_beam') return Math.max(120, r * 6);
   return 0;
 }
 
-function getDefaultColumnHalfHeight(visualKind: EntityVisualKind, r: number): number {
+function getDefaultColumnHalfHeight(visualKind: EntityRenderKind, r: number): number {
   if (visualKind === 'lightning_bolt') return Math.max(120, r * 4);
   if (visualKind === 'magma_geyser') return Math.max(110, r * 3.5);
   return 0;
@@ -204,10 +178,7 @@ function populateSafeEntityScratch(
   return dst;
 }
 
-/**
- * Draws any non-pickup Arena Event, Skill Projectile, or Mod Entity using bespoke
- * hand-inked 2D vector-cel silhouettes with `#181412` dark ink outlines and zero per-frame cloning.
- */
+/** Draws an arena event, skill projectile or mod entity in its projected world lane. */
 export function drawEventOrModEntity(
   ctx: CanvasRenderingContext2D,
   ent: PackedEntity,
@@ -216,6 +187,8 @@ export function drawEventOrModEntity(
   viewport?: WorldBounds,
   hasBeltPlane = false,
   maxSpriteScale?: number,
+  beltGroundY?: number,
+  scene?: ColumnSurfaceScene,
 ): void {
   const r = safePositiveDim(ent.radius, 20, ENTITY_RADIUS_MIN, ENTITY_RADIUS_MAX);
   const safeZ = hasBeltPlane ? safeFinite(ent.z, 0) : 0;
@@ -237,7 +210,15 @@ export function drawEventOrModEntity(
 
   const halfW = safeW !== undefined ? safeW * 0.5 : getDefaultBeamHalfWidth(visualKind, r);
   const halfH = safeH !== undefined ? safeH * 0.5 : getDefaultColumnHalfHeight(visualKind, r);
-  const halfSpan = Math.max(r, halfW, halfH) + 56;
+  const safeRotation = safeFinite(ent.rotation, 0);
+  const worldBox = hasWorldBox(ent);
+  const followsVelocity = Object.hasOwn(ENGINE_PROJECTILE_DRAWERS, visualKind);
+  const useRotation =
+    visualKind !== 'meteor' && !followsVelocity && Math.abs(safeRotation) > 0.0005;
+  const rotateWhole = !worldBox && useRotation;
+  const span = rotateWhole ? Math.hypot(halfW, halfH) : Math.max(halfW, halfH);
+  const reach = visualKind === 'meteor' ? meteorDrawExtent(ent, r) : followsVelocity ? r * 1.8 : r;
+  const halfSpan = Math.max(reach, span) + 56;
   if (isOutsideViewport(viewport, safeX, renderY, halfSpan)) {
     return;
   }
@@ -245,7 +226,6 @@ export function drawEventOrModEntity(
   const safeVx = safeFinite(ent.vx, 0);
   const safeVy = safeFinite(ent.vy, 0);
   const safeTtl = Math.max(0, safeFinite(ent.ttl, 1));
-  const safeRotation = safeFinite(ent.rotation, 0);
   const safeDirX = ent.dirX !== undefined ? clamp(safeFinite(ent.dirX, 1), -1, 1) : undefined;
   const safeDirY = ent.dirY !== undefined ? clamp(safeFinite(ent.dirY, 0), -1, 1) : undefined;
   const safeTelegraph =
@@ -295,45 +275,70 @@ export function drawEventOrModEntity(
       baseAlpha *= clamp(safeTtl * 0.9, 0.18, 0.85);
       ctx.globalAlpha = baseAlpha;
     }
-    if (Math.abs(safeRotation) > 0.0005) ctx.rotate(safeRotation);
-    if (phase === 'telegraph') {
+    if (rotateWhole) ctx.rotate(safeRotation);
+    const specialKind = inferSpecialHazardVectorKind(safeEnt);
+    const electricColumn =
+      specialKind === null && visualKind === 'lightning_bolt' && safeEnt.shape === 'column';
+    const paintsBox =
+      electricColumn ||
+      (specialKind === null &&
+        ((safeEnt.shape === 'beam' &&
+          (visualKind === 'rail_beam' || visualKind === 'solar_beam')) ||
+          (safeEnt.shape === 'column' && visualKind === 'magma_geyser')));
+    const piercingEmblem = worldBox && safeEnt.shape !== 'rect' && !paintsBox;
+    const rotateEmblem = worldBox && !paintsBox && useRotation;
+    const ghost = phase === 'telegraph' && !electricColumn && !isMeteorGroundWarning(safeEnt);
+    if (ghost) {
       drawEntityTelegraphOverlay(ctx, safeEnt, r, time, viewport, renderY);
-      ctx.save();
-      try {
-        const ghostAlpha = baseAlpha * 0.42;
-        ctx.globalAlpha = ghostAlpha;
-        drawEntitySilhouette(
+    }
+    const isolateBody = ghost || piercingEmblem || rotateEmblem;
+    if (isolateBody) ctx.save();
+    try {
+      if (piercingEmblem) {
+        drawPiercingEmblemFlow(ctx, safeEnt, halfW, halfH, time, baseAlpha, ghost);
+      }
+      if (followsVelocity) faceProjectileTravel(ctx, safeEnt);
+      else if (rotateEmblem) ctx.rotate(safeRotation);
+      const spriteR = ghost ? Math.max(ENTITY_RADIUS_MIN, r * 0.85) : r;
+      const alpha = ghost ? baseAlpha * 0.42 : baseAlpha;
+      ctx.globalAlpha = alpha;
+      if (specialKind) {
+        drawSpecialHazardVector(ctx, specialKind, spriteR, time, alpha);
+      } else {
+        // The origin has already been projected by z. The distance down to its lane stays in world y.
+        const laneY = hasBeltPlane && Number.isFinite(beltGroundY) ? beltGroundY : undefined;
+        const groundOffsetY = rotateEmblem
+          ? undefined
+          : safeEnt.shape === 'column'
+            ? getColumnSurfaceOffset(safeEnt, laneY, scene)
+            : laneY === undefined
+              ? undefined
+              : laneY - safeY;
+        ENTITY_SILHOUETTE_DRAWERS[visualKind](
           ctx,
-          visualKind,
           safeEnt,
-          Math.max(ENTITY_RADIUS_MIN, r * 0.85),
+          spriteR,
           time,
-          ghostAlpha,
+          alpha,
           maxSpriteScale,
           viewport,
           renderY,
+          groundOffsetY,
+          groundOffsetY !== undefined && (laneY === undefined || groundOffsetY !== laneY - safeY),
+          scene,
         );
-      } finally {
-        ctx.restore();
       }
-    } else {
-      drawEntitySilhouette(
-        ctx,
-        visualKind,
-        safeEnt,
-        r,
-        time,
-        baseAlpha,
-        maxSpriteScale,
-        viewport,
-        renderY,
-      );
+    } finally {
+      if (isolateBody) ctx.restore();
     }
-    const caption = shouldSuppressEntityCaption(safeEnt, visualKind)
-      ? null
-      : resolveCaption(safeEnt.label, safeEnt.labelZh, locale);
+    const suppressCaption =
+      safeEnt.ownerModId === '__engine__' ||
+      safeEnt.ownerModId === '__map__' ||
+      SUPPRESSED_CAPTION_KINDS.has(visualKind) ||
+      specialKind !== null;
+    const caption = suppressCaption ? null : resolveCaption(safeEnt.label, safeEnt.labelZh, locale);
     if (caption) {
-      if (Math.abs(safeRotation) > 0.0005) ctx.rotate(-safeRotation);
+      if (rotateWhole) ctx.rotate(-safeRotation);
       const yOff = -(safeH !== undefined ? Math.min(safeH * 0.5, 96) : r) - 16;
       drawCaptionPill(ctx, caption, yOff, safeEnt.color || CANVAS_GOLD);
     }

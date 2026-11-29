@@ -1,5 +1,7 @@
 import type { SensoryEvent } from '@monkeys-law/shared';
 
+import { isKoBurstCompanion } from '../arena/koTrajectory.js';
+
 export interface SparkEventTarget {
   spawnSparks(
     wx: number,
@@ -23,6 +25,8 @@ export interface PostProcessEventTarget {
     strength?: number,
     thickness?: number,
     rimGlow?: number,
+    dirX?: number,
+    dirY?: number,
   ): void;
   triggerChromaticPunch(strength: number, durationSec?: number): void;
 }
@@ -47,6 +51,8 @@ export function hashSensoryEvents(events: readonly SensoryEvent[]): number {
     } else if (ev.k === 'ko_burst') {
       h = Math.imul(hashStr(h, ev.deathStyle) ^ Math.round(ev.x), 16777619);
       h = Math.imul(h ^ Math.round(ev.y), 16777619);
+      h = Math.imul(h ^ Math.round(ev.vx), 16777619);
+      h = Math.imul(h ^ Math.round(ev.vy), 16777619);
     } else if (ev.k === 'sfx') {
       h = hashStr(h, ev.id);
       if (ev.x !== undefined) h = Math.imul(h ^ Math.round(ev.x), 16777619);
@@ -63,6 +69,7 @@ export function dispatchSparkSensoryEvents(
 ): void {
   for (let i = 0; i < events.length; i++) {
     const ev = events[i]!;
+    if (isKoBurstCompanion(ev, events)) continue;
     if (ev.k === 'ko_burst') {
       target.spawnSparks(ev.x, ev.y, 28, ev.color, 260, 720, 0.52, 14, 0.45);
     } else if (ev.k === 'fx') {
@@ -135,15 +142,16 @@ export function dispatchSparkSensoryEvents(
   }
 }
 
-/** Routes KO, explosion, shockwave, parry, and heavy-hit events into rings & chromatic punch. */
+/** Routes KO, explosion, shockwave, parry, and heavy-hit events into directional refraction and chromatic punch. */
 export function dispatchPostProcessSensoryEvents(
   events: readonly SensoryEvent[],
   target: PostProcessEventTarget,
 ): void {
   for (let i = 0; i < events.length; i++) {
     const ev = events[i]!;
+    if (isKoBurstCompanion(ev, events)) continue;
     if (ev.k === 'ko_burst') {
-      target.spawnShockwave(ev.x, ev.y, 0.44, 0.42, 0.034, 0.052, 0.75);
+      target.spawnShockwave(ev.x, ev.y, 0.44, 0.42, 0.034, 0.052, 0.75, ev.vx, ev.vy);
       target.triggerChromaticPunch(0.012);
     } else if (ev.k === 'fx') {
       const p = ev.preset;

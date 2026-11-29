@@ -60,22 +60,35 @@ export function drawAnvilProp(ctx: CanvasRenderingContext2D, time: number): void
   traceAnvil();
   strokeCelContour(ctx, 2.6);
 
-  // Glowing forged ingot resting on anvil + rising ember motes
-  ctx.fillStyle = '#F59E0B';
+  // A hot shoulder and a lifting flake of scale mark the working end of the ingot.
+  ctx.fillStyle = '#CE8050';
   ctx.beginPath();
   ctx.roundRect(-10, -40, 20, 6.5, 2);
   ctx.fill();
-  drawCelHighlightRim(ctx, -8, -39, 14, 2, 1, '#FEF3C7');
   strokeCelContour(ctx, 2.0);
-  for (let i = 0; i < 2; i++) {
-    const rise = (time * 22 + i * 11) % 20;
-    ctx.fillStyle = i === 0 ? '#FDE047' : '#FB923C';
-    ctx.globalAlpha = Math.max(0.2, 1 - rise / 20);
+  const heat = 0.5 + Math.sin(time * 2.9) * 0.5;
+  ctx.fillStyle = '#FFE1A1';
+  ctx.beginPath();
+  ctx.moveTo(-8, -38.6);
+  ctx.lineTo(2 + heat * 4, -38.4);
+  ctx.quadraticCurveTo(-1, -37.1, -8, -36.5);
+  ctx.closePath();
+  ctx.fill();
+  const drift = (time * 0.8) % 1;
+  if (drift < 0.68) {
+    const x = -6 + drift * 8;
+    const y = -39 - drift * (28 - 19 * drift);
+    ctx.save();
+    ctx.globalAlpha *= 1 - drift / 0.68;
+    ctx.fillStyle = '#DC9961';
     ctx.beginPath();
-    ctx.arc(-4 + i * 9 + Math.sin(time * 5 + i) * 2, -44 - rise, 2.2, 0, Math.PI * 2);
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 0.8, y - 2, x + 2.5, y - 3.1);
+    ctx.lineTo(x + 1.4, y);
+    ctx.closePath();
     ctx.fill();
+    ctx.restore();
   }
-  ctx.globalAlpha = 1;
 }
 
 export function drawCauldronProp(ctx: CanvasRenderingContext2D, time: number): void {
@@ -150,16 +163,18 @@ export function drawCauldronProp(ctx: CanvasRenderingContext2D, time: number): v
   ctx.strokeRect(-2.5, -16, 5, 18);
   ctx.restore();
 
-  // Rising warm cel steam wisps
+  // Steam peels from the broth in short curling ribbons.
   ctx.strokeStyle = 'rgba(255, 248, 232, 0.78)';
   ctx.lineWidth = 2.0;
-  for (let i = -1; i <= 1; i++) {
-    const rise = (time * 16 + (i + 1) * 8) % 24;
-    const alpha = Math.max(0.15, 1 - rise / 24);
+  for (let i = 0; i < 2; i++) {
+    const phase = (time * 0.55 + i * 0.45) % 1;
+    const x = -10 + i * 12 + Math.sin(time * 2.3 + i) * 1.6;
+    const y = -32 - phase * 19;
     ctx.save();
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha *= Math.sin(phase * Math.PI) * 0.75;
     ctx.beginPath();
-    ctx.arc(i * 9 + Math.sin(time * 3 + i) * 2, -40 - rise, 3.4, 0, Math.PI * 2);
+    ctx.moveTo(x, y);
+    ctx.bezierCurveTo(x - 4, y - 4, x + 4, y - 6, x + 1.5, y - 11);
     ctx.stroke();
     ctx.restore();
   }

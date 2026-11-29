@@ -5,7 +5,6 @@ import {
   collectAttractBurstEvents,
   prefersReducedMotion,
 } from '../attractMode.js';
-import { clearZoneFillTiles } from '../events/zoneFill.js';
 import { clearBossRigCache, clearMinionRigCache } from '../mascot/bossRigCache.js';
 import { clearHitFlashScratch } from '../mascot/hitFlashScratch.js';
 import { clearStaticPlatformCache } from '../props/platformSpriteCache.js';
@@ -13,7 +12,6 @@ import { clearTownBackdropCache } from '../town/townBackdropCache.js';
 import { clearBackdropGradients } from './backdropGradientCache.js';
 import { clearBeltScrollRoadCache } from './beltScrollBackdrop.js';
 import type { CanvasRectCache } from './canvasRectCache.js';
-import { clearVfxSpriteCaches } from './decalSpriteCache.js';
 import { clearGradientFloatTextCache } from './gradientFloatText.js';
 import { clearMagnifierPortraitCache } from './magnifierPortraitCache.js';
 import type { ResolvedGraphicsProfile } from './types.js';
@@ -90,7 +88,6 @@ export function applyArenaCanvasResolution(
 }
 
 export function clearArenaQualityCaches(ctx: CanvasRenderingContext2D): void {
-  clearZoneFillTiles(ctx);
   clearBackdropGradients(ctx);
   clearGradientFloatTextCache(ctx);
   clearMagnifierPortraitCache(ctx);
@@ -99,7 +96,6 @@ export function clearArenaQualityCaches(ctx: CanvasRenderingContext2D): void {
   clearBossRigCache(ctx);
   clearMinionRigCache(ctx);
   clearTownBackdropCache(ctx);
-  clearVfxSpriteCaches();
 }
 
 export function disposeArenaRendererResources(

@@ -18,7 +18,6 @@ import { ArenaLoreLayers } from './arena/arenaLoreLayers.js';
 import { renderArenaPasses } from './arena/arenaRenderPasses.js';
 import { ArenaSensoryState } from './arena/arenaSensoryState.js';
 import { CanvasRectCache } from './arena/canvasRectCache.js';
-import { warmVfxSpriteCaches } from './arena/decalSpriteCache.js';
 import { GroundDecalPool } from './arena/groundDecalPool.js';
 import { KoEffectsDirector } from './arena/koEffectsDirector.js';
 import { LocalFeedbackController } from './arena/localFeedbackFx.js';
@@ -77,12 +76,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     this.ctx = context;
     this.rectCache = new CanvasRectCache(canvas);
     arenaAssets.preloadAll();
-    warmVfxSpriteCaches();
-    this.particleSystem.setQualityProfile(
-      this.graphicsProfile.particleCap,
-      this.graphicsProfile.particleDensity,
-      this.graphicsProfile.tier,
-    );
+    this.applyEffectBudgets(this.graphicsProfile);
     this.resize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
   }
 
@@ -117,21 +111,32 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     this.applyCanvasResolution();
   }
 
-  setGraphicsProfile(profile: ResolvedGraphicsProfile): void {
-    const prev = this.graphicsProfile;
-    if (areResolvedGraphicsProfilesEqual(prev, profile)) return;
-    this.graphicsProfile = { ...profile };
+  private applyEffectBudgets(profile: ResolvedGraphicsProfile): void {
     this.particleSystem.setQualityProfile(
       profile.particleCap,
       profile.particleDensity,
       profile.tier,
     );
+    this.groundDecals.setEnabled(
+      profile.tier !== 'low' && profile.particleCap > 0 && profile.particleDensity > 0,
+    );
+  }
+
+  setGraphicsProfile(profile: ResolvedGraphicsProfile): void {
+    const prev = this.graphicsProfile;
+    if (areResolvedGraphicsProfilesEqual(prev, profile)) return;
+    this.graphicsProfile = { ...profile };
+    this.applyEffectBudgets(profile);
     if (prev.maxDpr !== profile.maxDpr || prev.resolutionScale !== profile.resolutionScale) {
       this.applyCanvasResolution();
     }
     if (prev.spriteCacheMaxScale !== profile.spriteCacheMaxScale || prev.tier !== profile.tier) {
       clearArenaQualityCaches(this.ctx);
     }
+  }
+
+  getActiveParticleCount(): number {
+    return this.particleSystem.particles.length;
   }
 
   getGraphicsProfile(): ResolvedGraphicsProfile {

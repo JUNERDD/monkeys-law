@@ -1,3 +1,4 @@
+import { meteorImpactCommands } from '../sim/combat/meteorImpactFx.js';
 import type { ModCommand } from '@monkeys-law/shared';
 import { deterministicBossDropX } from './curatedRulesPveEarly.js';
 import type { CuratedSoloRuleDefinition } from './types.js';
@@ -134,13 +135,7 @@ export const CURATED_SOLO_PVE_BOSS_LATE: readonly CuratedSoloRuleDefinition[] = 
         return [
           { type: 'addDamage', playerId: ev.targetId, delta: 10 },
           { type: 'applyImpulse', targetId: ev.targetId, ix: 0, iy: -220 },
-          {
-            type: 'spawnParticles',
-            x: ev.x,
-            y: ev.y,
-            preset: 'flame',
-            opts: { count: 12, color: '#FB923C' },
-          },
+          ...meteorImpactCommands(ev.x, ev.y),
           { type: 'screenShake', intensity: 0.35, durationSec: 0.14 },
           { type: 'playSfx', sfxId: 'boom', opts: { x: ev.x, y: ev.y } },
           { type: 'destroyEntity', entityId: ev.entityId },

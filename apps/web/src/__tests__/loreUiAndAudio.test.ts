@@ -812,8 +812,8 @@ describe('Direct helper unit coverage (fighterUnlockHelpers, walkableTownHelpers
     );
     expect(alliedPortraitHtml).toContain('data-testid="pve-allied-archetype-portrait"');
     expect(alliedPortraitHtml).toContain('/art/bosses/boss-justiciar-vow.webp');
-    expect(alliedPortraitHtml).toContain('fill="#38BDF8" fill-opacity="0.28"');
-    expect(alliedPortraitHtml).not.toContain('radial-gradient');
+    expect(alliedPortraitHtml).toContain('alt="Justiciar Vow"');
+    expect(alliedPortraitHtml).not.toMatch(/radial-gradient|drop-shadow/);
 
     // Offline Solo guard on RiftCrucibleGateModal disables remote deck replay
     const offlineGateHtml = renderLocale(

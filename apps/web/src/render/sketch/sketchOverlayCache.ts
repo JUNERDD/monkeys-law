@@ -9,7 +9,6 @@ import type { SketchAttachment, SketchKind, SketchPoint } from '@monkeys-law/sha
 export const BADGE_PILL_FONT = '900 12px "Fredoka", "Nunito", system-ui, sans-serif';
 export const WHEEL_SELECTED_FONT = '900 11px "Fredoka", system-ui, sans-serif';
 export const WHEEL_IDLE_FONT = '700 10px "Fredoka", system-ui, sans-serif';
-export const INK_GUARD_DASH: readonly number[] = [10, 7];
 export const DRAFT_BOUNDS_DASH: readonly number[] = [6, 5];
 export const SOLID_LINE_DASH: readonly number[] = [];
 

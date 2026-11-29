@@ -160,6 +160,11 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
     this.externalIngestCursor = 0;
   }
 
+  private syncSparkBudget(): void {
+    const sceneCount = this.sceneRenderer.getActiveParticleCount();
+    this.instancedBatch.setSparkBudget(this.graphicsProfile, sceneCount);
+  }
+
   isContextLost = (): boolean => this.contextLost;
   isFastBlitMode = (): boolean => this.graphicsProfile.tier !== 'high';
   hasPostProcessTargets = (): boolean => this.postProcess.hasTargets();
@@ -198,6 +203,7 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
     this.graphicsProfile = { ...profile };
     if (prevTier !== profile.tier) this.resetTransientGpuEffects();
     this.sceneRenderer.setGraphicsProfile(profile);
+    this.syncSparkBudget();
     syncHybridBackingDimensions(this.canvas, this.sceneCanvas);
     this.rectCache.invalidate();
     if (!this.contextLost && !this.disposed) {
@@ -228,6 +234,7 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
     this.externalIngestHashes[this.externalIngestCursor] = hashSensoryEvents(events);
     this.externalIngestCursor = (this.externalIngestCursor + 1) % EXTERNAL_INGEST_RING_SIZE;
     if (this.graphicsProfile.tier === 'high') {
+      this.syncSparkBudget();
       this.instancedBatch.ingestSensoryEvents(events);
       this.postProcess.ingestSensoryEvents(events);
     }
@@ -236,6 +243,7 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
   triggerLocalSpecialFeedback(facing: 1 | -1, color: string): void {
     this.sceneRenderer.triggerLocalSpecialFeedback(facing, color);
     if (this.graphicsProfile.tier !== 'high') return;
+    this.syncSparkBudget();
     const a = this.resolveLocalAnchor();
     this.instancedBatch.triggerLocalBurst(a.x + facing * 18, a.y, color, false);
   }
@@ -243,9 +251,10 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
   triggerLocalUltimateFeedback(facing: 1 | -1, color: string): void {
     this.sceneRenderer.triggerLocalUltimateFeedback(facing, color);
     if (this.graphicsProfile.tier !== 'high') return;
+    this.syncSparkBudget();
     const a = this.resolveLocalAnchor();
     this.instancedBatch.triggerLocalBurst(a.x + facing * 22, a.y, color, true);
-    this.postProcess.spawnShockwave(a.x, a.y, 0.4, 0.36, 0.03, 0.05, 0.52);
+    this.postProcess.spawnShockwave(a.x, a.y, 0.4, 0.36, 0.03, 0.05, 0.52, facing, 0);
     this.postProcess.triggerChromaticPunch(0.008);
   }
 
@@ -284,6 +293,7 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
       return;
     }
 
+    this.syncSparkBudget();
     if (frame !== null && frame.tick !== this.lastProcessedSnapshotTick) {
       this.lastProcessedSnapshotTick = frame.tick;
       if (frame.events.length > 0) {

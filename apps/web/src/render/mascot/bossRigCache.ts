@@ -7,7 +7,7 @@ import {
   type CachedCelSprite,
 } from '../celSpriteCacheUtils.js';
 import { actorAttackDrive } from './mascotTypes.js';
-import { CEL_INK, CEL_INNER_LINE, getContourWidth } from './celArtStyle.js';
+import { CEL_INK } from './celArtStyle.js';
 import { getHitFlashSource } from './hitFlashScratch.js';
 
 export interface RigRenderContext {
@@ -199,25 +199,35 @@ export function drawInkPoly(
   ctx.stroke();
 }
 
-export function drawEliteTelegraphArc(
+/** An elite's charge travels along its wielded edge in the weapon's own coordinate frame. */
+export function drawWeaponChargeRim(
   ctx: CanvasRenderingContext2D,
+  p: PackedPlayer,
   r: number,
   color: string,
-  active: boolean,
+  x: number,
+  y: number,
+  bendX: number,
+  bendY: number,
+  tipX: number,
+  tipY: number,
 ): void {
-  if (!active) return;
+  const drive = -actorAttackDrive(p);
+  if (drive <= 0.55) return;
   ctx.save();
-  ctx.globalAlpha = 0.65;
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = getContourWidth(r, 0.9);
-  ctx.setLineDash([7, 5]);
-  ctx.beginPath();
-  ctx.arc(r * 0.28, r * 0.52, r * 1.15, -0.55, 0.55);
-  ctx.stroke();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 1.4 + drive * 1.15;
   ctx.strokeStyle = color;
-  ctx.lineWidth = CEL_INNER_LINE + 0.8;
+  ctx.beginPath();
+  ctx.moveTo(x * r, y * r);
+  ctx.quadraticCurveTo(bendX * r, bendY * r, tipX * r, tipY * r);
   ctx.stroke();
-  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(tipX * r, tipY * r);
+  ctx.lineTo((tipX * 0.75 + bendX * 0.25) * r, (tipY * 0.75 + bendY * 0.25) * r);
+  ctx.strokeStyle = '#fff0cd';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
   ctx.restore();
 }
 

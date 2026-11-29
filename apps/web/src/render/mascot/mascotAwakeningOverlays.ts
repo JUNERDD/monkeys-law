@@ -1,7 +1,7 @@
 import { SOVEREIGN_SEAL_IDS, clamp, getFighterAwakeningDef } from '@monkeys-law/shared';
 import type { PackedPlayer } from '@monkeys-law/shared';
-import { CEL_INK, getContourWidth } from './celArtStyle.js';
-import { drawCelFourPointStar } from './celDetailPrimitives.js';
+import { CEL_INK } from './celArtStyle.js';
+import { actorAttackDrive, type HandPose } from './mascotTypes.js';
 
 const SEAL_COLORS: readonly string[] = [
   '#22C55E', // crownlands_quarantine
@@ -20,144 +20,142 @@ export function shouldRenderSealOrbit(p: PackedPlayer): boolean {
   return (p.sealAuraMask ?? 0) > 0;
 }
 
-/**
- * Draws the Sovereign Awakening back-aura (`awakenedTier === 1` Conviction Resonance,
- * `awakenedTier === 2` Full Sovereign Awakening) behind the actor in world space.
- */
+/** Actor-local rear pass. The free end of the mantle lags the shoulder as the fighter moves. */
 export function drawAwakeningBackOverlay(
   ctx: CanvasRenderingContext2D,
   p: PackedPlayer,
   r: number,
   time: number,
+  reducedMotion = false,
 ): void {
+  if (shouldRenderSealOrbit(p)) drawSixSealOrbit(ctx, p, r, time, false, reducedMotion);
   const tier = p.awakenedTier ?? 0;
   if (tier <= 0) return;
 
-  const def = getFighterAwakeningDef(p.fighterId);
-  const rimHex = def?.rimStrokeHex ?? '#FACC15';
-  const pulse = 1 + Math.sin(time * 10) * 0.07;
-
+  const rim = getFighterAwakeningDef(p.fighterId)?.rimStrokeHex ?? '#FACC15';
+  const travel = clamp((p.vx * p.facing) / 520, -0.28, 0.55);
+  const drive = Math.max(0, actorAttackDrive(p));
+  const length = (tier >= 2 ? 1.5 : 1.05) + travel + drive * 0.22;
+  const lift = -0.19 - travel * 0.55 - drive * 0.46 + Math.sin(time * 6) * 0.1;
   ctx.save();
-  ctx.translate(p.x, p.y);
+  ctx.scale(r, r);
+  ctx.lineWidth = 0.075;
   ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  // Tier 1+: Crisp hand-inked celestial crest halo behind head
   ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = getContourWidth(r, 1.05);
+  ctx.fillStyle = rim;
   ctx.beginPath();
-  ctx.arc(0, -r * 0.34, r * (tier >= 2 ? 1.18 : 0.96) * pulse, -Math.PI * 0.88, -Math.PI * 0.12);
+  ctx.moveTo(-0.25, 0.19);
+  ctx.bezierCurveTo(-0.73, 0.39, -length * 0.8, lift + 0.32, -length, lift);
+  ctx.bezierCurveTo(-length * 0.88, lift + 0.62, -0.76, 0.66, -0.46, 0.46);
+  ctx.quadraticCurveTo(-0.26, 0.55, -0.25, 0.19);
+  ctx.closePath();
+  ctx.fill();
   ctx.stroke();
-  ctx.strokeStyle = rimHex;
-  ctx.lineWidth = tier >= 2 ? 3.2 : 2.2;
-  ctx.stroke();
-
   if (tier >= 2) {
-    // Tier 2 Full Sovereign Awakening: 3 rising hand-inked golden cel flame plumes
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.6;
-    for (let i = -1; i <= 1; i++) {
-      const fx = i * r * 0.56;
-      const fh = r * (1.28 + (i === 0 ? 0.36 : 0.08)) * pulse;
-      const sway = Math.sin(time * 14 + i * 1.4) * 5;
-      ctx.fillStyle = i === 0 ? '#FFFDF5' : rimHex;
-      ctx.beginPath();
-      ctx.moveTo(fx - r * 0.24, r * 0.64);
-      ctx.quadraticCurveTo(
-        fx + sway - r * 0.1,
-        r * 0.64 - fh * 0.55,
-        fx + sway * 0.5,
-        r * 0.64 - fh,
-      );
-      ctx.quadraticCurveTo(fx + sway + r * 0.16, r * 0.64 - fh * 0.5, fx + r * 0.24, r * 0.64);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
+    // The second fold exposes the gold lining of the full Sovereign mantle.
+    ctx.fillStyle = '#F4D495';
+    ctx.beginPath();
+    ctx.moveTo(-0.41, 0.38);
+    ctx.bezierCurveTo(-0.75, 0.59, -length * 0.78, lift + 0.51, -length * 0.91, lift + 0.28);
+    ctx.bezierCurveTo(-length * 0.85, lift + 0.7, -0.89, 0.75, -0.69, 0.6);
+    ctx.quadraticCurveTo(-0.55, 0.59, -0.41, 0.38);
+    ctx.fill();
   }
   ctx.restore();
 }
 
-/**
- * Draws Sovereign Awakening front crest glints, 6-Seal Orbit (STRICTLY gated by `sealAuraMask > 0`
- * per INV-4), `cutscenePose` dramatic flourishes, and `veilGlitchPct` cel-ink tear bars.
- */
+/** The facing collar, its seals and cutscene marks follow the same puppet transform as the body. */
 export function drawAwakeningFrontOverlay(
   ctx: CanvasRenderingContext2D,
   p: PackedPlayer,
   r: number,
   time: number,
+  hand?: HandPose,
+  reducedMotion = false,
 ): void {
   const tier = p.awakenedTier ?? 0;
   if (tier > 0) {
-    const def = getFighterAwakeningDef(p.fighterId);
-    const rimHex = def?.rimStrokeHex ?? '#FACC15';
-    const starCount = tier >= 2 ? 3 : 1;
+    const rim = getFighterAwakeningDef(p.fighterId)?.rimStrokeHex ?? '#FACC15';
     ctx.save();
-    for (let i = 0; i < starCount; i++) {
-      const a = time * 3.1 + (i * Math.PI * 2) / starCount;
-      const sx = p.x + Math.cos(a) * r * 1.06;
-      const sy = p.y - r * 0.24 + Math.sin(a * 1.4) * r * 0.42;
-      drawCelFourPointStar(ctx, sx, sy, tier >= 2 ? 5.8 : 4.2, rimHex, 1.5);
+    ctx.scale(r, r);
+    ctx.fillStyle = rim;
+    ctx.strokeStyle = CEL_INK;
+    ctx.lineWidth = 0.046;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-0.59, 0.2);
+    ctx.quadraticCurveTo(-0.52, 0.43, -0.14, 0.49);
+    ctx.quadraticCurveTo(-0.05, 0.49, 0.02, 0.44);
+    ctx.quadraticCurveTo(-0.35, 0.41, -0.45, 0.16);
+    ctx.quadraticCurveTo(-0.54, 0.12, -0.59, 0.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    if (tier >= 2) {
+      ctx.strokeStyle = '#FFF1BC';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 0.06;
+      ctx.beginPath();
+      ctx.moveTo(-0.53, 0.23);
+      ctx.quadraticCurveTo(-0.45, 0.39, -0.26, 0.44);
+      ctx.stroke();
     }
     ctx.restore();
   }
-
-  // INV-4 strictly gated 6-Seal Orbit (renders ONLY when sealAuraMask > 0 at T >= T_apex)
-  if (shouldRenderSealOrbit(p)) {
-    drawSixSealOrbit(ctx, p, r, time);
-  }
-
-  // Cutscene pose visual cues (index matches STAGE_BEAT_ACTOR_POSES)
-  if (p.cutscenePose !== undefined && p.cutscenePose > 0) {
-    drawCutscenePoseFlourish(ctx, p, r, time, p.cutscenePose);
-  }
-
-  // Per-actor veilGlitchPct cel-ink seam flicker
-  if ((p.veilGlitchPct ?? 0) > 0.01) {
-    drawActorVeilGlitch(ctx, p, r, time, clamp(p.veilGlitchPct!, 0, 1));
-  }
+  if (shouldRenderSealOrbit(p)) drawSixSealOrbit(ctx, p, r, time, true, reducedMotion);
+  const pose = p.cutscenePose;
+  if (pose === 4 || pose === 5 || pose === 6) drawCutscenePoseFlourish(ctx, r, time, pose, hand);
+  const glitch = p.veilGlitchPct ?? 0;
+  if (glitch > 0.01) drawActorVeilGlitch(ctx, p, r, time, clamp(glitch, 0, 1));
 }
 
+/** Each unlocked seal is a two-tone wax impression. Far impressions pass behind the body. */
 export function drawSixSealOrbit(
   ctx: CanvasRenderingContext2D,
   p: PackedPlayer,
   r: number,
   time: number,
+  front?: boolean,
+  reducedMotion = false,
 ): void {
   const mask = p.sealAuraMask ?? 0;
-  if (mask <= 0) return;
-
+  if (mask <= 0 || (reducedMotion && front === false)) return;
+  const count = SOVEREIGN_SEAL_IDS.length;
   ctx.save();
-  // Low, compact waist/base halo so orbiting seals never obscure the fighter's face or eyes
-  ctx.translate(p.x, p.y + r * 0.36);
-  const orbitRx = r * 1.18;
-  const orbitRy = r * 0.3;
-  ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, orbitRx, orbitRy, -0.06, 0, Math.PI * 2);
-  ctx.stroke();
-
-  const totalSeals = SOVEREIGN_SEAL_IDS.length;
-  for (let i = 0; i < totalSeals; i++) {
+  ctx.scale(r, r);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const inheritedAlpha = ctx.globalAlpha;
+  for (let i = 0; i < count; i++) {
     if ((mask & (1 << i)) === 0) continue;
-    const a = time * 1.85 + (i * Math.PI * 2) / totalSeals;
-    const sx = Math.cos(a) * orbitRx;
-    const sy = Math.sin(a) * orbitRy;
-    const frontFactor = Math.sin(a) > 0 ? 0.62 : 0.8;
-    const col = SEAL_COLORS[i] ?? '#FACC15';
-    ctx.globalAlpha = frontFactor;
-    ctx.fillStyle = col;
+    // With motion reduced, display every active impression along the front of the sash.
+    const a = reducedMotion
+      ? ((i + 0.6) * Math.PI) / count
+      : time * 1.65 + ((i + 0.25) * Math.PI * 2) / count;
+    const depth = Math.sin(a);
+    if (front !== undefined && front !== depth >= 0) continue;
+    const across = Math.cos(a);
+    const x = across * 1.02;
+    const y = 0.52 + depth * 0.19 - across * 0.085;
+    const w = 0.1 + Math.abs(depth) * 0.055;
+    const h = 0.105 + depth * 0.03;
+    ctx.globalAlpha = inheritedAlpha * (0.83 + depth * 0.14);
+    ctx.fillStyle = SEAL_COLORS[i]!;
     ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 0.048;
     ctx.beginPath();
-    ctx.moveTo(sx, sy - 4.4);
-    ctx.lineTo(sx + 3.4, sy);
-    ctx.lineTo(sx, sy + 4.4);
-    ctx.lineTo(sx - 3.4, sy);
+    ctx.moveTo(x - w, y - h * 0.22);
+    ctx.bezierCurveTo(x - w * 0.7, y - h, x + w * 0.7, y - h * 1.25, x + w, y - h * 0.52);
+    ctx.quadraticCurveTo(x + w * 1.13, y + h * 0.76, x + w * 0.17, y + h);
+    ctx.quadraticCurveTo(x - w, y + h * 1.19, x - w, y - h * 0.22);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#FFF0C5';
+    ctx.lineWidth = 0.036;
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.47, y + h * 0.08);
+    ctx.quadraticCurveTo(x - w * 0.17, y - h * 0.48, x + w * 0.28, y - h * 0.41);
     ctx.stroke();
   }
   ctx.restore();
@@ -165,39 +163,45 @@ export function drawSixSealOrbit(
 
 function drawCutscenePoseFlourish(
   ctx: CanvasRenderingContext2D,
-  p: PackedPlayer,
   r: number,
   time: number,
-  poseCode: number,
+  pose: number,
+  hand?: HandPose,
 ): void {
   ctx.save();
-  ctx.translate(p.x, p.y - r * 0.96);
-  if (poseCode === 5) {
-    // shatter_stagger: fractured conviction ring
-    ctx.strokeStyle = '#94A3B8';
-    ctx.lineWidth = 2.6;
-    ctx.setLineDash([6, 6]);
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+  if (pose === 4) {
+    ctx.translate(hand?.x ?? r * 0.65, hand?.y ?? r * 0.14);
+    ctx.rotate(hand?.angle ?? 0);
+  }
+  ctx.scale(r, r);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  if (pose === 4) {
+    // Clash lock: pressure against the leading knuckles.
+    const crush = 0.28 + Math.sin(time * 13) * 0.05;
+    ctx.moveTo(0.03, -0.22);
+    ctx.bezierCurveTo(crush, -0.3, crush + 0.13, -0.13, crush + 0.08, 0.07);
+    ctx.quadraticCurveTo(crush + 0.01, -0.11, 0.03, -0.22);
+    ctx.fillStyle = '#FFE29B';
+    ctx.fill();
+  } else if (pose === 5) {
+    // Shatter stagger: the collar splits along a broken stitch.
+    ctx.moveTo(-0.49, 0.23);
+    ctx.lineTo(-0.35, 0.4);
+    ctx.lineTo(-0.24, 0.34);
+    ctx.lineTo(-0.09, 0.57);
+    ctx.strokeStyle = '#D1D8D2';
+    ctx.lineWidth = 0.08;
     ctx.stroke();
-    ctx.setLineDash([]);
-  } else if (poseCode === 4) {
-    // clash_lock: golden clash cross spark
-    drawCelFourPointStar(
-      ctx,
-      p.facing * r * 0.72,
-      r * 0.78,
-      9 + Math.sin(time * 24) * 2,
-      '#FEF08A',
-      2.0,
-    );
-  } else if (poseCode === 6) {
-    // awaken_float: ascending celestial rings
-    ctx.strokeStyle = '#FACC15';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.ellipse(0, r * 1.45, r * 0.85, r * 0.24, 0, 0, Math.PI * 2);
-    ctx.stroke();
+  } else {
+    // Awaken float: the lower hem pulls upward around the trailing heel.
+    const lift = Math.sin(time * 5) * 0.09;
+    ctx.moveTo(-0.31, 0.77);
+    ctx.bezierCurveTo(-0.67, 0.96, -0.87, 0.63, -0.89, 0.41 + lift);
+    ctx.bezierCurveTo(-0.74, 0.66, -0.56, 0.65, -0.31, 0.77);
+    ctx.fillStyle = '#F2CC7E';
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -209,43 +213,27 @@ function drawActorVeilGlitch(
   time: number,
   pct: number,
 ): void {
-  const jitter = Math.sin(time * 24 + p.x * 0.05) * r * (0.14 + pct * 0.16);
+  const slip = Math.sin(time * 11 + p.x * 0.05) * (0.018 + pct * 0.065);
   ctx.save();
-  ctx.translate(p.x, p.y);
+  ctx.scale(r, r);
+  ctx.globalAlpha *= 0.48 + pct * 0.44;
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 0.1;
   ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  // Crisp inked silhouette ghost-offset echo arcs (zero flat cyan/red debug bars)
-  ctx.globalAlpha = clamp(0.18 + pct * 0.28, 0.14, 0.44);
-  ctx.strokeStyle = '#EAB308';
-  ctx.lineWidth = 2.0;
   ctx.beginPath();
-  ctx.arc(-jitter - 3, -r * 0.06, r * 0.94, Math.PI * 0.68, Math.PI * 1.46);
+  ctx.moveTo(-0.58 + slip, -0.51);
+  ctx.quadraticCurveTo(-0.73 + slip, -0.36, -0.74 + slip, -0.22);
+  ctx.lineTo(-0.67, -0.18);
+  ctx.lineTo(-0.76 + slip, -0.06);
   ctx.stroke();
-
-  ctx.globalAlpha = clamp(0.24 + pct * 0.34, 0.18, 0.56);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.arc(jitter + 3, -r * 0.04, r * 0.96, -Math.PI * 0.38, Math.PI * 0.36);
+  ctx.strokeStyle = '#DAB56C';
+  ctx.lineWidth = 0.045;
   ctx.stroke();
-
-  // Organic hand-inked parchment fracture wisps flanking the actor contour
-  const side = jitter >= 0 ? 1 : -1;
-  ctx.globalAlpha = clamp(0.32 + pct * 0.45, 0.24, 0.74);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.moveTo(side * r * 0.78, -r * 0.54);
-  ctx.lineTo(side * r * 1.06, -r * 0.32);
-  ctx.lineTo(side * r * 0.94, -r * 0.1);
-  ctx.stroke();
-  ctx.strokeStyle = '#F5EDE0';
-  ctx.lineWidth = 1.1;
-  ctx.stroke();
-
   if (pct > 0.35) {
-    drawCelFourPointStar(ctx, -side * r * 0.86, -r * 0.48, 3.6 + pct * 2.2, '#FEF08A', 1.2);
+    ctx.beginPath();
+    ctx.moveTo(-0.68 - slip, 0.04);
+    ctx.quadraticCurveTo(-0.72 - slip, 0.19, -0.62, 0.27);
+    ctx.stroke();
   }
   ctx.restore();
 }

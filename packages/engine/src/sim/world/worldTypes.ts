@@ -98,6 +98,7 @@ export interface EntityState {
   armedTimer?: number;
   bouncesLeft?: number;
   reflected?: boolean;
+  meteorWarningSupport?: { readonly platformId: string; readonly offsetX: number };
   telegraphSec?: number;
   telegraphRemainingSec?: number;
   activeTtlSec?: number;

@@ -1,5 +1,6 @@
 import { DT, clamp } from '@monkeys-law/shared';
 import type { PlatformState, WorldState } from '../world.js';
+import { movingPlatformPositionAt } from './platformMotion.js';
 import {
   CRUMBLE_DELAY_SEC,
   CRUMBLE_RESPAWN_SEC,
@@ -9,6 +10,8 @@ import {
   LAVA_WARN_Y,
   SEESAW_MAX_TILT_RAD,
 } from './constants.js';
+
+const movingPosition = { x: 0, y: 0 };
 
 /**
  * Detaches any players or props standing on (or hanging from) a newly broken platform.
@@ -135,14 +138,11 @@ export function stepDynamicStageMechanics(world: WorldState): void {
     }
 
     // Sinusoidal moving platforms (Sky Citadel elevators, Foundry lifts, Neon Arcade seesaw drift)
-    if (plat.kind === 'moving' && plat.moveFreq !== undefined && plat.moveFreq > 0) {
-      const phase = (plat.movePhase ?? 0) + elapsedSec * plat.moveFreq;
-      const nextX = plat.originX + (plat.moveAmpX ?? 0) * Math.sin(phase);
-      const nextY = plat.originY + (plat.moveAmpY ?? 0) * Math.sin(phase);
-      plat.vx = (nextX - plat.x) / DT;
-      plat.vy = (nextY - plat.y) / DT;
-      plat.x = nextX;
-      plat.y = nextY;
+    if (movingPlatformPositionAt(plat, elapsedSec, movingPosition)) {
+      plat.vx = (movingPosition.x - plat.x) / DT;
+      plat.vy = (movingPosition.y - plat.y) / DT;
+      plat.x = movingPosition.x;
+      plat.y = movingPosition.y;
     } else {
       plat.vx = 0;
       plat.vy = 0;

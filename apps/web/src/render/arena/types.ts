@@ -90,6 +90,10 @@ export interface Particle {
   endX: number;
   endY: number;
   hasEnd: boolean;
+  exitU?: number;
+  exitV?: number;
+  exitHeld?: boolean;
+  lavaWake?: 'entry' | 'steam';
 }
 
 export interface FloatingText {
@@ -116,5 +120,7 @@ export interface ScreenFlashState {
   totalMs: number;
   color: string;
   edge: ScreenFlashEdge;
+  worldX: number;
+  worldY: number;
   maxAlpha: number;
 }

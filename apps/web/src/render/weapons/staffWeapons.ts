@@ -1,4 +1,4 @@
-import { CEL_INK, CEL_INNER_LINE, drawCelSpecularDot } from '../mascot/celArtStyle.js';
+import { drawCelSpecularDot } from '../mascot/celArtStyle.js';
 import { drawCelGemFacets, strokeCelContour } from '../mascot/celDetailPrimitives.js';
 import type { WeaponDrawMode, WeaponVectorDrawer } from './types.js';
 
@@ -198,17 +198,33 @@ export function drawLightningRodOverlay(
   const ox = u * 1.2;
   const oy = isIcon ? 0 : -10;
   const orbR = isIcon ? u * 0.27 : 6.8;
-  const jitter = Math.sin(time * 28) * 2.4;
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 3.6;
+  const ripple = Math.sin(time * 16.4) * orbR * 0.13;
+  ctx.fillStyle = '#78B7BE';
+  ctx.strokeStyle = '#475453';
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(ox + orbR * 0.5, oy - orbR * 0.9);
-  ctx.lineTo(ox + orbR * 1.4, oy - orbR * 0.2 + jitter);
-  ctx.lineTo(ox + orbR * 0.95, oy + orbR * 0.25);
-  ctx.lineTo(ox + orbR * 1.65, oy + orbR * 0.85 - jitter * 0.6);
+  ctx.moveTo(ox - orbR * 0.41, oy + orbR * 0.63);
+  ctx.quadraticCurveTo(
+    ox - orbR * 0.82,
+    oy + orbR * 0.62,
+    ox - orbR * 0.97,
+    oy + orbR * 0.83 + ripple,
+  );
+  ctx.quadraticCurveTo(ox - orbR * 1.18, oy + orbR * 0.89, ox - orbR * 1.45, oy + orbR * 0.48);
+  ctx.quadraticCurveTo(ox - orbR * 1.17, oy + orbR * 0.63, ox - orbR, oy + orbR * 0.55 + ripple);
+  ctx.quadraticCurveTo(ox - orbR * 0.72, oy + orbR * 0.35, ox - orbR * 0.41, oy + orbR * 0.63);
+  ctx.fill();
   ctx.stroke();
-  ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = CEL_INNER_LINE;
+  ctx.strokeStyle = '#ECF2CE';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(ox - orbR * 1.34, oy + orbR * 0.6);
+  ctx.quadraticCurveTo(
+    ox - orbR * 1.12,
+    oy + orbR * 0.78,
+    ox - orbR * 0.84,
+    oy + orbR * 0.6 + ripple,
+  );
   ctx.stroke();
   ctx.restore();
 }
@@ -220,6 +236,8 @@ export const drawFrostStaffVector: WeaponVectorDrawer = (ctx, opts) => {
 
 export const drawLightningRodVector: WeaponVectorDrawer = (ctx, opts) => {
   if (opts.mode === 'held') ctx.rotate(opts.angle);
+  ctx.save();
   drawLightningRodBase(ctx, opts.mode, opts.scale);
+  ctx.restore();
   drawLightningRodOverlay(ctx, opts.mode, opts.scale, opts.time);
 };

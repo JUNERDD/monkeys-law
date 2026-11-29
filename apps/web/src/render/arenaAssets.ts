@@ -12,6 +12,7 @@ import {
   getOrLoadLruRecord,
   getOrLoadStaticRecord,
   releaseImageRecord,
+  resolveReadyImage,
   type ImageDimensions,
   type LoadedImageRecord,
   type RenderImageSource,
@@ -115,6 +116,14 @@ export class ArenaAssetCache {
   getBossPortrait(enemyKind: EnemyArchetypeId): RenderImageSource | null {
     const path = BOSS_PATH_BY_ID.get(enemyKind);
     return path ? getOrLoadLruRecord(this.bossImagesByPath, path, path, this.maxBossCache) : null;
+  }
+
+  getReadyPortrait(fighterId: FighterId, enemyKind?: EnemyArchetypeId): RenderImageSource | null {
+    const path = enemyKind && BOSS_PATH_BY_ID.get(enemyKind);
+    const rec = enemyKind
+      ? path && this.bossImagesByPath.get(path)
+      : this.fighterImages.get(fighterId);
+    return rec ? resolveReadyImage(rec) : null;
   }
 
   getCachedStageCount(): number {

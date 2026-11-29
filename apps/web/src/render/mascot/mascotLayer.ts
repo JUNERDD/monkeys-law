@@ -4,11 +4,15 @@ import type { WorldBounds } from '../arena/types.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
 import { resolveActorHandPalette } from './celArtStyle.js';
-import { drawAliveActorBackOverlays, drawAliveActorFrontOverlays } from './mascotActorOverlays.js';
-import { drawAwakeningBackOverlay, drawAwakeningFrontOverlay } from './mascotAwakeningOverlays.js';
+import {
+  drawActorMotionTrails,
+  drawActorPowerBack,
+  drawActorPowerFront,
+  drawAliveActorBackOverlays,
+  drawAliveActorFrontOverlays,
+} from './mascotActorOverlays.js';
 import { drawFighterMascotBody } from './mascotBodiesSpecial.js';
 import { applyAttackPose, drawActorContact } from './mascotCombatPose.js';
-import { drawSmashChargeAura } from './mascotCombatOverlays.js';
 import { computeHandRig } from './mascotHandRigUnarmed.js';
 import {
   drawCartoonHand,
@@ -16,12 +20,12 @@ import {
   drawHeldWeaponInHand,
   drawVictimHitFlashOverlay,
 } from './mascotHandsAndAccessory.js';
-import { drawDownedReviveRing, drawTeamUnderRing } from './mascotPveOverlays.js';
+import { drawRescueSignal, drawTeamUnderRing } from './mascotPveOverlays.js';
 import { getActorVisualOffset, isPlayerInEdgePanic } from './mascotSprings.js';
 import type { MascotSpringStore } from './mascotSprings.js';
-import { drawVectorCelRimAccent, sortMascotBucketByDepth } from './mascotSpriteDraw.js';
+import { sortBackToFront } from '../depthOrder.js';
 import { drawStatusRings } from './mascotStatusOverlays.js';
-import { drawHeroCompanion } from './pveCompanionAndLootDraw.js';
+import { drawHeroCompanion, drawHeroMount } from './pveCompanionAndLootDraw.js';
 import { drawEquippedArmoryWeapon, resolveArmoryArt } from '../weapons/armoryWeaponDraw.js';
 import { drawHeldSketchWeapon } from '../sketch/sketchSpriteCache.js';
 
@@ -64,6 +68,7 @@ export function drawPlayersLayer(
   isCycle2 = false,
   reducedMotion = false,
   campaign?: PackedPveState,
+  drawSceneryThroughDepth?: (z: number) => void,
 ): void {
   const time = nowMs * 0.001;
   let highestScore = 0;
@@ -89,7 +94,7 @@ export function drawPlayersLayer(
       }
       if (p.lifecycle === 'FALLING') {
         scratchFalling.push(p);
-      } else if (p.role === 'boss') {
+      } else if (p.role === 'boss' && !arena.beltPlane) {
         scratchBosses.push(p);
       } else {
         scratchStandard.push(p);
@@ -97,10 +102,10 @@ export function drawPlayersLayer(
     }
 
     if (hasDepthVariance || scratchStandard.length > 1) {
-      sortMascotBucketByDepth(scratchStandard);
+      sortBackToFront(scratchStandard);
     }
     if (scratchBosses.length > 1) {
-      sortMascotBucketByDepth(scratchBosses);
+      sortBackToFront(scratchBosses);
     }
 
     const beltPlane = arena.beltPlane;
@@ -112,6 +117,7 @@ export function drawPlayersLayer(
         if (p.lifecycle === 'SPECTATOR_QUEUED') continue;
 
         const zOff = beltPlane ? (p.z ?? 0) : 0;
+        if (bucket === scratchStandard) drawSceneryThroughDepth?.(zOff);
         const renderY = p.y + zOff;
 
         if (p.lifecycle === 'ELIMINATED') {
@@ -119,7 +125,15 @@ export function drawPlayersLayer(
             p.downedReviveProgress !== undefined &&
             !isOutsideViewport(viewport, p.x, renderY, 120)
           ) {
-            drawDownedReviveRing(ctx, p, time, zOff);
+            const r = getEffectiveVisualRadius(p);
+            const restTime = reducedMotion ? 0 : time;
+            ctx.save();
+            ctx.translate(p.x, renderY + r * 0.34);
+            ctx.rotate(-p.facing * 1.08);
+            ctx.scale(p.facing * 0.9, 0.8);
+            drawFighterMascotBody(ctx, p, r, false, restTime, true, scratchRigCtx);
+            ctx.restore();
+            drawRescueSignal(ctx, p, restTime, zOff, arena);
           }
           continue;
         }
@@ -142,8 +156,12 @@ export function drawPlayersLayer(
         const pveActor = isPveCombatant(p, arena);
         const depthScale = beltPlane ? clamp(1 + zOff * 0.00045, 0.88, 1.12) : 1;
 
+        let riderY = 0;
         if (p.lifecycle === 'ALIVE') {
           drawTeamUnderRing(ctx, p, visualR, time, beltPlane);
+          if (p.mountKind) {
+            riderY = drawHeroMount(ctx, p, visualR, time, zOff, depthScale, reducedMotion);
+          }
         }
 
         ctx.save();
@@ -152,23 +170,15 @@ export function drawPlayersLayer(
         }
 
         if (p.lifecycle === 'ALIVE') {
-          drawAliveActorBackOverlays(ctx, p, visualR, time, zOff, true, reducedMotion);
-          if ((p.awakenedTier ?? 0) > 0) {
-            if (zOff !== 0) {
-              ctx.save();
-              ctx.translate(0, zOff);
-              drawAwakeningBackOverlay(ctx, p, visualR, time);
-              ctx.restore();
-            } else {
-              drawAwakeningBackOverlay(ctx, p, visualR, time);
-            }
-          }
+          drawAliveActorBackOverlays(ctx, p, visualR, time, zOff, true);
         }
         ctx.save();
-        ctx.translate(p.x, renderY);
+        ctx.translate(p.x, renderY + riderY);
         if (depthScale !== 1) {
           ctx.scale(depthScale, depthScale);
         }
+
+        if (p.lifecycle === 'ALIVE') drawActorMotionTrails(ctx, p, visualR, time, reducedMotion);
 
         if (
           p.lifecycle === 'ALIVE' &&
@@ -182,7 +192,6 @@ export function drawPlayersLayer(
           const vib = 1.5 + p.chargeRatio * 3.5;
           if (!reducedMotion)
             ctx.translate(Math.sin(nowMs * 0.14) * vib, Math.cos(nowMs * 0.17) * vib * 0.6);
-          drawSmashChargeAura(ctx, p, visualR, reducedMotion ? 0 : time);
         }
 
         if (p.lifecycle === 'FALLING') {
@@ -253,11 +262,13 @@ export function drawPlayersLayer(
               )
             : undefined;
 
+        const powerTime = reducedMotion ? 0 : time;
+        if (p.lifecycle === 'ALIVE')
+          drawActorPowerBack(ctx, p, visualR, powerTime, handRig?.front, reducedMotion);
         if (!isEnemyRig && handRig && handPalette) {
           drawCartoonHand(ctx, handRig.back, visualR, handPalette, 'back');
         }
         drawFighterMascotBody(ctx, p, visualR, edgePanic, time, false, scratchRigCtx);
-        drawVectorCelRimAccent(ctx, visualR, theme);
 
         if (p.lifecycle === 'ALIVE' && visibleWeapon && handRig) {
           if (
@@ -272,8 +283,18 @@ export function drawPlayersLayer(
         }
 
         if (!isEnemyRig && handRig && handPalette) {
-          drawCartoonHand(ctx, handRig.front, visualR, handPalette, 'front');
+          drawCartoonHand(
+            ctx,
+            handRig.front,
+            visualR,
+            handPalette,
+            'front',
+            theme?.solidLedgeGlow,
+            p.titanTicks,
+          );
         }
+        if (p.lifecycle === 'ALIVE')
+          drawActorPowerFront(ctx, p, visualR, powerTime, handRig?.front, reducedMotion);
         if (p.lifecycle === 'ALIVE' && spring.hitFlashMs > 0 && !reducedMotion) {
           drawVictimHitFlashOverlay(
             ctx,
@@ -301,22 +322,7 @@ export function drawPlayersLayer(
           }
         }
         if (p.lifecycle === 'ALIVE') {
-          drawAliveActorFrontOverlays(ctx, p, visualR, time, highestScore, pveActor, zOff);
-          if (
-            (p.awakenedTier ?? 0) > 0 ||
-            (p.sealAuraMask ?? 0) > 0 ||
-            (p.cutscenePose ?? 0) > 0 ||
-            (p.veilGlitchPct ?? 0) > 0.01
-          ) {
-            if (zOff !== 0) {
-              ctx.save();
-              ctx.translate(0, zOff);
-              drawAwakeningFrontOverlay(ctx, p, visualR, time);
-              ctx.restore();
-            } else {
-              drawAwakeningFrontOverlay(ctx, p, visualR, time);
-            }
-          }
+          drawAliveActorFrontOverlays(ctx, p, visualR, time, highestScore, pveActor, zOff + riderY);
         }
 
         ctx.restore();

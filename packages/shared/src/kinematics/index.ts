@@ -1,3 +1,10 @@
+export { isCircleOverlappingZone } from './zoneFootprint.js';
+export {
+  getEventColumnEmissionOffset,
+  getEventColumnSurfaceOffset,
+  getLightningStormColumnCenterY,
+  isBeltCollisionFloor,
+} from './eventColumnSurface.js';
 export {
   computeBumperContact,
   createMutablePlatformAabb,

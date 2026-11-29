@@ -19,7 +19,6 @@ import { getCombatPresentationPhase, isBlockingMatchModalPhase } from './app/pha
 import { BottomUtilityRail } from './banners/BottomUtilityRail.js';
 import { CombatAlertOverlays } from './banners/CombatAlertOverlays.js';
 import type { AnnouncementToast } from './banners/CombatAlertOverlays.js';
-import { GoArrowBanner } from './banners/GoArrowBanner.js';
 import { HeroFighterDock, filterHeroDockPlayers } from './banners/HeroFighterDock.js';
 import { PhaseTransitionOverlays } from './banners/PhaseTransitionOverlays.js';
 import { PveObjectiveHud } from './banners/PveObjectiveHud.js';
@@ -214,17 +213,6 @@ function PhaseBannersInner({
           pveState={pveState}
           touchHudActive={showTouchCombatHeader}
           hasBossBar={Boolean(activeBoss)}
-        />
-      )}
-
-      {isPveActive && pveState?.scrollBounds && isMatchActivePhase && (
-        <GoArrowBanner
-          scrollBounds={pveState.scrollBounds}
-          pointLeft={Boolean(
-            localPlayer &&
-            pveState.objective?.focusX !== undefined &&
-            pveState.objective.focusX < localPlayer.x,
-          )}
         />
       )}
 

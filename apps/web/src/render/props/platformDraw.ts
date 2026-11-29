@@ -6,6 +6,7 @@ import type { MapVisualTheme } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
 import {
   computeDamageRatio,
+  isBeltCollisionFloor,
   drawBrokenPlatformGhost,
   drawCompactHpBar,
   drawFractureCracks,
@@ -120,7 +121,7 @@ export function drawPlatformsLayer(
   for (const plat of platforms) {
     // In 2.5D belt-scroll stages, skip the flat ground-plane collision deck so it never cuts
     // across the painted 2.5D road; only genuinely elevated ledges (y < groundY - 48) render.
-    if (beltPlane && plat.kind === 'solid' && Math.abs(plat.y - beltPlane.groundY) <= 48) {
+    if (beltPlane && isBeltCollisionFloor(plat, beltPlane.groundY)) {
       continue;
     }
     if (isOutsideViewport(viewport, plat.x, plat.y, plat.w * 0.6 + 64, plat.h * 0.6 + 96)) {

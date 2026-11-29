@@ -1,20 +1,9 @@
 import { clamp } from '@monkeys-law/shared';
-import type { PackedEntity, PackedZone } from '@monkeys-law/shared';
+import type { PackedArena, PackedEntity, PackedZone } from '@monkeys-law/shared';
 import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_FONT_BADGE, CANVAS_VERMILION } from '../arenaTheme.js';
 import { measureCachedTextWidth } from '../canvasRenderUtils.js';
-import { traceRegularPolygon } from '../canvasShapes.js';
-import {
-  BEAM_TOP_FADE_SPAN,
-  BEAM_VIEWPORT_PAD,
-  fillBeamColumn,
-  strokeBeamColumn,
-} from './beamTaper.js';
-
-export const EMPTY_LINE_DASH: number[] = [];
-const TELEGRAPH_BEAM_DASH: number[] = [12, 8];
-const TELEGRAPH_HEX_DASH: number[] = [8, 6];
-const CORNER_SIGNS = [-1, 1] as const;
+import { drawFlowStrands, hasWorldBox, visibleColumnTop } from './eventFootprint.js';
 
 export type EntitySilhouetteDrawer = (
   ctx: CanvasRenderingContext2D,
@@ -25,6 +14,7 @@ export type EntitySilhouetteDrawer = (
   maxSpriteScale?: number,
   viewport?: WorldBounds,
   renderY?: number,
+  groundOffsetY?: number,
 ) => void;
 
 export interface ZoneSilhouetteContext {
@@ -38,11 +28,13 @@ export interface ZoneSilhouetteContext {
   readonly maxFillAlpha: number;
   readonly maxStrokeAlpha: number;
   readonly time: number;
+  readonly groundOffsetY?: number;
 }
 
 export type ZoneSilhouetteDrawer = (
   ctx: CanvasRenderingContext2D,
   zctx: ZoneSilhouetteContext,
+  arena?: PackedArena,
 ) => void;
 
 export function resolveCaption(
@@ -112,138 +104,49 @@ export function drawEntityTelegraphOverlay(
   renderY?: number,
 ): void {
   const progress = clamp(safeFinite(ent.telegraphProgress, 0.5), 0, 1);
-  const pulse = 0.55 + Math.sin(time * 22) * 0.35;
+  const shape = ent.shape;
+  if (shape !== 'beam' && shape !== 'column') return;
+  const hw = safePositiveDim(ent.w, r * 2.2, 8, 3600) * 0.5;
+  const hh = safePositiveDim(ent.h, r * 2.2, 8, 2400) * 0.5;
+  const uprightColumn =
+    shape === 'column' && (hasWorldBox(ent) || Math.abs(ent.rotation ?? 0) <= 0.0005);
+  const visibleTop =
+    uprightColumn && viewport && renderY !== undefined ? viewport.top - renderY : -Infinity;
+  const top = visibleColumnTop(hh, visibleTop, hh);
+  if (top >= hh) return;
   const accent = ent.color || CANVAS_VERMILION;
-  const shape = ent.shape ?? 'circle';
-  const w = safePositiveDim(ent.w, r * 2.2, 8, 3600);
-  const h = safePositiveDim(ent.h, r * 2.2, 8, 2400);
-
   ctx.save();
   try {
-    const baseAlpha = ctx.globalAlpha;
-    if (shape === 'beam' || shape === 'column' || shape === 'rect') {
-      const hw = w * 0.5;
-      const hh = h * 0.5;
-      const visibleTopLocal =
-        shape === 'column' && viewport !== undefined && renderY !== undefined
-          ? viewport.top + BEAM_VIEWPORT_PAD - renderY
-          : -Infinity;
-      const taperColumnTop = shape === 'column' && -hh < visibleTopLocal + BEAM_TOP_FADE_SPAN;
-      const colTop = taperColumnTop ? Math.max(-hh, visibleTopLocal) : -hh;
-      const colH = Math.max(8, hh - colTop);
-      const colFadeEnd = Math.min(hh, colTop + BEAM_TOP_FADE_SPAN);
-
-      ctx.globalAlpha = baseAlpha * (0.14 + progress * 0.2);
-      ctx.fillStyle = accent;
-      fillBeamColumn(ctx, -hw, colTop, w, colH, taperColumnTop ? colFadeEnd : colTop);
-
-      ctx.globalAlpha = baseAlpha * (0.28 + progress * 0.28);
-      if (shape === 'beam') {
-        const innerH = h * Math.max(0.08, progress);
-        ctx.fillStyle = '#FEF08A';
-        ctx.fillRect(-hw, -innerH * 0.5, w, innerH);
-      } else if (shape === 'column') {
-        const innerW = w * Math.max(0.08, progress);
-        ctx.fillStyle = '#FEF08A';
-        fillBeamColumn(
-          ctx,
-          -innerW * 0.5,
-          colTop,
-          innerW,
-          colH,
-          taperColumnTop ? colFadeEnd : colTop,
-        );
-      } else {
-        ctx.fillStyle = '#FEF08A';
-        ctx.fillRect(-hw, hh - h * progress, w, h * progress);
-      }
-
-      // Scrolling directional hazard chevrons inside beam/column danger corridor
-      ctx.globalAlpha = baseAlpha * 0.65;
-      ctx.strokeStyle = '#FFFDF5';
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      if (shape === 'beam') {
-        const dir = (ent.dirX ?? 1) >= 0 ? 1 : -1;
-        const step = Math.max(48, Math.min(96, w / 5));
-        const shift = ((time * 120) % step) * dir;
-        for (let cx = -hw + 20 + shift; cx < hw - 20; cx += step) {
-          const ch = Math.min(12, hh * 0.55);
-          ctx.beginPath();
-          ctx.moveTo(cx - dir * 8, -ch);
-          ctx.lineTo(cx + dir * 6, 0);
-          ctx.lineTo(cx - dir * 8, ch);
-          ctx.stroke();
-        }
-      } else if (shape === 'column') {
-        const step = Math.max(44, Math.min(84, h / 5));
-        const shift = (time * 110) % step;
-        const chevronStart = taperColumnTop ? Math.max(-hh + 18, colFadeEnd - 16) : -hh + 18;
-        for (let cy = chevronStart + shift; cy < hh - 18; cy += step) {
-          const cw = Math.min(12, hw * 0.55);
-          ctx.beginPath();
-          ctx.moveTo(-cw, cy - 7);
-          ctx.lineTo(0, cy + 5);
-          ctx.lineTo(cw, cy - 7);
-          ctx.stroke();
-        }
-      }
-
-      ctx.globalAlpha = baseAlpha * clamp(pulse, 0.45, 0.95);
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 3;
-      ctx.setLineDash(TELEGRAPH_BEAM_DASH);
-      ctx.lineDashOffset = -time * 48;
-      strokeBeamColumn(ctx, -hw, colTop, w, colH, taperColumnTop ? colFadeEnd : colTop);
-      ctx.setLineDash(EMPTY_LINE_DASH);
-
-      const b = Math.min(14, hw * 0.4, hh * 0.4);
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 2.6;
-      for (let ix = 0; ix < CORNER_SIGNS.length; ix++) {
-        const sx = CORNER_SIGNS[ix]!;
-        for (let iy = 0; iy < CORNER_SIGNS.length; iy++) {
-          const sy = CORNER_SIGNS[iy]!;
-          if (taperColumnTop && sy < 0) continue;
-          ctx.beginPath();
-          ctx.moveTo(sx * hw, sy * (hh - b));
-          ctx.lineTo(sx * hw, sy * hh);
-          ctx.lineTo(sx * (hw - b), sy * hh);
-          ctx.stroke();
-        }
-      }
-    } else {
-      // Hexagonal target reticle + shrinking lock-on diamond + corner brackets (zero circles)
-      const reticleR = Math.max(r * 1.25, 24);
-      ctx.globalAlpha = baseAlpha * (0.22 + progress * 0.22);
-      ctx.fillStyle = accent;
-      traceRegularPolygon(ctx, 6, reticleR * (0.4 + 0.6 * progress), time * 2);
-      ctx.fill();
-
-      ctx.globalAlpha = baseAlpha * clamp(pulse, 0.5, 0.95);
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 3;
-      ctx.setLineDash(TELEGRAPH_HEX_DASH);
-      ctx.lineDashOffset = -time * 36;
-      traceRegularPolygon(ctx, 6, reticleR, 0);
-      ctx.stroke();
-      ctx.setLineDash(EMPTY_LINE_DASH);
-
-      ctx.strokeStyle = '#FEF08A';
-      ctx.lineWidth = 2.4;
-      const tick = reticleR * 0.45;
+    const alpha = ctx.globalAlpha;
+    const clipped = top > -hh;
+    if (clipped) {
       ctx.beginPath();
-      ctx.moveTo(-reticleR - 6, 0);
-      ctx.lineTo(-reticleR + tick, 0);
-      ctx.moveTo(reticleR + 6, 0);
-      ctx.lineTo(reticleR - tick, 0);
-      ctx.moveTo(0, -reticleR - 6);
-      ctx.lineTo(0, -reticleR + tick);
-      ctx.moveTo(0, reticleR + 6);
-      ctx.lineTo(0, reticleR - tick);
-      ctx.stroke();
+      ctx.rect(-hw, top, hw * 2, hh - top);
+      ctx.clip();
     }
+    const vertical = shape === 'column';
+    if (vertical) ctx.rotate(Math.PI * 0.5);
+    if (((vertical ? ent.dirY : ent.dirX) ?? 1) < 0) ctx.scale(-1, 1);
+    const reach = vertical ? hh : hw;
+    const spread = vertical ? hw : hh;
+    const muzzle = Math.min(39, reach * 0.35) * (0.46 + 0.54 * progress);
+    const lip = Math.min(5, spread * 0.38);
+    ctx.globalAlpha = alpha * (0.23 + progress * 0.21);
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(-reach, 0);
+    ctx.quadraticCurveTo(-reach + muzzle * 0.24, -lip, -reach + muzzle, -lip * 0.16);
+    ctx.quadraticCurveTo(-reach + muzzle * 0.44, lip * 0.8, -reach, 0);
+    ctx.fill();
+    ctx.fillStyle = '#FFEDCC';
+    drawFlowStrands(
+      ctx,
+      reach,
+      spread,
+      time * 0.6 + progress * 0.4,
+      5,
+      Math.sin(ent.rotation ?? 0),
+    );
   } finally {
     ctx.restore();
   }

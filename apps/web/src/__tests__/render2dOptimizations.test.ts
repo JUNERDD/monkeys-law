@@ -1,4 +1,5 @@
-import { FIGHTER_CATALOG, MAX_VISIBLE_PARTICLES } from '@monkeys-law/shared';
+import { drawLayer3PlatformShadows } from '../render/arena/arenaBackdropLayers.js';
+import { FIGHTER_CATALOG, MAX_VISIBLE_PARTICLES, PARTICLE_PRESETS } from '@monkeys-law/shared';
 import type { PackedEntity, PackedZone } from '@monkeys-law/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ArenaCamera } from '../render/arena/arenaCamera.js';
@@ -7,13 +8,6 @@ import { drawDeathEchoSlots } from '../render/arena/deathEchoDraw.js';
 import { drawParticlesAndFloats } from '../render/arena/particleDraw.js';
 import { createBlankParticle } from '../render/arena/particlePresets.js';
 import { ACTIVE_PARTICLE_CAP } from '../render/arena/particleSpawner.js';
-import {
-  PARTICLE_ATLAS_CELL_SIZE,
-  PARTICLE_ATLAS_REGIONS,
-  PARTICLE_ATLAS_SIZE,
-  clearParticleSpriteAtlas,
-  getParticleSpriteAtlas,
-} from '../render/arena/particleSpriteAtlas.js';
 import { ParticleSystem } from '../render/arena/particleSystem.js';
 import { drawStageMinimap } from '../render/arena/stageMinimap.js';
 import type { FloatingText, Particle } from '../render/arena/types.js';
@@ -122,107 +116,71 @@ function makeParticle(overrides: Partial<Particle>): Particle {
   return { ...createBlankParticle(), ...overrides };
 }
 
-describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradient Caches & Startup Trim', () => {
+describe('Live combat particles, silhouette hit flashes and render budgets', () => {
+  it('keeps light columns and resting items from casting an extra round shadow on the lane', () => {
+    const { ctx, typedCtx } = createMockCtx();
+    const base = makeTickSnapshot(1, []);
+    const arena = {
+      ...base.arena,
+      platforms: [],
+      beltPlane: { minZ: -100, maxZ: 100, groundY: 200 },
+    };
+    const body = {
+      id: 'sun',
+      ownerModId: '__engine__',
+      x: 42,
+      y: 175,
+      z: 12,
+      vx: 0,
+      vy: 0,
+      radius: 12,
+      ttl: 3,
+      solid: false,
+      emoji: null,
+      color: '#A5DCF3',
+    };
+    drawLayer3PlatformShadows(
+      typedCtx,
+      [],
+      [],
+      [
+        { ...body, kind: 'lightning_strike', visualKind: 'lightning_bolt', shape: 'column' },
+        { ...body, kind: 'pickup', pickupKind: 'hammer' },
+      ],
+      [],
+      undefined,
+      arena,
+    );
+    expect(ctx.ellipse).not.toHaveBeenCalled();
+    drawLayer3PlatformShadows(
+      typedCtx,
+      [],
+      [],
+      [{ ...body, kind: 'anvil', visualKind: 'anvil', vy: 30 }],
+      [],
+      undefined,
+      arena,
+    );
+    expect(ctx.ellipse).toHaveBeenCalledTimes(1);
+    expect(ctx.ellipse.mock.calls[0]?.slice(0, 2)).toEqual([42, 214]);
+  });
+
   afterEach(() => {
-    clearParticleSpriteAtlas();
     clearHitFlashScratch();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it('pre-bakes a 1024x1024 cel particle sprite atlas once, exposes valid UVs, blits atlas sprites, and falls back to vectors cleanly', () => {
-    // 1) Without OffscreenCanvas or document, returns null cleanly
-    expect(getParticleSpriteAtlas()).toBeNull();
-
-    // 2) Incomplete mock 2D context also returns null cleanly (no throws)
-    class MinimalOffscreenCanvas {
-      width: number;
-      height: number;
-      constructor(w: number, h: number) {
-        this.width = w;
-        this.height = h;
-      }
-      getContext() {
-        return { fillRect: vi.fn() };
-      }
-    }
-    vi.stubGlobal('OffscreenCanvas', MinimalOffscreenCanvas);
-    expect(getParticleSpriteAtlas()).toBeNull();
-
-    // 3) Capable OffscreenCanvas bakes once and exposes 64 non-overlapping 128x128 UV regions
-    const createdSurfaces: Array<{
-      width: number;
-      height: number;
-      ctx: ReturnType<typeof createMockCtx>['ctx'];
-    }> = [];
-    class CapableOffscreenCanvas {
-      width: number;
-      height: number;
-      readonly ctx = createMockCtx().ctx;
-      constructor(w: number, h: number) {
-        this.width = w;
-        this.height = h;
-        createdSurfaces.push(this);
-      }
-      getContext() {
-        return this.ctx;
-      }
-    }
-    vi.stubGlobal('OffscreenCanvas', CapableOffscreenCanvas);
-
-    const atlas1 = getParticleSpriteAtlas();
-    const atlas2 = getParticleSpriteAtlas();
-    expect(atlas1).not.toBeNull();
-    expect(atlas2).toBe(atlas1);
-    expect(createdSurfaces).toHaveLength(1);
-    expect(createdSurfaces[0]!.width).toBe(PARTICLE_ATLAS_SIZE);
-    expect(createdSurfaces[0]!.height).toBe(PARTICLE_ATLAS_SIZE);
-
-    const regions = Object.values(PARTICLE_ATLAS_REGIONS);
-    expect(regions).toHaveLength(64);
-    const seenCells = new Set<string>();
-    for (const reg of regions) {
-      expect(reg.w).toBe(PARTICLE_ATLAS_CELL_SIZE);
-      expect(reg.h).toBe(PARTICLE_ATLAS_CELL_SIZE);
-      expect(reg.u0).toBeCloseTo(reg.x / PARTICLE_ATLAS_SIZE, 6);
-      expect(reg.v0).toBeCloseTo(reg.y / PARTICLE_ATLAS_SIZE, 6);
-      expect(reg.u1).toBeCloseTo((reg.x + reg.w) / PARTICLE_ATLAS_SIZE, 6);
-      expect(reg.v1).toBeCloseTo((reg.y + reg.h) / PARTICLE_ATLAS_SIZE, 6);
-      seenCells.add(`${reg.x},${reg.y}`);
-    }
-    expect(seenCells.size).toBe(64);
-
-    // 4) Atlas-backed particle presets blit via drawImage without per-puff vector arcs
-    const particles: Particle[] = [
-      makeParticle({ preset: 'smoke', x: 0, y: 0, size: 12, variant: 1 }),
-      makeParticle({ preset: 'smoke', x: 10, y: 0, size: 12, variant: 0 }),
-      makeParticle({ preset: 'flame', x: 20, y: 0, size: 12 }),
-      makeParticle({ preset: 'star_burst', x: 30, y: 0, size: 10, color: '#FFE14D' }),
-      makeParticle({ preset: 'frost', x: 40, y: 0, size: 8, color: '#38BDF8' }),
-      makeParticle({ preset: 'debris_stone', x: 50, y: 0, size: 10, variant: 0 }),
-      makeParticle({ preset: 'debris_wood', x: 60, y: 0, size: 10 }),
-      makeParticle({ preset: 'debris_metal', x: 70, y: 0, size: 10 }),
-      makeParticle({ preset: 'petals', x: 80, y: 0, size: 8, color: '#FFB5C2' }),
-      makeParticle({ preset: 'ultimate_aura', x: 90, y: 0, size: 10, color: '#F4C430' }),
-    ];
-    const atlasRender = createMockCtx();
-    drawParticlesAndFloats(atlasRender.typedCtx, particles, []);
-    expect(atlasRender.ctx.drawImage).toHaveBeenCalledTimes(particles.length);
-    expect(atlasRender.ctx.arc).not.toHaveBeenCalled();
-
-    // Clearing atlas zeroes backing dimensions cleanly
-    const cachedSurface = createdSurfaces[0]!;
-    clearParticleSpriteAtlas();
-    expect(cachedSurface.width).toBe(0);
-    expect(cachedSurface.height).toBe(0);
-
-    // 5) Fallback path when OffscreenCanvas is absent renders vector paths cleanly
-    vi.unstubAllGlobals();
-    const fallbackRender = createMockCtx();
-    drawParticlesAndFloats(fallbackRender.typedCtx, particles, []);
-    expect(fallbackRender.ctx.drawImage).not.toHaveBeenCalled();
-    expect(fallbackRender.ctx.arc).toHaveBeenCalled();
-    expect(fallbackRender.ctx.beginPath).toHaveBeenCalled();
+  it.each(PARTICLE_PRESETS)('renders %s directly onto the current frame', (preset) => {
+    const render = createMockCtx();
+    const createSurface = vi.fn();
+    vi.stubGlobal('OffscreenCanvas', createSurface);
+    const particle = makeParticle({ preset, size: 12, life: 1, age: 0.2, vx: 14 });
+    drawParticlesAndFloats(render.typedCtx, [particle], []);
+    const paints = [render.ctx.fill, render.ctx.fillRect, render.ctx.stroke, render.ctx.fillText];
+    expect(paints.some((paint) => paint.mock.calls.length > 0)).toBe(true);
+    expect(render.ctx.drawImage).not.toHaveBeenCalled();
+    expect(createSurface).not.toHaveBeenCalled();
   });
 
   it('raises internal ACTIVE_PARTICLE_CAP to 240 while strictly respecting configured quality caps', () => {
@@ -469,8 +427,8 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
     expect(sctx.translate).toHaveBeenCalledWith(handRig.back.x, handRig.back.y);
   });
 
-  it('reuses cached paints and avoids gradient shaders on moving zones and projectiles', () => {
-    // 1) Floating text numerals (damage, gold, heal) allocate 1 gradient per kind per ctx
+  it('reuses numeral palettes without a baking surface and reuses the minimap until the lava moves', () => {
+    vi.stubGlobal('OffscreenCanvas', undefined);
     const floatMock = createMockCtx();
     const floats: FloatingText[] = [
       { text: '32', x: 0, y: 0, color: '#FFE14D', age: 0.1, life: 0.72 },
@@ -482,7 +440,6 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
     drawParticlesAndFloats(floatMock.typedCtx, [], floats);
     expect(floatMock.ctx.createLinearGradient).toHaveBeenCalledTimes(3);
 
-    // 2) Stage minimap lava gradient reuses cached instance across frames at same lavaY
     const mapMock = createMockCtx();
     const cam = new ArenaCamera();
     cam.resize(1280, 720);
@@ -501,24 +458,11 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
       1064,
     );
     expect(mapMock.ctx.createLinearGradient).toHaveBeenCalledTimes(2);
+  });
 
-    // 3) Animated zone silhouettes sample six fixed CPU paint tiles at every world size.
-    const tiles: ReturnType<typeof createMockCtx>[] = [];
-    const tileContexts = vi.fn(() => {
-      const tile = createMockCtx();
-      tiles.push(tile);
-      return tile.typedCtx;
-    });
-    vi.stubGlobal(
-      'OffscreenCanvas',
-      class {
-        constructor(
-          readonly width: number,
-          readonly height: number,
-        ) {}
-        getContext = tileContexts;
-      },
-    );
+  it('paints moving field and projectile contours directly at changing world sizes', () => {
+    const createSurface = vi.fn();
+    vi.stubGlobal('OffscreenCanvas', createSurface);
     const zoneMock = createMockCtx();
     const baseZone: PackedZone = {
       id: 'z1',
@@ -550,7 +494,19 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
       time: 1.0,
     };
     for (let f = 0; f < 3; f++) {
-      const frameCtx = { ...zctx, r: 90 + f * 12, w: 180 + f * 25, time: 1 + f * 0.1 };
+      const w = 180 + f * 25;
+      const h = 72 + f * 15;
+      const r = 90 + f * 12;
+      const frameCtx = {
+        ...zctx,
+        zone: { ...baseZone, w, h, radius: r },
+        w,
+        h,
+        hw: w / 2,
+        hh: h / 2,
+        r,
+        time: 1 + f * 0.1,
+      };
       drawOverdriveBeaconZone(zoneMock.typedCtx, frameCtx);
       drawBlossomVortexZone(zoneMock.typedCtx, frameCtx);
       drawMagmaVentZone(zoneMock.typedCtx, frameCtx);
@@ -558,32 +514,12 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
       drawGravityVortexZone(zoneMock.typedCtx, frameCtx);
       drawAcidPoolZone(zoneMock.typedCtx, frameCtx);
     }
-    expect(tiles).toHaveLength(6);
-    expect(tileContexts).toHaveBeenCalledWith('2d', { willReadFrequently: true });
-    expect(tiles.flatMap((tile) => tile.linearGrads)).toHaveLength(4);
-    expect(tiles.flatMap((tile) => tile.radialGrads)).toHaveLength(2);
+    expect(zoneMock.ctx.fill).toHaveBeenCalled();
+    expect(zoneMock.ctx.quadraticCurveTo).toHaveBeenCalled();
+    expect(zoneMock.ctx.drawImage).not.toHaveBeenCalled();
     expect(zoneMock.ctx.createLinearGradient).not.toHaveBeenCalled();
     expect(zoneMock.ctx.createRadialGradient).not.toHaveBeenCalled();
-    expect(zoneMock.ctx.drawImage).toHaveBeenCalledTimes(18);
 
-    vi.stubGlobal(
-      'OffscreenCanvas',
-      class {
-        getContext() {
-          return null;
-        }
-      },
-    );
-    const fallback = createMockCtx();
-    drawIceSheetZone(fallback.typedCtx, zctx);
-    drawBlossomVortexZone(fallback.typedCtx, zctx);
-    expect(fallback.ctx.drawImage).not.toHaveBeenCalled();
-    expect(fallback.ctx.fillRect).toHaveBeenCalledTimes(3);
-    expect(fallback.ctx.fill).toHaveBeenCalledWith('evenodd');
-    expect(fallback.ctx.createLinearGradient).not.toHaveBeenCalled();
-    expect(fallback.ctx.createRadialGradient).not.toHaveBeenCalled();
-
-    // 4) The small moving silhouettes retain their vector contour and use solid cel tones.
     const entMock = createMockCtx();
     const ent: PackedEntity = {
       id: 'e1',
@@ -605,14 +541,24 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
       dirY: 0,
     };
     for (let f = 0; f < 3; f++) {
-      drawSolarBeamSilhouette(entMock.typedCtx, ent, 26, 1 + f * 0.1, 1);
-      drawFrostLanceSilhouette(entMock.typedCtx, ent, 26, 1 + f * 0.1, 1);
-      drawBowlingBallSilhouette(entMock.typedCtx, ent, 26, 1 + f * 0.1, 1);
+      const radius = 26 + f * 4;
+      drawSolarBeamSilhouette(
+        entMock.typedCtx,
+        { ...ent, shape: 'beam', w: 360 + f * 32, h: 64 + f * 8 },
+        radius,
+        1 + f * 0.1,
+        1,
+      );
+      drawFrostLanceSilhouette(entMock.typedCtx, ent, radius, 1 + f * 0.1, 1);
+      drawBowlingBallSilhouette(entMock.typedCtx, ent, radius, 1 + f * 0.1, 1);
     }
     expect(entMock.ctx.createLinearGradient).not.toHaveBeenCalled();
     expect(entMock.ctx.createRadialGradient).not.toHaveBeenCalled();
     expect(entMock.ctx.fill).toHaveBeenCalled();
     expect(entMock.ctx.stroke).toHaveBeenCalled();
+    expect(entMock.ctx.clip).not.toHaveBeenCalled();
+    expect(entMock.ctx.drawImage).not.toHaveBeenCalled();
+    expect(createSurface).not.toHaveBeenCalled();
   });
 
   it('preloads only fighter portraits in ArenaAssetCache.preloadAll() with zero unused combat sprite/atlas preloads', () => {

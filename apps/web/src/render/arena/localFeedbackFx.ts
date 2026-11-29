@@ -1,7 +1,5 @@
 import { clamp } from '@monkeys-law/shared';
 import type { PackedPlayer, PlayerActionState } from '@monkeys-law/shared';
-import { CANVAS_GOLD } from '../arenaTheme.js';
-import { CEL_INK } from '../mascot/celArtStyle.js';
 import type { MascotSpringStore } from '../mascot/mascotSprings.js';
 import { isAttackAction } from '../mascot/mascotTypes.js';
 import { isNeutralLocomotionState } from './localInputFeedbackTracker.js';
@@ -71,7 +69,7 @@ function createScratchPlayerOverride(): PackedPlayer {
 
 /**
  * Manages immediate 0ms local action visual feedback (anticipation hand/weapon swing,
- * tapered cel slash smear / wind-chevron burst / radiant ultimate spikes, and micro-lunge
+ * tapered slash, directional wind, light on the raised casting hand, and micro-lunge
  * spring impulse) with zero per-frame object allocations.
  */
 export class LocalFeedbackController {
@@ -183,8 +181,10 @@ export class LocalFeedbackController {
     hasBeltPlane = false,
   ): void {
     const pulse = this.pulse;
+    // The predicted ultimate already draws its cuff glint and shoulder surge inside the actor rig.
     if (
       !pulse ||
+      pulse.kind === 'ultimate' ||
       !localPlayer ||
       localPlayer.lifecycle !== 'ALIVE' ||
       !isNeutralLocomotionState(localPlayer.actionState)
@@ -221,8 +221,7 @@ export class LocalFeedbackController {
         speedLineCount: 2,
         tipSparkSize: Math.max(6, radius * 0.32 * fade),
       });
-    } else if (pulse.kind === 'special') {
-      // Directional cel-inked wind-chevron ribbons + sharp 4-pt flash crest (NO circles!)
+    } else {
       drawDirectionalWindChevronBurst(
         ctx,
         radius * 1.12,
@@ -231,41 +230,6 @@ export class LocalFeedbackController {
         pulse.color || '#38BDF8',
         fade * 0.9,
       );
-    } else {
-      // Radiant 8-point cel-inked crown flare spikes + rising golden speed-chevrons (NO circles!)
-      const flareR = radius * (1.28 + progress * 1.15);
-      ctx.globalAlpha = 0.88 * fade;
-      ctx.fillStyle = CANVAS_GOLD;
-      ctx.strokeStyle = CEL_INK;
-      ctx.lineWidth = 2.4;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      for (let k = 0; k < 16; k++) {
-        const a = (k * Math.PI) / 8 + progress * 0.35;
-        const rad = k % 2 === 0 ? flareR * (k % 4 === 0 ? 1.18 : 0.84) : flareR * 0.36;
-        const px = Math.cos(a) * rad;
-        const py = Math.sin(a) * rad;
-        if (k === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Rising upward golden speed-chevrons flanking the fighter
-      ctx.fillStyle = '#FFFDF5';
-      for (let side = -1; side <= 1; side += 2) {
-        const sx = side * radius * (0.95 + progress * 0.45);
-        const sy = -progress * radius * 0.85;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy - 14);
-        ctx.lineTo(sx + 8, sy + 2);
-        ctx.lineTo(sx, sy - 3);
-        ctx.lineTo(sx - 8, sy + 2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
     }
 
     ctx.restore();

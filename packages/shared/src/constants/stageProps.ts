@@ -8,6 +8,9 @@ export const STAGE_ITEM_MAX_ACTIVE = 6;
 export const STAGE_ITEM_PICKUP_RADIUS = 30;
 export const STAGE_ITEM_TTL_SEC = 16;
 
+/** A defended beacon is centered above the hero spawn point on its chosen deck. */
+export const PVE_BEACON_GEOMETRY = { spawnRadius: 22, lift: 16, radius: 170 } as const;
+
 /** High-speed fighter slam threshold (px/s) that damages & shatters destructible scenery/props. */
 export const WALL_SLAM_DESTRUCT_SPEED = 560;
 export const WALL_SLAM_BASE_DAMAGE = 18;

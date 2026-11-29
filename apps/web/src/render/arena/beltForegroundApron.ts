@@ -5,6 +5,7 @@ import {
   hashUnit,
   type BeltBiomeSpec,
 } from './beltBiomePalettes.js';
+import { drawCourtyardApron } from './beltCourtyardPaving.js';
 
 const APRON_INK = 'rgba(24, 20, 18, 0.76)';
 
@@ -320,7 +321,9 @@ export function drawBeltForegroundApron(
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  if (b.variant === 'six_bridges' || b.id === 'citadel') {
+  if (b.variant === 'ramparts') {
+    drawCourtyardApron(ctx, w, curbBottomY, apronH, b, variant);
+  } else if (b.variant === 'six_bridges' || b.id === 'citadel') {
     drawBridgeViaductApron(ctx, w, curbBottomY, apronH, b, variant);
   } else if (b.id === 'foundry' || b.id === 'arcade' || b.id === 'harbor') {
     drawIndustrialOrDockApron(ctx, w, curbBottomY, apronH, b, variant);

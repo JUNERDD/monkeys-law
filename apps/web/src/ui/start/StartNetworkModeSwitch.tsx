@@ -27,7 +27,7 @@ export function StartNetworkModeSwitch({
         role="group"
         aria-label={messages.startScreen.networkModeAria}
         data-testid="network-mode-switch"
-        className="va-arcade-slab grid grid-cols-2 gap-1.5 rounded-xl border-[2.5px] border-[#181412] bg-[#14100c]/96 p-1 shadow-[0_4px_0_#12100e,0_12px_22px_rgba(4,10,6,0.46),inset_0_1.5px_0_rgba(244,196,48,0.18)]"
+        className="grid grid-cols-2 gap-1 rounded-sm border border-[#89744d] bg-[#302c26] p-1"
       >
         <button
           type="button"
@@ -38,10 +38,10 @@ export function StartNetworkModeSwitch({
             onChangeMode('online');
             ev.currentTarget.blur();
           }}
-          className={`va-arcade-slab-content flex cursor-pointer items-center justify-between gap-1.5 rounded-lg ${btnPad} text-left transition-[background-color,color,box-shadow,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tone-info)] disabled:cursor-not-allowed disabled:opacity-55 ${
+          className={`flex cursor-pointer items-center justify-between gap-1.5 rounded-lg ${btnPad} text-left transition-[background-color,color,box-shadow,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tone-info)] disabled:cursor-not-allowed disabled:opacity-55 ${
             isOnline
-              ? 'border-2 border-[#181412] bg-gradient-to-b from-[#213d32] to-[#13251e] text-[#f5f7f0] shadow-[0_2px_0_#0d0a08,inset_0_1px_0_rgba(148,242,208,0.28),inset_0_0_0_1px_rgba(84,214,180,0.52)]'
-              : 'border-2 border-transparent bg-transparent text-[#a9c2b1] hover:bg-[#1e1812] hover:text-[#f5f7f0]'
+              ? 'border border-[#859c86] bg-[#354139] text-[#f7f2df]'
+              : 'border border-transparent bg-transparent text-[#a9c2b1] hover:bg-[#1e1812] hover:text-[#f5f7f0]'
           }`}
         >
           <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -74,10 +74,10 @@ export function StartNetworkModeSwitch({
             onChangeMode('local_solo');
             ev.currentTarget.blur();
           }}
-          className={`va-arcade-slab-content flex cursor-pointer items-center justify-between gap-1.5 rounded-lg ${btnPad} text-left transition-[background-color,color,box-shadow,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4c430] disabled:cursor-not-allowed disabled:opacity-55 ${
+          className={`flex cursor-pointer items-center justify-between gap-1.5 rounded-lg ${btnPad} text-left transition-[background-color,color,box-shadow,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4c430] disabled:cursor-not-allowed disabled:opacity-55 ${
             isLocalSolo
-              ? 'border-2 border-[#181412] bg-gradient-to-b from-[#3c2d14] to-[#23190a] text-[#fffdf4] shadow-[0_2px_0_#0d0a08,inset_0_1px_0_rgba(254,240,138,0.34),inset_0_0_0_1px_rgba(244,196,48,0.62)]'
-              : 'border-2 border-transparent bg-transparent text-[#a9c2b1] hover:bg-[#1e1812] hover:text-[#f5f7f0]'
+              ? 'border border-[#af935a] bg-[#4a402e] text-[#fff0d2]'
+              : 'border border-transparent bg-transparent text-[#a9c2b1] hover:bg-[#1e1812] hover:text-[#f5f7f0]'
           }`}
         >
           <span className="inline-flex min-w-0 items-center gap-1.5">

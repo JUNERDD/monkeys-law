@@ -104,7 +104,13 @@ export function drawWeaponVector(
       opts.maxScale,
     );
     if (!cached) {
-      baseDrawer(ctx, mode, scale);
+      // Icon bodies may translate/tilt to fit. Live accents use the original icon coordinates.
+      ctx.save();
+      try {
+        baseDrawer(ctx, mode, scale);
+      } finally {
+        ctx.restore();
+      }
     }
 
     // 4) Lightweight live tip/spark overlays
@@ -123,7 +129,7 @@ export function drawWeaponVector(
 }
 
 /**
- * Shared crisp vector drawing for all 13 arena weapons & pickups on stage pedestals.
+ * Shared icon geometry for all 13 arena pickups.
  */
 export function drawStageItemIcon(
   ctx: CanvasRenderingContext2D,

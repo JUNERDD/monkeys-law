@@ -3,6 +3,7 @@ import { memo } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { pickBilingualText } from '../../i18n/serverText.js';
+import './comboBadge.css';
 
 export interface ArcadeComboBadgeProps {
   readonly isPveActive: boolean;
@@ -74,45 +75,32 @@ function ArcadeComboBadgeInner({
     <aside
       data-testid="arcade-combo-badge"
       aria-live="polite"
-      className={`pointer-events-none fixed right-3 z-30 ${topClass}`}
+      className={`va-combat-combo pointer-events-none fixed right-3 z-30 ${topClass}`}
     >
       <div
-        className={`flex min-w-[144px] flex-col gap-1 rounded-2xl border-2 border-[#09120c] px-3 py-2 text-right shadow-[0_4px_0_#09120c] ${
-          combo.count >= 10
-            ? 'bg-gradient-to-br from-[#6d28d9] via-[#a855f7] to-[#f4c430]'
-            : combo.count >= 6
-              ? 'bg-gradient-to-br from-[#b91c1c] via-[#ea580c] to-[#facc15]'
-              : 'bg-gradient-to-br from-[#9a3412] via-[#d97706] to-[#fde047]'
-        }`}
+        className="va-combo-card"
+        data-combo-tier={combo.count >= 10 ? 'high' : combo.count >= 6 ? 'middle' : 'base'}
       >
-        <div className="flex items-baseline justify-end gap-1.5 leading-none">
-          <span
-            key={combo.count}
-            className="va-combo-count text-[28px] font-black tabular-nums text-[#fffdf4] [text-shadow:0_2px_0_#09120c]"
-            style={{ fontFamily: 'var(--font-display)' }}
-          >
+        <div className="va-combo-line">
+          <strong key={combo.count} className="va-combo-count">
             {combo.count}×
-          </span>
-          <span className="text-[11px] font-black uppercase tracking-wider text-[#111c15]">
-            {pickBilingualText('COMBO!', '连击风暴！', locale)}
-          </span>
+          </strong>
+          <span>{pickBilingualText('COMBO!', '连击风暴！', locale)}</span>
         </div>
         {!combo.isLocalOwner && combo.ownerName && (
-          <div className="truncate text-[10px] font-extrabold text-[#111c15]/90">
-            {combo.ownerName}
-          </div>
+          <div className="va-combo-owner">{combo.ownerName}</div>
         )}
         {isPveActive && localHeroProg && (
-          <div className="mt-0.5 rounded-lg bg-[#09120c]/65 px-2 py-1 text-left">
-            <div className="flex items-center justify-between gap-2 text-[9px] font-extrabold tabular-nums text-[#fef08a]">
+          <div className="va-combo-level">
+            <div className="flex items-center justify-between gap-2">
               <span>{messages.pve.levelShort(localHeroProg.level)}</span>
               <span>
                 XP {localHeroProg.xp}/{localHeroProg.xpToNext}
               </span>
             </div>
-            <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-[#09120c]">
+            <div className="va-combo-xp">
               <div
-                className="h-full bg-gradient-to-r from-[#f59e0b] to-[#fef08a]"
+                className="h-full bg-current"
                 style={{
                   width: `${100 * Math.min(1, Math.max(0, localHeroProg.xp / Math.max(1, localHeroProg.xpToNext)))}%`,
                 }}

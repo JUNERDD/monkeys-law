@@ -28,7 +28,10 @@ import { ArenaCamera } from '../render/arena/arenaCamera.js';
 import { clearArenaQualityCaches } from '../render/arena/arenaCanvasLifecycle.js';
 import { paintBeltBiomeMidWall } from '../render/arena/beltBiomeMidWalls.js';
 import { resolveBeltBiome } from '../render/arena/beltBiomePalettes.js';
-import { drawBeltPanoramaBackdrop } from '../render/arena/beltBiomePanorama.js';
+import {
+  drawBeltPanoramaBackdrop,
+  drawBeltWorldMidWall,
+} from '../render/arena/beltBiomePanorama.js';
 import {
   clearBeltSkyVistaCache,
   getOrBakeBeltSkyVista,
@@ -43,6 +46,7 @@ import { CanvasArenaRenderer } from '../render/arenaRenderer.js';
 import { CANVAS_FONT_BADGE, CANVAS_FONT_NAMEPLATE, resolveMapTheme } from '../render/arenaTheme.js';
 import { StageCutsceneCameraController } from '../render/cutscene/stageCutsceneCamera.js';
 import {
+  drawActiveCourtyardWeld,
   drawActiveCutsceneTransforms,
   drawAmbientVeilGlitch,
   drawStageTransformVfx,
@@ -520,6 +524,89 @@ describe('M2 Cel Rigs, Challengers, Awakening, M1 Cutscenes & M3 Walkable Towns'
       }
     });
 
+    it('keeps each unlocked seal on its own orbit and displays every seal with reduced motion', () => {
+      const colors = ['#22C55E', '#38BDF8', '#FACC15', '#22D3EE', '#F97316', '#A855F7'];
+      for (const [i, color] of colors.entries()) {
+        const hero = makePlayer({ awakenedTier: 0, sealAuraMask: 1 << i });
+        let seenInFront = false;
+        let seenBehind = false;
+        for (const time of [0, 1, 2, 3, 4]) {
+          const rear = createMockCtx();
+          const front = createMockCtx();
+          drawAwakeningBackOverlay(rear.ctx, hero, 26, time);
+          drawAwakeningFrontOverlay(front.ctx, hero, 26, time);
+          expect([...rear.fillStyles, ...front.fillStyles]).toEqual([color]);
+          seenBehind ||= rear.fillStyles.length === 1;
+          seenInFront ||= front.fillStyles.length === 1;
+        }
+        expect(seenBehind && seenInFront).toBe(true);
+      }
+
+      const staticSash = createMockCtx();
+      const allSeals = makePlayer({ awakenedTier: 0, sealAuraMask: 0x3f });
+      drawAwakeningBackOverlay(staticSash.ctx, allSeals, 26, 0, true);
+      expect(staticSash.fillStyles).toEqual([]);
+      drawAwakeningFrontOverlay(staticSash.ctx, allSeals, 26, 0, undefined, true);
+      expect(staticSash.fillStyles).toEqual(colors);
+    });
+
+    it('projects the ready cuff with its hand and occludes boss phase marks by belt lane', () => {
+      const arena = makeArena({
+        beltPlane: { groundY: 560, minZ: -95, maxZ: 115, biomeTheme: 'keep' },
+      });
+      for (const lane of [-60, 60]) {
+        const hero = makePlayer({ id: 'hero', x: 422, z: lane, facing: -1, ultimateCharge: 100 });
+        const boss = makePlayer({
+          id: 'warden',
+          x: 421,
+          z: -lane,
+          enemyKind: 'warden_crag',
+          role: 'boss',
+          bossPhase: 3,
+          bossEnraged: true,
+        });
+        const { ctx } = createMockCtx();
+        const transforms: (string | number)[][] = [];
+        const scopes: number[] = [];
+        const painted: { color: string; transforms: (string | number)[][] }[] = [];
+        ctx.save = () => {
+          scopes.push(transforms.length);
+        };
+        ctx.restore = () => {
+          transforms.length = scopes.pop()!;
+        };
+        ctx.translate = (x, y) => {
+          transforms.push(['translate', x, y]);
+        };
+        ctx.scale = (x, y) => {
+          transforms.push(['scale', x, y]);
+        };
+        ctx.rotate = (angle) => {
+          transforms.push(['rotate', angle]);
+        };
+        ctx.fill = () => {
+          if (ctx.fillStyle === '#E3A950' || ctx.fillStyle === '#F4AF54') {
+            painted.push({ color: ctx.fillStyle, transforms: transforms.slice() });
+          }
+        };
+        drawPlayersLayer(ctx, [hero, boss], arena, new MascotSpringStore(), 1200);
+        expect(painted.map((mark) => mark.color)).toEqual(
+          lane > 0 ? ['#F4AF54', '#E3A950'] : ['#E3A950', '#F4AF54'],
+        );
+        const cuff = painted.find((mark) => mark.color === '#E3A950')!;
+        const hand = computeHandRig(hero, 26, null, 1.2).front;
+        expect(cuff.transforms).toEqual([
+          ['translate', hero.x, hero.y + lane],
+          ['scale', 1 + lane * 0.00045, 1 + lane * 0.00045],
+          ['scale', -1, 1],
+          ['translate', hand.x, hand.y],
+          ['rotate', hand.angle],
+          ['scale', 26 * 0.21 * hand.scale, 26 * 0.21 * hand.scale],
+        ]);
+        expect(scopes).toHaveLength(0);
+      }
+    });
+
     it('enforces INV-4: 6-Seal orbit renders strictly ONLY when sealAuraMask > 0', () => {
       const dormantHero = makePlayer({
         awakenedTier: 0,
@@ -792,6 +879,146 @@ describe('M2 Cel Rigs, Challengers, Awakening, M1 Cutscenes & M3 Walkable Towns'
       expect(seamBundle.fillStyles).not.toContain('#14B8A6');
       expect(seamBundle.fillStyles).not.toContain('#22D3EE');
       expect(seamBundle.fillStyles).not.toContain('#F43F5E');
+    });
+
+    it('welds the three iron joints on the authored courtyard gatehouse in both chronicles', () => {
+      const arena = makeArena({
+        mapId: 'crownhold_keep',
+        blastZone: { left: -320, right: 9000, top: -1020, bottom: 920 },
+        beltPlane: { groundY: 220, minZ: -140, maxZ: 140, biomeTheme: 'keep' },
+      });
+      const view = { left: -320, right: 9000, top: -360, bottom: 800 };
+      const wallTop = drawBeltWorldMidWall(
+        createMockCtx().ctx,
+        arena,
+        resolveMapTheme(arena.mapId),
+        view,
+      )!;
+      expect(wallTop).toBe(-112);
+      for (const [scriptId, start, duration, gate] of [
+        ['beat_ch1_c1_gate_weld', 0, 90, 8731],
+        ['beat_ch1_c2_forged_writ_tear', 30, 70, 539],
+      ] as const) {
+        const frame = makeSnapshot({
+          arena,
+          pveState: makePveState({
+            activeCutscene: {
+              scriptId,
+              elapsedTicks: start + 30,
+              mode: 'micro_cutscene',
+              skippable: true,
+            },
+          }),
+        });
+        const sample = (p: number, reduced = false) => {
+          const { ctx } = createMockCtx();
+          drawActiveCourtyardWeld(ctx, frame, view, wallTop, start + p * duration, 1500, reduced);
+          const hot = vi.mocked(ctx.ellipse).mock.calls;
+          return { ctx, hot };
+        };
+        expect(sample(0.25).hot).toHaveLength(0);
+        for (const [p, jointY] of [
+          [0.43, 113],
+          [0.65, 139],
+          [0.89, 168],
+        ] as const) {
+          const { ctx, hot } = sample(p);
+          expect(vi.mocked(ctx.translate).mock.calls[0]![0]).toBeCloseTo(gate + 539 / 1024);
+          expect(vi.mocked(ctx.translate).mock.calls[0]![1]).toBe(wallTop);
+          expect(hot).toHaveLength(1);
+          expect(Math.abs(hot[0]![0])).toBeLessThan(7);
+          expect(Math.abs(hot[0]![1] - jointY)).toBeLessThan(7);
+        }
+        expect(sample(1).hot).toHaveLength(0);
+        const quiet = sample(0.43, true);
+        expect(quiet.hot).toHaveLength(0);
+        expect(quiet.ctx.stroke).toHaveBeenCalled();
+        const ctx = createMockCtx().ctx;
+        expect(
+          drawActiveCourtyardWeld(
+            ctx,
+            frame,
+            { ...view, left: 7200, right: 8250 },
+            wallTop,
+            undefined,
+            1500,
+            false,
+          ),
+        ).toBe(false);
+        expect(ctx.translate).not.toHaveBeenCalled();
+        expect(
+          drawActiveCourtyardWeld(ctx, frame, view, wallTop, start + duration + 1, 1500, false),
+        ).toBe(false);
+        expect(
+          drawActiveCourtyardWeld(
+            ctx,
+            { ...frame, pveState: makePveState() },
+            view,
+            wallTop,
+            undefined,
+            1500,
+            false,
+          ),
+        ).toBe(false);
+        expect(drawActiveCourtyardWeld(ctx, frame, view, wallTop, undefined, 1500, false)).toBe(
+          true,
+        );
+      }
+      const empty = createMockCtx();
+      drawStageTransformVfx(empty.ctx, 'keep_gate_weld', 0.43, 640, 1280, 720, 1500);
+      expect(empty.ctx.stroke).not.toHaveBeenCalled();
+    });
+
+    it('strikes the projected edge of the intact bridge and releases the chips after the cut begins', () => {
+      const camera = new ArenaCamera();
+      camera.resize(1280, 720);
+      camera.camWorldX = 8550;
+      camera.camWorldY = 120;
+      camera.activeScale = 1.25;
+      const span = {
+        ...makeArena().platforms[0]!,
+        id: 'belt_elev_z4_0',
+        x: 8420,
+        y: 74,
+        w: 240,
+        h: 20,
+      };
+      const snap = makeSnapshot({
+        arena: makeArena({
+          platforms: [{ ...span, id: 'near', styleTag: 'catwalk', x: 8648, state: 'broken' }, span],
+        }),
+        pveState: makePveState({
+          missionId: 'ch3_sky_citadel',
+          activeCutscene: {
+            scriptId: 'beat_ch4_c1_bridge_sever',
+            elapsedTicks: 9,
+            skippable: true,
+            mode: 'micro_cutscene',
+          },
+        }),
+      });
+      const frame = (tick: number) => {
+        const { ctx } = createMockCtx();
+        expect(drawActiveCutsceneTransforms(ctx, camera, snap, tick, 1000)).toBe(1);
+        return vi.mocked(ctx.translate).mock.calls;
+      };
+      expect(frame(0)).toHaveLength(0);
+      const firstChip = frame(9);
+      expect(firstChip).toHaveLength(1);
+      const edge = camera.worldToScreen(span.x + span.w / 2, span.y - span.h / 2, {
+        left: 0,
+        top: 0,
+      });
+      expect(Math.abs(firstChip[0]![0] - edge.x)).toBeLessThan(10);
+      expect(Math.abs(firstChip[0]![1] - edge.y)).toBeLessThan(15);
+      const falling = frame(60);
+      expect(falling.length).toBeGreaterThan(1);
+      expect(falling[0]![1]).toBeGreaterThan(edge.y + 100);
+      camera.camWorldX += 80;
+      camera.camWorldY -= 32;
+      const panned = frame(60);
+      expect(panned[0]![0] - falling[0]![0]).toBeCloseTo(-100);
+      expect(panned[0]![1] - falling[0]![1]).toBeCloseTo(40);
     });
   });
 

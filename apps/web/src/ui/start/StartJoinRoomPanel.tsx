@@ -41,11 +41,7 @@ export function StartJoinRoomPanel({
           aria-hidden="true"
           className="absolute inset-y-0 left-0 w-1.5 bg-[var(--tone-info)] opacity-85 transition-[opacity] duration-150 group-hover:opacity-100"
         />
-        <span
-          className={`va-arcade-slab-content relative flex items-center pl-1 ${
-            compactLandscape ? 'gap-2' : 'gap-3'
-          }`}
-        >
+        <span className={`relative flex items-center pl-1 ${compactLandscape ? 'gap-2' : 'gap-3'}`}>
           <span
             className={`flex shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-input)] text-[var(--tone-info)] ${
               compactLandscape ? 'h-7 w-7' : 'h-9 w-9'

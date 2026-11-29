@@ -20,7 +20,7 @@ export interface ResolvedStoryPortrait {
   readonly kind: 'boss' | 'fighter' | 'oracle' | 'referee';
 }
 
-export const STORY_CG_FALLBACK_PATH = '/art/story/start-hero-keyart.webp';
+export const STORY_CG_FALLBACK_PATH = '/art/story/start-crownhold.webp';
 
 export const TOWN_BACKDROP_MAP: Readonly<Record<PveTownId, string>> = {
   town_oakhaven: '/art/story/town-oakhaven.webp',
@@ -32,7 +32,7 @@ export const TOWN_BACKDROP_MAP: Readonly<Record<PveTownId, string>> = {
 };
 
 const MISSION_CG_MAP: Readonly<Record<string, string>> = {
-  ch1_crownhold_keep: '/art/story/cg-crownlands.webp',
+  ch1_crownhold_keep: '/art/story/cg-crownhold-gallery.webp',
   ch_1b_river_rapids: '/art/story/cg-crownlands.webp',
   ch2_emerald_canopy: '/art/story/cg-crownlands.webp',
   sq_sprite_sanctuary: '/art/story/cg-crownlands.webp',

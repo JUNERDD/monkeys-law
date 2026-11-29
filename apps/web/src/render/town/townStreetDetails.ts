@@ -1,11 +1,11 @@
 import { CEL_INK } from '../arenaTheme.js';
-import { drawCelSpecularDot } from '../mascot/celArtStyle.js';
 import {
   drawCelHighlightRim,
   drawCelInkHatching,
   strokeCelContour,
 } from '../mascot/celDetailPrimitives.js';
 import { MUTED_FESTIVE_PENNANTS, type TownPalette } from './townArchitectureDetails.js';
+import { drawLanternGlass } from './townLanternGlass.js';
 
 export function drawBracketLantern(
   ctx: CanvasRenderingContext2D,
@@ -28,20 +28,7 @@ export function drawBracketLantern(
   ctx.lineTo(anchorX + dir * 7, anchorY);
   ctx.stroke();
 
-  ctx.save();
-  ctx.fillStyle = '#F5D68A';
-  ctx.globalAlpha = glowAlpha;
-  ctx.beginPath();
-  ctx.arc(lx, ly + 2, 12, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  ctx.fillStyle = '#F5D68A';
-  ctx.beginPath();
-  ctx.roundRect(lx - 4.5, ly - 4, 9, 11, 2);
-  ctx.fill();
-  strokeCelContour(ctx, 1.8);
-  drawCelSpecularDot(ctx, lx - 1.5, ly - 1, 1.6, 1.0);
+  drawLanternGlass(ctx, lx - 4.5, ly - 4, 9, 11, Math.min(1, glowAlpha * 2.8));
   ctx.fillStyle = '#4A433B';
   ctx.beginPath();
   ctx.moveTo(lx - 6, ly - 4);
@@ -163,18 +150,7 @@ export function drawFestoonGarland(
       ctx.fill();
       strokeCelContour(ctx, 1.4);
     } else {
-      ctx.save();
-      ctx.fillStyle = '#F5D68A';
-      ctx.globalAlpha = 0.25;
-      ctx.beginPath();
-      ctx.arc(px, py + 5, 8.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = '#F5D68A';
-      ctx.beginPath();
-      ctx.roundRect(px - 3.2, py + 1, 6.4, 8, 2);
-      ctx.fill();
-      strokeCelContour(ctx, 1.5);
+      drawLanternGlass(ctx, px - 3.2, py + 1, 6.4, 8, 0.83);
     }
   }
 }

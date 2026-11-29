@@ -5,6 +5,7 @@ import type {
   WalkableTownStageDef,
 } from '@monkeys-law/shared';
 import type { WorldBounds } from '../arena/types.js';
+import { prefersReducedMotion } from '../attractMode.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
 import {
   drawWalkableTownNpcBarks,
@@ -55,6 +56,7 @@ export function drawWalkableTownNpcs(
   options?: DrawWalkableTownNpcsOptions,
 ): number {
   const time = nowMs * 0.001;
+  const poseTime = prefersReducedMotion() ? 0 : time;
   scratchVisibleNpcs.length = 0;
 
   for (let i = 0; i < town.npcSchedules.length; i++) {
@@ -78,7 +80,7 @@ export function drawWalkableTownNpcs(
 
   for (let i = 0; i < scratchVisibleNpcs.length; i++) {
     const entry = scratchVisibleNpcs[i]!;
-    drawTownNpcRig(ctx, entry.schedule.npcId, entry.x, entry.wy, entry.facing, time);
+    drawTownNpcRig(ctx, entry.schedule.npcId, entry.x, entry.wy, entry.facing, poseTime);
   }
   const rendered = scratchVisibleNpcs.length;
   scratchVisibleNpcs.length = 0;

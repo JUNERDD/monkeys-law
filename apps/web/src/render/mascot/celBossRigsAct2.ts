@@ -1,251 +1,125 @@
-import { CEL_INK } from './celArtStyle.js';
 import {
   computeWeaponWindupAngle,
   drawScaledRigPart,
   isRigPartEnabled,
   type BossRigDrawParams,
 } from './bossRigCache.js';
-
+import { contour, enterRelief, ink, rivet } from './celRigRelief.js';
 export { drawCryovexRig, drawDuneSultanRig } from './celBossRigsAct2Extra.js';
+export { drawMirageSirenRig } from './celBossRigMirage.js';
 
-/** 4. Lady Sheng (`bamboo_loom_weaver`) — Floating bamboo-crescent musician with 5 lanterns. */
-export function drawMirageSirenRig(params: BossRigDrawParams): void {
-  const { ctx, r, time, phase, partMask, isCycle2, deadEyes, maxSpriteScale } = params;
-  const hover = Math.sin(time * 3.8) * r * 0.12;
-  const sleeveWave = Math.sin(time * 6.2) * r * 0.22;
-  ctx.save();
-  ctx.translate(0, hover);
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  // Part 0: 5 orbiting hexagonal paper lanterns behind her
-  if (isRigPartEnabled(partMask, 0)) {
-    const orbitR = r * (phase >= 2 ? 1.48 : 1.18);
-    const flameCol = isCycle2 ? '#FDE047' : '#5EEAD4';
-    for (let i = 0; i < 5; i++) {
-      const a = time * (phase >= 2 ? 2.4 : 1.1) + (i * Math.PI * 2) / 5;
-      const lx = Math.cos(a) * orbitR;
-      const ly = -r * 0.36 + Math.sin(a) * orbitR * 0.56;
-      ctx.fillStyle = phase >= 2 ? flameCol : '#FEF3C7';
-      ctx.strokeStyle = CEL_INK;
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.roundRect(lx - r * 0.14, ly - r * 0.2, r * 0.28, r * 0.4, 4);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#E11D48';
-      ctx.fillRect(lx - r * 0.04, ly + r * 0.2, r * 0.08, r * 0.14);
-    }
+const plume = contour(
+  'M-3 3 Q-9 -3 -8 -18 L-6 -16 Q-7 -29 -5 -40 L0 -51 L2 -42 L7 -47 Q11 -34 6 -23 L9 -25 L7 -14 L2 -4 Z',
+);
+const vane = contour('M-2 0 Q2 -19 0 -39 M1 -18 L5 -27 M0 -25 L-4 -34');
+const wingroot = contour('M-3 2 Q-13 -8 -5 -18 L0 -26 L8 -24 L13 -14 L5 -5 Z');
+const body = contour(
+  'M-18 -23 Q-11 -33 -2 -30 L9 -32 L21 -25 L26 -17 L22 -9 L11 -3 L9 4 Q11 10 19 16 L22 32 L15 29 L11 41 L2 27 L-6 40 L-8 31 L-20 36 L-18 21 L-23 24 L-16 6 L-17 -1 L-25 -10 Z',
+);
+const cuirass = contour(
+  'M-18 -20 Q-9 -27 -3 -20 L3 -15 L7 -20 Q14 -28 21 -20 L18 -10 L5 -5 L-6 -8 L-13 -7 Z',
+);
+const belt = contour(
+  'M-13 -3 L1 0 L11 -5 L15 -1 L3 6 L-13 3 Z M-4 7 L2 10 L-5 25 L-11 30 Z M6 9 L10 7 L16 23 L12 29 Z',
+);
+const paul = contour('M-9 5 Q-14 -3 -7 -10 Q-3 -15 3 -13 L11 -8 L14 -1 L8 5 L0 7 Z');
+const leg = contour('M-3 -3 L4 -4 L7 0 L7 9 L15 15 L12 19 L5 16 L1 11 L-2 14 L-5 12 L-4 7 Z');
+const face = contour(
+  'M-12 -44 Q-12 -55 -2 -58 L8 -57 L16 -49 L16 -43 L19 -40 L15 -38 L12 -32 L6 -29 L-2 -32 L-9 -39 Z',
+);
+const helm = contour(
+  'M-16 -40 L-16 -52 L-10 -59 L-14 -71 L-8 -67 L-3 -60 L4 -66 L7 -74 L13 -71 L15 -59 L22 -65 L18 -54 L11 -48 L5 -41 L1 -48 L-6 -49 L-9 -41 L-11 -32 Z',
+);
+const iris = contour('M-3 -44 L2 -42 M8 -43 L14 -45');
+const hair = contour(
+  'M-10 -52 Q-23 -67 -33 -55 Q-40 -51 -44 -59 Q-44 -45 -32 -43 Q-19 -46 -15 -38 Z',
+);
+const lance = contour('M-20 1 L34 -1 L42 -8 L63 -10 L55 -3 L48 2 L38 3 L-18 5 Z');
+const fork = contour('M29 -5 L39 -8 L36 -4 L48 -7 M36 6 L47 3 L45 7 L53 5');
+function wing(c: CanvasRenderingContext2D, side: number, bend: number, charged: boolean): void {
+  c.save();
+  c.translate(side * 12, -23);
+  c.scale(side, 1);
+  c.rotate(bend);
+  for (let i = 3; i >= 0; i--) {
+    c.save();
+    c.translate(5 + i * 2, 4 + i * 4);
+    c.rotate(0.62 + i * 0.2);
+    c.scale(0.84, 1 - i * 0.07);
+    ink(c, plume, i % 2 ? '#85b2bf' : '#c5d4cd', 2.05);
+    ink(c, vane, null, 1.32, charged ? '#e7c983' : '#507c92');
+    c.restore();
   }
-
-  // Part 3: Flowing wide water-sleeves (transform to echo wings in Phase 2)
-  if (isRigPartEnabled(partMask, 3)) {
-    ctx.fillStyle = phase >= 2 ? '#5EEAD4' : '#0F766E';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 3.2;
-    for (const side of [-1, 1] as const) {
-      ctx.beginPath();
-      ctx.moveTo(side * r * 0.26, -r * 0.42);
-      ctx.quadraticCurveTo(
-        side * r * 0.98,
-        -r * 0.56 + sleeveWave * side,
-        side * r * 1.42,
-        r * 0.14 - sleeveWave * side,
-      );
-      ctx.lineTo(side * r * 0.78, r * 0.34);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-  }
-
-  // Part 1: Floating curved jade-bamboo crescent boat mount (zero feet!)
-  if (isRigPartEnabled(partMask, 1)) {
-    drawScaledRigPart(
-      ctx,
-      'boss',
-      'boss:sheng_boat',
-      r,
-      2.8,
-      2.0,
-      1.4,
-      1.0,
-      (c, qr) => {
-        c.lineJoin = 'round';
-        c.strokeStyle = CEL_INK;
-        c.lineWidth = 3.2;
-        c.fillStyle = '#0F766E';
-        c.beginPath();
-        c.moveTo(-qr * 1.24, qr * 0.18);
-        c.quadraticCurveTo(0, qr * 0.96, qr * 1.24, qr * 0.18);
-        c.quadraticCurveTo(0, qr * 0.56, -qr * 1.24, qr * 0.18);
-        c.closePath();
-        c.fill();
-        c.stroke();
-        // Slender emerald robe seated on bamboo crescent
-        c.fillStyle = '#134E4A';
-        c.beginPath();
-        c.moveTo(-qr * 0.34, -qr * 0.54);
-        c.lineTo(qr * 0.34, -qr * 0.54);
-        c.lineTo(qr * 0.46, qr * 0.36);
-        c.lineTo(-qr * 0.46, qr * 0.36);
-        c.closePath();
-        c.fill();
-        c.stroke();
-      },
-      maxSpriteScale,
-    );
-  }
-
-  // Part 2 & 4: High jade hairpin + sheer veil head + horizontal jade flute
-  if (isRigPartEnabled(partMask, 2)) {
-    ctx.fillStyle = '#FEF3C7';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.arc(0, -r * 0.82, r * 0.34, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#5EEAD4';
-    ctx.fillRect(-r * 0.52, -r * 1.02, r * 1.04, r * 0.1);
-    ctx.strokeRect(-r * 0.52, -r * 1.02, r * 1.04, r * 0.1);
-    ctx.fillStyle = deadEyes ? '#EF4444' : '#134E4A';
-    ctx.fillRect(-r * 0.18, -r * 0.78, r * 0.42, r * 0.24);
-  }
-  if (isRigPartEnabled(partMask, 4)) {
-    ctx.fillStyle = '#5EEAD4';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.8;
-    ctx.fillRect(-r * 0.16, -r * 0.48, r * 1.24, r * 0.14);
-    ctx.strokeRect(-r * 0.16, -r * 0.48, r * 1.24, r * 0.14);
-  }
-  ctx.restore();
+  ink(c, wingroot, '#648d9e', 2);
+  c.restore();
 }
 
-/** 5. Valkyrie Zephyr Aeris (`gale_valkyrie_wingframe`) — Wide segmented gale-wing lancer. */
-export function drawZephyrAerisRig(params: BossRigDrawParams): void {
-  const { ctx, p, r, time, phase, partMask, isCycle2, deadEyes, maxSpriteScale } = params;
-  const flap = Math.sin(time * (phase >= 2 ? 14 : 7)) * 0.22;
-  const swing = computeWeaponWindupAngle(p) * 0.45;
-  ctx.save();
-  ctx.translate(0, Math.sin(time * 5) * r * 0.1);
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  // Parts 0 & 1: Wide 2.8r multi-blade steel/lightning valkyrie wings
-  if (isRigPartEnabled(partMask, 0) || isRigPartEnabled(partMask, 1)) {
-    const wingFill = phase >= 2 ? '#38BDF8' : '#E0F2FE';
-    const wingTrim = phase >= 2 ? '#FDE047' : '#0284C7';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 3.2;
-    for (const side of [-1, 1] as const) {
-      ctx.save();
-      ctx.translate(side * r * 0.24, -r * 0.42);
-      ctx.rotate(side * (-0.25 + flap));
-      for (let b = 0; b < 3; b++) {
-        ctx.fillStyle = b === 0 ? wingTrim : wingFill;
-        ctx.beginPath();
-        ctx.moveTo(0, b * r * 0.16);
-        ctx.lineTo(side * r * (1.32 - b * 0.2), -r * 0.48 + b * r * 0.34);
-        ctx.lineTo(side * r * (0.98 - b * 0.18), -r * 0.12 + b * r * 0.36);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-  }
-
-  // Part 2: Sleek streamlined cobalt/silver valkyrie armor + swallowtail skirt + aerial greaves
-  if (isRigPartEnabled(partMask, 2)) {
+export function drawZephyrAerisRig({
+  ctx: c,
+  p,
+  r,
+  time,
+  phase,
+  partMask: mask,
+  isCycle2,
+  deadEyes,
+  maxSpriteScale,
+}: BossRigDrawParams): void {
+  const beat = Math.sin(time * (phase >= 2 ? 8.2 : 5)),
+    swing = computeWeaponWindupAngle(p);
+  c.save();
+  c.translate(0, Math.sin(time * 4) * r * 0.06);
+  enterRelief(c, r);
+  if (isRigPartEnabled(mask, 0)) wing(c, -1, -0.18 + beat * 0.15, phase >= 2);
+  if (isRigPartEnabled(mask, 1)) wing(c, 1, -0.25 - beat * 0.16, phase >= 2);
+  c.restore();
+  if (isRigPartEnabled(mask, 2))
     drawScaledRigPart(
-      ctx,
+      c,
       'boss',
-      `boss:aeris_torso:c${isCycle2 ? 2 : 1}`,
+      `boss:aeris_armor:${+isCycle2}`,
       r,
       2.2,
-      2.4,
+      2.5,
       1.1,
-      1.2,
-      (c, qr) => {
-        c.lineJoin = 'round';
-        c.strokeStyle = CEL_INK;
-        c.lineWidth = 3.2;
-        c.fillStyle = '#0284C7';
-        c.beginPath();
-        c.moveTo(-qr * 0.36, -qr * 0.56);
-        c.lineTo(qr * 0.4, -qr * 0.56);
-        c.lineTo(qr * 0.28, qr * 0.26);
-        c.lineTo(qr * 0.48, qr * 0.88);
-        c.lineTo(qr * 0.12, qr * 0.52);
-        c.lineTo(-qr * 0.44, qr * 0.92);
-        c.lineTo(-qr * 0.28, qr * 0.26);
-        c.closePath();
-        c.fill();
-        c.stroke();
-        c.fillStyle = '#E0F2FE';
-        c.fillRect(-qr * 0.22, -qr * 0.48, qr * 0.52, qr * 0.42);
-        c.strokeRect(-qr * 0.22, -qr * 0.48, qr * 0.52, qr * 0.42);
-        if (isCycle2) {
-          // Singed courier pouch with peeking crimson-wax Vellum forgery
-          c.fillStyle = '#78350F';
-          c.fillRect(-qr * 0.52, qr * 0.04, qr * 0.34, qr * 0.3);
-          c.strokeRect(-qr * 0.52, qr * 0.04, qr * 0.34, qr * 0.3);
-          c.fillStyle = '#DC2626';
-          c.fillRect(-qr * 0.46, -qr * 0.04, qr * 0.22, qr * 0.12);
-        }
+      1.15,
+      (s, q) => {
+        enterRelief(s, q);
+        s.save();
+        s.translate(-11, 29);
+        ink(s, leg, '#657e86', 2.1);
+        s.translate(16, -1);
+        ink(s, leg, '#96aab0', 2.1);
+        s.restore();
+        ink(s, body, '#416e85', 2.7);
+        ink(s, cuirass, '#80acb9', 1.8);
+        ink(s, belt, '#c2a471', 1.35);
+        s.save();
+        s.translate(-16, -21);
+        ink(s, paul, '#648c9c', 2);
+        s.translate(34, -1);
+        ink(s, paul, '#9ab9bd', 1.9);
+        s.restore();
+        rivet(s, 2, -10, 2.6, isCycle2 ? '#e9c66b' : '#c1a16b');
+        s.restore();
       },
       maxSpriteScale,
     );
+  enterRelief(c, r);
+  if (isRigPartEnabled(mask, 3)) {
+    ink(c, hair, '#a18758', 2.1);
+    ink(c, face, '#c49a78', 2.1);
+    ink(c, helm, '#ab915c', 2.4);
+    ink(c, iris, null, deadEyes ? 1.1 : 1.8, '#2e4b51');
+    rivet(c, 6, -57, 2.3, '#6eb0b8');
   }
-
-  // Part 3: Winged visor helm + long wind-blown golden ponytail
-  if (isRigPartEnabled(partMask, 3)) {
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 3.2;
-    ctx.fillStyle = '#FDE047';
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.24, -r * 0.86);
-    ctx.quadraticCurveTo(-r * 0.96, -r * 1.02 + flap * r, -r * 1.28, -r * 0.58);
-    ctx.quadraticCurveTo(-r * 0.72, -r * 0.66, -r * 0.24, -r * 0.74);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#E0F2FE';
-    ctx.beginPath();
-    ctx.arc(r * 0.04, -r * 0.84, r * 0.36, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = deadEyes ? '#EF4444' : isCycle2 ? '#FDE047' : '#1E3A8A';
-    ctx.fillRect(r * 0.02, -r * 0.92, r * 0.38, r * 0.16);
+  if (isRigPartEnabled(mask, 4)) {
+    c.translate(11, -4);
+    c.rotate(-0.16 + swing * 0.58);
+    ink(c, lance, '#8da6a8', 2.3);
+    rivet(c, 8, 1, 3.2, '#bca16b');
+    if (phase >= 2 && isRigPartEnabled(mask, 5)) ink(c, fork, null, 1.8, '#ffdfa0');
   }
-
-  // Part 4 & 5: 1.8x Tempest Lance + Phase-2 spinning arc rings
-  if (isRigPartEnabled(partMask, 4)) {
-    ctx.save();
-    ctx.translate(r * 0.32, -r * 0.12);
-    ctx.rotate(swing - 0.12);
-    ctx.fillStyle = '#FDE047';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.54, -r * 0.08);
-    ctx.lineTo(r * 1.48, 0);
-    ctx.lineTo(-r * 0.54, r * 0.14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    if (phase >= 2 && isRigPartEnabled(partMask, 5)) {
-      ctx.strokeStyle = '#38BDF8';
-      ctx.lineWidth = 3.0;
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath();
-        ctx.ellipse(r * (0.2 + i * 0.35), 0, r * 0.12, r * 0.34, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-  }
-  ctx.restore();
+  c.restore();
+  c.restore();
 }

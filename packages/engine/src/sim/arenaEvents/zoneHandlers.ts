@@ -1,4 +1,5 @@
 import {
+  OVERDRIVE_BEACON_LIFT,
   MAGMA_GEYSER_GEOMETRY,
   MAX_ENTITIES_PER_ROOM,
   MAX_ZONES_PER_ROOM,
@@ -144,7 +145,7 @@ export const overdriveSurgeHandler: ArenaEventHandler = {
       id: zId,
       ownerModId: ENGINE_OWNER_MOD_ID,
       x: ev.focusX ?? 0,
-      y: (ev.focusY ?? 180) - 40,
+      y: (ev.focusY ?? 180) - OVERDRIVE_BEACON_LIFT,
       radius: 175,
       effect: 'speed',
       strength: 120,
@@ -168,7 +169,7 @@ export const overdriveSurgeHandler: ArenaEventHandler = {
         k: 'fx',
         preset: 'ultimate_aura',
         x: ev.focusX ?? 0,
-        y: (ev.focusY ?? 180) - 40,
+        y: (ev.focusY ?? 180) - OVERDRIVE_BEACON_LIFT,
         color: '#F4C430',
         count: 16,
       },

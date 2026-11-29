@@ -10,16 +10,16 @@ const SIX_BRIDGE_RUNE_INLAYS: readonly string[] = [
   '#9A84B8', // Astral Soft-Violet
 ];
 
-export function drawThreeBladeGrassTuft(
+function drawThreeBladeGrassTuft(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   s: number,
   b: BeltBiomeSpec,
 ): void {
-  ctx.strokeStyle = CEL_INK;
+  ctx.strokeStyle = b.tuft[1];
   ctx.fillStyle = b.tuft[0];
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 1.2;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -137,18 +137,96 @@ export function drawWeatheredRoadCracks(
   span: number,
   seedOff: number,
 ): void {
-  ctx.strokeStyle = 'rgba(24, 20, 18, 0.24)';
+  ctx.strokeStyle = 'rgba(24,20,18,0.17)';
   ctx.lineWidth = 1.35;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   for (let i = 0; i < 6; i++) {
     const cx = hashUnit(i * 19.7 + 3.1 + seedOff) * (w - 84) + 32;
-    const cy = 34 + hashUnit(i * 37.3 + 4.1 + seedOff) * Math.max(28, span - 24);
+    const cy = 29 + ((i % 2) * 0.68 + hashUnit(i * 37.3 + seedOff) * 0.22) * span;
     const len = 18 + (i % 3) * 11;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(cx + len * 0.45, cy + (i % 2 === 0 ? 3 : -2.5));
     ctx.lineTo(cx + len, cy + (i % 2 === 0 ? -1 : 2.5));
     ctx.stroke();
+  }
+}
+
+export function drawWornRoadPatches(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  bottom: number,
+  b: BeltBiomeSpec,
+  variant: 0 | 1,
+): void {
+  const span = bottom - 30;
+  for (let i = 0; i < 5; i++) {
+    const grain = hashUnit(i * 17 + variant * 31);
+    const x = ((i + 0.5) * w) / 5;
+    const y = 24 + span * (0.21 + (i % 3) * 0.24 + grain * 0.12);
+    const reach = 55 + grain * 38;
+    ctx.fillStyle = i % 2 ? b.patch[1] : b.patch[0];
+    ctx.globalAlpha = 0.3;
+    ctx.beginPath();
+    ctx.moveTo(x - reach, y);
+    ctx.quadraticCurveTo(x - reach * 0.62, y - 1, x - 18, y - 5);
+    ctx.lineTo(x + reach * 0.34, y - 5);
+    ctx.lineTo(x + reach * 0.2, y - 2);
+    ctx.lineTo(x + reach, y);
+    ctx.quadraticCurveTo(x + 18, y + 5, x - 8, y + 4);
+    ctx.lineTo(x - reach * 0.36, y + 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+export function drawRoadShoulders(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  bottom: number,
+  b: BeltBiomeSpec,
+  variant: 0 | 1,
+): void {
+  const deck = b.id === 'river' || b.id === 'harbor';
+  const metal = b.id === 'arcade' || b.id === 'foundry';
+  const grows = b.id === 'canopy' || b.id === 'bamboo' || b.id === 'ramparts' || b.id === 'abyss';
+  for (let i = 0; i < 6; i++) {
+    const grain = hashUnit(i * 11.7 + variant * 29);
+    const x = ((i + 0.23 + grain * 0.52) / 6) * w;
+    const y = i % 2 === 0 ? 24 + grain * 7 : bottom - 8 - grain * 8;
+    if (deck) {
+      ctx.strokeStyle = 'rgba(24,20,18,0.30)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x + 3, y - 7);
+      ctx.quadraticCurveTo(x - 1, y, x + 1, y + 5);
+      ctx.moveTo(x + 5, y - 2);
+      ctx.lineTo(x + 4, y + 4);
+      ctx.stroke();
+    } else if (metal) {
+      ctx.fillStyle = b.curb[1];
+      ctx.fillRect(x, y, 15, 2);
+      ctx.fillStyle = b.curb[0];
+      ctx.fillRect(x, y + 2, 15, 1.2);
+    } else {
+      ctx.fillStyle = b.pebble[1];
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.moveTo(x - 6, y);
+      ctx.lineTo(x - 3, y - 3);
+      ctx.lineTo(x + 2, y - 2);
+      ctx.lineTo(x + 4, y);
+      ctx.closePath();
+      ctx.moveTo(x + 8, y + 1);
+      ctx.lineTo(x + 12, y - 1);
+      ctx.lineTo(x + 14, y + 1);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      if (grows) {
+        drawThreeBladeGrassTuft(ctx, x - 12, y, 0.58 + grain * 0.3, b);
+        drawThreeBladeGrassTuft(ctx, x - 19, y + 1, 0.38, b);
+      }
+    }
   }
 }

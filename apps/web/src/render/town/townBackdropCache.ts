@@ -21,6 +21,8 @@ import {
   paintTownBackdropChunk,
 } from './townArchitecturePainters.js';
 
+import { clearTownRiftGateCache } from './townRiftGate.js';
+
 export const TOWN_CUTAWAY_FADE_MS = 180;
 export const TOWN_CUTAWAY_MIN_ALPHA = 0.12;
 
@@ -32,6 +34,7 @@ const townBackdropLru = new CelSpriteLruCache(18, 'town-backdrop-chunks');
 const townFacadeLru = new CelSpriteLruCache(16, 'town-cutaway-facades');
 
 export function clearTownBackdropCache(ctx?: CanvasRenderingContext2D): void {
+  clearTownRiftGateCache(ctx);
   townBackdropLru.clear(ctx);
   townFacadeLru.clear(ctx);
 }

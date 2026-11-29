@@ -1,3 +1,4 @@
+import { drawShieldBubble } from '../render/mascot/mascotStatusOverlays.js';
 import {
   ARENA_EVENT_KINDS,
   BLAST_ZONE_DEFAULT,
@@ -876,10 +877,10 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
         ).not.toThrow();
         expect(drawOps.length).toBeGreaterThan(0);
 
-        // Even generic entities must draw hexagonal polygons (lineTo), never a plain single arc!
+        // The custom mark sits on the folded edge of the writ or the chipped rim of its seal.
         if (visualKind === 'generic' && phase === 'active') {
           expect(ctx.lineTo).toHaveBeenCalled();
-          expect(ctx.arc).not.toHaveBeenCalled();
+          expect(ctx.quadraticCurveTo).toHaveBeenCalled();
         }
       }
     }
@@ -2657,7 +2658,9 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(still.ctx.rotate.mock.calls[0]?.[0]).toBeCloseTo(0, 5);
   });
 
-  it('trusts engine-packed radius on PvE elites & light minibosses without scale^2 double-scaling (B9)', () => {
+  it('trusts engine-packed radius on PvE elites & light minibosses without scale^2 double-scaling (B9)', async ({
+    onTestFinished,
+  }) => {
     const snap = makeSnapshot();
     const springs = new MascotSpringStore();
     const frostSentinel = makePlayer({
@@ -2696,6 +2699,21 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       maxHp: 260,
     });
 
+    const rigs = await import('../render/mascot/celEnemyAndBossBodies.js');
+    const drawBody = rigs.drawEnemyOrBossPuppetBody;
+    const bodyEntry: { id: string; radius: number; worldScales: number[][] }[] = [];
+    const bodySpy = vi.spyOn(rigs, 'drawEnemyOrBossPuppetBody');
+    onTestFinished(() => bodySpy.mockRestore());
+    bodySpy.mockImplementation((...args) => {
+      const [bodyCtx, actor, , radius] = args;
+      bodyEntry.push({
+        id: actor.id,
+        radius,
+        worldScales: [...vi.mocked(bodyCtx.scale).mock.calls],
+      });
+      drawBody(...args);
+    });
+
     springs.step([frostSentinel, darkClone], 1 / 60);
     const { ctx } = createMockCanvas();
     drawPlayersLayer(
@@ -2706,11 +2724,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       1000,
     );
 
-    // Body scale must be 1x (not 1.12x double-scaled)
-    const scaleCalls = ctx.scale.mock.calls as Array<[number, number]>;
-    expect(scaleCalls.length).toBe(1);
-    expect(Math.abs(scaleCalls[0]![0])).toBeCloseTo(1, 5);
-    expect(Math.abs(scaleCalls[0]![1])).toBeCloseTo(1, 5);
+    expect(bodyEntry).toEqual([{ id: frostSentinel.id, radius: 24.64, worldScales: [[1, 1]] }]);
 
     // Clean ground shadow oval rx uses visualR = 24.64 * 0.94 (NOT 24.64 * 1.12 * 0.94 double-scaled!)
     const ellipseCalls = ctx.ellipse.mock.calls as Array<
@@ -2718,12 +2732,16 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     >;
     expect(ellipseCalls[0]?.[2]).toBeCloseTo(24.64 * 0.94, 4);
 
-    // Faceted hex shield barrier vertices align directly to 24.64 * (0.82 + 0.72) = 37.9456
-    const expectedShieldR = 24.64 * (0.82 + 0.72);
-    const moveToCalls = ctx.moveTo.mock.calls as Array<[number, number]>;
-    expect(
-      moveToCalls.some(([vx, vy]) => Math.abs(Math.hypot(vx, vy) - expectedShieldR) < 1e-4),
-    ).toBe(true);
+    // The guard follows the same packed radius as the puppet.
+    const reference = createMockCanvas();
+    drawShieldBubble(
+      reference.ctx as unknown as CanvasRenderingContext2D,
+      frostSentinel,
+      frostSentinel.radius,
+    );
+    const guardEdge = reference.ctx.bezierCurveTo.mock.calls[0];
+    expect(guardEdge).toBeDefined();
+    expect(ctx.bezierCurveTo.mock.calls).toContainEqual(guardEdge);
 
     // Light miniboss (radius 26, scale 1.3) also renders at 1x body scale with 26 radius
     const miniMock = createMockCanvas();
@@ -2734,10 +2752,8 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       springs,
       1000,
     );
-    const miniScaleCalls = miniMock.ctx.scale.mock.calls as Array<[number, number]>;
-    expect(miniScaleCalls.length).toBe(1);
-    expect(Math.abs(miniScaleCalls[0]![0])).toBeCloseTo(1, 5);
-    expect(Math.abs(miniScaleCalls[0]![1])).toBeCloseTo(1, 5);
+    expect(bodyEntry[1]).toEqual({ id: darkClone.id, radius: 26, worldScales: [[1, 1]] });
+    expect(bodyEntry).toHaveLength(2);
     const miniEllipseCalls = miniMock.ctx.ellipse.mock.calls as Array<
       [number, number, number, number, number, number, number]
     >;

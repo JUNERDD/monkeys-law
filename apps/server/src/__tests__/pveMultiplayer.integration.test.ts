@@ -1729,7 +1729,7 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     for (const route of [
       '/?deck=',
       '/site/missing.webp',
-      '/art/story/start-hero-keyart.webp',
+      '/art/story/start-crownhold.webp',
       '/audio/bgm/bgm-battle.mp3',
       '/assets/game.js',
       '/site/wishes.html',

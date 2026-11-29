@@ -36,6 +36,8 @@ import {
 import type { AnnouncementToast } from '../ui/PhaseBanners.js';
 import { TopRuleBar } from '../ui/TopRuleBar.js';
 import { areHeroDockCardPropsEqual } from '../ui/banners/HeroDockCard.js';
+import { CombatAlertCompactTicker } from '../ui/banners/CombatAlertCompactTicker.js';
+import { PveEventNotice } from '../ui/banners/PveEventNotice.js';
 import type { HeroDockCardProps } from '../ui/banners/HeroDockCard.js';
 import { LobbyDesktopMapStrip } from '../ui/lobby/LobbyDesktopMapStrip.js';
 import { computeFighterStatBars } from '../ui/shared/fighterStats.js';
@@ -204,9 +206,10 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
     expect(html).toContain('/art/events/overdrive_surge.webp');
     expect(html).toContain('Overdrive Surge');
     expect(html).toContain('ACTIVE');
-    expect(html).toContain('style="transform:scaleX(0.45);background:linear-gradient(');
-    expect(html).toContain('style="transform:scaleX(0.7);background:linear-gradient(');
-    const eventPlaques = html.match(/<div style="border-left-color:[^"]+" class="[^"]+"/g) ?? [];
+    expect(html).toContain('style="transform:scaleX(0.45)"');
+    expect(html).toContain('style="transform:scaleX(0.7)"');
+    const eventPlaques =
+      html.match(/<div role="group" aria-label="(?:Meteor Shower|Overdrive Surge)"[^>]*>/g) ?? [];
     expect(eventPlaques).toHaveLength(2);
     for (const plaque of eventPlaques) {
       expect(plaque).not.toContain('va-pop-in');
@@ -914,11 +917,12 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
       pveState: beltPveState,
     });
 
-    // Frameless top-of-screen belt-scroll 4-Hero Party HUD replaces bulky bottom boxes
+    // The local fighter leads the roster and the shared purse appears once.
     expect(enHtml).toContain('data-testid="pve-party-top-hud"');
     expect(enHtml).toContain('top-2.5');
     expect(enHtml).toContain('data-testid="pve-party-hud-cards"');
-    expect(enHtml).toContain('sm:grid-cols-4');
+    expect(enHtml.match(/aria-current="true"/g)).toHaveLength(1);
+    expect(enHtml.match(/data-testid="pve-hero-gold-row"/g)).toHaveLength(1);
     expect(enHtml).toContain('data-testid="pve-hero-card-h1"');
     expect(enHtml).toContain('data-testid="pve-hero-card-h2"');
     expect(enHtml).toContain('data-testid="pve-hero-portrait-frame"');
@@ -932,8 +936,9 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
     expect(enHtml).toContain('aria-valuenow="67" aria-valuemax="100"');
     expect(enHtml).toContain('style="width:67%"');
     expect(enHtml).toContain('aria-valuenow="32" aria-valuemax="100"');
-    expect(enHtml).toContain(`style="width:${(45 / 140) * 100}%;background-color:#BA68C8"`);
-    expect(enHtml).toContain('style="width:73%;background-color:#FFD54F"');
+    expect(enHtml).toContain(`style="width:${(45 / 140) * 100}%"`);
+    expect(enHtml).toContain('style="width:73%"');
+    expect(enHtml).toContain('data-secondary="ultimate"');
     expect(enHtml).toContain('data-testid="pve-hero-gold-row"');
     expect(enHtml).toContain('TurboGoliath &lt;1&gt;');
     expect(enHtml).toContain('VoltBot &lt;2&gt;');
@@ -1036,8 +1041,42 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
     expect(html).toContain('ENRAGED');
     expect(html).toContain('Phase 2/3');
     expect(html).toContain('420 / 780');
-    expect(html).toContain('aria-valuenow="420" aria-valuemax="780"');
-    expect(html).toContain(`style="width:${(420 / 780) * 100}%;background:linear-gradient(`);
+    expect(html).toMatch(/role="progressbar"[^>]*aria-valuenow="420"[^>]*aria-valuemax="780"/);
+    expect(html).toContain(`style="width:${(420 / 780) * 100}%"`);
+  });
+
+  it('composites the event fill inside the clipped field and compact rails', () => {
+    const event: PackedArenaEvent = {
+      id: 'keep-warning',
+      kind: 'overdrive_surge',
+      phase: 'telegraph',
+      progress: 0.375,
+      timeLeftSec: 1.8,
+    };
+    for (const locale of ['en', 'zh-CN'] as const) {
+      const field = renderWithLocale(locale, createElement(PveEventNotice, { event }));
+      const touch = renderWithLocale(
+        locale,
+        createElement(CombatAlertCompactTicker, {
+          phase: 'ROUND_ACTIVE',
+          isBeltScrollHud: true,
+          hasActiveBoss: false,
+          suddenDeath: false,
+          hasOracleProphecy: false,
+          pveState: null,
+          arenaEvents: [event],
+          latestToast: null,
+          connectionState: 'connected',
+          errorBanner: null,
+          onDismissError: () => undefined,
+        }),
+      );
+      for (const hud of [field, touch]) {
+        expect(hud).toContain('/art/events/overdrive_surge.webp');
+        expect(hud).toContain('style="transform:scaleX(0.375)"');
+        expect(hud).not.toContain('style="width:37.5%"');
+      }
+    }
   });
 
   it('caps CombatAlertOverlays to a single latest combat toast banner even when 4 toasts are supplied', () => {

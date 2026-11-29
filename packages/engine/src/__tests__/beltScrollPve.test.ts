@@ -1187,8 +1187,15 @@ describe('2.5D Belt-Scroller, RPG, Spirit Companions, Crossroads & KO Juice', ()
       telegraphSec: 0.5,
       telegraphRemainingSec: 0.01,
     });
-    const boltFx = m.world.events.find((e) => e.k === 'fx' && e.preset === 'lightning');
-    expect(boltFx && boltFx.k === 'fx' ? boltFx.y : NaN).toBeCloseTo(20 - 75 + 200, 1);
+    expect(
+      m.world.events.flatMap((e) =>
+        e.k === 'sfx' || e.k === 'fx' ? [[e.k === 'sfx' ? e.id : e.preset, e.x, e.y]] : [],
+      ),
+    ).toEqual([
+      ['zap', 960, 20 - 75],
+      ['lightning', 960, 20 - 75],
+      ['shockwave', 960, 20 - 75],
+    ]);
 
     h1.y = bp.groundY - h1.radius;
     h1.z = 88;

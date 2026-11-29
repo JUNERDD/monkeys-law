@@ -1,12 +1,10 @@
 import type { BlastZone } from '@monkeys-law/shared';
 import { CANVAS_GOLD } from '../arenaTheme.js';
-import { resolveParticleAtlasMeta } from './particleAtlasResolve.js';
-import type { PooledParticle } from './particleAtlasResolve.js';
+import { CEL_DUST_SLATE, CEL_DUST_TAN } from '../mascot/celArtStyle.js';
 import { computeBlastZoneInwardNormal, initKoAndArcadePreset } from './particlePresetsKo.js';
-import type { ExtendedParticlePreset } from './types.js';
+import type { ExtendedParticlePreset, Particle } from './types.js';
 
-export { computeBlastZoneInwardNormal, resolveParticleAtlasMeta };
-export type { PooledParticle };
+export { computeBlastZoneInwardNormal };
 
 const DEBRIS_PALETTES = {
   debris_stone: ['#94A3B8', '#64748B', '#CBD5E1', '#8C6239'],
@@ -19,7 +17,7 @@ const FROST_COLORS = ['#E0F2FE', '#38BDF8', '#BAE6FD', '#FFFFFF'];
 const PETAL_COLORS = ['#FFB5C2', '#FB7185', '#FFE4E6', '#FDE047'];
 const ULTIMATE_AURA_COLORS = ['#F4C430', '#FEF08A', '#D43B18', '#FF6E4A'];
 
-export function createBlankParticle(): PooledParticle {
+export function createBlankParticle(): Particle {
   return {
     preset: 'sparks',
     x: 0,
@@ -37,21 +35,12 @@ export function createBlankParticle(): PooledParticle {
     endX: 0,
     endY: 0,
     hasEnd: false,
-    atlasSpriteId: null,
-    atlasScale: 1,
-    atlasNoRotate: false,
-    resolvedPreset: undefined,
-    resolvedColor: undefined,
-    resolvedVariant: undefined,
   };
 }
 
-/**
- * Initializes a pre-allocated mutable `Particle` slot in place (zero object allocations)
- * and pre-resolves its 1024x1024 atlas sprite ID once at spawn time.
- */
+/** Resets a slot from the particle pool in place. */
 export function initPresetParticle(
-  out: PooledParticle,
+  out: Particle,
   preset: ExtendedParticlePreset,
   x: number,
   y: number,
@@ -83,6 +72,10 @@ export function initPresetParticle(
   out.endX = 0;
   out.endY = 0;
   out.hasEnd = false;
+  out.exitU = undefined;
+  out.exitV = undefined;
+  out.exitHeld = false;
+  out.lavaWake = undefined;
 
   if (
     initKoAndArcadePreset(
@@ -101,7 +94,6 @@ export function initPresetParticle(
       dirAngleOverride,
     )
   ) {
-    resolveParticleAtlasMeta(out);
     return;
   }
 
@@ -159,7 +151,7 @@ export function initPresetParticle(
       out.vx = cosA * speed;
       out.vy = sinA * speed - 20;
       out.size = 7 + Math.random() * 6;
-      out.color = color ?? '#CBD5E1';
+      out.color = color ?? (out.variant % 3 === 0 ? CEL_DUST_SLATE : CEL_DUST_TAN);
       out.life = 0.34;
       break;
     }
@@ -277,5 +269,4 @@ export function initPresetParticle(
       break;
     }
   }
-  resolveParticleAtlasMeta(out);
 }

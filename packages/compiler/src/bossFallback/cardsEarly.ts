@@ -1,3 +1,4 @@
+import { METEOR_IMPACT_DEBRIS } from '@monkeys-law/shared';
 import type { BossFallbackMutator } from './types.js';
 
 // ---------------------------------------------------------------------------
@@ -246,7 +247,10 @@ export const BOSS_FALLBACK_MUTATORS_EARLY: readonly BossFallbackMutator[] = [
       "  if (ev.entityKind !== 'boss_meteor' || ev.targetType !== 'player') return;",
       '  api.addDamage(ev.targetId, 11);',
       '  api.applyImpulse(ev.targetId, 0, -240);',
-      "  api.spawnParticles(ev.x, ev.y, 'flame', { count: 12, color: '#FB923C' });",
+      ...METEOR_IMPACT_DEBRIS.map(
+        ([preset, color, count]) =>
+          `  api.spawnParticles(ev.x, ev.y, '${preset}', { count: ${count}, color: '${color}' });`,
+      ),
       "  api.playSfx('boom', { x: ev.x, y: ev.y });",
       '  api.destroyEntity(ev.entityId);',
       '};',

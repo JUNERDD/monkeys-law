@@ -2,11 +2,13 @@ import type { PackedPlayer } from '@monkeys-law/shared';
 import { CANVAS_FONT_NAMEPLATE, CANVAS_MINT } from '../arenaTheme.js';
 import { measureCachedTextWidth } from '../canvasRenderUtils.js';
 import { CEL_INK } from './celArtStyle.js';
+import { drawAwakeningBackOverlay, drawAwakeningFrontOverlay } from './mascotAwakeningOverlays.js';
 import {
   drawCombatSlashArc,
   drawHighDamageKnockbackTrail,
   drawMotionAfterimages,
   drawRespawnPlatform,
+  drawSmashChargeAura,
   drawSpecialBurstAura,
   drawUltimateReadyRim,
   drawUltimateSuperAura,
@@ -15,7 +17,7 @@ import {
   drawBossCrown,
   drawBossEnrageAura,
   drawBossPhaseAura,
-  drawDownedReviveRing,
+  drawRescueSignal,
   drawFloatingPveHpBar,
   drawTeamUnderRing,
 } from './mascotPveOverlays.js';
@@ -26,8 +28,8 @@ import {
   drawShieldBubble,
   drawVectorLeaderCrown,
 } from './mascotStatusOverlays.js';
-import { isAttackAction } from './mascotTypes.js';
-import { drawHeroMountAndTitanAura } from './pveCompanionAndLootDraw.js';
+import { isAttackAction, type HandPose } from './mascotTypes.js';
+import { drawTitanWake } from './pveCompanionAndLootDraw.js';
 
 const NAMEPLATE_PILL_HEIGHT = 20;
 const NAMEPLATE_BASE_GAP = 32;
@@ -178,41 +180,80 @@ export function drawAliveActorBackOverlays(
   time: number,
   zOff = 0,
   skipUnderRing = false,
-  reducedMotion = false,
 ): void {
   if (!skipUnderRing) drawTeamUnderRing(ctx, p, visualR, time);
   if (zOff !== 0) {
     ctx.save();
     ctx.translate(0, zOff);
   }
-  if (p.downedReviveProgress !== undefined) drawDownedReviveRing(ctx, p, time);
-  if (!reducedMotion && (p.actionState === 'air_dodge' || p.dashing))
-    drawMotionAfterimages(ctx, p, visualR);
-  if (!reducedMotion && p.actionState === 'hitstun' && p.damagePct >= 75) {
-    drawHighDamageKnockbackTrail(ctx, p, visualR, time);
-  }
+  if (p.downedReviveProgress !== undefined) drawRescueSignal(ctx, p, time);
   if (p.actionState === 'respawn') drawRespawnPlatform(ctx, p, visualR, time);
-  if (p.bossEnraged === true) {
-    drawBossEnrageAura(ctx, p, visualR, time);
-  } else if ((p.role === 'boss' || p.role === 'miniboss') && (p.bossPhase ?? 1) >= 2) {
-    drawBossPhaseAura(ctx, p, visualR, time);
-  }
-
-  const isUltActive = p.actionState === 'ultimate' || (p.ultimateActiveTicks ?? 0) > 0;
-  if (isUltActive) drawUltimateSuperAura(ctx, p, visualR, time);
-  else if ((p.ultimateCharge ?? 0) >= 100) drawUltimateReadyRim(ctx, p, visualR, time);
-
-  if (isAttackAction(p.actionState)) {
-    drawCombatSlashArc(ctx, p, visualR);
-  } else if (
-    p.actionState === 'special' ||
-    p.actionState === 'up_special' ||
-    p.actionState === 'down_special'
-  ) {
-    drawSpecialBurstAura(ctx, p, visualR, time);
-  }
-  if (p.mountKind || (p.titanTicks ?? 0) > 0) drawHeroMountAndTitanAura(ctx, p, visualR, time);
   if (zOff !== 0) ctx.restore();
+}
+
+/** Actor origin and lane scale are applied, with velocity and attack directions still world-aligned. */
+export function drawActorMotionTrails(
+  ctx: CanvasRenderingContext2D,
+  p: PackedPlayer,
+  r: number,
+  time: number,
+  reducedMotion: boolean,
+): void {
+  if (!reducedMotion) {
+    if (p.actionState === 'air_dodge' || p.dashing) drawMotionAfterimages(ctx, p, r);
+    if (p.actionState === 'hitstun' && p.damagePct >= 75)
+      drawHighDamageKnockbackTrail(ctx, p, r, time);
+  }
+  if (isAttackAction(p.actionState)) drawCombatSlashArc(ctx, p, r);
+}
+
+function hasActiveUltimate(p: PackedPlayer): boolean {
+  return p.actionState === 'ultimate' || (p.ultimateActiveTicks ?? 0) > 0;
+}
+
+/** The following two passes share the turn, squash and hand pose of their owner's puppet. */
+export function drawActorPowerBack(
+  ctx: CanvasRenderingContext2D,
+  p: PackedPlayer,
+  r: number,
+  time: number,
+  hand?: HandPose,
+  reducedMotion = false,
+): void {
+  if ((p.titanTicks ?? 0) > 0) drawTitanWake(ctx, p, r, time);
+  if ((p.awakenedTier ?? 0) > 0 || (p.sealAuraMask ?? 0) > 0)
+    drawAwakeningBackOverlay(ctx, p, r, time, reducedMotion);
+  if (p.bossEnraged === true) drawBossEnrageAura(ctx, p, r, time);
+  if (hasActiveUltimate(p)) drawUltimateSuperAura(ctx, p, r, time);
+  const state = p.actionState;
+  if (state === 'smash_charge') drawSmashChargeAura(ctx, p, r, time, hand);
+  else if (state === 'special' || state === 'up_special' || state === 'down_special')
+    drawSpecialBurstAura(ctx, p, r, time, hand);
+}
+
+export function drawActorPowerFront(
+  ctx: CanvasRenderingContext2D,
+  p: PackedPlayer,
+  r: number,
+  time: number,
+  hand?: HandPose,
+  reducedMotion = false,
+): void {
+  if (p.actionState === 'shield') drawShieldBubble(ctx, p, r);
+  else if (p.actionState === 'parry') drawParryGoldRing(ctx, p, r, time);
+  if ((p.role === 'boss' || p.role === 'miniboss') && (p.bossPhase ?? 1) >= 2) {
+    drawBossPhaseAura(ctx, p, r, time);
+  }
+  if ((p.ultimateCharge ?? 0) >= 100 || hasActiveUltimate(p))
+    drawUltimateReadyRim(ctx, p, r, time, hand);
+  if (
+    (p.awakenedTier ?? 0) > 0 ||
+    (p.sealAuraMask ?? 0) > 0 ||
+    (p.cutscenePose ?? 0) > 0 ||
+    (p.veilGlitchPct ?? 0) > 0.01
+  ) {
+    drawAwakeningFrontOverlay(ctx, p, r, time, hand, reducedMotion);
+  }
 }
 
 export function drawAliveActorFrontOverlays(
@@ -228,9 +269,7 @@ export function drawAliveActorFrontOverlays(
     ctx.save();
     ctx.translate(0, zOff);
   }
-  if (p.actionState === 'shield') drawShieldBubble(ctx, p, visualR);
-  else if (p.actionState === 'parry') drawParryGoldRing(ctx, p, visualR, time);
-  else if (p.actionState === 'dizzy') drawDizzyStars(ctx, p, visualR, time);
+  if (p.actionState === 'dizzy') drawDizzyStars(ctx, p, visualR, time);
 
   const isLeader =
     !pveActor &&

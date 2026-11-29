@@ -1,4 +1,4 @@
-import { clamp } from '@monkeys-law/shared';
+import { clamp, getPlatformSurfaceYAtX } from '@monkeys-law/shared';
 import type {
   PackedArena,
   PackedEntity,
@@ -9,6 +9,7 @@ import type {
 import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
+import { isBeltCollisionFloor } from '../props/platformCommon.js';
 import { getActorVisualOffset } from '../mascotDraw.js';
 import type { MascotSpringStore } from '../mascotDraw.js';
 import type { ArenaCamera } from './arenaCamera.js';
@@ -21,6 +22,18 @@ const scratchShadowPlatforms: PackedPlatform[] = [];
 
 function readDepthZ(obj: { readonly z?: number }, hasBeltPlane: boolean): number {
   return hasBeltPlane && typeof obj.z === 'number' && Number.isFinite(obj.z) ? obj.z : 0;
+}
+
+/** Light has no cast shadow. Resting items already paint contact at their actual feet. */
+function castsEntityShadow(ent: PackedEntity): boolean {
+  if (ent.shape === 'beam' || ent.shape === 'column') return false;
+  if (ent.pickupKind || ent.lootKind) return ent.vy !== 0;
+  return (
+    ent.visualKind !== 'lightning_bolt' &&
+    ent.visualKind !== 'rail_beam' &&
+    ent.visualKind !== 'solar_beam' &&
+    ent.visualKind !== 'magma_geyser'
+  );
 }
 
 function drawShadowBelow(
@@ -36,7 +49,7 @@ function drawShadowBelow(
   let bestY = Infinity;
   for (let i = 0; i < scratchShadowPlatforms.length; i++) {
     const p = scratchShadowPlatforms[i]!;
-    const top = p.y - p.h * 0.5;
+    const top = getPlatformSurfaceYAtX(p, x);
     if (x >= p.x - p.w * 0.5 + 4 && x <= p.x + p.w * 0.5 - 4 && top >= bottomY - 8 && top < bestY) {
       bestY = top;
     }
@@ -181,7 +194,7 @@ export function drawLayer3PlatformShadows(
     for (let i = 0; i < platforms.length; i++) {
       const p = platforms[i]!;
       if (p.state === 'broken' || p.kind === 'breakable_wall') continue;
-      if (beltPlane && p.kind === 'solid' && Math.abs(p.y - beltPlane.groundY) <= 48) continue;
+      if (beltPlane && isBeltCollisionFloor(p, beltPlane.groundY)) continue;
       if (isOutsideViewport(viewport, p.x, p.y, p.w * 0.5, p.h * 0.5 + 260)) continue;
       scratchShadowPlatforms.push(p);
     }
@@ -192,6 +205,7 @@ export function drawLayer3PlatformShadows(
       const hasBelt = beltPlane !== null;
       ctx.fillStyle = '#100D0A';
       for (const prop of props) {
+        if (prop.vy === 0) continue;
         drawShadowBelow(
           ctx,
           prop.x,
@@ -203,6 +217,7 @@ export function drawLayer3PlatformShadows(
         );
       }
       for (const ent of entities) {
+        if (!castsEntityShadow(ent)) continue;
         drawShadowBelow(
           ctx,
           ent.x,

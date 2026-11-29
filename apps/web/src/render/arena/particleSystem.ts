@@ -234,9 +234,9 @@ export class ParticleSystem {
     color?: string,
     dirAngle?: number,
     maxPerCall = 18,
-  ): void {
+  ): Particle | undefined {
     if (this.koReserveCap <= 0) {
-      return;
+      return undefined;
     }
     const koDensity =
       this.koReserveCap >= KO_RESERVE_HIGH
@@ -250,7 +250,7 @@ export class ParticleSystem {
     opts.blastZone = this.blastZone;
     opts.dirAngle = dirAngle;
     opts.maxPerCall = maxPerCall;
-    spawnParticlesIntoPool(
+    return spawnParticlesIntoPool(
       this.koParticles,
       this.koFreeList,
       preset,
@@ -305,8 +305,21 @@ export class ParticleSystem {
     }
   }
 
-  draw(ctx: CanvasRenderingContext2D, viewport?: WorldBounds): void {
-    drawParticlesAndFloats(ctx, this.particles, this.floatingTexts, viewport, this.koParticles);
+  draw(
+    ctx: CanvasRenderingContext2D,
+    viewport?: WorldBounds,
+    visible?: WorldBounds,
+    lavaY?: number | null,
+  ): void {
+    drawParticlesAndFloats(
+      ctx,
+      this.particles,
+      this.floatingTexts,
+      viewport,
+      this.koParticles,
+      visible,
+      lavaY,
+    );
   }
 
   clear(): void {

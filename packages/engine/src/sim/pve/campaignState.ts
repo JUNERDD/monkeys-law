@@ -39,7 +39,7 @@ import { spawnMissionAllyIfConfigured } from './enemyRigState.js';
 import { cloneBountyProgress } from './pveTownBuffsAndBounties.js';
 import { cloneHeroProgress, ensureHeroProgress, syncHeroCombatStats } from './rpgStats.js';
 
-export const REVIVE_RING_RADIUS = 96;
+export { REVIVE_RING_RADIUS } from '@monkeys-law/shared';
 export const ORACLE_PROXIMITY_RADIUS = 88;
 export const MERCY_COURIER_DURATION_SEC = 12;
 export const MERCY_COURIER_DROP_INTERVAL_SEC = 10;

@@ -18,8 +18,8 @@ describe('resolveAssetUrl & cross-origin CDN helpers', () => {
       '/art/fighters/fighter-bramble.webp',
     );
     expect(resolveAssetUrl('/audio/bgm/bgm-lobby.mp3')).toBe('/audio/bgm/bgm-lobby.mp3');
-    expect(resolveAssetImgProps('/art/story/start-hero-keyart.webp')).toEqual({
-      src: '/art/story/start-hero-keyart.webp',
+    expect(resolveAssetImgProps('/art/story/start-crownhold.webp')).toEqual({
+      src: '/art/story/start-crownhold.webp',
     });
   });
 

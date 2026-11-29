@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { LocalizedText } from './providers.js';
+import type { ParticlePreset } from './sensory/events.js';
 
 // ---------------------------------------------------------------------------
 // Semantic Visual Shapes, Phases & Silhouettes (Entities & Zones)
@@ -9,6 +10,9 @@ export const VISUAL_SHAPES = ['circle', 'rect', 'beam', 'cone', 'column', 'polyg
 export type VisualShape = (typeof VISUAL_SHAPES)[number];
 export const VisualShapeSchema = z.enum(VISUAL_SHAPES);
 
+/** Vertical distance between an Overdrive field's center and its chosen surface. */
+export const OVERDRIVE_BEACON_LIFT = 40;
+
 /** The warning markers and their damaging shapes use the same ground anchor. */
 export const MAGMA_GEYSER_GEOMETRY = {
   markerOffsetY: -12,
@@ -17,6 +21,12 @@ export const MAGMA_GEYSER_GEOMETRY = {
   height: 620,
 } as const;
 export const METEOR_IMPACT_GEOMETRY = { markerOffsetY: -10, blastRadius: 110 } as const;
+export const METEOR_IMPACT_DEBRIS = [
+  ['debris_stone', '#F59A5F', 5],
+  ['flame', '#F98544', 2],
+  ['smoke', '#736873', 3],
+  ['shockwave', '#D39A73', 1],
+] as const satisfies readonly (readonly [ParticlePreset, string, number])[];
 
 /** Several non-electrical boss attacks also use the lightning column projectile. */
 export function isThunderColumnTag(tag: string | null | undefined): boolean {

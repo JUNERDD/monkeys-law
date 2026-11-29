@@ -1,6 +1,7 @@
-import { clamp } from '@monkeys-law/shared';
+import { clamp, getPlatformSurfaceYAtX } from '@monkeys-law/shared';
 import type { EnemyArchetypeId, FighterId, PackedArena } from '@monkeys-law/shared';
 import { CEL_DUST_TAN } from '../mascot/celArtStyle.js';
+import { isBeltCollisionFloor } from '../props/platformCommon.js';
 import { readArenaBeltPlane } from './beltScrollBackdrop.js';
 import { drawDeathEchoSlots } from './deathEchoDraw.js';
 import type { GroundDecalPool } from './groundDecalPool.js';
@@ -12,9 +13,12 @@ export const MAX_DEATH_ECHOES = 20;
 const CORPSE_FLAT_REST_SEC = 0.9;
 const MAX_AIRBORNE_FALL_SEC = 0.72;
 
-export type DeathEchoMode = 'minion_ragdoll' | 'boss_cataclysm' | 'star_twinkle';
+export type DeathEchoMode = 'minion_ragdoll' | 'boss_cataclysm' | 'star_twinkle' | 'ring_out';
 
 export interface DeathEchoSlot {
+  exitU?: number;
+  exitV?: number;
+  followsFallingActor?: boolean;
   active: boolean;
   mode: DeathEchoMode;
   x: number;
@@ -66,9 +70,9 @@ function findBounceSurfaceY(
   for (let i = 0; i < arena.platforms.length; i++) {
     const plat = arena.platforms[i]!;
     if (plat.state === 'broken' || plat.kind === 'breakable_wall') continue;
-    if (belt && plat.kind === 'solid' && Math.abs(plat.y - belt.groundY) <= 48) continue;
+    if (belt && isBeltCollisionFloor(plat, belt.groundY)) continue;
     const halfW = plat.w * 0.5;
-    const topY = plat.y - plat.h * 0.5;
+    const topY = getPlatformSurfaceYAtX(plat, x);
     if (
       x >= plat.x - halfW &&
       x <= plat.x + halfW &&
@@ -153,18 +157,27 @@ export class DeathEchoPool {
 
     const isBoss = input.mode === 'boss_cataclysm';
     const isStar = input.mode === 'star_twinkle';
+    const isRingOut = input.mode === 'ring_out';
     const launchDir = Math.abs(input.vx) > 25 ? Math.sign(input.vx) : -input.facing;
 
     slot.active = true;
     slot.mode = input.mode;
+    slot.exitU = slot.exitV = undefined;
+    slot.followsFallingActor = false;
     slot.x = input.x;
     slot.y = input.y;
-    slot.vx = isBoss ? 0 : isStar ? input.vx * 0.2 : clamp(input.vx, -500, 500) || launchDir * 220;
+    slot.vx = isBoss
+      ? 0
+      : isStar || isRingOut
+        ? clamp(input.vx * 0.18, -155, 155)
+        : clamp(input.vx, -500, 500) || launchDir * 220;
     slot.vy = isBoss
       ? 0
-      : isStar
-        ? Math.min(-60, input.vy * 0.2)
-        : Math.min(-195, clamp(input.vy, -460, -175));
+      : isRingOut
+        ? clamp(input.vy * 0.18, -175, 175)
+        : isStar
+          ? clamp(input.vy * 0.18, -200, -60)
+          : Math.min(-195, clamp(input.vy, -460, -175));
     slot.radius = Math.max(14, input.radius);
     slot.fighterId = input.fighterId;
     slot.enemyKind = input.enemyKind ?? null;
@@ -172,7 +185,7 @@ export class DeathEchoPool {
     slot.facing = input.facing;
     slot.age = 0;
     slot.freezeSec = isBoss ? 0.11 : isStar ? 0 : 0.045;
-    slot.duration = isBoss ? 1.2 : isStar ? 0.42 : MAX_AIRBORNE_FALL_SEC;
+    slot.duration = isBoss ? 1.2 : isStar ? 0.6 : isRingOut ? 0.42 : MAX_AIRBORNE_FALL_SEC;
     slot.rotation = 0;
     slot.spin = isBoss ? 0 : (launchDir >= 0 ? 1 : -1) * 13.5;
     slot.bounces = 0;
@@ -244,7 +257,7 @@ export class DeathEchoPool {
         continue;
       }
 
-      if (s.mode === 'star_twinkle') {
+      if (s.mode === 'star_twinkle' || s.mode === 'ring_out') {
         s.x += s.vx * dtSec;
         s.y += s.vy * dtSec;
         if (s.age >= s.duration) {
@@ -311,9 +324,14 @@ export class DeathEchoPool {
     }
   }
 
-  draw(ctx: CanvasRenderingContext2D, nowMs: number, viewport?: WorldBounds): void {
+  draw(
+    ctx: CanvasRenderingContext2D,
+    nowMs: number,
+    viewport?: WorldBounds,
+    visible?: WorldBounds,
+  ): void {
     if (this.activeCount === 0) return;
-    drawDeathEchoSlots(ctx, this.slots, nowMs, viewport);
+    drawDeathEchoSlots(ctx, this.slots, nowMs, viewport, visible);
   }
 
   clear(): void {

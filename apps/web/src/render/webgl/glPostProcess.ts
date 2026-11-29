@@ -7,6 +7,7 @@ import {
   allocateBloomTargetsSafely,
   createPostProcessCoreResources,
   destroyBloomTargets,
+  findSameFrameShockwave,
   packShockwavesIntoUniforms,
   resizeBloomTargets,
   uploadCompositeTintAndVignette,
@@ -33,7 +34,7 @@ const SW_STRIDE = SHOCKWAVE_STRIDE;
 const CHROMA_DECAY_SEC = 0.18;
 
 /**
- * Half-res Emissive FBO + 2-pass Dual-Kawase bloom + up to 4 concurrent radial shockwaves
+ * Half-res Emissive FBO + 2-pass Dual-Kawase bloom + up to 4 concurrent directional shockwaves
  * + KO/heavy-hit chromatic aberration punch + fast single-pass blit fallback below `'high'`.
  */
 export class GlPostProcessPipeline implements PostProcessEventTarget {
@@ -163,21 +164,34 @@ export class GlPostProcessPipeline implements PostProcessEventTarget {
     strength = 0.028,
     thickness = 0.045,
     rimGlow = 0.55,
+    dirX = 0,
+    dirY = 0,
   ): void {
-    const freeIdx = this.swActive.indexOf(0);
-    const idx = freeIdx >= 0 ? freeIdx : this.shockwaveCursor;
-    this.shockwaveCursor = (idx + 1) % MAX_SHOCKWAVES;
+    const speed = Math.hypot(dirX, dirY);
+    const axisX = speed > 0.001 ? dirX / speed : 0;
+    const axisY = speed > 0.001 ? dirY / speed : 0;
+    let idx = findSameFrameShockwave(this.swActive, this.swSlots, wx, wy, axisX, axisY);
+    const fresh = idx < 0;
+    if (fresh) {
+      idx = this.swActive.indexOf(0);
+      if (idx < 0) idx = this.shockwaveCursor;
+      this.shockwaveCursor = (idx + 1) % MAX_SHOCKWAVES;
+    }
     const off = idx * SW_STRIDE;
     this.swActive[idx] = 1;
     this.swSlots[off] = wx;
     this.swSlots[off + 1] = wy;
     this.swSlots[off + 2] = 0;
-    this.swSlots[off + 3] = Math.max(0.08, durationSec);
+    this.swSlots[off + 3] = Math.max(fresh ? 0.08 : this.swSlots[off + 3]!, durationSec);
     this.swSlots[off + 4] = 0.018;
-    this.swSlots[off + 5] = endRad;
-    this.swSlots[off + 6] = strength;
-    this.swSlots[off + 7] = thickness;
-    this.swRimGlow[idx] = rimGlow;
+    this.swSlots[off + 5] = fresh ? endRad : Math.max(this.swSlots[off + 5]!, endRad);
+    this.swSlots[off + 6] = fresh ? strength : Math.max(this.swSlots[off + 6]!, strength);
+    this.swSlots[off + 7] = fresh ? thickness : Math.max(this.swSlots[off + 7]!, thickness);
+    this.swRimGlow[idx] = fresh ? rimGlow : Math.max(this.swRimGlow[idx]!, rimGlow);
+    if (fresh || axisX !== 0 || axisY !== 0) {
+      this.swSlots[off + 8] = axisX;
+      this.swSlots[off + 9] = axisY;
+    }
   }
 
   triggerChromaticPunch(strength: number, durationSec = CHROMA_DECAY_SEC): void {

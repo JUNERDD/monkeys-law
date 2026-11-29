@@ -1,7 +1,6 @@
 import { clamp } from '@monkeys-law/shared';
 import type { PackedPlayer } from '@monkeys-law/shared';
-import { CEL_INK } from './celArtStyle.js';
-import { drawCelFourPointStar, strokeCelContour } from './celDetailPrimitives.js';
+import { drawImpactFlare } from '../arena/impactFlareDraw.js';
 import { actorAttackDrive, type MascotSpringState } from './mascotTypes.js';
 
 /** Shift the body around a planted foot through anticipation, contact and recovery. */
@@ -39,46 +38,35 @@ export function drawActorContact(
   const extent = Math.min(34, radius * (0.4 + 0.28 * strength));
   ctx.save();
   ctx.translate(spring.contactX, spring.contactY);
+  ctx.globalAlpha *= Math.min(1, remaining * 2.5);
   if (spring.contactDirectional) {
     ctx.rotate(spring.impactAngle);
     ctx.translate(-radius * 0.86, 0);
+    const linger = 1 - remaining;
+    if (!reducedMotion) ctx.scale(1 + 0.22 * linger, 1 - 0.24 * linger);
+    const hot = !reducedMotion && strength > 0.65;
+    drawImpactFlare(
+      ctx,
+      extent * (reducedMotion ? 0.57 : 0.95),
+      hot ? '#FFB254' : '#FFE7A3',
+      reducedMotion ? 0 : strength * remaining,
+    );
   } else {
+    // With no launch direction, the short crease stays at the original shoulder contact.
     ctx.translate(0, -radius * 0.86);
-  }
-  ctx.globalAlpha *= Math.min(1, remaining * 2.5);
-  if (reducedMotion || !spring.contactDirectional) {
-    drawCelFourPointStar(ctx, 0, 0, extent * 0.56, '#FFE7A3', 2);
-    ctx.restore();
-    return;
-  }
-
-  const linger = 1 - remaining;
-  ctx.scale(1 + 0.22 * linger, 1 - 0.24 * linger);
-  ctx.fillStyle = strength > 0.65 ? '#FFB254' : '#FFE7A3';
-  ctx.beginPath();
-  ctx.moveTo(extent * 0.82, 0);
-  ctx.lineTo(extent * 0.12, extent * 0.19);
-  ctx.lineTo(-extent * 0.38, extent * 0.93);
-  ctx.lineTo(-extent * 0.32, extent * 0.16);
-  ctx.lineTo(-extent * 1.52, -extent * 0.13);
-  ctx.lineTo(-extent * 0.35, -extent * 0.25);
-  ctx.lineTo(-extent * 0.72, -extent * 0.94);
-  ctx.lineTo(extent * 0.12, -extent * 0.25);
-  ctx.closePath();
-  ctx.fill();
-  strokeCelContour(ctx, 2.4);
-  drawCelFourPointStar(ctx, 0, 0, extent * 0.42, '#FFF8DF', 0);
-  if (strength > 0.65) {
-    const distance = extent * (1.18 + linger * 0.42);
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
+    ctx.fillStyle = '#FFE7A3';
     ctx.beginPath();
-    ctx.moveTo(-distance, -extent * 0.53);
-    ctx.lineTo(-distance - extent * 0.42, -extent * 0.69);
-    ctx.moveTo(-distance * 0.74, extent * 0.48);
-    ctx.lineTo(-distance * 0.98, extent * 0.76);
-    ctx.stroke();
+    ctx.moveTo(-extent * 0.64, extent * 0.16);
+    ctx.bezierCurveTo(
+      -extent * 0.4,
+      -extent * 0.33,
+      extent * 0.31,
+      -extent * 0.34,
+      extent * 0.54,
+      0,
+    );
+    ctx.quadraticCurveTo(extent * 0.04, -extent * 0.19, -extent * 0.64, extent * 0.16);
+    ctx.fill();
   }
   ctx.restore();
 }
