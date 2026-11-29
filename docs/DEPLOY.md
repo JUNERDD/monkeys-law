@@ -115,7 +115,11 @@ location / {
 
 ## 5. Desktop distribution
 
-Run `pnpm desktop:package` on the target platform to create an installer under `apps/desktop/dist/`. Distribute the installer through your release channel. It includes the renderer, fonts, art, music and offline simulation. The installer and multiplayer service can be deployed independently. When changing the shared protocol, keep deployed clients compatible or coordinate the releases.
+Download the macOS, Windows and Debian/Ubuntu installers from [GitHub Releases](https://github.com/JUNERDD/monkeys-law/releases/latest). Each installer includes the renderer, fonts, art, music and offline simulation. While the repository is private, downloads require a GitHub account with read access.
+
+To ship a new version, update `version` in `apps/desktop/package.json` through a PR. After the change reaches `main` and all three packaged clients pass their launch checks, CI publishes those exact Actions artifacts as installers under the tag `v<version>`. A later build with the same version preserves the published files. If an upload is interrupted, rerun the failed release job on its original workflow run. Versions with a prerelease suffix are marked as prereleases.
+
+For a local build, run `pnpm desktop:package` on the target platform. The installer appears in `apps/desktop/dist/`. The multiplayer service deploys independently. When changing the shared protocol, keep deployed clients compatible or coordinate the releases.
 
 Configure the client's default multiplayer service with `MONKEYS_LAW_SERVER_URL` at launch. Use HTTPS for remote services or a loopback HTTP origin during development. Room and deck links redirect to the registered desktop URL scheme and carry the original service address. Forward the public Host header through a reverse proxy so invitations route guests to that same service. Guests can accept a self-hosted invitation from the standard client.
 

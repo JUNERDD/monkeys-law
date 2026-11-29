@@ -106,6 +106,24 @@ jobs:
             apps/desktop/dist/*.exe
             apps/desktop/dist/*.deb
 
+  release:
+    name: Publish desktop installers to Releases
+    needs: desktop
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish the verified desktop version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish-desktop-release.sh
+
   deploy:
     name: Deploy to Render
     needs: [verify, desktop]
