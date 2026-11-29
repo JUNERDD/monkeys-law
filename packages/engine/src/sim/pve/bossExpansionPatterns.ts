@@ -48,14 +48,7 @@ export function executeExpansionBossPattern(
     case 'brigand_weld': {
       if (pattern === 0) {
         boss.vx = dir * (480 + phase * 65);
-        cb.fireSlam(
-          world,
-          boss,
-          events,
-          175 + phase * 20,
-          Math.round(16 * boss.pveDamageMult),
-          '#F97316',
-        );
+        cb.fireSlam(world, boss, events, 175 + phase * 20, 16, '#F97316');
       } else if (pattern === 1) {
         const count = phase >= 2 ? 3 : 2;
         for (let b = 0; b < count; b++) {
@@ -78,7 +71,7 @@ export function executeExpansionBossPattern(
             emoji: '💣',
             ttl: 1.7,
             tag: 'weld_rivet_bomb',
-            damage: Math.round(14 * boss.pveDamageMult),
+            damage: 14,
             baseKb: 250,
             kbScaling: 185,
             blastRadius: 96,
@@ -95,7 +88,7 @@ export function executeExpansionBossPattern(
           target.z,
           '#F97316',
           '⚓',
-          Math.round(17 * boss.pveDamageMult),
+          17,
           'weld_harpoon_drop',
         );
       }
@@ -146,7 +139,7 @@ export function executeExpansionBossPattern(
           target.z,
           '#5EEAD4',
           '✨',
-          Math.round(15 * boss.pveDamageMult),
+          15,
           'mirage_echo_pillar',
         );
       }
@@ -161,7 +154,7 @@ export function executeExpansionBossPattern(
           dir,
           '#FACC15',
           '⚖️',
-          Math.round(18 * boss.pveDamageMult),
+          18,
           'qasim_scale_beam',
           'GOLDEN TOLL',
           '金秤税光',
@@ -169,14 +162,7 @@ export function executeExpansionBossPattern(
       } else if (pattern === 1) {
         cb.fireFan(world, boss, target, phase >= 2 ? 3 : 2, '#FACC15', '🪙');
       } else {
-        cb.fireSlam(
-          world,
-          boss,
-          events,
-          180 + phase * 18,
-          Math.round(16 * boss.pveDamageMult),
-          '#FACC15',
-        );
+        cb.fireSlam(world, boss, events, 180 + phase * 18, 16, '#FACC15');
       }
       return true;
     }
@@ -193,7 +179,7 @@ export function executeExpansionBossPattern(
           target.z,
           '#A3E635',
           '🔔',
-          Math.round(17 * boss.pveDamageMult),
+          17,
           'auditor_bell_toll',
         );
         if (phase >= 2) {
@@ -205,12 +191,12 @@ export function executeExpansionBossPattern(
             target.z,
             '#A3E635',
             '🔔',
-            Math.round(15 * boss.pveDamageMult),
+            15,
             'auditor_bell_toll',
           );
         }
       } else {
-        cb.fireSlam(world, boss, events, 165, Math.round(15 * boss.pveDamageMult), '#A3E635');
+        cb.fireSlam(world, boss, events, 165, 15, '#A3E635');
         if (world.players.length < MAX_ACTIVE_COMBATANTS - 1) {
           spawnPveActor(world, {
             archetypeId: 'crypt_thrall',
@@ -229,14 +215,7 @@ export function executeExpansionBossPattern(
     case 'justiciar_vow': {
       if (pattern === 0) {
         boss.vx = dir * (540 + phase * 75);
-        cb.fireSlam(
-          world,
-          boss,
-          events,
-          155 + phase * 16,
-          Math.round(16 * boss.pveDamageMult),
-          '#F59E0B',
-        );
+        cb.fireSlam(world, boss, events, 155 + phase * 16, 16, '#F59E0B');
       } else if (pattern === 1) {
         cb.fireFan(world, boss, target, phase >= 2 ? 4 : 2, '#F59E0B', '⚔️');
       } else {
@@ -246,7 +225,7 @@ export function executeExpansionBossPattern(
           dir,
           '#F59E0B',
           '⚖️',
-          Math.round(19 * boss.pveDamageMult),
+          19,
           'solenne_edict_cleave',
           'OBSIDIAN DECREE',
           '黑曜裁决',
@@ -264,14 +243,14 @@ export function executeExpansionBossPattern(
             dir,
             '#DC2626',
             '📜',
-            Math.round((18 + phase * 2) * boss.pveDamageMult),
+            18 + phase * 2,
             'vellum_redaction_beam',
             'REDACTION EDICT',
             '红笔删裁',
           );
         } else {
           boss.vx = dir * 500;
-          cb.fireSlam(world, boss, events, 170, Math.round(16 * boss.pveDamageMult), '#DC2626');
+          cb.fireSlam(world, boss, events, 170, 16, '#DC2626');
         }
       } else if (pattern === 1) {
         cb.fireFan(world, boss, target, phase >= 3 ? 5 : phase === 2 ? 4 : 2, '#DC2626', '🖋️');
@@ -286,7 +265,7 @@ export function executeExpansionBossPattern(
             target.z,
             phase >= 3 ? '#F5F0E1' : '#DC2626',
             phase >= 3 ? '✦' : '📜',
-            Math.round((16 + phase * 2) * boss.pveDamageMult),
+            16 + phase * 2,
             'vellum_collapse_pillar',
           );
         }

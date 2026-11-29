@@ -256,6 +256,7 @@ export function spawnEngineProjectile(world: WorldState, entity: EntityState): b
   if (entity.ownerPlayerId) {
     const owner = findPlayer(world, entity.ownerPlayerId);
     if (owner) {
+      if (world.pve) entity.pveDamageMult = owner.pveDamageMult;
       if (entity.ownerTeam === undefined) {
         entity.ownerTeam = owner.team;
       }

@@ -1,5 +1,6 @@
-import { clamp, getDifficultyPreset } from '@monkeys-law/shared';
+import { clamp } from '@monkeys-law/shared';
 import { ingestPlayerInputForPlayer } from '../physics/inputIngestion.js';
+import { isActionBusy } from '../physics/playerActions.js';
 import type { PlayerInput, PlayerState, WorldState } from '../world.js';
 import { steerAroundBeltCover } from './beltCover.js';
 import {
@@ -7,6 +8,7 @@ import {
   findBeltSquadGuide,
   findNearestHostile,
   findRecoveryPlatform,
+  getBotTuning,
   makeBotInput,
 } from './helpers.js';
 import { applyOffensiveMixups } from './offense.js';
@@ -85,11 +87,16 @@ function decideBotInput(world: WorldState, bot: PlayerState, rng: () => number):
 
   if (
     nearest &&
+    (bot.canHitCancel ||
+      (!isActionBusy(bot.actionState) && world.matchTick >= bot.botNextAttackTick)) &&
     !targets.downedAlly &&
     !targets.targetItem &&
     (!targets.targetProp || nearestDist < 90)
   ) {
     applyOffensiveMixups(bot, ctx, nearest, nearestDist, draft, rng);
+    if (draft.attack || draft.special || draft.downSkill || draft.ultimate || draft.throwItem) {
+      bot.botNextAttackTick = world.matchTick + ctx.tuning.attackIntervalTicks;
+    }
   }
 
   return makeBotInput(bot, {
@@ -137,33 +144,25 @@ export function stepBots(world: WorldState): void {
   if (world.phase !== 'LOBBY_WARMUP' && world.phase !== 'ROUND_ACTIVE') {
     return;
   }
-  const baseInterval = Math.max(1, getDifficultyPreset(world.difficulty).bot.decisionIntervalTicks);
   for (let i = 0; i < world.players.length; i++) {
     const p = world.players[i];
     if (!p || !p.isBot || p.lifecycle !== 'ALIVE') {
       continue;
     }
+    const baseInterval = getBotTuning(world, p).decisionIntervalTicks;
     const interval = p.bossEnraged ? Math.max(1, baseInterval - 1) : baseInterval;
-    const mustThinkNow =
-      interval <= 1 ||
-      !p.botLastInput ||
-      p.botDecisionTick < 0 ||
-      world.matchTick - p.botDecisionTick >= interval ||
-      p.actionState === 'ledge_hang' ||
-      p.actionState === 'smash_charge' ||
-      p.hitstunTicks > 0 ||
-      p.canHitCancel;
+    const prev = p.botLastInput;
 
-    if (mustThinkNow) {
+    if (!prev || world.matchTick - p.botDecisionTick >= interval) {
       const botInput = computeBotInput(world, p, world.botRng);
       p.botLastInput = botInput;
       p.botDecisionTick = world.matchTick;
       ingestPlayerInputForPlayer(world, p, botInput);
     } else {
-      const prev = p.botLastInput!;
       HELD_BOT_INPUT.seq = p.lastAckSeq + 1;
       HELD_BOT_INPUT.moveX = clamp(prev.moveX, -1, 1);
       HELD_BOT_INPUT.moveY = clamp(prev.moveY, -1, 1);
+      HELD_BOT_INPUT.attack = p.actionState === 'smash_charge' && prev.attack;
       HELD_BOT_INPUT.shield = prev.shield;
       HELD_BOT_INPUT.aimX = prev.aimX ?? p.facing;
       HELD_BOT_INPUT.aimY = prev.aimY ?? 0;

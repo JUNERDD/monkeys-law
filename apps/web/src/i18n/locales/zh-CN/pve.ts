@@ -15,7 +15,7 @@ export const ZH_CN_PVE_MESSAGES: PveMessages = {
     modeSideQuestDesc: '10 个可选与二周目裂隙试炼任务，赢取传说遗物并解锁挑战者斗士。',
     difficultyLabel: '难度等级',
     difficultyAria: '选择难度等级',
-    difficultyTooltip: (botSummary, pveSummary) => `电脑：${botSummary} · 战役：${pveSummary}`,
+    allyDifficulty: '所有难度下，电脑队友都使用标准档战术。',
     chaptersHeading: '碎冠纪元 · 合作剧情战役',
     chaptersAria: '选择战役章节',
     sideQuestsHeading: '可选支线试炼任务',

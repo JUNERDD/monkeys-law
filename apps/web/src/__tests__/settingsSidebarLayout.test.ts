@@ -43,6 +43,38 @@ function makeDrawerProps(overrides: Partial<LobbySetupDrawerProps> = {}): LobbyS
 }
 
 describe('Settings Modal Left-Sidebar Navigation Layout', () => {
+  it('shows the confirmed tier and explains the selected mode when a host picks difficulty', () => {
+    for (const locale of ['en', 'zh-CN'] as const) {
+      const msg = getMessages(locale);
+      for (const matchMode of ['standard', 'pve_campaign'] as const) {
+        const onSelectDifficulty = vi.fn();
+        const roomState = makeRoomState({
+          config: { ...DEFAULT_ROOM_CONFIG, matchMode, difficulty: 'hard' },
+        });
+        const tree = captureElementTree(locale, () =>
+          createElement(LobbySetupDrawer, makeDrawerProps({ roomState, onSelectDifficulty })),
+        );
+        const group = findElements(
+          tree,
+          (el) => el.props['aria-label'] === msg.pve.difficultyAria,
+        )[0];
+        const options = findElements(group, (el) => el.props['role'] === 'radio');
+        const checked = options.filter((el) => el.props['aria-checked']);
+        expect(checked.map(extractNodeText)).toEqual([msg.difficulties.hard.name]);
+        const nightmare = options.find(
+          (el) => extractNodeText(el) === msg.difficulties.nightmare.name,
+        )!;
+        (nightmare.props['onClick'] as () => void)();
+        expect(onSelectDifficulty).toHaveBeenCalledWith('nightmare');
+        const text = extractNodeText(tree);
+        expect(text).toContain(
+          msg.difficulties.hard[matchMode === 'standard' ? 'botSummary' : 'pveSummary'],
+        );
+        expect(text.includes(msg.pve.allyDifficulty)).toBe(matchMode === 'pve_campaign');
+      }
+    }
+  });
+
   it('renders modal dialog shell with sidebar navigation, vertical tablist, section header, and linked tabpanel', () => {
     const html = renderWithLocale('en', createElement(LobbySetupDrawer, makeDrawerProps()));
     const enMsg = getMessages('en');

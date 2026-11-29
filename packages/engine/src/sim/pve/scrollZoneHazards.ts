@@ -1,6 +1,7 @@
 import {
   DT,
   clamp,
+  getDifficultyPreset,
   getPveScrollStage,
   type EnemyArchetypeId,
   type PveScrollZoneDef,
@@ -81,7 +82,7 @@ export function stepBeltZoneHazard(world: WorldState, zone: PveScrollZoneDef): v
   if (!pve || !bp || !zone.hazard || zone.hazard === 'none') {
     return;
   }
-  pve.scrollZoneHazardTimer -= DT;
+  pve.scrollZoneHazardTimer -= DT * getDifficultyPreset(world.difficulty).pve.hazardFrequencyMult;
   if (pve.scrollZoneHazardTimer > 0) {
     return;
   }

@@ -10,13 +10,16 @@ import {
   CircuitBreaker,
   MatchMachine,
   ResourceQuotaTracker,
+  applyCombatHit,
   assertWorldFinite,
   computeBotInput,
+  createEmptyTickPhysicsEvents,
   createPlayerState,
   createStageItemEntity,
   createWorld,
   populateMapLayout,
   stepArenaEvents,
+  stepBots,
   stepSimulation,
 } from '../index.js';
 
@@ -83,6 +86,57 @@ function runSeededBotMatch(difficulty: DifficultyLevel, seed: number, ticks = 36
 }
 
 describe('4-Tier Selectable Difficulty AI (casual | normal | hard | nightmare)', () => {
+  it('respects reaction intervals even under hitstun while co-op allies retain Normal tactics', () => {
+    const reactions = DIFFICULTY_LEVELS.map((difficulty) => {
+      const world = createWorld({ matchSeed: 4242, phase: 'ROUND_ACTIVE', difficulty });
+      const bots = (['ffa', 'heroes', 'enemies'] as const).map((team) =>
+        createPlayerState({ id: team, name: team, isBot: true, team }),
+      );
+      world.players.push(...bots);
+      const counts = [0, 0, 0];
+      for (let t = 1; t <= TICK_RATE; t++) {
+        world.matchTick = t;
+        for (const bot of bots) bot.hitstunTicks = 4;
+        stepBots(world);
+        bots.forEach((bot, i) => {
+          if (bot.botDecisionTick === t) counts[i] = counts[i]! + 1;
+        });
+      }
+      return counts;
+    });
+    expect(reactions).toEqual([
+      [5, 10, 5],
+      [10, 10, 10],
+      [15, 10, 15],
+      [30, 10, 30],
+    ]);
+  });
+
+  it('uses the same PvP hit damage and knockback for human and CPU fighters on all tiers', () => {
+    let baselineVelocity: number | undefined;
+    for (const difficulty of DIFFICULTY_LEVELS) {
+      for (const isBot of [false, true]) {
+        const world = createWorld({ matchSeed: 4242, phase: 'ROUND_ACTIVE', difficulty });
+        const attacker = createPlayerState({ id: 'rival', name: 'Rival', isBot });
+        const victim = createPlayerState({ id: 'hero', name: 'Hero' });
+        world.players.push(attacker, victim);
+        applyCombatHit(world, createEmptyTickPhysicsEvents(), {
+          attacker,
+          victim,
+          damage: 12,
+          baseKb: 225,
+          kbScaling: 150,
+          dirX: 1,
+          dirY: 0,
+          attackKind: 'forward_tilt',
+        });
+        expect(victim.damagePct).toBe(12);
+        baselineVelocity ??= victim.vx;
+        expect(victim.vx).toBe(baselineVelocity);
+      }
+    }
+  });
+
   it('persists difficulty on MatchMachine config/world and produces 100% deterministic seeded runs across all 4 tiers', () => {
     for (const level of DIFFICULTY_LEVELS) {
       const m = new MatchMachine({ roomId: `cfg_${level}`, matchSeed: 5555 });
@@ -102,7 +156,7 @@ describe('4-Tier Selectable Difficulty AI (casual | normal | hard | nightmare)',
     const casual = runSeededBotMatch('casual', 8821, 450);
     const nightmare = runSeededBotMatch('nightmare', 8821, 450);
 
-    // Nightmare bots react on 1-tick cadence with high shield/counter/combo/aggression vs casual 7-tick cadence
+    // Nightmare bots react on a 1-tick cadence, while Casual bots reconsider every 6 ticks.
     const casualTotalActions =
       casual.attackTicks + casual.specialTicks + casual.shieldTicks + casual.downSkillTicks;
     const nightmareTotalActions =
@@ -119,7 +173,7 @@ describe('4-Tier Selectable Difficulty AI (casual | normal | hard | nightmare)',
   });
 
   it('scales item greed range and survival DI quality across difficulty tiers', () => {
-    // 1. Item greed: pickup placed 520px away is inside nightmare (760px) but outside casual (240px)
+    // 1. A pickup 500px away is within Nightmare's 620px range and outside Casual's 240px range.
     const testGreed = (difficulty: DifficultyLevel): number => {
       const world = createWorld({
         matchSeed: 4040,
@@ -227,7 +281,7 @@ describe('4-Tier Selectable Difficulty AI (casual | normal | hard | nightmare)',
     const nightmareRec = countRecoveries('nightmare');
     expect(nightmareRec).toBeGreaterThan(casualRec);
 
-    // Arena event cadence scales in PvE (`casual` 0.65x slower vs `nightmare` 1.45x faster)
+    // Arena event frequency in PvE ranges from 0.75× on Casual to 1.4× on Nightmare.
     const runEventCount = (difficulty: DifficultyLevel): number => {
       const world = createWorld({
         matchSeed: 3131,

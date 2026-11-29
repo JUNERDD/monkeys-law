@@ -113,6 +113,7 @@ export function resolveTrapOrCrateTargetContact(
       );
       applyCombatHit(world, events, {
         attacker: projOwner,
+        projectileEntity: ent,
         ...(ent.ownerTeam !== undefined ? { attackerTeam: ent.ownerTeam } : {}),
         victim: target,
         damage: ent.damage ?? stats.damage,
@@ -155,6 +156,7 @@ export function resolveTrapOrCrateTargetContact(
       removedIds.add(ent.id);
       const outcome = applyCombatHit(world, events, {
         attacker: projOwner,
+        projectileEntity: ent,
         ...(ent.ownerTeam !== undefined ? { attackerTeam: ent.ownerTeam } : {}),
         victim: target,
         damage: ent.damage ?? 12,

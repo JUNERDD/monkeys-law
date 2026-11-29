@@ -268,6 +268,7 @@ export interface PlayerState {
   downedReviveProgress: number;
   downedTicks: number;
   botDecisionTick: number;
+  botNextAttackTick: number;
   botLastInput?: PlayerInput;
 
   // 2.5D Belt-Scroller, Elemental Magic, Spirit Companions, Mounts & RPG Runtime

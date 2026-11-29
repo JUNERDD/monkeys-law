@@ -168,7 +168,10 @@ export function tryDefensiveGuard(
     nearest &&
     nearestDist < 95 &&
     isWithinZLane(world, nearest.z, bot.z, 52) &&
-    (nearest.actionState === 'side_smash' ||
+    (nearest.actionState === 'jab_1' ||
+      nearest.actionState === 'jab_2' ||
+      nearest.actionState === 'forward_tilt' ||
+      nearest.actionState === 'side_smash' ||
       nearest.actionState === 'up_smash' ||
       nearest.actionState === 'jab_3' ||
       nearest.actionState === 'special' ||
@@ -208,6 +211,7 @@ export function tryDefensiveGuard(
     bot.downSpecialCooldown <= 0 &&
     !bot.prevDownSkill &&
     (ctx.def.downSpecialKind === 'thorn_counter' ||
+      ctx.def.downSpecialKind === 'unblinking_stance' ||
       ctx.def.downSpecialKind === 'iron_bulwark' ||
       ctx.def.downSpecialKind === 'petal_decoy') &&
     rng() < ctx.tuning.counterChance

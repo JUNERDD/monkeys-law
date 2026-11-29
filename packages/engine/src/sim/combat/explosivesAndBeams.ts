@@ -72,6 +72,7 @@ export function detonateBombEntity(
     const falloff = 1 - clamp(d / (blastRadius + victim.radius), 0, 1) * 0.35;
     applyCombatHit(world, events, {
       attacker,
+      projectileEntity: bomb,
       ...(bomb.ownerTeam !== undefined ? { attackerTeam: bomb.ownerTeam } : {}),
       victim,
       damage: damage * falloff,
@@ -191,6 +192,7 @@ export function stepTeslaPylonEntity(
       const nx = d > 1e-4 ? dx / d : 1;
       applyCombatHit(world, events, {
         attacker: owner,
+        projectileEntity: ent,
         ...(ent.ownerTeam !== undefined ? { attackerTeam: ent.ownerTeam } : {}),
         victim: target,
         damage: ent.damage ?? 8,
@@ -252,6 +254,7 @@ export function stepPiercingBeamOrColumn(
     const rad = ((ent.angleDeg ?? -45) * Math.PI) / 180;
     applyCombatHit(world, events, {
       attacker,
+      projectileEntity: ent,
       ...(ent.ownerTeam !== undefined ? { attackerTeam: ent.ownerTeam } : {}),
       victim: target,
       damage: ent.damage ?? 20,

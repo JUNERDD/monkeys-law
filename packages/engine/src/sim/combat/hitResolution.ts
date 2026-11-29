@@ -137,7 +137,7 @@ export function applyCombatHit(
   }
 
   const attackerDmgMult = attacker ? attacker.mods.damageDealtMult : 1;
-  const enemyDmgMult = attacker ? attacker.pveDamageMult : 1;
+  const pveDamageMult = params.projectileEntity?.pveDamageMult ?? attacker?.pveDamageMult ?? 1;
   const relicWeaponSmashMult =
     world.pve &&
     attacker &&
@@ -153,7 +153,7 @@ export function applyCombatHit(
     (params.damage + mountBonusDmg) *
       chargeDmgMult *
       attackerDmgMult *
-      enemyDmgMult *
+      pveDamageMult *
       relicWeaponSmashMult,
   );
   if (world.pve && attacker && isPveSquadHero(attacker)) {
@@ -203,7 +203,7 @@ export function applyCombatHit(
     hasStarArmor,
   });
 
-  if (attacker?.team === 'enemies') {
+  if ((attacker?.team ?? params.attackerTeam) === 'enemies') {
     kb = clamp(
       kb * getDifficultyPreset(world.difficulty).pve.enemyKnockbackMult,
       0,
