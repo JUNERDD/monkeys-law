@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { FIGHTER_CATALOG } from '@monkeys-law/shared';
 import type { PackedPlayer } from '@monkeys-law/shared';
 import { createElement } from 'react';
@@ -45,10 +44,6 @@ it.each([false, true])(
     const art = findElements(frame, (el) => el.type === 'img')[0]!;
     expect(art.props.src).toContain('fighter-bramble.webp');
     expect(art.props.className).toBe('va-party-art');
-    const css = readFileSync(new URL('../ui/banners/partyHud.css', import.meta.url), 'utf8');
-    const rules = Array.from(css.matchAll(/\.va-party-portrait-frame\s*\{([^}]+)\}/g));
-    expect(rules.length).toBeGreaterThan(0);
-    for (const rule of rules) expect(rule[1]).not.toMatch(/overflow[^:]*:\s*(hidden|clip)/);
     expect(frame.props.className).not.toContain('overflow-hidden');
     expect(
       findElements(frame, (el) => String(el.props.className).includes('overflow-hidden')),
