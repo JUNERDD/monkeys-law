@@ -68,6 +68,7 @@ export function drawPlayersLayer(
   isCycle2 = false,
   reducedMotion = false,
   campaign?: PackedPveState,
+  drawSceneryThroughDepth?: (z: number) => void,
 ): void {
   const time = nowMs * 0.001;
   let highestScore = 0;
@@ -116,6 +117,7 @@ export function drawPlayersLayer(
         if (p.lifecycle === 'SPECTATOR_QUEUED') continue;
 
         const zOff = beltPlane ? (p.z ?? 0) : 0;
+        if (bucket === scratchStandard) drawSceneryThroughDepth?.(zOff);
         const renderY = p.y + zOff;
 
         if (p.lifecycle === 'ELIMINATED') {

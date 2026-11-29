@@ -14,6 +14,9 @@ export const MIN_TOTAL_ROUNDS = 1;
 export const MAX_TOTAL_ROUNDS = 10;
 export const PLAYER_NAME_MAX_LEN = 24;
 
+/** The half-depth of solid belt cover and the reach of melee across lanes. */
+export const BELT_MELEE_Z_TOLERANCE = 44;
+
 /** Maximum belt depth separation for an area hit, including beams and blast radii. */
 export const BELT_AOE_Z_TOLERANCE = 85;
 

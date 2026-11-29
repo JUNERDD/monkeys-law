@@ -42,7 +42,7 @@ export interface PropSpriteCacheSpec {
  */
 export function drawOrCachePropSprite(
   ctx: CanvasRenderingContext2D,
-  prop: PackedProp,
+  prop: Pick<PackedProp, 'kind' | 'w' | 'h'>,
   spec: PropSpriteCacheSpec,
   bakeProp: (targetCtx: CanvasRenderingContext2D) => void,
 ): boolean {

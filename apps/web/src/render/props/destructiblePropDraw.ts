@@ -44,11 +44,13 @@ export function drawPropsLayer(
   viewport?: WorldBounds,
   hasBeltPlane = false,
   maxSpriteScale?: number,
+  castleGatesInActorLayer = false,
 ): void {
   if (props.length === 0) return;
   const time = nowMs * 0.001;
 
   for (const prop of props) {
+    if (castleGatesInActorLayer && prop.kind === 'castle_gate') continue;
     const zOff = hasBeltPlane && typeof prop.z === 'number' && Number.isFinite(prop.z) ? prop.z : 0;
     const renderY = prop.y + zOff;
     if (isOutsideViewport(viewport, prop.x, renderY, prop.w * 0.5 + 48, prop.h * 0.5 + 48)) {
@@ -82,26 +84,37 @@ export function drawPropsLayer(
         drawTreasureChestProp(ctx, prop, damageRatio, time, maxSpriteScale);
         break;
       case 'castle_gate':
-        drawCastleGateProp(ctx, prop, damageRatio, maxSpriteScale);
+        drawCastleGateProp(ctx, prop, damageRatio, maxSpriteScale, theme.themeStyle);
         break;
       case 'catapult':
         drawCatapultProp(ctx, prop, damageRatio, time, maxSpriteScale);
         break;
     }
 
-    if (prop.corrupted === true) drawCorruptionVeins(ctx, prop.w, prop.h, time);
-    if (prop.anchorId === 'egg_golden_paw') {
-      drawGoldenPawSeal(ctx, prop.w, prop.h, time);
-    } else if (prop.anchorId === 'egg_oracle_monolith') {
-      drawOracleMonolithRunes(ctx, prop.w, prop.h, time);
-    } else if (prop.anchorId?.startsWith('egg_arcade_triad_')) {
-      drawArcadeCrystalResonance(ctx, prop.w, prop.h, time);
-    }
-
-    if (prop.hp < prop.maxHp && prop.state !== 'ignited') {
-      drawCompactHpBar(ctx, prop.w, prop.h, prop.hp / Math.max(1, prop.maxHp));
-    }
+    drawPropSurfaceDetails(ctx, prop, time);
 
     ctx.restore();
+  }
+}
+
+export function drawPropSurfaceDetails(
+  ctx: CanvasRenderingContext2D,
+  prop: PackedProp,
+  time: number,
+  hpOffsetY = 0,
+): void {
+  if (prop.corrupted === true) drawCorruptionVeins(ctx, prop.w, prop.h, time);
+  if (prop.anchorId === 'egg_golden_paw') {
+    drawGoldenPawSeal(ctx, prop.w, prop.h, time);
+  } else if (prop.anchorId === 'egg_oracle_monolith') {
+    drawOracleMonolithRunes(ctx, prop.w, prop.h, time);
+  } else if (prop.anchorId?.startsWith('egg_arcade_triad_')) {
+    drawArcadeCrystalResonance(ctx, prop.w, prop.h, time);
+  }
+
+  if (prop.hp < prop.maxHp && prop.state !== 'ignited') {
+    if (hpOffsetY) ctx.translate(0, hpOffsetY);
+    drawCompactHpBar(ctx, prop.w, prop.h, prop.hp / Math.max(1, prop.maxHp));
+    if (hpOffsetY) ctx.translate(0, -hpOffsetY);
   }
 }

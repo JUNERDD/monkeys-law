@@ -1,4 +1,5 @@
 import type { PackedEntity, PackedPlayer, PackedProp, ServerSnapshot } from '@monkeys-law/shared';
+import { prepareCastleGatePass } from '../props/castleGatePass.js';
 import { sortBackToFront } from '../depthOrder.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import { drawEventOrModZone } from '../eventDraw.js';
@@ -205,7 +206,19 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
 
   const orderedProps = depthSortIfNeeded(props, scratchSortedProps, hasBeltPlane);
   const maxSpriteScale = profile.spriteCacheMaxScale;
-  drawPropsLayer(ctx, orderedProps, theme, nowMs, viewport, hasBeltPlane, maxSpriteScale);
+  const gatePass = hasBeltPlane
+    ? prepareCastleGatePass(ctx, frame, theme, viewport, nowMs, maxSpriteScale)
+    : undefined;
+  drawPropsLayer(
+    ctx,
+    orderedProps,
+    theme,
+    nowMs,
+    viewport,
+    hasBeltPlane,
+    maxSpriteScale,
+    hasBeltPlane,
+  );
   scratchSortedProps.length = 0;
 
   const orderedEntities = depthSortIfNeeded(entities, scratchSortedEntities, hasBeltPlane);
@@ -239,7 +252,9 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     isCycle2,
     reducedMotion,
     frame.pveState,
+    gatePass,
   );
+  gatePass?.(Infinity);
   if (!isAttractMode) loreLayers?.drawWorldTownFront(ctx, frame, viewport, maxSpriteScale);
   const visible = camera.getWorldViewportBounds(0);
   koDirector.draw(ctx, nowMs, viewport, visible);
