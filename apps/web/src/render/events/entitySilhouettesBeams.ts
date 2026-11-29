@@ -110,39 +110,27 @@ export const drawSolarBeamSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, tim
   ctx.restore();
 };
 
-export const drawBoomerangSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, time) => {
-  const spin = time * 18;
+export const drawBoomerangSilhouette: EntitySilhouetteDrawer = (
+  ctx,
+  ent,
+  r,
+  time,
+  alpha,
+  maxScale,
+) => {
   ctx.save();
-  ctx.rotate(spin);
-
-  // Swept tapered golden wind smear behind boomerang blade (no plain circle stroke)
-  ctx.fillStyle = 'rgba(254, 240, 138, 0.58)';
+  // The entity pass already applies the interpolated release angle when present.
+  if (ent.rotation === undefined) ctx.rotate(time * 18);
+  const speed = clamp(Math.hypot(ent.vx, ent.vy) / 650, 0, 1);
+  ctx.globalAlpha = alpha * (0.1 + speed * 0.21);
+  ctx.fillStyle = '#F8DDA2';
   ctx.beginPath();
-  ctx.moveTo(r * 1.06, -r * 0.48);
-  ctx.quadraticCurveTo(r * 1.32, r * 0.45, -r * 0.12, r * 1.16);
-  ctx.quadraticCurveTo(r * 0.72, r * 0.52, r * 0.78, -r * 0.24);
-  ctx.closePath();
+  ctx.moveTo(-r * 0.84, r * 0.97);
+  ctx.quadraticCurveTo(-r * 0.53, r * 1.25, r * (0.05 + speed * 0.27), r * 1.24);
+  ctx.quadraticCurveTo(-r * 0.56, r * 1.14, -r * 0.78, r * 0.83);
   ctx.fill();
-
-  ctx.fillStyle = '#F59E0B';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.8;
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-r * 1.02, -r * 0.52);
-  ctx.quadraticCurveTo(0, -r * 0.82, r * 1.02, -r * 0.52);
-  ctx.quadraticCurveTo(r * 0.25, 0, 0, r * 0.98);
-  ctx.quadraticCurveTo(-r * 0.25, 0, -r * 1.02, -r * 0.52);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.strokeStyle = '#FEF08A';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.72, -r * 0.44);
-  ctx.quadraticCurveTo(0, -r * 0.62, r * 0.72, -r * 0.44);
-  ctx.stroke();
+  ctx.globalAlpha = alpha;
+  drawStageItemIcon(ctx, 'boomerang', r, time, maxScale);
   ctx.restore();
 };
 

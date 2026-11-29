@@ -189,6 +189,36 @@ describe('cel-vector entity craft, HiDPI sprite caching & VRAM release', () => {
     );
   });
 
+  it('carries the same curved pickup blade through a throw and rotates it once per snapshot', () => {
+    vi.stubGlobal('OffscreenCanvas', TrackingOffscreenCanvas);
+    const ctx = createRichMockCtx();
+    const stage = ctx as unknown as CanvasRenderingContext2D;
+    const projectile: PackedEntity = {
+      id: 'eng_boom_197',
+      ownerModId: '__engine__',
+      kind: 'boomerang',
+      visualKind: 'boomerang',
+      shape: 'circle',
+      x: 470,
+      y: -16,
+      vx: 681,
+      vy: 12,
+      radius: 16,
+      rotation: 17.4,
+      ttl: 1.5,
+      solid: false,
+      color: '#F59E0B',
+      emoji: null,
+    };
+    drawStageItemIcon(stage, 'boomerang', 16, 0);
+    const surface = TrackingOffscreenCanvas.instances[0];
+    drawPropOrEntity(stage, projectile, 3000);
+    drawPropOrEntity(stage, { ...projectile, rotation: undefined }, 1000);
+    expect(TrackingOffscreenCanvas.instances).toEqual([surface]);
+    expect(ctx.drawImage.mock.calls.map(([body]) => body)).toEqual([surface, surface, surface]);
+    expect(ctx.rotate.mock.calls).toEqual([[17.4], [18]]);
+  });
+
   it('draws a deployed spring mine with its stage icon and preserves custom entity glyphs', () => {
     vi.stubGlobal('OffscreenCanvas', TrackingOffscreenCanvas);
     const ctx = createRichMockCtx();

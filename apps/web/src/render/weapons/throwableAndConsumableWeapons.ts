@@ -230,47 +230,46 @@ export function drawBoomerangBase(
   mode: WeaponDrawMode,
   scale: number,
 ): void {
-  const inkW = mode === 'icon' ? 2.0 : 2.6;
   const s = resolveCenteredScale(mode, scale, true);
-  const traceWing = (): void => {
-    ctx.beginPath();
-    ctx.moveTo(-s * 0.76, -s * 0.36);
-    ctx.quadraticCurveTo(0, -s * 0.72, s * 0.78, -s * 0.34);
-    ctx.quadraticCurveTo(s * 0.24, 0.02, 0, s * 0.76);
-    ctx.quadraticCurveTo(-s * 0.24, 0.02, -s * 0.76, -s * 0.36);
-    ctx.closePath();
-  };
+  if (mode === 'held') ctx.translate(s * 0.38, s * 0.37);
 
-  ctx.fillStyle = '#F59E0B';
-  traceWing();
-  ctx.fill();
-  ctx.fillStyle = '#B45309';
+  // The two unequal cutting edges wrap around the open throat of the brass blade.
+  ctx.fillStyle = '#CB791F';
   ctx.beginPath();
-  ctx.moveTo(0, -s * 0.34);
-  ctx.quadraticCurveTo(s * 0.26, -s * 0.06, 0, s * 0.74);
-  ctx.quadraticCurveTo(-s * 0.14, s * 0.12, 0, -s * 0.34);
+  ctx.moveTo(-s * 0.84, s * 0.97);
+  ctx.quadraticCurveTo(-s * 1.02, s * 0.63, -s * 0.94, s * 0.24);
+  ctx.quadraticCurveTo(-s * 0.8, s * 0.29, -s * 0.79, s * 0.08);
+  ctx.bezierCurveTo(-s * 0.76, -s * 0.56, -s * 0.42, -s * 0.8, s * 0.11, -s * 0.8);
+  ctx.quadraticCurveTo(s * 0.36, -s * 0.75, s * 0.31, -s * 0.91);
+  ctx.quadraticCurveTo(s * 0.68, -s * 0.78, s * 0.99, -s * 0.39);
+  ctx.quadraticCurveTo(s * 0.68, -s * 0.43, s * 0.47, -s * 0.25);
+  ctx.quadraticCurveTo(s * 0.47, -s * 0.39, s * 0.28, -s * 0.33);
+  ctx.bezierCurveTo(-s * 0.13, -s * 0.31, -s * 0.4, -s * 0.13, -s * 0.45, s * 0.24);
+  ctx.lineTo(-s * 0.38, s * 0.3);
+  ctx.quadraticCurveTo(-s * 0.63, s * 0.43, -s * 0.55, s * 0.53);
+  ctx.quadraticCurveTo(-s * 0.74, s * 0.67, -s * 0.84, s * 0.97);
   ctx.closePath();
   ctx.fill();
+  strokeCelContour(ctx, mode === 'icon' ? 2 : 2.6);
 
-  ctx.strokeStyle = '#DC2626';
-  ctx.lineWidth = Math.max(2.6, s * 0.14);
+  ctx.strokeStyle = '#804322';
+  ctx.lineWidth = s * 0.14;
   ctx.beginPath();
-  ctx.moveTo(-s * 0.56, -s * 0.34);
-  ctx.lineTo(-s * 0.38, -s * 0.14);
-  ctx.moveTo(s * 0.58, -s * 0.32);
-  ctx.lineTo(s * 0.4, -s * 0.12);
+  ctx.moveTo(-s * 0.79, s * 0.58);
+  ctx.bezierCurveTo(-s * 0.65, s * 0.1, -s * 0.68, -s * 0.47, -s * 0.16, -s * 0.56);
+  ctx.quadraticCurveTo(s * 0.15, -s * 0.62, s * 0.49, -s * 0.59);
   ctx.stroke();
 
-  ctx.strokeStyle = '#FEF08A';
-  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = '#FFDF78';
+  ctx.lineWidth = Math.max(1, s * 0.082);
   ctx.beginPath();
-  ctx.moveTo(-s * 0.54, -s * 0.34);
-  ctx.quadraticCurveTo(0, -s * 0.56, s * 0.54, -s * 0.34);
+  ctx.moveTo(-s * 0.87, s * 0.34);
+  ctx.quadraticCurveTo(-s * 0.92, s * 0.59, -s * 0.84, s * 0.78);
+  ctx.moveTo(-s * 0.57, -s * 0.47);
+  ctx.quadraticCurveTo(-s * 0.34, -s * 0.73, -s * 0.04, -s * 0.73);
+  ctx.moveTo(s * 0.43, -s * 0.74);
+  ctx.quadraticCurveTo(s * 0.64, -s * 0.65, s * 0.81, -s * 0.48);
   ctx.stroke();
-
-  traceWing();
-  strokeCelContour(ctx, inkW);
-  drawCelHighlightRim(ctx, -s * 0.12, -s * 0.44, s * 0.24, 2.4, 1.2, '#FFFBEB');
 }
 
 export function drawUltCoreBase(
