@@ -21,7 +21,8 @@ export function initPlayerControls(film) {
   function updateActions() {
     if (film.paused) label(toggle, 'Play recording', '播放录像');
     else label(toggle, 'Pause recording', '暂停录像');
-    toggle.firstElementChild.textContent = film.paused ? '▶' : 'Ⅱ';
+    toggle.classList.toggle('is-playing', !film.paused);
+    screen.classList.toggle('is-paused', film.paused);
     sound.setAttribute('aria-pressed', String(!film.muted));
     if (document.fullscreenElement === screen) label(fullscreen, 'Exit full screen', '退出全屏');
     else label(fullscreen, 'Full screen', '全屏播放');
@@ -32,6 +33,8 @@ export function initPlayerControls(film) {
     seek.disabled = !loaded;
     seek.max = String(duration);
     seek.value = String(film.currentTime);
+    const progress = duration > 0 ? Math.min(100, (film.currentTime / duration) * 100) : 0;
+    seek.style.setProperty('--progress', `${progress}%`);
     const text = `${time(film.currentTime)} / ${time(duration)}`;
     timeLabel.textContent = text;
     seek.setAttribute('aria-valuetext', text);

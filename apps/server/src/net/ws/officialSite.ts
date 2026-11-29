@@ -7,16 +7,8 @@ import { renderRecordings } from './officialRecordings.js';
 
 const siteDirectory = new URL('../../../public/site/', import.meta.url);
 const homeLayout = new URL('index.html', siteDirectory);
-const homeSections = [
-  'reel',
-  'gallery',
-  'stills',
-  'frame',
-  'about',
-  'atlas',
-  'wishes',
-  'fighters',
-].map((name) => ({
+// The home page is the recording reel with the viewer that plays each recording in full.
+const homeSections = ['reel', 'frame'].map((name) => ({
   slot: `<!-- site:${name} -->`,
   file: new URL(`${name}.html`, siteDirectory),
 }));

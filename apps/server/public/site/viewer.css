@@ -1,0 +1,355 @@
+/* The viewer that plays each reel recording in full (its motion lives in viewer-motion.js). */
+#media-viewer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: clamp(0.75rem, 1.8vw, 1.75rem) clamp(0.75rem, 2.2vw, 2.25rem);
+  border: 0;
+  color: var(--ink);
+  background: transparent;
+}
+/* The dimmed room is its own layer so it can fade while the recording grows out of the reel. */
+#media-viewer::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(70% 60% at 50% 40%, rgb(242 183 102 / 0.08), transparent 70%), rgb(7 6 5 / 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+#media-viewer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: clamp(0.6rem, 1.4vw, 1.25rem);
+}
+#media-viewer::backdrop {
+  background: transparent;
+}
+html:has(#media-viewer[open]) {
+  overflow: hidden;
+}
+.viewer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.viewer-tags {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.viewer-kind {
+  --kind: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font: 600 0.76rem/1 var(--sans);
+  letter-spacing: 0.02em;
+}
+.viewer-kind::before {
+  content: '';
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--kind);
+}
+.viewer-index {
+  color: var(--muted);
+  font: 500 0.84rem/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+#media-viewer[data-category='arena'] .viewer-kind {
+  --kind: #ef8a5b;
+}
+#media-viewer[data-category='campaign'] .viewer-kind {
+  --kind: #e9c46a;
+}
+#media-viewer[data-category='journey'] .viewer-kind {
+  --kind: #7cc6b0;
+}
+.viewer-close,
+.viewer-step {
+  display: grid;
+  place-items: center;
+  width: 2.9rem;
+  height: 2.9rem;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--ink);
+  background: rgb(255 255 255 / 0.05);
+  transition:
+    border-color 160ms ease,
+    color 160ms ease,
+    background-color 160ms ease;
+}
+.viewer-close:hover,
+.viewer-step:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgb(242 183 102 / 0.08);
+}
+.viewer-close svg,
+.viewer-step svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.viewer-stage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(0.5rem, 1.5vw, 1.25rem);
+  min-height: 0;
+  container-type: size;
+}
+/* The screen is the largest 16:9 box the stage holds, so a recording always fills it edge to edge:
+   the stage's width in a tall window, its height (as a 16:9 width) in a wide one. */
+.viewer-screen {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 100cqh * 16 / 9);
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-l);
+  background: #000;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 40px 90px -40px #000,
+    0 0 140px -50px rgb(242 183 102 / 0.3);
+}
+.viewer-plate,
+.frame-player,
+#frame-film {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.viewer-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem clamp(1.5rem, 4vw, 4rem);
+  width: min(100%, 76rem);
+  justify-self: center;
+}
+.viewer-copy {
+  display: grid;
+  gap: 0.4rem;
+}
+#viewer-title {
+  font: 500 clamp(1.3rem, 1.1rem + 0.8vw, 1.9rem) / 1.15 var(--serif);
+}
+#viewer-caption {
+  max-width: 68ch;
+  color: var(--muted);
+  font: 400 0.92rem/1.55 var(--sans);
+}
+.viewer-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem 1.75rem;
+}
+.viewer-facts div {
+  display: grid;
+  gap: 0.25rem;
+}
+.viewer-facts dt {
+  color: var(--faint);
+  font: 500 0.76rem/1.2 var(--sans);
+}
+.viewer-facts dd {
+  font: 500 0.95rem/1.3 var(--serif);
+}
+/* Every recording fits on one strip when there is room; a narrow window scrolls it instead. */
+.viewer-rail {
+  display: flex;
+  justify-content: safe center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.1rem 0.6rem;
+  overflow-x: auto;
+}
+.viewer-rail button {
+  flex: 1 1 0;
+  min-width: 4rem;
+  max-width: 6.5rem;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  opacity: 0.45;
+  box-shadow: 0 0 0 1px var(--line);
+  transition:
+    opacity 160ms ease,
+    box-shadow 160ms ease;
+}
+.viewer-rail button:hover {
+  opacity: 0.85;
+}
+.viewer-rail button.is-current {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.viewer-rail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (max-width: 74rem) {
+  .viewer-rail {
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #000 2rem calc(100% - 2rem),
+      transparent
+    );
+    mask-image: linear-gradient(90deg, transparent, #000 2rem calc(100% - 2rem), transparent);
+  }
+}
+
+/* Player controls */
+.player-controls {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: clamp(0.4rem, 1vw, 0.9rem);
+  padding: 3rem clamp(0.6rem, 1.5vw, 1.25rem) clamp(0.5rem, 1.2vw, 1rem);
+  color: #fff;
+  background: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.78));
+  font: 500 0.82rem/1.2 var(--sans);
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+.frame-screen:is(:hover, :focus-within, .is-paused) .player-controls {
+  opacity: 1;
+}
+@media (hover: none) {
+  .player-controls {
+    opacity: 1;
+  }
+}
+.player-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0 0.55rem;
+  border: 0;
+  border-radius: 2rem;
+  color: #fff;
+}
+.player-controls button:is(:hover, :focus-visible) {
+  background: rgb(255 255 255 / 0.14);
+}
+.player-controls svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: currentColor;
+}
+[data-player='fullscreen'] svg,
+.sound-wave {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-player='sound'][aria-pressed='false'] .sound-wave {
+  opacity: 0.3;
+}
+[data-player='toggle'] .icon-pause,
+[data-player='toggle'].is-playing .icon-play {
+  display: none;
+}
+[data-player='toggle'].is-playing .icon-pause {
+  display: block;
+}
+.player-controls input {
+  --progress: 0%;
+  flex: 1;
+  min-width: 2rem;
+  height: 1.75rem;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.player-controls input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--accent) var(--progress), rgb(255 255 255 / 0.28) 0);
+}
+.player-controls input::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--accent) var(--progress), rgb(255 255 255 / 0.28) 0);
+}
+.player-controls input::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 50%;
+  appearance: none;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgb(242 183 102 / 0.35);
+}
+.player-controls input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.player-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.frame-screen:fullscreen {
+  width: 100%;
+  border-radius: 0;
+}
+/* A full screen is whatever shape the display is, so there the recording fits rather than crops. */
+.frame-screen:fullscreen :is(.viewer-plate, #frame-film) {
+  object-fit: contain;
+}
+@media (max-width: 46rem) {
+  .viewer-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .viewer-step {
+    display: none;
+  }
+  .viewer-info {
+    grid-template-columns: 1fr;
+  }
+  .viewer-facts {
+    justify-content: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .player-controls,
+  .viewer-rail button {
+    transition: none;
+  }
+}

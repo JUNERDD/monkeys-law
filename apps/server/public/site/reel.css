@@ -2,11 +2,10 @@
   position: relative;
   container-type: size;
 }
+/* Without scripts the recordings form a plain horizontal strip. */
 .work-reel {
   --reel-slots: 3;
-  --reel-gutter: clamp(4px, 0.35vw, 5px);
-  --reel-pitch: calc(100vw / var(--reel-slots));
-  --reel-width: calc(var(--reel-pitch) - var(--reel-gutter));
+  --reel-gutter: clamp(6px, 0.6vw, 10px);
   position: relative;
   display: flex;
   align-items: center;
@@ -15,28 +14,16 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
-  padding-inline: calc(var(--reel-gutter) / 2);
+  padding-inline: var(--reel-gutter);
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  scroll-padding-inline: calc(var(--reel-gutter) / 2);
   scroll-snap-type: x proximity;
   background: var(--paper);
 }
-@supports (width: 1cqw) {
-  .work-reel {
-    --reel-pitch: calc(100cqw / var(--reel-slots));
-    --reel-width: max(
-      1px,
-      min(calc(var(--reel-pitch) - var(--reel-gutter)), calc((100cqh - 12px) * 16 / 9))
-    );
-  }
-}
-@media (max-height: 32rem) {
-  .work-stage {
-    max-height: calc(100svh - var(--header-height));
-  }
+.work-reel::-webkit-scrollbar {
+  display: none;
 }
 @media (max-width: 999px) {
   .work-reel {
@@ -48,34 +35,34 @@
     --reel-slots: 1;
   }
 }
-.work-reel::-webkit-scrollbar {
-  display: none;
-}
 .work-reel .reel-frame {
   position: relative;
   display: block;
-  flex: 0 0 var(--reel-width);
+  flex: 0 0 calc((100% - (var(--reel-slots) + 1) * var(--reel-gutter)) / var(--reel-slots));
   min-width: 0;
   aspect-ratio: 16 / 9;
-  scroll-snap-align: start;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #0d0d0d;
+  scroll-snap-align: center;
 }
-.reel-frame > img,
-.reel-native-film {
+.reel-frame > img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
   pointer-events: none;
 }
-.work-reel .reel-frame:focus-visible {
-  outline: 2px solid var(--ink, white);
-  outline-offset: 1px;
-}
-.work-reel:is(.reel-native, .reel-mapped, .reel-primed) {
+
+/* The scripted drum: a real perspective camera looking at the inside wall of a polygonal ring. */
+.work-reel.reel-3d {
   display: block;
   padding: 0;
   overflow: hidden;
   overflow: clip;
+  perspective-origin: 50% 47%;
   scroll-snap-type: none;
   touch-action: pan-y pinch-zoom;
   user-select: none;
@@ -83,17 +70,50 @@
   cursor: grab;
   isolation: isolate;
 }
-.reel-mesh,
-.reel-native-canvas,
-.reel-surface {
+.reel-ring {
+  position: absolute;
+  top: 47%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.reel-3d .reel-ring > .reel-frame {
+  position: absolute;
+  top: calc(var(--reel-card-h) / -2);
+  left: calc(var(--reel-card-w) / -2);
+  width: var(--reel-card-w);
+  height: var(--reel-card-h);
+  border-radius: 3px;
+  transform: rotateY(calc(var(--turn) * var(--reel-step) * -1))
+    translateZ(calc(var(--reel-apothem) * -1));
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
+  /* The reflection lies in the same plane as each frame, so it follows the curved wall. */
+  -webkit-box-reflect: below 10px linear-gradient(transparent 62%, rgb(0 0 0 / 0.2));
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.reel-3d .reel-frame:is(.is-culled, .is-lifted) {
+  visibility: hidden;
+}
+.reel-shade {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  background: #000;
+  opacity: 0;
   pointer-events: none;
 }
-.reel-preview,
-.reel-native-film {
+.reel-3d .reel-frame:is(:hover, :focus-visible) > .reel-shade {
+  opacity: 0 !important;
+}
+.reel-3d .reel-frame:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+.reel-atlas {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -102,42 +122,32 @@
   opacity: 0;
   pointer-events: none;
 }
-.reel-surface > .reel-frame,
-:is(.reel-native, .reel-primed) > .reel-frame {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform-origin: 0 0;
-  pointer-events: auto;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.reel-surface > .reel-frame > img,
-.reel-composited > .reel-frame > img {
-  opacity: 0;
-}
-.work-reel .reel-frame.reel-culled {
-  opacity: 0;
-  pointer-events: none;
-}
-.work-reel.is-dragging,
-.work-reel.is-dragging .reel-frame {
-  cursor: grabbing;
-}
-.reel-focus-ring {
+/* With WebGL the links become invisible hit targets above the rendered cylinder. */
+.reel-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  fill: none;
-  stroke: var(--ink, white);
-  stroke-width: 4px;
 }
-:is(.reel-surface, .reel-composited) > .reel-frame:focus-visible {
+.reel-gl .reel-ring > .reel-frame {
+  background: transparent;
+  box-shadow: none;
+  -webkit-box-reflect: none;
+}
+.reel-gl .reel-ring > .reel-frame > * {
+  opacity: 0 !important;
+}
+.reel-gl .reel-ring > .reel-frame:focus-visible {
   outline: none;
 }
-
+.work-reel.reel-3d.is-pointing {
+  cursor: pointer;
+}
+.work-reel.is-dragging,
+.work-reel.is-dragging .reel-frame {
+  cursor: grabbing;
+}
 @media (scripting: none) {
   #cinema {
     height: auto;
@@ -151,14 +161,8 @@
   .work-reel {
     display: grid;
     grid-template-columns: repeat(var(--reel-slots), minmax(0, 1fr));
-    gap: var(--reel-gutter);
     height: auto;
-    padding: 0.5rem calc(var(--reel-gutter) / 2);
+    padding: 0.5rem var(--reel-gutter);
     overflow: visible;
-    scroll-snap-type: none;
-  }
-  .work-reel .reel-frame {
-    justify-self: center;
-    width: min(100%, calc((100svh - var(--header-height) - 12px) * 16 / 9));
   }
 }

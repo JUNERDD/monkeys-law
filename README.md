@@ -215,6 +215,7 @@ Full **keyboard + mouse** and **gamepad** support out of the box:
 
 ```bash
 pnpm dev           # Build and open the desktop game
+pnpm website       # Start the local website at http://127.0.0.1:3001
 pnpm desktop:package  # Package the game for the current OS
 pnpm build         # Build all 6 workspaces via Turborepo
 pnpm lint          # Run oxlint (enforces 350-line cap & package boundaries)

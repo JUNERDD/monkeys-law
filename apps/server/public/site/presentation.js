@@ -8,7 +8,15 @@ export function initPresentation() {
   };
   // The animation starts with the stylesheet, even when the video decoder or JS is still loading.
   const animations = (page.getAnimations?.({ subtree: true }) ?? []).filter((animation) =>
-    ['crest-in', 'recordings-in', 'navigation-in'].includes(animation.animationName),
+    [
+      'crest-intro',
+      'crest-glow',
+      'coin-intro',
+      'coin-tilt',
+      'stage-in',
+      'recordings-in',
+      'navigation-in',
+    ].includes(animation.animationName),
   );
   Promise.allSettled(animations.map((animation) => animation.finished)).then(endEntrance);
   for (const action of ['pointerdown', 'keydown', 'wheel']) {
@@ -36,6 +44,7 @@ export function initPresentation() {
       event.metaKey ||
       reel.dataset.playing === undefined ||
       reel.closest('[hidden], [inert]') ||
+      document.querySelector('dialog[open]') ||
       event.target.closest(
         'button, input, select, textarea, video, [contenteditable], a:not(.reel-frame)',
       )

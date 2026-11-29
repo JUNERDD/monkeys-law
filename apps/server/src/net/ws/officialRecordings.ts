@@ -14,52 +14,27 @@ function escapeText(value: string) {
     .replaceAll('>', '&gt;');
 }
 
-function plate(clip: Recording, reel = false) {
-  const [en, zh] = (reel ? clip.title : clip.caption).map(escapeText);
-  return `<img src="/site/plates/${clip.slug}.webp?v=5" width="800" height="450" alt="${en}" data-zh-alt="${zh}" loading="lazy" decoding="async" draggable="false" />`;
+// Each bilingual field becomes a pair of attributes the viewer reads in the visitor's language.
+function bilingual(name: string, [en, zh]: readonly [string, string]) {
+  return `data-${name}-en="${escapeText(en)}" data-${name}-zh="${escapeText(zh)}"`;
 }
 
-function labels(clip: Recording) {
-  const [en, zh] = clip.title.map(escapeText);
-  const [kind, kindZh] = kinds[clip.kind];
-  return `<span class="gallery-name" data-zh="${zh}">${en}</span><small class="gallery-kind" data-zh="${kindZh}">${kind}</small>`;
+// Every reel frame carries what the full-recording viewer shows when it is opened.
+function frame(clip: Recording) {
+  const [title, titleZh] = clip.title.map(escapeText);
+  const facts = [
+    bilingual('kind', kinds[clip.kind]),
+    bilingual('caption', clip.caption),
+    bilingual('place', clip.place),
+    bilingual('mode', clip.mode),
+  ].join(' ');
+  return `<a class="reel-frame" href="/site/clips/${clip.slug}.mp4" data-frame="${clip.slug}" data-cell="${clip.cell}" data-category="${clip.kind}" data-duration="${clip.duration}"${clip.audio ? ' data-audio="true"' : ''} data-poster="/site/posters/${clip.slug}.webp?v=5" ${facts}>
+  <img src="/site/plates/${clip.slug}.webp?v=5" width="800" height="450" alt="${title}" data-zh-alt="${titleZh}" loading="lazy" decoding="async" draggable="false" />
+</a>`;
 }
 
-const reel = recordings
-  .map(
-    (
-      clip,
-    ) => `<a class="reel-frame" href="/site/clips/${clip.slug}.mp4" data-frame="${clip.slug}" data-cell="${clip.cell}">
-  ${plate(clip, true)}
-</a>`,
-  )
-  .join('\n');
-
-const gallery = recordings
-  .map((clip) => {
-    const [place, placeZh] = clip.place.map(escapeText);
-    const [mode, modeZh] = clip.mode.map(escapeText);
-    const posterDir = clip.archiveStill ? 'posters' : 'stills';
-    return `<a class="gallery-shot" data-frame="${clip.slug}" href="/site/clips/${clip.slug}.mp4" data-category="${clip.kind}" data-duration="${clip.duration}"${clip.audio ? ' data-audio="true"' : ''} data-still="${clip.archiveStill ?? clip.slug}" data-poster="/site/${posterDir}/${clip.slug}.webp?v=5" data-place-en="${place}" data-place-zh="${placeZh}" data-mode="${mode}" data-mode-zh="${modeZh}">
-    <figure><span class="index-plate">${plate(clip)}</span><figcaption>${labels(clip)}</figcaption></figure>
-  </a>`;
-  })
-  .join('\n');
-
-const stills = recordings
-  .filter((clip) => !clip.archiveStill)
-  .map(
-    (
-      clip,
-    ) => `<a class="archive-shot" data-open-shot="${clip.slug}" href="/site/stills/${clip.slug}.webp">
-  ${plate(clip)}${labels(clip)}
-</a>`,
-  )
-  .join('\n');
+const reel = recordings.map(frame).join('\n');
 
 export function renderRecordings(html: string) {
-  return html
-    .replace('<!-- recordings:reel -->', () => reel)
-    .replace('<!-- recordings:gallery -->', () => gallery)
-    .replace('<!-- recordings:stills -->', () => stills);
+  return html.replace('<!-- recordings:reel -->', () => reel);
 }

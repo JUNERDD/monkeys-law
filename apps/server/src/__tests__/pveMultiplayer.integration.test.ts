@@ -1707,9 +1707,11 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     expect(home.headers.get('content-type')).toContain('text/html');
     const html = await home.text();
     expect(html).toContain('https://downloads.monkeyslaw.cc/latest/');
-    for (const section of ['cinema', 'wishes', 'fighters', 'gallery', 'frame', 'about', 'atlas']) {
-      expect(html).toMatch(new RegExp(`<section\\b[^>]*\\bid="${section}"`));
-    }
+    // The site is one screen: the recording reel, its viewer and the download chooser.
+    expect(html.match(/<section\b/g)).toHaveLength(1);
+    expect(html).toMatch(/<section\b[^>]*\bid="cinema"/);
+    expect(html).toMatch(/<dialog\b[^>]*\bid="media-viewer"/);
+    expect(html).toMatch(/<div\b[^>]*\bid="get-game-menu"[^>]*\bpopover\b/);
     expect(html).not.toMatch(/<!-- (?:site|recordings):/);
     const homeFrames = [...html.matchAll(/<a\b[^>]*\bclass="reel-frame"[^>]*>/g)].map(([tag]) => ({
       cell: Number(/data-cell="(\d+)"/.exec(tag)?.[1]),
@@ -1718,15 +1720,18 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     expect(homeFrames.map(({ cell }) => cell).sort((a, b) => a - b)).toEqual(
       Array.from({ length: 16 }, (_, index) => index),
     );
-    const galleryFrames = [...html.matchAll(/<a\b[^>]*\bclass="gallery-shot"[^>]*>/g)].map(
-      ([tag]) => /data-frame="([a-z0-9-]+)"/.exec(tag)?.[1],
-    );
-    expect(galleryFrames).toEqual(homeFrames.map(({ slug }) => slug));
+    // Each frame carries everything the viewer shows for its recording, in both languages.
+    for (const [tag] of html.matchAll(/<a\b[^>]*\bclass="reel-frame"[^>]*>/g)) {
+      for (const field of ['kind', 'caption', 'place', 'mode']) {
+        expect(tag).toMatch(new RegExp(`data-${field}-en="[^"]+" data-${field}-zh="[^"]+"`));
+      }
+      expect(tag).toMatch(/data-poster="\/site\/posters\/[a-z0-9-]+\.webp/);
+    }
     expect(new Set(homeFrames.map(({ slug }) => slug)).size).toBe(homeFrames.length);
     const previews = [
       '/site/motion/reel-wide.mp4',
       '/site/motion/reel-small.mp4',
-      ...homeFrames.map(({ slug }) => '/site/loops/' + slug + '.mp4'),
+      ...homeFrames.map(({ slug }) => '/site/clips/' + slug + '.mp4'),
     ];
     for (const path of previews) {
       const preview = await fetch(baseUrl + path, { method: 'HEAD' });
@@ -1758,14 +1763,8 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
       '/art/story/start-crownhold.webp',
       '/audio/bgm/bgm-battle.mp3',
       '/assets/game.js',
-      '/site/wishes.html',
-      '/site/fighters.html',
-      '/site/gallery.html',
       '/site/reel.html',
       '/site/frame.html',
-      '/site/stills.html',
-      '/site/about.html',
-      '/site/atlas.html',
       '/site/index.html',
     ]) {
       expect((await fetch(baseUrl + route)).status).toBe(404);
