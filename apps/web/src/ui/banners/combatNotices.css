@@ -122,6 +122,7 @@
   height: 100%;
   transform-origin: left;
   transition: transform 150ms linear;
+  /* The moving fill crosses a rounded clip. A solid paint reuses its warm GPU pipeline. */
   background: var(--event-color);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -131,9 +132,6 @@
 }
 .va-event-rail[data-layout='plaque'] .va-event-track {
   border-top: 1px solid #181412;
-}
-.va-event-rail[data-layout='plaque'] i {
-  background: linear-gradient(90deg, var(--event-color), var(--event-accent));
 }
 .va-event-rail[data-layout='field'] {
   --rail-height: 3px;
