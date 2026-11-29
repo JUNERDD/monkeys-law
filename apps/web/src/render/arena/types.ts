@@ -92,6 +92,8 @@ export interface Particle {
   hasEnd: boolean;
   exitU?: number;
   exitV?: number;
+  exitHeld?: boolean;
+  lavaWake?: 'entry' | 'steam';
 }
 
 export interface FloatingText {

@@ -98,7 +98,8 @@ export function drawDeathEchoSlots(
     if (!s.active) continue;
     let x = s.x;
     let y = s.y;
-    if (s.mode === 'star_twinkle' && s.exitU !== undefined && s.exitV !== undefined && visible) {
+    const departing = s.mode === 'star_twinkle' || s.mode === 'ring_out';
+    if (departing && s.exitU !== undefined && s.exitV !== undefined && visible) {
       const worldX = x - s.age * s.vx;
       const worldY = y - s.age * s.vy;
       const outside =
@@ -106,20 +107,17 @@ export function drawDeathEchoSlots(
         worldX > visible.right ||
         worldY < visible.top ||
         worldY > visible.bottom;
-      if (outside) {
-        x = visible.left + s.exitU * (visible.right - visible.left) + s.age * s.vx;
-        y = visible.top + s.exitV * (visible.bottom - visible.top) + s.age * s.vy;
-      } else if (s.followsFallingActor) {
-        continue;
-      }
+      if (s.followsFallingActor && !outside) continue;
+      x = visible.left + s.exitU * (visible.right - visible.left) + s.age * s.vx;
+      y = visible.top + s.exitV * (visible.bottom - visible.top) + s.age * s.vy;
     }
     if (isOutsideViewport(viewport, x, y, s.radius * 3 + 64)) continue;
 
     ctx.save();
-    if (s.mode === 'star_twinkle') {
+    if (departing) {
       const t = clamp(s.age / s.duration, 0, 1);
-      const shrink = (1 - t) * (1 - t);
-      const r = s.radius * (0.18 + shrink * 0.62);
+      const shrink = (1 - t) * (1 + t * 0.55);
+      const r = s.radius * (0.1 + shrink * 0.92);
       const angle = Math.atan2(s.vy, s.vx);
       ctx.translate(x, y);
       ctx.rotate(angle);

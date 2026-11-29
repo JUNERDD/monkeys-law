@@ -13,7 +13,13 @@ import type { ArenaSensoryState } from './arenaSensoryState.js';
 import type { DeathEchoPool } from './deathEchoPool.js';
 import type { GroundDecalPool } from './groundDecalPool.js';
 import { computeBlastZoneInwardNormal } from './particlePresetsKo.js';
-import { koWakeAngle, koWakeViewEntry, rememberKoExit } from './koTrajectory.js';
+import {
+  koWakeAngle,
+  koWakeViewEntry,
+  rememberDepartingFighter,
+  rememberKoExit,
+} from './koTrajectory.js';
+import { spawnLavaDisturbance } from './lavaKoDraw.js';
 import type { ParticleSystem } from './particleSystem.js';
 import type { ScreenFlashEdge } from './types.js';
 
@@ -73,6 +79,8 @@ export interface TrackedCombatant {
   lifecycle: PackedPlayer['lifecycle'];
   koType: KoType | null | undefined;
   downedReviveProgress: number | undefined;
+  lavaDepth?: number;
+  lavaContactX?: number;
   seenSeq: number;
 }
 
@@ -87,6 +95,7 @@ export function findNearestTrackedCombatant(
   let bestDistSq = KO_TRACKED_MATCH_RADIUS_SQ;
   for (const cand of tracked.values()) {
     if (ev.enemyKind && cand.enemyKind !== ev.enemyKind) continue;
+    if (ev.fighterId && cand.fighterId !== ev.fighterId) continue;
     if (ev.role && cand.role && cand.role !== ev.role) continue;
     const dx = ev.x - cand.x;
     const dy = ev.y - cand.y;
@@ -193,21 +202,20 @@ export function triggerStarKoTwinkleEffect(
   const entry = koWakeViewEntry(actor.x, actor.y, dx, dy, view);
   const x = actor.x + dx * entry;
   const y = actor.y + dy * entry;
-  const wake = targets.particles.spawnKo('ko_beam', actor.x, actor.y, 1, actor.color, angle, 1);
-  rememberKoExit(wake, x, y, view);
   const echo = targets.echoes.spawn({ ...actor, mode: 'star_twinkle' });
   echo.followsFallingActor = fallingActorVisible;
-  // Leave enough room for the shrinking figure to clear the edge in its original direction.
-  const inset = actor.radius * 2.9;
-  rememberKoExit(echo, x + dx * inset, y + dy * inset, view);
+  rememberDepartingFighter(echo, angle, targets.camera, view);
   targets.sensory.triggerScreenFlash('#FEF9C3', 38, 'top', 0.35, x, y);
 }
 
 export function triggerPvpKoCannonEffect(
-  actor: Pick<KoActorParams, 'x' | 'y' | 'vx' | 'vy' | 'color'>,
+  actor: KoActorParams,
   isLava: boolean,
   bz: BlastZone | null,
   targets: KoEffectTargets,
+  lavaY?: number | null,
+  lavaContactX?: number,
+  hasIdentity = true,
 ): void {
   const cx = bz ? clamp(actor.x, bz.left, bz.right) : actor.x;
   const cy = bz ? clamp(actor.y, bz.top, bz.bottom) : actor.y;
@@ -231,18 +239,25 @@ export function triggerPvpKoCannonEffect(
   const entry = koWakeViewEntry(cx, cy, dx, dy, view);
   const x = cx + dx * entry;
   const y = cy + dy * entry;
-  const wake = targets.particles.spawnKo(
-    'ko_blast_cannon',
-    cx,
-    cy,
-    1,
-    isLava ? '#EB773A' : actor.color,
-    angle,
-    1,
-  );
-  rememberKoExit(wake, x, y, view);
-  targets.particles.spawnKo('sparks', cx, cy, 10, isLava ? '#FFA64F' : '#F8D597', angle, 10);
-  targets.particles.spawnKo('smoke', cx, cy, isLava ? 5 : 2, CEL_DUST_TAN, angle, 5);
+  if (isLava && lavaY != null) {
+    // Old snapshots may start below the melt. Recover their contact along the last flight line.
+    const contactX = lavaContactX ?? cx + (actor.vy > 0 ? ((lavaY - cy) * actor.vx) / actor.vy : 0);
+    spawnLavaDisturbance(
+      targets.particles,
+      contactX,
+      lavaY,
+      lavaContactX === undefined ? 'entry' : 'steam',
+    );
+  } else {
+    const wake = targets.particles.spawnKo('ko_blast_cannon', cx, cy, 1, actor.color, angle, 1);
+    rememberKoExit(wake, x, y, view);
+    if (hasIdentity) {
+      const echo = targets.echoes.spawn({ ...actor, mode: 'ring_out' });
+      rememberDepartingFighter(echo, angle, targets.camera, view);
+    }
+    targets.particles.spawnKo('sparks', cx, cy, 10, '#F8D597', angle, 10);
+    targets.particles.spawnKo('smoke', cx, cy, 2, CEL_DUST_TAN, angle, 5);
+  }
 
   targets.sensory.triggerLocalHitstop(55);
   targets.sensory.triggerScreenFlash(isLava ? '#FB923C' : '#FFFFFF', 42, edge, 0.38, x, y);

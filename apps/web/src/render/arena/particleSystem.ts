@@ -305,7 +305,12 @@ export class ParticleSystem {
     }
   }
 
-  draw(ctx: CanvasRenderingContext2D, viewport?: WorldBounds, visible?: WorldBounds): void {
+  draw(
+    ctx: CanvasRenderingContext2D,
+    viewport?: WorldBounds,
+    visible?: WorldBounds,
+    lavaY?: number | null,
+  ): void {
     drawParticlesAndFloats(
       ctx,
       this.particles,
@@ -313,6 +318,7 @@ export class ParticleSystem {
       viewport,
       this.koParticles,
       visible,
+      lavaY,
     );
   }
 

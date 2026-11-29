@@ -27,6 +27,7 @@ import {
   type TrackedCombatant,
 } from './koEffectsActions.js';
 import type { ParticleSystem } from './particleSystem.js';
+import { watchLavaCrossing } from './lavaKoDraw.js';
 import type { WorldBounds } from './types.js';
 
 export type { IncomingKoBurstEvent, KoDeathStyle } from './koEffectsActions.js';
@@ -60,7 +61,9 @@ export class KoEffectsDirector {
     const beltPlane = arena?.beltPlane;
     const prior =
       (actorKey ? this.tracked.get(actorKey) : undefined) ??
-      (beltPlane ? findNearestTrackedCombatant(this.tracked, ev) : undefined);
+      (beltPlane || arena?.lavaY != null
+        ? findNearestTrackedCombatant(this.tracked, ev)
+        : undefined);
     const actor: KoActorParams = {
       x: Number.isFinite(ev.x) ? ev.x : (prior?.x ?? 0),
       y: Number.isFinite(ev.y) ? ev.y : (prior?.y ?? 0),
@@ -101,6 +104,9 @@ export class KoEffectsDirector {
             resolveNearestBlastEdge(actor.x, actor.y, arena.blastZone) === 'bottom'),
         arena?.blastZone ?? null,
         targets,
+        arena?.lavaY,
+        prior?.lavaContactX,
+        ev.fighterId !== undefined || prior !== undefined,
       );
       return;
     }
@@ -178,9 +184,10 @@ export class KoEffectsDirector {
           triggerStarKoTwinkleEffect({ ...prev, x: p.x, y: curRenderY }, targets, true);
         }
         if (prev) {
+          watchLavaCrossing(prev, p, arena.lavaY, sameActiveRound, particles);
           this.copyToTracked(prev, p, seq, hasBelt);
         } else {
-          const slot = this.trackedFreeList.pop() ?? {
+          const slot: TrackedCombatant = this.trackedFreeList.pop() ?? {
             id: p.id,
             x: 0,
             y: 0,
@@ -199,6 +206,8 @@ export class KoEffectsDirector {
             downedReviveProgress: p.downedReviveProgress,
             seenSeq: seq,
           };
+          slot.lavaContactX = undefined;
+          slot.lavaDepth = arena.lavaY == null ? undefined : p.y + p.radius - arena.lavaY;
           this.copyToTracked(slot, p, seq, hasBelt);
           this.tracked.set(p.id, slot);
         }
@@ -275,7 +284,14 @@ export class KoEffectsDirector {
     } else if (koType === 'star') {
       if (prev.lifecycle !== 'FALLING') triggerStarKoTwinkleEffect(prev, targets);
     } else {
-      triggerPvpKoCannonEffect(prev, koType === 'lava', arena.blastZone, targets);
+      triggerPvpKoCannonEffect(
+        prev,
+        koType === 'lava',
+        arena.blastZone,
+        targets,
+        arena.lavaY,
+        prev.lavaContactX,
+      );
     }
   }
 

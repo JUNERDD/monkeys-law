@@ -4,6 +4,7 @@ import { ArenaCamera } from '../render/arena/arenaCamera.js';
 import { ArenaSensoryState } from '../render/arena/arenaSensoryState.js';
 import { GroundDecalPool } from '../render/arena/groundDecalPool.js';
 import { KoEffectsDirector } from '../render/arena/koEffectsDirector.js';
+import { triggerStarKoTwinkleEffect } from '../render/arena/koEffectsActions.js';
 import { koWakeAngle, koWakeViewEntry, rememberKoExit } from '../render/arena/koTrajectory.js';
 import { drawParticlesAndFloats } from '../render/arena/particleDraw.js';
 import { ParticleSystem } from '../render/arena/particleSystem.js';
@@ -11,6 +12,7 @@ import {
   dispatchPostProcessSensoryEvents,
   dispatchSparkSensoryEvents,
 } from '../render/webgl/glSensoryEvents.js';
+import { makePlayer, makeSnapshot } from './helpers/snapshotFixtures.js';
 
 const view = { left: -300, right: 300, top: -200, bottom: 200 };
 const burst = {
@@ -77,6 +79,111 @@ describe('ring-out presentation', () => {
     const padded = camera.getWorldViewportBounds(140);
     const exact = camera.getWorldViewportBounds(0);
     expect(exact.left - padded.left).toBe(140);
+  });
+
+  it('hands the wake to the last visible camera position when the boundary scrolls offscreen', () => {
+    const particles = new ParticleSystem();
+    const wake = particles.spawnKo('ko_blast_cannon', -280, 80, 1, '#D66952', 0, 1)!;
+    rememberKoExit(wake, -280, 80, view);
+    const translate = vi.fn();
+    const ctx = new Proxy(
+      { translate },
+      {
+        get: (target, k) => (k === 'translate' ? target.translate : () => {}),
+      },
+    ) as unknown as CanvasRenderingContext2D;
+    const last = { ...view, left: -281, right: 319 };
+    drawParticlesAndFloats(ctx, [], [], last, [wake], last);
+    const next = { ...view, left: -277, right: 323 };
+    drawParticlesAndFloats(ctx, [], [], next, [wake], next);
+    expect(translate).toHaveBeenLastCalledWith(-276, 80);
+  });
+
+  it('keeps a recognisable top-exit fighter below the HUD when the camera leaves it behind', () => {
+    const camera = new ArenaCamera();
+    camera.resize(1280, 744);
+    camera.activeScale = 0.54;
+    camera.setSafeInsets({ left: 16, right: 16, top: 62, bottom: 96 });
+    const visible = camera.getWorldViewportBounds(0);
+    const actor = {
+      x: 100,
+      y: visible.top - 45,
+      vx: -691,
+      vy: -1054,
+      radius: 20,
+      fighterId: 'voltbean',
+      enemyKind: null,
+      color: '#1AC1D4',
+      facing: -1,
+    } as const;
+    const director = new KoEffectsDirector();
+    const particles = new ParticleSystem();
+    triggerStarKoTwinkleEffect(
+      actor,
+      {
+        camera,
+        echoes: director.echoes,
+        particles,
+        sensory: new ArenaSensoryState(),
+        decals: new GroundDecalPool(),
+      },
+      true,
+    );
+    const echo = director.echoes.slots.find((s) => s.active)!;
+    expect(echo.fighterId).toBe('voltbean');
+    expect(
+      echo.exitV! * camera.height +
+        echo.vy * 0.23 * camera.activeScale -
+        echo.radius * camera.activeScale,
+    ).toBeGreaterThan(camera.safeInsets.top);
+    expect(particles.koParticles.some((p) => p.preset === 'ko_beam')).toBe(false);
+  });
+
+  it('places the plume on the moving molten surface at the actual crossing, then vents steam there on stock loss', () => {
+    const director = new KoEffectsDirector();
+    const camera = new ArenaCamera(),
+      decals = new GroundDecalPool(),
+      sensory = new ArenaSensoryState(),
+      particles = new ParticleSystem();
+    const arena = makeSnapshot().arena;
+    const hero = makePlayer({ x: 0, y: 210, vy: 770, radius: 20, role: 'hero' });
+    arena.lavaY = 250;
+    const observe = () =>
+      director.observeAndStep(
+        'ROUND_ACTIVE',
+        1,
+        arena,
+        [hero],
+        1 / 30,
+        false,
+        particles,
+        decals,
+        sensory,
+        camera,
+      );
+    observe();
+    hero.x = 60;
+    hero.y = 261;
+    arena.lavaY = 271;
+    observe();
+    expect(particles.koParticles.filter((p) => p.lavaWake === 'entry')).toMatchObject([
+      { x: 40, y: 271 },
+    ]);
+    hero.x = 71;
+    hero.y = arena.blastZone.bottom - 12;
+    arena.lavaY = 296;
+    observe();
+    director.handleKoBurstEvent(
+      { ...burst, fighterId: hero.fighterId, x: 72, y: arena.blastZone.bottom, vx: 24, vy: 770 },
+      arena,
+      particles,
+      decals,
+      sensory,
+      camera,
+    );
+    expect(particles.koParticles.filter((p) => p.lavaWake === 'steam')).toMatchObject([
+      { x: 40, y: 296 },
+    ]);
   });
 
   it('renders two simultaneous stock losses once each across Canvas, GPU sparks and refraction, while standalone effects still work', () => {

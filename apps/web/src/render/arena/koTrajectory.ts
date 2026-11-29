@@ -1,4 +1,6 @@
 import { clamp, type SensoryEvent } from '@monkeys-law/shared';
+import type { ArenaCamera } from './arenaCamera.js';
+import type { DeathEchoSlot } from './deathEchoPool.js';
 import type { WorldBounds } from './types.js';
 
 /** Angles point upstream along the flight path. Grazing or stationary exits retain the edge cue. */
@@ -43,6 +45,36 @@ export function rememberKoExit(
   if (!target) return;
   target.exitU = clamp((x - view.left) / Math.max(1, view.right - view.left), 0, 1);
   target.exitV = clamp((y - view.top) / Math.max(1, view.bottom - view.top), 0, 1);
+}
+
+const fighterView = { left: 0, top: 0, right: 0, bottom: 0 };
+
+/** Carry the last glimpse of the fighter along the flight line, clear of the HUD at the boundary. */
+export function rememberDepartingFighter(
+  echo: DeathEchoSlot,
+  angle: number,
+  camera: ArenaCamera,
+  view: WorldBounds,
+): void {
+  const scale = Math.max(0.001, camera.activeScale);
+  const w = view.right - view.left;
+  const h = view.bottom - view.top;
+  const lead = echo.duration * 0.48;
+  const roomX = echo.radius * 1.25 + Math.abs(echo.vx) * lead;
+  const roomY = echo.radius * 1.25 + Math.abs(echo.vy) * lead;
+  fighterView.left = view.left + Math.min(w * 0.33, camera.safeInsets.left / scale + roomX);
+  fighterView.right = view.right - Math.min(w * 0.33, camera.safeInsets.right / scale + roomX);
+  fighterView.top = view.top + Math.min(h * 0.33, camera.safeInsets.top / scale + roomY);
+  fighterView.bottom = view.bottom - Math.min(h * 0.33, camera.safeInsets.bottom / scale + roomY);
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  const entry = koWakeViewEntry(echo.x, echo.y, dx, dy, fighterView);
+  rememberKoExit(
+    echo,
+    clamp(echo.x + dx * entry, fighterView.left, fighterView.right),
+    clamp(echo.y + dy * entry, fighterView.top, fighterView.bottom),
+    view,
+  );
 }
 
 /** Older clients receive fallback effects alongside a stock loss in the same event batch. */

@@ -2,6 +2,8 @@ import { clamp } from '@monkeys-law/shared';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
 import { drawDust, drawElectricArc, drawFlame, drawFlyingSpark } from './particleElementDraw.js';
 import { drawKoBlastCannon } from './koWakeDraw.js';
+import { rememberKoExit } from './koTrajectory.js';
+import { drawLavaDisturbance } from './lavaKoDraw.js';
 import { drawTransformedParticle } from './particleDrawShapes.js';
 import { drawGradientFloatText } from './gradientFloatText.js';
 import { classifyFloatTextStyle } from './particleSpawner.js';
@@ -33,16 +35,27 @@ function drawParticleBatch(
   particles: readonly Particle[],
   viewport?: WorldBounds,
   visible?: WorldBounds,
+  lavaY?: number | null,
 ): void {
   if (particles.length === 0) return;
   ctx.save();
   for (let i = 0; i < particles.length; i++) {
     const p = particles[i]!;
-    const anchored =
-      visible !== undefined &&
-      p.exitU !== undefined &&
-      p.exitV !== undefined &&
-      (p.x < visible.left || p.x > visible.right || p.y < visible.top || p.y > visible.bottom);
+    if (p.lavaWake) {
+      const surface = lavaY ?? p.y;
+      if (!isOutsideViewport(viewport, p.x, surface, p.size * 2.4)) {
+        drawLavaDisturbance(ctx, p, surface);
+      }
+      continue;
+    }
+    const anchored = visible !== undefined && p.exitU !== undefined && p.exitV !== undefined;
+    if (anchored && !p.exitHeld) {
+      if (p.x < visible.left || p.x > visible.right || p.y < visible.top || p.y > visible.bottom) {
+        p.exitHeld = true;
+      } else {
+        rememberKoExit(p, p.x, p.y, visible);
+      }
+    }
     const cullPad = getParticleCullPad(p);
     if (!anchored && isOutsideViewport(viewport, p.x, p.y, cullPad, cullPad)) continue;
 
@@ -153,10 +166,11 @@ export function drawParticlesAndFloats(
   viewport?: WorldBounds,
   koParticles?: readonly Particle[],
   visible?: WorldBounds,
+  lavaY?: number | null,
 ): void {
   drawParticleBatch(ctx, particles, viewport);
   if (koParticles && koParticles.length > 0) {
-    drawParticleBatch(ctx, koParticles, viewport, visible);
+    drawParticleBatch(ctx, koParticles, viewport, visible, lavaY);
   }
   if (floatingTexts.length === 0) return;
   for (let i = 0; i < floatingTexts.length; i++) {

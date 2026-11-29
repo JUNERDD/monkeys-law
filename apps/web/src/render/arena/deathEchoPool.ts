@@ -13,7 +13,7 @@ export const MAX_DEATH_ECHOES = 20;
 const CORPSE_FLAT_REST_SEC = 0.9;
 const MAX_AIRBORNE_FALL_SEC = 0.72;
 
-export type DeathEchoMode = 'minion_ragdoll' | 'boss_cataclysm' | 'star_twinkle';
+export type DeathEchoMode = 'minion_ragdoll' | 'boss_cataclysm' | 'star_twinkle' | 'ring_out';
 
 export interface DeathEchoSlot {
   exitU?: number;
@@ -157,6 +157,7 @@ export class DeathEchoPool {
 
     const isBoss = input.mode === 'boss_cataclysm';
     const isStar = input.mode === 'star_twinkle';
+    const isRingOut = input.mode === 'ring_out';
     const launchDir = Math.abs(input.vx) > 25 ? Math.sign(input.vx) : -input.facing;
 
     slot.active = true;
@@ -167,14 +168,16 @@ export class DeathEchoPool {
     slot.y = input.y;
     slot.vx = isBoss
       ? 0
-      : isStar
+      : isStar || isRingOut
         ? clamp(input.vx * 0.18, -155, 155)
         : clamp(input.vx, -500, 500) || launchDir * 220;
     slot.vy = isBoss
       ? 0
-      : isStar
-        ? clamp(input.vy * 0.18, -200, -60)
-        : Math.min(-195, clamp(input.vy, -460, -175));
+      : isRingOut
+        ? clamp(input.vy * 0.18, -175, 175)
+        : isStar
+          ? clamp(input.vy * 0.18, -200, -60)
+          : Math.min(-195, clamp(input.vy, -460, -175));
     slot.radius = Math.max(14, input.radius);
     slot.fighterId = input.fighterId;
     slot.enemyKind = input.enemyKind ?? null;
@@ -182,7 +185,7 @@ export class DeathEchoPool {
     slot.facing = input.facing;
     slot.age = 0;
     slot.freezeSec = isBoss ? 0.11 : isStar ? 0 : 0.045;
-    slot.duration = isBoss ? 1.2 : isStar ? 0.6 : MAX_AIRBORNE_FALL_SEC;
+    slot.duration = isBoss ? 1.2 : isStar ? 0.6 : isRingOut ? 0.42 : MAX_AIRBORNE_FALL_SEC;
     slot.rotation = 0;
     slot.spin = isBoss ? 0 : (launchDir >= 0 ? 1 : -1) * 13.5;
     slot.bounces = 0;
@@ -254,7 +257,7 @@ export class DeathEchoPool {
         continue;
       }
 
-      if (s.mode === 'star_twinkle') {
+      if (s.mode === 'star_twinkle' || s.mode === 'ring_out') {
         s.x += s.vx * dtSec;
         s.y += s.vy * dtSec;
         if (s.age >= s.duration) {
