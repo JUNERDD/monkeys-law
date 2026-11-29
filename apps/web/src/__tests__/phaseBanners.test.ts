@@ -206,8 +206,8 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
     expect(html).toContain('/art/events/overdrive_surge.webp');
     expect(html).toContain('Overdrive Surge');
     expect(html).toContain('ACTIVE');
-    expect(html).toContain('style="width:45%"');
-    expect(html).toContain('style="width:70%"');
+    expect(html).toContain('style="transform:scaleX(0.45)"');
+    expect(html).toContain('style="transform:scaleX(0.7)"');
     const eventPlaques =
       html.match(/<div role="group" aria-label="(?:Meteor Shower|Overdrive Surge)"[^>]*>/g) ?? [];
     expect(eventPlaques).toHaveLength(2);
@@ -1045,7 +1045,7 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
     expect(html).toContain(`style="width:${(420 / 780) * 100}%"`);
   });
 
-  it('keeps field and compact event progress within the rail at its measured width', () => {
+  it('composites the event fill inside the clipped field and compact rails', () => {
     const event: PackedArenaEvent = {
       id: 'keep-warning',
       kind: 'overdrive_surge',
@@ -1073,8 +1073,8 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
       );
       for (const hud of [field, touch]) {
         expect(hud).toContain('/art/events/overdrive_surge.webp');
-        expect(hud).toContain('style="width:37.5%"');
-        expect(hud).not.toContain('scaleX(');
+        expect(hud).toContain('style="transform:scaleX(0.375)"');
+        expect(hud).not.toContain('style="width:37.5%"');
       }
     }
   });
