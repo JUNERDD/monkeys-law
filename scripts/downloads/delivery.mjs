@@ -8,10 +8,11 @@ import { hashStream } from './sync.mjs';
 // Probe a fresh cache key for mutable objects. The immutable URL itself is safe to reuse.
 export function publicVerifier(origin = ORIGIN) {
   const nonce = randomUUID();
-  return async (object, mode, fresh = false) => {
+  return async (object, mode, fresh = false, beforeRetry) => {
     const url = new URL(object.key, `${origin}/`);
     if (fresh) url.searchParams.set('verify', nonce);
     for (let attempt = 1; ; attempt++) {
+      if (attempt > 1) await beforeRetry?.();
       let res;
       try {
         res = await fetch(url, {

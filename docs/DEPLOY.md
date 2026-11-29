@@ -127,6 +127,8 @@ Store the account ID, bucket-scoped access key ID and secret access key as the r
 
 The mirror rejects installers larger than 512 MiB and keeps the current and one previous set of versioned installers alongside the three fixed download copies. At the size of v0.7.0, the first published version and its fixed copies occupy about 0.76 GB. Older versions remain available in GitHub Releases. R2 direct downloads have free internet egress. Storage and requests share the account's free allowance across buckets and can incur charges above it. The retention policy limits stored files, while the monthly bill also depends on request volume and the account's other usage. [R2 pricing and free tier](https://developers.cloudflare.com/r2/pricing/) · [R2 caching limits](https://developers.cloudflare.com/cache/interaction-cloudflare-products/r2/)
 
+A scheduled Worker can pause the public download hostname and mirror uploads when account-wide R2 usage reaches 900,000 Class A operations, 9 million Class B operations or 9 GB of current storage. It also checks the next ten minutes of operations at the recent rate. The bucket retains the files, GitHub Releases stays available to repository readers and Render continues serving multiplayer. An operator can reopen downloads after verifying fresh account headroom. [Budget guard deployment and recovery](../ops/download-budget/README.md)
+
 ### Local packaging and multiplayer
 
 For a local build, run `pnpm desktop:package` on the target platform. The installer appears in `apps/desktop/dist/`. The multiplayer service deploys independently. When changing the shared protocol, keep deployed clients compatible or coordinate the releases.

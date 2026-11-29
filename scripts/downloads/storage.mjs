@@ -6,8 +6,11 @@ import { disposition } from './releases.mjs';
 
 const BUCKET = 'monkeys-law-releases';
 
-function command(program, args, allowMissing = false) {
-  const run = spawnSync(program, args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+function command(program, args, allowMissing = false, mutation = false) {
+  // A workflow rerun reconciles partial writes and rechecks the budget latch.
+  // A client-internal retry could otherwise start a new mutation after a pause.
+  const env = mutation ? { ...process.env, AWS_MAX_ATTEMPTS: '1' } : process.env;
+  const run = spawnSync(program, args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, env });
   if (run.error) throw run.error;
   if (run.status === 0) return run.stdout;
   if (allowMissing && /An error occurred \((?:404|NotFound|NoSuchKey)\)/i.test(run.stderr)) return;
@@ -74,6 +77,7 @@ export function r2Bucket(directory) {
         ...args,
       ],
       missing,
+      ['put-object', 'copy-object', 'delete-object'].includes(operation),
     );
   const headers = (object) => [
     '--key',
@@ -104,9 +108,10 @@ export function r2Bucket(directory) {
         'REPLACE',
       ]);
     },
-    async writeText(object) {
+    async writeText(object, checkBudget) {
       const file = join(directory, object.key);
       await writeFile(file, object.body);
+      await checkBudget();
       s3('put-object', [...headers(object), '--body', file]);
     },
     keys() {

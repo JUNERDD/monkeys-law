@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { publicVerifier } from './delivery.mjs';
 import { disposition, obsoleteKeys, releasePlan } from './releases.mjs';
-import { syncRelease } from './sync.mjs';
+import { BUDGET_PAUSE_KEY, syncRelease } from './sync.mjs';
 
 const sha = (data) => createHash('sha256').update(data).digest('hex');
 const suffixes = ['mac-arm64.dmg', 'win-x64.exe', 'linux-amd64.deb'];
@@ -95,6 +95,86 @@ test('second publication keeps original objects and skips downloading installer 
   assert.deepEqual(new Set(ctx.reads.map(([mode]) => mode)), new Set(['head', 'text']));
 });
 
+test('a pre-existing budget pause skips GitHub, public downloads, and all mirror writes', async (t) => {
+  const ctx = await fixture(t);
+  ctx.files.set(BUDGET_PAUSE_KEY, { head: {} });
+  ctx.github.latest = () => assert.fail('Read GitHub during pause');
+  ctx.github.download = () => assert.fail('Downloaded an installer during pause');
+  assert.deepEqual(await ctx.run(), { status: 'paused' });
+  assert.deepEqual(ctx.writes, []);
+  assert.deepEqual(ctx.reads, []);
+});
+
+test('a latch read failure stops the mirror', async (t) => {
+  const ctx = await fixture(t);
+  ctx.bucket.head = (key) => {
+    assert.equal(key, BUDGET_PAUSE_KEY);
+    throw new Error('AccessDenied');
+  };
+  ctx.github.latest = () => assert.fail('Read GitHub after a failed budget check');
+  await assert.rejects(ctx.run(), /AccessDenied/);
+  assert.deepEqual(ctx.writes, []);
+});
+
+test('a pause while fetching an installer stops its pending upload', async (t) => {
+  const ctx = await fixture(t);
+  const download = ctx.github.download;
+  ctx.github.download = async (...args) => {
+    const file = await download(...args);
+    ctx.files.set(BUDGET_PAUSE_KEY, { head: {} });
+    return file;
+  };
+  assert.deepEqual(await ctx.run(), { status: 'paused' });
+  assert.deepEqual(ctx.writes, []);
+  assert.deepEqual(ctx.reads, []);
+});
+
+test('a pause during promotion preserves the old manifest and stops pending copies until resumed', async (t) => {
+  const ctx = await fixture(t);
+  await ctx.run();
+  ctx.github.latest = () => release('0.7.1');
+  const copy = ctx.bucket.copy;
+  ctx.bucket.copy = (source, object) => {
+    copy(source, object);
+    ctx.files.set(BUDGET_PAUSE_KEY, { head: {} });
+  };
+  ctx.writes.length = 0;
+  ctx.reads.length = 0;
+  assert.deepEqual(await ctx.run(), { status: 'paused' });
+  assert.deepEqual(
+    ctx.writes.filter((key) => key.startsWith('latest/')),
+    ['latest/Monkeys-Law-mac-arm64.dmg'],
+  );
+  assert(ctx.reads.every(([, key]) => key.startsWith('releases/')));
+  assert.equal(JSON.parse(ctx.files.get('latest.json').bytes).version, '0.7.0');
+  ctx.writes.length = 0;
+  assert.deepEqual(await ctx.run(), { status: 'paused' });
+  assert.deepEqual(ctx.writes, []);
+
+  ctx.bucket.copy = copy;
+  ctx.files.delete(BUDGET_PAUSE_KEY);
+  ctx.github.download = () => assert.fail('Downloaded a staged installer after resuming');
+  assert.equal((await ctx.run()).status, 'verified');
+  assert.equal(JSON.parse(ctx.files.get('latest.json').bytes).version, '0.7.1');
+});
+
+test('a pause during cleanup stops the remaining deletions', async (t) => {
+  const ctx = await fixture(t);
+  await ctx.run();
+  for (const v of ['0.1.0', '0.2.0']) {
+    for (const suffix of suffixes) ctx.files.set(`releases/v${v}/Monkeys-Law-${v}-${suffix}`, {});
+  }
+  const removed = [];
+  ctx.bucket.remove = (key) => {
+    ctx.files.delete(key);
+    removed.push(key);
+    ctx.files.set(BUDGET_PAUSE_KEY, { head: {} });
+  };
+  assert.deepEqual(await ctx.run(), { status: 'paused' });
+  assert.equal(removed.length, 1);
+  assert(removed[0].startsWith('releases/v0.1.0/'));
+});
+
 test('retries an interrupted promotion before committing the new manifest or pruning', async (t) => {
   const ctx = await fixture(t);
   await ctx.run();
@@ -172,7 +252,13 @@ test('public verification checks bytes, cache headers, and usable download range
   const object = releasePlan(release('0.7.0')).assets[0];
   let bytes = Buffer.from(object.name);
   let supportRange = true;
+  let transientFailures;
   const server = createServer((req, res) => {
+    if (transientFailures !== undefined) {
+      transientFailures++;
+      res.writeHead(503).end();
+      return;
+    }
     const range = !!req.headers.range && supportRange;
     res.writeHead(range ? 206 : 200, {
       'Content-Length': range ? 1 : bytes.length,
@@ -192,4 +278,12 @@ test('public verification checks bytes, cache headers, and usable download range
   await assert.rejects(verify(object, 'range'), /HTTP 200/);
   bytes = Buffer.alloc(bytes.length);
   await assert.rejects(verify(object, 'full'), /SHA-256/);
+  transientFailures = 0;
+  await assert.rejects(
+    verify(object, 'full', false, () => {
+      throw new Error('budget paused');
+    }),
+    /budget paused/,
+  );
+  assert.equal(transientFailures, 1);
 });

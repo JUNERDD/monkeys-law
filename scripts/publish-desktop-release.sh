@@ -56,6 +56,8 @@ if [[ -z "$release" ]]; then
   if [[ ${version%%+*} == *-* ]]; then prerelease=true; fi
   notes="Choose the macOS (Apple silicon), Windows (x64) or Debian/Ubuntu (amd64) installer under Assets. Game assets and offline play are included.
 
+For the latest stable version, visit the [public download page](https://downloads.monkeyslaw.cc/). No GitHub account is required.
+
 [Verified build]($GITHUB_SERVER_URL/$repo/actions/runs/$GITHUB_RUN_ID)"
   gh release create "$tag" --repo "$repo" --draft --prerelease="$prerelease" \
     --target "$GITHUB_SHA" --title "Monkey's Law $version" --notes "$notes"

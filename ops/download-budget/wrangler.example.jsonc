@@ -1,0 +1,49 @@
+{
+  "name": "monkeys-law-download-budget",
+  // This path also resolves from a private config at tmp/download-budget/wrangler.jsonc.
+  "main": "../../ops/download-budget/guard.mjs",
+  "account_id": "YOUR_CLOUDFLARE_ACCOUNT_ID",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [],
+  "triggers": {
+    "crons": ["* * * * *"],
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ACCOUNT_USAGE",
+        "class_name": "BudgetAlarm",
+        "script_name": "atd-r2-budget-guard",
+      },
+    ],
+  },
+  "kv_namespaces": [
+    {
+      "binding": "GUARD_STATE",
+      "id": "YOUR_PRIVATE_GUARD_STATE_KV_NAMESPACE_ID",
+    },
+  ],
+  "r2_buckets": [
+    {
+      "binding": "DOWNLOADS",
+      "bucket_name": "monkeys-law-releases",
+    },
+  ],
+  "vars": {
+    "CF_ACCOUNT_ID": "YOUR_CLOUDFLARE_ACCOUNT_ID",
+    "CF_ZONE_ID": "YOUR_MONKEYSLAW_ZONE_ID",
+    "WAF_RULESET_ID": "YOUR_CUSTOM_WAF_RULESET_ID",
+    "WAF_RULE_ID": "YOUR_DOWNLOAD_PAUSE_RULE_ID",
+  },
+  "secrets": {
+    "required": ["WAF_TOKEN"],
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "invocation_logs": false,
+    },
+  },
+}
