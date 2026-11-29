@@ -5,7 +5,7 @@
   gap: clamp(0.35rem, 1.1vw, 1.2rem);
   width: 100%;
   color: var(--muted);
-  font: 550 0.78rem/1 var(--sans);
+  font: 500 0.8125rem/1.2 var(--serif);
 }
 .player-controls button {
   min-width: 2.6rem;

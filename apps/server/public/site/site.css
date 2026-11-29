@@ -1,8 +1,33 @@
 @font-face {
-  font-family: 'Instrument Sans';
-  src: url('/site/fonts/instrument-sans.woff2') format('woff2');
+  font-family: 'Baskervville';
+  src: url('/site/fonts/baskervville-latin.woff2') format('woff2');
   font-weight: 400 700;
   font-display: swap;
+}
+/* Load the larger Chinese repertoire when a guide or a film description needs it. */
+@font-face {
+  font-family: 'Noto Serif SC';
+  src: url('/site/fonts/noto-serif-sc-guide.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+3000-303F, U+3400-9FFF, U+FF00-FFEF;
+}
+@font-face {
+  font-family: 'Noto Serif SC';
+  src: url('/site/fonts/noto-serif-sc-reel.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range:
+    U+4E00, U+4E0A-4E0B, U+4E2D, U+4E3B, U+4EA4, U+4F34, U+4F59, U+505C, U+50CF, U+5168, U+516D,
+    U+5185, U+5195, U+519B, U+51A0, U+51B0, U+51B3, U+5219, U+5230, U+524D, U+52A0, U+52A8, U+539F,
+    U+542C, U+5546, U+56F4, U+56FD-56FE, U+5723, U+574A, U+5883, U+5929, U+5B8C, U+5B9E, U+5BB9,
+    U+5BD2, U+5C16, U+5C9A, U+5DE8, U+5E55, U+5E93, U+5F53, U+5F55, U+6025, U+6208, U+620F, U+62E9,
+    U+64AD, U+653B, U+6574, U+6587, U+65E5, U+661F, U+6682, U+673A, U+6781, U+6797, U+67A2, U+6865,
+    U+68B0, U+6BB5, U+6BBF, U+6CD5, U+6D41, U+6D77, U+6DA1, U+6DF1, U+6E2F, U+6E38, U+6F02, U+6F29,
+    U+706F, U+7075, U+7089, U+70EC, U+722A, U+7247, U+72C2, U+7334, U+738B, U+754C, U+7684, U+76D7,
+    U+770B, U+788E, U+7A79-7A7A, U+7A81, U+7AF9, U+7B4F, U+7FE0, U+81EA, U+8679, U+8857, U+88C1,
+    U+8981, U+89C2, U+8BED, U+8D3C, U+8DF3, U+8F6E, U+8F7D, U+9009, U+950B, U+951A, U+953B, U+961F,
+    U+9713, U+9876, U+98CE;
 }
 :root {
   --paper: #0c0d10;
@@ -12,11 +37,15 @@
   --accent: #ffc276;
   --surface: #181a1e;
   --raised: #24272c;
-  --sans: 'Instrument Sans', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
-  --display: var(--sans);
+  --serif:
+    'Baskervville', 'Noto Serif SC', Georgia, 'Songti SC', 'Noto Serif CJK SC', 'SimSun', serif;
+  --display: var(--serif);
+  --page-title-size: clamp(1.5rem, calc(1.24rem + 0.9vw), 2rem);
+  --entry-title-size: clamp(1.125rem, calc(1.04rem + 0.35vw), 1.375rem);
+  --body-copy-size: clamp(0.875rem, calc(0.84rem + 0.13vw), 0.9375rem);
   --gutter: clamp(1rem, 2.65vw, 3.25rem);
-  --header-height: 3.65rem;
-  font-family: var(--sans);
+  --header-height: 3.25rem;
+  font-family: var(--serif);
   color: var(--ink);
   background: var(--paper);
   color-scheme: dark;
@@ -85,12 +114,12 @@ img {
   margin-inline: auto;
 }
 .page-heading {
-  font: 550 clamp(3.65rem, 7.6vw, 8.5rem)/0.98 var(--sans);
-  letter-spacing: -0.075em;
+  font: 500 var(--page-title-size)/1.2 var(--serif);
+  letter-spacing: -0.025em;
 }
 .page-heading:lang(zh) {
-  line-height: 1.08;
-  letter-spacing: -0.06em;
+  line-height: 1.35;
+  letter-spacing: 0.035em;
 }
 .skip-link {
   position: fixed;
@@ -110,10 +139,9 @@ img {
   top: 0;
   z-index: 5;
   background: var(--paper);
-  border-bottom: 1px solid var(--line);
 }
 .masthead {
-  min-height: calc(var(--header-height) - 1px);
+  min-height: var(--header-height);
   margin-inline: var(--gutter);
   display: flex;
   align-items: center;
@@ -132,9 +160,12 @@ img {
   white-space: nowrap;
 }
 .brand strong {
-  font-size: clamp(1.2rem, 1.7vw, 1.65rem);
-  letter-spacing: -0.07em;
-  font-weight: 700;
+  font-size: clamp(1rem, 1.12vw, 1.14rem);
+  letter-spacing: -0.025em;
+  font-weight: 550;
+}
+.brand strong:lang(zh) {
+  letter-spacing: 0.045em;
 }
 .mast-right {
   gap: clamp(0.85rem, 2.8vw, 3.25rem);
@@ -148,22 +179,14 @@ img {
   display: inline-grid;
   align-content: center;
   white-space: nowrap;
-  font: 500 clamp(0.77rem, 0.93vw, 0.94rem)/1 var(--sans);
+  font: 500 clamp(0.75rem, 0.85vw, 0.8125rem)/1.25 var(--serif);
 }
 #site-nav a {
   color: var(--muted);
-  position: relative;
 }
 #site-nav a:is(:hover, [aria-current]),
 .guide-nav a:is(:hover, [aria-current]) {
   color: var(--ink);
-}
-#site-nav a[aria-current]::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0.46rem;
-  height: 1px;
-  background: currentColor;
 }
 .languages {
   color: var(--muted);
@@ -182,17 +205,12 @@ img {
 .guide-nav {
   display: flex;
   gap: clamp(1.1rem, 3vw, 3rem);
-  border-bottom: 1px solid var(--line);
-  font-size: 0.84rem;
+  font-size: 0.8rem;
 }
 .guide-nav a {
   padding-block: 0.9rem 0.78rem;
   color: var(--muted);
-  border-bottom: 2px solid transparent;
   white-space: nowrap;
-}
-.guide-nav a[aria-current] {
-  border-color: var(--ink);
 }
 .site-footer {
   display: flex;
@@ -207,16 +225,16 @@ img {
 }
 .site-footer a:first-child {
   color: var(--ink);
-  font-size: 1.12rem;
-  font-weight: 650;
-  letter-spacing: -0.06em;
+  font-size: 0.96rem;
+  font-weight: 550;
+  letter-spacing: -0.02em;
 }
 .site-footer a:hover {
   text-decoration: underline;
 }
 @media (max-width: 37rem) {
   :root {
-    --header-height: 3.3rem;
+    --header-height: 3rem;
   }
   .masthead {
     gap: 0.5rem;
@@ -229,16 +247,17 @@ img {
   :root {
     --gutter: 0.7rem;
   }
+  .masthead,
   .mast-right,
   #site-nav {
-    gap: 0.52rem;
+    gap: 0.3rem;
   }
   .brand strong {
-    font-size: 1rem;
+    font-size: 0.95rem;
   }
   #site-nav a,
   .languages button {
-    font-size: 0.71rem;
+    font-size: 0.75rem;
   }
 }
 
@@ -251,8 +270,8 @@ img {
   border: 1px solid var(--line);
   border-radius: 2px;
   color: var(--ink);
-  font-size: 0.84rem;
-  font-weight: 600;
+  font-size: 0.8rem;
+  font-weight: 500;
   white-space: nowrap;
 }
 .download-link:is(:hover, :focus-visible, [aria-current]) {

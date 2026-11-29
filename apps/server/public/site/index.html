@@ -35,20 +35,20 @@
       rel="preload"
       as="font"
       type="font/woff2"
-      href="/site/fonts/instrument-sans.woff2"
+      href="/site/fonts/baskervville-latin.woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="/site/site.css?v=5" />
-    <link rel="stylesheet" href="/site/screenings.css?v=5" />
-    <link rel="stylesheet" href="/site/reel.css?v=5" />
-    <link rel="stylesheet" href="/site/gallery.css?v=5" />
-    <link rel="stylesheet" href="/site/frame.css?v=5" />
-    <link rel="stylesheet" href="/site/frame-controls.css?v=5" />
-    <link rel="stylesheet" href="/site/atlas.css?v=5" />
-    <link rel="stylesheet" href="/site/wishes.css?v=5" />
-    <link rel="stylesheet" href="/site/fighters.css?v=5" />
-    <link rel="stylesheet" href="/site/field-guide.css?v=5" />
-    <script type="module" src="/site/site.js?v=5"></script>
+    <link rel="stylesheet" href="/site/site.css?v=6" />
+    <link rel="stylesheet" href="/site/screenings.css?v=6" />
+    <link rel="stylesheet" href="/site/reel.css?v=6" />
+    <link rel="stylesheet" href="/site/gallery.css?v=6" />
+    <link rel="stylesheet" href="/site/frame.css?v=6" />
+    <link rel="stylesheet" href="/site/frame-controls.css?v=6" />
+    <link rel="stylesheet" href="/site/atlas.css?v=6" />
+    <link rel="stylesheet" href="/site/wishes.css?v=6" />
+    <link rel="stylesheet" href="/site/fighters.css?v=6" />
+    <link rel="stylesheet" href="/site/field-guide.css?v=6" />
+    <script type="module" src="/site/site.js?v=6"></script>
   </head>
   <body>
     <a href="#main" class="skip-link" data-zh="跳到主要内容">Skip to content</a>
@@ -98,22 +98,35 @@
         <!-- site:reel -->
         <div class="desk shell">
           <div class="transport" hidden>
-            <div class="transport-line">
-              <span class="transport-counter" aria-hidden="true"></span
-              ><a
-                class="cue-title"
-                href="#frame/skybridge"
-                data-zh-label="播放当前完整录像"
-                aria-label="Play the current recording"
-                ><span>Six Lantern Bridges</span> <i aria-hidden="true">↗</i></a
+            <a
+              class="cue-title"
+              href="#frame/skybridge"
+              data-zh-label="播放当前完整录像"
+              aria-label="Play the current recording"
+              ><span>Six Lantern Bridges</span> <i aria-hidden="true">↗</i></a
+            >
+            <div class="cue-picker">
+              <button
+                class="cue-picker-toggle"
+                type="button"
+                aria-controls="cue-list"
+                aria-expanded="false"
+                aria-label="Select a recording"
+                data-zh-label="选择录像"
               >
+                <span class="transport-counter" aria-hidden="true"
+                  ><b></b><i>/</i><span></span></span
+                ><span class="cue-chevron" aria-hidden="true"></span>
+              </button>
+              <div
+                class="cue-track"
+                id="cue-list"
+                role="group"
+                aria-label="Select a recording"
+                data-zh-label="选择录像"
+                hidden
+              ></div>
             </div>
-            <div
-              class="cue-track"
-              role="group"
-              aria-label="Select a scene"
-              data-zh-label="选取放映片段"
-            ></div>
           </div>
           <div
             class="reel-controls"

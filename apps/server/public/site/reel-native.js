@@ -1,4 +1,6 @@
-import { createReelVideo, emitReel, reelGeometry, watchReel } from './reel-mesh.js?v=5';
+import { createReelCanvas } from './reel-canvas.js?v=6';
+import { createReelShape } from './reel-shape.js?v=6';
+import { createReelVideo, emitReel, reelGeometry, watchReel } from './reel-mesh.js?v=6';
 import {
   centeredPosition,
   createReelMotion,
@@ -6,7 +8,7 @@ import {
   middleSlot,
   resizedPosition,
   wrap,
-} from './reel-motion.js?v=5';
+} from './reel-motion.js?v=6';
 
 export function initNativeReel(root, links, preference = null) {
   const controller = new AbortController();
@@ -22,14 +24,15 @@ export function initNativeReel(root, links, preference = null) {
   let origin = 0;
   let pitch = 0;
   let plate = 0;
-  const footprint = {};
+  let plateHeight = 0;
+  const shapes = links.map(createReelShape);
+  const projection = createReelCanvas(root, shapes, video);
   let written = NaN;
   let lastPosition = 0;
   let current = null;
   let source = '';
   let playFilm = false;
   let shown = false;
-  let inspected = null;
   let settling = 0;
   let pressed = null;
   let dragged = false;
@@ -44,7 +47,7 @@ export function initNativeReel(root, links, preference = null) {
       return;
     }
     source = next;
-    video.hidden = true;
+    video.hidden = !projection;
     video.pause();
     if (source) {
       current.append(video);
@@ -62,13 +65,15 @@ export function initNativeReel(root, links, preference = null) {
   function fitFrames() {
     const start = origin + geometry.restOffset - root.scrollLeft;
     for (let slot = 0; slot < count; slot++) {
-      const link = links[wrap(head + slot, count)];
+      const shape = shapes[wrap(head + slot, count)];
       const nominal = start + slot * pitch;
-      const box = geometry.footprint(nominal, footprint);
-      link.style.transform = box.width
-        ? `translateX(${box.left - nominal}px) scale(${box.width / plate})`
-        : 'scale(0)';
+      if (projection) shape.place(geometry, nominal, plate, plateHeight);
+      else {
+        const span = Math.max(0, Math.min(geometry.width, nominal + plate) - Math.max(0, nominal));
+        shape.link.style.transform = `translateX(${Math.max(0, -nominal)}px) scaleX(${span / plate})`;
+      }
     }
+    projection?.redraw();
   }
   function selectCurrent() {
     const slot = middleSlot(geometry);
@@ -111,6 +116,8 @@ export function initNativeReel(root, links, preference = null) {
       settling = 0;
       motion.interact();
     }
+    root.style.setProperty('--reel-width', geometry.plate + 'px');
+    projection?.resize(geometry);
     // Measure actual flex sizing, including fractional gaps, before fitting the edge frames.
     const first = root.firstElementChild;
     const second = first.nextElementSibling;
@@ -118,6 +125,7 @@ export function initNativeReel(root, links, preference = null) {
     if (second) second.style.transform = 'none';
     const box = first.getBoundingClientRect();
     plate = box.width;
+    plateHeight = box.height;
     pitch = second ? second.getBoundingClientRect().left - box.left : geometry.pitch;
     origin = box.left - root.getBoundingClientRect().left + root.scrollLeft - geometry.restOffset;
     write(position);
@@ -166,11 +174,6 @@ export function initNativeReel(root, links, preference = null) {
     motion.interact();
     settle();
     selectCurrent();
-  }
-  function inspect(slug) {
-    if (slug === inspected) return;
-    inspected = slug;
-    emitReel('inspect', slug);
   }
   function down(event) {
     if (!shown || !event.isPrimary || event.button !== 0) return;
@@ -239,21 +242,13 @@ export function initNativeReel(root, links, preference = null) {
   root.addEventListener('pointermove', move);
   for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, release);
   root.addEventListener('lostpointercapture', release);
-  root.addEventListener('pointerover', (event) =>
-    inspect(event.target.closest('.reel-frame')?.dataset.frame ?? null),
-  );
-  root.addEventListener('pointerleave', () => inspect(null));
   root.addEventListener('focusin', (event) => {
     const link = event.target.closest('.reel-frame');
     if (!link?.matches(':focus-visible')) return;
     motion.hold('focus', true);
-    inspect(link.dataset.frame);
     center(links.indexOf(link));
   });
-  root.addEventListener('focusout', () => {
-    motion.hold('focus', false);
-    inspect(null);
-  });
+  root.addEventListener('focusout', () => motion.hold('focus', false));
   root.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -269,11 +264,11 @@ export function initNativeReel(root, links, preference = null) {
     resize,
     (value) => {
       shown = value;
+      projection?.show(shown);
       if (!shown) {
         clearTimeout(settling);
         settling = 0;
         pressed = null;
-        inspect(null);
       }
       motion.show(shown);
     },

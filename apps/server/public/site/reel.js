@@ -4,8 +4,9 @@ import {
   emitReel,
   reelGeometry,
   watchReel,
-} from './reel-mesh.js?v=5';
-import { initNativeReel } from './reel-native.js?v=5';
+} from './reel-mesh.js?v=6';
+import { createReelShape } from './reel-shape.js?v=6';
+import { initNativeReel } from './reel-native.js?v=6';
 import {
   centeredPosition,
   createReelMotion,
@@ -13,7 +14,7 @@ import {
   middleSlot,
   resizedPosition,
   wrap,
-} from './reel-motion.js?v=5';
+} from './reel-motion.js?v=6';
 
 const modified = (event) => event.altKey || event.ctrlKey || event.metaKey;
 
@@ -29,7 +30,7 @@ function enableReel(root, links, canvas, mesh, fallback) {
     target.addEventListener(event, fn, { ...opts, signal: controller.signal });
   const cells = links.map((link) => Number(link.dataset.cell));
   const positions = new Float64Array(links.length);
-  const footprint = {};
+  const shapes = links.map(createReelShape);
   let geometry;
   let phase = 0;
   let destination = null;
@@ -41,21 +42,12 @@ function enableReel(root, links, canvas, mesh, fallback) {
   let snapAfterInput = false;
   let pointer = null;
   const suppressDragClick = guardDragClicks(root, controller.signal);
-  let hovered = -1;
   let focused = -1;
   let centered = 0;
   let current = null;
-  let inspected = null;
   let video = null;
   let upload = false;
 
-  function inspect() {
-    const index = pointer?.dragging || speed ? centered : hovered >= 0 ? hovered : focused;
-    const slug = active ? (links[index]?.dataset.frame ?? null) : null;
-    if (inspected === slug) return;
-    inspected = slug;
-    emitReel('inspect', slug);
-  }
   function invalidate() {
     if (active && geometry && !drawRequest) drawRequest = requestAnimationFrame(draw);
   }
@@ -92,8 +84,7 @@ function enableReel(root, links, canvas, mesh, fallback) {
     for (let i = 0; i < links.length; i++) {
       const left = (wrap(i - phase + 1, links.length) - 1) * geometry.pitch;
       positions[i] = left;
-      const { left: x, top, width, height } = geometry.footprint(left, footprint);
-      links[i].style.transform = `translate(${x}px, ${top}px) scale(${width}, ${height})`;
+      shapes[i].place(geometry, left);
     }
     centered = wrap(Math.round(readPosition()) + middleSlot(geometry), links.length);
     const slug = links[centered].dataset.frame;
@@ -102,7 +93,6 @@ function enableReel(root, links, canvas, mesh, fallback) {
       emitReel('current', slug);
     }
     needsLayout = false;
-    inspect();
   }
   function draw(now) {
     drawRequest = 0;
@@ -152,11 +142,10 @@ function enableReel(root, links, canvas, mesh, fallback) {
       stop();
       cancelAnimationFrame(drawRequest);
       drawRequest = 0;
-      hovered = focused = -1;
+      focused = -1;
       pointer = null;
       snapAfterInput = false;
       root.classList.remove('is-dragging');
-      inspect();
     }
   }
   function resize() {
@@ -173,7 +162,6 @@ function enableReel(root, links, canvas, mesh, fallback) {
       }
       geometry = next;
       writePosition(position);
-      surface.style.clipPath = geometry.clip;
       mesh.resize(geometry);
       layout();
     }
@@ -196,10 +184,8 @@ function enableReel(root, links, canvas, mesh, fallback) {
     motion.seek(centeredPosition(i, readPosition(), links.length, geometry));
   }
   function focusIndex(i) {
-    hovered = -1;
     focused = i;
     motion.hold('focus', true);
-    inspect();
     center(i);
   }
   on(document, 'reel:select', (event) =>
@@ -212,7 +198,6 @@ function enableReel(root, links, canvas, mesh, fallback) {
   on(root, 'focusout', () => {
     motion.hold('focus', false);
     focused = -1;
-    inspect();
     invalidate();
   });
   function key(event) {
@@ -232,7 +217,7 @@ function enableReel(root, links, canvas, mesh, fallback) {
     if (!delta) return;
     event.preventDefault();
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? geometry.width : 1;
-    hovered = focused = -1;
+    focused = -1;
     motion.interact();
     snapAfterInput = true;
     speed = 0;
@@ -254,21 +239,13 @@ function enableReel(root, links, canvas, mesh, fallback) {
     };
   }
   function move(event) {
-    if (!active || !geometry) return;
-    if (!pointer) {
-      if (event.pointerType === 'mouse') {
-        hovered = indexOf(event.target);
-        inspect();
-      }
-      return;
-    }
-    if (pointer.id !== event.pointerId) return;
+    if (!active || !geometry || !pointer || pointer.id !== event.pointerId) return;
     if (!pointer.dragging) {
       const dx = Math.abs(event.clientX - pointer.start);
       if (dx < 6 || (event.pointerType === 'touch' && Math.abs(event.clientY - pointer.y) > dx))
         return;
       pointer.dragging = true;
-      hovered = focused = -1;
+      focused = -1;
       root.classList.add('is-dragging');
       root.setPointerCapture(event.pointerId);
     }
@@ -293,23 +270,12 @@ function enableReel(root, links, canvas, mesh, fallback) {
     }
     pointer = null;
     root.classList.remove('is-dragging');
-    inspect();
     invalidate();
   }
   on(root, 'pointerdown', down);
   on(root, 'pointermove', move);
-  on(root, 'pointerover', (event) => {
-    if (!pointer && event.pointerType === 'mouse') {
-      hovered = indexOf(event.target);
-      inspect();
-    }
-  });
   for (const type of ['pointerup', 'pointercancel']) on(window, type, release);
   on(root, 'lostpointercapture', release);
-  on(root, 'pointerleave', () => {
-    hovered = -1;
-    inspect();
-  });
   const refresh = watchReel(root, resize, visibility, controller.signal);
   on(canvas, 'webglcontextlost', () => {
     active = false;
@@ -317,7 +283,7 @@ function enableReel(root, links, canvas, mesh, fallback) {
     cancelAnimationFrame(drawRequest);
     controller.abort();
     root.classList.remove('reel-mapped', 'is-dragging');
-    for (const link of links) link.style.removeProperty('transform');
+    for (const shape of shapes) shape.reset();
     root.replaceChildren(...links);
     root.scrollLeft = wrap(phase, links.length) * (geometry?.pitch ?? 0);
     fallback(motion.preference);

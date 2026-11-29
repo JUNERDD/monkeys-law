@@ -1,4 +1,5 @@
 .work-stage {
+  position: relative;
   container-type: size;
 }
 .work-reel {
@@ -107,8 +108,8 @@
   position: absolute;
   top: 0;
   left: 0;
-  width: 1px;
-  height: 1px;
+  width: 0;
+  height: 0;
   transform-origin: left top;
   opacity: 0;
   cursor: pointer;
@@ -124,6 +125,16 @@
 }
 .reel-native > .reel-frame {
   transform-origin: left center;
+}
+.reel-native-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.reel-projected > .reel-frame {
+  opacity: 0;
 }
 .reel-native-film {
   position: absolute;

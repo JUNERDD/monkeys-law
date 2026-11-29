@@ -1,41 +1,9 @@
-import { reelFragment, reelVertex } from './reel-optics.js?v=5';
-
-export function reelFootprint(model, nominalLeft, out = {}) {
-  const left = Math.min(model.width, Math.max(0, nominalLeft));
-  const right = Math.min(model.width, nominalLeft + model.plate);
-  const width = right - left >= 2 ? right - left : 0;
-  out.left = left;
-  out.width = width;
-  out.height = (width * 9) / 16;
-  out.top = (model.height - out.height) / 2;
-  return out;
-}
-
-export function reelGeometry(width, height, count) {
-  const slots = Math.max(1, Math.min(count, width < 680 ? 1 : width < 1000 ? 2 : 3));
-  const pitch = width / slots;
-  const gutter = Math.max(10, Math.min(20, width * 0.011));
-  const plate = Math.max(1, Math.min(pitch - gutter, ((height - 12) * 16) / 9));
-  const flat = (plate * 9) / 16;
-  const restOffset = (pitch - plate) / 2;
-  const clip = `inset(${(height - flat) / 2}px 0)`;
-  const model = {
-    width,
-    height,
-    slots,
-    pitch,
-    flat,
-    plate,
-    restOffset,
-    end: width,
-    clip,
-    footprint: (left, out) => reelFootprint(model, left, out),
-  };
-  return model;
-}
+import { reelFragment, reelVertex } from './reel-optics.js?v=6';
+import { reelSegments } from './reel-geometry.js?v=6';
+export { reelFootprint, reelGeometry } from './reel-geometry.js?v=6';
 
 export function createReelMesh(canvas, images) {
-  const gl = canvas.getContext('webgl', { antialias: false, depth: false, stencil: false });
+  const gl = canvas.getContext('webgl', { antialias: true, depth: false, stencil: false });
   if (!gl?.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)?.precision) return null;
   const program = gl.createProgram();
   for (const [kind, source] of [
@@ -54,7 +22,12 @@ export function createReelMesh(canvas, images) {
     return null;
   }
   gl.useProgram(program);
-  const vertices = new Float32Array([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 1]);
+  const vertices = new Float32Array((reelSegments + 1) * 6);
+  const column = {};
+  for (let i = 0; i <= reelSegments; i++) {
+    const at = i * 6;
+    vertices[at + 2] = vertices[at + 5] = i / reelSegments;
+  }
   const point = gl.getAttribLocation(program, 'point');
   gl.enableVertexAttribArray(point);
   const buffers = images.map(() => {
@@ -67,7 +40,7 @@ export function createReelMesh(canvas, images) {
   const footprints = images.map(() => ({}));
   const viewport = gl.getUniformLocation(program, 'viewport');
   const crop = gl.getUniformLocation(program, 'crop');
-  const size = gl.getUniformLocation(program, 'size');
+  const paneWidth = gl.getUniformLocation(program, 'paneWidth');
   const focused = gl.getUniformLocation(program, 'focused');
   const fit = gl.getUniformLocation(program, 'fit');
   const lens = gl.getUniformLocation(program, 'lens');
@@ -137,7 +110,6 @@ export function createReelMesh(canvas, images) {
     previous.fill(NaN);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(viewport, model.width, model.height);
-    gl.uniform2f(size, model.plate, model.flat);
     gl.uniform2f(lens, model.slots === 1 ? 0.31 : 0.245, model.slots === 1 ? 1.38 : 1.0);
   }
   function upload(video) {
@@ -147,11 +119,14 @@ export function createReelMesh(canvas, images) {
     if (w !== movieWidth || h !== movieHeight) allocate(w, h);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, video);
   }
-  function project({ left, top, width, height }) {
-    vertices[0] = vertices[4] = left;
-    vertices[8] = vertices[12] = left + width;
-    vertices[1] = vertices[9] = top;
-    vertices[5] = vertices[13] = top + height;
+  function project(model, box) {
+    for (let i = 0; i <= reelSegments; i++) {
+      const at = i * 6;
+      model.column(box, vertices[at + 2], column);
+      vertices[at] = vertices[at + 3] = column.x;
+      vertices[at + 1] = column.top;
+      vertices[at + 4] = column.bottom;
+    }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);
   }
   function paint(model, index, left, focus, video, cell) {
@@ -159,12 +134,12 @@ export function createReelMesh(canvas, images) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffers[index]);
     if (previous[index] !== left) {
       model.footprint(left, footprint);
-      if (footprint.width) project(footprint);
+      if (footprint.width) project(model, footprint);
       previous[index] = left;
     }
     if (!footprint.width) return;
-    gl.vertexAttribPointer(point, 4, gl.FLOAT, false, 0, 0);
-    gl.uniform2f(size, footprint.width, footprint.height);
+    gl.vertexAttribPointer(point, 3, gl.FLOAT, false, 0, 0);
+    gl.uniform1f(paneWidth, footprint.width);
     const live =
       video &&
       movieWidth === video.videoWidth &&
@@ -187,7 +162,7 @@ export function createReelMesh(canvas, images) {
       (y + 0.5) / textureHeight,
     );
     gl.uniform1f(focused, focus ? 1 : 0);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, vertices.length / 4);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, vertices.length / 3);
   }
   return { resize, upload, paint, clear: () => gl.clear(gl.COLOR_BUFFER_BIT) };
 }

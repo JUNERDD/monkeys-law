@@ -1,4 +1,4 @@
-import { emitReel } from './reel-mesh.js?v=5';
+import { emitReel } from './reel-mesh.js?v=6';
 
 export const wrap = (value, length) => ((value % length) + length) % length;
 
@@ -45,6 +45,7 @@ export function createReelMotion({ read, write, media, stop, signal, preference 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const connection = navigator.connection;
   const holds = new Set();
+  if (document.querySelector('.cue-picker-toggle[aria-expanded="true"]')) holds.add('picker');
   let visible = false;
   let playing;
   let timer = 0;
@@ -111,15 +112,24 @@ export function createReelMotion({ read, write, media, stop, signal, preference 
     },
     { signal },
   );
+  document.addEventListener(
+    'reel:picker',
+    (event) => {
+      if (event.detail) stop(false);
+      hold('picker', event.detail);
+    },
+    { signal },
+  );
   reduced.addEventListener('change', () => sync(), { signal });
   connection?.addEventListener('change', () => sync(), { signal });
   signal.addEventListener('abort', cancel, { once: true });
   return {
     show(value) {
-      if (value && !visible) write(Math.round(read()));
+      if (value && !visible && !holds.has('picker')) write(Math.round(read()));
       if (!value) {
         cancel();
-        holds.clear();
+        holds.delete('pointer');
+        holds.delete('focus');
       }
       visible = value;
       sync();

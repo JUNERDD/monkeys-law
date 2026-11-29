@@ -1,10 +1,11 @@
 export const reelVertex = `
-attribute vec4 point;
+attribute vec3 point;
 uniform vec2 viewport;
-varying highp vec2 frameUV;
+varying highp vec3 filmColumn;
 varying highp float screenX;
 void main() {
-  frameUV = point.zw;
+  float y = point.y - viewport.y * .5;
+  filmColumn = vec3(point.z, y, abs(y));
   screenX = point.x / viewport.x;
   gl_Position = vec4(point.xy / viewport * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
 }`;
@@ -14,10 +15,10 @@ precision highp float;
 uniform sampler2D plate;
 uniform vec4 crop;
 uniform vec2 fit;
-uniform vec2 size;
+uniform float paneWidth;
 uniform vec2 lens;
 uniform float focused;
-varying highp vec2 frameUV;
+varying highp vec3 filmColumn;
 varying highp float screenX;
 
 vec4 sampleCell(vec2 p) {
@@ -25,7 +26,9 @@ vec4 sampleCell(vec2 p) {
 }
 
 void main() {
-  vec2 border = min(frameUV, 1. - frameUV) * size;
+  // Both triangles in a column share the same vertical mapping through the curved surface.
+  vec2 frameUV = vec2(filmColumn.x, .5 + .5 * filmColumn.y / max(.0001, filmColumn.z));
+  vec2 border = min(frameUV, 1. - frameUV) * vec2(paneWidth, 2. * filmColumn.z);
   float edge = min(border.x, border.y);
   if (focused > .5 && edge < 4.) {
     gl_FragColor = edge < 2. ? vec4(.04, .05, .06, 1.) : vec4(1.);

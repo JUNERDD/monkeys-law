@@ -1,5 +1,5 @@
-import { initDesk } from './desk.js?v=5';
-import { initReel } from './reel.js?v=5';
+import { initDesk } from './desk.js?v=6';
+import { initReel } from './reel.js?v=6';
 import { initAtlas } from './atlas.js?v=5';
 import { initGallery } from './gallery.js?v=5';
 import { fighterChinese, initFighters } from './fighters.js?v=5';
@@ -97,7 +97,8 @@ for (const button of choices) {
     applyLanguage();
   });
 }
+// Hide inactive pages before measuring their translated text and requesting fonts.
+initNavigation();
 applyLanguage();
 window.addEventListener('languagechange', applyLanguage);
 document.querySelector('.languages').hidden = false;
-initNavigation();
