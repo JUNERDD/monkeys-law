@@ -1,0 +1,112 @@
+/* Shared pieces: the download glyph and the overlay scrollbars. */
+.download-glyph {
+  position: relative;
+  width: 0.72rem;
+  height: 0.78rem;
+  border-bottom: 1.5px solid currentColor;
+}
+.download-glyph::before,
+.download-glyph::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+}
+.download-glyph::before {
+  top: 0;
+  height: 0.54rem;
+  border-left: 1.5px solid currentColor;
+  transform: translateX(-50%);
+}
+.download-glyph::after {
+  top: 0.19rem;
+  width: 0.39rem;
+  height: 0.39rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+/* Overlay scrollbars (see scroll-area.js). Native bars stay hidden but scrolling stays native. */
+html.has-scroll-area,
+html.has-scroll-area .scroll-area-viewport {
+  scrollbar-width: none;
+}
+html.has-scroll-area::-webkit-scrollbar,
+html.has-scroll-area .scroll-area-viewport::-webkit-scrollbar {
+  display: none;
+}
+.scroll-area {
+  position: relative;
+  min-width: 0;
+}
+.scroll-area-bar {
+  position: absolute;
+  z-index: 20;
+  display: none;
+  opacity: 0;
+  touch-action: none;
+  transition: opacity 260ms ease;
+}
+.scroll-area-bar.is-scrollable {
+  display: block;
+}
+.scroll-area-bar:is(.is-active, :hover, .is-dragging) {
+  opacity: 1;
+}
+body > .scroll-area-y {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 4px);
+  right: 2px;
+  bottom: 4px;
+  width: 12px;
+}
+.scroll-area > .scroll-area-x {
+  right: 2px;
+  bottom: -2px;
+  left: 2px;
+  height: 10px;
+}
+.scroll-area-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 1rem;
+  background: rgb(255 244 228 / 0.3);
+  transition:
+    background-color 160ms ease,
+    inset 160ms ease;
+}
+.scroll-area-y .scroll-area-thumb {
+  left: 3px;
+  right: 3px;
+}
+.scroll-area-x .scroll-area-thumb {
+  top: 3px;
+  bottom: 3px;
+}
+.scroll-area-bar:is(:hover, .is-dragging) .scroll-area-thumb {
+  background: rgb(255 244 228 / 0.55);
+}
+.scroll-area-y:is(:hover, .is-dragging) .scroll-area-thumb {
+  left: 1px;
+  right: 1px;
+}
+html.scroll-area-grabbing,
+html.scroll-area-grabbing * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-area-bar,
+  .scroll-area-thumb {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  html.has-scroll-area {
+    scrollbar-width: auto;
+  }
+  .scroll-area-bar {
+    display: none !important;
+  }
+}

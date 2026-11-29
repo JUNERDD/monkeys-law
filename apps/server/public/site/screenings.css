@@ -3,109 +3,226 @@
   grid-template-rows: minmax(0, 1fr) auto;
   height: calc(100vh - var(--header-height));
   height: calc(100svh - var(--header-height));
+  /* The stage floor reaches past both edges; it must not widen the page on phones. */
+  overflow-x: clip;
   background: var(--paper);
 }
 .work-stage {
   min-width: 0;
   min-height: 0;
-  background: var(--paper);
+  isolation: isolate;
+  background:
+    radial-gradient(60% 55% at 50% 44%, rgb(242 183 102 / 0.1), transparent 70%), var(--paper);
 }
 #cinema .work-reel {
-  background-color: var(--paper);
-}
-.desk {
-  display: flex;
-  min-height: var(--header-height);
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.5rem;
-  max-width: none;
-  padding-bottom: max(clamp(0.65rem, 2.5vh, 1.65rem), env(safe-area-inset-bottom));
-}
-.desk > .download-link {
-  flex: none;
-  margin-inline-start: auto;
-}
-.reel-nav,
-.reel-nav .languages {
-  display: flex;
-  align-items: center;
-}
-.reel-nav {
-  gap: clamp(0.65rem, 1.7vw, 1.7rem);
-  color: var(--muted);
-  font: 500 clamp(0.75rem, 0.9vw, 0.85rem) / 1.25 var(--serif);
-}
-.reel-nav a,
-.reel-nav .languages button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  white-space: nowrap;
-}
-.reel-nav .languages button {
-  min-width: 2rem;
-  justify-content: center;
-  padding-inline: 0.15rem;
-  color: var(--muted);
-  font: inherit;
-}
-.reel-nav .languages button[aria-pressed='true'] {
-  display: none;
-}
-.reel-nav :is(a, button):is(:hover, :focus-visible) {
-  color: var(--ink);
-}
-@media (max-width: 23rem) {
-  .reel-nav {
-    gap: 0.58rem;
-  }
-}
-@media (max-height: 23rem) {
-  .desk {
-    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
-  }
+  z-index: 1;
+  background: transparent;
 }
 
+/* A projector beam from the crest and a reflective stage floor give the drum a room to stand in. */
+.work-stage::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: -10% 0 0;
+  background: conic-gradient(
+    from 180deg at 50% -6%,
+    transparent 150deg,
+    rgb(255 220 170 / 0.07) 168deg,
+    rgb(255 220 170 / 0.12) 180deg,
+    rgb(255 220 170 / 0.07) 192deg,
+    transparent 210deg
+  );
+  filter: blur(18px);
+  pointer-events: none;
+}
+.work-stage::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  right: -30%;
+  bottom: 0;
+  left: -30%;
+  height: 38%;
+  background:
+    repeating-linear-gradient(90deg, rgb(255 236 210 / 0.07) 0 1px, transparent 1px 7.5%),
+    repeating-linear-gradient(0deg, rgb(255 236 210 / 0.06) 0 1px, transparent 1px 22%);
+  transform: perspective(420px) rotateX(62deg);
+  transform-origin: 50% 100%;
+  mask-image: radial-gradient(60% 90% at 50% 100%, #000, transparent 75%);
+  -webkit-mask-image: radial-gradient(60% 90% at 50% 100%, #000, transparent 75%);
+  pointer-events: none;
+}
+
+/* Entrance, in four beats (about 2.2 s; any input skips to the end, see presentation.js):
+   1. the coin blooms out of the dark at the centre of the screen, spinning on a tilted axis, then is
+      tossed up into the header, where it overshoots face up and springs back;
+   2. as it lands, the projector beam and the stage floor come up;
+   3. the reel rushes in, whirling (reel.js), and coasts down to its cruising speed;
+   4. the download control rises last, once the reel has slowed. */
 @media (prefers-reduced-motion: no-preference) {
-  .site-entering .brand img {
-    animation: crest-in 470ms cubic-bezier(0.2, 0.75, 0.26, 1) backwards;
+  /* The coin is laid out at its centre-stage size and only ever scaled down: a composited layer
+     scaled up is a stretched picture of the small coin, and its edges go soft and stepped. The
+     negative margin keeps its place in the header the size of the landed coin. Once it lands,
+     crest.js marks it landed and it is drawn at its own size again while its spin is still
+     settling, so the swap is lost in the motion. */
+  .site-entering .brand:not(.is-landed) {
+    --crest-zoom: 2.8;
+    --crest-drop: calc(
+      50svh - env(safe-area-inset-top, 0px) - var(--logo-top) - var(--crest-size) / 2
+    );
+    margin: calc(var(--crest-size) * (1 - var(--crest-zoom)) / 2);
+    animation: crest-intro 1300ms both;
   }
-  .site-entering #cinema .work-stage {
-    animation: recordings-in 680ms cubic-bezier(0.18, 0.74, 0.24, 1) 65ms backwards;
+  .site-entering .brand::before {
+    animation: crest-glow 1500ms ease-out backwards;
   }
-  .site-entering #cinema .desk,
-  .site-entering [data-view]:not(#cinema) .page-heading {
-    animation: navigation-in 490ms ease-out 150ms backwards;
+  /* Three turns that slow while the coin hangs at the centre, whip round again as it is tossed,
+     and overshoot face up before settling. crest.js keeps the faces' light in step with them. */
+  .site-entering .brand .coin {
+    animation:
+      coin-intro 1500ms cubic-bezier(0.3, 0.55, 0.3, 1) backwards,
+      coin-tilt 1500ms backwards;
+    animation:
+      coin-intro 1500ms
+        linear(
+          0 0%,
+          0.059 3.3%,
+          0.118 6.7%,
+          0.17 10%,
+          0.214 13.3%,
+          0.254 16.7%,
+          0.29 20%,
+          0.31 22%,
+          0.322 23.3%,
+          0.348 26.7%,
+          0.374 30%,
+          0.4 33%,
+          0.403 33.3%,
+          0.439 36.7%,
+          0.48 40%,
+          0.525 43.3%,
+          0.55 45%,
+          0.577 46.7%,
+          0.642 50%,
+          0.711 53.3%,
+          0.777 56.7%,
+          0.8 58%,
+          0.833 60%,
+          0.887 63.3%,
+          0.935 66.7%,
+          0.97 70%,
+          0.997 73.3%,
+          1.019 76.7%,
+          1.028 80%,
+          1.012 83.3%,
+          0.993 86.7%,
+          0.993 87%,
+          0.997 90%,
+          1.003 93.3%,
+          1.003 94%,
+          1.002 96.7%,
+          1 100%
+        )
+        backwards,
+      coin-tilt 1500ms backwards;
+  }
+  .site-entering .work-stage::before,
+  .site-entering .work-stage::after {
+    animation: stage-in 800ms ease-out 1000ms backwards;
+  }
+  .site-entering #cinema .work-reel {
+    animation: recordings-in 900ms cubic-bezier(0.16, 1, 0.3, 1) 1050ms backwards;
+  }
+  .site-entering #cinema .desk {
+    animation: navigation-in 560ms cubic-bezier(0.2, 0.8, 0.25, 1) 1650ms backwards;
   }
 }
-@keyframes crest-in {
+/* Bloom in large and soft at the centre, hang a beat, then fly up and shrink into place, arriving
+   with a slight overshoot so it lands rather than stops. Scale 1 is the coin at full centre-stage
+   size (--crest-zoom times its header size); it holds the last frame until the entrance ends. */
+@keyframes crest-intro {
+  0% {
+    opacity: 0;
+    translate: 0 var(--crest-drop);
+    scale: calc(2 / var(--crest-zoom));
+    filter: blur(11px);
+    animation-timing-function: cubic-bezier(0.33, 0, 0.2, 1);
+  }
+  36% {
+    opacity: 1;
+    translate: 0 var(--crest-drop);
+    scale: 1;
+    filter: blur(0);
+    animation-timing-function: linear;
+  }
+  44% {
+    translate: 0 var(--crest-drop);
+    scale: 1;
+    animation-timing-function: cubic-bezier(0.55, 0, 0.15, 1.08);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+    scale: calc(1 / var(--crest-zoom));
+    filter: blur(0);
+  }
+}
+@keyframes crest-glow {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes coin-intro {
+  from {
+    transform: rotateY(-3turn);
+  }
+}
+/* The spin axis leans back while the coin hangs, pitches forward as it is tossed, then rights. */
+@keyframes coin-tilt {
+  0% {
+    rotate: x 22deg;
+    animation-timing-function: ease-in-out;
+  }
+  38% {
+    rotate: x 16deg;
+    animation-timing-function: ease-in-out;
+  }
+  62% {
+    rotate: x -12deg;
+    animation-timing-function: ease-in-out;
+  }
+  82% {
+    rotate: x 5deg;
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    rotate: x 0deg;
+  }
+}
+@keyframes stage-in {
   from {
     opacity: 0;
-    transform: translateY(-5px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
   }
 }
 @keyframes recordings-in {
   from {
-    opacity: 0.12;
-    transform: translateY(9px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    opacity: 0;
+    transform: scale(1.14);
   }
 }
 @keyframes navigation-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    transform: translateY(14px) scale(0.96);
   }
 }

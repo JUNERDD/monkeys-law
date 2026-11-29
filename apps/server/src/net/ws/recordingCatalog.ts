@@ -10,8 +10,6 @@ export type Recording = {
   caption: Bilingual;
   place: Bilingual;
   mode: Bilingual;
-  /** A separately photographed still in the original archive. Other entries use their capture poster. */
-  archiveStill?: string;
 };
 
 // Exhibition order is independent of the stable cell coordinates in both motion atlases.
@@ -28,7 +26,6 @@ export const recordings: readonly Recording[] = [
     place: ['Six Lantern Bridges', '六界星灯桥'],
     mode: ['Chapter 18 dialogue', '第十八章剧情'],
     kind: 'journey',
-    archiveStill: 'skybridge-council',
   },
   {
     slug: 'clockwork-harbor',
@@ -68,7 +65,6 @@ export const recordings: readonly Recording[] = [
     place: ['Shattered Kingdom', '碎冠王国'],
     mode: ['Overworld navigation', '王国地图探索'],
     kind: 'journey',
-    archiveStill: 'kingdom-foothills',
   },
   {
     slug: 'sunken-maelstrom',
@@ -122,7 +118,6 @@ export const recordings: readonly Recording[] = [
     place: ['Whispering Bamboo', '听风翠竹圣境'],
     mode: ['Four-fighter free-for-all', '四人混战'],
     kind: 'arena',
-    archiveStill: 'bamboo-break',
   },
   {
     slug: 'sunspire-caravan',
@@ -151,7 +146,6 @@ export const recordings: readonly Recording[] = [
     place: ['Magma Foundry', '熔岩锻炉'],
     mode: ['Three-player online co-op', '三人联机合作'],
     kind: 'campaign',
-    archiveStill: 'foundry-uppercut',
   },
   {
     slug: 'spirit-armory',
@@ -178,7 +172,6 @@ export const recordings: readonly Recording[] = [
     place: ['Frostpeak Glacier', '霜峰冰川'],
     mode: ['Solo boss fight', '单人首领战'],
     kind: 'campaign',
-    archiveStill: 'frostpeak-titan',
   },
   {
     slug: 'oakhaven-smithy',
@@ -192,7 +185,6 @@ export const recordings: readonly Recording[] = [
     place: ['Oakhaven', '橡港边境镇'],
     mode: ['Town exploration', '城镇探索'],
     kind: 'journey',
-    archiveStill: 'oakhaven-anvil',
   },
   {
     slug: 'sky-citadel',
@@ -219,7 +211,6 @@ export const recordings: readonly Recording[] = [
     place: ['Neon Arcade', '霓虹街机顶'],
     mode: ['Four-fighter free-for-all', '四人混战'],
     kind: 'arena',
-    archiveStill: 'arcade-hammer',
   },
   {
     slug: 'frost-lightning',
@@ -233,6 +224,5 @@ export const recordings: readonly Recording[] = [
     place: ['Frostpeak Glacier', '霜峰冰川'],
     mode: ['Enemy wave', '战役遭遇战'],
     kind: 'campaign',
-    archiveStill: 'frost-lightning',
   },
 ];

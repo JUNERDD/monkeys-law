@@ -15,8 +15,15 @@ function releaseSpeed(drag, time, units) {
   return Math.abs(speed) < 0.012 * units ? 0 : Math.max(-10 * units, Math.min(10 * units, speed));
 }
 
-export function bindReelPointer(root, count, { active, press, move, release, wheel }, signal) {
+export function bindReelPointer(
+  root,
+  count,
+  { active, press, move, release, wheel, perPixel },
+  signal,
+) {
   const units = count / (2 * Math.PI);
+  // By default a drag across the whole width turns half the drum.
+  const scale = () => perPixel?.() ?? count / (2 * Math.max(1, root.clientWidth));
   let drag;
   let suppressClick = false;
   function down(event) {
@@ -29,7 +36,7 @@ export function bindReelPointer(root, count, { active, press, move, release, whe
       x: event.clientX,
       y: event.clientY,
       position,
-      perPixel: count / (2 * Math.max(1, root.clientWidth)),
+      perPixel: scale(),
       engaged: false,
       direction: 0,
       samples: [{ position, time: event.timeStamp }],
@@ -92,7 +99,7 @@ export function bindReelPointer(root, count, { active, press, move, release, whe
     const width = Math.max(1, root.clientWidth);
     const pixels = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? width : 1;
     event.preventDefault();
-    wheel((delta * pixels * count) / (2 * width));
+    wheel(delta * pixels * scale());
   }
   root.addEventListener('pointerdown', down, { signal });
   window.addEventListener('pointermove', track, { passive: false, signal });

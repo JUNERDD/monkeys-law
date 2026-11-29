@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { createReelMotion, resizedPosition } from '../../public/site/reel-motion.js';
+import { centeredPosition, createReelMotion } from '../../public/site/reel-motion.js';
 import { bindReelPointer } from '../../public/site/reel-pointer.js';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -219,10 +219,23 @@ it('seeks in 650ms, accepts fractional wheel input, and preserves position on re
   expect(s.send('wheel', 0, wheel)).toBe(false);
   s.advance(400);
   expect(s.read()).toBeCloseTo(4.12);
-  s.write(resizedPosition(s.read(), { slots: 3 }, { slots: 1 }));
   s.motion.reset();
-  expect(s.read()).toBeCloseTo(5.12);
+  expect(s.read()).toBeCloseTo(4.12);
   expect(s.queued.size).toBe(0);
+});
+
+it('turns the drum the short way round to centre a recording', () => {
+  expect(centeredPosition(3, 0, 16)).toBe(3);
+  expect(centeredPosition(14, 0, 16)).toBe(-2);
+  expect(centeredPosition(1, 15.4, 16)).toBeCloseTo(17);
+  expect(centeredPosition(0, -33.2, 16)).toBeCloseTo(-32);
+  for (const position of [-40.5, -3, 0, 7.25, 31.9]) {
+    for (let index = 0; index < 16; index++) {
+      const target = centeredPosition(index, position, 16);
+      expect(Math.abs(target - position)).toBeLessThanOrEqual(8);
+      expect(((Math.round(target) % 16) + 16) % 16).toBe(index);
+    }
+  }
 });
 
 it.each([{ saveData: true }, { reduced: true }])(

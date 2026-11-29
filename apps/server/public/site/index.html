@@ -38,152 +38,293 @@
       href="/site/fonts/baskervville-latin.woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="/site/site.css?v=8" />
-    <link rel="stylesheet" href="/site/screenings.css?v=9" />
-    <link rel="stylesheet" href="/site/reel.css?v=9" />
-    <link rel="stylesheet" href="/site/gallery.css?v=8" />
-    <link rel="stylesheet" href="/site/frame.css?v=6" />
-    <link rel="stylesheet" href="/site/frame-controls.css?v=8" />
-    <link rel="stylesheet" href="/site/atlas.css?v=6" />
-    <link rel="stylesheet" href="/site/wishes.css?v=6" />
-    <link rel="stylesheet" href="/site/fighters.css?v=7" />
-    <link rel="stylesheet" href="/site/field-guide.css?v=6" />
-    <script type="module" src="/site/site.js?v=9"></script>
+    <link rel="stylesheet" href="/site/site.css?v=15" />
+    <link rel="stylesheet" href="/site/chrome.css?v=8" />
+    <link rel="stylesheet" href="/site/ui.css?v=4" />
+    <link rel="stylesheet" href="/site/screenings.css?v=21" />
+    <link rel="stylesheet" href="/site/reel.css?v=15" />
+    <link rel="stylesheet" href="/site/viewer.css?v=4" />
+    <link rel="stylesheet" href="/site/download.css?v=3" />
+    <script type="module" src="/site/site.js?v=30"></script>
   </head>
   <body>
     <a href="#main" class="skip-link" data-zh="跳到主要内容">Skip to content</a>
     <header class="site-header">
       <a class="brand" href="#cinema" aria-label="Monkey’s Law home" data-zh-label="猴爪法则首页">
-        <img src="/site/art/crest.png?v=7" width="44" height="44" alt="" />
+        <span class="coin">
+          <svg class="coin-face" viewBox="0 0 100 100" aria-hidden="true">
+            <!-- The crest art, drawn once and struck on both faces of the coin. -->
+            <symbol id="crest-art" viewBox="0 0 100 100">
+              <defs>
+                <g id="crest-paw">
+                  <path
+                    d="M38.6 51C38.6 48 40.6 46.2 43.4 46.2H56.6C59.4 46.2 61.4 48 61.4 51L61 63.2C60.6 68.8 56.4 72 50 72C43.6 72 39.4 68.8 39 63.2Z"
+                  />
+                  <rect
+                    x="39"
+                    y="29"
+                    width="5.6"
+                    height="25"
+                    rx="2.8"
+                    transform="rotate(-12 41.8 50)"
+                  />
+                  <rect
+                    x="44.5"
+                    y="23.5"
+                    width="5.8"
+                    height="29"
+                    rx="2.9"
+                    transform="rotate(-4 47.4 48.5)"
+                  />
+                  <rect
+                    x="50.2"
+                    y="25"
+                    width="5.6"
+                    height="27.5"
+                    rx="2.8"
+                    transform="rotate(4 53 48.5)"
+                  />
+                  <rect
+                    x="55.8"
+                    y="33"
+                    width="5.2"
+                    height="21.5"
+                    rx="2.6"
+                    transform="rotate(13 58.4 50.5)"
+                  />
+                  <rect
+                    x="37.7"
+                    y="48.5"
+                    width="5.8"
+                    height="17.5"
+                    rx="2.9"
+                    transform="rotate(-58 40.6 62)"
+                  />
+                  <path
+                    id="crest-cuff"
+                    d="M39.8 68.6H60.2L62.4 74.6L59.6 73.6L59.4 79L56.4 75.8L54.2 81.2L51.6 76.6L49.4 81.4L47 76.6L44.4 80.8L42.6 75.6L40 78.4L39.8 73.4L37.4 74.6Z"
+                  />
+                </g>
+                <clipPath id="crest-wax-clip">
+                  <path
+                    d="M50 10.55 L51.37 10.72 L52.71 11.2 L54.01 11.88 L55.25 12.64 L56.47 13.32 L57.69 13.83 L58.95 14.1 L60.28 14.14 L61.69 14.04 L63.14 13.9 L64.6 13.87 L66 14.06 L67.29 14.55 L68.43 15.34 L69.41 16.38 L70.27 17.57 L71.05 18.79 L71.86 19.91 L72.76 20.87 L73.8 21.64 L75 22.23 L76.33 22.74 L77.7 23.25 L79.01 23.88 L80.16 24.69 L81.08 25.72 L81.72 26.95 L82.12 28.33 L82.36 29.78 L82.54 31.21 L82.79 32.56 L83.21 33.8 L83.85 34.93 L84.7 35.98 L85.69 37.01 L86.7 38.08 L87.58 39.22 L88.23 40.47 L88.56 41.8 L88.56 43.2 L88.29 44.62 L87.86 46.02 L87.41 47.38 L87.07 48.71 L86.95 50 L87.07 51.29 L87.41 52.62 L87.86 53.98 L88.29 55.38 L88.56 56.8 L88.56 58.2 L88.23 59.53 L87.58 60.78 L86.7 61.92 L85.69 62.99 L84.7 64.02 L83.85 65.07 L83.21 66.2 L82.79 67.44 L82.54 68.79 L82.36 70.22 L82.12 71.67 L81.72 73.05 L81.08 74.28 L80.16 75.31 L79.01 76.12 L77.7 76.75 L76.33 77.26 L75 77.77 L73.8 78.36 L72.76 79.13 L71.86 80.09 L71.05 81.21 L70.27 82.43 L69.41 83.62 L68.43 84.66 L67.29 85.45 L66 85.94 L64.6 86.13 L63.14 86.1 L61.69 85.96 L60.28 85.86 L58.95 85.9 L57.69 86.17 L56.47 86.68 L55.25 87.36 L54.01 88.12 L52.71 88.8 L51.37 89.28 L50 89.45 L48.63 89.28 L47.29 88.8 L45.99 88.12 L44.75 87.36 L43.53 86.68 L42.31 86.17 L41.05 85.9 L39.72 85.86 L38.31 85.96 L36.86 86.1 L35.4 86.13 L34 85.94 L32.71 85.45 L31.57 84.66 L30.59 83.62 L29.73 82.43 L28.95 81.21 L28.14 80.09 L27.24 79.13 L26.2 78.36 L25 77.77 L23.67 77.26 L22.3 76.75 L20.99 76.12 L19.84 75.31 L18.92 74.28 L18.28 73.05 L17.88 71.67 L17.64 70.22 L17.46 68.79 L17.21 67.44 L16.79 66.2 L16.15 65.07 L15.3 64.02 L14.31 62.99 L13.3 61.92 L12.42 60.78 L11.77 59.53 L11.44 58.2 L11.44 56.8 L11.71 55.38 L12.14 53.98 L12.59 52.62 L12.93 51.29 L13.05 50 L12.93 48.71 L12.59 47.38 L12.14 46.02 L11.71 44.62 L11.44 43.2 L11.44 41.8 L11.77 40.47 L12.42 39.22 L13.3 38.08 L14.31 37.01 L15.3 35.98 L16.15 34.93 L16.79 33.8 L17.21 32.56 L17.46 31.21 L17.64 29.78 L17.88 28.33 L18.28 26.95 L18.92 25.72 L19.84 24.69 L20.99 23.88 L22.3 23.25 L23.67 22.74 L25 22.23 L26.2 21.64 L27.24 20.87 L28.14 19.91 L28.95 18.79 L29.73 17.57 L30.59 16.38 L31.57 15.34 L32.71 14.55 L34 14.06 L35.4 13.87 L36.86 13.9 L38.31 14.04 L39.72 14.14 L41.05 14.1 L42.31 13.83 L43.53 13.32 L44.75 12.64 L45.99 11.88 L47.29 11.2 L48.63 10.72Z"
+                  />
+                </clipPath>
+                <clipPath id="crest-paw-shade"><path d="M55.5 0H100V100H49Z" /></clipPath>
+              </defs>
+              <circle cx="50" cy="50" r="48.6" fill="#c98a3a" stroke="#1a120c" stroke-width="2.2" />
+              <circle cx="49" cy="49" r="46.6" fill="#f2b766" />
+              <g fill="#8a5a1f">
+                <circle cx="50" cy="5.8" r="1.15" />
+                <circle cx="59.84" cy="6.91" r="1.15" />
+                <circle cx="69.18" cy="10.18" r="1.15" />
+                <circle cx="77.56" cy="15.44" r="1.15" />
+                <circle cx="84.56" cy="22.44" r="1.15" />
+                <circle cx="89.82" cy="30.82" r="1.15" />
+                <circle cx="93.09" cy="40.16" r="1.15" />
+                <circle cx="94.2" cy="50" r="1.15" />
+                <circle cx="93.09" cy="59.84" r="1.15" />
+                <circle cx="89.82" cy="69.18" r="1.15" />
+                <circle cx="84.56" cy="77.56" r="1.15" />
+                <circle cx="77.56" cy="84.56" r="1.15" />
+                <circle cx="69.18" cy="89.82" r="1.15" />
+                <circle cx="59.84" cy="93.09" r="1.15" />
+                <circle cx="50" cy="94.2" r="1.15" />
+                <circle cx="40.16" cy="93.09" r="1.15" />
+                <circle cx="30.82" cy="89.82" r="1.15" />
+                <circle cx="22.44" cy="84.56" r="1.15" />
+                <circle cx="15.44" cy="77.56" r="1.15" />
+                <circle cx="10.18" cy="69.18" r="1.15" />
+                <circle cx="6.91" cy="59.84" r="1.15" />
+                <circle cx="5.8" cy="50" r="1.15" />
+                <circle cx="6.91" cy="40.16" r="1.15" />
+                <circle cx="10.18" cy="30.82" r="1.15" />
+                <circle cx="15.44" cy="22.44" r="1.15" />
+                <circle cx="22.44" cy="15.44" r="1.15" />
+                <circle cx="30.82" cy="10.18" r="1.15" />
+                <circle cx="40.16" cy="6.91" r="1.15" />
+              </g>
+              <circle cx="50" cy="50" r="40.4" fill="#6e3f14" stroke="#1a120c" stroke-width="1.4" />
+              <path
+                d="M50 10.55 L51.37 10.72 L52.71 11.2 L54.01 11.88 L55.25 12.64 L56.47 13.32 L57.69 13.83 L58.95 14.1 L60.28 14.14 L61.69 14.04 L63.14 13.9 L64.6 13.87 L66 14.06 L67.29 14.55 L68.43 15.34 L69.41 16.38 L70.27 17.57 L71.05 18.79 L71.86 19.91 L72.76 20.87 L73.8 21.64 L75 22.23 L76.33 22.74 L77.7 23.25 L79.01 23.88 L80.16 24.69 L81.08 25.72 L81.72 26.95 L82.12 28.33 L82.36 29.78 L82.54 31.21 L82.79 32.56 L83.21 33.8 L83.85 34.93 L84.7 35.98 L85.69 37.01 L86.7 38.08 L87.58 39.22 L88.23 40.47 L88.56 41.8 L88.56 43.2 L88.29 44.62 L87.86 46.02 L87.41 47.38 L87.07 48.71 L86.95 50 L87.07 51.29 L87.41 52.62 L87.86 53.98 L88.29 55.38 L88.56 56.8 L88.56 58.2 L88.23 59.53 L87.58 60.78 L86.7 61.92 L85.69 62.99 L84.7 64.02 L83.85 65.07 L83.21 66.2 L82.79 67.44 L82.54 68.79 L82.36 70.22 L82.12 71.67 L81.72 73.05 L81.08 74.28 L80.16 75.31 L79.01 76.12 L77.7 76.75 L76.33 77.26 L75 77.77 L73.8 78.36 L72.76 79.13 L71.86 80.09 L71.05 81.21 L70.27 82.43 L69.41 83.62 L68.43 84.66 L67.29 85.45 L66 85.94 L64.6 86.13 L63.14 86.1 L61.69 85.96 L60.28 85.86 L58.95 85.9 L57.69 86.17 L56.47 86.68 L55.25 87.36 L54.01 88.12 L52.71 88.8 L51.37 89.28 L50 89.45 L48.63 89.28 L47.29 88.8 L45.99 88.12 L44.75 87.36 L43.53 86.68 L42.31 86.17 L41.05 85.9 L39.72 85.86 L38.31 85.96 L36.86 86.1 L35.4 86.13 L34 85.94 L32.71 85.45 L31.57 84.66 L30.59 83.62 L29.73 82.43 L28.95 81.21 L28.14 80.09 L27.24 79.13 L26.2 78.36 L25 77.77 L23.67 77.26 L22.3 76.75 L20.99 76.12 L19.84 75.31 L18.92 74.28 L18.28 73.05 L17.88 71.67 L17.64 70.22 L17.46 68.79 L17.21 67.44 L16.79 66.2 L16.15 65.07 L15.3 64.02 L14.31 62.99 L13.3 61.92 L12.42 60.78 L11.77 59.53 L11.44 58.2 L11.44 56.8 L11.71 55.38 L12.14 53.98 L12.59 52.62 L12.93 51.29 L13.05 50 L12.93 48.71 L12.59 47.38 L12.14 46.02 L11.71 44.62 L11.44 43.2 L11.44 41.8 L11.77 40.47 L12.42 39.22 L13.3 38.08 L14.31 37.01 L15.3 35.98 L16.15 34.93 L16.79 33.8 L17.21 32.56 L17.46 31.21 L17.64 29.78 L17.88 28.33 L18.28 26.95 L18.92 25.72 L19.84 24.69 L20.99 23.88 L22.3 23.25 L23.67 22.74 L25 22.23 L26.2 21.64 L27.24 20.87 L28.14 19.91 L28.95 18.79 L29.73 17.57 L30.59 16.38 L31.57 15.34 L32.71 14.55 L34 14.06 L35.4 13.87 L36.86 13.9 L38.31 14.04 L39.72 14.14 L41.05 14.1 L42.31 13.83 L43.53 13.32 L44.75 12.64 L45.99 11.88 L47.29 11.2 L48.63 10.72Z"
+                fill="#8e2026"
+              />
+              <circle
+                cx="48.4"
+                cy="48.4"
+                r="35.6"
+                fill="#b8312d"
+                clip-path="url(#crest-wax-clip)"
+              />
+              <path
+                d="M50 10.55 L51.37 10.72 L52.71 11.2 L54.01 11.88 L55.25 12.64 L56.47 13.32 L57.69 13.83 L58.95 14.1 L60.28 14.14 L61.69 14.04 L63.14 13.9 L64.6 13.87 L66 14.06 L67.29 14.55 L68.43 15.34 L69.41 16.38 L70.27 17.57 L71.05 18.79 L71.86 19.91 L72.76 20.87 L73.8 21.64 L75 22.23 L76.33 22.74 L77.7 23.25 L79.01 23.88 L80.16 24.69 L81.08 25.72 L81.72 26.95 L82.12 28.33 L82.36 29.78 L82.54 31.21 L82.79 32.56 L83.21 33.8 L83.85 34.93 L84.7 35.98 L85.69 37.01 L86.7 38.08 L87.58 39.22 L88.23 40.47 L88.56 41.8 L88.56 43.2 L88.29 44.62 L87.86 46.02 L87.41 47.38 L87.07 48.71 L86.95 50 L87.07 51.29 L87.41 52.62 L87.86 53.98 L88.29 55.38 L88.56 56.8 L88.56 58.2 L88.23 59.53 L87.58 60.78 L86.7 61.92 L85.69 62.99 L84.7 64.02 L83.85 65.07 L83.21 66.2 L82.79 67.44 L82.54 68.79 L82.36 70.22 L82.12 71.67 L81.72 73.05 L81.08 74.28 L80.16 75.31 L79.01 76.12 L77.7 76.75 L76.33 77.26 L75 77.77 L73.8 78.36 L72.76 79.13 L71.86 80.09 L71.05 81.21 L70.27 82.43 L69.41 83.62 L68.43 84.66 L67.29 85.45 L66 85.94 L64.6 86.13 L63.14 86.1 L61.69 85.96 L60.28 85.86 L58.95 85.9 L57.69 86.17 L56.47 86.68 L55.25 87.36 L54.01 88.12 L52.71 88.8 L51.37 89.28 L50 89.45 L48.63 89.28 L47.29 88.8 L45.99 88.12 L44.75 87.36 L43.53 86.68 L42.31 86.17 L41.05 85.9 L39.72 85.86 L38.31 85.96 L36.86 86.1 L35.4 86.13 L34 85.94 L32.71 85.45 L31.57 84.66 L30.59 83.62 L29.73 82.43 L28.95 81.21 L28.14 80.09 L27.24 79.13 L26.2 78.36 L25 77.77 L23.67 77.26 L22.3 76.75 L20.99 76.12 L19.84 75.31 L18.92 74.28 L18.28 73.05 L17.88 71.67 L17.64 70.22 L17.46 68.79 L17.21 67.44 L16.79 66.2 L16.15 65.07 L15.3 64.02 L14.31 62.99 L13.3 61.92 L12.42 60.78 L11.77 59.53 L11.44 58.2 L11.44 56.8 L11.71 55.38 L12.14 53.98 L12.59 52.62 L12.93 51.29 L13.05 50 L12.93 48.71 L12.59 47.38 L12.14 46.02 L11.71 44.62 L11.44 43.2 L11.44 41.8 L11.77 40.47 L12.42 39.22 L13.3 38.08 L14.31 37.01 L15.3 35.98 L16.15 34.93 L16.79 33.8 L17.21 32.56 L17.46 31.21 L17.64 29.78 L17.88 28.33 L18.28 26.95 L18.92 25.72 L19.84 24.69 L20.99 23.88 L22.3 23.25 L23.67 22.74 L25 22.23 L26.2 21.64 L27.24 20.87 L28.14 19.91 L28.95 18.79 L29.73 17.57 L30.59 16.38 L31.57 15.34 L32.71 14.55 L34 14.06 L35.4 13.87 L36.86 13.9 L38.31 14.04 L39.72 14.14 L41.05 14.1 L42.31 13.83 L43.53 13.32 L44.75 12.64 L45.99 11.88 L47.29 11.2 L48.63 10.72Z"
+                fill="none"
+                stroke="#1a120c"
+                stroke-width="1.4"
+              />
+              <circle cx="50" cy="50" r="31.6" fill="none" stroke="#7a1a1f" stroke-width="1.2" />
+              <g transform="rotate(-7 50 64)">
+                <use
+                  href="#crest-paw"
+                  fill="none"
+                  stroke="#1a120c"
+                  stroke-width="3.6"
+                  stroke-linejoin="round"
+                />
+                <use href="#crest-paw" fill="#f6c46e" />
+                <use href="#crest-paw" fill="#cf9241" clip-path="url(#crest-paw-shade)" />
+                <use href="#crest-cuff" fill="#d39448" />
+                <use href="#crest-cuff" fill="#a96c2c" clip-path="url(#crest-paw-shade)" />
+                <path
+                  d="M39.6 68.8C45 70.4 55 70.4 60.4 68.8"
+                  fill="none"
+                  stroke="#1a120c"
+                  stroke-width="1.3"
+                />
+                <path
+                  d="M42.6 57.8Q49.4 62.2 57.4 56.6M45.2 64Q50 66 55 63.6"
+                  fill="none"
+                  stroke="#1a120c"
+                  stroke-width="1"
+                  stroke-linecap="round"
+                  opacity="0.5"
+                />
+                <path
+                  d="M38.08 40.06L41.15 39.4M44.91 36.14L48.15 35.92M52.26 36.67L55.38 36.89M58.95 41.65L61.79 42.3"
+                  stroke="#1a120c"
+                  stroke-width="1"
+                  stroke-linecap="round"
+                  opacity="0.5"
+                />
+                <g fill="#fff0c4" stroke="#1a120c" stroke-width="0.7">
+                  <ellipse
+                    cx="37.56"
+                    cy="30.08"
+                    rx="1.46"
+                    ry="1.9"
+                    transform="rotate(-12 37.56 30.08)"
+                  />
+                  <ellipse
+                    cx="45.71"
+                    cy="24.31"
+                    rx="1.51"
+                    ry="1.97"
+                    transform="rotate(-4 45.71 24.31)"
+                  />
+                  <ellipse
+                    cx="54.59"
+                    cy="25.76"
+                    rx="1.46"
+                    ry="1.9"
+                    transform="rotate(4 54.59 25.76)"
+                  />
+                  <ellipse
+                    cx="62.22"
+                    cy="33.96"
+                    rx="1.35"
+                    ry="1.77"
+                    transform="rotate(13 62.22 33.96)"
+                  />
+                </g>
+              </g>
+              <path
+                d="M26.5 38.6Q27.29 42.21 30.9 43Q27.29 43.79 26.5 47.4Q25.71 43.79 22.1 43Q25.71 42.21 26.5 38.6ZM71.5 30.6Q72.11 33.39 74.9 34Q72.11 34.61 71.5 37.4Q70.89 34.61 68.1 34Q70.89 33.39 71.5 30.6ZM24.5 29.2Q24.91 31.09 26.8 31.5Q24.91 31.91 24.5 33.8Q24.09 31.91 22.2 31.5Q24.09 31.09 24.5 29.2Z"
+                fill="#fff0c4"
+                stroke="#1a120c"
+                stroke-width="0.9"
+                stroke-linejoin="round"
+              />
+            </symbol>
+            <use href="#crest-art" />
+          </svg>
+          <svg class="coin-face coin-back" viewBox="0 0 100 100" aria-hidden="true">
+            <use href="#crest-art" />
+          </svg>
+        </span>
       </a>
     </header>
     <main id="main" tabindex="-1">
-      <section id="cinema" data-view aria-labelledby="game-title">
+      <section id="cinema" aria-labelledby="game-title">
         <h1 id="game-title" class="visually-hidden" data-zh="游戏实录">Gameplay screenings</h1>
         <!-- site:reel -->
-        <div class="desk shell">
-          <nav class="reel-nav" aria-label="Site navigation" data-zh-label="网站导航">
-            <a href="#gallery" data-zh="录像库">Recordings</a>
-            <a href="#about" data-zh="游戏">The game</a>
-            <div class="languages" role="group" aria-label="Language" data-zh-label="语言" hidden>
-              <button
-                type="button"
-                data-language="en"
-                lang="en"
-                aria-label="Switch to English"
-                aria-pressed="true"
+        <div class="desk">
+          <div class="get-game">
+            <button type="button" class="get-game-button" popovertarget="get-game-menu">
+              <i class="download-glyph" aria-hidden="true"></i>
+              <span data-zh="下载游戏">Get the game</span>
+              <span class="get-game-platform" hidden></span>
+              <svg class="get-game-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 14.5l5-5 5 5" />
+              </svg>
+            </button>
+            <div id="get-game-menu" class="get-game-menu" popover aria-labelledby="get-game-title">
+              <p id="get-game-title" class="get-game-title" data-zh="选择你的平台">
+                Choose your platform
+              </p>
+              <p
+                class="get-game-note"
+                data-zh="《猴爪法则》是桌面游戏，请在电脑上下载安装。"
+                hidden
               >
-                EN
-              </button>
-              <button
-                type="button"
-                data-language="zh-CN"
-                lang="zh-CN"
-                aria-label="切换为简体中文"
-                aria-pressed="false"
-              >
-                中文
-              </button>
+                Monkey’s Law is a desktop game. Download it on your computer.
+              </p>
+              <ul class="get-game-list">
+                <li>
+                  <a
+                    class="get-game-option"
+                    data-platform="windows"
+                    href="https://downloads.monkeyslaw.cc/latest/Monkeys-Law-win-x64.exe"
+                    download
+                  >
+                    <span class="get-game-os"
+                      >Windows<small class="get-game-here" data-zh="本机" hidden
+                        >This device</small
+                      ></span
+                    >
+                    <small class="get-game-meta">x64 · EXE</small>
+                    <i class="get-game-save" aria-hidden="true"><i class="download-glyph"></i></i>
+                  </a>
+                </li>
+                <li>
+                  <a
+                    class="get-game-option"
+                    data-platform="macos"
+                    href="https://downloads.monkeyslaw.cc/latest/Monkeys-Law-mac-arm64.dmg"
+                    download
+                  >
+                    <span class="get-game-os"
+                      >macOS<small class="get-game-here" data-zh="本机" hidden
+                        >This device</small
+                      ></span
+                    >
+                    <small class="get-game-meta" data-zh="Apple 芯片 · DMG"
+                      >Apple silicon · DMG</small
+                    >
+                    <i class="get-game-save" aria-hidden="true"><i class="download-glyph"></i></i>
+                  </a>
+                </li>
+                <li>
+                  <a
+                    class="get-game-option"
+                    data-platform="linux"
+                    href="https://downloads.monkeyslaw.cc/latest/Monkeys-Law-linux-amd64.deb"
+                    download
+                  >
+                    <span class="get-game-os"
+                      >Linux<small class="get-game-here" data-zh="本机" hidden
+                        >This device</small
+                      ></span
+                    >
+                    <small class="get-game-meta">Debian / Ubuntu · AMD64 · DEB</small>
+                    <i class="get-game-save" aria-hidden="true"><i class="download-glyph"></i></i>
+                  </a>
+                </li>
+              </ul>
             </div>
-          </nav>
-          <a href="#download" class="download-link">
-            <span data-zh="下载游戏">Get the game</span
-            ><i class="download-glyph" aria-hidden="true"></i>
-          </a>
+          </div>
         </div>
       </section>
-      <!-- site:gallery -->
       <!-- site:frame -->
-      <nav class="guide-nav shell" aria-label="Game guide" data-zh-label="游戏手册">
-        <a href="#about" data-zh="游戏概览">Overview</a>
-        <a href="#atlas" data-zh="王国地图">World map</a>
-        <a href="#wishes" data-zh="许愿台">Wish desk</a>
-        <a href="#fighters" data-zh="斗士">Fighters</a>
-      </nav>
-      <!-- site:about -->
-      <!-- site:atlas -->
-      <!-- site:wishes -->
-      <!-- site:fighters -->
-      <section id="download" class="install-view shell" data-view aria-labelledby="download-title">
-        <h2 id="download-title" class="page-heading" data-zh="下载游戏">Get the game</h2>
-        <div class="install-columns">
-          <ul class="installers">
-            <li>
-              <a href="https://downloads.monkeyslaw.cc/latest/Monkeys-Law-win-x64.exe" download
-                ><strong>Windows</strong><small>x64 · EXE</small
-                ><span aria-hidden="true">↓</span></a
-              >
-            </li>
-            <li>
-              <a href="https://downloads.monkeyslaw.cc/latest/Monkeys-Law-mac-arm64.dmg" download
-                ><strong>macOS</strong><small data-zh="Apple 芯片 · DMG">Apple silicon · DMG</small
-                ><span aria-hidden="true">↓</span></a
-              >
-            </li>
-            <li>
-              <a href="https://downloads.monkeyslaw.cc/latest/Monkeys-Law-linux-amd64.deb" download
-                ><strong>Linux</strong><small>Debian / Ubuntu · AMD64 · DEB</small
-                ><span aria-hidden="true">↓</span></a
-              >
-            </li>
-          </ul>
-        </div>
-      </section>
     </main>
-    <footer class="site-footer shell">
-      <a href="#cinema" lang="en">Monkey’s Law</a>
-      <nav id="site-nav" aria-label="Site navigation" data-zh-label="网站导航">
-        <a href="#gallery" data-zh="录像库">Recordings</a>
-        <a href="#about" data-zh="游戏">The game</a>
-        <a href="#download" data-zh="下载游戏">Get the game</a>
-      </nav>
-      <div class="languages" role="group" aria-label="Language" data-zh-label="语言" hidden>
-        <button
-          type="button"
-          data-language="en"
-          lang="en"
-          aria-label="Switch to English"
-          aria-pressed="true"
-        >
-          EN
-        </button>
-        <button
-          type="button"
-          data-language="zh-CN"
-          lang="zh-CN"
-          aria-label="切换为简体中文"
-          aria-pressed="false"
-        >
-          中文
-        </button>
-      </div>
-    </footer>
-    <dialog id="film-dialog" aria-labelledby="film-title">
-      <div class="film-heading">
-        <h2 id="film-title" data-zh="实战短片">Gameplay reel</h2>
-        <button
-          class="close-film"
-          aria-label="Close film"
-          data-zh-label="关闭短片"
-          type="button"
-          autofocus
-        >
-          ×
-        </button>
-      </div>
-      <video
-        id="gameplay-film"
-        poster="/site/posters/arcade-hammer.webp"
-        controls
-        playsinline
-        preload="none"
-        aria-label="Gameplay montage"
-        data-zh-label="实战片段集锦"
-      ></video>
-      <p class="film-caption" data-zh="霓虹擂台、熔炉合作与霜峰首领战。实机剪辑配游戏内战斗音乐。">
-        Neon Arcade, foundry co-op and the Frostpeak boss. Gameplay footage with the game’s battle
-        music.
-      </p>
-    </dialog>
   </body>
 </html>

@@ -2,18 +2,21 @@ import { bindReelPointer } from './reel-pointer.js?v=7';
 
 export const wrap = (value, length) => ((value % length) + length) % length;
 
-export const middleSlot = (model) => Math.floor((model.slots - 1) / 2);
-
-export function resizedPosition(position, before, after) {
-  return position + middleSlot(before) - middleSlot(after);
+// The shortest turn of the drum that brings `index` to the centre.
+export function centeredPosition(index, position, count) {
+  return position + wrap(index - position + count / 2, count) - count / 2;
 }
 
-export function centeredPosition(index, position, count, model) {
-  const distance = index - middleSlot(model) - position;
-  return position + wrap(distance + count / 2, count) - count / 2;
-}
-
-export function createReelMotion({ root, count, read, write, media, signal, preference = null }) {
+export function createReelMotion({
+  root,
+  count,
+  read,
+  write,
+  media,
+  signal,
+  preference = null,
+  perPixel,
+}) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const connection = navigator.connection;
   const holds = new Set();
@@ -91,6 +94,7 @@ export function createReelMotion({ root, count, read, write, media, signal, pref
     count,
     {
       active: () => visible,
+      perPixel,
       press() {
         catchFilm();
         pressed = true;
@@ -147,6 +151,14 @@ export function createReelMotion({ root, count, read, write, media, signal, pref
     } else holds.delete(reason);
     wake();
   }
+  // A flick that did not come from a pointer, such as the page entrance: the drum takes `speed`
+  // radians per second and coasts back down to its cruise like a released drag.
+  function fling(speed) {
+    if (!visible || reduced.matches || pressed || holds.size || !Number.isFinite(speed)) return;
+    transition = undefined;
+    velocity = speed * units;
+    wake();
+  }
   function seek(to) {
     if (!visible || !Number.isFinite(to)) return;
     cancelPointer();
@@ -194,6 +206,7 @@ export function createReelMotion({ root, count, read, write, media, signal, pref
     reset,
     hold,
     seek,
+    fling,
     get preference() {
       return preference;
     },

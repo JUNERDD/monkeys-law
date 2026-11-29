@@ -1,12 +1,25 @@
-<section id="frame" class="frame-page" data-view aria-labelledby="frame-title" hidden>
-  <div class="shell">
-    <div class="frame-screen">
-      <header class="frame-head">
-        <a class="frame-index-link" href="#gallery"
-          ><span aria-hidden="true">←</span><span data-zh="录像库">Recordings</span></a
-        >
-        <h1 id="frame-title" class="page-heading"></h1>
-      </header>
+<dialog id="media-viewer" aria-labelledby="viewer-title" aria-describedby="viewer-caption">
+  <div class="viewer-top">
+    <p class="viewer-tags">
+      <span class="viewer-kind"></span>
+      <span class="viewer-index" aria-live="polite"></span>
+    </p>
+    <button class="viewer-close" type="button" aria-label="Close" data-zh-label="关闭" autofocus>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+    </button>
+  </div>
+  <div class="viewer-stage">
+    <button
+      class="viewer-step"
+      type="button"
+      data-step="-1"
+      aria-label="Previous"
+      data-zh-label="上一个"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+    </button>
+    <div class="frame-screen viewer-screen is-paused">
+      <img class="viewer-plate" alt="" width="800" height="450" />
       <div class="frame-player">
         <video
           id="frame-film"
@@ -28,7 +41,14 @@
         data-zh-label="录像控制"
         hidden
       >
-        <button data-player="toggle" type="button"><span aria-hidden="true">▶</span></button>
+        <button data-player="toggle" type="button">
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5.5v13l10.5-6.5z" />
+          </svg>
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />
+          </svg>
+        </button>
         <input
           type="range"
           min="0"
@@ -40,18 +60,35 @@
         />
         <span class="player-time" aria-hidden="true"></span>
         <button data-player="sound" type="button" aria-pressed="false" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+            <path class="sound-wave" d="M15 9a4.2 4.2 0 0 1 0 6M17.5 6.5a7.6 7.6 0 0 1 0 11" />
+          </svg>
           <span data-zh="原声">Audio</span>
         </button>
-        <button data-player="fullscreen" type="button"><span aria-hidden="true">⛶</span></button>
+        <button data-player="fullscreen" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15" />
+          </svg>
+        </button>
       </div>
     </div>
-    <div class="frame-under">
-      <p id="frame-description"></p>
-      <a class="frame-still" data-open-shot="" href="/site/stills/skybridge.webp"
-        ><span data-zh="全幅截图">Full-size still</span><span aria-hidden="true">↗</span></a
-      >
+    <button
+      class="viewer-step"
+      type="button"
+      data-step="1"
+      aria-label="Next"
+      data-zh-label="下一个"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+    </button>
+  </div>
+  <div class="viewer-info">
+    <div class="viewer-copy">
+      <h2 id="viewer-title"></h2>
+      <p id="viewer-caption"></p>
     </div>
-    <dl class="frame-facts">
+    <dl class="viewer-facts">
       <div>
         <dt data-zh="地点">Location</dt>
         <dd data-field="place"></dd>
@@ -60,54 +97,11 @@
         <dt data-zh="玩法">Mode</dt>
         <dd data-field="mode"></dd>
       </div>
-    </dl>
-    <nav class="frame-pagination" aria-label="Browse recordings" data-zh-label="浏览录像">
-      <a class="frame-adjacent" data-jump="previous"
-        ><span class="frame-direction"
-          ><span aria-hidden="true">←</span><span data-zh="上一段">Previous</span></span
-        ><span class="frame-link-name"></span
-      ></a>
-      <div class="frame-ends">
-        <a data-jump="first" data-zh="首段">First</a>
-        <span class="frame-position" aria-live="polite"></span>
-        <a data-jump="last" data-zh="末段">Last</a>
+      <div>
+        <dt data-zh="时长">Length</dt>
+        <dd data-field="runtime"></dd>
       </div>
-      <a class="frame-adjacent" data-jump="next"
-        ><span class="frame-direction"
-          ><span data-zh="下一段">Next</span><span aria-hidden="true">→</span></span
-        ><span class="frame-link-name"></span
-      ></a>
-    </nav>
+    </dl>
   </div>
-</section>
-<dialog
-  id="gallery-viewer"
-  aria-labelledby="gallery-viewer-title"
-  aria-describedby="gallery-viewer-caption"
->
-  <div class="gallery-viewer-bar">
-    <span class="gallery-viewer-index" aria-live="polite"></span>
-    <button
-      class="gallery-dismiss"
-      type="button"
-      aria-label="Close image"
-      data-zh-label="关闭图像"
-      autofocus
-    >
-      <span data-zh="关闭">Close</span><span aria-hidden="true">×</span>
-    </button>
-  </div>
-  <div class="gallery-viewer-frame"><img alt="" width="1600" height="900" /></div>
-  <div class="gallery-viewer-bottom">
-    <div>
-      <h2 id="gallery-viewer-title"></h2>
-      <p id="gallery-viewer-caption"></p>
-    </div>
-    <div class="gallery-viewer-turn">
-      <button type="button" data-step="-1" aria-label="Previous image" data-zh-label="上一张">
-        ←
-      </button>
-      <button type="button" data-step="1" aria-label="Next image" data-zh-label="下一张">→</button>
-    </div>
-  </div>
+  <div class="viewer-rail" data-scroll-area="x"></div>
 </dialog>

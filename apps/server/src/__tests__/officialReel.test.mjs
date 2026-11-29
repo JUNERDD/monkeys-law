@@ -1,154 +1,101 @@
 import { describe, expect, it } from 'vitest';
-import { reelGeometry, reelSegments } from '../../public/site/reel-geometry.js';
+import { reelAspect, reelGeometry, wrapAngle } from '../../public/site/reel-geometry.js';
 
 const count = 16;
-const distance = (a, b) =>
-  Math.hypot(a.worldX - b.worldX, a.worldY - b.worldY, a.worldZ - b.worldZ);
+const sizes = [
+  [390, 731],
+  [568, 220],
+  [825, 420],
+  [1280, 660],
+  [1440, 813],
+  [1644, 744],
+  [1920, 185],
+  [1, 1],
+];
 
-describe('3D recording carousel', () => {
-  it.each([
-    [390, 731],
-    [568, 220],
-    [825, 420],
-    [1280, 660],
-    [1644, 744],
-    [1920, 185],
-  ])('keeps the complete featured rectangle in view at %d × %d', (width, height) => {
+describe('3D recording drum', () => {
+  it.each(sizes)('keeps rigid 16:9 frames that fit a %d × %d stage', (width, height) => {
     const model = reelGeometry(width, height, count);
-    const selectedSlot = Math.floor((model.slots - 1) / 2);
-    for (const phase of [0, 0.13, 0.5, 0.89, 4.75, -32.625]) {
-      const main = (((Math.round(phase) + selectedSlot) % count) + count) % count;
-      let front = 0;
-      for (let i = 0; i < count; i++) {
-        const pose = model.project(i, phase);
-        const [tl, tr, br, bl] = pose.corners;
-        expect(pose.corners.map((p) => [p.u, p.v])).toEqual([
-          [0, 0],
-          [1, 0],
-          [1, 1],
-          [0, 1],
-        ]);
-        expect(distance(tl, tr)).toBeCloseTo(320, 8);
-        expect(distance(tr, br)).toBeCloseTo(180, 8);
-        expect(distance(bl, br)).toBeCloseTo(320, 8);
-        expect(distance(tl, br)).toBeCloseTo(Math.hypot(320, 180), 8);
-        const centerX = (tl.worldX + tr.worldX) / 2;
-        const centerZ = (tl.worldZ + tr.worldZ) / 2;
-        expect(Math.hypot(centerX, centerZ)).toBeCloseTo(model.radius, 8);
-        // The horizontal frame edge is perpendicular to the radius (a tangent plane).
-        expect(centerX * (tr.worldX - tl.worldX) + centerZ * (tr.worldZ - tl.worldZ)).toBeCloseTo(
-          0,
-          6,
-        );
-        expect(pose.frontFacing).toBe(model.cameraZ * Math.cos(pose.angle) > model.radius);
-        expect(pose.visible).toBe(pose.frontFacing);
-        if (i === main) expect(pose.visible).toBe(true);
-        if (!pose.visible) continue;
-        front++;
-        for (const p of pose.corners) {
-          expect(p.w).toBeGreaterThan(0);
-          expect(Math.abs(p.clipZ / p.w)).toBeLessThan(1);
-          expect((width / 2) * (1 + p.clipX / p.w)).toBeCloseTo(p.x, 8);
-          expect((height / 2) * (1 - p.clipY / p.w)).toBeCloseTo(p.y, 8);
-          expect(p.x).toBeGreaterThanOrEqual(0);
-          expect(p.x).toBeLessThanOrEqual(width);
-          expect(p.y).toBeGreaterThanOrEqual(0);
-          expect(p.y).toBeLessThanOrEqual(height);
-        }
-        let previousX = -Infinity;
-        for (const { top, bottom } of pose.columns) {
-          expect(top.x).toBeGreaterThanOrEqual(previousX);
-          expect(bottom.x).toBe(top.x);
-          expect(top.y + bottom.y).toBeCloseTo(height, 8);
-          expect(top.w).toBeCloseTo(model.cameraZ - top.worldZ, 8);
-          expect(top.u).toBe(bottom.u);
-          expect(top.v).toBe(0);
-          expect(bottom.v).toBe(1);
-          previousX = top.x;
-        }
-      }
-      expect(front).toBeGreaterThanOrEqual(width >= 1000 ? 3 : 1);
-      expect(front).toBeLessThan(8);
+    for (const value of [
+      model.cardWidth,
+      model.cardHeight,
+      model.apothem,
+      model.perspective,
+      model.reach,
+      model.cull,
+      model.pixelsPerCard,
+    ]) {
+      expect(Number.isFinite(value)).toBe(true);
+      expect(value).toBeGreaterThan(0);
     }
+    expect(model.step).toBeCloseTo((2 * Math.PI) / count, 12);
+    expect(model.cardHeight / model.cardWidth).toBeCloseTo(reelAspect, 12);
+    expect(model.perspective / model.apothem).toBeCloseTo(model.viewerRatio, 12);
+    expect(model.cardHeight).toBeLessThanOrEqual(model.height * 0.92 + 1e-9);
+    expect(model.pixelsPerCard).toBeGreaterThan(model.cardWidth);
+    expect(model.cull).toBeGreaterThan(model.reach);
+    // The wall in front of the camera renders at its natural size.
+    const front = model.project(0);
+    expect(front.x).toBeCloseTo(0, 9);
+    expect(front.scale).toBeCloseTo(1, 9);
   });
 
-  it('projects a rigid rotating source through the panoramic lens', () => {
-    const model = reelGeometry(1365, 680, count);
-    const pose = model.project(0, 0.37);
-    const [left, right] = pose.corners;
-    const mid = pose.columns[reelSegments / 2].top;
-    expect(Math.abs(left.w - right.w)).toBeGreaterThan(30);
-    expect(distance(left, mid)).toBeCloseTo(160, 8);
-    expect(Math.abs(mid.x - (left.x + right.x) / 2)).toBeGreaterThan(3);
-    const again = model.project(0, count + 0.37);
-    expect(again.corners[0].x).toBeCloseTo(left.x, 8);
-    const columns = pose.corners;
-    expect(model.project(0, 0.38, pose)).toBe(pose);
-    expect(pose.corners).toBe(columns);
-    expect(Math.abs(pose.corners[0].x - again.corners[0].x)).toBeLessThan(10);
-  });
+  it.each(sizes.slice(0, -1))(
+    'curves symmetrically and reaches the edges at %d × %d',
+    (width, height) => {
+      const model = reelGeometry(width, height, count);
+      let previous = -Infinity;
+      for (let i = -40; i <= 40; i++) {
+        const angle = (model.reach * i) / 40;
+        const point = model.project(angle);
+        const mirror = model.project(-angle);
+        expect(point.x).toBeCloseTo(-mirror.x, 6);
+        expect(point.scale).toBeCloseTo(mirror.scale, 9);
+        expect(point.depth).toBeGreaterThan(0);
+        expect(point.x).toBeGreaterThan(previous);
+        previous = point.x;
+      }
+      // Frames continue to the viewport edge unless the drum would wrap behind the camera.
+      expect(model.project(model.reach).x).toBeGreaterThan(width / 2 - 1.5);
+      expect(model.visible(model.reach)).toBe(true);
+      expect(model.visible(model.cull + 1e-6)).toBe(false);
+    },
+  );
 
-  it('opens the right edge of the panorama while the left shoulder stays nearly level', () => {
-    const desk = reelGeometry(1644, 744, count);
-    const stations = [
-      [0.02, 0.163],
-      [0.25, 0.164],
-      [0.5, 0.171],
-      [0.75, 0.203],
-      [0.875, 0.245],
-      [0.99, 0.319],
-    ];
-    for (const phase of [0, 0.2, 0.5, 0.8]) {
-      const poses = Array.from({ length: count }, (_, i) => desk.project(i, phase)).filter(
-        (p) => p.visible,
-      );
-      const samples = poses.flatMap((p) => p.columns).sort((a, b) => a.top.x - b.top.x);
-      for (const [fraction, heightRatio] of stations) {
-        const x = fraction * desk.width;
-        const i = samples.findIndex((col) => col.top.x >= x);
-        const a = samples[i - 1];
-        const b = samples[i];
-        const t = (x - a.top.x) / (b.top.x - a.top.x);
-        const h = desk.height - 2 * (a.top.y + (b.top.y - a.top.y) * t);
-        expect(Math.abs(h / desk.width - heightRatio)).toBeLessThan(0.003);
-      }
-      if (phase === 0) {
-        expect(poses).toHaveLength(3);
-        expect(poses[1].left / desk.width).toBeCloseTo(0.295, 2);
-        expect(poses[2].left / desk.width).toBeCloseTo(0.603, 2);
-        const right = poses[2];
-        const topCenter = right.columns[reelSegments / 2].top;
-        const [tl, tr] = right.corners;
-        const chord = tl.y + ((tr.y - tl.y) * (topCenter.x - tl.x)) / (tr.x - tl.x);
-        expect(topCenter.y - chord).toBeGreaterThan(15);
-      }
-    }
+  it('shows the centre frame with its neighbours on a desktop stage and one on a phone', () => {
+    const desk = reelGeometry(1440, 813, count);
+    expect(desk.reach / desk.step).toBeGreaterThan(1.4);
+    expect(desk.cardWidth).toBeLessThan(desk.width / 2);
     const phone = reelGeometry(390, 731, count);
-    expect(phone.project(0, 0).width).toBeGreaterThan(phone.width * 0.9);
+    expect(phone.reach / phone.step).toBeLessThan(1);
+    expect(phone.cardWidth).toBeGreaterThan(phone.width * 0.55);
   });
 
-  it('fills a short landscape display with two full recordings and their turning neighbours', () => {
-    const model = reelGeometry(568, 210, count);
-    const visibles = Array.from({ length: count }, (_, i) => model.project(i, 0))
-      .filter((pose) => pose.visible)
-      .sort((a, b) => a.left - b.left);
-    expect(visibles).toHaveLength(4);
-    expect(visibles[0].left).toBeLessThan(2);
-    expect(visibles[3].left + visibles[3].width).toBeGreaterThan(566);
-    expect(visibles[1].width).toBeGreaterThan(220);
-    expect(visibles[2].width).toBeGreaterThan(220);
+  it('wraps every recording to its shortest angle around the drum', () => {
+    const model = reelGeometry(1280, 660, count);
+    for (const position of [0, 0.37, 7.5, -12.25, 40.9]) {
+      for (let index = 0; index < count; index++) {
+        const angle = model.angleOf(index, position);
+        expect(Math.abs(angle)).toBeLessThanOrEqual(Math.PI + 1e-9);
+        expect(angle).toBeCloseTo(wrapAngle((index - position) * model.step), 12);
+      }
+      const centred = ((Math.round(position) % count) + count) % count;
+      expect(Math.abs(model.angleOf(centred, position))).toBeLessThanOrEqual(model.step / 2 + 1e-9);
+    }
+    expect(model.angleOf(3, 3 + count)).toBeCloseTo(0, 12);
   });
 
-  it('turns a panel edge-on at the tangent before culling its back', () => {
-    const model = reelGeometry(1365, 680, count);
-    const tangent = Math.acos(model.radius / model.cameraZ);
-    const start = model.project(1, 0).angle;
-    const facing = (angle) => model.project(1, ((start - angle) * count) / (2 * Math.PI));
-    const approaching = facing(tangent - 0.01);
-    const edge = facing(tangent - 0.0001);
-    expect(approaching.frontFacing).toBe(true);
-    expect(edge.width).toBeLessThan(approaching.width * 0.02);
-    expect(edge.height).toBeGreaterThan(100);
-    expect(facing(tangent + 0.0001).visible).toBe(false);
+  it('resolves a click on the painted wall back to the angle under the pointer', () => {
+    for (const [width, height] of sizes.slice(0, -1)) {
+      const model = reelGeometry(width, height, count);
+      for (const fraction of [-0.95, -0.5, -0.1, 0, 0.3, 0.8, 0.95]) {
+        const angle = model.reach * fraction;
+        const point = model.project(angle);
+        expect(model.pick(point.x, 0)).toBeCloseTo(angle, 4);
+        const half = (model.cardHeight * point.scale) / 2;
+        expect(model.pick(point.x, half * 0.98)).toBeCloseTo(angle, 4);
+        expect(model.pick(point.x, half * 1.05)).toBeNull();
+      }
+    }
   });
 });
