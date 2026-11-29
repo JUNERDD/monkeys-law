@@ -1,14 +1,16 @@
 import { ZONE_MAX_ALPHA, clamp } from '@monkeys-law/shared';
-import type { PackedArena, PackedZone, ZoneVisualKind } from '@monkeys-law/shared';
+import type { PackedArena, PackedZone, ServerSnapshot, ZoneVisualKind } from '@monkeys-law/shared';
 import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_GOLD } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
-import { fillEventMargins, hasWorldBox, traceEventFootprint } from './eventFootprint.js';
+import { hasWorldBox, traceEventFootprint } from './eventFootprint.js';
+import { drawZoneActorContacts } from './zoneActorContact.js';
 import { drawCaptionPill, resolveCaption, safeFinite, safePositiveDim } from './eventCommon.js';
-import type { ZoneSilhouetteContext, ZoneSilhouetteDrawer } from './eventCommon.js';
+import type { ZoneSilhouetteDrawer } from './eventCommon.js';
 import { inferZoneVisualKind } from './eventVisualInference.js';
 import { drawHoldoutBeacon } from './holdoutBeaconDraw.js';
 import { isHoldoutBeacon } from './holdoutBeaconSurface.js';
+import { drawHurricaneGale, isHurricaneGale } from './hurricaneGaleDraw.js';
 import {
   drawBlossomVortexZone,
   drawGenericZoneSilhouette,
@@ -74,14 +76,6 @@ const scratchZoneCtx: {
   time: 0,
 };
 
-function drawZoneTelegraph(ctx: CanvasRenderingContext2D, z: ZoneSilhouetteContext): void {
-  const { zone, hw, hh, isRectShape, maxStrokeAlpha } = z;
-  const progress = clamp(zone.telegraphProgress ?? 0.5, 0, 1);
-  ctx.fillStyle = zone.color || CANVAS_GOLD;
-  ctx.globalAlpha = maxStrokeAlpha * (0.64 + 0.36 * progress);
-  fillEventMargins(ctx, hw, hh, isRectShape, progress);
-}
-
 /**
  * Paints translucent event fields within ZONE_MAX_ALPHA. The campaign holdout has
  * a solid, stage-mounted objective with separate marks on the surfaces it protects.
@@ -95,6 +89,8 @@ export function drawEventOrModZone(
   beltGroundY?: number,
   arena?: PackedArena,
   reducedMotion = false,
+  frame?: ServerSnapshot,
+  lowDetail = false,
 ): void {
   const safeRadius = safePositiveDim(zone.radius, 60, 12, 1600);
   const isRectShape = hasWorldBox(zone);
@@ -191,48 +187,48 @@ export function drawEventOrModZone(
   scratchZoneCtx.hh = hh;
   scratchZoneCtx.r = safeZone.radius;
   scratchZoneCtx.isRectShape = isRectShape;
-  scratchZoneCtx.maxFillAlpha = maxFillAlpha;
-  scratchZoneCtx.maxStrokeAlpha = maxStrokeAlpha;
+  // The first grains, frost or hot cracks appear during the warning. Interaction starts on activation.
+  const warningLight =
+    phase === 'telegraph' && visualKind !== 'wind_tunnel' && visualKind !== 'overdrive_beacon'
+      ? 0.42 + 0.38 * (safeTelegraph ?? 0.5)
+      : 1;
+  scratchZoneCtx.maxFillAlpha = maxFillAlpha * warningLight;
+  scratchZoneCtx.maxStrokeAlpha = maxStrokeAlpha * warningLight;
   scratchZoneCtx.time = time;
   scratchZoneCtx.groundOffsetY = floor;
+  if (isHurricaneGale(safeZone)) {
+    drawHurricaneGale(ctx, scratchZoneCtx, viewport, arena, frame, reducedMotion, lowDetail);
+    return;
+  }
 
   ctx.save();
   try {
     ctx.translate(safeX, safeY);
     if (visualKind === 'overdrive_beacon') {
       drawOverdriveBeaconZone(ctx, scratchZoneCtx, arena);
-    } else if (phase === 'telegraph') {
-      drawZoneTelegraph(ctx, scratchZoneCtx);
-    } else {
+    } else if (visualKind !== 'wind_tunnel') {
       ctx.save();
       try {
+        // The collision footprint is an invisible clip, even when the material itself turns.
         if (visualKind !== 'blossom_vortex' && visualKind !== 'gravity_vortex') {
-          ctx.fillStyle = safeZone.color || CANVAS_GOLD;
-          ctx.globalAlpha = maxStrokeAlpha * 0.85;
-          fillEventMargins(ctx, hw, hh, isRectShape, 1);
+          traceEventFootprint(ctx, hw, hh, isRectShape);
+          ctx.clip();
         }
-        if (visualKind !== 'wind_tunnel') {
-          // Vortex paths are bounded in their own radius. Ground materials and custom art
-          // are clipped to the authoritative footprint, including when the artwork turns.
-          if (visualKind !== 'blossom_vortex' && visualKind !== 'gravity_vortex') {
-            traceEventFootprint(ctx, hw, hh, isRectShape);
-            ctx.clip();
-          }
-          const deckCoating = visualKind === 'ice_sheet' || visualKind === 'sticky_honey';
-          const groundedSurface =
-            floor !== undefined &&
-            Math.abs(floor) <= hh &&
-            (visualKind === 'acid_pool' ||
-              visualKind === 'trampoline_pad' ||
-              visualKind === 'magma_vent');
-          if (!deckCoating && !groundedSurface && Math.abs(safeRotation) > 0.0005)
-            ctx.rotate(safeRotation);
-          ZONE_SILHOUETTE_DRAWERS[visualKind](ctx, scratchZoneCtx, arena);
-        }
+        const deckCoating = visualKind === 'ice_sheet' || visualKind === 'sticky_honey';
+        const groundedSurface =
+          floor !== undefined &&
+          Math.abs(floor) <= hh &&
+          (visualKind === 'acid_pool' ||
+            visualKind === 'trampoline_pad' ||
+            visualKind === 'magma_vent');
+        if (!deckCoating && !groundedSurface && Math.abs(safeRotation) > 0.0005)
+          ctx.rotate(safeRotation);
+        ZONE_SILHOUETTE_DRAWERS[visualKind](ctx, scratchZoneCtx, arena);
       } finally {
         ctx.restore();
       }
     }
+    if (frame) drawZoneActorContacts(ctx, scratchZoneCtx, visualKind, frame, viewport);
     if (
       visualKind === 'wind_tunnel' ||
       ((safeZone.effect === 'custom' || safeZone.effect === 'repel') &&

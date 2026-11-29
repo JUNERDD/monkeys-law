@@ -198,6 +198,8 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
       beltPlane?.groundY,
       arena,
       reducedMotion,
+      frame,
+      profile.tier === 'low',
     );
   }
   if (profile.enablePlatformShadows) {
