@@ -2658,7 +2658,9 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(still.ctx.rotate.mock.calls[0]?.[0]).toBeCloseTo(0, 5);
   });
 
-  it('trusts engine-packed radius on PvE elites & light minibosses without scale^2 double-scaling (B9)', async () => {
+  it('trusts engine-packed radius on PvE elites & light minibosses without scale^2 double-scaling (B9)', async ({
+    onTestFinished,
+  }) => {
     const snap = makeSnapshot();
     const springs = new MascotSpringStore();
     const frostSentinel = makePlayer({
@@ -2700,7 +2702,8 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     const rigs = await import('../render/mascot/celEnemyAndBossBodies.js');
     const drawBody = rigs.drawEnemyOrBossPuppetBody;
     const bodyEntry: { id: string; radius: number; worldScales: number[][] }[] = [];
-    using bodySpy = vi.spyOn(rigs, 'drawEnemyOrBossPuppetBody');
+    const bodySpy = vi.spyOn(rigs, 'drawEnemyOrBossPuppetBody');
+    onTestFinished(() => bodySpy.mockRestore());
     bodySpy.mockImplementation((...args) => {
       const [bodyCtx, actor, , radius] = args;
       bodyEntry.push({
