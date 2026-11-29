@@ -20,7 +20,7 @@ const ARCADE_CALLOUT_FONT =
   '900 18px "Bricolage Grotesque", "Plus Jakarta Sans", "PingFang SC", system-ui, sans-serif';
 
 function getParticleCullPad(p: Particle): number {
-  if (p.preset === 'ko_beam' || p.preset === 'ko_blast_cannon') return 980;
+  if (p.preset === 'ko_beam' || p.preset === 'ko_blast_cannon') return 620;
   if (p.preset === 'ring' || p.preset === 'shockwave' || p.preset === 'lightning') {
     return p.size + 130;
   }

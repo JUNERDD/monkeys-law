@@ -13,6 +13,7 @@ import type { ArenaSensoryState } from './arenaSensoryState.js';
 import type { DeathEchoPool } from './deathEchoPool.js';
 import type { GroundDecalPool } from './groundDecalPool.js';
 import { computeBlastZoneInwardNormal } from './particlePresetsKo.js';
+import { koWakeAngle, koWakeViewEntry } from './koTrajectory.js';
 import type { ParticleSystem } from './particleSystem.js';
 import type { ScreenFlashEdge } from './types.js';
 
@@ -180,23 +181,39 @@ export function triggerBossCataclysmEffect(actor: KoActorParams, targets: KoEffe
   targets.camera.triggerImpulse(0.09, 0, -8);
 }
 
-export function triggerStarKoTwinkleEffect(actor: KoActorParams, targets: KoEffectTargets): void {
-  targets.echoes.spawn({ mode: 'star_twinkle', ...actor });
-  targets.particles.spawnKo('star_burst', actor.x, actor.y, 8, '#FFE14D', undefined, 10);
-  targets.particles.spawnKo('shockwave', actor.x, actor.y, 1, '#FFFFFF', undefined, 1);
-  targets.sensory.triggerScreenFlash('#FEF9C3', 38, 'top', 0.35, actor.x, actor.y);
+export function triggerStarKoTwinkleEffect(
+  actor: KoActorParams,
+  targets: KoEffectTargets,
+  fallingActorVisible = false,
+): void {
+  const angle = koWakeAngle(Math.PI / 2, actor.vx, actor.vy);
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  const entry = koWakeViewEntry(actor.x, actor.y, dx, dy, targets.camera.getWorldViewportBounds(0));
+  const x = actor.x + dx * entry;
+  const y = actor.y + dy * entry;
+  targets.particles.spawnKo('ko_beam', x, y, 1, actor.color, angle, 1);
+  if (entry > 0 || !fallingActorVisible) {
+    // The distant figure briefly remains in sight along its actual outgoing trajectory.
+    const inset = entry > 0 ? actor.radius * 2.9 : 0;
+    targets.echoes.spawn({
+      ...actor,
+      mode: 'star_twinkle',
+      x: x + dx * inset,
+      y: y + dy * inset,
+    });
+  }
+  targets.sensory.triggerScreenFlash('#FEF9C3', 38, 'top', 0.35, x, y);
 }
 
 export function triggerPvpKoCannonEffect(
-  rawX: number,
-  rawY: number,
-  color: string,
+  actor: Pick<KoActorParams, 'x' | 'y' | 'vx' | 'vy' | 'color'>,
   isLava: boolean,
   bz: BlastZone | null,
   targets: KoEffectTargets,
 ): void {
-  const cx = bz ? clamp(rawX, bz.left, bz.right) : rawX;
-  const cy = bz ? clamp(rawY, bz.top, bz.bottom) : rawY;
+  const cx = bz ? clamp(actor.x, bz.left, bz.right) : actor.x;
+  const cy = bz ? clamp(actor.y, bz.top, bz.bottom) : actor.y;
   const inwardNormal = isLava ? -Math.PI * 0.5 : computeBlastZoneInwardNormal(cx, cy, bz);
   const edge: ScreenFlashEdge = isLava
     ? 'bottom'
@@ -210,14 +227,18 @@ export function triggerPvpKoCannonEffect(
           ? 'top'
           : 'bottom';
 
-  const beamColor = isLava ? '#F97316' : color;
-  targets.particles.spawnKo('ko_blast_cannon', cx, cy, 1, beamColor, inwardNormal, 1);
-  targets.particles.spawnKo('sparks', cx, cy, 18, '#FFE14D', inwardNormal, 18);
-  targets.particles.spawnKo('smoke', cx, cy, 5, CEL_DUST_TAN, inwardNormal, 5);
-  targets.particles.spawnKo('shockwave', cx, cy, 2, '#FFFFFF', undefined, 2);
+  const angle = koWakeAngle(inwardNormal, actor.vx, actor.vy);
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  const entry = koWakeViewEntry(cx, cy, dx, dy, targets.camera.getWorldViewportBounds(0));
+  const x = cx + dx * entry;
+  const y = cy + dy * entry;
+  targets.particles.spawnKo('ko_blast_cannon', x, y, 1, isLava ? '#EB773A' : actor.color, angle, 1);
+  targets.particles.spawnKo('sparks', cx, cy, 10, isLava ? '#FFA64F' : '#F8D597', angle, 10);
+  targets.particles.spawnKo('smoke', cx, cy, isLava ? 5 : 2, CEL_DUST_TAN, angle, 5);
 
   targets.sensory.triggerLocalHitstop(55);
-  targets.sensory.triggerScreenFlash(isLava ? '#FB923C' : '#FFFFFF', 42, edge, 0.44, cx, cy);
+  targets.sensory.triggerScreenFlash(isLava ? '#FB923C' : '#FFFFFF', 42, edge, 0.38, x, y);
   targets.sensory.triggerTraumaShake(0.78, 260, Math.cos(inwardNormal), Math.sin(inwardNormal));
   targets.camera.triggerImpulse(0.045, Math.cos(inwardNormal) * 14, Math.sin(inwardNormal) * 14);
 }

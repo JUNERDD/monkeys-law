@@ -1,5 +1,7 @@
 import type { SensoryEvent } from '@monkeys-law/shared';
 
+import { isKoBurstCompanion } from '../arena/koTrajectory.js';
+
 export interface SparkEventTarget {
   spawnSparks(
     wx: number,
@@ -67,6 +69,7 @@ export function dispatchSparkSensoryEvents(
 ): void {
   for (let i = 0; i < events.length; i++) {
     const ev = events[i]!;
+    if (isKoBurstCompanion(ev, events)) continue;
     if (ev.k === 'ko_burst') {
       target.spawnSparks(ev.x, ev.y, 28, ev.color, 260, 720, 0.52, 14, 0.45);
     } else if (ev.k === 'fx') {
@@ -146,6 +149,7 @@ export function dispatchPostProcessSensoryEvents(
 ): void {
   for (let i = 0; i < events.length; i++) {
     const ev = events[i]!;
+    if (isKoBurstCompanion(ev, events)) continue;
     if (ev.k === 'ko_burst') {
       target.spawnShockwave(ev.x, ev.y, 0.44, 0.42, 0.034, 0.052, 0.75, ev.vx, ev.vy);
       target.triggerChromaticPunch(0.012);

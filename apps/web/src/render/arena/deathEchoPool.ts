@@ -160,11 +160,15 @@ export class DeathEchoPool {
     slot.mode = input.mode;
     slot.x = input.x;
     slot.y = input.y;
-    slot.vx = isBoss ? 0 : isStar ? input.vx * 0.2 : clamp(input.vx, -500, 500) || launchDir * 220;
+    slot.vx = isBoss
+      ? 0
+      : isStar
+        ? clamp(input.vx * 0.18, -155, 155)
+        : clamp(input.vx, -500, 500) || launchDir * 220;
     slot.vy = isBoss
       ? 0
       : isStar
-        ? Math.min(-60, input.vy * 0.2)
+        ? clamp(input.vy * 0.18, -200, -60)
         : Math.min(-195, clamp(input.vy, -460, -175));
     slot.radius = Math.max(14, input.radius);
     slot.fighterId = input.fighterId;
@@ -173,7 +177,7 @@ export class DeathEchoPool {
     slot.facing = input.facing;
     slot.age = 0;
     slot.freezeSec = isBoss ? 0.11 : isStar ? 0 : 0.045;
-    slot.duration = isBoss ? 1.2 : isStar ? 0.42 : MAX_AIRBORNE_FALL_SEC;
+    slot.duration = isBoss ? 1.2 : isStar ? 0.6 : MAX_AIRBORNE_FALL_SEC;
     slot.rotation = 0;
     slot.spin = isBoss ? 0 : (launchDir >= 0 ? 1 : -1) * 13.5;
     slot.bounces = 0;

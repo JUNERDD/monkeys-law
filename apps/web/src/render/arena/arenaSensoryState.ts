@@ -13,6 +13,7 @@ import { drawImpactFlare } from './impactFlareDraw.js';
 import { FloatingTextManager } from './floatingTextManager.js';
 import type { GroundDecalPool } from './groundDecalPool.js';
 import type { IncomingKoBurstEvent, KoEffectsDirector } from './koEffectsDirector.js';
+import { isKoBurstCompanion } from './koTrajectory.js';
 import type { ParticleSystem } from './particleSystem.js';
 import type { IncomingSpeechBubbleEvent, SpeechBubblePool } from './speechBubblePool.js';
 import type {
@@ -146,6 +147,13 @@ export class ArenaSensoryState {
         case 'fx':
           lastImpactX = ev.x;
           lastImpactY = ev.y;
+          if (
+            extras?.koDirector &&
+            extras.camera &&
+            extras.decals &&
+            isKoBurstCompanion(ev, events)
+          )
+            break;
           particleSystem.spawn(
             ev.preset as ExtendedParticlePreset,
             ev.x,

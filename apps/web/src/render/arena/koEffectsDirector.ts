@@ -15,6 +15,7 @@ import {
   RecentKoBurstTracker,
   findNearestTrackedCombatant,
   isNearBlastZoneEdge,
+  resolveNearestBlastEdge,
   triggerBossCataclysmEffect,
   triggerMinionRagdollEffect,
   triggerPvpKoCannonEffect,
@@ -92,10 +93,12 @@ export class KoEffectsDirector {
       ev.koType === 'bottom'
     ) {
       triggerPvpKoCannonEffect(
-        actor.x,
-        actor.y,
-        actor.color,
-        ev.koType === 'lava',
+        actor,
+        ev.koType === 'lava' ||
+          (ev.koType == null &&
+            arena != null &&
+            arena.lavaY != null &&
+            resolveNearestBlastEdge(actor.x, actor.y, arena.blastZone) === 'bottom'),
         arena?.blastZone ?? null,
         targets,
       );
@@ -165,6 +168,14 @@ export class KoEffectsDirector {
           !this.burstTracker.consumeNear(p.id, prev.x, prev.y, p.x, curRenderY)
         ) {
           this.onActorEliminated(p, prev, arena, targets);
+        }
+        if (
+          sameActiveRound &&
+          prev?.lifecycle === 'ALIVE' &&
+          p.lifecycle === 'FALLING' &&
+          p.koType === 'star'
+        ) {
+          triggerStarKoTwinkleEffect({ ...prev, x: p.x, y: curRenderY }, targets, true);
         }
         if (prev) {
           this.copyToTracked(prev, p, seq, hasBelt);
@@ -257,16 +268,9 @@ export class KoEffectsDirector {
     } else if (p.team === 'enemies' || p.team === 'neutral') {
       this.onPveActorVanished(prev, arena, targets);
     } else if (koType === 'star') {
-      triggerStarKoTwinkleEffect(prev, targets);
+      if (prev.lifecycle !== 'FALLING') triggerStarKoTwinkleEffect(prev, targets);
     } else {
-      triggerPvpKoCannonEffect(
-        prev.x,
-        prev.y,
-        prev.color,
-        koType === 'lava',
-        arena.blastZone,
-        targets,
-      );
+      triggerPvpKoCannonEffect(prev, koType === 'lava', arena.blastZone, targets);
     }
   }
 
@@ -280,7 +284,7 @@ export class KoEffectsDirector {
       return;
     }
     if (isNearBlastZoneEdge(prev.x, prev.y, arena.blastZone, 140)) {
-      triggerPvpKoCannonEffect(prev.x, prev.y, prev.color, false, arena.blastZone, targets);
+      triggerPvpKoCannonEffect(prev, false, arena.blastZone, targets);
     }
     if (arena.beltPlane) {
       this.echoes.setNextGroundY(arena.beltPlane.groundY + prev.z);
