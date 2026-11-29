@@ -1,6 +1,6 @@
 # Combat sound sources
 
-The renderer ships 24 one-shots in `/audio/sfx/combat-foley.wav`, a mono, 24 kHz, 16-bit PCM bank. The offsets in `apps/web/src/audio/foleyCatalog.ts` address each one-shot independently. A 10 ms gap separates adjacent slices.
+The renderer ships 26 one-shots in `/audio/sfx/combat-foley.wav`, a mono, 24 kHz, 16-bit PCM bank. The offsets in `apps/web/src/audio/foleyCatalog.ts` address each one-shot independently. A 10 ms gap separates adjacent slices.
 
 ## Recording credits
 
@@ -19,8 +19,10 @@ The following authors published their recordings under CC0 1.0. The dedication p
 | rockfall2a.wav | AlanCat | [Author’s release](https://freesound.org/people/AlanCat/sounds/389303/) · [HQ recording](https://cdn.freesound.org/previews/389/389303_5486695-hq.mp3) |
 | Ratchet Wrench Slow Multiple | Rudmer_Rotteveel | [Author’s release](https://freesound.org/people/Rudmer_Rotteveel/sounds/591528/) · [HQ recording](https://cdn.freesound.org/previews/591/591528_4921277-hq.mp3) |
 | Ice Break Crunch Crack Foott 02 | JackMenhorn | [Author’s release](https://freesound.org/people/JackMenhorn/sounds/213579/) · [HQ recording](https://cdn.freesound.org/previews/213/213579_154322-hq.mp3) |
+| big thunder clap | seth-m | [Author’s release](https://freesound.org/people/seth-m/sounds/458015/) · [HQ recording](https://cdn.freesound.org/previews/458/458015_3366749-hq.mp3) |
+| THUNDER long rumbling - no Rain | BlueDelta | [Author’s release](https://freesound.org/people/BlueDelta/sounds/367702/) · [HQ recording](https://cdn.freesound.org/previews/367/367702_1790434-hq.mp3) |
 
-The original OpenGameArt submissions link to the CC0 dedication, and the Kenney archive includes a license file. The six Freesound authors’ pages also link to CC0. Their platform-hosted high-quality MP3 previews supplied the source audio for the cuts below. Gabovitch identifies three of his own CC0 recordings as the basis for the Punch and Impact collections. [Creator profile](https://opengameart.org/users/qubodup) · [Punching bag](https://freesound.org/people/qubodup/sounds/53985/) · [Metal hammer and wood](https://freesound.org/people/qubodup/sounds/54849/) · [Slime](https://freesound.org/people/qubodup/sounds/127449/)
+The original OpenGameArt submissions link to the CC0 dedication, and the Kenney archive includes a license file. The eight Freesound authors’ pages also link to CC0. Their platform-hosted high-quality MP3 previews supplied the source audio for the cuts below. Gabovitch identifies three of his own CC0 recordings as the basis for the Punch and Impact collections. [Creator profile](https://opengameart.org/users/qubodup) · [Punching bag](https://freesound.org/people/qubodup/sounds/53985/) · [Metal hammer and wood](https://freesound.org/people/qubodup/sounds/54849/) · [Slime](https://freesound.org/people/qubodup/sounds/127449/)
 
 ## Edits and source ranges
 
@@ -52,6 +54,8 @@ Each entry identifies the exact downloaded filename, or the filename inside its 
 | `pickup` | `handleCoins2.ogg` 61–214 ms × 1.07, `metalClick.ogg` 85–143 ms × 0.95 | 149 ms |
 | `breath` | `breathing tired.wav` 169–351 ms × 1.04 | 211 ms |
 | `ready` | `591528_4921277-hq.mp3` 34–107 ms × 1, `metalLatch.ogg` 36–109 ms × 0.91, `bookPlace2.ogg` 33–97 ms × 0.95 | 203 ms |
+| `thunder` | `458015_3366749-hq.mp3` 714–3714 ms × 1, 5149–6093 ms × 1 starting at 543 ms | 3000 ms |
+| `thunderAlt` | `367702_1790434-hq.mp3` 3687–6807 ms × 1, 1584–2984 ms × 1 starting at 42 ms | 3120 ms |
 
 The charge blends two portions of a rope pull with cloth. The danger cue uses two recorded metal strikes spaced 128 ms apart. These two cues include a quieter, original resonant layer. The local Gemini API CLI 0.5.0 (`generate -m gemini-flash-latest`) supplied the deterministic DSP recipe, which Python’s standard library rendered using seeded noise and oscillators. The string and bell layers enter the premix at 18% and 12% respectively of their accompanying peak-normalized Foley.
 
@@ -61,7 +65,7 @@ The electrical cue uses a recorded transformer arc. The resonant cast combines a
 
 The two light hits have 19–30% of their spectral energy below 280 Hz. The heavy hits have 63–68% in that band and last 226–230 ms, compared with 128–135 ms for the light hits. The short swing lasts 122 ms. Its charged release adds a lower sweep lasting 257 ms. The ultimate peaks at −2.1 dBFS. The exertion cue peaks at −13 dBFS and contains about 170 ms of audible breath.
 
-The final bank contains 124,944 frames (5.206 s) in 249,932 bytes. Its highest sample is -1.9 dBFS. All 24 slices start and end at zero.
+The original 24-slice master contained 124,944 frames (5.206 s) in 249,932 bytes. Appending the two thunder cuts brings the bank to 272,304 frames (11.346 s) in 544,652 bytes. Its highest sample is −1.9 dBFS. The original 124,944 PCM frames match byte for byte, and all 26 slices start and end at zero.
 
 SHA-256 hashes identify the exact downloaded sources and edited master.
 
@@ -78,11 +82,47 @@ SHA-256 hashes identify the exact downloaded sources and edited master.
 | `389303_5486695-hq.mp3` | `db15885029d027756ef2b90114c202f4837f10a128371f493904b4886818ffcd` |
 | `591528_4921277-hq.mp3` | `9c4b32a58173d8f53894632e19ffdcf6e98f349bfcb6fb8ebb2075560c5b4544` |
 | `213579_154322-hq.mp3` | `8f6113038bbb019b2076d034753f3795902412d69010e5a374848a2c5239bdad` |
-| `combat-foley.wav` | `455177f9a780180d4f83c1a271ffbeeea120470f5a667fc2f174daabe7bfa147` |
+| `458015_3366749-hq.mp3` | `a3641e7c7a00edf79658c60de035fb845f8d81c104543382e8f91bdc7cb23fc3` |
+| `367702_1790434-hq.mp3` | `c181b70d221131e24423d19a77151983b24d40e5672186c4c08444ec2229a284` |
+| Original 24-slice master | `455177f9a780180d4f83c1a271ffbeeea120470f5a667fc2f174daabe7bfa147` |
+| First 26-slice audition master | `6b77b5fde190baf5ff30582ed40434779bee960b8b375ed0223e52dd55abf909` |
+| `combat-foley.wav` | `b0e04242f00477aafdfee6c6e4b2d13c2f9c4d6d9027e8cffef736e62675c72a` |
 
-## In-game comparison
+## Thunder field recordings
 
-On 2026-11-29, the baseline (`49e229f`) and this mix ran the same Voltbean inputs through the offline solo match host, seed 7531. The production snapshot handler and mixer rendered the excerpts in Chromium at 48 kHz stereo. Actor positions, action states and health matched across all 292 replayed match frames. The 13.5-second comparison keeps both versions at the default master gain of 0.68 and music gain of 0.34. The PvE excerpts include the original battle and boss music and Mandarin announcements. The isolated hits and PvP excerpts have music muted.
+We auditioned five seconds each of three author-published CC0 field recordings. seth-m captured a dry, close strike with a broad pressure front and several uneven returns. Its substantial 150–700 Hz content retains the pressure front when deep bass is attenuated. BlueDelta’s four-channel storm recording supplied the longer, softer rolling variant from its official preview. Fission9’s take had a comparatively sharp, staccato onset. Both selected excerpts have a quiet weather bed and audible open-air decays. [Third auditioned recording](https://freesound.org/people/Fission9/sounds/505113/)
+
+In the first campaign replay, other sounds obscured the first 150 ms of the rolling take and the 800–1100 ms portion of both takes. The revised close take brings in a later, midrange reflection from the same recording at 543 ms. The rolling take opens on a stronger pressure wave and blends a separate peal from the same storm starting at 42 ms. The recorded waves run once at their captured speed.
+
+The main cuts have high-pass filters at 32 and 53 Hz and broad lifts of 2.3 dB at 295 Hz and 6.9 dB at 267 Hz, respectively. The additional reflections are band-limited to about 100–1000 Hz. Three milliseconds of lookahead peak limiting preserves headroom across the underlying swells. The close and rolling takes fade out over 350 and 445 ms.
+
+| Final mono recording | Peak | Energy at 30–150 Hz | Energy at 150–700 Hz | Last return within 23 dB |
+| --- | ---: | ---: | ---: | ---: |
+| `thunder` | −4.3 dBFS | 25.5% | 70.6% | 2.675 s |
+| `thunderAlt` | −4.8 dBFS | 58.7% | 40.7% | 2.950 s |
+
+Frequency shares come from the squared FFT magnitudes of each complete PCM slice. The return time is the start of the last 25 ms window whose RMS reaches within 23 dB of the loudest window in that slice.
+
+The following isolated PCM measurements use a two-pole high-pass at 150 Hz and a two-pole low-pass at 700 Hz, then measure RMS across each window.
+
+| Cue and time after strike | First master | Revised master |
+| --- | ---: | ---: |
+| Close, 0.80–1.10 s | −30.3 dBFS | −17.4 dBFS |
+| Rolling, 0–0.15 s | −29.0 dBFS | −16.5 dBFS |
+| Rolling, 0.35–0.80 s | −22.2 dBFS | −18.9 dBFS |
+| Rolling, 0.80–1.10 s | −30.4 dBFS | −18.0 dBFS |
+
+### Campaign replay
+
+The comparison uses the same first-chapter Voltbean inputs and seed (7531) on baseline `357a630` and the updated mix. The production snapshot handler and Web Audio mixer render 7.5 seconds at 48 kHz stereo with battle music, master gain 0.68 and music gain 0.34. The files keep the rendered levels. The first volley starts at 0.88 s, the local danger warning at 1.55 s, and the three later weather strikes at 2.51, 3.68 and 4.85 s. The isolated comparison uses the strike at 2.51 s and matches the two sources' gains to make the change in timbre audible.
+
+The original arc at 2.51 s decayed in 0.20 s. The updated roll continued for 3.21 s at the pitch used in that replay. The 7.5 s mix combined eight discharges into four rolls, played all 25 local action cues, and peaked at −5.64 dBFS with 15 simultaneous effects and zero clipped samples. In the first 220 ms of the warning, its RMS was 6.54 dB above the rest of the mix. A separate boss replay played both danger warnings and all six short pylon arcs alongside the boss strike.
+
+In a separate Electron run on an Apple M4, the normal local campaign menu launched chapter one with a four-fighter party. At tick 182, an electrical effect started the 169 ms arc slice. At tick 253, an active Voltbean thunder column started the 3.0 s recording on the same snapshot at its reported impact point. The packaged renderer read and decoded the bank once.
+
+## Original 24-slice in-game comparison
+
+On 2026-11-29, the baseline (`49e229f`) and the 24-slice mix ran the same Voltbean inputs through the offline solo match host, seed 7531. The production snapshot handler and mixer rendered the excerpts in Chromium at 48 kHz stereo. Actor positions, action states and health matched across all 292 replayed match frames. The 13.5-second comparison keeps both versions at the default master gain of 0.68 and music gain of 0.34. The PvE excerpts include the original battle and boss music and Mandarin announcements. The isolated hits and PvP excerpts have music muted.
 
 | Time | What to listen for |
 | --- | --- |

@@ -11,6 +11,7 @@ import {
 } from './combatAudioFeedback.js';
 import { collectDedupedSnapshotVoices, shouldClearRevealCards } from './pveSessionHelpers.js';
 import { hasPackedPveStateChanged } from './roomSnapshotReconciler.js';
+import { isThunderDischarge } from './thunderAudio.js';
 import type { TransportCallbackDeps } from './transportCallbacks.js';
 
 export type LocalSnapshotFastPathListener = (
@@ -263,9 +264,14 @@ export function handleIncomingSnapshot(deps: TransportCallbackDeps, snap: Server
           );
     refs.rendererRef.current?.ingestSensoryEvents(localizedEvents);
     const singleImpact = singleImpactIn(snap.events);
-    for (const ev of snap.events) {
+    for (let i = 0; i < snap.events.length; i++) {
+      const ev = snap.events[i]!;
       if (ev.k === 'sfx') {
         if (ev === releaseEcho) continue;
+        if (isThunderDischarge(ev, i, snap, previous)) {
+          sfx.play('thunder_strike', { x: ev.x, y: ev.y });
+          continue;
+        }
         if (
           predictor &&
           (ev.id === 'jump_whoosh' || ev.id === 'double_jump') &&

@@ -171,7 +171,7 @@ export function stepPlayerUltimate(
             label: 'HYPER-VOLT',
             labelZh: '极速雷暴',
           });
-          world.events.push({ k: 'sfx', id: 'zap', x: colX, y: player.y, pitch: 1.35 });
+          world.events.push({ k: 'sfx', id: 'zap', x: colX, y: player.y, pitch: 1.35, vol: 0.28 });
         }
       }
       break;

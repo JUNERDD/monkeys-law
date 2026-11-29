@@ -272,7 +272,7 @@ export function triggerRangedHeldWeapon(
         hitTargetIds: new Set<string>(),
         isWeaponHit: true,
       });
-      world.events.push({ k: 'sfx', id: 'zap', x: strikeX, y: player.y, pitch: 1.35 });
+      world.events.push({ k: 'sfx', id: 'zap', x: strikeX, y: player.y, pitch: 1.35, vol: 0.52 });
       return true;
     }
   }
