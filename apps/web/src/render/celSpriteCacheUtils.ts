@@ -236,6 +236,16 @@ export class CelSpriteLruCache {
     onVramFrameClose(ctx, () => this.trimToMaxEntries(ctx));
   }
 
+  getCached(ctx: CanvasRenderingContext2D, key: string): CachedCelSprite | undefined {
+    const existing = this.cacheByCtx.get(ctx)?.get(key);
+    if (existing) {
+      existing.lastUsedSeq = nextCelSpriteAccessSeq();
+      touchVramSurface(ctx, existing.vramId);
+      existing.lastUsedFrame = getActiveVramFrame(ctx);
+    }
+    return existing;
+  }
+
   getOrBake(
     ctx: CanvasRenderingContext2D,
     key: string,
@@ -243,14 +253,9 @@ export class CelSpriteLruCache {
     bakeFn: (targetCtx: CanvasRenderingContext2D) => void,
   ): CachedCelSprite | null {
     if (typeof ctx.drawImage !== 'function') return null;
+    const existing = this.getCached(ctx, key);
+    if (existing) return existing;
     const cache = this.getOrCreate(ctx);
-    const existing = cache.get(key);
-    if (existing) {
-      existing.lastUsedSeq = nextCelSpriteAccessSeq();
-      touchVramSurface(ctx, existing.vramId);
-      existing.lastUsedFrame = getActiveVramFrame(ctx);
-      return existing;
-    }
     const rawPixelW = Math.max(1, Math.ceil(spec.width * spec.rasterScale));
     const rawPixelH = Math.max(1, Math.ceil(spec.height * spec.rasterScale));
     const dims = clampOffscreenDimensions(rawPixelW, rawPixelH);

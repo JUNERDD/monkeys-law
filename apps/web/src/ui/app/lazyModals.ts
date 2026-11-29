@@ -1,5 +1,6 @@
 import type { EnemyArchetypeId, PackedPlayer } from '@monkeys-law/shared';
 import { useEffect } from 'react';
+import type { ConnectionState } from '../../transport/GameTransport.js';
 import { lazyNamedModal } from '../shared/LazyModalErrorBoundary.js';
 
 const loadArenaModalsAndHud = () =>
@@ -7,18 +8,13 @@ const loadArenaModalsAndHud = () =>
 
 export const LazyArenaModalsAndHud = lazyNamedModal(loadArenaModalsAndHud);
 
-export function preloadArenaModalsAndHud(): void {
-  void loadArenaModalsAndHud().catch(() => {
-    // Background idle prefetch is best-effort; on-demand lazy boundary retries on error.
-  });
-}
-
-export function usePreloadArenaHud(): void {
+export function usePreloadArenaHud(connectionState: ConnectionState): void {
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const timer = window.setTimeout(preloadArenaModalsAndHud, 1200);
-    return () => window.clearTimeout(timer);
-  }, []);
+    if (connectionState === 'idle' || connectionState === 'disconnected') return;
+    void loadArenaModalsAndHud().catch(() => {
+      // The room's lazy boundary handles a failed preload and offers a retry.
+    });
+  }, [connectionState]);
 }
 
 export function detectLiveBossFlags(players: readonly PackedPlayer[] | undefined): {

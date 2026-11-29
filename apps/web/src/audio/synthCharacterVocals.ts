@@ -1,4 +1,9 @@
-import { playNoiseBurst, playSynthTone, safeDisconnect } from './synthPrimitives.js';
+import {
+  acquireSynthOscillator,
+  playNoiseBurst,
+  playSynthTone,
+  safeDisconnect,
+} from './synthPrimitives.js';
 import type { SynthContext, VoiceReleaseFn } from './synthPrimitives.js';
 import type { BiquadFilterNodeLike, GainNodeLike, OscillatorNodeLike } from './types.js';
 
@@ -62,7 +67,7 @@ function playFormantVoice(
   let gain: GainNodeLike | null = null;
   let started = false;
   try {
-    osc = ctx.createOscillator();
+    osc = acquireSynthOscillator(ctx);
     osc.type = type;
     osc.frequency.setValueAtTime(Math.max(40, startFreq), startTime);
     osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), startTime + duration);

@@ -79,13 +79,13 @@ export function syncMinimapProfileOverride(params: {
 }
 
 export interface CanvasResizeGuardState {
-  width: number;
-  height: number;
+  clientWidth: number;
+  clientHeight: number;
   dpr: number;
 }
 
 export function createCanvasResizeGuard(): CanvasResizeGuardState {
-  return { width: 0, height: 0, dpr: 0 };
+  return { clientWidth: 0, clientHeight: 0, dpr: 0 };
 }
 
 /**
@@ -121,11 +121,15 @@ export function syncCanvasBackingSizeIfChanged(
   if (!layout) return false;
   const rawDpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1;
   const dpr = Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1;
-  if (guard.width === layout.width && guard.height === layout.height && guard.dpr === dpr) {
+  if (
+    guard.clientWidth === layout.width &&
+    guard.clientHeight === layout.height &&
+    guard.dpr === dpr
+  ) {
     return false;
   }
-  guard.width = layout.width;
-  guard.height = layout.height;
+  guard.clientWidth = layout.width;
+  guard.clientHeight = layout.height;
   guard.dpr = dpr;
   renderer.resize(layout.width, layout.height, dpr);
   return true;

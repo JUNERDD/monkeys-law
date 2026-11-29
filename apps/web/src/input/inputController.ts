@@ -70,10 +70,7 @@ export type {
   TouchActionOptions,
 };
 
-/**
- * Event-driven + 30Hz active / 4Hz idle-keepalive platform-fighter input controller
- * merging keyboard, pointer/mouse, touch controls, and Gamepad API.
- */
+/** Merges keyboard, pointer, touch and gamepad input at 30Hz active / 4Hz idle. */
 export class InputController {
   private readonly options: InputControllerOptions;
   private readonly scheduler: InputFlushScheduler;
@@ -227,10 +224,16 @@ export class InputController {
     if (hadActive) this.scheduler.scheduleImmediateFlush();
   }
 
-  attach(win: Window, canvas: HTMLElement | null): void {
+  attach(win: Window, canvas: HTMLElement | null, pollFrames = true): void {
     this.detach();
     this.dom.attach(win, canvas, this);
-    this.scheduler.start();
+    if (pollFrames) this.scheduler.start();
+  }
+
+  setFramePolling(enabled: boolean): void {
+    this.clearTransientState();
+    if (enabled) this.scheduler.start();
+    else this.scheduler.stop();
   }
 
   detach(): void {

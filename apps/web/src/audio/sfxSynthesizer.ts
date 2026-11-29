@@ -8,7 +8,7 @@ import {
 import { isCharacterVocalSfxId, synthesizeCharacterVocalSfx } from './synthCharacterVocals.js';
 import { isCombatSfxId, synthesizeCombatSfx } from './synthCombat.js';
 import { isCoreSfxId, synthesizeCoreSfx } from './synthCore.js';
-import type { SynthContext } from './synthPrimitives.js';
+import { reserveFirstOscillator, type SynthContext } from './synthPrimitives.js';
 import { isWorldAndActionSfxId, synthesizeWorldAndActionSfx } from './synthWorldAndAction.js';
 import { GLOBAL_NON_SPATIAL_SFX_IDS } from './types.js';
 import type { AudioBufferLike, AudioContextLike } from './types.js';
@@ -48,6 +48,20 @@ export function createNoiseBuffer(ctx: AudioContextLike, rng: () => number): Aud
     data[i] = rng() * 2 - 1;
   }
   return buffer;
+}
+
+export function prepareSynthAudio(
+  ctx: AudioContextLike | undefined,
+  rng: () => number,
+): AudioBufferLike | null {
+  if (ctx?.state !== 'running') return null;
+  try {
+    reserveFirstOscillator(ctx);
+    return createNoiseBuffer(ctx, rng);
+  } catch {
+    // Individual sounds can still use the available nodes on a partially supported context.
+    return null;
+  }
 }
 
 export function synthesizeSfx(

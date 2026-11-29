@@ -417,6 +417,26 @@ describe('Per-context VRAM budget, mobile 1024x512 clamp, safe teardown, paralla
     expect(onEvictStale).toHaveBeenCalledTimes(1);
     expect((staleSurface as unknown as { width: number; height: number }).width).toBe(0);
     expect((staleSurface as unknown as { width: number; height: number }).height).toBe(0);
+    const roomArt = makeSurface();
+    const onRoomArtEvicted = vi.fn();
+    const onPinnedEvicted = vi.fn();
+    registerVramSurface(renderCtx, {
+      id: 'room-art',
+      surface: roomArt,
+      bytes: 1024,
+      onEvict: onRoomArtEvicted,
+    });
+    registerVramSurface(renderCtx, {
+      id: 'pinned-art',
+      surface: makeSurface(),
+      bytes: 1024,
+      pinned: true,
+      onEvict: onPinnedEvicted,
+    });
+    renderer.clearEffects();
+    expect(onRoomArtEvicted).toHaveBeenCalledOnce();
+    expect(onPinnedEvicted).not.toHaveBeenCalled();
+    expect(getVramLedgerStats(renderCtx).entryCount).toBe(1);
     renderer.dispose();
 
     // Finding 2C: CelSpriteLruCache.evictLru protects same-frame entries during an active render

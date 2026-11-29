@@ -524,6 +524,42 @@ describe('InputController (Arena Platform Fighter)', () => {
       } as unknown as Window;
     }
 
+    it('keeps menu listeners attached while polling only the active room and clears stale inputs', () => {
+      const send = vi.fn();
+      const canEmit = vi.fn(() => true);
+      const controller = new InputController({
+        onInputFrame: send,
+        canEmitInput: canEmit,
+        tickMs: 33,
+      });
+      const win = createFakeWindow();
+      controller.attach(win, null, false);
+      expect(win.addEventListener).toHaveBeenCalled();
+      const boundListeners = vi.mocked(win.addEventListener).mock.calls.length;
+      controller.handleKeyDown(keyEv('KeyD'));
+      vi.advanceTimersByTime(250);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(canEmit).not.toHaveBeenCalled();
+      controller.setFramePolling(true);
+      vi.advanceTimersByTime(33);
+      expect(send.mock.lastCall?.[0]).toMatchObject({ moveX: 0 });
+      controller.setTouchStick(1, 0, 1);
+      vi.advanceTimersByTime(33);
+      expect(send.mock.lastCall?.[0]).toMatchObject({ moveX: 1 });
+      controller.setFramePolling(false);
+      send.mockClear();
+      vi.advanceTimersByTime(250);
+      expect(send).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+      controller.setFramePolling(true);
+      vi.advanceTimersByTime(33);
+      expect(send.mock.lastCall?.[0]).toMatchObject({ moveX: 0 });
+      expect(win.addEventListener).toHaveBeenCalledTimes(boundListeners);
+      expect(win.removeEventListener).not.toHaveBeenCalled();
+      controller.detach();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     it('emits ZERO INPUT frames before canEmitInput() returns true (pre-WELCOME)', () => {
       let joined = false;
       const emitted: InputFramePayload[] = [];

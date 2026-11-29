@@ -15,6 +15,7 @@ const SCRATCH_METHODS =
 
 let cachedScratch: ScratchEntry | null = null;
 let cachedEnvToken: unknown = undefined;
+let silhouetteSource: CanvasRenderingContext2D | null = null;
 
 function resolveScratchEnvToken(): unknown {
   if (typeof OffscreenCanvas !== 'undefined') return OffscreenCanvas;
@@ -62,8 +63,8 @@ function acquireHitFlashScratch(): ScratchEntry | null {
   return (cachedScratch = null);
 }
 
-export function isHitFlashScratchContext(ctx: CanvasRenderingContext2D): boolean {
-  return cachedScratch !== null && cachedScratch.ctx === ctx;
+export function getHitFlashSource(ctx: CanvasRenderingContext2D): CanvasRenderingContext2D | null {
+  return cachedScratch?.ctx === ctx ? silhouetteSource : null;
 }
 
 export function clearHitFlashScratch(): void {
@@ -109,8 +110,10 @@ export function drawExactSilhouetteHitFlash(
     try {
       sctx.translate(halfCanvas, halfCanvas);
       if (fitScale !== 1) sctx.scale(fitScale, fitScale);
+      silhouetteSource = ctx;
       renderActor(sctx);
     } finally {
+      silhouetteSource = null;
       sctx.restore();
     }
 

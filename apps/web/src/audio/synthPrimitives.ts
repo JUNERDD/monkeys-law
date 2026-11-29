@@ -11,6 +11,26 @@ import type {
 export const IMPACT_TONE_ATTACK_SEC = 0.0025;
 export const IMPACT_NOISE_ATTACK_SEC = 0.003;
 
+// The first oscillator initializes the browser's waveform tables. Reserve it before combat
+// and let the first real voice connect, start and release it through the usual lifecycle.
+const firstOscillators = new WeakMap<AudioContextLike, OscillatorNodeLike>();
+
+export function reserveFirstOscillator(ctx: AudioContextLike): void {
+  if (!firstOscillators.has(ctx)) firstOscillators.set(ctx, ctx.createOscillator());
+}
+
+export function acquireSynthOscillator(ctx: AudioContextLike): OscillatorNodeLike {
+  const reserved = firstOscillators.get(ctx);
+  if (!reserved) return ctx.createOscillator();
+  firstOscillators.delete(ctx);
+  return reserved;
+}
+
+export function releaseReservedOscillator(ctx: AudioContextLike): void {
+  safeDisconnect(firstOscillators.get(ctx));
+  firstOscillators.delete(ctx);
+}
+
 export type VoiceReleaseFn = () => void;
 export type VoiceAcquireFn = (stopAtSec: number) => VoiceReleaseFn | null;
 
@@ -60,7 +80,7 @@ export function playTone(
   let gain: GainNodeLike | null = null;
   let started = false;
   try {
-    osc = ctx.createOscillator();
+    osc = acquireSynthOscillator(ctx);
     gain = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(Math.max(20, startFreq), startTime);

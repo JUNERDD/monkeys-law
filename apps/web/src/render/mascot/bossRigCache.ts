@@ -4,10 +4,11 @@ import {
   CelSpriteLruCache,
   quantizeEntityRasterScale,
   resolveCelContextScale,
+  type CachedCelSprite,
 } from '../celSpriteCacheUtils.js';
 import { actorAttackDrive } from './mascotTypes.js';
 import { CEL_INK, CEL_INNER_LINE, getContourWidth } from './celArtStyle.js';
-import { isHitFlashScratchContext } from './hitFlashScratch.js';
+import { getHitFlashSource } from './hitFlashScratch.js';
 
 export interface RigRenderContext {
   readonly mapId?: MapId;
@@ -68,11 +69,33 @@ export function quantizeRigRadius(r: number): number {
   return Math.max(16, Math.round(r / 4) * 4);
 }
 
-/**
- * Draws a rigid cel-vector rig part from the OffscreenCanvas LRU cache (with VRAM budget
- * accounting and mobile 1024x512 clamping), falling back to direct vector painting in
- * headless/mock contexts without OffscreenCanvas support.
- */
+function getRigPart(
+  ctx: CanvasRenderingContext2D,
+  tier: 'boss' | 'minion',
+  cacheKey: string,
+  worldW: number,
+  worldH: number,
+  originX: number,
+  originY: number,
+  bakeFn: (targetCtx: CanvasRenderingContext2D) => void,
+  maxSpriteScale: number,
+): CachedCelSprite | null {
+  const source = getHitFlashSource(ctx);
+  const lru = tier === 'boss' ? bossRigLru : minionRigLru;
+  const rawScale = resolveCelContextScale(source ?? ctx);
+  const rasterScale = quantizeEntityRasterScale(rawScale, worldW, worldH, maxSpriteScale);
+  const fullKey = `${cacheKey}@${rasterScale}`;
+  // A hit flash reuses the scene's rigid parts while its animated limbs retain their live pose.
+  // A miss paints the silhouette directly instead of allocating an atlas entry for the flash.
+  if (source) return lru.getCached(source, fullKey) ?? null;
+  return lru.getOrBake(
+    ctx,
+    fullKey,
+    { width: worldW, height: worldH, originX, originY, rasterScale },
+    bakeFn,
+  );
+}
+
 export function drawCachedRigPart(
   ctx: CanvasRenderingContext2D,
   tier: 'boss' | 'minion',
@@ -84,31 +107,22 @@ export function drawCachedRigPart(
   bakeFn: (targetCtx: CanvasRenderingContext2D) => void,
   maxSpriteScale = 2,
 ): void {
-  // Never allocate/leak OffscreenCanvas LRU entries keyed to the ephemeral hitFlashScratch ctx;
-  // draw vector silhouette directly onto the 160x160 scratch surface instead.
-  if (isHitFlashScratchContext(ctx)) {
-    bakeFn(ctx);
-    return;
-  }
-  const lru = tier === 'boss' ? bossRigLru : minionRigLru;
-  const rawScale = resolveCelContextScale(ctx);
-  const rasterScale = quantizeEntityRasterScale(rawScale, worldW, worldH, maxSpriteScale);
-  const fullKey = `${cacheKey}@${rasterScale}`;
-  const drawn = lru.drawOrBake(
+  const sprite = getRigPart(
     ctx,
-    fullKey,
-    { width: worldW, height: worldH, originX, originY, rasterScale },
+    tier,
+    cacheKey,
+    worldW,
+    worldH,
+    originX,
+    originY,
     bakeFn,
+    maxSpriteScale,
   );
-  if (!drawn) {
-    bakeFn(ctx);
-  }
+  if (sprite)
+    ctx.drawImage(sprite.surface, sprite.offsetX, sprite.offsetY, sprite.width, sprite.height);
+  else bakeFn(ctx);
 }
 
-/**
- * Scales `drawCachedRigPart` cleanly from quantized `qr` to exact runtime radius `r` so cached
- * OffscreenCanvas sprites never mismatch bounds while keeping hitFlashScratch bypass exact.
- */
 export function drawScaledRigPart(
   ctx: CanvasRenderingContext2D,
   tier: 'boss' | 'minion',
@@ -121,27 +135,17 @@ export function drawScaledRigPart(
   bakeFn: (targetCtx: CanvasRenderingContext2D, radius: number) => void,
   maxSpriteScale = 2,
 ): void {
-  if (isHitFlashScratchContext(ctx)) {
-    bakeFn(ctx, r);
-    return;
-  }
   const qr = quantizeRigRadius(r);
-  const lru = tier === 'boss' ? bossRigLru : minionRigLru;
-  const worldW = qr * worldWMult;
-  const worldH = qr * worldHMult;
-  const rawScale = resolveCelContextScale(ctx);
-  const rasterScale = quantizeEntityRasterScale(rawScale, worldW, worldH, maxSpriteScale);
-  const sprite = lru.getOrBake(
+  const sprite = getRigPart(
     ctx,
-    `${cacheKey}:${qr}@${rasterScale}`,
-    {
-      width: worldW,
-      height: worldH,
-      originX: qr * originXMult,
-      originY: qr * originYMult,
-      rasterScale,
-    },
+    tier,
+    `${cacheKey}:${qr}`,
+    qr * worldWMult,
+    qr * worldHMult,
+    qr * originXMult,
+    qr * originYMult,
     (c) => bakeFn(c, qr),
+    maxSpriteScale,
   );
   if (!sprite) {
     bakeFn(ctx, r);
