@@ -877,10 +877,10 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
         ).not.toThrow();
         expect(drawOps.length).toBeGreaterThan(0);
 
-        // Even generic entities must draw hexagonal polygons (lineTo), never a plain single arc!
+        // The custom mark sits on the folded edge of the writ or the chipped rim of its seal.
         if (visualKind === 'generic' && phase === 'active') {
           expect(ctx.lineTo).toHaveBeenCalled();
-          expect(ctx.arc).not.toHaveBeenCalled();
+          expect(ctx.quadraticCurveTo).toHaveBeenCalled();
         }
       }
     }

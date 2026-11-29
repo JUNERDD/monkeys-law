@@ -1,11 +1,15 @@
 import { clamp } from '@monkeys-law/shared';
 import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
-import { traceRegularPolygon } from '../canvasShapes.js';
+import { fillSurfaceReflection } from '../props/materialReflection.js';
+import type { SurfaceCurve } from '../props/materialReflection.js';
 import { drawCitrusMortarSilhouette, drawPetalBombSilhouette } from './entitySilhouettesFlora.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
 
 export { drawCitrusMortarSilhouette, drawPetalBombSilhouette };
 export { drawTeslaPylonSilhouette } from './entityPylonDraw.js';
+
+const LOCK_BEVEL: SurfaceCurve = [-0.65, -0.49, -0.38, -0.67, 0.47, -0.52];
+const CLAY_LIP: SurfaceCurve = [-0.88, -0.18, -0.79, -0.7, -0.22, -0.73];
 
 export const drawAcidFlaskSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, time) => {
   const wobble = Math.sin(time * 12) * 0.14;
@@ -72,47 +76,94 @@ export const drawVaultTrapSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, ti
     ctx.stroke();
   }
 
-  ctx.fillStyle = '#E8B838';
+  ctx.fillStyle = '#B68A52';
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 2.8;
-  traceRegularPolygon(ctx, 8, r * 0.95, Math.PI / 8);
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.82, -r * 0.39);
+  ctx.quadraticCurveTo(-r * 0.73, -r * 0.71, r * 0.46, -r * 0.6);
+  ctx.lineTo(r * 0.76, -r * 0.42);
+  ctx.lineTo(r * 0.66, r * 0.54);
+  ctx.quadraticCurveTo(r * 0.28, r * 0.85, -r * 0.58, r * 0.63);
+  ctx.lineTo(-r * 0.8, r * 0.39);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
-
-  ctx.fillStyle = '#242026';
-  traceRegularPolygon(ctx, 4, r * 0.56, 0);
+  ctx.fillStyle = '#76563D';
+  ctx.beginPath();
+  ctx.moveTo(r * 0.46, -r * 0.51);
+  ctx.lineTo(r * 0.7, -r * 0.37);
+  ctx.lineTo(r * 0.59, r * 0.5);
+  ctx.quadraticCurveTo(r * 0.22, r * 0.75, -r * 0.54, r * 0.56);
+  ctx.quadraticCurveTo(r * 0.34, r * 0.5, r * 0.42, r * 0.31);
+  ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#FEF08A';
-  traceRegularPolygon(ctx, 4, r * 0.24, Math.PI / 4);
+  ctx.fillStyle = '#F2CD82';
+  fillSurfaceReflection(ctx, LOCK_BEVEL, r, r, 0.5 + Math.sin(time * 5) * 0.45, r * 0.065);
+  ctx.fillStyle = CEL_INK;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.13, r * 0.02);
+  ctx.bezierCurveTo(-r * 0.39, -r * 0.25, r * 0.17, -r * 0.43, r * 0.17, -r * 0.11);
+  ctx.quadraticCurveTo(r * 0.18, -r * 0.03, r * 0.07, r * 0.04);
+  ctx.lineTo(r * 0.13, r * 0.29);
+  ctx.lineTo(-r * 0.15, r * 0.33);
+  ctx.closePath();
   ctx.fill();
   ctx.restore();
 };
 
-export const drawGenericEntitySilhouette: EntitySilhouetteDrawer = (ctx, ent, r) => {
+export const drawGenericEntitySilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time) => {
   const color = ent.color || CANVAS_GOLD;
   ctx.fillStyle = color;
   ctx.strokeStyle = CEL_INK;
+  ctx.lineJoin = 'round';
   ctx.lineWidth = ent.solid ? 2.8 : 2.4;
-  traceRegularPolygon(ctx, 6, r * 1.05, -Math.PI * 0.5);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = 'rgba(24, 20, 18, 0.22)';
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.86, r * 0.51);
-  ctx.lineTo(0, ent.solid ? r * 0.12 : -r * 0.36);
-  ctx.lineTo(r * 0.86, -r * 0.5);
-  ctx.lineTo(r * 0.86, r * 0.5);
-  ctx.lineTo(0, r);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.45, -r * 0.52);
-  ctx.lineTo(r * 0.45, -r * 0.52);
-  ctx.stroke();
+  if (ent.solid) {
+    // A seal pressed into clay retains a broken edge and a low lip on its lit side.
+    ctx.beginPath();
+    ctx.moveTo(-r, r * 0.09);
+    ctx.quadraticCurveTo(-r * 0.92, -r * 0.81, -r * 0.29, -r * 0.89);
+    ctx.quadraticCurveTo(r * 0.14, -r, r * 0.53, -r * 0.7);
+    ctx.lineTo(r * 0.54, -r * 0.54);
+    ctx.lineTo(r * 0.77, -r * 0.52);
+    ctx.quadraticCurveTo(r * 1.03, -r * 0.24, r * 0.94, r * 0.31);
+    ctx.quadraticCurveTo(r * 0.69, r * 0.94, r * 0.13, r * 0.88);
+    ctx.lineTo(-r * 0.08, r * 0.96);
+    ctx.quadraticCurveTo(-r * 0.91, r * 0.82, -r, r * 0.09);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(55,36,28,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(r * 0.84, -r * 0.31);
+    ctx.quadraticCurveTo(r * 0.94, r * 0.94, -r * 0.47, r * 0.76);
+    ctx.quadraticCurveTo(r * 0.57, r * 0.59, r * 0.84, -r * 0.31);
+    ctx.fill();
+    ctx.fillStyle = '#ECD4AD';
+    fillSurfaceReflection(ctx, CLAY_LIP, r, r, 0.42, r * 0.07);
+  } else {
+    // Loose writs turn up at one corner; the creator's mark stays upright on the page.
+    const lift =
+      r * (0.08 * Math.sin(time * 5.4 + ent.x * 0.02) + 0.12 * clamp(ent.vx / 280, -1, 1));
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.82, -r * 0.62);
+    ctx.quadraticCurveTo(-r * 0.48, -r * 0.91, r * 0.46, -r * 0.77 + lift);
+    ctx.lineTo(r * 0.85, -r * 0.43 + lift);
+    ctx.quadraticCurveTo(r * 0.71, r * 0.29, r * 0.91, r * 0.65);
+    ctx.quadraticCurveTo(r * 0.35, r * 0.89, -r * 0.18, r * 0.74);
+    ctx.lineTo(-r * 0.31, r * 0.57);
+    ctx.lineTo(-r * 0.34, r * 0.76);
+    ctx.lineTo(-r * 0.8, r * 0.67);
+    ctx.quadraticCurveTo(-r * 0.64, 0, -r * 0.82, -r * 0.62);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#E8D7B4';
+    ctx.beginPath();
+    ctx.moveTo(r * 0.46, -r * 0.77 + lift);
+    ctx.lineTo(r * 0.85, -r * 0.43 + lift);
+    ctx.quadraticCurveTo(r * 0.6, -r * 0.46 + lift, r * 0.46, -r * 0.32 + lift);
+    ctx.closePath();
+    ctx.fill();
+  }
 
   if (ent.emoji) {
     ctx.font = `${Math.round(clamp(r * 0.96, 13, 46))}px sans-serif`;
