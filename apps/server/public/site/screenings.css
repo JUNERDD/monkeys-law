@@ -3,158 +3,109 @@
   grid-template-rows: minmax(0, 1fr) auto;
   height: calc(100vh - var(--header-height));
   height: calc(100svh - var(--header-height));
-  min-height: 23rem;
   background: var(--paper);
 }
 .work-stage {
-  background: radial-gradient(
-    ellipse 74% 48% at 51% 50%,
-    var(--reel-spill, #342719) 12%,
-    transparent 100%
-  );
-  position: relative;
   min-width: 0;
   min-height: 0;
+  background: var(--paper);
 }
 #cinema .work-reel {
-  background-color: transparent;
+  background-color: var(--paper);
 }
 .desk {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.75rem 1.5rem;
-  padding-block: 0 max(clamp(1rem, 3.3vh, 2.3rem), env(safe-area-inset-bottom));
+  display: flex;
+  min-height: var(--header-height);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  max-width: none;
+  padding-bottom: max(clamp(0.65rem, 2.5vh, 1.65rem), env(safe-area-inset-bottom));
 }
-.transport {
-  display: contents;
+.desk > .download-link {
+  flex: none;
+  margin-inline-start: auto;
 }
-.transport-line,
-.cue-title,
-.reel-controls {
+.reel-nav,
+.reel-nav .languages {
   display: flex;
   align-items: center;
 }
-.transport-line {
-  min-width: 0;
-  gap: clamp(0.8rem, 1.7vw, 2.25rem);
+.reel-nav {
+  gap: clamp(0.65rem, 1.7vw, 1.7rem);
+  color: var(--muted);
+  font: 500 clamp(0.75rem, 0.9vw, 0.85rem) / 1.25 var(--serif);
 }
-.transport-counter {
-  color: var(--accent);
-  white-space: nowrap;
-  font: 550 clamp(0.7rem, 0.93vw, 0.95rem)/1 var(--sans);
-  font-variant-numeric: tabular-nums;
-}
-.cue-title {
-  gap: 0.45em;
+.reel-nav a,
+.reel-nav .languages button {
+  display: inline-flex;
+  align-items: center;
   min-height: 2.75rem;
-  color: var(--ink);
-  font: 510 clamp(1.7rem, 3.8vw, 4.5rem)/1.04 var(--sans);
-  letter-spacing: -0.073em;
+  white-space: nowrap;
 }
-.cue-title:lang(zh) {
-  font-weight: 540;
-  line-height: 1.12;
-  letter-spacing: -0.055em;
-}
-.cue-title i {
-  font: 450 0.45em/1 var(--sans);
+.reel-nav .languages button {
+  min-width: 2rem;
+  justify-content: center;
+  padding-inline: 0.15rem;
   color: var(--muted);
+  font: inherit;
 }
-.cue-title:is(:hover, :focus-visible) i {
-  color: var(--accent);
+.reel-nav .languages button[aria-pressed='true'] {
+  display: none;
 }
-.cue-track {
-  grid-row: 2;
-  grid-column: 1/-1;
-  display: flex;
-  gap: clamp(3px, 0.35vw, 7px);
-}
-.cue-track button {
-  flex: 1;
-  display: grid;
-  align-items: center;
-  min-width: 0;
-  min-height: 1.65rem;
-  padding: 0;
-  border: 0;
-}
-.cue-track button::after {
-  content: '';
-  height: 2px;
-  background: var(--line);
-}
-.cue-track button:is(:hover, :focus-visible)::after {
-  background: var(--muted);
-}
-.cue-track button[aria-pressed='true']::after {
-  background: var(--accent);
-}
-.reel-controls {
-  grid-row: 1;
-  grid-column: 2;
-  gap: 0.16rem;
-}
-.reel-controls button {
-  display: inline-grid;
-  place-items: center;
-  width: 2.8rem;
-  height: 2.8rem;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  color: var(--muted);
-  font: 450 1.18rem/1 var(--sans);
-}
-.reel-controls button:is(:hover, :focus-visible) {
-  color: var(--accent);
-  background: var(--surface);
-}
-.reel-controls .reel-toggle {
-  border-color: var(--line);
+.reel-nav :is(a, button):is(:hover, :focus-visible) {
   color: var(--ink);
 }
-.reel-toggle i {
-  width: 0.56rem;
-  height: 0.68rem;
-  border: solid currentColor;
-  border-width: 0 2px;
+@media (max-width: 23rem) {
+  .reel-nav {
+    gap: 0.58rem;
+  }
 }
-.reel-toggle[aria-pressed='false'] i {
-  width: 0;
-  border-width: 0.35rem 0 0.35rem 0.57rem;
-  border-color: transparent transparent transparent currentColor;
-}
-@media (max-width: 40rem) {
+@media (max-height: 23rem) {
   .desk {
-    gap: 0.4rem 0.65rem;
-  }
-  .transport-line {
-    align-items: start;
-    flex-direction: column;
-    gap: 0.32rem;
-  }
-  .cue-title {
-    font-size: clamp(1.3rem, 5.6vw, 2.1rem);
-    min-height: 1.7rem;
-  }
-  .reel-controls button {
-    width: 2.45rem;
-    height: 2.65rem;
-  }
-  .reel-controls .reel-toggle {
-    height: 2.45rem;
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
   }
 }
-@media (max-height: 27rem) and (min-width: 40rem) {
-  #cinema {
-    min-height: 15rem;
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-entering .brand img {
+    animation: crest-in 470ms cubic-bezier(0.2, 0.75, 0.26, 1) backwards;
   }
-  .desk {
-    padding-bottom: 0.5rem;
-    gap: 0 1rem;
+  .site-entering #cinema .work-stage {
+    animation: recordings-in 680ms cubic-bezier(0.18, 0.74, 0.24, 1) 65ms backwards;
   }
-  .cue-title {
-    font-size: 1.6rem;
+  .site-entering #cinema .desk,
+  .site-entering [data-view]:not(#cinema) .page-heading {
+    animation: navigation-in 490ms ease-out 150ms backwards;
+  }
+}
+@keyframes crest-in {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes recordings-in {
+  from {
+    opacity: 0.12;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes navigation-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }

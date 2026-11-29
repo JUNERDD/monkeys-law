@@ -1,9 +1,9 @@
-import { initDesk } from './desk.js?v=5';
-import { initReel } from './reel.js?v=5';
+import { initPresentation } from './presentation.js?v=8';
+import { initReel } from './reel.js?v=9';
 import { initAtlas } from './atlas.js?v=5';
 import { initGallery } from './gallery.js?v=5';
 import { fighterChinese, initFighters } from './fighters.js?v=5';
-import { initNavigation, initFilm } from './navigation.js?v=5';
+import { initNavigation, initFilm } from './navigation.js?v=7';
 import { initWishes, wishChinese } from './wishes.js?v=5';
 
 const dictionary = { ...fighterChinese, ...wishChinese };
@@ -52,7 +52,7 @@ const refreshAtlas = initAtlas();
 for (const link of document.querySelectorAll('.reel-frame')) {
   link.href = '#frame/' + link.dataset.frame;
 }
-const refreshDesk = initDesk();
+initPresentation();
 let refreshReel;
 document.addEventListener('site:viewchange', ({ detail }) => {
   if (detail === 'cinema' && !refreshReel) refreshReel = initReel();
@@ -76,7 +76,6 @@ function applyLanguage() {
   refreshFighters();
   refreshGallery();
   refreshAtlas();
-  refreshDesk();
   refreshReel?.();
 }
 
@@ -97,7 +96,8 @@ for (const button of choices) {
     applyLanguage();
   });
 }
+// Hide inactive pages before measuring their translated text and requesting fonts.
+initNavigation();
 applyLanguage();
 window.addEventListener('languagechange', applyLanguage);
-document.querySelector('.languages').hidden = false;
-initNavigation();
+for (const group of document.querySelectorAll('.languages')) group.hidden = false;

@@ -18,7 +18,7 @@
 .wish-stamp,
 .wish-caption {
   color: var(--muted);
-  font: 400 0.78rem/1.4 var(--sans);
+  font: 400 0.78rem/1.4 var(--serif);
 }
 .wish-options legend {
   display: block;
@@ -33,7 +33,7 @@
   align-items: center;
   border-top: 1px solid var(--line);
   padding: 0.45rem 0.15rem;
-  font: 450 clamp(0.95rem, 1.25vw, 1.25rem) / 1.28 var(--sans);
+  font: 500 var(--body-copy-size) / 1.4 var(--serif);
   cursor: pointer;
 }
 .wish-options label:last-child {
@@ -67,13 +67,12 @@
 }
 .wish-ruling h3 {
   margin: 0 0 0.65rem;
-  font: 400 clamp(1.75rem, 2.9vw, 3.5rem) / 1.05 var(--sans);
-  letter-spacing: -0.055em;
+  font: 500 var(--entry-title-size) / 1.25 var(--serif);
 }
 .wish-ruling p {
   max-width: 44ch;
   margin: 0;
-  font: 400 clamp(0.94rem, 1.14vw, 1.08rem) / 1.5 var(--sans);
+  font: 400 var(--body-copy-size) / 1.55 var(--serif);
 }
 .wish-ruling,
 .wish-state {
@@ -171,7 +170,7 @@
   border: 0;
   color: var(--ink);
   background: transparent;
-  font: 450 0.82rem/1 var(--sans);
+  font: 450 0.82rem/1 var(--serif);
   cursor: pointer;
 }
 .wish-replay > span:first-child {

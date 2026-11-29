@@ -1,8 +1,8 @@
 .index-page {
-  padding-block: clamp(4.2rem, 7vw, 8rem) clamp(4rem, 8vw, 8rem);
+  padding-block: clamp(2rem, 4.2vw, 4.25rem) clamp(3rem, 7vw, 6rem);
   color: var(--ink);
   background: var(--paper);
-  font-family: var(--sans);
+  font-family: var(--serif);
 }
 .index-heading {
   display: flex;
@@ -10,23 +10,19 @@
   align-items: end;
   justify-content: space-between;
   gap: 1.4rem;
-  margin-bottom: clamp(1.8rem, 3.5vw, 3.6rem);
+  margin-bottom: clamp(1.35rem, 2.5vw, 2.5rem);
 }
 .index-heading .page-heading {
   max-width: none;
   margin: 0;
   color: inherit;
-  font: 500 clamp(3.75rem, 8.3vw, 9rem) / 0.86 var(--display);
-  letter-spacing: -0.075em;
-}
-:lang(zh) .index-heading .page-heading {
-  line-height: 1;
-  letter-spacing: -0.055em;
+  font: 500 var(--page-title-size) / 1.2 var(--serif);
+  letter-spacing: normal;
 }
 .gallery-count,
 .index-preview p {
   margin: 0;
-  font: 450 0.8rem/1.35 var(--sans);
+  font: 450 0.8rem/1.35 var(--serif);
 }
 .index-guide-controls {
   display: flex;
@@ -39,7 +35,7 @@
   padding: 0.3rem 0;
   color: var(--muted);
   background: transparent;
-  font: 450 0.78rem/1.1 var(--sans);
+  font: 450 0.78rem/1.1 var(--serif);
 }
 .index-toggle:hover {
   color: var(--ink);
@@ -57,25 +53,23 @@
 }
 .index-formats button,
 .gallery-filters button {
-  min-height: 1.8rem;
-  padding: 0.25rem 0.82rem;
-  border: 1px solid var(--line);
-  border-radius: 1.5rem;
+  min-height: 2rem;
+  padding: 0.35rem 0.82rem;
+  border: 0;
+  border-radius: 2rem;
   color: var(--muted);
-  background: var(--surface);
-  font: 500 0.79rem/1.1 var(--sans);
-  cursor: pointer;
+  background: transparent;
+  font: 500 0.79rem/1.1 var(--serif);
 }
 .index-formats button:hover,
 .gallery-filters button:hover {
   color: var(--ink);
-  background: var(--raised);
+  background: var(--surface);
 }
 .index-formats button[aria-pressed='true'],
 .gallery-filters button[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--surface);
+  color: var(--paper);
+  background: var(--ink);
 }
 .index-tools {
   justify-content: space-between;
@@ -145,13 +139,13 @@
   min-width: 0;
   flex: 1;
   color: var(--ink);
-  font: 500 clamp(0.78rem, 0.9vw, 1rem) / 1.25 var(--sans);
-  letter-spacing: -0.024em;
+  font: 500 var(--entry-title-size) / 1.25 var(--serif);
+  overflow-wrap: anywhere;
 }
 .index-runtime,
 .index-mode,
 .gallery-kind {
-  font: 450 0.74rem/1.3 var(--sans);
+  font: 400 0.75rem/1.4 var(--serif);
 }
 .gallery-shot:hover .gallery-name,
 .archive-shot:hover .gallery-name,
@@ -174,7 +168,7 @@
   border-bottom: 1px solid var(--line);
 }
 .index-body[data-format='list'] .gallery-shot {
-  padding-block: clamp(1rem, 1.75vw, 2rem);
+  padding-block: clamp(0.7rem, 1.1vw, 1.1rem);
   border-top: 1px solid var(--line);
 }
 .index-body[data-format='list'] .gallery-shot:hover,
@@ -192,10 +186,6 @@
 }
 .index-body[data-format='list'] .index-plate {
   display: none;
-}
-.index-body[data-format='list'] .gallery-name {
-  font-size: clamp(0.94rem, 1.55vw, 1.7rem);
-  letter-spacing: -0.044em;
 }
 .index-body[data-format='list'] .index-mode {
   display: block;
@@ -246,10 +236,7 @@
 }
 @media (max-width: 37rem) {
   .index-page {
-    padding-top: 3.7rem;
-  }
-  .index-heading .page-heading {
-    font-size: clamp(3.2rem, 13.3vw, 5.4rem);
+    padding-top: 2rem;
   }
   .index-heading {
     align-items: start;
@@ -271,7 +258,7 @@
   .gallery-count,
   .gallery-kind,
   .index-runtime {
-    font-size: 0.68rem;
+    font-size: 0.75rem;
   }
   .index-body[data-format='grid'] figcaption {
     display: grid;
