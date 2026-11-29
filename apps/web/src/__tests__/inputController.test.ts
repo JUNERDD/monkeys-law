@@ -546,7 +546,29 @@ describe('InputController (Arena Platform Fighter)', () => {
       controller.setTouchStick(1, 0, 1);
       vi.advanceTimersByTime(33);
       expect(send.mock.lastCall?.[0]).toMatchObject({ moveX: 1 });
-      controller.setFramePolling(false);
+      const buttons = Array.from({ length: 16 }, () => ({ pressed: true }));
+      vi.stubGlobal('navigator', {
+        getGamepads: () => [{ connected: true, axes: [1, 1], buttons }],
+      });
+      try {
+        controller.handleBlur();
+        const countAfterBlur = send.mock.calls.length;
+        expect(send.mock.lastCall?.[0]).toMatchObject({
+          moveX: 0,
+          moveY: 0,
+          attack: false,
+          special: false,
+          shield: false,
+          jump: false,
+          downSkill: false,
+          ultimate: false,
+          throwItem: false,
+        });
+        controller.setFramePolling(false);
+        expect(send).toHaveBeenCalledTimes(countAfterBlur);
+      } finally {
+        vi.unstubAllGlobals();
+      }
       send.mockClear();
       vi.advanceTimersByTime(250);
       expect(send).not.toHaveBeenCalled();

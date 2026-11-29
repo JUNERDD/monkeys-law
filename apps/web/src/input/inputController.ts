@@ -114,7 +114,7 @@ export class InputController {
       ...(options.canEmitInput ? { canEmitInput: options.canEmitInput } : {}),
       isPaused: () => this.isPaused(),
       hasPendingRisingEdge: () => hasPendingRisingEdge(this.latches),
-      sampleFrame: () => this.sampleFrame(),
+      sampleFrame: (forceNeutral) => this.sampleFrame(forceNeutral),
       onInputFrame: (frame) => this.options.onInputFrame(frame),
       shouldSuppressIdle: (gate, nowMs, hasDeferred) =>
         gate.shouldSuppress(
@@ -231,7 +231,7 @@ export class InputController {
   }
 
   setFramePolling(enabled: boolean): void {
-    this.clearTransientState();
+    this.handleBlur();
     if (enabled) this.scheduler.start();
     else this.scheduler.stop();
   }
@@ -322,11 +322,11 @@ export class InputController {
     if (this.dom.getActiveDocument()?.visibilityState === 'hidden') this.handleBlur();
   };
 
-  sampleFrame(): InputFramePayload {
+  sampleFrame(forceNeutral = false): InputFramePayload {
     this.seq += 1;
     return buildSampledInputFrame({
       seq: this.seq,
-      paused: this.isPaused(),
+      paused: forceNeutral || this.isPaused(),
       pressedKeys: this.pressedKeys,
       mouseLeftDown: this.pointerState.mouseLeftDown,
       latches: this.latches,

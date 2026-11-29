@@ -144,7 +144,8 @@ export function useArenaCanvasLoop({
     inputRef.current = input;
     publishArenaInputController(input);
     input.setBeltScrollMode(isBeltScrollCombatRef.current);
-    input.attach(window, canvas, isInRoomRef.current);
+    let pollingInput = isInRoomRef.current && !isDocumentHidden();
+    input.attach(window, canvas, pollingInput);
     publishActiveInputMode(input.getInputMode());
     const unsubscribeInputMode = input.subscribeInputMode(publishActiveInputMode);
 
@@ -258,10 +259,16 @@ export function useArenaCanvasLoop({
     const syncScheduling = () => {
       if (disposed) return;
       syncJoinedState();
+      const hidden = isDocumentHidden();
+      const shouldPoll = isInRoomRef.current && !hidden;
+      if (pollingInput !== shouldPoll) {
+        pollingInput = shouldPoll;
+        input.setFramePolling(shouldPoll);
+      }
       pacer.reset();
       fpsGovernor?.resetFrameTimers();
       lastNow = performance.now();
-      if (isDocumentHidden() || pauseCanvasRenderRef.current) cancelPendingFrame();
+      if (hidden || pauseCanvasRenderRef.current) cancelPendingFrame();
       else scheduleNextFrame();
     };
 
@@ -314,15 +321,12 @@ export function useArenaCanvasLoop({
   }, [inputRef, modalBlocking]);
 
   useEffect(() => {
-    if (pauseCanvasRenderRef.current !== pauseCanvasRender) {
+    if (pauseCanvasRenderRef.current !== pauseCanvasRender || isInRoomRef.current !== isInRoom) {
       pauseCanvasRenderRef.current = pauseCanvasRender;
+      isInRoomRef.current = isInRoom;
       syncFrameScheduling.current?.();
     }
     activePhaseRef.current = activePhase;
-    if (isInRoomRef.current !== isInRoom) {
-      isInRoomRef.current = isInRoom;
-      inputRef.current?.setFramePolling(isInRoom);
-    }
     isBeltScrollCombatRef.current = isBeltScrollCombat;
     if (isBeltScrollCombat) {
       inputRef.current?.setBeltScrollMode(true);
