@@ -1,5 +1,8 @@
 import { WEAPON_BY_ID } from '@monkeys-law/shared';
 import type { MapPickupKind, PackedPlayer, ServerSnapshot } from '@monkeys-law/shared';
+import { beaconLampY, eventSurfaceY, hasWorldBox } from '../events/eventFootprint.js';
+import { getColumnSurfaceOffset } from '../events/eventColumnSurface.js';
+import { inferZoneVisualKind } from '../events/eventVisualInference.js';
 
 export interface WorldToUvTransform {
   originX: number;
@@ -136,11 +139,12 @@ export function extractSnapshotLights(
 ): void {
   const pulse = 0.92 + 0.08 * Math.sin(nowMs * 0.008);
   const { arena, players, entities, zones } = frame;
+  const belt = arena.beltPlane;
 
   for (let i = 0; i < players.length && out.hasLightCapacity(); i++) {
     const p = players[i]!;
     if (p.lifecycle !== 'ALIVE') continue;
-    const z = typeof p.z === 'number' && Number.isFinite(p.z) ? p.z : 0;
+    const z = belt && typeof p.z === 'number' && Number.isFinite(p.z) ? p.z : 0;
     if ((p.ultimateActiveTicks ?? 0) > 0) {
       parseCssColorInto(p.color, colorScratch, 1, 0.84, 0.25);
       const r = (colorScratch[0] ?? 1) * 0.55 + 0.45;
@@ -152,64 +156,51 @@ export function extractSnapshotLights(
     }
   }
 
-  if (arena.lavaY !== null && out.hasLightCapacity()) {
-    const invScale = 1 / Math.max(0.05, t.scale);
-    const visLeft = Math.max(arena.blastZone.left, -t.originX * invScale);
-    const visRight = Math.min(arena.blastZone.right, (t.cssWidth - t.originX) * invScale);
-    if (visRight > visLeft) {
-      const span = visRight - visLeft;
-      for (let i = 0; i < 4 && out.hasLightCapacity(); i++) {
-        const wave = 0.88 + 0.12 * Math.sin(nowMs * 0.006 + i * 1.7);
-        out.addLight(
-          visLeft + span * ((i + 0.5) / 4),
-          arena.lavaY - 12,
-          205 * wave,
-          1,
-          0.44,
-          0.12,
-          0.46 * wave,
-          t,
-        );
-      }
-    }
-  }
-
   for (let i = 0; i < arena.props.length && out.hasLightCapacity(); i++) {
     const prop = arena.props[i]!;
-    const z = typeof prop.z === 'number' && Number.isFinite(prop.z) ? prop.z : 0;
+    const z = belt && typeof prop.z === 'number' && Number.isFinite(prop.z) ? prop.z : 0;
     if (prop.kind === 'crystal') {
       const r = prop.corrupted ? 0.78 : 0.32;
       const g = prop.corrupted ? 0.48 : 0.88;
-      out.addLight(prop.x, prop.y + z, 112 * pulse, r, g, 1, 0.44, t);
+      out.addLight(
+        prop.x - prop.w * 0.08,
+        prop.y + z - prop.h * 0.12,
+        74 * pulse,
+        r,
+        g,
+        1,
+        0.44,
+        t,
+      );
     } else if (prop.kind === 'barrel' && prop.state === 'ignited') {
       const fl = 0.82 + 0.18 * Math.sin(nowMs * 0.03 + prop.x);
-      out.addLight(prop.x, prop.y + z, 128 * fl, 1, 0.42, 0.12, 0.58 * fl, t);
+      out.addLight(prop.x, prop.y + z - prop.h * 0.34, 87 * fl, 1, 0.42, 0.12, 0.58 * fl, t);
     } else if (
       prop.kind === 'treasure_chest' &&
       (prop.state === 'cracked' || prop.hp < prop.maxHp)
     ) {
-      out.addLight(prop.x, prop.y + z - 6, 110 * pulse, 1, 0.84, 0.28, 0.42 * pulse, t);
+      out.addLight(prop.x, prop.y + z - prop.h * 0.16, 68 * pulse, 1, 0.84, 0.28, 0.42 * pulse, t);
     }
   }
 
   for (let i = 0; i < entities.length && out.hasLightCapacity(); i++) {
     const ent = entities[i]!;
-    const z = typeof ent.z === 'number' && Number.isFinite(ent.z) ? ent.z : 0;
+    const z = belt && typeof ent.z === 'number' && Number.isFinite(ent.z) ? ent.z : 0;
 
     if (ent.lootKind === 'titan_tonic') {
-      out.addLight(ent.x, ent.y + z, 102 * pulse, 0.34, 0.96, 0.62, 0.42, t);
+      out.addLight(ent.x, ent.y + z, 54 * pulse, 0.34, 0.96, 0.62, 0.42, t);
       continue;
     }
-    const epicKind = resolveEpicPickupKind(ent.kind, ent.tag);
+    const epicKind = resolveEpicPickupKind(ent.pickupKind ?? ent.kind, ent.tag);
     if (epicKind !== null) {
       if (epicKind === 'ult_core') {
-        out.addLight(ent.x, ent.y + z, 118 * pulse, 0.98, 0.86, 0.34, 0.46, t);
+        out.addLight(ent.x, ent.y + z, 70 * pulse, 0.98, 0.86, 0.34, 0.46, t);
       } else {
         parseCssColorInto(WEAPON_BY_ID[epicKind].color, colorScratch, 0.94, 0.78, 0.3);
         out.addLight(
           ent.x,
           ent.y + z,
-          98 * pulse,
+          58 * pulse,
           colorScratch[0] ?? 0.94,
           colorScratch[1] ?? 0.78,
           colorScratch[2] ?? 0.3,
@@ -227,11 +218,22 @@ export function extractSnapshotLights(
       EMISSIVE_KIND_RE.test(ent.kind);
     if (!emissive) continue;
     parseCssColorInto(ent.color, colorScratch, 1, 0.65, 0.25);
-    const rad = Math.max(84, Math.min(200, Math.max(ent.radius * 2.8, (ent.w ?? 0) * 0.48)));
-    const inten = ent.shape === 'beam' ? 0.58 : 0.46;
+    const rad = Math.max(28, Math.min(105, Math.max(ent.radius * 1.85, (ent.w ?? 0) * 0.27)));
+    let sourceY = ent.y + z;
+    if (ent.shape === 'column' && hasWorldBox(ent)) {
+      const hh = ent.h! * 0.5;
+      sourceY += getColumnSurfaceOffset(ent, hh, belt?.groundY, frame) ?? hh;
+    }
+    const phase =
+      ent.phase === 'telegraph'
+        ? 0.14 + (ent.telegraphProgress ?? 0.5) * 0.16
+        : ent.phase === 'decay'
+          ? Math.min(1, ent.ttl)
+          : 1;
+    const inten = (ent.shape === 'beam' ? 0.58 : 0.46) * phase;
     out.addLight(
       ent.x,
-      ent.y + z,
+      sourceY,
       rad,
       colorScratch[0] ?? 1,
       colorScratch[1] ?? 0.65,
@@ -243,18 +245,29 @@ export function extractSnapshotLights(
 
   for (let i = 0; i < zones.length && out.hasLightCapacity(); i++) {
     const zone = zones[i]!;
-    parseCssColorInto(zone.color, colorScratch, 0.4, 0.85, 1);
-    const rad = Math.max(92, Math.min(220, zone.radius * 1.32));
-    const inten = zone.phase === 'telegraph' ? 0.34 : 0.4;
-    out.addLight(
-      zone.x,
-      zone.y,
-      rad,
-      colorScratch[0] ?? 0.4,
-      colorScratch[1] ?? 0.85,
-      colorScratch[2] ?? 1,
-      inten,
-      t,
-    );
+    const kind = inferZoneVisualKind(zone);
+    if (kind !== 'overdrive_beacon' && kind !== 'magma_vent' && kind !== 'gravity_vortex') continue;
+    const hh = hasWorldBox(zone) ? zone.h! * 0.5 : zone.radius;
+    let sourceY = zone.y;
+    if (kind === 'overdrive_beacon') sourceY += beaconLampY(hh);
+    if (kind === 'magma_vent')
+      sourceY += eventSurfaceY(hh, belt ? belt.groundY - zone.y : undefined, hh * 0.32);
+    const charge = zone.phase === 'telegraph' ? 0.16 + 0.2 * (zone.telegraphProgress ?? 0.5) : 0.42;
+    const intensity = zone.phase === 'decay' ? charge * Math.min(1, zone.ttl) : charge;
+    if (kind === 'overdrive_beacon') {
+      out.addLight(zone.x, sourceY, 66, 0.37, 0.84, 0.71, intensity, t);
+    } else {
+      parseCssColorInto(zone.color, colorScratch, 1, 0.64, 0.26);
+      out.addLight(
+        zone.x,
+        sourceY,
+        Math.min(86, Math.max(32, hh * 0.63)),
+        colorScratch[0]!,
+        colorScratch[1]!,
+        colorScratch[2]!,
+        intensity,
+        t,
+      );
+    }
   }
 }

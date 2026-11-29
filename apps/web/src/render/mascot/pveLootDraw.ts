@@ -1,7 +1,11 @@
 import type { PackedEntity, PveLootKind } from '@monkeys-law/shared';
+import {
+  fillPawStamp,
+  fillSurfaceReflection,
+  type SurfaceCurve,
+} from '../props/materialReflection.js';
 import { CEL_GROUND_SHADOW, CEL_INK, CEL_INNER_LINE, drawCelSpecularDot } from './celArtStyle.js';
 import {
-  drawCelFourPointStar,
   drawCelHighlightRim,
   drawCelInkHatching,
   drawCelLiquidBottle,
@@ -9,6 +13,18 @@ import {
 } from './celDetailPrimitives.js';
 import { drawArmoryDrop, drawCompanionEgg } from './relicLoot.js';
 import { drawOrCachePveLootSprite } from './pveLootSpriteCache.js';
+
+const LOOT_REFLECTIONS: Readonly<Record<PveLootKind, SurfaceCurve>> = {
+  gold_coin: [-0.59, -0.24, -0.54, -0.66, 0.02, -0.73],
+  gold_sack: [-0.29, 0.22, -0.27, 0.04, -0.06, 0.06],
+  food_apple: [-0.56, 0.2, -0.57, -0.15, -0.26, -0.31],
+  food_drumstick: [-0.67, -0.04, -0.57, -0.39, -0.19, -0.4],
+  food_roast_feast: [0.18, 0.63, 0.63, 0.61, 0.92, 0.42],
+  potion_heal: [-0.45, 0.35, -0.49, -0.04, -0.2, -0.28],
+  titan_tonic: [-0.66, 0.46, -0.48, 0.12, -0.27, -0.43],
+  companion_egg: [-0.57, -0.04, -0.5, -0.48, -0.14, -0.76],
+  armory_weapon: [0, -0.09, 0.22, -0.45, 0.5, -0.87],
+};
 
 function drawRoastFeastPlatter(ctx: CanvasRenderingContext2D, s: number): void {
   ctx.fillStyle = '#CBD5E1';
@@ -142,7 +158,9 @@ function drawLootCelIcon(ctx: CanvasRenderingContext2D, kind: PveLootKind, s: nu
     ctx.ellipse(-s * 0.02, 0, s * 0.5, s * 0.6, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    drawCelFourPointStar(ctx, -s * 0.02, 0, s * 0.22, '#FFFBEB', 1.3, s * 0.36, 0.42);
+    // The raised rim catches light separately from the paw stamped into the coin.
+    ctx.fillStyle = '#A45B22';
+    fillPawStamp(ctx, -s * 0.02, s * 0.02, s * 0.42);
     drawCelSpecularDot(ctx, -s * 0.24, -s * 0.36, s * 0.12, s * 0.08);
     return;
   }
@@ -290,10 +308,7 @@ function drawLootCelIcon(ctx: CanvasRenderingContext2D, kind: PveLootKind, s: nu
   else drawArmoryDrop(ctx, s);
 }
 
-/**
- * Draws PvE ground loot via pre-baked HiDPI OffscreenCanvas sprites plus a crisp
- * non-circular 4-point star glint (zero circular aura rings!).
- */
+/** Draw the static loot body and its moving material reflection at the projected world position. */
 export function drawPveLootEntity(
   ctx: CanvasRenderingContext2D,
   ent: PackedEntity,
@@ -308,10 +323,12 @@ export function drawPveLootEntity(
   const s = Math.max(12, r * 0.88);
   ctx.save();
   ctx.translate(ent.x, ent.y + zOff);
-  ctx.fillStyle = CEL_GROUND_SHADOW;
-  ctx.beginPath();
-  ctx.ellipse(0, r * 0.85, r * 0.72, 4.2, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (ent.vy === 0) {
+    ctx.fillStyle = CEL_GROUND_SHADOW;
+    ctx.beginPath();
+    ctx.ellipse(0, r, r * 0.66, Math.min(3.8, r * 0.16), 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.translate(0, hoverY);
   const drewCached = drawOrCachePveLootSprite(
     ctx,
@@ -322,18 +339,12 @@ export function drawPveLootEntity(
     maxSpriteScale,
   );
   if (!drewCached) drawLootCelIcon(ctx, lootKind, s);
-  if (lootKind === 'titan_tonic' || lootKind === 'gold_sack' || lootKind === 'food_roast_feast') {
-    const twinkle = 0.55 + Math.sin(time * 8 + ent.x * 0.1) * 0.45;
-    if (twinkle > 0.35) {
-      drawCelFourPointStar(
-        ctx,
-        s * 0.64,
-        -s * 0.62,
-        Math.max(3.4, s * 0.26) * twinkle,
-        lootKind === 'titan_tonic' ? '#FEF08A' : '#FFFFFF',
-        1.2,
-      );
-    }
-  }
+  const travel = 0.5 + 0.5 * Math.sin(time * 3.1 + ent.x * 0.038);
+  ctx.globalAlpha *= 0.28 + 0.62 * (1 - (2 * travel - 1) ** 2);
+  ctx.fillStyle =
+    lootKind === 'titan_tonic' || lootKind === 'gold_sack' || lootKind === 'gold_coin'
+      ? '#FFEDB0'
+      : '#F5F1D9';
+  fillSurfaceReflection(ctx, LOOT_REFLECTIONS[lootKind], s, s, travel, Math.min(3.2, s * 0.18));
   ctx.restore();
 }

@@ -3,6 +3,7 @@ import { safePositiveDim } from './eventCommon.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
 
 export { drawLightningBoltSilhouette } from './entityLightningDraw.js';
+export { drawMagmaGeyserSilhouette } from './entityMagmaDraw.js';
 
 const ANVIL_SPEEDLINE_MULTS = [-0.66, 0, 0.66] as const;
 const ANVIL_RIVET_MULTS = [-0.46, 0, 0.46] as const;
@@ -205,73 +206,6 @@ export const drawMeteorSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time) 
     ctx.moveTo(0, -r * 0.04);
     ctx.lineTo(-r * 0.46, r * 0.16);
     ctx.stroke();
-  } finally {
-    ctx.restore();
-  }
-};
-
-export const drawMagmaGeyserSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time) => {
-  const w = ent.w ?? Math.max(64, r * 2.6);
-  const h = ent.h ?? Math.max(220, r * 7);
-  const hw = w * 0.5;
-  const hh = h * 0.5;
-
-  ctx.save();
-  try {
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-
-    ctx.fillStyle = '#FF6A1A';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.8;
-
-    ctx.beginPath();
-    ctx.moveTo(-hw * 0.82, hh);
-    const steps = 6;
-    for (let i = 1; i <= steps; i++) {
-      const py = hh - (h * i) / steps;
-      const wave = Math.sin(time * 18 + i * 1.3) * hw * 0.14;
-      ctx.lineTo(-hw * (0.72 - i * 0.03) + wave, py);
-    }
-    ctx.quadraticCurveTo(0, -hh - 18, hw * 0.54, -hh);
-    for (let i = steps - 1; i >= 0; i--) {
-      const py = hh - (h * i) / steps;
-      const wave = Math.cos(time * 17 + i * 1.4) * hw * 0.14;
-      ctx.lineTo(hw * (0.72 - i * 0.03) + wave, py);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#FFC233';
-    ctx.fillRect(-hw * 0.24, -hh + 12, hw * 0.48, h - 24);
-
-    ctx.fillStyle = '#38343A';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.moveTo(-hw * 1.05, hh + 6);
-    ctx.lineTo(-hw * 0.72, hh - 16);
-    ctx.lineTo(hw * 0.72, hh - 16);
-    ctx.lineTo(hw * 1.05, hh + 6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Sharp rising cel diamond embers (no circular dots)
-    ctx.fillStyle = '#FFE066';
-    for (let i = 0; i < 4; i++) {
-      const phase = (time * 2.4 + i * 0.27) % 1;
-      const ex = Math.sin(time * 8 + i * 2) * hw * 0.5;
-      const ey = hh - phase * h;
-      ctx.beginPath();
-      ctx.moveTo(ex, ey - 5.2);
-      ctx.lineTo(ex + 3.2, ey);
-      ctx.lineTo(ex, ey + 5.2);
-      ctx.lineTo(ex - 3.2, ey);
-      ctx.closePath();
-      ctx.fill();
-    }
   } finally {
     ctx.restore();
   }

@@ -1,6 +1,7 @@
-import { clamp } from '@monkeys-law/shared';
+import { clamp, getPlatformSurfaceYAtX } from '@monkeys-law/shared';
 import type { EnemyArchetypeId, FighterId, PackedArena } from '@monkeys-law/shared';
 import { CEL_DUST_TAN } from '../mascot/celArtStyle.js';
+import { isBeltCollisionFloor } from '../props/platformCommon.js';
 import { readArenaBeltPlane } from './beltScrollBackdrop.js';
 import { drawDeathEchoSlots } from './deathEchoDraw.js';
 import type { GroundDecalPool } from './groundDecalPool.js';
@@ -66,9 +67,9 @@ function findBounceSurfaceY(
   for (let i = 0; i < arena.platforms.length; i++) {
     const plat = arena.platforms[i]!;
     if (plat.state === 'broken' || plat.kind === 'breakable_wall') continue;
-    if (belt && plat.kind === 'solid' && Math.abs(plat.y - belt.groundY) <= 48) continue;
+    if (belt && isBeltCollisionFloor(plat, belt.groundY)) continue;
     const halfW = plat.w * 0.5;
-    const topY = plat.y - plat.h * 0.5;
+    const topY = getPlatformSurfaceYAtX(plat, x);
     if (
       x >= plat.x - halfW &&
       x <= plat.x + halfW &&

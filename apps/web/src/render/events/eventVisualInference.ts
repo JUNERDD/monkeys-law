@@ -31,6 +31,9 @@ export function inferEntityVisualKind(ent: PackedEntity): EntityVisualKind {
 
   if (haystack.includes('anvil') || emoji.includes('🪨')) return 'anvil';
   if (haystack.includes('meteor') || emoji.includes('☄')) return 'meteor';
+  if (haystack.includes('tesla') || haystack.includes('pylon') || haystack.includes('coil')) {
+    return 'tesla_pylon';
+  }
   if (
     haystack.includes('lightning') ||
     haystack.includes('thunder') ||
@@ -67,9 +70,6 @@ export function inferEntityVisualKind(ent: PackedEntity): EntityVisualKind {
     emoji.includes('❄')
   ) {
     return 'frost_lance';
-  }
-  if (haystack.includes('tesla') || haystack.includes('pylon') || haystack.includes('coil')) {
-    return 'tesla_pylon';
   }
   if (haystack.includes('petal') || haystack.includes('blossom') || emoji.includes('🌸')) {
     return 'petal_bomb';

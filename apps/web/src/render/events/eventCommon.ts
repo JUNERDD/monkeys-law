@@ -3,17 +3,13 @@ import type { PackedEntity, PackedZone } from '@monkeys-law/shared';
 import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_FONT_BADGE, CANVAS_VERMILION } from '../arenaTheme.js';
 import { measureCachedTextWidth } from '../canvasRenderUtils.js';
-import { traceRegularPolygon } from '../canvasShapes.js';
 import {
-  BEAM_TOP_FADE_SPAN,
-  BEAM_VIEWPORT_PAD,
-  createTopEdgeTaperStyle,
-} from './entitySilhouettesBeams.js';
-
-export const EMPTY_LINE_DASH: number[] = [];
-const TELEGRAPH_BEAM_DASH: number[] = [12, 8];
-const TELEGRAPH_HEX_DASH: number[] = [8, 6];
-const CORNER_SIGNS = [-1, 1] as const;
+  drawFlowStrands,
+  fillEventMargins,
+  hasWorldBox,
+  traceEventFootprint,
+  visibleColumnTop,
+} from './eventFootprint.js';
 
 export type EntitySilhouetteDrawer = (
   ctx: CanvasRenderingContext2D,
@@ -24,6 +20,7 @@ export type EntitySilhouetteDrawer = (
   maxSpriteScale?: number,
   viewport?: WorldBounds,
   renderY?: number,
+  groundOffsetY?: number,
 ) => void;
 
 export interface ZoneSilhouetteContext {
@@ -37,6 +34,7 @@ export interface ZoneSilhouetteContext {
   readonly maxFillAlpha: number;
   readonly maxStrokeAlpha: number;
   readonly time: number;
+  readonly groundOffsetY?: number;
 }
 
 export type ZoneSilhouetteDrawer = (
@@ -111,138 +109,79 @@ export function drawEntityTelegraphOverlay(
   renderY?: number,
 ): void {
   const progress = clamp(safeFinite(ent.telegraphProgress, 0.5), 0, 1);
-  const pulse = 0.55 + Math.sin(time * 22) * 0.35;
+  const shape = ent.shape;
+  const rectangular = shape === 'beam' || shape === 'column' || shape === 'rect';
+  const hw = rectangular ? safePositiveDim(ent.w, r * 2.2, 8, 3600) * 0.5 : r;
+  const hh = rectangular ? safePositiveDim(ent.h, r * 2.2, 8, 2400) * 0.5 : r;
+  const uprightColumn =
+    shape === 'column' && (hasWorldBox(ent) || Math.abs(ent.rotation ?? 0) <= 0.0005);
+  const visibleTop =
+    uprightColumn && viewport && renderY !== undefined ? viewport.top - renderY : -Infinity;
+  const top = visibleColumnTop(hh, visibleTop, hh);
+  if (top >= hh) return;
   const accent = ent.color || CANVAS_VERMILION;
-  const shape = ent.shape ?? 'circle';
-  const w = safePositiveDim(ent.w, r * 2.2, 8, 3600);
-  const h = safePositiveDim(ent.h, r * 2.2, 8, 2400);
-
   ctx.save();
   try {
-    const baseAlpha = ctx.globalAlpha;
-    if (shape === 'beam' || shape === 'column' || shape === 'rect') {
-      const hw = w * 0.5;
-      const hh = h * 0.5;
-      const visibleTopLocal =
-        shape === 'column' && viewport !== undefined && renderY !== undefined
-          ? viewport.top + BEAM_VIEWPORT_PAD - renderY
-          : -Infinity;
-      const taperColumnTop = shape === 'column' && -hh < visibleTopLocal + BEAM_TOP_FADE_SPAN;
-      const colTop = taperColumnTop ? Math.max(-hh, visibleTopLocal) : -hh;
-      const colH = Math.max(8, hh - colTop);
-      const colFadeEnd = Math.min(hh, colTop + BEAM_TOP_FADE_SPAN);
-
-      ctx.globalAlpha = baseAlpha * (0.14 + progress * 0.2);
-      ctx.fillStyle = taperColumnTop
-        ? createTopEdgeTaperStyle(ctx, colTop, colFadeEnd, accent)
-        : accent;
-      ctx.fillRect(-hw, colTop, w, colH);
-
-      ctx.globalAlpha = baseAlpha * (0.28 + progress * 0.28);
-      if (shape === 'beam') {
-        const innerH = h * Math.max(0.08, progress);
-        ctx.fillStyle = '#FEF08A';
-        ctx.fillRect(-hw, -innerH * 0.5, w, innerH);
-      } else if (shape === 'column') {
-        const innerW = w * Math.max(0.08, progress);
-        ctx.fillStyle = taperColumnTop
-          ? createTopEdgeTaperStyle(ctx, colTop, colFadeEnd, '#FEF08A')
-          : '#FEF08A';
-        ctx.fillRect(-innerW * 0.5, colTop, innerW, colH);
-      } else {
-        ctx.fillStyle = '#FEF08A';
-        ctx.fillRect(-hw, hh - h * progress, w, h * progress);
-      }
-
-      // Scrolling directional hazard chevrons inside beam/column danger corridor
-      ctx.globalAlpha = baseAlpha * 0.65;
-      ctx.strokeStyle = '#FFFDF5';
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      if (shape === 'beam') {
-        const dir = (ent.dirX ?? 1) >= 0 ? 1 : -1;
-        const step = Math.max(48, Math.min(96, w / 5));
-        const shift = ((time * 120) % step) * dir;
-        for (let cx = -hw + 20 + shift; cx < hw - 20; cx += step) {
-          const ch = Math.min(12, hh * 0.55);
-          ctx.beginPath();
-          ctx.moveTo(cx - dir * 8, -ch);
-          ctx.lineTo(cx + dir * 6, 0);
-          ctx.lineTo(cx - dir * 8, ch);
-          ctx.stroke();
-        }
-      } else if (shape === 'column') {
-        const step = Math.max(44, Math.min(84, h / 5));
-        const shift = (time * 110) % step;
-        const chevronStart = taperColumnTop ? Math.max(-hh + 18, colFadeEnd - 16) : -hh + 18;
-        for (let cy = chevronStart + shift; cy < hh - 18; cy += step) {
-          const cw = Math.min(12, hw * 0.55);
-          ctx.beginPath();
-          ctx.moveTo(-cw, cy - 7);
-          ctx.lineTo(0, cy + 5);
-          ctx.lineTo(cw, cy - 7);
-          ctx.stroke();
-        }
-      }
-
-      ctx.globalAlpha = baseAlpha * clamp(pulse, 0.45, 0.95);
-      ctx.strokeStyle = taperColumnTop
-        ? createTopEdgeTaperStyle(ctx, colTop, colFadeEnd, accent)
-        : accent;
-      ctx.lineWidth = 3;
-      ctx.setLineDash(TELEGRAPH_BEAM_DASH);
-      ctx.lineDashOffset = -time * 48;
-      ctx.strokeRect(-hw, colTop, w, colH);
-      ctx.setLineDash(EMPTY_LINE_DASH);
-
-      const b = Math.min(14, hw * 0.4, hh * 0.4);
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 2.6;
-      for (let ix = 0; ix < CORNER_SIGNS.length; ix++) {
-        const sx = CORNER_SIGNS[ix]!;
-        for (let iy = 0; iy < CORNER_SIGNS.length; iy++) {
-          const sy = CORNER_SIGNS[iy]!;
-          if (taperColumnTop && sy < 0) continue;
-          ctx.beginPath();
-          ctx.moveTo(sx * hw, sy * (hh - b));
-          ctx.lineTo(sx * hw, sy * hh);
-          ctx.lineTo(sx * (hw - b), sy * hh);
-          ctx.stroke();
-        }
-      }
-    } else {
-      // Hexagonal target reticle + shrinking lock-on diamond + corner brackets (zero circles)
-      const reticleR = Math.max(r * 1.25, 24);
-      ctx.globalAlpha = baseAlpha * (0.22 + progress * 0.22);
-      ctx.fillStyle = accent;
-      traceRegularPolygon(ctx, 6, reticleR * (0.4 + 0.6 * progress), time * 2);
-      ctx.fill();
-
-      ctx.globalAlpha = baseAlpha * clamp(pulse, 0.5, 0.95);
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 3;
-      ctx.setLineDash(TELEGRAPH_HEX_DASH);
-      ctx.lineDashOffset = -time * 36;
-      traceRegularPolygon(ctx, 6, reticleR, 0);
-      ctx.stroke();
-      ctx.setLineDash(EMPTY_LINE_DASH);
-
-      ctx.strokeStyle = '#FEF08A';
-      ctx.lineWidth = 2.4;
-      const tick = reticleR * 0.45;
+    const alpha = ctx.globalAlpha;
+    const clipped = top > -hh;
+    if (clipped) {
       ctx.beginPath();
-      ctx.moveTo(-reticleR - 6, 0);
-      ctx.lineTo(-reticleR + tick, 0);
-      ctx.moveTo(reticleR + 6, 0);
-      ctx.lineTo(reticleR - tick, 0);
-      ctx.moveTo(0, -reticleR - 6);
-      ctx.lineTo(0, -reticleR + tick);
-      ctx.moveTo(0, reticleR + 6);
-      ctx.lineTo(0, reticleR - tick);
-      ctx.stroke();
+      ctx.rect(-hw, top, hw * 2, hh - top);
+      ctx.clip();
+    }
+    ctx.globalAlpha = alpha * (0.08 + progress * 0.09);
+    ctx.fillStyle = accent;
+    if (clipped) {
+      const fade = Math.min(84, (hh - top) * 0.46);
+      ctx.beginPath();
+      ctx.moveTo(0, top);
+      ctx.quadraticCurveTo(-hw * 0.88, top + fade * 0.64, -hw, top + fade);
+      ctx.lineTo(-hw, hh);
+      ctx.lineTo(hw, hh);
+      ctx.lineTo(hw, top + fade);
+      ctx.quadraticCurveTo(hw * 0.75, top + fade * 0.5, 0, top);
+    } else {
+      traceEventFootprint(ctx, hw, hh, rectangular);
+    }
+    ctx.fill();
+    ctx.globalAlpha = alpha * (0.26 + progress * 0.18);
+    ctx.fillStyle = accent;
+    fillEventMargins(ctx, hw, hh, rectangular, progress);
+    if (shape === 'beam' || shape === 'column') {
+      const vertical = shape === 'column';
+      if (vertical) ctx.rotate(Math.PI * 0.5);
+      const dir = vertical ? ent.dirY : ent.dirX;
+      if ((dir ?? 1) < 0) ctx.scale(-1, 1);
+      ctx.fillStyle = '#FFEDCC';
+      drawFlowStrands(
+        ctx,
+        vertical ? hh : hw,
+        vertical ? hw : hh,
+        time * 0.6 + progress * 0.4,
+        5,
+        Math.sin(ent.rotation ?? 0),
+      );
     }
   } finally {
     ctx.restore();
   }
+}
+
+/** Custom emblems occupy the interior of the same piercing area used by the simulation. */
+export function clipPiercingEmblem(
+  ctx: CanvasRenderingContext2D,
+  hw: number,
+  hh: number,
+  color: string,
+  alpha: number,
+  warning: boolean,
+): void {
+  traceEventFootprint(ctx, hw, hh, true);
+  ctx.clip();
+  if (warning) return;
+  ctx.fillStyle = color;
+  ctx.globalAlpha = alpha * 0.075;
+  ctx.fill();
+  ctx.globalAlpha = alpha * 0.55;
+  fillEventMargins(ctx, hw, hh, true, 1);
 }

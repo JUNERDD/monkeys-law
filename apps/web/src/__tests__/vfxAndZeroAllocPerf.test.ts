@@ -1,34 +1,21 @@
-import type { PackedEntity, PackedZone } from '@monkeys-law/shared';
+import { getPlatformSurfaceYAtX } from '@monkeys-law/shared';
+import type { PackedEntity, PackedPlatform, PackedZone, ServerSnapshot } from '@monkeys-law/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CanvasArenaRenderer } from '../render/arenaRenderer.js';
 import { drawDeathEchoSlots } from '../render/arena/deathEchoDraw.js';
 import type { DeathEchoSlot } from '../render/arena/deathEchoPool.js';
-import {
-  DECAL_CELL_SIZE,
-  DECAL_SHEET_HEIGHT,
-  DECAL_SHEET_WIDTH,
-  clearVfxSpriteCaches,
-  getDecalSpriteSheet,
-} from '../render/arena/decalSpriteCache.js';
 import { GroundDecalPool } from '../render/arena/groundDecalPool.js';
 import { LocalFeedbackController } from '../render/arena/localFeedbackFx.js';
 import { classifyFloatTextStyle, drawParticlesAndFloats } from '../render/arena/particleDraw.js';
 import type { PooledFloatingText } from '../render/arena/particleDraw.js';
 import { createBlankParticle } from '../render/arena/particlePresets.js';
-import type { PooledParticle } from '../render/arena/particlePresets.js';
-import {
-  PARTICLE_ATLAS_CELL_SIZE,
-  PARTICLE_ATLAS_REGIONS,
-  PARTICLE_ATLAS_SIZE,
-  getParticleSpriteAtlas,
-} from '../render/arena/particleSpriteAtlas.js';
 import { ParticleSystem } from '../render/arena/particleSystem.js';
 import { drawTaperedCelSlash } from '../render/arena/slashFxDraw.js';
-import { createTopEdgeTaperStyle } from '../render/events/entitySilhouettesBeams.js';
 import { drawEventOrModEntity } from '../render/events/eventEntityDraw.js';
 import { drawEventOrModZone } from '../render/events/eventZoneDraw.js';
 import { clearHitFlashScratch } from '../render/mascot/hitFlashScratch.js';
 import {
+  drawActorPowerBack,
   drawAliveActorFrontOverlays,
   resetNameplateStaggerCache,
   resolveNameplateStaggerY,
@@ -47,6 +34,8 @@ import {
   drawShieldBubble,
   drawStatusRings,
 } from '../render/mascot/mascotStatusOverlays.js';
+import { sortBackToFront } from '../render/depthOrder.js';
+import { drawPropOrEntity } from '../render/props/stagePickupDraw.js';
 import { extractSnapshotLights } from '../render/webgl/glSceneExtract.js';
 import type { DynamicLightCollector, WorldToUvTransform } from '../render/webgl/glSceneExtract.js';
 import { makePlayer, makeTickSnapshot } from './helpers/snapshotFixtures.js';
@@ -120,79 +109,40 @@ function stubOffscreenCanvas() {
   return created;
 }
 
-describe('High-Precision Cel-Vector Combat VFX, 1024 Atlas, Decal Cache, Nameplates & Zero-Alloc Perf', () => {
+describe('Combat VFX lifecycles, readability and render budgets', () => {
   afterEach(() => {
-    clearVfxSpriteCaches();
     clearHitFlashScratch();
     resetNameplateStaggerCache();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it('bakes a 1024x1024 (64x128px) VFX atlas once with non-overlapping cells and releases VRAM cleanly', () => {
+  it('animates visible flame contours and culls a flame outside the camera', () => {
     const surfaces = stubOffscreenCanvas();
-    const atlas = getParticleSpriteAtlas();
-    expect(atlas).not.toBeNull();
-    expect(getParticleSpriteAtlas()).toBe(atlas);
-    expect(surfaces).toHaveLength(1);
-    expect(surfaces[0]!.width).toBe(1024);
-    expect(surfaces[0]!.height).toBe(1024);
-    expect(PARTICLE_ATLAS_SIZE).toBe(1024);
-    expect(PARTICLE_ATLAS_CELL_SIZE).toBe(128);
-
-    const entries = Object.entries(PARTICLE_ATLAS_REGIONS);
-    expect(entries).toHaveLength(64);
-    const cells = new Set<string>();
-    for (const [, reg] of entries) {
-      expect(reg.w).toBe(128);
-      expect(reg.h).toBe(128);
-      expect(reg.x).toBeGreaterThanOrEqual(0);
-      expect(reg.y).toBeGreaterThanOrEqual(0);
-      expect(reg.x + reg.w).toBeLessThanOrEqual(1024);
-      expect(reg.y + reg.h).toBeLessThanOrEqual(1024);
-      cells.add(`${reg.x},${reg.y}`);
-    }
-    expect(cells.size).toBe(64);
-
-    clearVfxSpriteCaches();
-    expect(surfaces[0]!.width).toBe(0);
-    expect(surfaces[0]!.height).toBe(0);
+    const flame = createBlankParticle();
+    flame.preset = 'flame';
+    flame.life = 1;
+    flame.vx = 24;
+    const mock = createMockCtx();
+    const viewport = { left: -40, right: 40, top: -40, bottom: 40 };
+    drawParticlesAndFloats(mock.typedCtx, [flame], [], viewport);
+    const initial = mock.ctx.quadraticCurveTo.mock.calls;
+    expect(initial.length).toBeGreaterThan(0);
+    mock.ctx.quadraticCurveTo.mockClear();
+    flame.age = 0.45;
+    drawParticlesAndFloats(mock.typedCtx, [flame], [], viewport);
+    expect(mock.ctx.quadraticCurveTo.mock.calls).not.toEqual(initial);
+    mock.ctx.fill.mockClear();
+    flame.x = 500;
+    drawParticlesAndFloats(mock.typedCtx, [flame], [], viewport);
+    expect(mock.ctx.fill).not.toHaveBeenCalled();
+    expect(mock.ctx.drawImage).not.toHaveBeenCalled();
+    expect(mock.ctx.createRadialGradient).not.toHaveBeenCalled();
+    expect(surfaces).toHaveLength(0);
   });
 
-  it('pre-resolves atlasSpriteId and float text style at spawn time and skips save/rotate/restore for non-rotating blits', () => {
-    stubOffscreenCanvas();
+  it('classifies floating text when it enters the pool', () => {
     const ps = new ParticleSystem();
-    ps.spawn('smoke', 10, 20, 3, '#CBD5E1');
-    ps.spawn('flame', 30, 40, 2, '#F97316');
-    ps.spawn('hearts', 50, 60, 2, '#FB7185');
-    ps.spawn('confetti', 70, 80, 2, '#FF595E');
-    ps.spawn('debris_glass', 90, 100, 2, '#67E8F9');
-    ps.spawn('loot_fountain', 110, 120, 3, '#FACC15');
-    ps.spawn('shockwave', 130, 140, 1, '#FFE14D');
-    ps.spawn('ring', 150, 160, 1, '#38BDF8');
-
-    for (const raw of ps.particles) {
-      const p = raw as PooledParticle;
-      expect(p.resolvedPreset).toBe(p.preset);
-      expect(p.atlasSpriteId).not.toBeNull();
-    }
-
-    // Non-rotating sprites (hearts + smoke + flame) should blit directly without extra rotate calls
-    const heartOnly: PooledParticle = {
-      ...createBlankParticle(),
-      preset: 'hearts',
-      x: 10,
-      y: 20,
-      size: 12,
-      color: '#FB7185',
-      rotation: 0.75,
-    };
-    const render = createMockCtx();
-    drawParticlesAndFloats(render.typedCtx, [heartOnly], []);
-    expect(render.ctx.drawImage).toHaveBeenCalledTimes(1);
-    expect(render.ctx.rotate).not.toHaveBeenCalled();
-
-    // Floating text classification runs once in pushFloat without per-frame RegExps
     ps.pushFloat('42', 0, 0);
     ps.pushFloat('+15G', 10, 0);
     ps.pushFloat('+25 HP', 20, 0);
@@ -203,30 +153,30 @@ describe('High-Precision Cel-Vector Combat VFX, 1024 Atlas, Decal Cache, Namepla
     expect(classifyFloatTextStyle('+20 金币')).toBe('gold');
   });
 
-  it('pre-bakes 512x256 decal craters once, blits in 1 drawImage call, and clears cleanly via clearVfxSpriteCaches', () => {
+  it('expands floor cracks after impact, culls them and releases expired slots', () => {
     const surfaces = stubOffscreenCanvas();
-    const sheet = getDecalSpriteSheet();
-    expect(sheet).not.toBeNull();
-    expect(surfaces).toHaveLength(1);
-    expect(surfaces[0]!.width).toBe(DECAL_SHEET_WIDTH);
-    expect(surfaces[0]!.height).toBe(DECAL_SHEET_HEIGHT);
-    expect(DECAL_SHEET_WIDTH).toBe(512);
-    expect(DECAL_SHEET_HEIGHT).toBe(256);
-    expect(DECAL_CELL_SIZE).toBe(128);
-
     const snap = makeTickSnapshot(1, [makePlayer({ id: 'p1' })]);
     const pool = new GroundDecalPool();
     expect(pool.spawnOnSurface(snap.arena, 0, 120, 32, 'crack')).toBe(true);
     expect(pool.spawnOnSurface(snap.arena, 40, 120, 36, 'scorch')).toBe(true);
-
     const mock = createMockCtx();
-    pool.draw(mock.typedCtx, undefined, true);
-    expect(mock.ctx.drawImage).toHaveBeenCalledTimes(2);
-    expect(mock.ctx.ellipse).not.toHaveBeenCalled();
-
-    clearVfxSpriteCaches();
-    expect(surfaces[0]!.width).toBe(0);
-    expect(surfaces[0]!.height).toBe(0);
+    pool.draw(mock.typedCtx, undefined, false);
+    pool.draw(mock.typedCtx, { left: 800, right: 900, top: 0, bottom: 500 });
+    expect(mock.ctx.stroke).not.toHaveBeenCalled();
+    pool.draw(mock.typedCtx);
+    expect(mock.ctx.stroke).toHaveBeenCalledTimes(2);
+    const initial = mock.ctx.lineTo.mock.calls;
+    expect(initial.length).toBeGreaterThan(0);
+    mock.ctx.lineTo.mockClear();
+    pool.step(0.12);
+    pool.draw(mock.typedCtx);
+    expect(mock.ctx.lineTo.mock.calls).not.toEqual(initial);
+    expect(mock.ctx.drawImage).not.toHaveBeenCalled();
+    expect(surfaces).toHaveLength(0);
+    pool.step(3.8);
+    expect(pool.getActiveCount()).toBe(1);
+    pool.step(1);
+    expect(pool.getActiveCount()).toBe(0);
   });
 
   it('staggers overlapping nearby PvP nameplates vertically with zero overlap and resets on next frame', () => {
@@ -346,6 +296,36 @@ describe('High-Precision Cel-Vector Combat VFX, 1024 Atlas, Decal Cache, Namepla
     drawDeathEchoSlots(echoMock.typedCtx, [bossSlot], 1000);
     expect(echoMock.ctx.drawImage).toHaveBeenCalledTimes(1);
     expect(echoMock.ctx.arc).not.toHaveBeenCalled();
+  });
+
+  it('moves the Titan wake with the bearer and keeps a failing guard readable from either side', () => {
+    const front = createMockCtx();
+    const back = createMockCtx();
+    const player = makePlayer({ x: 41, y: 50, titanTicks: 80, vx: 370, facing: 1 });
+    drawActorPowerBack(front.typedCtx, player, 22, 1.5);
+    drawActorPowerBack(back.typedCtx, { ...player, facing: -1, grounded: false }, 22, 1.8);
+    // The body pass already supplies the actor's projection and pose.
+    expect(front.ctx.translate).not.toHaveBeenCalled();
+    expect(back.ctx.scale).not.toHaveBeenCalled();
+    expect(front.ctx.quadraticCurveTo.mock.calls).not.toEqual(back.ctx.quadraticCurveTo.mock.calls);
+    const inactive = createMockCtx();
+    drawActorPowerBack(inactive.typedCtx, { ...player, titanTicks: 0 }, 22, 1.5);
+    expect(inactive.ctx.fill).not.toHaveBeenCalled();
+
+    const full = createMockCtx();
+    const low = createMockCtx();
+    drawShieldBubble(full.typedCtx, { ...player, shieldHp: 100 }, 22);
+    drawShieldBubble(low.typedCtx, { ...player, facing: -1, shieldHp: 2 }, 22);
+    expect(low.ctx.lineTo.mock.calls.length).toBeGreaterThan(full.ctx.lineTo.mock.calls.length);
+  });
+
+  it('keeps a front-lane fighter in front of a jumping boss even at fractional depth', () => {
+    const front = { z: 0.1, y: -100 };
+    const rear = { z: 0, y: 220 };
+    const sameLane = { z: 0.1, y: 120 };
+    const actors = [sameLane, front, rear];
+    sortBackToFront(actors);
+    expect(actors).toEqual([rear, front, sameLane]);
   });
 
   it('renders upgraded events/zones cleanly and extracts WebGL lights for epic pickups, ult_core, titan_tonic, and popped chests', () => {
@@ -509,7 +489,421 @@ describe('High-Precision Cel-Vector Combat VFX, 1024 Atlas, Decal Cache, Namepla
     expect(lights.every((l) => l.inten > 0.3 && l.inten < 0.6)).toBe(true);
   });
 
-  it('pre-warms particle atlas and decal sheet on CanvasArenaRenderer init and softens top-edge lightning columns', () => {
+  it('anchors a column light to the floor while ordinary ground materials reflect the scene light', () => {
+    const base = makeTickSnapshot(2, [makePlayer()]);
+    const ent: PackedEntity = {
+      id: 'geyser',
+      ownerModId: '__engine__',
+      kind: 'arena_geyser',
+      visualKind: 'magma_geyser',
+      x: 30,
+      y: -80,
+      z: 45,
+      w: 96,
+      h: 620,
+      shape: 'column',
+      phase: 'active',
+      vx: 0,
+      vy: 0,
+      radius: 48,
+      solid: false,
+      color: '#EA580C',
+      emoji: null,
+      ttl: 4,
+    };
+    const ground: PackedZone = {
+      id: 'mud',
+      ownerModId: '__engine__',
+      x: 62,
+      y: 220,
+      radius: 38,
+      effect: 'sticky',
+      strength: 1,
+      color: '#E7C896',
+      ttl: 5,
+    };
+    const collect = vi.fn();
+    const sink = { hasLightCapacity: () => true, addLight: collect };
+    const t = { originX: 0, originY: 0, cssWidth: 1000, cssHeight: 720, scale: 1 };
+    const snap = {
+      ...base,
+      arena: {
+        ...base.arena,
+        props: [],
+        lavaY: 340,
+        beltPlane: { groundY: 220, minZ: -140, maxZ: 140 },
+      },
+      entities: [ent],
+      zones: [ground],
+    };
+    extractSnapshotLights(snap, t, 1500, new Float32Array(3), sink);
+    expect(collect).toHaveBeenCalledTimes(1);
+    expect(collect.mock.calls[0]?.slice(0, 2)).toEqual([30, 265]);
+    collect.mockClear();
+    extractSnapshotLights(
+      { ...snap, arena: { ...snap.arena, beltPlane: undefined } },
+      t,
+      1500,
+      new Float32Array(3),
+      sink,
+    );
+    expect(collect.mock.calls[0]?.slice(0, 2)).toEqual([30, 230]);
+  });
+
+  it('puts a storm or geyser contact and its light on the same live platform without stopping the column', () => {
+    const base = makeTickSnapshot(1, []);
+    const plank: PackedPlatform = {
+      id: 'tilting-plank',
+      kind: 'moving',
+      passThrough: true,
+      state: 'intact',
+      x: 10,
+      y: 170,
+      w: 140,
+      h: 20,
+      tilt: 0.18,
+      vx: 0,
+      vy: 0,
+    };
+    const deck: PackedPlatform = {
+      ...plank,
+      id: 'lower',
+      kind: 'solid',
+      passThrough: false,
+      tilt: 0,
+      y: 300,
+    };
+    const x = 30;
+    const surface = getPlatformSurfaceYAtX(plank, x);
+    const lightning: PackedEntity = {
+      id: 'storm',
+      ownerModId: '__engine__',
+      kind: 'lightning_strike',
+      tag: 'lightning_storm',
+      visualKind: 'lightning_bolt',
+      phase: 'active',
+      shape: 'column',
+      w: 84,
+      h: 1000,
+      x,
+      y: -190,
+      vx: 0,
+      vy: 0,
+      radius: 42,
+      solid: false,
+      color: '#38BDF8',
+      emoji: null,
+      ttl: 1,
+    };
+    const stage: ServerSnapshot = {
+      ...base,
+      arena: {
+        ...base.arena,
+        beltPlane: undefined,
+        props: [],
+        platforms: [
+          { ...deck, kind: 'spring', y: 318 },
+          { ...deck, kind: 'breakable_wall', y: 317 },
+          { ...deck, state: 'broken', y: 316 },
+          { ...deck, x: 500, y: 319 },
+          deck,
+          plank,
+        ],
+      },
+      zones: [],
+      entities: [lightning],
+      arenaEvents: [
+        {
+          id: 'storm-focus',
+          kind: 'lightning_storm',
+          phase: 'active',
+          progress: 0.4,
+          timeLeftSec: 1,
+          focusX: x,
+          focusY: Math.round(surface * 10) / 10,
+        },
+      ],
+    };
+    function renderColumn(frame: ServerSnapshot) {
+      const mock = createMockCtx();
+      const colors: unknown[] = [];
+      mock.ctx.fill.mockImplementation(() => colors.push(mock.ctx.fillStyle));
+      const ent = frame.entities[0]!;
+      drawPropOrEntity(
+        mock.typedCtx,
+        ent,
+        1500,
+        'en',
+        undefined,
+        frame.arena.beltPlane !== undefined,
+        undefined,
+        frame.arena.beltPlane?.groundY,
+        frame,
+      );
+      const light = vi.fn();
+      extractSnapshotLights(
+        frame,
+        { originX: 0, originY: 0, cssWidth: 800, cssHeight: 600, scale: 1 },
+        1500,
+        new Float32Array(3),
+        { hasLightCapacity: () => true, addLight: light },
+      );
+      return { ctx: mock.ctx, colors, lightY: light.mock.calls[0]?.[1] as number };
+    }
+
+    const hit = renderColumn(stage);
+    expect(hit.ctx.translate).toHaveBeenCalledWith(0, surface - lightning.y);
+    expect(hit.colors).toContain('#587384');
+    expect(hit.lightY).toBeCloseTo(surface);
+    expect(hit.ctx.quadraticCurveTo.mock.calls.some(([, , x, y]) => x === 0 && y === 500)).toBe(
+      true,
+    );
+
+    const raised = {
+      ...stage,
+      arena: { ...stage.arena, beltPlane: { groundY: 290, minZ: -80, maxZ: 80 } },
+      entities: [{ ...lightning, z: 44 }],
+    };
+    const onPlatform = renderColumn(raised);
+    expect(onPlatform.lightY).toBeCloseTo(surface + 44);
+    expect(onPlatform.ctx.translate).toHaveBeenCalledWith(0, surface - lightning.y);
+    const onRoad = renderColumn({ ...raised, arenaEvents: [] });
+    expect(onRoad.lightY).toBe(334);
+    const radiusOnly = { ...lightning, ownerModId: 'custom', y: 286, w: undefined, h: undefined };
+    const airEmitter = renderColumn({ ...raised, entities: [radiusOnly] });
+    expect(airEmitter.lightY).toBe(286);
+    expect(airEmitter.colors).not.toContain('#587384');
+
+    const later = renderColumn({ ...stage, arenaEvents: [] });
+    expect(later.lightY).toBe(290);
+    expect(later.ctx.translate).toHaveBeenCalledWith(0, 290 - lightning.y);
+
+    const geyser: PackedEntity = {
+      ...lightning,
+      kind: 'arena_geyser',
+      tag: 'magma_geyser',
+      visualKind: 'magma_geyser',
+      h: 620,
+      y: surface - 300,
+    };
+    const vent: PackedZone = {
+      id: 'vent',
+      ownerModId: '__engine__',
+      x,
+      y: surface - 12,
+      h: 34,
+      w: 110,
+      radius: 56,
+      shape: 'rect',
+      effect: 'custom',
+      strength: 0,
+      color: '#EA580C',
+      ttl: 1,
+      visualKind: 'magma_vent',
+    };
+    const eruption = renderColumn({
+      ...stage,
+      arena: { ...stage.arena, platforms: [{ ...deck, y: surface + 17 }, plank] },
+      entities: [geyser],
+      zones: [vent],
+      arenaEvents: [],
+    });
+    expect(eruption.lightY).toBeCloseTo(surface);
+    expect(eruption.ctx.translate).toHaveBeenCalledWith(0, surface - geyser.y);
+    expect(eruption.colors).toContain('#CE7047');
+
+    for (const suspended of [
+      { ...lightning, ownerModId: 'custom' },
+      { ...lightning, y: -800, h: 120 },
+    ]) {
+      const air = renderColumn({ ...stage, entities: [suspended] });
+      expect(air.lightY).toBe(suspended.y + suspended.h! * 0.5);
+      expect(air.colors).not.toContain('#587384');
+    }
+  });
+
+  it('charges a lightning column before discharge and places contact at the projected belt floor', () => {
+    const ent: PackedEntity = {
+      id: 'pve_boss_col_1',
+      ownerModId: '__engine__',
+      kind: 'lightning_strike',
+      visualKind: 'lightning_bolt',
+      shape: 'column',
+      x: 400,
+      y: -20,
+      z: 70,
+      w: 72,
+      h: 640,
+      vx: 0,
+      vy: 0,
+      radius: 36,
+      solid: false,
+      color: '#38BDF8',
+      emoji: null,
+      ttl: 0.9,
+      phase: 'telegraph',
+      telegraphProgress: 0.6,
+    };
+    const viewport = { left: -400, right: 1200, top: -356, bottom: 720 };
+    const mock = createMockCtx();
+    const colors: unknown[] = [];
+    mock.ctx.fill.mockImplementation(() => colors.push(mock.ctx.fillStyle));
+    drawEventOrModEntity(mock.typedCtx, ent, 1500, 'en', viewport, true, undefined, 180);
+    expect(mock.ctx.translate).toHaveBeenCalledWith(400, 50);
+    expect(mock.ctx.translate).toHaveBeenCalledWith(0, 200);
+    expect(colors).not.toContain('#91D6E6');
+    expect(mock.ctx.setLineDash).not.toHaveBeenCalled();
+    expect(mock.ctx.strokeRect).not.toHaveBeenCalled();
+    colors.length = 0;
+    const active = { ...ent, phase: 'active' } as const;
+    drawEventOrModEntity(mock.typedCtx, active, 1520, 'en', viewport, true, undefined, 180);
+    expect(colors).toContain('#91D6E6');
+
+    // Cropping through the discharge must not create an impact at the camera edge.
+    mock.ctx.translate.mockClear();
+    drawEventOrModEntity(
+      mock.typedCtx,
+      active,
+      1540,
+      'en',
+      { ...viewport, bottom: 120 },
+      true,
+      undefined,
+      180,
+    );
+    expect(mock.ctx.translate).not.toHaveBeenCalledWith(0, 200);
+    expect(mock.ctx.translate).not.toHaveBeenCalledWith(0, 70);
+    expect(mock.ctx.createLinearGradient).not.toHaveBeenCalled();
+  });
+
+  it('marks the actual floor chord of a circular speed field only when they intersect', () => {
+    const zone: PackedZone = {
+      id: 'eng_ev_beacon_1',
+      ownerModId: '__engine__',
+      x: 320,
+      y: 20,
+      radius: 125,
+      effect: 'speed',
+      strength: 120,
+      color: '#F4C430',
+      ttl: 5,
+      visualKind: 'overdrive_beacon',
+      shape: 'circle',
+      phase: 'active',
+    };
+    const mock = createMockCtx();
+    drawEventOrModZone(mock.typedCtx, zone, 1200, 'en', undefined, 95);
+    expect(mock.ctx.moveTo).toHaveBeenCalledWith(100, 75);
+    expect(mock.ctx.moveTo).toHaveBeenCalledWith(-100, 75);
+    mock.ctx.moveTo.mockClear();
+    drawEventOrModZone(mock.typedCtx, zone, 1250, 'en', undefined, 160);
+    expect(mock.ctx.moveTo).not.toHaveBeenCalledWith(100, 75);
+    expect(mock.ctx.setLineDash).not.toHaveBeenCalled();
+    expect(mock.ctx.createLinearGradient).not.toHaveBeenCalled();
+  });
+
+  it('keeps damage bounds and force directions in world space while rotating custom artwork', () => {
+    function trackAngles() {
+      const { ctx, typedCtx } = createMockCtx();
+      let angle = 0;
+      const stack: number[] = [];
+      const rect = vi.fn();
+      const move = vi.fn();
+      const translate = vi.fn();
+      const fill = vi.fn();
+      ctx.save.mockImplementation(() => stack.push(angle));
+      ctx.restore.mockImplementation(() => {
+        angle = stack.pop()!;
+      });
+      ctx.rotate.mockImplementation((delta: number) => {
+        angle += delta;
+      });
+      ctx.rect.mockImplementation((...box: number[]) => rect(angle, ...box));
+      ctx.moveTo.mockImplementation((x: number, y: number) => move(angle, x, y));
+      ctx.translate.mockImplementation((x: number, y: number) => translate(angle, x, y));
+      ctx.fill.mockImplementation(() => fill(angle));
+      return { typedCtx, rect, move, translate, fill };
+    }
+    const rotation = 0.73;
+    const box = {
+      id: 'rotated',
+      ownerModId: 'mod',
+      x: 80,
+      y: 20,
+      w: 320,
+      h: 30,
+      radius: 22,
+      color: '#51B2B0',
+      ttl: 4,
+      rotation,
+    };
+    const force: PackedZone = {
+      ...box,
+      shape: 'rect',
+      effect: 'repel',
+      strength: -120,
+      dirX: 0,
+      dirY: 1,
+      visualKind: 'wind_tunnel',
+    };
+    const beam: PackedEntity = {
+      ...box,
+      shape: 'beam',
+      kind: 'rail_beam',
+      visualKind: 'rail_beam',
+      vx: 0,
+      vy: 0,
+      solid: false,
+      emoji: null,
+    };
+    for (const phase of ['telegraph', 'active'] as const) {
+      const wind = trackAngles();
+      drawEventOrModZone(wind.typedCtx, { ...force, phase }, 0);
+      expect(wind.rect).toHaveBeenCalledWith(0, -160, -15, 320, 30);
+      expect(wind.fill).toHaveBeenCalledWith(-Math.PI / 2);
+      expect(wind.fill).not.toHaveBeenCalledWith(rotation);
+
+      const rail = trackAngles();
+      drawEventOrModEntity(rail.typedCtx, { ...beam, phase }, 0);
+      expect(rail.move.mock.calls.some(([angle, x]) => angle === 0 && Math.abs(x) === 160)).toBe(
+        true,
+      );
+      expect(rail.fill.mock.calls.every(([angle]) => angle === 0)).toBe(true);
+
+      const bolt = trackAngles();
+      drawEventOrModEntity(
+        bolt.typedCtx,
+        { ...beam, shape: 'column', visualKind: 'lightning_bolt', w: 72, h: 640, z: 35, phase },
+        1000,
+        'en',
+        undefined,
+        true,
+        undefined,
+        120,
+      );
+      expect(bolt.translate).toHaveBeenCalledWith(0, 80, 55);
+      expect(bolt.translate).toHaveBeenCalledWith(0, 0, 100);
+    }
+
+    const emblem = trackAngles();
+    drawEventOrModZone(
+      emblem.typedCtx,
+      { ...box, shape: 'rect', effect: 'custom', strength: 0 },
+      0,
+    );
+    expect(emblem.rect).toHaveBeenCalledWith(0, -160, -15, 320, 30);
+    expect(emblem.fill).toHaveBeenCalledWith(rotation);
+
+    const spinner = trackAngles();
+    drawEventOrModEntity(
+      spinner.typedCtx,
+      { ...beam, shape: 'circle', visualKind: 'boomerang' },
+      0,
+    );
+    expect(spinner.fill).toHaveBeenCalledWith(rotation);
+  });
+
+  it('starts without particle or crater sheets and draws sky warnings without creating gradients', () => {
     const surfaces = stubOffscreenCanvas();
     const { ctx } = createMockCtx();
     const canvas = {
@@ -522,12 +916,11 @@ describe('High-Precision Cel-Vector Combat VFX, 1024 Atlas, Decal Cache, Namepla
     } as unknown as HTMLCanvasElement;
 
     const renderer = new CanvasArenaRenderer(canvas);
-    // Both 1024x1024 particle atlas and 512x256 decal sheet are pre-baked during init
-    expect(surfaces.some((s) => s.width === 1024 && s.height === 1024)).toBe(true);
-    expect(surfaces.some((s) => s.width === 512 && s.height === 256)).toBe(true);
+    expect(surfaces.some((s) => s.width === 1024 && s.height === 1024)).toBe(false);
+    expect(surfaces.some((s) => s.width === 512 && s.height === 256)).toBe(false);
     renderer.dispose();
 
-    // Sky lightning column extending into the top HUD band applies vertical top-edge taper gradients
+    // The first warning on a fresh context also draws without a gradient.
     const beamMock = createMockCtx();
     const lightningCol: PackedEntity = {
       id: 'boss-col-1',
@@ -551,58 +944,6 @@ describe('High-Precision Cel-Vector Combat VFX, 1024 Atlas, Decal Cache, Namepla
     };
     const viewport = { left: -400, right: 1200, top: -356, bottom: 720 };
     drawEventOrModEntity(beamMock.typedCtx, lightningCol, 1500, 'en', viewport, true);
-    expect(beamMock.ctx.createLinearGradient).toHaveBeenCalled();
-  });
-
-  it('caches createTopEdgeTaperStyle gradients per context with 4px quantization and bounded <=64 eviction', () => {
-    const createGradSpy = () => vi.fn(() => ({ addColorStop: vi.fn() }));
-    const mockA = createMockCtx();
-    mockA.ctx.createLinearGradient = createGradSpy();
-    const mockB = createMockCtx();
-    mockB.ctx.createLinearGradient = createGradSpy();
-
-    // Degenerate span falls back to solidColor with zero gradient allocation
-    expect(createTopEdgeTaperStyle(mockA.typedCtx, 100, 101, '#38BDF8')).toBe('#38BDF8');
-    expect(mockA.ctx.createLinearGradient).not.toHaveBeenCalled();
-
-    // Exact hit and same 4px quantization bucket reuse the identical CanvasGradient instance
-    const g1 = createTopEdgeTaperStyle(mockA.typedCtx, -356, -272, '#38BDF8');
-    const g2 = createTopEdgeTaperStyle(mockA.typedCtx, -356, -272, '#38BDF8');
-    const g3 = createTopEdgeTaperStyle(mockA.typedCtx, -355.2, -271.4, '#38BDF8');
-    expect(g2).toBe(g1);
-    expect(g3).toBe(g1);
-    expect(mockA.ctx.createLinearGradient).toHaveBeenCalledTimes(1);
-
-    // Distinct color or distinct 4px bucket allocates and caches separately
-    const gColor = createTopEdgeTaperStyle(mockA.typedCtx, -356, -272, '#FEF08A');
-    const gBucket = createTopEdgeTaperStyle(mockA.typedCtx, -348, -264, '#38BDF8');
-    expect(gColor).not.toBe(g1);
-    expect(gBucket).not.toBe(g1);
-    expect(mockA.ctx.createLinearGradient).toHaveBeenCalledTimes(3);
-
-    // Separate CanvasRenderingContext2D has isolated WeakMap cache
-    const gOtherCtx = createTopEdgeTaperStyle(mockB.typedCtx, -356, -272, '#38BDF8');
-    expect(gOtherCtx).not.toBe(g1);
-    expect(mockB.ctx.createLinearGradient).toHaveBeenCalledTimes(1);
-
-    // Bounded cap (<= 64 entries) evicts oldest entry on the 65th unique key
-    const mockCap = createMockCtx();
-    mockCap.ctx.createLinearGradient = createGradSpy();
-    const first = createTopEdgeTaperStyle(mockCap.typedCtx, 0, 84, '#38BDF8');
-    for (let i = 1; i < 64; i++) {
-      createTopEdgeTaperStyle(mockCap.typedCtx, i * 4, i * 4 + 84, '#38BDF8');
-    }
-    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(64);
-    expect(createTopEdgeTaperStyle(mockCap.typedCtx, 0, 84, '#38BDF8')).toBe(first);
-    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(64);
-
-    // 65th unique key evicts key 0
-    const latest = createTopEdgeTaperStyle(mockCap.typedCtx, 64 * 4, 64 * 4 + 84, '#38BDF8');
-    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(65);
-    expect(createTopEdgeTaperStyle(mockCap.typedCtx, 64 * 4, 64 * 4 + 84, '#38BDF8')).toBe(latest);
-    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(65);
-    const evictedRebuilt = createTopEdgeTaperStyle(mockCap.typedCtx, 0, 84, '#38BDF8');
-    expect(evictedRebuilt).not.toBe(first);
-    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(66);
+    expect(beamMock.ctx.createLinearGradient).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,5 @@
 import type { PackedEntity, PackedPlayer, PackedProp, ServerSnapshot } from '@monkeys-law/shared';
+import { sortBackToFront } from '../depthOrder.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import { drawEventOrModZone } from '../eventDraw.js';
 import { drawPlayersLayer } from '../mascotDraw.js';
@@ -41,12 +42,7 @@ const ZERO_IMPULSE = { x: 0, y: 0 } as const;
 const scratchSortedProps: PackedProp[] = [];
 const scratchSortedEntities: PackedEntity[] = [];
 
-function getObjDepthKey(item: { readonly y: number; readonly z?: number }): number {
-  const z = item.z;
-  return (typeof z === 'number' && Number.isFinite(z) ? z * 1000 : 0) + item.y;
-}
-
-function depthSortIfNeeded<T extends { readonly y: number }>(
+function depthSortIfNeeded<T extends { readonly y: number; readonly z?: number }>(
   source: readonly T[],
   scratch: T[],
   hasBeltPlane: boolean,
@@ -54,7 +50,7 @@ function depthSortIfNeeded<T extends { readonly y: number }>(
   if (!hasBeltPlane || source.length <= 1) return source;
   let hasZ = false;
   for (let i = 0; i < source.length; i++) {
-    const z = (source[i] as unknown as { readonly z?: number }).z;
+    const z = source[i]!.z;
     if (typeof z === 'number' && z !== 0) {
       hasZ = true;
       break;
@@ -65,19 +61,7 @@ function depthSortIfNeeded<T extends { readonly y: number }>(
   for (let i = 0; i < source.length; i++) {
     scratch.push(source[i]!);
   }
-  for (let i = 1; i < scratch.length; i++) {
-    const cur = scratch[i]!;
-    const curKey = getObjDepthKey(cur as unknown as { readonly y: number; readonly z?: number });
-    let j = i - 1;
-    while (
-      j >= 0 &&
-      getObjDepthKey(scratch[j] as unknown as { readonly y: number; readonly z?: number }) > curKey
-    ) {
-      scratch[j + 1] = scratch[j]!;
-      j -= 1;
-    }
-    scratch[j + 1] = cur;
-  }
+  sortBackToFront(scratch);
   return scratch;
 }
 
@@ -188,9 +172,9 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     profile.tier !== 'low',
     beltPlane,
   );
-  groundDecals.draw(ctx, viewport, profile.tier !== 'low');
+  groundDecals.draw(ctx, viewport);
   for (let i = 0; i < zones.length; i++) {
-    drawEventOrModZone(ctx, zones[i]!, nowMs, locale, viewport);
+    drawEventOrModZone(ctx, zones[i]!, nowMs, locale, viewport, beltPlane?.groundY);
   }
   if (profile.enablePlatformShadows) {
     drawLayer3PlatformShadows(ctx, players, props, entities, arena.platforms, viewport, arena);
@@ -211,6 +195,8 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
       viewport,
       hasBeltPlane,
       maxSpriteScale,
+      beltPlane?.groundY,
+      frame,
     );
   }
   scratchSortedEntities.length = 0;
@@ -242,7 +228,7 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
 
   particleSystem.draw(ctx, viewport);
   if (!isAttractMode) {
-    drawSketchWorldOverlays(ctx, localPlayer, nowMs, locale);
+    drawSketchWorldOverlays(ctx, localPlayer, nowMs, locale, hasBeltPlane);
     loreLayers?.drawWorldTownBarks(ctx, frame, localPlayer, viewport, nowMs, locale);
   }
   if (frame.pveState?.activeCutscene == null) speechBubbles.draw(ctx, viewport);

@@ -11,7 +11,6 @@ import { clearStaticPlatformCache } from '../props/platformSpriteCache.js';
 import { clearTownBackdropCache } from '../town/townBackdropCache.js';
 import { clearBeltScrollRoadCache } from './beltScrollBackdrop.js';
 import type { CanvasRectCache } from './canvasRectCache.js';
-import { clearVfxSpriteCaches } from './decalSpriteCache.js';
 import type { ResolvedGraphicsProfile } from './types.js';
 
 export interface ResolvedRenderFrame {
@@ -91,7 +90,6 @@ export function clearArenaQualityCaches(ctx: CanvasRenderingContext2D): void {
   clearBossRigCache(ctx);
   clearMinionRigCache(ctx);
   clearTownBackdropCache(ctx);
-  clearVfxSpriteCaches();
 }
 
 export function disposeArenaRendererResources(

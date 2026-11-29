@@ -1,130 +1,24 @@
 import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
-import { traceRegularPolygon } from '../canvasShapes.js';
-import { EMPTY_LINE_DASH } from './eventCommon.js';
+import { traceEventFootprint, eventSurfaceY } from './eventFootprint.js';
 import type { ZoneSilhouetteDrawer } from './eventCommon.js';
 
-const MAX_ZONE_GRAD_CACHE = 24;
-const GENERIC_ZONE_DASH: number[] = [10, 7];
-const BEACON_LIFT_MULTS = [0, 0.55] as const;
-
-const overdriveGradCacheByCtx = new WeakMap<
-  CanvasRenderingContext2D,
-  Map<number, CanvasGradient>
->();
-const blossomGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<number, CanvasGradient>>();
-const magmaGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<number, CanvasGradient>>();
-
-function evictOldestGrad(map: Map<number, CanvasGradient>): void {
-  if (map.size >= MAX_ZONE_GRAD_CACHE) {
-    const oldest = map.keys().next().value;
-    if (oldest !== undefined) map.delete(oldest);
-  }
-}
-
-function getCachedOverdriveGrad(ctx: CanvasRenderingContext2D, r: number): CanvasGradient {
-  const key = Math.max(8, Math.round(r * 2));
-  let cache = overdriveGradCacheByCtx.get(ctx);
-  if (!cache) {
-    cache = new Map();
-    overdriveGradCacheByCtx.set(ctx, cache);
-  }
-  const existing = cache.get(key);
-  if (existing) return existing;
-  evictOldestGrad(cache);
-  const grad = ctx.createLinearGradient(0, -r * 1.35, 0, r * 0.8);
-  grad.addColorStop(0, 'rgba(244, 196, 48, 0.08)');
-  grad.addColorStop(0.55, '#A855F7');
-  grad.addColorStop(1, '#F4C430');
-  cache.set(key, grad);
-  return grad;
-}
-
-function getCachedBlossomGrad(ctx: CanvasRenderingContext2D, r: number): CanvasGradient {
-  const key = Math.max(8, Math.round(r * 2));
-  let cache = blossomGradCacheByCtx.get(ctx);
-  if (!cache) {
-    cache = new Map();
-    blossomGradCacheByCtx.set(ctx, cache);
-  }
-  const existing = cache.get(key);
-  if (existing) return existing;
-  evictOldestGrad(cache);
-  const grad = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r);
-  grad.addColorStop(0, '#FFB5C2');
-  grad.addColorStop(0.65, '#FB7185');
-  grad.addColorStop(1, 'rgba(255, 181, 194, 0.1)');
-  cache.set(key, grad);
-  return grad;
-}
-
-function getCachedMagmaGrad(ctx: CanvasRenderingContext2D, vhh: number): CanvasGradient {
-  const key = Math.max(8, Math.round(vhh * 2));
-  let cache = magmaGradCacheByCtx.get(ctx);
-  if (!cache) {
-    cache = new Map();
-    magmaGradCacheByCtx.set(ctx, cache);
-  }
-  const existing = cache.get(key);
-  if (existing) return existing;
-  evictOldestGrad(cache);
-  const grad = ctx.createLinearGradient(0, vhh, 0, -vhh);
-  grad.addColorStop(0, '#DC2626');
-  grad.addColorStop(0.55, '#F97316');
-  grad.addColorStop(1, '#FDE047');
-  cache.set(key, grad);
-  return grad;
-}
-
-export const drawOverdriveBeaconZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
-  const { r, maxFillAlpha, maxStrokeAlpha, time } = zctx;
-  ctx.globalAlpha = maxFillAlpha;
-  ctx.fillStyle = getCachedOverdriveGrad(ctx, r);
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.78, r * 0.72);
-  ctx.lineTo(-r * 0.36, -r * 1.3);
-  ctx.lineTo(r * 0.36, -r * 1.3);
-  ctx.lineTo(r * 0.78, r * 0.72);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.globalAlpha = maxStrokeAlpha;
-  ctx.strokeStyle = CANVAS_GOLD;
-  ctx.lineWidth = 3;
-  traceRegularPolygon(ctx, 6, r * 0.94, time * 0.9);
-  ctx.stroke();
-
-  ctx.strokeStyle = '#E9D5FF';
-  ctx.lineWidth = 2;
-  traceRegularPolygon(ctx, 6, r * 0.58, -time * 1.4);
-  ctx.stroke();
-
-  const lift = (time * 54) % (r * 1.1);
-  ctx.strokeStyle = '#FEF08A';
-  ctx.lineWidth = 2.6;
-  for (let i = 0; i < BEACON_LIFT_MULTS.length; i++) {
-    const cy = r * 0.5 - ((lift + r * BEACON_LIFT_MULTS[i]!) % (r * 1.1));
-    ctx.beginPath();
-    ctx.moveTo(-16, cy + 7);
-    ctx.lineTo(0, cy - 7);
-    ctx.lineTo(16, cy + 7);
-    ctx.stroke();
-  }
-};
+export { drawOverdriveBeaconZone } from './zoneBeaconDraw.js';
 
 export const drawBlossomVortexZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
-  const { r, maxFillAlpha, maxStrokeAlpha, time } = zctx;
-  ctx.globalAlpha = maxFillAlpha;
-  ctx.fillStyle = getCachedBlossomGrad(ctx, r);
-  traceRegularPolygon(ctx, 10, r, time * 1.2);
+  const { maxFillAlpha, maxStrokeAlpha, time } = zctx;
+  const r = zctx.isRectShape ? Math.min(zctx.hw, zctx.hh) : zctx.r;
+  ctx.globalAlpha = maxFillAlpha * 0.66;
+  ctx.fillStyle = '#C78294';
+  traceEventFootprint(ctx, r, r, false);
   ctx.fill();
 
   // Swept curved gust ribbons & notched blossom petals (replaces bare circular arc strokes)
   ctx.globalAlpha = maxStrokeAlpha;
-  ctx.strokeStyle = '#FDE047';
+  ctx.strokeStyle = '#DC9A92';
   ctx.lineWidth = 2.6;
   ctx.lineCap = 'round';
   for (let i = 0; i < 3; i++) {
-    const a = time * 4 + (i * Math.PI * 2) / 3;
+    const a = time * 1.75 + (i * Math.PI * 2) / 3;
     const rad = r * (0.46 + i * 0.2);
     const sx = Math.cos(a) * rad;
     const sy = Math.sin(a) * rad;
@@ -140,7 +34,7 @@ export const drawBlossomVortexZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
 
   ctx.fillStyle = '#FFE4E6';
   for (let i = 0; i < 5; i++) {
-    const a = time * 3.2 + (i * Math.PI * 2) / 5;
+    const a = time * 1.9 + (i * Math.PI * 2) / 5;
     const dist = r * (0.38 + (i % 3) * 0.22);
     ctx.save();
     ctx.translate(Math.cos(a) * dist, Math.sin(a) * dist);
@@ -157,39 +51,56 @@ export const drawBlossomVortexZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   }
 };
 
-export const drawMagmaVentZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
-  const { isRectShape, w, h, r, maxFillAlpha, maxStrokeAlpha, time } = zctx;
-  const ventW = isRectShape ? w : r * 1.9;
-  const ventH = isRectShape ? h : Math.max(36, r * 0.72);
-  const vhw = ventW * 0.5;
-  const vhh = ventH * 0.5;
-
-  ctx.globalAlpha = maxFillAlpha;
-  ctx.fillStyle = getCachedMagmaGrad(ctx, vhh);
+export const drawMagmaVentZone: ZoneSilhouetteDrawer = (ctx, z) => {
+  const hw = z.isRectShape ? z.hw : z.r;
+  const hh = z.isRectShape ? z.hh : z.r;
+  const floor = z.groundOffsetY;
+  const y = eventSurfaceY(hh, floor, hh * 0.32);
+  const depth = Math.min(12, hh * 0.58);
+  ctx.save();
+  ctx.translate(0, y);
+  ctx.globalAlpha = z.maxStrokeAlpha;
+  ctx.fillStyle = '#65463C';
+  ctx.strokeStyle = '#463C36';
+  ctx.lineWidth = 2.2;
+  ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(-vhw, vhh);
-  ctx.lineTo(-vhw * 0.72, -vhh * 0.45);
-  ctx.lineTo(-vhw * 0.25, vhh * 0.15);
-  ctx.lineTo(0, -vhh * 0.7);
-  ctx.lineTo(vhw * 0.3, vhh * 0.12);
-  ctx.lineTo(vhw * 0.76, -vhh * 0.42);
-  ctx.lineTo(vhw, vhh);
+  ctx.moveTo(-hw, 0);
+  ctx.lineTo(-hw * 0.66, -depth * 0.65);
+  ctx.lineTo(-hw * 0.28, -depth * 0.38);
+  ctx.lineTo(-hw * 0.16, -depth * 0.9);
+  ctx.lineTo(hw * 0.04, -depth * 0.42);
+  ctx.lineTo(hw * 0.43, -depth * 0.72);
+  ctx.lineTo(hw * 0.62, -depth * 0.36);
+  ctx.lineTo(hw, -depth * 0.22);
+  ctx.lineTo(hw * 0.59, depth * 0.2);
+  ctx.lineTo(hw * 0.25, depth * 0.08);
+  ctx.lineTo(-hw * 0.29, depth * 0.38);
   ctx.closePath();
   ctx.fill();
-
-  ctx.globalAlpha = maxStrokeAlpha;
-  ctx.strokeStyle = '#FEF08A';
-  ctx.lineWidth = 2.6;
   ctx.stroke();
-
-  for (let i = -1; i <= 1; i++) {
-    const sx = i * vhw * 0.45;
-    const shift = (time * 30 + (i + 2) * 9) % 24;
+  ctx.strokeStyle = '#F2B464';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(-hw * 0.76, -depth * 0.11);
+  ctx.lineTo(-hw * 0.27, -depth * 0.12);
+  ctx.lineTo(-hw * 0.12, -depth * 0.44);
+  ctx.lineTo(hw * 0.04, -depth * 0.12);
+  ctx.lineTo(hw * 0.43, -depth * 0.43);
+  ctx.stroke();
+  ctx.fillStyle = '#E8A360';
+  for (let i = 0; i < 3; i++) {
+    const t = (((z.time * 0.7 + i / 3) % 1) + 1) % 1;
+    const x = (i - 1) * hw * 0.44 + Math.sin(t * 4 + i) * 3;
+    const ey = -depth * 0.35 - t * Math.min(30, hh * 1.1);
+    const grain = Math.sin(t * Math.PI) * Math.min(3, hw * 0.09);
     ctx.beginPath();
-    ctx.moveTo(sx, -vhh * 0.3 - shift);
-    ctx.quadraticCurveTo(sx + 6, -vhh * 0.7 - shift, sx - 4, -vhh * 1.15 - shift);
-    ctx.stroke();
+    ctx.moveTo(x, ey - grain * 1.6);
+    ctx.quadraticCurveTo(x + grain * 1.4, ey, x, ey + grain);
+    ctx.quadraticCurveTo(x - grain, ey, x, ey - grain * 1.6);
+    ctx.fill();
   }
+  ctx.restore();
 };
 
 const HONEY_LOBE_RADII = [1.02, 0.84, 1.06, 0.88, 0.98, 0.82, 1.04, 0.86] as const;
@@ -252,35 +163,29 @@ export const drawStickyHoneyZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
 };
 
 export const drawGenericZoneSilhouette: ZoneSilhouetteDrawer = (ctx, zctx) => {
-  const { zone, isRectShape, w, h, hw, hh, r, maxFillAlpha, maxStrokeAlpha, time } = zctx;
+  const { zone, maxFillAlpha, maxStrokeAlpha, time } = zctx;
+  const size = Math.min(22, (zctx.isRectShape ? Math.min(zctx.hw, zctx.hh) : zctx.r) * 0.42);
+  const lift = Math.sin(time * 2.4) * size * 0.1;
   ctx.globalAlpha = maxFillAlpha;
   ctx.fillStyle = zone.color || CANVAS_GOLD;
-  if (isRectShape) {
-    ctx.beginPath();
-    ctx.roundRect(-hw, -hh, w, h, 12);
-    ctx.fill();
-  } else {
-    traceRegularPolygon(ctx, 8, r, Math.PI / 8);
-    ctx.fill();
-  }
-
-  ctx.globalAlpha = maxStrokeAlpha;
-  ctx.strokeStyle = zone.color || CANVAS_GOLD;
-  ctx.lineWidth = 3;
-  ctx.setLineDash(GENERIC_ZONE_DASH);
-  ctx.lineDashOffset = -time * 28;
-  if (isRectShape) {
-    ctx.beginPath();
-    ctx.roundRect(-hw, -hh, w, h, 12);
-    ctx.stroke();
-  } else {
-    traceRegularPolygon(ctx, 8, r, Math.PI / 8);
-    ctx.stroke();
-  }
-  ctx.setLineDash(EMPTY_LINE_DASH);
-
-  ctx.strokeStyle = '#FFFFFF';
+  ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 2.4;
-  traceRegularPolygon(ctx, 4, Math.min(22, (isRectShape ? Math.min(hw, hh) : r) * 0.42), 0);
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-size, lift);
+  ctx.quadraticCurveTo(-size * 0.32, lift - size * 0.07, 0, lift - size * 0.82);
+  ctx.quadraticCurveTo(size * 0.23, lift - size * 0.2, size, lift);
+  ctx.lineTo(size * 0.28, lift + size * 0.24);
+  ctx.lineTo(0, lift + size * 0.79);
+  ctx.quadraticCurveTo(-size * 0.24, lift + size * 0.17, -size, lift);
+  ctx.fill();
+  ctx.globalAlpha = maxStrokeAlpha;
   ctx.stroke();
+  ctx.fillStyle = '#F8E9CA';
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.5, lift);
+  ctx.lineTo(0, lift - size * 0.49);
+  ctx.lineTo(-size * 0.12, lift);
+  ctx.closePath();
+  ctx.fill();
 };

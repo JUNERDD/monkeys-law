@@ -45,7 +45,7 @@ function createMockCanvas2d(opts?: { rejectOpaque?: boolean }) {
     rotate: vi.fn(),
     beginPath: vi.fn(),
     closePath: vi.fn(),
-    moveTo: vi.fn(),
+    moveTo: vi.fn<(x: number, y: number) => void>(),
     lineTo: vi.fn(),
     arc: vi.fn(),
     ellipse: vi.fn(),
@@ -602,29 +602,33 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
       onlyVisible.ctx.fillText.mock.calls.length,
     );
 
-    // Lava hazard culls X-loops to viewport and caches gradients across frames
-    const lavaCanvas = createMockCanvas2d();
+    // The animated material tracks the collision plane and samples the same world positions
+    // with a cropped camera. A rising level does not allocate a fresh brush.
+    const lavaCanvas = createMockCanvas2d().ctx;
+    const lavaCtx = lavaCanvas as unknown as CanvasRenderingContext2D;
     const megaBz = { left: -4000, right: 4000, top: -1200, bottom: 1200 };
-    drawLavaHazard(
-      lavaCanvas.ctx as unknown as CanvasRenderingContext2D,
-      200,
-      megaBz,
-      1000,
-      viewport,
+    drawLavaHazard(lavaCtx, 200, megaBz, 1000, viewport);
+    expect(lavaCanvas.translate).toHaveBeenCalledWith(0, 200);
+    const crest = lavaCanvas.quadraticCurveTo.mock.calls.find(
+      ([, , x, y]) => x === 0 && Math.abs(y as number) < 5,
     );
-    const culledLineToCalls = lavaCanvas.ctx.lineTo.mock.calls.length;
-    expect(lavaCanvas.ctx.createLinearGradient).toHaveBeenCalledTimes(2);
-    // Second frame at same lavaY reuses cached gradients (still 2 total)
-    drawLavaHazard(
-      lavaCanvas.ctx as unknown as CanvasRenderingContext2D,
-      200,
-      megaBz,
-      1032,
-      viewport,
+    expect(crest).toBeDefined();
+    const whole = createMockCanvas2d().ctx;
+    drawLavaHazard(whole as unknown as CanvasRenderingContext2D, 200, megaBz, 1000);
+    expect(whole.quadraticCurveTo.mock.calls).toContainEqual(crest);
+    expect(lavaCanvas.quadraticCurveTo.mock.calls.length).toBeLessThan(
+      whole.quadraticCurveTo.mock.calls.length * 0.25,
     );
-    expect(lavaCanvas.ctx.createLinearGradient).toHaveBeenCalledTimes(2);
-    // Much fewer vertices than full 8360px blastZone (~350+ lineTo calls)
-    expect(culledLineToCalls).toBeLessThan(80);
+    expect(lavaCanvas.lineTo.mock.calls.length).toBeLessThan(80);
+    lavaCanvas.quadraticCurveTo.mockClear();
+    drawLavaHazard(lavaCtx, 181.5, megaBz, 1064, viewport);
+    expect(lavaCanvas.translate).toHaveBeenCalledWith(0, 181.5);
+    expect(lavaCanvas.quadraticCurveTo.mock.calls).not.toContainEqual(crest);
+    expect(lavaCanvas.createLinearGradient).not.toHaveBeenCalled();
+    expect(lavaCanvas.createRadialGradient).not.toHaveBeenCalled();
+    const outside = createMockCanvas2d().ctx;
+    drawLavaHazard(outside as unknown as CanvasRenderingContext2D, 480, megaBz, 1200, viewport);
+    expect(outside.save).not.toHaveBeenCalled();
 
     // ParticleSystem cap=0 disables cleanly; low density keeps >=1 critical sparks & O(1) bounds
     const ps = new ParticleSystem();
@@ -1059,6 +1063,31 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
     expect(ctx.arc).not.toHaveBeenCalled();
   });
 
+  it('keeps a projected impact on its road lane and can land marks on a real raised platform', () => {
+    const base = makeTickSnapshot(1, []).arena;
+    const platform = base.platforms[0]!;
+    const arena = {
+      ...base,
+      beltPlane: { groundY: 220, minZ: -120, maxZ: 120 },
+      platforms: [
+        { ...platform, id: 'belt_road_floor', x: 0, y: 252, w: 2000, h: 64 },
+        { ...platform, id: 'ledge', x: 420, y: 90, w: 130, h: 16 },
+      ],
+    };
+    for (const [x, y, expected] of [
+      [0, 120, 120],
+      [0, 245, 245],
+      [420, 86, 82],
+    ] as const) {
+      const pool = new GroundDecalPool();
+      expect(pool.spawnOnSurface(arena, x, y, 15, 'crack')).toBe(true);
+      const mock = createMockCanvas2d();
+      pool.draw(mock.ctx as unknown as CanvasRenderingContext2D);
+      const rimY = mock.ctx.moveTo.mock.calls[0]?.[1];
+      expect(Math.abs((rimY ?? Infinity) - expected)).toBeLessThan(6);
+    }
+  });
+
   it('reuses pre-allocated Particle objects (zero GC), guarantees reserved KO slots (36/18/10), and bounds GroundDecalPool cleanly', () => {
     const ps = new ParticleSystem();
     ps.setQualityProfile(120, 1, 'high');
@@ -1109,6 +1138,11 @@ describe('Graphics Quality Scaling, Render Culling/Caching & Audio Lifecycle', (
     expect(highCanvas.ctx.fill).toHaveBeenCalledTimes(MAX_GROUND_DECALS);
     expect(highCanvas.ctx.ellipse).not.toHaveBeenCalled();
 
+    decals.setEnabled(false);
+    expect(decals.getActiveCount()).toBe(0);
+    expect(decals.spawnOnSurface(snap.arena, 0, 110, 28, 'scorch')).toBe(false);
+    decals.setEnabled(true);
+    expect(decals.spawnOnSurface(snap.arena, 0, 110, 28, 'scorch')).toBe(true);
     decals.step(6.0);
     expect(decals.getActiveCount()).toBe(0);
   });

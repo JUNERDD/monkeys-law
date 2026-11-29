@@ -477,7 +477,7 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
     renderer.dispose();
   });
 
-  it('extracts dynamic point lights (capped at 24), spawns tick-deduped emissive sparks (<= 384), and draws instanced Emissive FBO + Dual-Kawase bloom', () => {
+  it('caps dynamic lights and tick-deduped sparks and draws instanced emissive bloom', () => {
     const target = createSpecMockCanvas();
     const scene = createSpecMockCanvas();
     const renderer = new HybridWebGL2ArenaRenderer(target.canvas, { sceneCanvas: scene.canvas });
@@ -581,8 +581,8 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
     target.glTracker.resetPerFrameCounters();
     renderer.render(snap, 2000, 1 / 60, 'p1');
 
-    // 1 local burst + 2 player auras + 4 lava + 2 props + 2 entities + 1 zone = 12 lights
-    expect(renderer.getActiveLightCount()).toBe(12);
+    // 1 local burst + 2 player auras + 2 props + 2 entities + 1 lamp.
+    expect(renderer.getActiveLightCount()).toBe(8);
     expect(renderer.getActiveSparkCount()).toBeGreaterThan(20);
     const firstFrameSparks = renderer.getActiveSparkCount();
 
@@ -618,7 +618,7 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
     renderer.render(makeSnapshot({ tick: 43, events: tick43Events }), 2050, 1 / 60, 'p1');
     expect(renderer.getActiveShockwaveCount()).toBe(1);
 
-    // Hard caps: <= 24 dynamic lights and <= 384 sparks under extreme load
+    // Both the hardware limit and the current particle budget apply under sustained bursts.
     const manyProps: PackedProp[] = Array.from({ length: 40 }, (_, i) => ({
       id: `cr-${i}`,
       kind: 'crystal',
@@ -654,7 +654,9 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
       'p1',
     );
     expect(renderer.getActiveLightCount()).toBeLessThanOrEqual(MAX_DYNAMIC_LIGHTS);
-    expect(renderer.getActiveSparkCount()).toBeLessThanOrEqual(MAX_EMISSIVE_SPARKS);
+    expect(renderer.getActiveSparkCount()).toBeLessThanOrEqual(
+      Math.min(MAX_EMISSIVE_SPARKS, renderer.getGraphicsProfile().particleCap),
+    );
     renderer.dispose();
   });
 
@@ -764,7 +766,7 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
     expect(renderer.isFastBlitMode()).toBe(false);
     target.glTracker.resetPerFrameCounters();
     renderer.render(
-      makeSnapshot({ tick: 51, arena: { ...makeSnapshot().arena, lavaY: 200 } }),
+      makeSnapshot({ tick: 51, players: [makePlayer({ id: 'p1', ultimateActiveTicks: 20 })] }),
       4016,
       1 / 60,
       'p1',
@@ -778,7 +780,10 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
     const target = createSpecMockCanvas();
     const scene = createSpecMockCanvas();
     const renderer = new HybridWebGL2ArenaRenderer(target.canvas, { sceneCanvas: scene.canvas });
-    const snap = makeSnapshot({ tick: 70, arena: { ...makeSnapshot().arena, lavaY: 180 } });
+    const snap = makeSnapshot({
+      tick: 70,
+      players: [makePlayer({ id: 'p1', ultimateActiveTicks: 20 })],
+    });
 
     renderer.render(snap, 5000, 1 / 60, 'p1');
     const handlesBeforeLoss = target.glTracker.handles.length;
@@ -925,6 +930,70 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
     );
   });
 
+  it('disables all GPU spark sources on high while preserving lights and shockwaves', () => {
+    const renderer = new HybridWebGL2ArenaRenderer(createSpecMockCanvas().canvas, {
+      sceneCanvas: createSpecMockCanvas().canvas,
+    });
+    const high = resolveGraphicsProfile({ ...DEFAULT_GRAPHICS_SETTINGS, preset: 'high' }, 'high');
+    const off = resolveGraphicsProfile(
+      { ...DEFAULT_GRAPHICS_SETTINGS, preset: 'high', particles: false },
+      'high',
+    );
+    const calm = makeSnapshot({ tick: 1, events: [] });
+    renderer.triggerLocalSpecialFeedback(1, '#F4C430');
+    renderer.render(calm, 1000, 0, null);
+    expect(renderer.getActiveSparkCount()).toBe(12);
+
+    renderer.setGraphicsProfile(off);
+    expect(renderer.getActiveSparkCount()).toBe(0);
+    renderer.triggerLocalSpecialFeedback(1, '#F4C430');
+    renderer.triggerLocalUltimateFeedback(1, '#F4C430');
+    renderer.ingestSensoryEvents([{ k: 'sfx', id: 'parry_clang', x: 0, y: 0 }]);
+    const strike = makeSnapshot({
+      tick: 2,
+      events: [{ k: 'fx', preset: 'shockwave', x: 0, y: 0 }],
+    });
+    renderer.render(strike, 1016, 0, null);
+    expect(renderer.getActiveSparkCount()).toBe(0);
+    expect(renderer.getActiveLightCount()).toBeGreaterThan(0);
+    expect(renderer.getActiveShockwaveCount()).toBeGreaterThan(0);
+    expect(renderer.getChromaStrength()).toBeGreaterThan(0);
+
+    renderer.setGraphicsProfile(high);
+    renderer.render(strike, 1032, 0, null);
+    expect(renderer.getActiveSparkCount()).toBe(0);
+    renderer.triggerLocalSpecialFeedback(1, '#F4C430');
+    renderer.render(strike, 1048, 0, null);
+    expect(renderer.getActiveSparkCount()).toBe(12);
+    renderer.dispose();
+  });
+
+  it('scales GPU spark density and gives Canvas particles first use of the shared cap', () => {
+    const renderer = new HybridWebGL2ArenaRenderer(createSpecMockCanvas().canvas, {
+      sceneCanvas: createSpecMockCanvas().canvas,
+    });
+    const budget = { ...renderer.getGraphicsProfile(), particleCap: 10, particleDensity: 0.5 };
+    renderer.setGraphicsProfile(budget);
+    const calm = makeSnapshot({ tick: 1, events: [] });
+    renderer.ingestSensoryEvents([{ k: 'sfx', id: 'hit_light', x: 0, y: 0 }]);
+    renderer.render(calm, 1000, 0, null);
+    expect(renderer.getActiveSparkCount()).toBe(2);
+
+    const confetti: SensoryEvent = { k: 'fx', preset: 'confetti', x: 0, y: 0, count: 10 };
+    renderer.ingestSensoryEvents([confetti]);
+    renderer.triggerLocalUltimateFeedback(1, '#F4C430');
+    renderer.render(calm, 1016, 0, null);
+    expect(renderer.getActiveSparkCount()).toBe(5);
+
+    renderer.ingestSensoryEvents([confetti]);
+    renderer.render(calm, 1032, 0, null);
+    expect(renderer.getActiveSparkCount()).toBe(0);
+    renderer.setGraphicsProfile({ ...budget, particleCap: 20 });
+    renderer.render(calm, 1048, 0, null);
+    expect(renderer.getActiveSparkCount()).toBe(0);
+    renderer.dispose();
+  });
+
   it('clears and decays transient GPU shockwaves, chroma, and sparks across high -> medium -> high step transitions (#30.2)', () => {
     const target = createSpecMockCanvas();
     const scene = createSpecMockCanvas();
@@ -1019,6 +1088,7 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
       arena: {
         ...makeSnapshot().arena,
         lavaY: 200,
+        beltPlane: { groundY: 180, minZ: -90, maxZ: 90 },
         props: [
           {
             id: 'c1',
@@ -1070,13 +1140,14 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
       ],
     });
     extractSnapshotLights(snap, transform, 1000, out, collector);
-    // 2 players + 4 lava + 1 crystal + 1 plasma entity + 1 telegraph zone = 9 lights
-    expect(collected).toHaveLength(9);
+    // 2 players + 1 crystal + 1 plasma entity + 1 charging lamp.
+    expect(collected).toHaveLength(5);
     // Player 2.5D z offset applied to wy
     expect(collected[0]?.wy).toBe(35);
     expect(collected[1]?.wy).toBe(20);
-    // Telegraph zone uses reduced 0.34 intensity
-    expect(collected[8]?.inten).toBeCloseTo(0.34, 5);
+    // The speed beacon lights its floating lamp during charge.
+    expect(collected[4]?.wy).toBeCloseTo(-27.2);
+    expect(collected[4]?.inten).toBeCloseTo(0.26);
   });
 
   it('hashes and dispatches spark and post-process sensory events directly via glSensoryEvents (#29)', () => {
@@ -1195,7 +1266,10 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
     const target = createSpecMockCanvas();
     const scene = createSpecMockCanvas();
     const renderer = new HybridWebGL2ArenaRenderer(target.canvas, { sceneCanvas: scene.canvas });
-    const snap = makeSnapshot({ tick: 200, arena: { ...makeSnapshot().arena, lavaY: 180 } });
+    const snap = makeSnapshot({
+      tick: 200,
+      players: [makePlayer({ id: 'p1', ultimateActiveTicks: 20 })],
+    });
 
     const initialFbos = target.glTracker.handles.filter((h) => h.kind === 'framebuffer');
     expect(initialFbos).toHaveLength(3);
@@ -1265,7 +1339,10 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
     const target = createSpecMockCanvas();
     const scene = createSpecMockCanvas();
     const renderer = new HybridWebGL2ArenaRenderer(target.canvas, { sceneCanvas: scene.canvas });
-    const snap = makeSnapshot({ tick: 210, arena: { ...makeSnapshot().arena, lavaY: 180 } });
+    const snap = makeSnapshot({
+      tick: 210,
+      players: [makePlayer({ id: 'p1', ultimateActiveTicks: 20 })],
+    });
 
     renderer.setGraphicsProfile(
       resolveGraphicsProfile({ ...DEFAULT_GRAPHICS_SETTINGS, preset: 'medium' }, 'medium'),

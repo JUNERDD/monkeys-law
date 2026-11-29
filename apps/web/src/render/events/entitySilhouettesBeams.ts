@@ -1,157 +1,112 @@
 import { WEAPON_BY_ID, clamp } from '@monkeys-law/shared';
 import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
-import { traceRegularPolygon } from '../canvasShapes.js';
+import { drawFlowStrands, fillEventMargins } from './eventFootprint.js';
 import { drawStageItemIcon } from '../weapons/weaponVectorDraw.js';
-import { EMPTY_LINE_DASH } from './eventCommon.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
 import { isPickupKind } from './eventVisualInference.js';
 
-const THROWN_SPIN_DASH: number[] = [10, 6];
-const MAX_BEAM_GRADIENT_CACHE = 24;
-const MAX_TOP_TAPER_GRADIENT_CACHE = 64;
-const solarBeamGradCacheByCtx = new WeakMap<
-  CanvasRenderingContext2D,
-  Map<number, CanvasGradient>
->();
-const frostLanceGradCacheByCtx = new WeakMap<
-  CanvasRenderingContext2D,
-  Map<number, CanvasGradient>
->();
-const topEdgeTaperGradCacheByCtx = new WeakMap<
-  CanvasRenderingContext2D,
-  Map<string, CanvasGradient>
->();
-
-function evictOldestIfFull<K>(map: Map<K, CanvasGradient>, maxSize: number): void {
-  if (map.size >= maxSize) {
-    const oldest = map.keys().next().value;
-    if (oldest !== undefined) map.delete(oldest);
-  }
-}
-
-function getCachedSolarBeamGradient(ctx: CanvasRenderingContext2D, hh: number): CanvasGradient {
-  const key = Math.max(4, Math.round(hh));
-  let map = solarBeamGradCacheByCtx.get(ctx);
-  if (!map) {
-    map = new Map();
-    solarBeamGradCacheByCtx.set(ctx, map);
-  }
-  const existing = map.get(key);
-  if (existing) return existing;
-  evictOldestIfFull(map, MAX_BEAM_GRADIENT_CACHE);
-  const grad = ctx.createLinearGradient(0, -key, 0, key);
-  grad.addColorStop(0, '#F4C430');
-  grad.addColorStop(0.5, '#FFFFFF');
-  grad.addColorStop(1, '#F4C430');
-  map.set(key, grad);
-  return grad;
-}
-
-function getCachedFrostLanceGradient(ctx: CanvasRenderingContext2D, r: number): CanvasGradient {
-  const key = Math.max(4, Math.round(r));
-  let map = frostLanceGradCacheByCtx.get(ctx);
-  if (!map) {
-    map = new Map();
-    frostLanceGradCacheByCtx.set(ctx, map);
-  }
-  const existing = map.get(key);
-  if (existing) return existing;
-  evictOldestIfFull(map, MAX_BEAM_GRADIENT_CACHE);
-  const grad = ctx.createLinearGradient(-key * 1.4, 0, key * 1.6, 0);
-  grad.addColorStop(0, '#0284C7');
-  grad.addColorStop(0.55, '#38BDF8');
-  grad.addColorStop(1, '#F0F9FF');
-  map.set(key, grad);
-  return grad;
+function drawBeamWake(
+  ctx: CanvasRenderingContext2D,
+  hw: number,
+  hh: number,
+  color: string,
+  alpha: number,
+): void {
+  ctx.globalAlpha = alpha * 0.16;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(-hw, -hh * 0.58);
+  ctx.quadraticCurveTo(-hw * 0.46, -hh, hw * 0.17, -hh * 0.67);
+  ctx.quadraticCurveTo(hw * 0.56, -hh * 0.48, hw, 0);
+  ctx.quadraticCurveTo(hw * 0.45, hh * 0.34, hw * 0.15, hh * 0.73);
+  ctx.quadraticCurveTo(-hw * 0.62, hh, -hw, hh * 0.44);
+  ctx.quadraticCurveTo(-hw * 0.91, 0, -hw, -hh * 0.58);
+  ctx.fill();
+  ctx.globalAlpha = alpha * 0.62;
+  fillEventMargins(ctx, hw, hh, true, 0.95);
 }
 
 export const drawRailBeamSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time, baseAlpha) => {
-  const w = ent.w ?? Math.max(240, r * 12);
-  const h = ent.h ?? Math.max(28, r * 1.5);
-  const hw = w * 0.5;
-  const hh = h * 0.5;
-  const pulse = 0.85 + Math.sin(time * 48) * 0.15;
-
+  if (ent.shape === 'beam' && ent.phase === 'telegraph') return;
+  const hw = (ent.w ?? Math.max(240, r * 12)) * 0.5;
+  const hh = (ent.h ?? Math.max(28, r * 1.5)) * 0.5;
+  const gauge = Math.min(9, hh * 0.43);
   ctx.save();
-  ctx.globalAlpha = baseAlpha * 0.52 * pulse;
-  ctx.fillStyle = '#6366F1';
-  ctx.beginPath();
-  ctx.roundRect(-hw, -hh, w, h, hh);
-  ctx.fill();
-
-  ctx.globalAlpha = baseAlpha * 0.95;
-  ctx.fillStyle = '#22D3EE';
-  ctx.fillRect(-hw + 4, -hh * 0.72, w - 8, h * 0.24);
-  ctx.fillRect(-hw + 4, hh * 0.48, w - 8, h * 0.24);
-
-  ctx.fillStyle = '#FFFFFF';
-  ctx.beginPath();
-  ctx.roundRect(-hw, -hh * 0.34, w, h * 0.68, hh * 0.34);
-  ctx.fill();
-
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.roundRect(-hw, -hh, w, h, hh);
-  ctx.stroke();
-
-  // Sharp forward-sweeping plasma chevrons along rail lance (replaces plain ellipses)
-  ctx.strokeStyle = '#A5F3FC';
-  ctx.lineWidth = 2.2;
+  ctx.scale((ent.dirX ?? 1) < 0 ? -1 : 1, 1);
   ctx.lineJoin = 'round';
-  const dir = (ent.dirX ?? 1) >= 0 ? 1 : -1;
-  const ringStep = Math.max(56, w / 8);
-  for (let x = -hw + ((time * 420) % ringStep); x < hw - 12; x += ringStep) {
-    ctx.beginPath();
-    ctx.moveTo(x - dir * 8, -hh * 0.92);
-    ctx.lineTo(x + dir * 7, 0);
-    ctx.lineTo(x - dir * 8, hh * 0.92);
-    ctx.stroke();
-  }
+  drawBeamWake(ctx, hw, hh, '#6CAAAF', baseAlpha);
+
+  ctx.globalAlpha = baseAlpha * 0.96;
+  ctx.fillStyle = '#69CBD0';
+  ctx.strokeStyle = '#394A52';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-hw, -gauge * 0.72);
+  ctx.lineTo(-hw * 0.68, -gauge * 0.27);
+  ctx.lineTo(-hw * 0.59, -gauge * 0.79);
+  ctx.quadraticCurveTo(hw * 0.34, -gauge * 0.58, hw, 0);
+  ctx.lineTo(hw * 0.4, gauge * 0.64);
+  ctx.lineTo(hw * 0.5, gauge * 0.25);
+  ctx.quadraticCurveTo(-hw * 0.4, gauge * 0.75, -hw, gauge * 0.32);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#F1F5CF';
+  ctx.beginPath();
+  ctx.moveTo(-hw * 0.79, -gauge * 0.2);
+  ctx.quadraticCurveTo(hw * 0.04, -gauge * 0.39, hw * 0.86, 0);
+  ctx.quadraticCurveTo(hw * 0.15, gauge * 0.12, -hw * 0.79, -gauge * 0.2);
+  ctx.fill();
+  ctx.globalAlpha = baseAlpha * 0.66;
+  drawFlowStrands(
+    ctx,
+    hw,
+    hh,
+    time * 1.45,
+    4,
+    ent.shape === 'beam' ? Math.sin(ent.rotation ?? 0) : 0,
+  );
   ctx.restore();
 };
 
 export const drawSolarBeamSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time, baseAlpha) => {
-  const w = ent.w ?? Math.max(320, r * 14);
-  const h = ent.h ?? Math.max(56, r * 2.4);
-  const hw = w * 0.5;
-  const hh = h * 0.5;
-  const pulse = 0.88 + Math.sin(time * 36) * 0.12;
-
+  if (ent.shape === 'beam' && ent.phase === 'telegraph') return;
+  const hw = (ent.w ?? Math.max(320, r * 14)) * 0.5;
+  const hh = (ent.h ?? Math.max(56, r * 2.4)) * 0.5;
+  const sway = Math.sin(time * 7) * hh * 0.12;
   ctx.save();
-  ctx.globalAlpha = baseAlpha * 0.48 * pulse;
-  ctx.fillStyle = '#F59E0B';
+  ctx.scale((ent.dirX ?? 1) < 0 ? -1 : 1, 1);
+  drawBeamWake(ctx, hw, hh, '#D9AA66', baseAlpha);
+  ctx.globalAlpha = baseAlpha * 0.95;
+  ctx.fillStyle = '#FFE0A0';
+  ctx.strokeStyle = '#91623B';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.roundRect(-hw, -hh, w, h, hh * 0.6);
-  ctx.fill();
-
-  ctx.globalAlpha = baseAlpha * 0.96;
-  ctx.fillStyle = getCachedSolarBeamGradient(ctx, hh);
-  ctx.beginPath();
-  ctx.roundRect(-hw + 4, -hh * 0.68, w - 8, h * 1.36 * 0.5, hh * 0.5);
-  ctx.fill();
-
-  // Ornate hexagonal vault aperture crest at origin edge
-  const emitterX = (ent.dirX ?? 1) >= 0 ? -hw + 22 : hw - 22;
-  ctx.save();
-  ctx.translate(emitterX, 0);
-  ctx.fillStyle = '#1F2430';
-  ctx.strokeStyle = CANVAS_GOLD;
-  ctx.lineWidth = 3;
-  traceRegularPolygon(ctx, 6, hh * 0.54, 0);
+  ctx.moveTo(-hw, -hh * 0.25);
+  ctx.quadraticCurveTo(-hw * 0.53, -hh * 0.72 + sway, hw * 0.06, -hh * 0.16);
+  ctx.quadraticCurveTo(hw * 0.48, hh * 0.21, hw, -hh * 0.1);
+  ctx.quadraticCurveTo(hw * 0.52, hh * 0.37, hw * 0.1, hh * 0.13);
+  ctx.quadraticCurveTo(-hw * 0.52, -hh * 0.24 + sway, -hw, hh * 0.27);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  ctx.restore();
-
-  ctx.fillStyle = '#FEF08A';
-  const step = Math.max(72, w / 9);
-  for (let x = -hw + 24 + ((time * 340) % step); x < hw - 24; x += step) {
-    ctx.save();
-    ctx.translate(x, Math.sin(x * 0.05 + time * 12) * hh * 0.35);
-    traceRegularPolygon(ctx, 4, 8, 0);
-    ctx.fill();
-    ctx.restore();
-  }
+  ctx.globalAlpha = baseAlpha * 0.68;
+  ctx.fillStyle = '#E9A24B';
+  ctx.beginPath();
+  ctx.moveTo(-hw, hh * 0.2);
+  ctx.bezierCurveTo(-hw * 0.45, hh * 0.86 - sway, hw * 0.32, -hh * 0.6, hw, 0);
+  ctx.bezierCurveTo(hw * 0.26, -hh * 0.37, -hw * 0.4, hh * 0.94 - sway, -hw, hh * 0.2);
+  ctx.fill();
+  ctx.fillStyle = '#FFE4A7';
+  drawFlowStrands(
+    ctx,
+    hw,
+    hh,
+    time * 0.72,
+    3,
+    ent.shape === 'beam' ? Math.sin(ent.rotation ?? 0) : 0,
+  );
   ctx.restore();
 };
 
@@ -199,7 +154,7 @@ export const drawFrostLanceSilhouette: EntitySilhouetteDrawer = (ctx, ent, r) =>
   ctx.save();
   ctx.rotate(ang);
 
-  ctx.fillStyle = getCachedFrostLanceGradient(ctx, r);
+  ctx.fillStyle = '#72B3CB';
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 2.6;
   ctx.lineJoin = 'round';
@@ -216,6 +171,16 @@ export const drawFrostLanceSilhouette: EntitySilhouetteDrawer = (ctx, ent, r) =>
   ctx.fill();
   ctx.stroke();
 
+  ctx.fillStyle = '#ACDDE3';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.94, -r * 0.45);
+  ctx.lineTo(-r * 0.33, -r * 0.18);
+  ctx.lineTo(r * 0.2, -r * 0.46);
+  ctx.lineTo(r * 1.36, -r * 0.04);
+  ctx.lineTo(-r * 0.67, r * 0.02);
+  ctx.closePath();
+  ctx.fill();
+
   ctx.strokeStyle = '#FFFFFF';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -224,42 +189,6 @@ export const drawFrostLanceSilhouette: EntitySilhouetteDrawer = (ctx, ent, r) =>
   ctx.stroke();
   ctx.restore();
 };
-
-export const BEAM_TOP_FADE_SPAN = 84;
-export const BEAM_VIEWPORT_PAD = 140;
-
-/**
- * Returns a vertical linear gradient that gently fades a top-edge sky strike/column from
- * transparent at `fadeStartY` to full `solidColor` at `fadeEndY` so beams emerge organically
- * beneath the top HUD rail rather than slamming as a flat hard-edged bar.
- */
-export function createTopEdgeTaperStyle(
-  ctx: CanvasRenderingContext2D,
-  fadeStartY: number,
-  fadeEndY: number,
-  solidColor: string,
-): string | CanvasGradient {
-  if (fadeEndY <= fadeStartY + 1 || typeof ctx.createLinearGradient !== 'function') {
-    return solidColor;
-  }
-  const qStartY = Math.round(fadeStartY / 4) * 4;
-  const qEndY = Math.max(qStartY + 4, Math.round(fadeEndY / 4) * 4);
-  const key = `${qStartY}:${qEndY}:${solidColor}`;
-  let map = topEdgeTaperGradCacheByCtx.get(ctx);
-  if (!map) {
-    map = new Map();
-    topEdgeTaperGradCacheByCtx.set(ctx, map);
-  }
-  const existing = map.get(key);
-  if (existing) return existing;
-  evictOldestIfFull(map, MAX_TOP_TAPER_GRADIENT_CACHE);
-  const grad = ctx.createLinearGradient(0, qStartY, 0, qEndY);
-  grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  grad.addColorStop(0.24, 'rgba(0, 0, 0, 0)');
-  grad.addColorStop(1, solidColor);
-  map.set(key, grad);
-  return grad;
-}
 
 export const drawThrownWeaponSilhouette: EntitySilhouetteDrawer = (
   ctx,
@@ -274,18 +203,15 @@ export const drawThrownWeaponSilhouette: EntitySilhouetteDrawer = (
   const weaponDef = weaponKind ? WEAPON_BY_ID[weaponKind] : null;
   const accent = weaponDef?.color ?? ent.color ?? CANVAS_GOLD;
 
-  // Swept spinning speed-crescent wake (hoisted dash, no plain closed ring)
   ctx.save();
   ctx.rotate(spin);
-  ctx.strokeStyle = accent;
-  ctx.globalAlpha = baseAlpha * 0.65;
-  ctx.lineWidth = 2.8;
-  ctx.setLineDash(THROWN_SPIN_DASH);
+  ctx.fillStyle = accent;
+  ctx.globalAlpha = baseAlpha * 0.54;
   ctx.beginPath();
   ctx.moveTo(r * 1.1, -r * 0.35);
   ctx.quadraticCurveTo(r * 1.35, r * 0.48, -r * 0.45, r * 1.15);
-  ctx.stroke();
-  ctx.setLineDash(EMPTY_LINE_DASH);
+  ctx.quadraticCurveTo(r * 1.08, r * 0.31, r * 1.1, -r * 0.35);
+  ctx.fill();
   ctx.globalAlpha = baseAlpha;
 
   if (weaponKind) {

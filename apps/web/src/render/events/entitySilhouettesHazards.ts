@@ -191,18 +191,19 @@ function drawBlackHoleVector(
   }
   ctx.restore();
 
-  // Faceted octagonal event horizon core
-  ctx.fillStyle = '#14111A';
-  ctx.strokeStyle = '#C4A0F8';
-  ctx.lineWidth = 2.8;
-  traceRegularPolygon(ctx, 8, r * 0.82, time * 0.6);
+  ctx.fillStyle = '#26232D';
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 0.81, r * 0.73, -0.28, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.4;
-  traceRegularPolygon(ctx, 8, r * 0.92, time * 0.6);
-  ctx.stroke();
+  ctx.fillStyle = '#A897B2';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.71, -r * 0.14);
+  ctx.quadraticCurveTo(-r * 0.46, -r * 0.83, r * 0.4, -r * 0.68);
+  ctx.quadraticCurveTo(-r * 0.27, -r * 0.67, -r * 0.71, -r * 0.14);
+  ctx.fill();
 }
 
 function drawTornadoVector(ctx: CanvasRenderingContext2D, r: number, time: number): void {

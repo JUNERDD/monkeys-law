@@ -95,7 +95,7 @@ function isCriticalHitPreset(preset: ExtendedParticlePreset): boolean {
 
 /**
  * Spawns particles into a pre-allocated mutable object pool (`active` + `freeList`)
- * with zero per-spawn allocations, O(1) ring overwrite, and pre-resolved atlas metadata.
+ * with zero per-spawn allocations and O(1) overwrite when the pool is full.
  */
 export function spawnParticlesIntoPool(
   active: Particle[],

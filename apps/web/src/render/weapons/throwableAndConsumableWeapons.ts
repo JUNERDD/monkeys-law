@@ -1,5 +1,5 @@
 import { clamp } from '@monkeys-law/shared';
-import { CANVAS_GOLD, CANVAS_VERMILION_BRIGHT } from '../arenaTheme.js';
+import { CANVAS_GOLD } from '../arenaTheme.js';
 import { CEL_INK, CEL_INNER_LINE, drawCelSpecularDot } from '../mascot/celArtStyle.js';
 import {
   drawCelFourPointStar,
@@ -8,6 +8,7 @@ import {
   drawCelRivetRow,
   strokeCelContour,
 } from '../mascot/celDetailPrimitives.js';
+import { drawFuseEmber } from '../props/materialReflection.js';
 import type { WeaponDrawMode, WeaponVectorDrawer } from './types.js';
 
 /** Pre-computed 32-step rainbow LUT for `star_orb` (zero per-frame `hsl(...)` allocation). */
@@ -84,15 +85,8 @@ export function drawBombOverlay(
   time: number,
 ): void {
   const s = resolveCenteredScale(mode, scale);
-  const pulse = 0.8 + Math.sin(time * 28) * 0.25;
-  drawCelFourPointStar(
-    ctx,
-    s * 0.54,
-    -s * 0.58,
-    s * 0.28 * pulse,
-    Math.sin(time * 24) > 0 ? '#FFE14D' : CANVAS_VERMILION_BRIGHT,
-    1.3,
-  );
+  const flicker = Math.sin(time * 18.5);
+  drawFuseEmber(ctx, s * 0.52, -s * 0.58, s * (0.29 + 0.025 * flicker), flicker, false);
 }
 
 export function drawPeachHealBase(

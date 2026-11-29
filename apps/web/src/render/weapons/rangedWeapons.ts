@@ -1,6 +1,5 @@
 import { CEL_INK } from '../mascot/celArtStyle.js';
 import {
-  drawCelFourPointStar,
   drawCelHighlightRim,
   drawCelMetalBevel,
   drawCelRivetRow,
@@ -106,8 +105,29 @@ export function drawSlimeBlasterOverlay(
   r: number,
   swingFade: number,
 ): void {
-  const sr = Math.max(4, 7 * swingFade);
-  drawCelFourPointStar(ctx, r * 1.32, 0, sr * 1.2, '#D9F99D', 1.4, sr);
+  const muzzle = r * 1.04 + 7;
+  const reach = 4.7 + 11 * swingFade;
+  ctx.save();
+  ctx.fillStyle = '#91BC58';
+  ctx.strokeStyle = '#456536';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(muzzle - 1, -2.2);
+  ctx.quadraticCurveTo(muzzle + reach * 0.43, -1.2, muzzle + reach * 0.63, -3.1);
+  ctx.bezierCurveTo(muzzle + reach, -6.2, muzzle + reach * 1.2, -0.8, muzzle + reach, 1.2);
+  ctx.quadraticCurveTo(muzzle + reach * 0.76, 3.5, muzzle + reach * 0.61, 1.8);
+  ctx.quadraticCurveTo(muzzle + reach * 0.32, 0.8, muzzle - 1, 2.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#E1EDAA';
+  ctx.lineWidth = 1.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(muzzle + reach * 0.7, -1.9);
+  ctx.quadraticCurveTo(muzzle + reach * 0.84, -3.3, muzzle + reach * 0.94, -2.0);
+  ctx.stroke();
+  ctx.restore();
 }
 
 export function drawRailgunBase(
@@ -167,8 +187,34 @@ export function drawRailgunOverlay(
   swinging: boolean,
   time: number,
 ): void {
-  const s = (swinging ? 6.5 : 4.2) + Math.sin(time * 24) * 1.0;
-  drawCelFourPointStar(ctx, r * 1.48, 0, s * 1.3, '#FFFFFF', 1.4, s);
+  const mouth = r * 1.4;
+  const ripple = Math.sin(time * 15.7);
+  ctx.save();
+  ctx.fillStyle = '#C4E6DB';
+  ctx.beginPath();
+  ctx.moveTo(mouth - 6, -1.4);
+  ctx.quadraticCurveTo(mouth - 2.8, -1.8 + 0.4 * ripple, mouth, -0.6);
+  ctx.quadraticCurveTo(mouth - 3.3, 0.9, mouth - 6, -1.4);
+  ctx.fill();
+  if (swinging) {
+    const reach = 7.5 + 2.9 * ripple;
+    ctx.fillStyle = '#89C9D0';
+    ctx.beginPath();
+    ctx.moveTo(mouth - 1, -2.2);
+    ctx.quadraticCurveTo(mouth + reach * 0.28, -3.1, mouth + reach * 0.66, -1.3);
+    ctx.lineTo(mouth + reach * 1.35, -0.4);
+    ctx.quadraticCurveTo(mouth + reach * 0.76, 0.4, mouth + reach * 0.62, 1.4);
+    ctx.quadraticCurveTo(mouth + reach * 0.28, 0.4, mouth - 1, 1.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#FFF3CB';
+    ctx.beginPath();
+    ctx.moveTo(mouth, -1);
+    ctx.quadraticCurveTo(mouth + reach * 0.4, -1.9, mouth + reach * 0.98, -0.4);
+    ctx.quadraticCurveTo(mouth + reach * 0.45, -0.6, mouth, 0.3);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 export const drawSlimeBlasterVector: WeaponVectorDrawer = (ctx, opts) => {

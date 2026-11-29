@@ -1,4 +1,7 @@
+import { clamp } from '@monkeys-law/shared';
 import type { SensoryEvent, ServerSnapshot } from '@monkeys-law/shared';
+import { ACTIVE_PARTICLE_CAP } from '../arena/particleSpawner.js';
+import type { ResolvedGraphicsProfile } from '../graphicsSettings.js';
 import { createProgram } from './glContext.js';
 import { extractSnapshotLights, parseCssColorInto } from './glSceneExtract.js';
 import type { DynamicLightCollector, WorldToUvTransform } from './glSceneExtract.js';
@@ -9,7 +12,7 @@ import { INSTANCED_EMISSIVE_FRAG_SRC, INSTANCED_EMISSIVE_VERT_SRC } from './glSh
 export type { WorldToUvTransform };
 
 export const MAX_DYNAMIC_LIGHTS = 24;
-export const MAX_EMISSIVE_SPARKS = 384;
+export const MAX_EMISSIVE_SPARKS = ACTIVE_PARTICLE_CAP;
 export const MAX_TOTAL_INSTANCES = MAX_DYNAMIC_LIGHTS + MAX_EMISSIVE_SPARKS;
 export const INSTANCE_FLOATS = 10;
 const INSTANCE_STRIDE_BYTES = INSTANCE_FLOATS * 4;
@@ -19,7 +22,7 @@ const MAX_LOCAL_BURSTS = 6;
 const TWO_PI = Math.PI * 2;
 
 /**
- * Zero-GC GPU instanced batch for dynamic 2D point lights (<= 24) and emissive sparks (<= 384).
+ * GPU batch for dynamic 2D lights and the sparks left in the scene's normal particle budget.
  * Packs into a persistent `Float32Array` and renders via one `drawArraysInstanced` call.
  */
 export class GlInstancedBatch implements DynamicLightCollector, SparkEventTarget {
@@ -36,6 +39,8 @@ export class GlInstancedBatch implements DynamicLightCollector, SparkEventTarget
   readonly ambientTint = new Float32Array(4);
 
   private sparkCursor = 0;
+  private sparkLimit = 0;
+  private sparkDensity = 0;
   private burstCursor = 0;
   private rngState = 0x9e3779b9;
   private lightCount = 0;
@@ -104,6 +109,27 @@ export class GlInstancedBatch implements DynamicLightCollector, SparkEventTarget
     return this.lightCount < MAX_DYNAMIC_LIGHTS;
   }
 
+  setSparkBudget(profile: ResolvedGraphicsProfile, sceneParticleCount: number): void {
+    const cap = Number.isFinite(profile.particleCap)
+      ? Math.min(MAX_EMISSIVE_SPARKS, Math.floor(profile.particleCap))
+      : MAX_EMISSIVE_SPARKS;
+    this.sparkDensity = Number.isFinite(profile.particleDensity)
+      ? clamp(profile.particleDensity, 0, 1)
+      : 1;
+    const limit =
+      profile.tier === 'high' && this.sparkDensity > 0 ? Math.max(0, cap - sceneParticleCount) : 0;
+    if (limit === this.sparkLimit) return;
+    if (limit < this.sparkLimit) {
+      for (let i = limit; i < this.sparkLimit; i++) this.sparks[i * SPARK_STRIDE + 4] = 0;
+      this.sparkCount = Math.min(this.sparkCount, limit);
+      this.totalCount = this.lightCount + this.sparkCount;
+      if (this.sparkCursor >= limit) this.sparkCursor = 0;
+    } else {
+      this.sparkCursor = this.sparkLimit;
+    }
+    this.sparkLimit = limit;
+  }
+
   private nextRand(): number {
     let x = this.rngState;
     x ^= x << 13;
@@ -124,13 +150,14 @@ export class GlInstancedBatch implements DynamicLightCollector, SparkEventTarget
     size: number,
     starRatio = 0.25,
   ): void {
+    const n = Math.min(this.sparkLimit, Math.round(Math.min(48, count) * this.sparkDensity));
+    if (n <= 0) return;
     parseCssColorInto(color, this.colorScratch, 1, 0.85, 0.35);
     const [r = 1, g = 0.85, b = 0.35] = this.colorScratch;
     const sp = this.sparks;
-    const n = Math.max(1, Math.min(48, Math.floor(count)));
     for (let i = 0; i < n; i++) {
       const slot = this.sparkCursor;
-      this.sparkCursor = (slot + 1) % MAX_EMISSIVE_SPARKS;
+      this.sparkCursor = (slot + 1) % this.sparkLimit;
       const off = slot * SPARK_STRIDE;
       const ang = (TWO_PI * i) / n + (this.nextRand() - 0.5) * 0.55;
       const spd = speedMin + this.nextRand() * (speedMax - speedMin);
@@ -162,20 +189,18 @@ export class GlInstancedBatch implements DynamicLightCollector, SparkEventTarget
     bu[off + 5] = this.colorScratch[0] ?? 1;
     bu[off + 6] = this.colorScratch[1] ?? 0.8;
     bu[off + 7] = this.colorScratch[2] ?? 0.25;
-    const [n, s0, s1, lf, sz, st] = isUlt
-      ? [26, 220, 620, 0.48, 13, 0.45]
-      : [12, 140, 380, 0.3, 9, 0.25];
-    this.spawnSparks(wx, wy, n, color, s0, s1, lf, sz, st);
+    if (isUlt) this.spawnSparks(wx, wy, 26, color, 220, 620, 0.48, 13, 0.45);
+    else this.spawnSparks(wx, wy, 12, color, 140, 380, 0.3, 9, 0.25);
   }
 
   ingestSensoryEvents(events: readonly SensoryEvent[]): void {
-    dispatchSparkSensoryEvents(events, this);
+    if (this.sparkLimit > 0) dispatchSparkSensoryEvents(events, this);
   }
 
   step(safeDt: number): void {
     const drag = Math.exp(-3.4 * safeDt);
     const sp = this.sparks;
-    for (let i = 0; i < MAX_EMISSIVE_SPARKS; i++) {
+    for (let i = 0; i < this.sparkLimit; i++) {
       const o = i * SPARK_STRIDE;
       const next = (sp[o + 4] ?? 0) - safeDt;
       if (next <= 0) {
@@ -265,7 +290,7 @@ export class GlInstancedBatch implements DynamicLightCollector, SparkEventTarget
 
     const sp = this.sparks;
     const inst = this.instanceData;
-    for (let i = 0; i < MAX_EMISSIVE_SPARKS && this.totalCount < MAX_TOTAL_INSTANCES; i++) {
+    for (let i = 0; i < this.sparkLimit; i++) {
       const o = i * SPARK_STRIDE;
       const life = sp[o + 4] ?? 0;
       if (life <= 0) continue;
@@ -287,7 +312,7 @@ export class GlInstancedBatch implements DynamicLightCollector, SparkEventTarget
       inst[base + 5] = sp[o + 8] ?? 0.85;
       inst[base + 6] = sp[o + 9] ?? 0.35;
       inst[base + 7] = ratio * 0.95;
-      inst[base + 8] = kind === 1 ? Math.atan2(-vy, vx) : (1 - ratio) * 2.4;
+      inst[base + 8] = Math.atan2(-vy, vx);
       inst[base + 9] = kind;
       this.totalCount += 1;
       this.sparkCount += 1;
