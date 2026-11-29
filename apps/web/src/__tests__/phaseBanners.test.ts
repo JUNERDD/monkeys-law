@@ -958,6 +958,10 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
     expect(enHtml).toContain('5×');
     expect(enHtml).toContain('COMBO!');
     expect(enHtml).toContain('XP 45/140');
+    const comboBadge = enHtml.split('data-testid="arcade-combo-badge"')[1]?.split('</aside>')[0];
+    expect(comboBadge).toContain('va-combo-count');
+    expect(comboBadge).toContain(`style="width:${(45 / 140) * 100}%"`);
+    expect(comboBadge).not.toContain('va-pop-in');
 
     // Bilingual zh-CN verification
     const zhHtml = renderPhaseBanners('zh-CN', {

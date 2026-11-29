@@ -1,6 +1,7 @@
 import { clamp } from '@monkeys-law/shared';
 import { CANVAS_GOLD, CEL_INK, CEL_SHADOW_COLOR } from '../arenaTheme.js';
 import { traceRegularPolygon } from '../canvasShapes.js';
+import { drawStageItemIcon } from '../weapons/weaponVectorDraw.js';
 import { drawCitrusMortarSilhouette, drawPetalBombSilhouette } from './entitySilhouettesFlora.js';
 import { EMPTY_LINE_DASH } from './eventCommon.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
@@ -230,7 +231,14 @@ export const drawVaultTrapSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, ti
   ctx.restore();
 };
 
-export const drawGenericEntitySilhouette: EntitySilhouetteDrawer = (ctx, ent, r) => {
+export const drawGenericEntitySilhouette: EntitySilhouetteDrawer = (
+  ctx,
+  ent,
+  r,
+  time,
+  _baseAlpha,
+  maxSpriteScale,
+) => {
   const color = ent.color || CANVAS_GOLD;
   ctx.fillStyle = color;
   ctx.strokeStyle = CEL_INK;
@@ -252,7 +260,9 @@ export const drawGenericEntitySilhouette: EntitySilhouetteDrawer = (ctx, ent, r)
   ctx.lineTo(r * 0.45, -r * 0.52);
   ctx.stroke();
 
-  if (ent.emoji) {
+  if (ent.ownerModId === '__engine__' && ent.kind === 'spring_mine' && ent.tag === 'spring_mine') {
+    drawStageItemIcon(ctx, 'spring_mine', r * 0.75, time, maxSpriteScale);
+  } else if (ent.emoji) {
     ctx.font = `${Math.round(clamp(r * 0.96, 13, 46))}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

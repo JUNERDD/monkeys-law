@@ -77,8 +77,7 @@ function ArcadeComboBadgeInner({
       className={`pointer-events-none fixed right-3 z-30 ${topClass}`}
     >
       <div
-        key={`combo-${combo.count}`}
-        className={`va-arcade-combo-badge va-pop-in flex min-w-[144px] flex-col gap-1 rounded-2xl border-2 border-[#09120c] px-3 py-2 text-right shadow-[0_4px_0_#09120c,0_12px_22px_rgba(4,10,6,0.5)] ${
+        className={`flex min-w-[144px] flex-col gap-1 rounded-2xl border-2 border-[#09120c] px-3 py-2 text-right shadow-[0_4px_0_#09120c] ${
           combo.count >= 10
             ? 'bg-gradient-to-br from-[#6d28d9] via-[#a855f7] to-[#f4c430]'
             : combo.count >= 6
@@ -88,7 +87,8 @@ function ArcadeComboBadgeInner({
       >
         <div className="flex items-baseline justify-end gap-1.5 leading-none">
           <span
-            className="text-[28px] font-black tabular-nums text-[#fffdf4] [text-shadow:0_2px_0_#09120c]"
+            key={combo.count}
+            className="va-combo-count text-[28px] font-black tabular-nums text-[#fffdf4] [text-shadow:0_2px_0_#09120c]"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             {combo.count}×
@@ -112,9 +112,9 @@ function ArcadeComboBadgeInner({
             </div>
             <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-[#09120c]">
               <div
-                className="h-full origin-left bg-gradient-to-r from-[#f59e0b] to-[#fef08a]"
+                className="h-full bg-gradient-to-r from-[#f59e0b] to-[#fef08a]"
                 style={{
-                  transform: `scaleX(${Math.min(1, Math.max(0, localHeroProg.xp / Math.max(1, localHeroProg.xpToNext)))})`,
+                  width: `${100 * Math.min(1, Math.max(0, localHeroProg.xp / Math.max(1, localHeroProg.xpToNext)))}%`,
                 }}
               />
             </div>

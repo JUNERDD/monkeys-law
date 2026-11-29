@@ -1,6 +1,8 @@
 import type { WeaponDef, WeaponRarity } from '@monkeys-law/shared';
+import { useState } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
+import { resolveAssetImgProps } from '../../render/assetUrl.js';
 import { ArenaIcon } from '../icons.js';
 import { ArtImage } from '../primitives.js';
 
@@ -17,6 +19,35 @@ export interface HeroDockWeaponBadgeProps {
   readonly weaponName: string;
   readonly uses: number;
   readonly maxUses: number;
+  readonly pve?: boolean;
+}
+
+function HeroDockWeaponIcon({
+  src,
+  name,
+  border,
+}: {
+  readonly src: string;
+  readonly name: string;
+  readonly border: string;
+}): JSX.Element {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  return (
+    <span
+      className={`flex h-7 w-7 items-center justify-center rounded-[5px] border-[1.5px] bg-[#101d15] text-[#f4c430] ${border}`}
+    >
+      {failedSrc === src ? (
+        <ArenaIcon name="sword" size={14} />
+      ) : (
+        <img
+          {...resolveAssetImgProps(src)}
+          alt={name}
+          className="h-full w-full object-contain"
+          onError={() => setFailedSrc(src)}
+        />
+      )}
+    </span>
+  );
 }
 
 export function HeroDockWeaponBadge({
@@ -24,6 +55,7 @@ export function HeroDockWeaponBadge({
   weaponName,
   uses,
   maxUses,
+  pve = false,
 }: HeroDockWeaponBadgeProps): JSX.Element {
   const { messages } = useI18n();
   const rarityStyle = WEAPON_RARITY_STYLE[weapon.rarity];
@@ -34,20 +66,28 @@ export function HeroDockWeaponBadge({
       aria-label={messages.phaseBanners.weaponAmmoAria(weaponName, uses, maxUses)}
       className="flex shrink-0 flex-col items-center gap-0.5 rounded-lg border-[2px] border-[#181412] bg-[#121915] p-0.5 shadow-[0_2px_0_#12100e]"
     >
-      <ArtImage
-        src={weapon.iconPath}
-        alt={weaponName}
-        aspectClassName="h-7 w-7 aspect-square rounded-[5px]"
-        className={`border-[1.5px] bg-[#101d15] ${rarityStyle.borderClass}`}
-        fallback={
-          <span
-            aria-hidden="true"
-            className="flex h-full w-full items-center justify-center bg-[#101d15] text-[#f4c430]"
-          >
-            <ArenaIcon name="sword" size={14} />
-          </span>
-        }
-      />
+      {pve ? (
+        <HeroDockWeaponIcon
+          src={weapon.iconPath}
+          name={weaponName}
+          border={rarityStyle.borderClass}
+        />
+      ) : (
+        <ArtImage
+          src={weapon.iconPath}
+          alt={weaponName}
+          aspectClassName="h-7 w-7 aspect-square rounded-[5px]"
+          className={`border-[1.5px] bg-[#101d15] ${rarityStyle.borderClass}`}
+          fallback={
+            <span
+              aria-hidden="true"
+              className="flex h-full w-full items-center justify-center bg-[#101d15] text-[#f4c430]"
+            >
+              <ArenaIcon name="sword" size={14} />
+            </span>
+          }
+        />
+      )}
       <div className="flex items-center gap-0.5 px-0.5">
         {Array.from({ length: Math.min(maxUses, 6) }, (_, idx) => {
           const filled = idx < uses;
@@ -76,9 +116,14 @@ export interface HeroDockSkillSlot {
 export interface HeroDockSkillStripProps {
   readonly skillSlots: readonly HeroDockSkillSlot[];
   readonly isLocal: boolean;
+  readonly pve?: boolean;
 }
 
-export function HeroDockSkillStrip({ skillSlots, isLocal }: HeroDockSkillStripProps): JSX.Element {
+export function HeroDockSkillStrip({
+  skillSlots,
+  isLocal,
+  pve = false,
+}: HeroDockSkillStripProps): JSX.Element {
   const { messages } = useI18n();
 
   return (
@@ -93,22 +138,35 @@ export function HeroDockSkillStrip({ skillSlots, isLocal }: HeroDockSkillStripPr
             title={`${skill.name} — ${
               ready ? messages.phaseBanners.skillCooldownReady : `${fillPct}%`
             }`}
-            className={`relative flex h-[20px] items-center justify-center overflow-hidden rounded-[5px] border-[2px] border-[#181412] bg-[#121915] shadow-[0_2px_0_#12100e] ${
+            className={`relative flex h-[20px] items-center justify-center rounded-[5px] border-[2px] border-[#181412] bg-[#121915] shadow-[0_2px_0_#12100e] ${pve ? '' : 'overflow-hidden'} ${
               isLocal ? 'min-w-[22px] px-1' : 'w-[16px]'
             }`}
             style={{
               boxShadow: ready
                 ? `0 2px 0 #12100e, inset 0 1px 0 rgba(255,253,245,0.28), inset 0 0 0 1px ${skill.accent}88`
-                : '0 2px 0 #12100e, inset 0 1px 2px rgba(0,0,0,0.65)',
+                : pve
+                  ? '0 2px 0 #12100e, inset 0 1px 0 #080d09'
+                  : '0 2px 0 #12100e, inset 0 1px 2px rgba(0,0,0,0.65)',
             }}
           >
             <div
-              className="absolute inset-0 origin-bottom transition-transform duration-150 will-change-transform"
-              style={{
-                transform: `scaleY(${fillRatio})`,
-                backgroundColor: skill.accent,
-                opacity: ready ? 0.36 : 0.16,
-              }}
+              className={
+                pve
+                  ? 'absolute inset-x-0 bottom-0 rounded-[2px]'
+                  : 'absolute inset-0 origin-bottom transition-transform duration-150 will-change-transform'
+              }
+              style={
+                pve
+                  ? {
+                      height: `${fillPct}%`,
+                      backgroundColor: `${skill.accent}${ready ? '5C' : '29'}`,
+                    }
+                  : {
+                      transform: `scaleY(${fillRatio})`,
+                      backgroundColor: skill.accent,
+                      opacity: ready ? 0.36 : 0.16,
+                    }
+              }
             />
             {isLocal ? (
               <span
