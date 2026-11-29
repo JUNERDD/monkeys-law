@@ -1,0 +1,191 @@
+.va-boss-anchor {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 1px max(8px, var(--sar)) 3px max(8px, var(--sal));
+  pointer-events: none;
+}
+.va-boss-anchor[data-dock='belt'] {
+  margin-block-end: var(--sab);
+}
+.va-boss-anchor[data-dock='arena'] {
+  margin-block-start: var(--sat);
+}
+.va-boss-ledger {
+  --boss-hp: #c96956;
+  --boss-hp-edge: #f5ab86;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  width: min(470px, 100%);
+  padding: 3px 10px 3px 3px;
+  color: #fff1d8;
+  background: #302a25;
+  border: 1px solid #997c55;
+  border-inline-start: 3px solid #bd955e;
+  border-radius: 3px 6px 3px 3px;
+  box-shadow: 0 2px #211b17;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.va-boss-anchor[data-dock='arena'] .va-boss-ledger {
+  width: min(584px, 100%);
+}
+.va-boss-ledger[data-enraged] {
+  --boss-hp: #d56a45;
+  --boss-hp-edge: #f6b97e;
+  border-inline-start-color: #f29b6b;
+}
+.va-boss-portrait {
+  display: grid;
+  place-items: center;
+  height: 39px;
+  overflow: hidden;
+  background: #b9a07b;
+  background: color-mix(in srgb, #c7ac85 87%, var(--boss-heraldry));
+  border: 1px solid #bf9c69;
+  border-radius: 2px 2px 6px 2px;
+}
+.va-boss-portrait img,
+.va-boss-portrait svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 37%;
+}
+.va-boss-portrait img {
+  transform: scale(1.19);
+  transform-origin: 50% 38%;
+}
+.va-boss-entry {
+  min-width: 0;
+}
+.va-boss-heading,
+.va-boss-vitals,
+.va-boss-state,
+.va-boss-rage {
+  display: flex;
+  align-items: center;
+}
+.va-boss-heading {
+  gap: 7px;
+}
+.va-boss-role {
+  flex: none;
+  padding-inline-end: 6px;
+  border-inline-end: 1px solid #8d7353;
+  color: #e8b98a;
+  font: 800 10px/1.15 var(--font-sans);
+  letter-spacing: 0.04em;
+}
+.va-boss-name,
+.va-boss-subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.va-boss-name {
+  color: #fff3dc;
+  font: 800 15px/1.15 var(--font-display);
+}
+.va-boss-subtitle {
+  flex: 0 4 auto;
+  color: #cbbaa0;
+  font: 600 11px/1.18 var(--font-sans);
+}
+.va-boss-state {
+  flex: none;
+  gap: 6px;
+  margin-inline-start: auto;
+  color: #e5c58e;
+  font: 750 10px/1.16 var(--font-sans);
+  white-space: nowrap;
+}
+.va-boss-state:empty {
+  display: none;
+}
+.va-boss-rage {
+  gap: 2px;
+  padding: 2px 4px;
+  color: #ffe4c0;
+  background: #85442f;
+  border-inline-start: 2px solid #e99a6d;
+}
+.va-boss-vitals {
+  gap: 8px;
+  margin-top: 3px;
+}
+.va-boss-track {
+  position: relative;
+  flex: 1;
+  height: 10px;
+  overflow: hidden;
+  background: #181716;
+  border: 1px solid #675444;
+  border-radius: 2px;
+}
+.va-boss-health-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: left;
+  background: var(--boss-hp);
+  border-block-start: 2px solid var(--boss-hp-edge);
+}
+.va-boss-notch {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: #3e3026;
+}
+.va-boss-count {
+  min-width: 6.6ch;
+  color: #f5e6ca;
+  font: 750 11px/1.16 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+.va-boss-anchor[data-dock='compact'] .va-boss-ledger {
+  grid-template-columns: 27px minmax(0, 1fr);
+  gap: 6px;
+  width: min(454px, 100%);
+  padding: 2px 6px 2px 2px;
+}
+.va-boss-anchor[data-dock='compact'] .va-boss-portrait {
+  height: 26px;
+}
+.va-boss-anchor[data-dock='compact'] .va-boss-heading,
+.va-boss-anchor[data-dock='compact'] .va-boss-state {
+  gap: 4px;
+}
+.va-boss-anchor[data-dock='compact'] .va-boss-name {
+  font-size: 11.5px;
+}
+.va-boss-anchor[data-dock='compact'] .va-boss-role,
+.va-boss-anchor[data-dock='compact'] .va-boss-state {
+  font-size: 9px;
+}
+.va-boss-anchor[data-dock='compact'] .va-boss-role {
+  padding-inline-end: 4px;
+}
+.va-boss-anchor[data-dock='compact'] .va-boss-vitals {
+  margin-top: 1px;
+}
+.va-boss-anchor[data-dock='compact'] .va-boss-track {
+  height: 6px;
+}
+.va-boss-anchor[data-dock='compact'] .va-boss-count {
+  font-size: 10px;
+}
+@media (max-width: 639px) {
+  .va-boss-subtitle {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .va-boss-health-fill {
+    transition: transform 140ms ease-out;
+  }
+}
