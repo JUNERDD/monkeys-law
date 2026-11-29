@@ -139,7 +139,12 @@ describe('App session lifecycle & B10/B11/B20 regression guards', () => {
         events: [
           { k: 'sfx', id: 'gong' },
           { k: 'voice', id: 'announce_boss_warning' },
-          { k: 'announce', text: 'Boss warning', tone: 'warning', voiceId: 'announce_boss_warning' },
+          {
+            k: 'announce',
+            text: 'Boss warning',
+            tone: 'warning',
+            voiceId: 'announce_boss_warning',
+          },
         ],
       }),
       expect.any(Number),

@@ -187,7 +187,10 @@ export function hasLobbyWarmupCombatHudChanged(
   return false;
 }
 
-export function handleIncomingSnapshot(deps: TransportCallbackDeps, incoming: ServerSnapshot): void {
+export function handleIncomingSnapshot(
+  deps: TransportCallbackDeps,
+  incoming: ServerSnapshot,
+): void {
   const { refs, sfx, interpolator, mergeServerPveProgress, pushToast } = deps;
   const lastSensory = refs.lastSensoryFrameRef.current;
   if (
