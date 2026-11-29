@@ -68,6 +68,7 @@ function createRichMockCtx(scale = 2) {
     strokeRect: vi.fn(),
     setLineDash: vi.fn(),
     drawImage: vi.fn(),
+    fillText: vi.fn(),
   };
   return ctx;
 }
@@ -186,6 +187,44 @@ describe('cel-vector entity craft, HiDPI sprite caching & VRAM release', () => {
     expect(TrackingOffscreenCanvas.instances.every((s) => s.width === 0 && s.height === 0)).toBe(
       true,
     );
+  });
+
+  it('draws a deployed spring mine with its stage icon and preserves custom entity glyphs', () => {
+    vi.stubGlobal('OffscreenCanvas', TrackingOffscreenCanvas);
+    const ctx = createRichMockCtx();
+    const stage = ctx as unknown as CanvasRenderingContext2D;
+    const mine: PackedEntity = {
+      id: 'eng_mine_1',
+      ownerModId: '__engine__',
+      kind: 'spring_mine',
+      tag: 'spring_mine',
+      x: 120,
+      y: 88,
+      vx: 0,
+      vy: 60,
+      radius: 16,
+      solid: false,
+      color: '#06B6D4',
+      emoji: '🌀',
+      ttl: 14,
+    };
+    drawStageItemIcon(stage, 'spring_mine', 12, 0);
+    const icon = TrackingOffscreenCanvas.instances[0]!;
+    const alphas: number[] = [];
+    ctx.drawImage.mockClear().mockImplementation(() => alphas.push(ctx.globalAlpha));
+    drawPropOrEntity(stage, mine, 0);
+    drawPropOrEntity(stage, { ...mine, phase: 'decay', ttl: 0.5 }, 13_500);
+    expect(TrackingOffscreenCanvas.instances).toEqual([icon]);
+    expect(ctx.drawImage.mock.calls.map(([surface]) => surface)).toEqual([icon, icon]);
+    expect(alphas).toEqual([1, 0.45]);
+    expect(ctx.setLineDash).toHaveBeenCalledWith([6, 4]);
+    expect(ctx.fillText).not.toHaveBeenCalled();
+
+    for (const overrides of [{ ownerModId: 'custom' }, { kind: 'gadget' }, { tag: 'custom' }]) {
+      drawPropOrEntity(stage, { ...mine, ...overrides }, 500);
+    }
+    expect(ctx.drawImage).toHaveBeenCalledTimes(2);
+    expect(ctx.fillText.mock.calls).toEqual(Array(3).fill(['🌀', 0, 1]));
   });
 
   it('keys equipped armory art by authored base weapon and reuses its sprite across poses', () => {

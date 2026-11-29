@@ -1,0 +1,54 @@
+.va-hero-dock-plaque {
+  border: 3px solid var(--ink-outline);
+  background-color: #19241d;
+  box-shadow:
+    0 4px 0 var(--ink-shadow),
+    inset 0 2px 0 #4e5545,
+    inset 0 -4px 0 #111914,
+    inset 0 0 0 1.5px #615844;
+}
+
+.va-hero-dock-plaque[data-local] {
+  background-color: #1d2a22;
+  box-shadow:
+    0 4px 0 var(--ink-shadow),
+    inset 0 2px 0 #61664f,
+    inset 0 -4px 0 #131c17,
+    inset 0 0 0 1.5px #9e893a;
+}
+
+.va-hero-dock-plaque[data-downed] {
+  background-color: #202722;
+  box-shadow:
+    0 4px 0 var(--ink-shadow),
+    inset 0 0 0 1.5px #58665b;
+}
+
+.va-hero-dock-damage {
+  -webkit-text-stroke: 3.2px #141110;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 #141110;
+}
+
+@keyframes va-hero-dock-star {
+  from {
+    transform: translateY(1px) scale(0.84);
+  }
+  45% {
+    transform: translateY(-1px) scale(1.18);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .va-hero-dock-star {
+    animation: va-hero-dock-star 220ms ease-out;
+  }
+
+  .va-hero-dock-ready-star {
+    display: inline-block;
+    animation: va-hero-dock-star 1.35s ease-in-out infinite;
+  }
+}

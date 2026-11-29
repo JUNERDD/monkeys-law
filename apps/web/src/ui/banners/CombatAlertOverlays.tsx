@@ -195,7 +195,7 @@ function CombatAlertOverlaysInner({
               <div
                 key={ev.id}
                 style={{ borderLeftColor: def.color }}
-                className="va-pop-in va-crest-plaque relative flex w-full max-w-md items-center gap-3 overflow-hidden rounded-xl border-l-4 px-3 py-2"
+                className="va-crest-plaque relative flex w-full max-w-md items-center gap-3 rounded-xl border-l-4 px-3 py-2"
               >
                 <ArtImage
                   src={def.artPath}
@@ -235,14 +235,20 @@ function CombatAlertOverlaysInner({
                   </p>
                 </div>
 
-                <div className="absolute inset-x-0 bottom-0 h-1.5 border-t border-[#181412] bg-[#0e1510]">
-                  <div
-                    className="h-full w-full origin-left transition-transform duration-150 ease-linear"
-                    style={{
-                      transform: `scaleX(${clampedProgress})`,
-                      background: `linear-gradient(90deg, ${def.color}, ${def.accentColor})`,
-                    }}
-                  />
+                {/* Keep the plaque's inner corner radius around just the bottom rail. */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-[var(--radius-xl)] overflow-hidden rounded-b-[calc(var(--radius-xl)-2.5px)]"
+                >
+                  <div className="absolute inset-x-0 bottom-0 h-1.5 border-t border-[#181412] bg-[#0e1510]">
+                    <div
+                      className="h-full transition-[width] duration-150 ease-linear"
+                      style={{
+                        width: `${clampedProgress * 100}%`,
+                        background: `linear-gradient(90deg, ${def.color}, ${def.accentColor})`,
+                      }}
+                    />
+                  </div>
                 </div>
               </div>
             );

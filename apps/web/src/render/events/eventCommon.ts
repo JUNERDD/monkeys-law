@@ -7,8 +7,9 @@ import { traceRegularPolygon } from '../canvasShapes.js';
 import {
   BEAM_TOP_FADE_SPAN,
   BEAM_VIEWPORT_PAD,
-  createTopEdgeTaperStyle,
-} from './entitySilhouettesBeams.js';
+  fillBeamColumn,
+  strokeBeamColumn,
+} from './beamTaper.js';
 
 export const EMPTY_LINE_DASH: number[] = [];
 const TELEGRAPH_BEAM_DASH: number[] = [12, 8];
@@ -133,10 +134,8 @@ export function drawEntityTelegraphOverlay(
       const colFadeEnd = Math.min(hh, colTop + BEAM_TOP_FADE_SPAN);
 
       ctx.globalAlpha = baseAlpha * (0.14 + progress * 0.2);
-      ctx.fillStyle = taperColumnTop
-        ? createTopEdgeTaperStyle(ctx, colTop, colFadeEnd, accent)
-        : accent;
-      ctx.fillRect(-hw, colTop, w, colH);
+      ctx.fillStyle = accent;
+      fillBeamColumn(ctx, -hw, colTop, w, colH, taperColumnTop ? colFadeEnd : colTop);
 
       ctx.globalAlpha = baseAlpha * (0.28 + progress * 0.28);
       if (shape === 'beam') {
@@ -145,10 +144,15 @@ export function drawEntityTelegraphOverlay(
         ctx.fillRect(-hw, -innerH * 0.5, w, innerH);
       } else if (shape === 'column') {
         const innerW = w * Math.max(0.08, progress);
-        ctx.fillStyle = taperColumnTop
-          ? createTopEdgeTaperStyle(ctx, colTop, colFadeEnd, '#FEF08A')
-          : '#FEF08A';
-        ctx.fillRect(-innerW * 0.5, colTop, innerW, colH);
+        ctx.fillStyle = '#FEF08A';
+        fillBeamColumn(
+          ctx,
+          -innerW * 0.5,
+          colTop,
+          innerW,
+          colH,
+          taperColumnTop ? colFadeEnd : colTop,
+        );
       } else {
         ctx.fillStyle = '#FEF08A';
         ctx.fillRect(-hw, hh - h * progress, w, h * progress);
@@ -187,13 +191,11 @@ export function drawEntityTelegraphOverlay(
       }
 
       ctx.globalAlpha = baseAlpha * clamp(pulse, 0.45, 0.95);
-      ctx.strokeStyle = taperColumnTop
-        ? createTopEdgeTaperStyle(ctx, colTop, colFadeEnd, accent)
-        : accent;
+      ctx.strokeStyle = accent;
       ctx.lineWidth = 3;
       ctx.setLineDash(TELEGRAPH_BEAM_DASH);
       ctx.lineDashOffset = -time * 48;
-      ctx.strokeRect(-hw, colTop, w, colH);
+      strokeBeamColumn(ctx, -hw, colTop, w, colH, taperColumnTop ? colFadeEnd : colTop);
       ctx.setLineDash(EMPTY_LINE_DASH);
 
       const b = Math.min(14, hw * 0.4, hh * 0.4);

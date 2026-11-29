@@ -8,6 +8,7 @@ import {
   CEL_INK,
 } from '../mascot/celArtStyle.js';
 import { drawTransformedParticle } from './particleDrawShapes.js';
+import { drawGradientFloatText } from './gradientFloatText.js';
 import { resolveParticleAtlasMeta } from './particlePresets.js';
 import type { PooledParticle } from './particlePresets.js';
 import { classifyFloatTextStyle } from './particleSpawner.js';
@@ -18,49 +19,12 @@ import type { FloatingText, Particle, WorldBounds } from './types.js';
 
 export { classifyFloatTextStyle };
 export type { FloatTextStyleKind };
-type FloatGradKind = 'gold' | 'heal' | 'damage';
 
 export type PooledFloatingText = FloatingText & {
   floatStyle?: FloatTextStyleKind;
   classifiedText?: string;
 };
 
-const floatTextGradsByCtx = new WeakMap<
-  CanvasRenderingContext2D,
-  Partial<Record<FloatGradKind, CanvasGradient>>
->();
-
-function getCachedFloatTextGradient(
-  ctx: CanvasRenderingContext2D,
-  kind: FloatGradKind,
-): CanvasGradient {
-  let cache = floatTextGradsByCtx.get(ctx);
-  if (!cache) {
-    cache = {};
-    floatTextGradsByCtx.set(ctx, cache);
-  }
-  const existing = cache[kind];
-  if (existing) return existing;
-
-  const grad = ctx.createLinearGradient(0, -13, 0, 12);
-  if (kind === 'gold') {
-    grad.addColorStop(0, '#FFF8B8');
-    grad.addColorStop(0.5, '#FFE14D');
-    grad.addColorStop(1, '#D97706');
-  } else if (kind === 'heal') {
-    grad.addColorStop(0, '#BBF7D0');
-    grad.addColorStop(1, '#16A34A');
-  } else {
-    grad.addColorStop(0, '#FFE14D');
-    grad.addColorStop(0.42, '#FF8C1A');
-    grad.addColorStop(1, '#E52222');
-  }
-  cache[kind] = grad;
-  return grad;
-}
-
-const ARCADE_DAMAGE_NUM_FONT =
-  '900 25px "Impact", "Arial Narrow", "Bricolage Grotesque", system-ui, sans-serif';
 const ARCADE_CALLOUT_FONT =
   '900 18px "Bricolage Grotesque", "Plus Jakarta Sans", "PingFang SC", system-ui, sans-serif';
 
@@ -268,13 +232,7 @@ function drawArcadeFloatingText(
 
   if (style !== 'callout') {
     ctx.scale(0.84 * pop, 1.08 * pop);
-    ctx.font = ARCADE_DAMAGE_NUM_FONT;
-    ctx.strokeStyle = '#141110';
-    ctx.lineWidth = 4.2;
-    ctx.strokeText(f.text, 1.5, 2.0);
-    ctx.strokeText(f.text, 0, 0);
-    ctx.fillStyle = getCachedFloatTextGradient(ctx, style);
-    ctx.fillText(f.text, 0, 0);
+    drawGradientFloatText(ctx, f.text, style);
   } else {
     ctx.scale(pop, pop);
     ctx.font = ARCADE_CALLOUT_FONT;

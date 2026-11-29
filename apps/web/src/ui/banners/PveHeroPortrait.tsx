@@ -23,42 +23,32 @@ export function PveHeroPortrait({
   eliminated = false,
 }: PveHeroPortraitProps): JSX.Element {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const alliedArchetype = enemyKind ? ENEMY_ARCHETYPES[enemyKind] : undefined;
-  if (alliedArchetype?.portraitPath && failedSrc !== alliedArchetype.portraitPath) {
-    return (
-      <div
-        data-testid="pve-allied-archetype-portrait"
-        className={`relative h-full w-full bg-[#2A221C] ${eliminated ? 'opacity-50 grayscale' : ''}`}
-        style={{
-          background: `radial-gradient(circle at 50% 34%, ${accentColor}44 0%, #2A221C 72%, #181412 100%)`,
-        }}
-      >
-        <img
-          {...resolveAssetImgProps(alliedArchetype.portraitPath)}
-          alt={name}
-          onError={() => setFailedSrc(alliedArchetype.portraitPath ?? null)}
-          className="h-full w-full object-contain"
-        />
-      </div>
-    );
-  }
+  const alliedPortrait = enemyKind ? ENEMY_ARCHETYPES[enemyKind]?.portraitPath : undefined;
   const challengerPortrait = CHALLENGER_ID_SET.has(fighterId)
     ? FIGHTER_BY_ID[fighterId]?.portraitPath
     : undefined;
-  if (challengerPortrait && failedSrc !== challengerPortrait) {
+  const showAlly = Boolean(alliedPortrait && failedSrc !== alliedPortrait);
+  const src = showAlly ? alliedPortrait : challengerPortrait;
+  const backdrop = (
+    <>
+      <rect x="0" y="0" width="48" height="48" fill="#2A221C" />
+      <path d="M0 0 H48 V22 Q24 16 0 24 Z" fill={accentColor} fillOpacity="0.28" />
+    </>
+  );
+  if (src && failedSrc !== src) {
     return (
       <div
-        data-testid="pve-challenger-portrait"
+        data-testid={showAlly ? 'pve-allied-archetype-portrait' : 'pve-challenger-portrait'}
         className={`relative h-full w-full bg-[#2A221C] ${eliminated ? 'opacity-50 grayscale' : ''}`}
-        style={{
-          background: `radial-gradient(circle at 50% 34%, ${accentColor}44 0%, #2A221C 72%, #181412 100%)`,
-        }}
       >
+        <svg aria-hidden="true" viewBox="0 0 48 48" className="absolute inset-0 h-full w-full">
+          {backdrop}
+        </svg>
         <img
-          {...resolveAssetImgProps(challengerPortrait)}
+          {...resolveAssetImgProps(src)}
           alt={name}
-          onError={() => setFailedSrc(challengerPortrait)}
-          className="h-full w-full object-cover"
+          onError={() => setFailedSrc(src)}
+          className={`relative h-full w-full ${showAlly ? 'object-contain' : 'object-cover'}`}
         />
       </div>
     );
@@ -71,9 +61,7 @@ export function PveHeroPortrait({
       viewBox="0 0 48 48"
       className="h-full w-full"
     >
-      {/* Flat 2-tone cel backdrop inside portrait frame */}
-      <rect x="0" y="0" width="48" height="48" fill="#2A221C" />
-      <path d="M0 0 H48 V22 Q24 16 0 24 Z" fill={accentColor} fillOpacity="0.28" />
+      {backdrop}
       <PveHeroFaceArt fighterId={fighterId} accentColor={accentColor} eliminated={eliminated} />
     </svg>
   );

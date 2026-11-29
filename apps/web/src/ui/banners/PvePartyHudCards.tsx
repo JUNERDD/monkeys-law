@@ -96,7 +96,7 @@ function PvePartyHeroCardInner({
         <div className="relative h-[54px] w-[54px] shrink-0">
           <div
             data-testid="pve-hero-portrait-frame"
-            className={`relative ml-[6px] mt-[2px] h-[48px] w-[48px] rounded-[6px] border-[3px] border-[#181412] bg-[#2A221C] shadow-[0_3px_0_#141110,0_5px_12px_rgba(0,0,0,0.45)] ${
+            className={`relative ml-[6px] mt-[2px] h-[48px] w-[48px] rounded-[6px] border-[3px] border-[#181412] bg-[#2A221C] shadow-[0_3px_0_#141110,0_5px_0_1px_rgba(0,0,0,0.23),0_7px_0_2px_rgba(0,0,0,0.10)] ${
               ultReady && isLocal ? 'va-ult-ready-pulse' : ''
             }`}
           >
@@ -154,8 +154,8 @@ function PvePartyHeroCardInner({
                 className="relative h-[11px] w-full overflow-hidden rounded-[3px] border-[2.5px] border-[#181412] bg-[#141110] shadow-[0_2px_0_rgba(20,17,16,0.75)]"
               >
                 <div
-                  className="relative h-full origin-left bg-[#34D399] transition-transform duration-150"
-                  style={{ transform: `scaleX(${Math.min(1, Math.max(0, reviveProgress))})` }}
+                  className="absolute inset-y-0 left-0 bg-[#34D399] transition-[width] duration-150 ease-out"
+                  style={{ width: `${Math.min(1, Math.max(0, reviveProgress)) * 100}%` }}
                 >
                   <div className="h-[3px] w-full bg-[#A7F3D0]/90" />
                 </div>
@@ -175,8 +175,8 @@ function PvePartyHeroCardInner({
                 }`}
               >
                 <div
-                  className="relative h-full w-full origin-left bg-[#E53935] transition-transform duration-150"
-                  style={{ transform: `scaleX(${hp / maxHp})` }}
+                  className="absolute inset-y-0 left-0 bg-[#E53935] transition-[width] duration-150 ease-out"
+                  style={{ width: `${(hp / maxHp) * 100}%` }}
                 >
                   <div className="h-[3px] w-full bg-[#FF8A80]/92" />
                 </div>
@@ -204,8 +204,8 @@ function PvePartyHeroCardInner({
                 className="relative h-[9px] w-[90%] overflow-hidden rounded-[3px] border-[2.5px] border-[#181412] bg-[#14191e] shadow-[0_2px_0_rgba(20,17,16,0.72)]"
               >
                 <div
-                  className="relative h-full w-full origin-left bg-[#29B6F6] transition-transform duration-150"
-                  style={{ transform: `scaleX(${mana / maxMana})` }}
+                  className="absolute inset-y-0 left-0 bg-[#29B6F6] transition-[width] duration-150 ease-out"
+                  style={{ width: `${(mana / maxMana) * 100}%` }}
                 >
                   <div className="h-[2.5px] w-full bg-[#81D4FA]/95" />
                 </div>
@@ -242,9 +242,9 @@ function PvePartyHeroCardInner({
               }`}
             >
               <div
-                className="relative h-full w-full origin-left transition-transform duration-150"
+                className="absolute inset-y-0 left-0 transition-[width] duration-150 ease-out"
                 style={{
-                  transform: `scaleX(${ultReady ? 1 : xpRatio})`,
+                  width: `${ultReady ? 100 : xpRatio * 100}%`,
                   backgroundColor: ultReady || !heroProg ? '#FFD54F' : '#BA68C8',
                 }}
               >

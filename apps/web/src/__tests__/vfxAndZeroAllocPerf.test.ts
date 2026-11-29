@@ -24,7 +24,8 @@ import {
 } from '../render/arena/particleSpriteAtlas.js';
 import { ParticleSystem } from '../render/arena/particleSystem.js';
 import { drawTaperedCelSlash } from '../render/arena/slashFxDraw.js';
-import { createTopEdgeTaperStyle } from '../render/events/entitySilhouettesBeams.js';
+import { fillBeamColumn, strokeBeamColumn } from '../render/events/beamTaper.js';
+import { drawLightningStrand } from '../render/events/lightningStrands.js';
 import { drawEventOrModEntity } from '../render/events/eventEntityDraw.js';
 import { drawEventOrModZone } from '../render/events/eventZoneDraw.js';
 import { clearHitFlashScratch } from '../render/mascot/hitFlashScratch.js';
@@ -527,8 +528,12 @@ describe('High-Precision Cel-Vector Combat VFX, 1024 Atlas, Decal Cache, Namepla
     expect(surfaces.some((s) => s.width === 512 && s.height === 256)).toBe(true);
     renderer.dispose();
 
-    // Sky lightning column extending into the top HUD band applies vertical top-edge taper gradients
+    // Exercise the game entry point for a column that reaches the HUD, including its visible forks.
     const beamMock = createMockCtx();
+    const createPattern = vi.fn(() => {
+      throw new Error('pattern submitted to the scene canvas');
+    });
+    Object.assign(beamMock.ctx, { createPattern });
     const lightningCol: PackedEntity = {
       id: 'boss-col-1',
       ownerModId: '__engine__',
@@ -551,58 +556,145 @@ describe('High-Precision Cel-Vector Combat VFX, 1024 Atlas, Decal Cache, Namepla
     };
     const viewport = { left: -400, right: 1200, top: -356, bottom: 720 };
     drawEventOrModEntity(beamMock.typedCtx, lightningCol, 1500, 'en', viewport, true);
-    expect(beamMock.ctx.createLinearGradient).toHaveBeenCalled();
+    expect(beamMock.ctx.setLineDash).toHaveBeenCalledWith([12, 8]);
+    expect(beamMock.ctx.clip).not.toHaveBeenCalled();
+    beamMock.ctx.ellipse.mockClear();
+    drawEventOrModEntity(
+      beamMock.typedCtx,
+      { ...lightningCol, phase: 'active' },
+      1600,
+      'en',
+      viewport,
+      true,
+    );
+    const ellipses: number[][] = beamMock.ctx.ellipse.mock.calls;
+    const hazeArcs = ellipses.filter(([, cy, , ry]) => cy === -134 && ry === 24);
+    expect(hazeArcs.length).toBeGreaterThan(2);
+    for (let i = 0; i < hazeArcs.length; i += 2) {
+      const right = hazeArcs[i]!,
+        left = hazeArcs[i + 1]!;
+      expect(right[5]! + left[6]!).toBeCloseTo(Math.PI);
+      expect(right[6]! + left[5]!).toBeCloseTo(Math.PI);
+    }
+    for (const phase of ['telegraph', 'active', 'decay'] as const) {
+      for (const bounds of [viewport, undefined]) {
+        drawEventOrModEntity(beamMock.typedCtx, { ...lightningCol, phase }, 1800, 'en', bounds);
+      }
+    }
+    expect(beamMock.ctx.clip).not.toHaveBeenCalled();
+    expect(beamMock.ctx.stroke).toHaveBeenCalled();
+    expect(createPattern).not.toHaveBeenCalled();
+    expect(beamMock.ctx.drawImage).not.toHaveBeenCalled();
+    expect(beamMock.ctx.createRadialGradient).not.toHaveBeenCalled();
+    expect(beamMock.ctx.createLinearGradient).not.toHaveBeenCalled();
   });
 
-  it('caches createTopEdgeTaperStyle gradients per context with 4px quantization and bounded <=64 eviction', () => {
-    const createGradSpy = () => vi.fn(() => ({ addColorStop: vi.fn() }));
-    const mockA = createMockCtx();
-    mockA.ctx.createLinearGradient = createGradSpy();
-    const mockB = createMockCtx();
-    mockB.ctx.createLinearGradient = createGradSpy();
-
-    // Degenerate span falls back to solidColor with zero gradient allocation
-    expect(createTopEdgeTaperStyle(mockA.typedCtx, 100, 101, '#38BDF8')).toBe('#38BDF8');
-    expect(mockA.ctx.createLinearGradient).not.toHaveBeenCalled();
-
-    // Exact hit and same 4px quantization bucket reuse the identical CanvasGradient instance
-    const g1 = createTopEdgeTaperStyle(mockA.typedCtx, -356, -272, '#38BDF8');
-    const g2 = createTopEdgeTaperStyle(mockA.typedCtx, -356, -272, '#38BDF8');
-    const g3 = createTopEdgeTaperStyle(mockA.typedCtx, -355.2, -271.4, '#38BDF8');
-    expect(g2).toBe(g1);
-    expect(g3).toBe(g1);
-    expect(mockA.ctx.createLinearGradient).toHaveBeenCalledTimes(1);
-
-    // Distinct color or distinct 4px bucket allocates and caches separately
-    const gColor = createTopEdgeTaperStyle(mockA.typedCtx, -356, -272, '#FEF08A');
-    const gBucket = createTopEdgeTaperStyle(mockA.typedCtx, -348, -264, '#38BDF8');
-    expect(gColor).not.toBe(g1);
-    expect(gBucket).not.toBe(g1);
-    expect(mockA.ctx.createLinearGradient).toHaveBeenCalledTimes(3);
-
-    // Separate CanvasRenderingContext2D has isolated WeakMap cache
-    const gOtherCtx = createTopEdgeTaperStyle(mockB.typedCtx, -356, -272, '#38BDF8');
-    expect(gOtherCtx).not.toBe(g1);
-    expect(mockB.ctx.createLinearGradient).toHaveBeenCalledTimes(1);
-
-    // Bounded cap (<= 64 entries) evicts oldest entry on the 65th unique key
-    const mockCap = createMockCtx();
-    mockCap.ctx.createLinearGradient = createGradSpy();
-    const first = createTopEdgeTaperStyle(mockCap.typedCtx, 0, 84, '#38BDF8');
-    for (let i = 1; i < 64; i++) {
-      createTopEdgeTaperStyle(mockCap.typedCtx, i * 4, i * 4 + 84, '#38BDF8');
+  it('fades only the top of a telegraph and preserves the dash phase on both sides', () => {
+    const rects: { y: number; end: number; alpha: number }[] = [];
+    const paths: { start: number[]; end: number[]; dash: number; alpha: number; cap: string }[] =
+      [];
+    let points: number[][] = [];
+    const scene = {
+      ...createMockCtx().ctx,
+      globalAlpha: 0.64,
+      lineDashOffset: -21,
+      lineCap: 'round',
+      fillRect(_x: number, y: number, _w: number, h: number) {
+        rects.push({ y, end: y + h, alpha: this.globalAlpha });
+      },
+      beginPath() {
+        points = [];
+      },
+      moveTo(x: number, y: number) {
+        points.push([x, y]);
+      },
+      lineTo(x: number, y: number) {
+        points.push([x, y]);
+      },
+      stroke() {
+        paths.push({
+          start: points[0]!,
+          end: points.at(-1)!,
+          dash: this.lineDashOffset,
+          alpha: this.globalAlpha,
+          cap: this.lineCap,
+        });
+      },
+    };
+    const ctx = scene as unknown as CanvasRenderingContext2D;
+    fillBeamColumn(ctx, -40, -240, 80, 800, -156);
+    expect(rects).toHaveLength(5);
+    expect(rects[0]!.y).toBeCloseTo(-240 + 84 * 0.24);
+    expect(rects.map(({ alpha }) => alpha)).toEqual([0.08, 0.24, 0.4, 0.56, 0.64]);
+    for (let i = 1; i < rects.length; i++) expect(rects[i]!.y).toBeCloseTo(rects[i - 1]!.end);
+    expect(rects[4]).toEqual({ y: -156, end: 560, alpha: 0.64 });
+    strokeBeamColumn(ctx, -40, -240, 80, 800, -156);
+    for (const path of paths) {
+      const [x, y] = path.start;
+      const perimeterDistance = x === 40 ? 80 + y! + 240 : 160 + 800 + 560 - y!;
+      expect(path.dash).toBeCloseTo(-21 + perimeterDistance);
+      expect(path.cap).toBe(path.alpha === 0.64 ? 'round' : 'butt');
     }
-    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(64);
-    expect(createTopEdgeTaperStyle(mockCap.typedCtx, 0, 84, '#38BDF8')).toBe(first);
-    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(64);
+    expect(paths.filter((path) => path.alpha === 0.64)).toEqual([
+      { start: [40, -156], end: [-40, -156], dash: 143, alpha: 0.64, cap: 'round' },
+    ]);
+    expect(scene.globalAlpha).toBe(0.64);
+    expect(scene.lineDashOffset).toBe(-21);
+    expect(scene.clip).not.toHaveBeenCalled();
+  });
 
-    // 65th unique key evicts key 0
-    const latest = createTopEdgeTaperStyle(mockCap.typedCtx, 64 * 4, 64 * 4 + 84, '#38BDF8');
-    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(65);
-    expect(createTopEdgeTaperStyle(mockCap.typedCtx, 64 * 4, 64 * 4 + 84, '#38BDF8')).toBe(latest);
-    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(65);
-    const evictedRebuilt = createTopEdgeTaperStyle(mockCap.typedCtx, 0, 84, '#38BDF8');
-    expect(evictedRebuilt).not.toBe(first);
-    expect(mockCap.ctx.createLinearGradient).toHaveBeenCalledTimes(66);
+  it('submits only intersecting bolt segments and keeps full-bright branches outside the fade', () => {
+    const strokes: { color: string; alpha: number; width: number; ys: number[] }[] = [];
+    let ys: number[] = [];
+    const scene = {
+      ...createMockCtx().ctx,
+      beginPath() {
+        ys = [];
+      },
+      moveTo(_x: number, y: number) {
+        ys.push(y);
+      },
+      lineTo(_x: number, y: number) {
+        ys.push(y);
+      },
+      stroke() {
+        strokes.push({
+          color: this.strokeStyle,
+          alpha: this.globalAlpha,
+          width: this.lineWidth,
+          ys: [...ys],
+        });
+      },
+    };
+    const ctx = scene as unknown as CanvasRenderingContext2D;
+    const xs = Float32Array.of(0, -3, 8, 0);
+    drawLightningStrand(
+      ctx,
+      xs,
+      Float32Array.of(12, 180, 270, 420),
+      3,
+      8.8,
+      2.8,
+      0.8,
+      false,
+      0,
+      84,
+    );
+    const cores = strokes.filter((s) => s.color === '#FFFDF5');
+    expect(cores).toHaveLength(5);
+    expect(cores[0]!.alpha).toBeCloseTo(0.8 * 0.98 * 0.125);
+    expect(cores.slice(0, -1).every((s) => Math.max(...s.ys) <= 84)).toBe(true);
+    expect(cores.at(-1)!.ys.slice(-3)).toEqual([180, 270, 420]);
+    expect(cores.at(-1)!.alpha).toBeCloseTo(0.8 * 0.98);
+    // Only the natural end in the visible part of this strand needs its three round caps.
+    expect(scene.arc).toHaveBeenCalledTimes(3);
+    expect(scene.clip).not.toHaveBeenCalled();
+    strokes.length = 0;
+    scene.clip.mockClear();
+    drawLightningStrand(ctx, xs, Float32Array.of(180, 205, 245), 2, 8.8, 2.8, 0.8, true, 0, 84);
+    expect(strokes.map((p) => p.color)).toEqual(['#181412', '#38BDF8', '#FFFDF5']);
+    expect(strokes.map((p) => p.alpha)).toEqual([0.8 * 0.92, 0.8 * 0.95, 0.8 * 0.98]);
+    expect(strokes.every((s) => s.ys.length === 3)).toBe(true);
+    expect(scene.clip).not.toHaveBeenCalled();
   });
 });

@@ -155,7 +155,8 @@ export function getParticleSpriteAtlas(): ParticleAtlasSurface | null {
           width: PARTICLE_ATLAS_SIZE,
           height: PARTICLE_ATLAS_SIZE,
         });
-    const ctx = surface.getContext('2d');
+    // Rasterize this immutable sheet up front so the first combat blit only uploads pixels.
+    const ctx = surface.getContext('2d', { willReadFrequently: true });
     if (!isCapableBakingCtx(ctx)) {
       surface.width = 0;
       surface.height = 0;

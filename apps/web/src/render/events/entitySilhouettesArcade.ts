@@ -2,36 +2,12 @@ import { CANVAS_GOLD, CANVAS_INK } from '../arenaTheme.js';
 import { traceRegularPolygon } from '../canvasShapes.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
 
-const MAX_ARCADE_GRAD_CACHE = 24;
 const BALL_TRAIL_MULTS = [-0.48, 0, 0.48] as const;
 const BALL_HOLE_SPECS: readonly (readonly [number, number, number])[] = [
   [0.16, -0.22, 0.14],
   [0.42, -0.04, 0.14],
   [0.1, 0.16, 0.16],
 ];
-const arcadeGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<number, CanvasGradient>>();
-
-function getCachedBowlingBallGrad(ctx: CanvasRenderingContext2D, r: number): CanvasGradient {
-  let cache = arcadeGradCacheByCtx.get(ctx);
-  if (!cache) {
-    cache = new Map();
-    arcadeGradCacheByCtx.set(ctx, cache);
-  }
-  const key = Math.max(4, Math.round(r * 2));
-  const existing = cache.get(key);
-  if (existing) return existing;
-  if (cache.size >= MAX_ARCADE_GRAD_CACHE) {
-    const oldest = cache.keys().next().value;
-    if (oldest !== undefined) cache.delete(oldest);
-  }
-  const ballGrad = ctx.createRadialGradient(-r * 0.32, -r * 0.32, r * 0.12, 0, 0, r);
-  ballGrad.addColorStop(0, '#6366F1');
-  ballGrad.addColorStop(0.45, '#1E1B4B');
-  ballGrad.addColorStop(1, '#09090B');
-  cache.set(key, ballGrad);
-  return ballGrad;
-}
-
 export const drawPinballBumperSilhouette: EntitySilhouetteDrawer = (
   ctx,
   ent,
@@ -187,13 +163,22 @@ export const drawBowlingBallSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, t
 
   ctx.save();
   ctx.rotate(spin);
-  ctx.fillStyle = getCachedBowlingBallGrad(ctx, r);
+  ctx.fillStyle = '#09090B';
   ctx.strokeStyle = CANVAS_INK;
   ctx.lineWidth = 3.2;
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+
+  ctx.fillStyle = '#1E1B4B';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.13, -r * 0.17, r * 0.76, r * 0.71, -0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#6366F1';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.34, -r * 0.34, r * 0.38, r * 0.24, -0.65, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
   ctx.beginPath();

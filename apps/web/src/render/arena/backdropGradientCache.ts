@@ -1,13 +1,20 @@
 import type { MapId } from '@monkeys-law/shared';
 import type { MapVisualTheme } from '../arenaTheme.js';
+import { createOffscreen2d, releaseOffscreenSurface } from './beltCanvasUtils.js';
+
+interface Vignette {
+  width: number;
+  height: number;
+  color: string;
+  image: CanvasImageSource | null;
+  fallback: CanvasGradient | null;
+}
 
 interface BackdropGradientCache {
   skyKey: string;
   skyGrad: CanvasGradient | null;
-  vigKey: string;
-  vigGrad: CanvasGradient | null;
-  dangerKey: string;
-  dangerGrad: CanvasGradient | null;
+  backdrop?: Vignette;
+  danger?: Vignette;
 }
 
 const backdropGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, BackdropGradientCache>();
@@ -15,17 +22,17 @@ const backdropGradCacheByCtx = new WeakMap<CanvasRenderingContext2D, BackdropGra
 function getGradCache(ctx: CanvasRenderingContext2D): BackdropGradientCache {
   let entry = backdropGradCacheByCtx.get(ctx);
   if (!entry) {
-    entry = {
-      skyKey: '',
-      skyGrad: null,
-      vigKey: '',
-      vigGrad: null,
-      dangerKey: '',
-      dangerGrad: null,
-    };
+    entry = { skyKey: '', skyGrad: null };
     backdropGradCacheByCtx.set(ctx, entry);
   }
   return entry;
+}
+
+export function clearBackdropGradients(ctx: CanvasRenderingContext2D): void {
+  const cache = backdropGradCacheByCtx.get(ctx);
+  releaseOffscreenSurface(cache?.backdrop?.image ?? undefined);
+  releaseOffscreenSurface(cache?.danger?.image ?? undefined);
+  backdropGradCacheByCtx.delete(ctx);
 }
 
 export function getCachedSkyGradient(
@@ -48,56 +55,64 @@ export function getCachedSkyGradient(
   return grad;
 }
 
-export function getCachedVignetteGradient(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  mapId: MapId,
-  vignetteEdge: string,
-): CanvasGradient {
-  const cache = getGradCache(ctx);
-  const key = `${mapId}:${width}x${height}`;
-  if (cache.vigGrad && cache.vigKey === key) {
-    return cache.vigGrad;
-  }
-  const grad = ctx.createRadialGradient(
-    width * 0.5,
-    height * 0.5,
-    Math.min(width, height) * 0.34,
-    width * 0.5,
-    height * 0.5,
-    Math.max(width, height) * 0.74,
-  );
-  grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  grad.addColorStop(1, vignetteEdge);
-  cache.vigKey = key;
-  cache.vigGrad = grad;
-  return grad;
-}
+const DANGER_COLOR = 'rgb(212, 59, 24)';
 
-export function getCachedDangerGradient(
+export function drawCachedVignette(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-): CanvasGradient {
+  edgeColor?: string,
+): void {
+  if (width <= 0 || height <= 0) return;
+  const kind = edgeColor === undefined ? 'danger' : 'backdrop';
+  const color = edgeColor ?? DANGER_COLOR;
   const cache = getGradCache(ctx);
-  const key = `${width}x${height}`;
-  if (cache.dangerGrad && cache.dangerKey === key) {
-    return cache.dangerGrad;
+  let entry = cache[kind];
+  if (!entry || width !== entry.width || height !== entry.height || color !== entry.color) {
+    releaseOffscreenSurface(entry?.image ?? undefined);
+    // This smooth, screen-space mask has no sharp edges. Keep at most two small masks per arena.
+    const scale = Math.min(1, 512 / Math.max(width, height));
+    const w = Math.max(1, Math.round(width * scale));
+    const h = Math.max(1, Math.round(height * scale));
+    const off =
+      typeof ctx.drawImage === 'function'
+        ? createOffscreen2d(w, h, { willReadFrequently: true })
+        : null;
+    const canBake =
+      off &&
+      typeof off.ctx.createRadialGradient === 'function' &&
+      typeof off.ctx.fillRect === 'function';
+    const paint = canBake ? off.ctx : ctx;
+    const paintW = canBake ? w : width;
+    const paintH = canBake ? h : height;
+    const inner = Math.min(paintW, paintH) * (kind === 'danger' ? 0.44 : 0.34);
+    const outer =
+      kind === 'danger' ? Math.hypot(paintW, paintH) * 0.6 : Math.max(paintW, paintH) * 0.74;
+    const x = paintW / 2;
+    const y = paintH / 2;
+    const grad = paint.createRadialGradient(x, y, inner, x, y, outer);
+    grad.addColorStop(0, kind === 'danger' ? 'rgba(212, 59, 24, 0)' : 'rgba(0, 0, 0, 0)');
+    grad.addColorStop(1, color);
+    if (canBake) {
+      paint.fillStyle = grad;
+      paint.fillRect(0, 0, paintW, paintH);
+    } else {
+      releaseOffscreenSurface(off?.surface);
+    }
+    entry = {
+      width,
+      height,
+      color,
+      image: canBake ? off.surface : null,
+      fallback: canBake ? null : grad,
+    };
+    cache[kind] = entry;
   }
-  const outerR = Math.hypot(width, height) * 0.6;
-  const innerR = Math.min(width, height) * 0.44;
-  const grad = ctx.createRadialGradient(
-    width * 0.5,
-    height * 0.5,
-    innerR,
-    width * 0.5,
-    height * 0.5,
-    outerR,
-  );
-  grad.addColorStop(0, 'rgba(212, 59, 24, 0)');
-  grad.addColorStop(1, 'rgba(212, 59, 24, 1)');
-  cache.dangerKey = key;
-  cache.dangerGrad = grad;
-  return grad;
+
+  if (entry.image) {
+    ctx.drawImage(entry.image, 0, 0, width, height);
+  } else if (entry.fallback) {
+    ctx.fillStyle = entry.fallback;
+    ctx.fillRect(0, 0, width, height);
+  }
 }
