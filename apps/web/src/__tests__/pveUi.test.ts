@@ -186,7 +186,20 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
         onPlayNarration: () => {},
       }),
     );
-    expect(resolveStoryCgBackdrop('ch1_crownhold_keep')).toBe('/art/story/cg-crownlands.webp');
+    expect(resolveStoryCgBackdrop('ch1_crownhold_keep')).toBe(
+      '/art/story/cg-crownhold-gallery.webp',
+    );
+    const keepBriefing = renderWithLocale(
+      'en',
+      createElement(StoryBriefingModal, {
+        pveState: makePveState({ missionId: 'ch1_crownhold_keep', chapterNumber: 1 }),
+        timeLeftSec: 28,
+        isHost: true,
+        onAdvanceStory: () => {},
+        onSkipStory: () => {},
+      }),
+    );
+    expect(keepBriefing).toContain('/art/story/cg-crownhold-gallery.webp');
     expect(resolveStoryCgBackdrop('ch2_emerald_canopy')).toBe('/art/story/cg-crownlands.webp');
     expect(resolveStoryCgBackdrop('ch3_sky_citadel')).toBe('/art/story/cg-high-peaks.webp');
     expect(resolveStoryCgBackdrop('ch5_magma_foundry')).toBe('/art/story/cg-iron-crypt.webp');
@@ -1836,11 +1849,18 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
           { ...baseHero, id: 'p4', name: 'PeachyBot', color: '#38BDF8', level: 36 },
         ],
         pveState: makePveState({ stageStyle: 'belt_scroll', partyGold: 270 }),
-        resolvedLocalId: 'p1',
+        resolvedLocalId: 'p3',
       }),
     );
 
-    expect(partyHtml).toContain('sm:grid-cols-4');
+    expect(partyHtml.match(/data-testid="pve-hero-card-p[1-4]"/g)).toEqual([
+      'data-testid="pve-hero-card-p3"',
+      'data-testid="pve-hero-card-p1"',
+      'data-testid="pve-hero-card-p2"',
+      'data-testid="pve-hero-card-p4"',
+    ]);
+    expect(partyHtml).toContain('aria-label="GoliathBot &lt;3&gt; · YOU"');
+    expect(partyHtml.match(/data-testid="pve-hero-gold-row"/g)).toHaveLength(1);
     expect(partyHtml).toContain('ZestySlammer &lt;1&gt;');
     expect(partyHtml).toContain('VoltBot &lt;2&gt;');
     expect(partyHtml).toContain('GoliathBot &lt;3&gt;');
@@ -1851,8 +1871,8 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
     expect(partyHtml).not.toContain('NADA');
     expect(partyHtml).toContain('270');
     expect(partyHtml).not.toContain('va-pve-hero-card');
-    expect(partyHtml).toContain('data-testid="pve-hero-cel-portrait"');
-    expect(partyHtml).not.toContain('<img ');
+    expect(partyHtml).toContain('src="/art/fighters/fighter-bramble.webp"');
+    expect(partyHtml).toContain('alt="ZestySlammer"');
 
     const goHtml = renderWithLocale(
       'en',
@@ -1867,7 +1887,8 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
         },
       }),
     );
-    expect(goHtml).toContain('va-cel-go-pulse');
+    expect(goHtml).toContain('data-direction="right"');
+    expect(goHtml).toContain('role="status"');
     expect(goHtml).toContain('GO! ➔');
 
     // Duplicate "GO! ➔ ADVANCE!" toast pill is suppressed while the hand-inked GO! arrow is visible
@@ -1891,13 +1912,26 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
             totalZones: 3,
           },
         }),
-        arenaEvents: [],
+        arenaEvents: [
+          {
+            id: 'storm',
+            kind: 'lightning_storm',
+            phase: 'telegraph',
+            progress: 0.5,
+            timeLeftSec: 2,
+          },
+        ],
         toasts: [{ id: 1, text: 'GO! ➔ ADVANCE!', tone: 'hype', icon: '➡️' }],
         connectionState: 'connected',
         errorBanner: null,
         onDismissError: () => undefined,
       }),
     );
+    expect(suppressedToastHtml).toContain('src="/art/events/thunderstrike.webp"');
+    expect(suppressedToastHtml).toContain('Thunderstorm Strike');
+    expect(suppressedToastHtml).toContain('INCOMING');
+    expect(suppressedToastHtml).toContain('2s');
+    expect(suppressedToastHtml).toContain('data-testid="go-arrow-banner"');
     expect(suppressedToastHtml).not.toContain('data-testid="combat-toast-banner"');
     expect(suppressedToastHtml).not.toContain('ADVANCE!');
 

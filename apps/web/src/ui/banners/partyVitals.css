@@ -1,0 +1,77 @@
+.va-party-vitals {
+  margin-top: 4px;
+}
+.va-party-health,
+.va-party-secondary,
+.va-party-revival {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.va-party-health > span {
+  color: #f8e9d1;
+  white-space: nowrap;
+  font: 700 10px/1 var(--font-display);
+}
+.va-party-hp-max {
+  color: #dfcdb0;
+}
+.va-party-member:not([aria-current]) .va-party-hp-max {
+  display: none;
+}
+.va-party-secondary {
+  margin-top: 3px;
+}
+.va-party-secondary > span {
+  color: #d5c4a9;
+  font: 700 8px/1 var(--font-sans);
+}
+.va-party-revival {
+  color: #acf0c5;
+  font: 800 10px/1.2 var(--font-display);
+}
+.va-party-meter {
+  flex: 1;
+  overflow: hidden;
+  min-width: 5px;
+  background: #131612;
+  border-radius: 1px;
+}
+.va-party-meter i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left;
+  background: var(--fill);
+}
+.va-party-hp {
+  --fill: #e98670;
+  height: 6px;
+}
+:where(.va-party-member[aria-current='true']) .va-party-hp {
+  height: 8px;
+}
+.va-party-vitals[data-low-hp] .va-party-hp {
+  --fill: #ff5a4a;
+  outline: 1px solid #e89675;
+}
+.va-party-mp {
+  --fill: #87c5c9;
+  height: 4px;
+}
+.va-party-xp {
+  --fill: #c2a2c2;
+  height: 4px;
+}
+.va-party-vitals[data-ready] .va-party-xp {
+  --fill: #ffce59;
+  outline: 1px solid #e4ab4a;
+}
+.va-party-vitals[data-ready] .va-party-secondary > span:last-of-type {
+  color: #ffdc8e;
+  font-weight: 800;
+}
+.va-party-revive {
+  --fill: #93d9a3;
+  height: 5px;
+}

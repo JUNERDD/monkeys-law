@@ -7,11 +7,13 @@ import { pickBilingualText } from '../../i18n/serverText.js';
 import type { ConnectionState } from '../../transport/GameTransport.js';
 import { ArenaIcon } from '../icons.js';
 import { ToastGlyph } from '../icons/hudEmblems.js';
+import { PveEventEmblem } from './PveEventNotice.js';
 import { TONE_META } from './combatAlertHelpers.js';
 import type { AnnouncementToast } from './combatAlertHelpers.js';
 
 export interface CombatAlertCompactTickerProps {
   readonly phase: GamePhase;
+  readonly isBeltScrollHud?: boolean;
   readonly hasActiveBoss: boolean;
   readonly suddenDeath: boolean;
   readonly hasOracleProphecy: boolean;
@@ -30,6 +32,7 @@ export interface CombatAlertCompactTickerProps {
  */
 export const CombatAlertCompactTicker = memo(function CombatAlertCompactTicker({
   phase,
+  isBeltScrollHud = false,
   hasActiveBoss,
   suddenDeath,
   hasOracleProphecy,
@@ -78,7 +81,8 @@ export const CombatAlertCompactTicker = memo(function CombatAlertCompactTicker({
       {hasTickerContent && (
         <div
           data-testid="combat-alert-compact-ticker"
-          className="relative flex h-7 max-w-[min(94vw,680px)] items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full border-[2px] border-[#181412] bg-[#131d17]/95 px-2.5 text-[10.5px] font-extrabold text-[#F5F7F0] shadow-[0_2px_0_#12100e]"
+          data-belt={isBeltScrollHud || undefined}
+          className="va-combat-compact-ticker relative flex h-7 max-w-[min(94vw,680px)] items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full border-[2px] border-[#181412] bg-[#131d17]/95 px-2.5 text-[10.5px] font-extrabold text-[#F5F7F0] shadow-[0_2px_0_#12100e]"
         >
           {showSuddenDeath && (
             <span
@@ -93,13 +97,18 @@ export const CombatAlertCompactTicker = memo(function CombatAlertCompactTicker({
           {primaryEvent && primaryEventDef && primaryEventText && (
             <span
               data-testid="compact-event-chip"
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border-[1.5px] border-[#181412] bg-[#1b2920] px-1.5 py-0.5 text-[9.5px] font-black leading-none"
+              data-belt={isBeltScrollHud || undefined}
+              className="va-combat-compact-event inline-flex shrink-0 items-center gap-1 rounded-full border-[1.5px] border-[#181412] bg-[#1b2920] px-1.5 py-0.5 text-[9.5px] font-black leading-none"
             >
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 shrink-0 rounded-full border border-[#181412]"
-                style={{ backgroundColor: primaryEventDef.color }}
-              />
+              {isBeltScrollHud ? (
+                <PveEventEmblem kind={primaryEvent.kind} />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full border border-[#181412]"
+                  style={{ backgroundColor: primaryEventDef.color }}
+                />
+              )}
               <span className="max-w-[116px] truncate text-[#FFFDF5]">{primaryEventText.name}</span>
               <span
                 className="text-[8.5px] font-black uppercase"

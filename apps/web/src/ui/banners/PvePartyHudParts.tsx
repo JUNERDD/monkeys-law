@@ -1,55 +1,14 @@
 import type { CompanionId } from '@monkeys-law/shared';
 import type { JSX } from 'react';
+import { ArenaIcon } from '../icons.js';
 import { CompanionGlyph } from '../icons/hudEmblems.js';
 
 export { PveHeroPortrait, type PveHeroPortraitProps } from './PveHeroPortrait.js';
 
 export type HeroMedallionKind = 'titan' | 'tonic' | 'potion' | 'companion' | 'weapon' | 'empty';
 
-export function PortraitCornerFiligree(): JSX.Element {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 64 64"
-      className="pointer-events-none absolute -inset-[5px] z-10 h-[58px] w-[58px] overflow-visible"
-    >
-      <path
-        d="M46 6 C53 4, 59 7, 58 14 C57 19, 53 20, 52 16"
-        fill="none"
-        stroke="#181412"
-        strokeWidth="3.6"
-        strokeLinecap="round"
-      />
-      <path
-        d="M46 6 C53 4, 59 7, 58 14 C57 19, 53 20, 52 16"
-        fill="none"
-        stroke="#C89B54"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M57 44 C60 51, 56 58, 48 57 C44 56, 43 53, 46 51"
-        fill="none"
-        stroke="#181412"
-        strokeWidth="3.6"
-        strokeLinecap="round"
-      />
-      <path
-        d="M57 44 C60 51, 56 58, 48 57 C44 56, 43 53, 46 51"
-        fill="none"
-        stroke="#A97B3E"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
-      <circle cx="32" cy="5.5" r="2.1" fill="#D4A44A" stroke="#181412" strokeWidth="1.4" />
-      <circle cx="56.5" cy="30" r="1.9" fill="#B5833F" stroke="#181412" strokeWidth="1.4" />
-    </svg>
-  );
-}
-
 export interface ActiveItemMedallionProps {
   readonly kind: HeroMedallionKind;
-  readonly accentColor: string;
   readonly count?: number;
   readonly companionId?: CompanionId | null;
   readonly companionEmoji?: string | null;
@@ -196,7 +155,6 @@ function MedallionInnerArt({
 
 export function ActiveItemMedallion({
   kind,
-  accentColor,
   count = 0,
   companionId = null,
   companionEmoji = null,
@@ -205,42 +163,61 @@ export function ActiveItemMedallion({
   return (
     <div
       data-testid="pve-hero-medallion"
+      role="img"
       title={label}
       aria-label={label}
-      className={`absolute -bottom-2 -left-2 z-20 flex h-[30px] w-[30px] items-center justify-center rounded-full border-[2.5px] border-[#181412] shadow-[0_2.5px_0_#141110] ${
-        kind === 'titan' ? 'animate-pulse' : ''
-      }`}
-      style={{ backgroundColor: accentColor }}
+      className="va-party-item"
+      data-empty={kind === 'empty' || undefined}
     >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 38 38"
-        className="pointer-events-none absolute -inset-[4px] h-[38px] w-[38px] overflow-visible"
-      >
-        <path
-          d="M5 29 C1 33, 5 37, 10 34 M33 29 C37 33, 33 37, 28 34"
-          fill="none"
-          stroke="#181412"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-        />
-        <path
-          d="M5 29 C1 33, 5 37, 10 34 M33 29 C37 33, 33 37, 28 34"
-          fill="none"
-          stroke="#9E733B"
-          strokeWidth="1.1"
-          strokeLinecap="round"
-        />
-      </svg>
-      <div className="relative z-10 flex h-[22px] w-[22px] items-center justify-center rounded-full border-[2px] border-[#181412] bg-[#261E19]">
-        <MedallionInnerArt kind={kind} companionId={companionId} companionEmoji={companionEmoji} />
-      </div>
-      {count > 1 && (
-        <span className="absolute -bottom-1 -right-1 z-20 flex h-[14px] min-w-[14px] items-center justify-center rounded-full border-[1.5px] border-[#181412] bg-[#FFD54F] px-0.5 text-[8.5px] font-black leading-none tabular-nums text-[#181412]">
-          {count}
+      <MedallionInnerArt kind={kind} companionId={companionId} companionEmoji={companionEmoji} />
+      {count > 1 && <span className="va-party-item-count">{count}</span>}
+    </div>
+  );
+}
+
+interface CompactItemMedallionProps {
+  readonly playerId: string;
+  readonly potions: number;
+  readonly tonics: number;
+  readonly companionId: CompanionId | null;
+  readonly companionEmoji: string | null;
+  readonly label: string;
+}
+
+export function CompactItemMedallion({
+  playerId,
+  potions,
+  tonics,
+  companionId,
+  companionEmoji,
+  label,
+}: CompactItemMedallionProps): JSX.Element {
+  return (
+    <span
+      data-testid="pve-hero-medallion"
+      role="img"
+      className="va-party-compact-items"
+      title={label}
+      aria-label={label}
+    >
+      {potions > 0 && (
+        <span data-testid={`pve-compact-potions-${playerId}`} className="text-[#f3ac95]">
+          <ArenaIcon name="potion" size={10} />
+          {potions}
         </span>
       )}
-    </div>
+      {tonics > 0 && (
+        <span data-testid={`pve-compact-tonics-${playerId}`} className="text-[#edd18b]">
+          <ArenaIcon name="tonic" size={10} />
+          {tonics}
+        </span>
+      )}
+      {(companionId || companionEmoji) && (
+        <span data-testid={`pve-compact-companion-${playerId}`}>
+          <CompanionGlyph companionId={companionId} fallbackEmoji={companionEmoji} size={12} />
+        </span>
+      )}
+    </span>
   );
 }
 

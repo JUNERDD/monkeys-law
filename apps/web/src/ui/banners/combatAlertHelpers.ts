@@ -61,16 +61,11 @@ export function pickVisibleToast(
 export function computeTopAlertOffsetClass(params: {
   readonly phase: GamePhase;
   readonly isPveActive: boolean;
-  readonly isBeltScrollHud: boolean;
   readonly hasTopBossBar: boolean;
   readonly suddenDeath: boolean;
   readonly hasArenaEvents: boolean;
 }): string {
-  const { phase, isPveActive, isBeltScrollHud, hasTopBossBar, suddenDeath, hasArenaEvents } =
-    params;
-  if (isBeltScrollHud) {
-    return phase === 'ROUND_ACTIVE' && hasArenaEvents ? 'top-[164px]' : 'top-[96px]';
-  }
+  const { phase, isPveActive, hasTopBossBar, suddenDeath, hasArenaEvents } = params;
   if (hasTopBossBar) {
     return 'top-[136px]';
   }

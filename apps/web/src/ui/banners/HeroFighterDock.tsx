@@ -44,7 +44,8 @@ function HeroFighterDockInner({
   touchHudActive = false,
 }: HeroFighterDockProps): JSX.Element | null {
   const { messages } = useI18n();
-  const { isCompactViewport } = useDeviceCapabilities();
+  const { isCompactViewport, isShortLandscape } = useDeviceCapabilities();
+  const compactParty = isCompactViewport || isShortLandscape;
   const hideCompactLobbyDock = isLobbyPhase && !isBeltScrollHud && isCompactViewport;
 
   // During active touch combat, `TouchHudHeader` renders the compact top status strip & revive cue
@@ -70,27 +71,20 @@ function HeroFighterDockInner({
 
       {isBeltScrollHud ? (
         <>
-          {/* Matte top canopy shields PvE Party HUD from sky-reaching vertical lightning/beam VFX */}
           <div
             aria-hidden="true"
             data-testid="pve-party-hud-canopy"
-            className="pointer-events-none fixed inset-x-0 top-0 z-[29] h-[94px]"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(11, 18, 14, 0.96) 0%, rgba(11, 18, 14, 0.88) 54%, rgba(11, 18, 14, 0.42) 80%, rgba(11, 18, 14, 0) 100%)',
-            }}
+            data-compact={compactParty || undefined}
+            className="va-party-canopy pointer-events-none fixed inset-x-0 top-0 z-[29]"
           />
           <section
             aria-label={messages.phaseBanners.fighterDockAria}
             data-testid="pve-party-top-hud"
-            style={{
-              paddingTop: 'env(safe-area-inset-top, 0px)',
-              paddingLeft: 'env(safe-area-inset-left, 0px)',
-              paddingRight: 'env(safe-area-inset-right, 0px)',
-            }}
-            className="va-hud-contain pointer-events-none fixed left-3 right-3 top-2.5 z-30 sm:left-6 sm:right-6"
+            data-compact={compactParty || undefined}
+            className="va-party-dock pointer-events-none fixed top-2.5 z-30"
           >
             <PvePartyHudCards
+              compact={compactParty}
               heroDockPlayers={heroDockPlayers}
               pveState={pveState}
               resolvedLocalId={resolvedLocalId}

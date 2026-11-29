@@ -1,0 +1,65 @@
+.va-combo-card {
+  --combo-ink: #f4c584;
+  min-width: 104px;
+  max-width: min(180px, 34vw);
+  padding: 4px 10px 5px 12px;
+  border-inline-end: 3px solid var(--combo-ink);
+  border-radius: 5px 0 0 2px;
+  background: #352c25;
+  color: var(--combo-ink);
+  box-shadow: 0 2px 0 #211d19;
+  text-align: end;
+}
+.va-combo-card[data-combo-tier='middle'] {
+  --combo-ink: #ffaf8a;
+}
+.va-combo-card[data-combo-tier='high'] {
+  --combo-ink: #dac6f1;
+}
+.va-combo-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.va-combo-line strong {
+  color: #fff4d8;
+  font: 850 27px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+  transform-origin: center bottom;
+}
+.va-combo-line span {
+  font: 800 10px/1 var(--font-sans);
+  letter-spacing: 0.045em;
+}
+.va-combo-owner {
+  overflow: hidden;
+  color: #e2d5c0;
+  font: 650 10px/1.3 var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.va-combo-level {
+  margin-top: 4px;
+  padding-top: 3px;
+  border-top: 1px solid #665443;
+  color: #e1c79b;
+  font: 750 9px/1.25 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.va-combo-xp {
+  margin-top: 3px;
+  height: 2px;
+  background: #51463a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .va-combo-line strong {
+    animation: va-combo-count 160ms ease-out;
+  }
+}
+@keyframes va-combo-count {
+  from {
+    transform: scale(1.12);
+  }
+}

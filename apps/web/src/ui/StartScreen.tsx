@@ -126,7 +126,7 @@ export function StartScreen({
       >
         {!heroArtFailed && (
           <img
-            {...resolveAssetImgProps('/art/story/start-hero-keyart.webp')}
+            {...resolveAssetImgProps('/art/story/start-crownhold.webp')}
             alt=""
             onError={() => setHeroArtFailed(true)}
             className="h-full w-full object-cover object-center opacity-100"

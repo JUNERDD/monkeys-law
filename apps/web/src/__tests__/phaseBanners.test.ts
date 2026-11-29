@@ -201,7 +201,7 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
     expect(html).toContain('Meteor Shower');
     expect(html).toContain('INCOMING');
     expect(html).toContain('2s');
-    expect(html).toContain('/art/events/overdrive_surge.webp');
+    expect(html).toContain('/art/events/overdrive-beacon.webp');
     expect(html).toContain('Overdrive Surge');
     expect(html).toContain('ACTIVE');
 
@@ -903,11 +903,12 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
       pveState: beltPveState,
     });
 
-    // Frameless top-of-screen belt-scroll 4-Hero Party HUD replaces bulky bottom boxes
+    // The local fighter leads the roster and the shared purse appears once.
     expect(enHtml).toContain('data-testid="pve-party-top-hud"');
     expect(enHtml).toContain('top-2.5');
     expect(enHtml).toContain('data-testid="pve-party-hud-cards"');
-    expect(enHtml).toContain('sm:grid-cols-4');
+    expect(enHtml.match(/aria-current="true"/g)).toHaveLength(1);
+    expect(enHtml.match(/data-testid="pve-hero-gold-row"/g)).toHaveLength(1);
     expect(enHtml).toContain('data-testid="pve-hero-card-h1"');
     expect(enHtml).toContain('data-testid="pve-hero-card-h2"');
     expect(enHtml).toContain('data-testid="pve-hero-portrait-frame"');
