@@ -1,6 +1,6 @@
 export const wishChinese = {
-  wishHeading: '向猴爪许愿',
-  wishIntro: '选个愿望，看看裁判怎样实现它。这里可以试玩游戏内置牌组中的三条规则。',
+  wishHeading: '许愿台',
+  wishIntro: '选一个愿望，看看裁判如何把它施加给场上所有人。这三条判例均来自游戏的内置牌组。',
   wishLegend: '选择一个愿望',
   wishMoon: '让我跳得更高。',
   wishAnvils: '给我来点空中支援。',
@@ -8,11 +8,12 @@ export const wishChinese = {
   wishStamp: '猴爪裁决',
   wishReplay: '重播',
   wishMoonTitle: '月球弹跳狂潮',
-  wishMoonText: '所有人都能跳得更高了。可别飘到场边，对手再补上一击，你就要飞出天际了。',
+  wishMoonText:
+    '全场重力减弱，每位斗士都能跳得更高。飘到场边时，对手只需再补一击，就能把你打出擂台。',
   wishAnvilsTitle: '天降铁砧雨',
-  wishAnvilsText: '重型支援来了！铁砧砸向场上的每位斗士，连你脚下的平台也会被砸穿。',
+  wishAnvilsText: '铁砧从天而降，可能一击砸断你和对手脚下的桥。',
   wishPinballTitle: '弹球牢笼护墙',
-  wishPinballText: '护墙会把你弹回场内。四枚巨型弹柱轮番接手，让所有斗士在擂台里弹来弹去。',
+  wishPinballText: '护墙把斗士弹回场内。碰到四枚弹柱中的任何一枚，就会被弹向擂台另一侧。',
 };
 
 const bouts = {
@@ -51,8 +52,8 @@ export function initWishes() {
   const replay = exhibit.querySelector('.wish-replay');
   const bramble = scene.querySelector('.wish-bramble');
   const volt = scene.querySelector('.wish-volt');
-  const bridge = scene.querySelector('.wish-ledge-middle');
-  const props = [...scene.querySelectorAll('.wish-hazards i')];
+  const anvils = [...scene.querySelectorAll('.wish-drop')];
+  const bumpers = [...scene.querySelectorAll('.wish-bumper')];
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const animations = [];
 
@@ -74,7 +75,7 @@ export function initWishes() {
     animate(bramble, bout.bramble, bout.duration);
     animate(volt, bout.volt, bout.duration, 110);
     if (rule === 'anvils') {
-      for (const [index, prop] of props.slice(0, 3).entries()) {
+      for (const [index, prop] of anvils.entries()) {
         animate(
           prop,
           ['translateY(-460%) rotate(-14deg)', 'none'],
@@ -83,10 +84,9 @@ export function initWishes() {
           'ease-in',
         );
       }
-      animate(bridge, ['translateY(-130%) rotate(-13deg)', 'none'], 280, 733, 'ease-in');
     }
     if (rule === 'pinball') {
-      for (const [index, prop] of props.entries()) {
+      for (const [index, prop] of bumpers.entries()) {
         animate(
           prop,
           ['scale(1)', 'scale(0.7)', 'scale(1.16)', 'scale(1)'],
@@ -101,6 +101,9 @@ export function initWishes() {
   replay.addEventListener('click', play);
   exhibit.querySelector('.wish-options').addEventListener('change', play);
   reduced.addEventListener('change', stop);
+  document.addEventListener('site:viewchange', (event) => {
+    if (event.detail !== 'wishes') stop();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stop();
   });

@@ -1,239 +1,130 @@
-.fighter-exhibit {
-  --fighter-rule: #61574c;
-  --fighter-muted: #d6c9b5;
-  color: var(--paper);
-  background: var(--ink);
-}
-.fighter-heading {
-  display: flex;
-  gap: 1.5rem 3rem;
-  align-items: end;
-  justify-content: space-between;
-  padding-bottom: clamp(1.2rem, 2.5vw, 2rem);
-  border-bottom: 2px solid var(--paper);
-}
-.fighter-heading p {
-  max-width: 32ch;
-  color: var(--fighter-muted);
-  font-size: 1rem;
-  line-height: 1.5;
-}
-.fighter-cabinet {
-  padding-top: clamp(1rem, 2.7vw, 2.4rem);
-}
-.fighter-exhibit[data-interactive] .fighter-cabinet {
-  display: grid;
-  gap: clamp(1.25rem, 3vw, 3.25rem);
-}
-.fighter-picker {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-content: center;
-}
-.fighter-picker button {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  min-height: 3rem;
-  gap: 0.45em;
-  align-items: center;
-  padding: 0.3em 0.5em;
-  border: 0;
-  border-bottom: 1px solid var(--fighter-rule);
-  border-radius: 0;
-  color: var(--paper);
-  background: transparent;
-  font: 700 clamp(0.82rem, 1.2vw, 1.08rem) / 1.15 var(--display);
-  text-align: start;
-  cursor: pointer;
-}
-.fighter-picker img {
-  width: clamp(1.8rem, 3vw, 2.65rem);
-  height: auto;
-  flex: none;
-}
-.fighter-picker button:hover {
-  background: #463c32;
-}
-.fighter-picker button[aria-selected='true'] {
-  color: var(--ink);
-  background: var(--gold);
-  box-shadow: inset 0.23rem 0 0 var(--paper);
-}
-.fighter-picker button:focus-visible,
-.fighter-poster:focus-visible {
-  z-index: 1;
-  outline: 2px dashed var(--paper);
-  outline-offset: 3px;
-}
+.fighter-cabinet,
 .fighter-posters {
   min-width: 0;
 }
+.fighter-picker {
+  display: flex;
+  gap: clamp(1.25rem, 3.8vw, 5rem);
+  margin-bottom: clamp(1.3rem, 3.5vw, 3.8rem);
+  overflow-x: auto;
+  border-top: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.fighter-picker button {
+  min-height: 3rem;
+  flex: 0 0 auto;
+  padding: 0 0.05rem;
+  border: 0;
+  border-top: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+  background: transparent;
+  font: 450 0.9rem/1.2 var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fighter-picker button:is([aria-selected='true'], :hover) {
+  border-top-color: var(--ink);
+  color: var(--ink);
+}
+.fighter-picker button:focus-visible {
+  outline-offset: -3px;
+}
 .fighter-poster {
-  --fighter-color: #df934d;
   display: grid;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: clamp(1rem, 3.5vw, 3.7rem);
-  align-items: center;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: clamp(2rem, 7vw, 8rem);
+  align-items: start;
 }
-.fighter-exhibit:not([data-interactive]) .fighter-poster + .fighter-poster {
-  margin-top: 2rem;
-  padding-top: 2rem;
-  border-top: 1px solid var(--fighter-rule);
+.fighter-poster + .fighter-poster {
+  margin-top: clamp(3.5rem, 7vw, 7rem);
 }
-#fighter-voltbean {
-  --fighter-color: #78b6c1;
+.fighter-poster[role='tabpanel'] {
+  margin: 0;
 }
-#fighter-aubergoliath {
-  --fighter-color: #ab92bd;
-}
-#fighter-peachy {
-  --fighter-color: #e49c89;
-}
-#fighter-zestlock {
-  --fighter-color: #b1c387;
-}
-#fighter-gilded {
-  --fighter-color: #daba70;
+.fighter-poster[hidden],
+.fighter-picker[hidden] {
+  display: none;
 }
 .fighter-portrait {
   position: relative;
   display: grid;
-  width: 100%;
-  max-width: 25rem;
-  aspect-ratio: 1.13;
-  isolation: isolate;
+  min-height: clamp(19rem, 32vw, 34rem);
+  margin: 0;
   place-items: center;
-  justify-self: center;
-}
-.fighter-portrait::before,
-.fighter-portrait::after {
-  position: absolute;
-  z-index: -1;
-  inset: 6% 9% 5%;
-  border-radius: 50%;
-  content: '';
-}
-.fighter-portrait::before {
-  border: 1px solid var(--fighter-color);
-  background: radial-gradient(var(--fighter-color) 0.85px, transparent 1.15px) 0 0 / 5px 5px;
-  transform: translate(-5%, 3%);
-}
-.fighter-portrait::after {
-  background:
-    repeating-linear-gradient(-13deg, transparent 0 5px, var(--ink) 5px 7px) 0 100% / 100% 22%
-      no-repeat,
-    radial-gradient(#31261b38 0.85px, transparent 1.15px) 0 0 / 4px 4px,
-    var(--fighter-color);
+  background: #f6f6f4;
 }
 .fighter-portrait img {
-  width: 92%;
-  max-width: 20rem;
+  display: block;
+  width: clamp(12.4rem, 21vw, 19.75rem);
   height: auto;
-  filter: drop-shadow(0.32rem 0.42rem 0 #251d19);
+  margin: 1.4rem;
+}
+.fighter-portrait figcaption {
+  position: absolute;
+  right: 0.9rem;
+  bottom: 0.7rem;
+  color: #53544f;
+  font: 400 0.72rem/1.25 var(--sans);
 }
 .fighter-notes {
   min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
 }
 .fighter-type,
 .fighter-notes dt {
-  font-size: 0.75rem;
-  font-weight: 750;
-  line-height: 1.45;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-.fighter-type {
-  color: var(--fighter-color);
+  margin: 0;
+  color: var(--muted);
+  font: 400 0.78rem/1.4 var(--sans);
 }
 .fighter-notes h3 {
-  margin-top: 0.2em;
-  font: 800 clamp(2.7rem, 5.55vw, 6rem) / 0.98 var(--display);
-  letter-spacing: -0.07em;
+  margin: 0.8rem 0 clamp(1.75rem, 3.3vw, 4.15rem);
+  color: var(--ink);
+  font: 400 clamp(2.5rem, 4.4vw, 5.15rem) / 1 var(--sans);
+  letter-spacing: -0.065em;
 }
-#fighter-aubergoliath h3 {
-  font-size: clamp(2.35rem, 4.4vw, 4.8rem);
-}
-:lang(zh) .fighter-notes h3 {
-  line-height: 1.14;
-  letter-spacing: -0.035em;
-}
-.fighter-notes dl {
-  margin: 1.4rem 0 0;
-  padding-top: 1.15rem;
-  border-top: 1px solid var(--fighter-rule);
-}
-.fighter-notes dt {
-  color: var(--fighter-muted);
-}
+.fighter-signature,
+.fighter-kit,
 .fighter-notes dd {
-  margin: 0.3rem 0 0;
-  font: 750 clamp(1.25rem, 2vw, 1.85rem) / 1.12 var(--display);
+  margin: 0;
+}
+.fighter-signature dd {
+  margin-top: 0.35rem;
+  font: 500 clamp(1.2rem, 1.9vw, 2rem) / 1.12 var(--sans);
   letter-spacing: -0.035em;
 }
 .fighter-technique {
   max-width: 43ch;
-  margin-top: 0.55rem;
-  color: var(--fighter-muted);
-  font-size: clamp(0.95rem, 1.1vw, 1.05rem);
-  line-height: 1.58;
+  margin: 0.7rem 0 clamp(1.2rem, 2.75vw, 2.8rem);
+  font: 400 clamp(0.94rem, 1.14vw, 1.08rem) / 1.5 var(--sans);
 }
-
-@media (min-width: 58rem) {
-  .fighter-exhibit[data-interactive] .fighter-cabinet {
-    grid-template-columns: minmax(10rem, 0.9fr) minmax(0, 4.2fr);
-  }
+.fighter-kit > div {
+  display: grid;
+  grid-template-columns: minmax(5rem, 0.64fr) minmax(0, 1.36fr);
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--line);
+}
+.fighter-kit dd {
+  font: 450 0.88rem/1.4 var(--sans);
+}
+@media (max-width: 45rem) {
   .fighter-picker {
-    grid-template-columns: 1fr;
-  }
-  .fighter-picker button {
-    min-height: 3.35rem;
-  }
-}
-@media (max-width: 42rem) {
-  .fighter-heading {
-    display: block;
-  }
-  .fighter-heading p {
-    max-width: 42ch;
-    margin-top: 0.65rem;
+    margin-bottom: 1rem;
   }
   .fighter-poster {
-    grid-template-columns: 1fr;
-    gap: 0.8rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
   }
   .fighter-portrait {
-    max-width: 16.75rem;
+    min-height: clamp(13.4rem, 61vw, 20rem);
   }
   .fighter-portrait img {
-    max-width: 15rem;
+    width: clamp(10rem, 40vw, 14rem);
   }
-  .fighter-notes dl {
-    margin-top: 1rem;
-    padding-top: 0.85rem;
-  }
-}
-@media (max-width: 26rem) {
-  .fighter-picker button {
-    min-height: 3.75rem;
-    flex-direction: column;
-    justify-content: center;
-    gap: 0.2rem;
-    padding: 0.25rem 0.12rem;
-  }
-  .fighter-picker img {
-    width: 1.7rem;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .fighter-exhibit[data-interactive] .fighter-portrait img {
-    animation: fighter-pull 240ms cubic-bezier(0.21, 0.72, 0.33, 1) both;
-  }
-  @keyframes fighter-pull {
-    from {
-      opacity: 0.8;
-      transform: translate(-0.6rem, 0.2rem) rotate(-3deg);
-    }
+  .fighter-notes h3 {
+    margin-bottom: 1.75rem;
   }
 }

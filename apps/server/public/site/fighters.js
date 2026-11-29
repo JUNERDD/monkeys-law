@@ -1,6 +1,6 @@
 export const fighterChinese = {
-  fightersTitle: '挑一位斗士',
-  fightersIntro: '六名斗士随时出战。推进战役，还能解锁四名挑战者。',
+  fightersTitle: '斗士档案',
+  fightersIntro: '认识六名初始斗士，看看每个人在擂台上的拿手招式。',
   fighterPicker: '选择斗士',
   fighterSignature: '招牌技',
   bramble: '莓刃骑士',
@@ -30,68 +30,74 @@ export const fighterChinese = {
 };
 
 export function initFighters() {
-  const exhibit = document.querySelector('#fighters');
+  const exhibit = document.getElementById('fighters');
   const picker = exhibit.querySelector('.fighter-picker');
-  const posters = [...exhibit.querySelectorAll('.fighter-poster')];
-  const tallIndex = window.matchMedia('(min-width: 58rem)');
-
-  const tabs = posters.map((poster) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.id = `pick-${poster.id}`;
-    button.setAttribute('role', 'tab');
-    button.setAttribute('aria-controls', poster.id);
-    const portrait = poster.querySelector('img').cloneNode();
-    button.append(portrait, document.createElement('span'));
-    poster.setAttribute('role', 'tabpanel');
-    poster.setAttribute('aria-labelledby', button.id);
-    poster.tabIndex = 0;
-    picker.append(button);
-    return button;
+  const profiles = [...exhibit.querySelectorAll('.fighter-poster')];
+  const tabs = profiles.map((profile) => {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.id = `pick-${profile.id}`;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', profile.id);
+    profile.setAttribute('role', 'tabpanel');
+    profile.setAttribute('aria-labelledby', tab.id);
+    profile.tabIndex = 0;
+    picker.append(tab);
+    return tab;
   });
+  let selected = 0;
+
+  function keepTabVisible() {
+    const bounds = picker.getBoundingClientRect();
+    if (!bounds.width) return;
+    const tab = tabs[selected].getBoundingClientRect();
+    if (tab.left < bounds.left) picker.scrollLeft += tab.left - bounds.left;
+    else if (tab.right > bounds.right) picker.scrollLeft += tab.right - bounds.right;
+  }
 
   function select(index) {
+    selected = index;
     tabs.forEach((tab, i) => {
-      const selected = i === index;
-      tab.setAttribute('aria-selected', String(selected));
-      tab.tabIndex = selected ? 0 : -1;
-      posters[i].hidden = !selected;
+      const active = i === index;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      profiles[i].hidden = !active;
     });
+    keepTabVisible();
   }
 
-  function updateLabels() {
+  function refresh() {
     tabs.forEach((tab, i) => {
-      tab.querySelector('span').textContent = posters[i].querySelector('h3').textContent;
+      tab.textContent = profiles[i].querySelector('h3').textContent;
     });
-  }
-
-  function orientIndex() {
-    picker.setAttribute('aria-orientation', tallIndex.matches ? 'vertical' : 'horizontal');
+    keepTabVisible();
   }
 
   tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => select(i));
     tab.addEventListener('keydown', (event) => {
-      const steps = {
-        ArrowDown: tallIndex.matches ? 1 : 3,
-        ArrowUp: tallIndex.matches ? -1 : -3,
-        ArrowRight: 1,
-        ArrowLeft: -1,
-        Home: -i,
-        End: tabs.length - 1 - i,
-      };
-      if (!Object.hasOwn(steps, event.key)) return;
+      const next = {
+        ArrowRight: (i + 1) % tabs.length,
+        ArrowLeft: (i + tabs.length - 1) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1,
+      }[event.key];
+      if (next === undefined) return;
       event.preventDefault();
-      const next = (i + steps[event.key] + tabs.length) % tabs.length;
       select(next);
-      tabs[next].focus();
+      tabs[next].focus({ preventScroll: true });
     });
   });
-  updateLabels();
-  select(0);
-  orientIndex();
-  tallIndex.addEventListener('change', orientIndex);
-  exhibit.dataset.interactive = '';
+
   picker.hidden = false;
-  return updateLabels;
+  refresh();
+  select(0);
+  window.addEventListener('resize', keepTabVisible, { passive: true });
+  document.addEventListener('site:viewchange', (event) => {
+    if (event.detail !== 'fighters') return;
+    const anchor = profiles.findIndex((profile) => `#${profile.id}` === location.hash);
+    if (anchor !== -1) select(anchor);
+    else keepTabVisible();
+  });
+  return refresh;
 }

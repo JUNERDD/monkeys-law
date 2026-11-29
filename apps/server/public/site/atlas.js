@@ -67,6 +67,7 @@ export function initAtlas() {
     }
   });
   select(0);
+  window.addEventListener('resize', keepStopVisible, { passive: true });
   document.addEventListener('site:viewchange', (event) => {
     if (event.detail !== 'atlas') return;
     const anchor = entries.findIndex(({ panel }) => `#${panel.id}` === window.location.hash);

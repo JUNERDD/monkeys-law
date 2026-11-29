@@ -6,7 +6,16 @@ import { pipeline } from 'node:stream/promises';
 
 const siteDirectory = new URL('../../../public/site/', import.meta.url);
 const homeLayout = new URL('index.html', siteDirectory);
-const homeSections = ['wishes', 'fighters', 'gallery', 'atlas'].map((name) => ({
+const homeSections = [
+  'reel',
+  'gallery',
+  'stills',
+  'frame',
+  'about',
+  'atlas',
+  'wishes',
+  'fighters',
+].map((name) => ({
   slot: `<!-- site:${name} -->`,
   file: new URL(`${name}.html`, siteDirectory),
 }));
