@@ -13,11 +13,13 @@ function FallbackAngryBossFace({ enraged }: { readonly enraged: boolean }): JSX.
     <svg aria-hidden="true" viewBox="0 0 44 44" className="h-[40px] w-[40px]">
       <circle cx="22" cy="22" r="17" fill="#FBBF24" stroke="#181412" strokeWidth="2.6" />
       <path d="M9 17 A15 15 0 0 1 35 17" fill="#FEF08A" fillOpacity="0.45" />
+      {/* The two separate brows have no corners. Round joins keep their draw bounds inside the circular frame. */}
       <path
         d="M10.5 14 L20 19.2 M33.5 14 L24 19.2"
         stroke="#181412"
         strokeWidth="3.4"
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
       <ellipse
         cx="15.5"
