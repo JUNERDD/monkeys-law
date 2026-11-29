@@ -10,7 +10,7 @@ import type { PackedPlayer } from '../snapshot.js';
 import { decodeBinaryPong } from './hotFrames.js';
 import * as IO from './io.js';
 import { decodeBinarySnapshot } from './snapshotCodec.js';
-import { cloneJsonValue, clonePlatform, cloneProp } from './snapshotDeltaCompare.js';
+import { clonePlatform, cloneProp } from './snapshotDeltaCompare.js';
 import { readPlayerDynamic, readPlayerStatic } from './snapshotDeltaPlayers.js';
 import {
   DELTA_FLAG_ARENA_EVENTS,
@@ -42,7 +42,8 @@ export class BinarySnapshotDecoder {
   private baselineMapId: MapId | null = null;
   private baselinePlatforms: PackedPlatform[] = [];
   private baselineProps: PackedProp[] = [];
-  private baselinePveState: PackedPveState | undefined = undefined;
+  // The immutable validated text can seed a fresh object for every caller.
+  private baselinePveJson: string | undefined;
   private readonly playerStaticSlots: Array<CachedPlayerStatic | undefined> = Array.from(
     { length: PLAYER_STATIC_MAX_SLOTS },
     () => undefined,
@@ -53,7 +54,7 @@ export class BinarySnapshotDecoder {
     this.baselineMapId = null;
     this.baselinePlatforms = [];
     this.baselineProps = [];
-    this.baselinePveState = undefined;
+    this.baselinePveJson = undefined;
     this.playerStaticSlots.fill(undefined);
   }
 
@@ -75,8 +76,7 @@ export class BinarySnapshotDecoder {
       this.baselineMapId = msg.snapshot.arena.mapId;
       this.baselinePlatforms = msg.snapshot.arena.platforms.map(clonePlatform);
       this.baselineProps = msg.snapshot.arena.props.map(cloneProp);
-      this.baselinePveState =
-        msg.snapshot.pveState !== undefined ? cloneJsonValue(msg.snapshot.pveState) : undefined;
+      this.baselinePveJson = JSON.stringify(msg.snapshot.pveState);
       this.playerStaticSlots.fill(undefined);
       return { message: msg };
     }
@@ -107,7 +107,7 @@ export class BinarySnapshotDecoder {
       pveStateMode === 3 ||
       (!isKeyframe && !this.hasBaselineState) ||
       (isKeyframe && (!platformsFull || !propsFull || pveStateMode === DELTA_PVE_UNCHANGED)) ||
-      (!isKeyframe && pveStateMode === DELTA_PVE_UNCHANGED && this.baselinePveState === undefined)
+      (!isKeyframe && pveStateMode === DELTA_PVE_UNCHANGED && this.baselinePveJson === undefined)
     ) {
       return null;
     }
@@ -127,11 +127,11 @@ export class BinarySnapshotDecoder {
 
     const platforms = this.readPlatforms(r, platformsFull);
     if (!platforms) return null;
-    arena.platforms = platforms;
+    arena.platforms = platforms.map(clonePlatform);
 
     const props = this.readProps(r, propsFull);
     if (!props) return null;
-    arena.props = props;
+    arena.props = props.map(cloneProp);
 
     const pendingSlotUpdates = new Map<number, CachedPlayerStatic>();
     const players = this.readPlayers(r, isKeyframe, pendingSlotUpdates);
@@ -162,11 +162,11 @@ export class BinarySnapshotDecoder {
       snapshot.arenaEvents = arenaEvents;
     }
 
-    let nextPveStateBaseline: PackedPveState | undefined = this.baselinePveState;
+    let nextPveJson = this.baselinePveJson;
     if (pveStateMode === DELTA_PVE_NONE) {
-      nextPveStateBaseline = undefined;
+      nextPveJson = undefined;
     } else if (pveStateMode === DELTA_PVE_UNCHANGED) {
-      snapshot.pveState = cloneJsonValue(this.baselinePveState!);
+      snapshot.pveState = JSON.parse(this.baselinePveJson!) as PackedPveState;
     } else if (pveStateMode === DELTA_PVE_UPDATED) {
       const raw = r.str(2, IO.MAX_BINARY_PVE_JSON_BYTES, IO.MAX_BINARY_PVE_JSON_BYTES);
       if (r.failed) return null;
@@ -175,7 +175,7 @@ export class BinarySnapshotDecoder {
         if (!isValidFastPveState(parsed)) return null;
         const pveState = parsed as PackedPveState;
         snapshot.pveState = pveState;
-        nextPveStateBaseline = cloneJsonValue(pveState);
+        nextPveJson = raw;
       } catch {
         return null;
       }
@@ -186,9 +186,9 @@ export class BinarySnapshotDecoder {
     // Commit decoded baseline atomically only after full frame validation + EOF.
     this.hasBaselineState = true;
     this.baselineMapId = arena.mapId;
-    this.baselinePlatforms = arena.platforms.map(clonePlatform);
-    this.baselineProps = arena.props.map(cloneProp);
-    this.baselinePveState = nextPveStateBaseline;
+    this.baselinePlatforms = platforms;
+    this.baselineProps = props;
+    this.baselinePveJson = nextPveJson;
     if (isKeyframe) {
       this.playerStaticSlots.fill(undefined);
     }
@@ -206,9 +206,10 @@ export class BinarySnapshotDecoder {
     if (full) {
       return r.list(r.u8(), MAX_STAGE_PLATFORMS, Ent.readPackedPlatform);
     }
-    const platforms = this.baselinePlatforms.map(clonePlatform);
-    const changedCount = r.u8(0, platforms.length);
+    const changedCount = r.u8(0, this.baselinePlatforms.length);
     if (r.failed) return null;
+    if (changedCount === 0) return this.baselinePlatforms;
+    const platforms = this.baselinePlatforms.slice();
     let lastIdx = -1;
     for (let i = 0; i < changedCount; i++) {
       const idx = r.u8();
@@ -225,9 +226,10 @@ export class BinarySnapshotDecoder {
     if (full) {
       return r.list(r.u8(), MAX_STAGE_PROPS, Ent.readPackedProp);
     }
-    const props = this.baselineProps.map(cloneProp);
-    const changedCount = r.u8(0, props.length);
+    const changedCount = r.u8(0, this.baselineProps.length);
     if (r.failed) return null;
+    if (changedCount === 0) return this.baselineProps;
+    const props = this.baselineProps.slice();
     let lastIdx = -1;
     for (let i = 0; i < changedCount; i++) {
       const idx = r.u8();
