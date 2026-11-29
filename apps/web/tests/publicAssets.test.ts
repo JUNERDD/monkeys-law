@@ -170,6 +170,12 @@ describe('public static asset lifecycle hygiene', () => {
     }
   });
 
+  it('uses a distinct portrait for every fighter and campaign archetype', () => {
+    const roster = [...FIGHTER_CATALOG, ...ENEMY_ARCHETYPE_CATALOG];
+    const portraits = roster.map(({ portraitPath }) => portraitPath);
+    expect(new Set(portraits).size).toBe(roster.length);
+  });
+
   it('keeps every catalog-declared art and audio path backed by a non-empty file in apps/web/public', () => {
     const missingOrEmpty = collectCatalogAssetPaths().filter((assetPath) => {
       const fullPath = path.join(PUBLIC_DIR, assetPath.slice(1));
