@@ -41,7 +41,7 @@ function fireExpansionBolt(
     emoji: opts.emoji,
     ttl: 1.5,
     tag: opts.tag,
-    damage: Math.round(opts.damage * bot.pveDamageMult),
+    damage: opts.damage,
     baseKb: 205,
     kbScaling: 135,
     angleDeg: -24,

@@ -88,6 +88,8 @@ export interface EntityState {
   ownerPlayerId?: string;
   ownerTeam?: CombatantTeam;
   projectileKind?: EngineProjectileKind;
+  /** Captured at launch, including for delayed impacts after the original attacker is defeated. */
+  pveDamageMult?: number;
   damage?: number;
   baseKb?: number;
   kbScaling?: number;

@@ -31,6 +31,7 @@ import {
   type SensoryEvent,
   type SnapshotMessage,
 } from '../index.js';
+import { BinaryReader, BinaryWriter } from '../protocol/binary/io.js';
 
 function makeBasePlayer(overrides: Partial<PackedPlayer> = {}): PackedPlayer {
   return {
@@ -422,6 +423,19 @@ function makeFullSnapshot(withPve = true): SnapshotMessage {
 }
 
 describe('bin_v1 Zero-Dependency Binary Wire Codec', () => {
+  it('keeps the next field aligned across a multibyte length prefix and unpaired surrogate', () => {
+    const prefix = '中'.repeat(41) + 'A🌱';
+    const writer = new BinaryWriter(32);
+    writer.str(prefix + '\ud800é');
+    writer.u8(37);
+    const bytes = writer.toUint8Array();
+    expect(Array.from(bytes.subarray(0, 2))).toEqual([0x85, 0x01]);
+    const reader = new BinaryReader(bytes);
+    expect(reader.str(0, 128)).toBe(prefix + '�é');
+    expect(reader.u8()).toBe(37);
+    expect(reader.isEof).toBe(true);
+  });
+
   it('validates wireEncoding negotiation fields on JOIN_ROOM and WELCOME schemas', () => {
     expect(
       JoinRoomMessageSchema.safeParse({

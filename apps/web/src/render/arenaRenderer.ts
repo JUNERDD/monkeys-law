@@ -37,7 +37,7 @@ import {
 } from './graphicsSettings.js';
 import { MascotSpringStore } from './mascotDraw.js';
 import { clearSketchSpriteCache } from './sketch/sketchSpriteCache.js';
-import { beginVramFrame, endVramFrame } from './vramBudget.js';
+import { beginVramFrame, endVramFrame, purgeVramLedger } from './vramBudget.js';
 
 export { CAMERA_MODES, DEFAULT_CAMERA_MODE };
 export type { ArenaRenderer, CameraMode, ResolvedGraphicsProfile, ViewportSafeInsets };
@@ -217,6 +217,7 @@ export class CanvasArenaRenderer implements ArenaRenderer {
     this.prevAttractTimeSec = null;
     this.camera.reset();
     clearSketchSpriteCache(this.ctx);
+    purgeVramLedger(this.ctx);
   }
 
   dispose(): void {

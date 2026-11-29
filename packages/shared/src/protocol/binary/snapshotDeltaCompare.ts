@@ -115,14 +115,3 @@ export function arePlayerStaticEqual(cached: CachedPlayerStatic, p: PackedPlayer
     cached.companionId === p.companionId
   );
 }
-
-/** Pure-ES2023 deep clone for JSON-serializable payloads (e.g. `PackedPveState`). */
-export function cloneJsonValue<T>(val: T): T {
-  if (val === null || typeof val !== 'object') return val;
-  if (Array.isArray(val)) return val.map((item) => cloneJsonValue(item)) as unknown as T;
-  const out: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(val as Record<string, unknown>)) {
-    if (entry !== undefined) out[key] = cloneJsonValue(entry);
-  }
-  return out as T;
-}

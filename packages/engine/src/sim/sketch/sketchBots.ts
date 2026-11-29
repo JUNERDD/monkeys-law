@@ -1,4 +1,4 @@
-import { isSketchBrawlMode, type SketchKind } from '@monkeys-law/shared';
+import { getDifficultyPreset, isSketchBrawlMode, type SketchKind } from '@monkeys-law/shared';
 import type { WorldState } from '../world.js';
 import { commitPlayerSketch } from './sketchCommit.js';
 
@@ -10,8 +10,12 @@ export function stepSketchBots(world: WorldState): void {
   ) {
     return;
   }
-  // Evaluate bot sketches every 10 ticks (~3Hz) to keep behavior readable and balanced
-  if (world.matchTick % 10 !== 0) {
+  // Sketch choices are slower than movement decisions, with a ten-tick interval on Normal.
+  const decisionTicks = getDifficultyPreset(world.difficulty).bot.decisionIntervalTicks;
+  const sketchInterval = Math.round(
+    (10 * decisionTicks) / getDifficultyPreset().bot.decisionIntervalTicks,
+  );
+  if (world.matchTick % sketchInterval !== 0) {
     return;
   }
 

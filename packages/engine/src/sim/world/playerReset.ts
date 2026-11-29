@@ -157,6 +157,7 @@ export function resetPlayerTransientCombatState(
   player.downedReviveProgress = 0;
   player.downedTicks = 0;
   player.botDecisionTick = -1;
+  player.botNextAttackTick = 0;
   delete player.botLastInput;
   player.vz = 0;
   player.titanTicks = 0;

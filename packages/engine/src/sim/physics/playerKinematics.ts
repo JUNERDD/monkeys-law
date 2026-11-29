@@ -88,6 +88,7 @@ export function stepAlivePlayers(
     p.dashTimer = Math.max(0, p.dashTimer - DT);
     p.dashCooldown = Math.max(0, p.dashCooldown - DT);
     p.abilityCooldown = Math.max(0, p.abilityCooldown - DT);
+    p.necroSummonCooldownSec = Math.max(0, p.necroSummonCooldownSec - DT);
     p.upSpecialCooldown = Math.max(0, p.upSpecialCooldown - DT);
     p.downSpecialCooldown = Math.max(0, p.downSpecialCooldown - DT);
     p.itemFireCooldown = Math.max(0, p.itemFireCooldown - DT);

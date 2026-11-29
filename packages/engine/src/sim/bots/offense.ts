@@ -35,7 +35,8 @@ export function applyOffensiveMixups(
   }
 
   // 10b. Deterministic Hit-Cancel Combo Chains (gated by difficulty.bot.comboFollowupChance)
-  if (!draft.ultimate && bot.canHitCancel && rng() < ctx.tuning.comboFollowupChance) {
+  if (!draft.ultimate && bot.canHitCancel) {
+    if (rng() >= ctx.tuning.comboFollowupChance) return;
     if (bot.actionState === 'jab_1' && !bot.prevAttack) {
       draft.moveX = rng() < 0.5 ? 0 : faceSign;
       draft.moveY = 0;
@@ -62,6 +63,8 @@ export function applyOffensiveMixups(
     !draft.ultimate &&
     !draft.attack &&
     !draft.jump &&
+    ctx.def.downSpecialKind !== 'thorn_counter' &&
+    ctx.def.downSpecialKind !== 'unblinking_stance' &&
     bot.downSpecialCooldown <= 0 &&
     !bot.prevDownSkill &&
     nearestDist < (ctx.isBoss ? 250 : 200) &&
@@ -184,7 +187,8 @@ export function applyOffensiveMixups(
         if (!keepZSteer) draft.moveY = 0;
         draft.attack = true;
       } else if (rng() < clamp(0.85 * aggr, 0.45, 0.99)) {
-        draft.moveX = bot.grounded ? 0 : faceSign * 0.5;
+        // A light directional input turns a grounded jab towards a crossing rival.
+        draft.moveX = faceSign * (bot.grounded ? 0.3 : 0.5);
         if (!keepZSteer) draft.moveY = 0;
         draft.attack = true;
       }

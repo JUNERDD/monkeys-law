@@ -1,9 +1,9 @@
 {
   "name": "@monkeys-law/desktop",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "description": "Monkey's Law platform brawler and co-op campaign.",
-  "homepage": "https://github.com/JUNERDD/monkeys-law",
+  "homepage": "https://monkeyslaw.cc",
   "license": "MIT",
   "author": "Monkey's Law contributors",
   "type": "module",

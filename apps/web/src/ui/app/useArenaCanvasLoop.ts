@@ -85,6 +85,7 @@ export function useArenaCanvasLoop({
 }: UseArenaCanvasLoopParams): void {
   const isBeltScrollCombatRef = useRef(isBeltScrollCombat);
   const pauseCanvasRenderRef = useRef(pauseCanvasRender);
+  const syncFrameScheduling = useRef<(() => void) | null>(null);
   const activePhaseRef = useRef(activePhase);
   const isInRoomRef = useRef(isInRoom);
   const hasBeltPlaneRef = useRef(false);
@@ -107,7 +108,12 @@ export function useArenaCanvasLoop({
     rendererRef.current = renderer;
 
     const resizeGuard = createCanvasResizeGuard();
-    syncCanvasBackingSizeIfChanged(canvas, renderer, resizeGuard);
+    const syncSize = () => syncCanvasBackingSizeIfChanged(canvas, renderer, resizeGuard);
+    syncSize();
+    // Read layout after the browser measures it, outside combat frames that also update the HUD.
+    const sizeObserver =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(syncSize);
+    sizeObserver?.observe(canvas);
 
     const feedbackTracker = new LocalInputFeedbackTracker();
     const predictor = new LocalPlayerPredictor();
@@ -138,7 +144,8 @@ export function useArenaCanvasLoop({
     inputRef.current = input;
     publishArenaInputController(input);
     input.setBeltScrollMode(isBeltScrollCombatRef.current);
-    input.attach(window, canvas);
+    let pollingInput = isInRoomRef.current && !isDocumentHidden();
+    input.attach(window, canvas, pollingInput);
     publishActiveInputMode(input.getInputMode());
     const unsubscribeInputMode = input.subscribeInputMode(publishActiveInputMode);
 
@@ -152,7 +159,7 @@ export function useArenaCanvasLoop({
     };
 
     const scheduleNextFrame = () => {
-      if (disposed || rafId !== 0 || isDocumentHidden()) {
+      if (disposed || rafId !== 0 || isDocumentHidden() || pauseCanvasRenderRef.current) {
         return;
       }
       rafId = window.requestAnimationFrame(loop);
@@ -167,18 +174,10 @@ export function useArenaCanvasLoop({
 
     const loop = (now: number) => {
       rafId = 0;
-      if (disposed || isDocumentHidden()) {
+      if (disposed || isDocumentHidden() || pauseCanvasRenderRef.current) {
         return;
       }
       syncJoinedState();
-
-      if (pauseCanvasRenderRef.current) {
-        pacer.reset();
-        fpsGovernor?.resetFrameTimers();
-        lastNow = now;
-        scheduleNextFrame();
-        return;
-      }
 
       const pacingEnabled = isMobileDevice && !graphicsSettingsRef?.current.highRefreshMode;
       const pacing = pacer.evaluateFrame(now, pacingEnabled);
@@ -192,7 +191,7 @@ export function useArenaCanvasLoop({
       const dtSec = Math.min(0.05, Math.max(0, rawDtMs / 1000));
       lastNow = now;
 
-      syncCanvasBackingSizeIfChanged(canvas, renderer, resizeGuard);
+      if (!sizeObserver || resizeGuard.dpr !== window.devicePixelRatio) syncSize();
 
       if (fpsGovernor && graphicsSettingsRef && resolvedGraphicsProfileRef) {
         stepGovernorAndTelemetry({
@@ -240,7 +239,7 @@ export function useArenaCanvasLoop({
           phase: sampledSnapshot?.phase,
           inBeltScrollActive,
           isMobileDevice,
-          canvas,
+          canvas: resizeGuard,
           renderer,
           state: minimapSync,
         });
@@ -257,30 +256,35 @@ export function useArenaCanvasLoop({
       scheduleNextFrame();
     };
 
-    const handleVisibilityChange = () => {
+    const syncScheduling = () => {
       if (disposed) return;
-      if (isDocumentHidden()) {
-        cancelPendingFrame();
-        pacer.reset();
-        fpsGovernor?.resetFrameTimers();
-      } else {
-        pacer.reset();
-        fpsGovernor?.resetFrameTimers();
-        lastNow = performance.now();
-        scheduleNextFrame();
+      syncJoinedState();
+      const hidden = isDocumentHidden();
+      const shouldPoll = isInRoomRef.current && !hidden;
+      if (pollingInput !== shouldPoll) {
+        pollingInput = shouldPoll;
+        input.setFramePolling(shouldPoll);
       }
+      pacer.reset();
+      fpsGovernor?.resetFrameTimers();
+      lastNow = performance.now();
+      if (hidden || pauseCanvasRenderRef.current) cancelPendingFrame();
+      else scheduleNextFrame();
     };
 
+    syncFrameScheduling.current = syncScheduling;
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-      document.addEventListener('visibilitychange', handleVisibilityChange);
+      document.addEventListener('visibilitychange', syncScheduling);
     }
     scheduleNextFrame();
 
     return () => {
       disposed = true;
+      syncFrameScheduling.current = null;
       cancelPendingFrame();
+      sizeObserver?.disconnect();
       if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
+        document.removeEventListener('visibilitychange', syncScheduling);
       }
       interpolator.attachLocalPredictor(null);
       predictor.reset();
@@ -317,9 +321,12 @@ export function useArenaCanvasLoop({
   }, [inputRef, modalBlocking]);
 
   useEffect(() => {
-    pauseCanvasRenderRef.current = pauseCanvasRender;
+    if (pauseCanvasRenderRef.current !== pauseCanvasRender || isInRoomRef.current !== isInRoom) {
+      pauseCanvasRenderRef.current = pauseCanvasRender;
+      isInRoomRef.current = isInRoom;
+      syncFrameScheduling.current?.();
+    }
     activePhaseRef.current = activePhase;
-    isInRoomRef.current = isInRoom;
     isBeltScrollCombatRef.current = isBeltScrollCombat;
     if (isBeltScrollCombat) {
       inputRef.current?.setBeltScrollMode(true);

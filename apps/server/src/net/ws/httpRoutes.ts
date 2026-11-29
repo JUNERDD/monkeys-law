@@ -23,6 +23,7 @@ import {
   sendJson,
 } from './httpUtils.js';
 import { desktopInvitation } from './desktopInvitation.js';
+import { serveOfficialSite } from './officialSite.js';
 
 async function readJsonOrRespondError(
   req: IncomingMessage,
@@ -259,6 +260,7 @@ export function createHttpRequestHandler(
         res.end();
         return;
       }
+      if (await serveOfficialSite(req, res, parsedUrl)) return;
     }
 
     sendApiError(res, 404, 'NOT_FOUND', 'Resource not found.');

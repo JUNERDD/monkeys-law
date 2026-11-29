@@ -47,7 +47,7 @@ export function scanBotTargets(
 ): BotTargets {
   let targetItem: EntityState | null = null;
   const gathering = !guide || stageDistance(world, bot, guide) < 300;
-  if (bot.team !== 'enemies' && gathering && (!ctx.isBeltPlane || nearestDist > 150)) {
+  if (bot.team !== 'enemies' && gathering && nearestDist > 150) {
     let bestItemScore = Number.NEGATIVE_INFINITY;
     const heldRarity = bot.heldItem ? weaponRarityScore(bot.heldItem) : 0;
     for (let ei = 0; ei < world.entities.length; ei++) {
@@ -84,7 +84,7 @@ export function scanBotTargets(
         continue;
       }
       const d = stageDistance(world, ent, bot);
-      if (d >= ctx.tuning.itemGreedRange) {
+      if (d >= ctx.tuning.itemGreedRange || d >= nearestDist) {
         continue;
       }
       const score = itemRarity * 180 - d;
@@ -253,7 +253,8 @@ export function computeNavigationDraft(
     !beltPlane &&
     nearest !== null &&
     !nearest.grounded &&
-    (Math.abs(nearest.x) > ctx.pbHalfW * 0.72 || nearest.y > recoveryTopY + 60);
+    (Math.abs(nearest.x) > ctx.pbHalfW * 0.72 || nearest.y > recoveryTopY + 60) &&
+    !findPlatformBelow(world, nearest.x, nearest.y + nearest.radius, 200);
   const commitEdgeguard =
     targetOffStage &&
     !downedAlly &&

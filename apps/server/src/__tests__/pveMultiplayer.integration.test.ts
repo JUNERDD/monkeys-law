@@ -1615,12 +1615,30 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     expect(room.machine.world.pve?.missionId).toBe('ch_1b_river_rapids');
   }, 15_000);
 
-  it('reserves the service for multiplayer and redirects shared links to the installed game', async () => {
+  it('serves the official site alongside multiplayer and desktop invitations', async () => {
     const server = createMonkeysLawServer({ config: { port: 0, decksDbPath: ':memory:' } });
     activeServers.push(server);
     const { baseUrl } = await server.listen(0);
+    const home = await fetch(baseUrl + '/?lang=zh-CN');
+    expect(home.status).toBe(200);
+    expect(home.headers.get('content-type')).toContain('text/html');
+    const html = await home.text();
+    expect(html).toContain('https://downloads.monkeyslaw.cc/latest/');
+    const assets = [...html.matchAll(/(?:src|href)="(\/site\/[^"]+)"/g)].map((match) => match[1]!);
+    expect(assets.some((path) => path.endsWith('.css'))).toBe(true);
+    for (const path of new Set(assets)) {
+      const asset = await fetch(baseUrl + path, { method: 'HEAD' });
+      expect(asset.status, path).toBe(200);
+      expect(Number(asset.headers.get('content-length')), path).toBeGreaterThan(0);
+      expect(await asset.text()).toBe('');
+    }
+    const etag = home.headers.get('etag');
+    expect(etag).toBeTruthy();
+    const cached = await fetch(baseUrl + '/', { headers: { 'if-none-match': etag! } });
+    expect(cached.status).toBe(304);
     for (const route of [
-      '/',
+      '/?deck=',
+      '/site/missing.webp',
       '/art/story/start-hero-keyart.webp',
       '/audio/bgm/bgm-battle.mp3',
       '/assets/game.js',

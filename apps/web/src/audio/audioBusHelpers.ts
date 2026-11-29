@@ -1,4 +1,5 @@
 import { disconnectAudioNode } from './audioBufferLoader.js';
+import { releaseReservedOscillator } from './synthPrimitives.js';
 import type { AudioContextFactory, AudioContextLike, GainNodeLike } from './types.js';
 
 export interface SiblingAudioBuses {
@@ -49,6 +50,7 @@ export function createSiblingAudioBuses(
 
 export function teardownSiblingAudioBuses(buses: SiblingAudioBuses | null): void {
   if (!buses) return;
+  releaseReservedOscillator(buses.ctx);
   disconnectAudioNode(buses.sfxGain);
   disconnectAudioNode(buses.bgmGain);
   disconnectAudioNode(buses.voiceGain);

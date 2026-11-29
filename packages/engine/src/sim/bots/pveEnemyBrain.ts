@@ -1,4 +1,4 @@
-import { DT, MAX_ACTIVE_COMBATANTS, clamp } from '@monkeys-law/shared';
+import { MAX_ACTIVE_COMBATANTS, clamp } from '@monkeys-law/shared';
 import { spawnEngineProjectile } from '../combat/combatTypes.js';
 import { spawnSingleZoneMinion } from '../pve/scrollZones.js';
 import {
@@ -50,7 +50,7 @@ function lobGoblinBomb(world: WorldState, bot: PlayerState, target: PlayerState)
     emoji: '💣',
     ttl: 1.5,
     tag: 'goblin_bomb',
-    damage: Math.round(13 * bot.pveDamageMult),
+    damage: 13,
     baseKb: 240,
     kbScaling: 180,
     blastRadius: 88,
@@ -82,7 +82,7 @@ function fireNecroDarkBolt(world: WorldState, bot: PlayerState, target: PlayerSt
     emoji: '💀',
     ttl: 1.8,
     tag: 'dark_bolt',
-    damage: Math.round(12 * bot.pveDamageMult),
+    damage: 12,
     baseKb: 210,
     kbScaling: 140,
     angleDeg: -22,
@@ -186,7 +186,6 @@ export function computePveEnemySpecialistInput(
     }
 
     case 'necromancer_adept': {
-      bot.necroSummonCooldownSec = Math.max(0, bot.necroSummonCooldownSec - DT * 3);
       // Periodically summon an undead minion if under combatant cap
       const activeEnemies = world.players.filter((p) => p.team === 'enemies').length;
       if (

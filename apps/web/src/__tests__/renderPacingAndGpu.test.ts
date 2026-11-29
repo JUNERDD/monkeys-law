@@ -400,10 +400,26 @@ describe('Mobile GPU tiering, 120Hz 2:1 rAF pacing, layout resize & scratch disp
     vi.spyOn(performance, 'now').mockImplementation(() => fakePerfNow);
 
     const ctx2d = createMock2dCtx();
+    let notifyCanvasResize: (() => void) | undefined;
+    const disconnectSizeObserver = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          notifyCanvasResize = callback;
+        }
+        observe() {}
+        disconnect = disconnectSizeObserver;
+      },
+    );
+    let canvasWidth = 844;
+    const readCanvasWidth = vi.fn(() => canvasWidth);
     const mockCanvas = {
       width: 0,
       height: 0,
-      clientWidth: 844,
+      get clientWidth() {
+        return readCanvasWidth();
+      },
       clientHeight: 390,
       getContext: vi.fn((kind: string) => (kind === '2d' ? ctx2d : null)),
       getBoundingClientRect: vi.fn(() => ({ left: 0, top: 0, width: 844, height: 390 })),
@@ -447,6 +463,8 @@ describe('Mobile GPU tiering, 120Hz 2:1 rAF pacing, layout resize & scratch disp
     };
 
     let activePhase: 'LOBBY_WARMUP' | 'ROUND_ACTIVE' = 'LOBBY_WARMUP';
+    let isInRoom = false;
+    let pauseCanvasRender = true;
     const flushOneRaf = (nowMs: number) => {
       fakePerfNow = nowMs;
       const entries = Array.from(rafQueue.entries());
@@ -479,21 +497,30 @@ describe('Mobile GPU tiering, 120Hz 2:1 rAF pacing, layout resize & scratch disp
         >[0]['interpolator'],
         sfx: sfx as unknown as Parameters<typeof useArenaCanvasLoop>[0]['sfx'],
         transport: transport as unknown as Parameters<typeof useArenaCanvasLoop>[0]['transport'],
-        isInRoom: true,
+        isInRoom,
         activePhase,
         hasBossBar: false,
         modalBlocking: false,
+        pauseCanvasRender,
       });
       return null;
     }
 
-    renderToStaticMarkup(createElement(LoopHarness));
-    effectHarness.flushCommit();
+    const updateLoop = () => {
+      renderToStaticMarkup(createElement(LoopHarness));
+      effectHarness.flushCommit();
+    };
+    updateLoop();
     expect(rendererRef.current).toBeInstanceOf(CanvasArenaRenderer);
+    expect(rafQueue.size).toBe(0);
+    isInRoom = true;
+    pauseCanvasRender = false;
+    updateLoop();
     expect(rafQueue.size).toBe(1);
 
     const renderSpy = vi.spyOn(rendererRef.current!, 'render').mockImplementation(() => {});
     const resizeSpy = vi.spyOn(rendererRef.current!, 'resize');
+    readCanvasWidth.mockClear();
 
     // Run 30 frames at 120Hz (8.333ms) -> skips alternate frames & passes ~16.67ms dtSec to rendered frames
     for (let i = 1; i <= 30; i++) {
@@ -504,6 +531,10 @@ describe('Mobile GPU tiering, 120Hz 2:1 rAF pacing, layout resize & scratch disp
     expect(lastRenderedDtSec).toBeCloseTo(1 / 60, 3);
     // Dimension guard prevented redundant resizes while layout stayed 844x390
     expect(resizeSpy).not.toHaveBeenCalled();
+    expect(readCanvasWidth).not.toHaveBeenCalled();
+    canvasWidth = 848;
+    notifyCanvasResize?.();
+    expect(resizeSpy).toHaveBeenLastCalledWith(848, 390, 2);
 
     // Hide document -> rAF stops completely (queue empty, cancelAnimationFrame called)
     hidden = true;
@@ -546,7 +577,29 @@ describe('Mobile GPU tiering, 120Hz 2:1 rAF pacing, layout resize & scratch disp
     expect(fpsGovernor.getSnapshot().effectiveTier).toBe('medium');
     expect(onAutoTierChanged).toHaveBeenCalledWith('medium');
 
+    // Leaving for the opaque title screen cancels rendering until a visible backdrop is needed.
+    isInRoom = false;
+    pauseCanvasRender = true;
+    updateLoop();
+    expect(rafQueue.size).toBe(0);
+    fakePerfNow = t + 90_000;
+    fakeWindow.devicePixelRatio = 1.5;
+    hidden = true;
+    for (const fn of visibilityListeners) fn();
+    pauseCanvasRender = false;
+    updateLoop();
+    expect(rafQueue.size).toBe(0);
+    hidden = false;
+    for (const fn of visibilityListeners) fn();
+    isInRoom = true;
+    updateLoop();
+    expect(rafQueue.size).toBe(1);
+    flushOneRaf(fakePerfNow + 16);
+    expect(renderSpy.mock.lastCall?.[2]).toBeCloseTo(0.016);
+    expect(resizeSpy).toHaveBeenLastCalledWith(848, 390, 1.5);
+
     effectHarness.endSession();
+    expect(disconnectSizeObserver).toHaveBeenCalled();
     expect(rafQueue.size).toBe(0);
   });
 

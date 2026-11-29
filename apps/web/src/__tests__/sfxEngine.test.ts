@@ -165,6 +165,26 @@ class FakeMediaAudio implements MediaAudioElementLike {
 }
 
 describe('SfxEngine (Arena SFX + Gemini BGM + Bilingual Referee Announcer)', () => {
+  it('warms the noise buffer and lends the unstarted oscillator to the first audible effect', () => {
+    const audio = createMockAudioContext('running');
+    const createBuffer = vi.spyOn(audio.ctx, 'createBuffer');
+    const engine = new SfxEngine({
+      createAudioContext: () => audio.ctx,
+      createMediaAudio: () => null,
+    });
+    engine.unlock();
+    engine.unlock();
+    expect(createBuffer).toHaveBeenCalledOnce();
+    expect(audio.createdOscillators).toHaveLength(1);
+    expect(audio.createdOscillators[0]?.started).toBe(false);
+    expect(engine.getActiveVoiceCount()).toBe(0);
+    expect(engine.play('pop')).toBe(true);
+    expect(audio.createdOscillators).toHaveLength(1);
+    expect(audio.createdOscillators[0]?.started).toBe(true);
+    expect(createBuffer).toHaveBeenCalledOnce();
+    engine.dispose();
+  });
+
   it('synthesizes all 69 SfxId values (12 Mod + 57 Engine/Arena/Destruction/Action/Arcade/Character/Sketch) cleanly', () => {
     expect(MOD_SFX_IDS).toHaveLength(12);
     expect(ENGINE_SFX_IDS).toHaveLength(57);

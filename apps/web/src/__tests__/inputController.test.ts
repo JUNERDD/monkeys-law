@@ -524,6 +524,64 @@ describe('InputController (Arena Platform Fighter)', () => {
       } as unknown as Window;
     }
 
+    it('keeps menu listeners attached while polling only the active room and clears stale inputs', () => {
+      const send = vi.fn();
+      const canEmit = vi.fn(() => true);
+      const controller = new InputController({
+        onInputFrame: send,
+        canEmitInput: canEmit,
+        tickMs: 33,
+      });
+      const win = createFakeWindow();
+      controller.attach(win, null, false);
+      expect(win.addEventListener).toHaveBeenCalled();
+      const boundListeners = vi.mocked(win.addEventListener).mock.calls.length;
+      controller.handleKeyDown(keyEv('KeyD'));
+      vi.advanceTimersByTime(250);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(canEmit).not.toHaveBeenCalled();
+      controller.setFramePolling(true);
+      vi.advanceTimersByTime(33);
+      expect(send.mock.lastCall?.[0]).toMatchObject({ moveX: 0 });
+      controller.setTouchStick(1, 0, 1);
+      vi.advanceTimersByTime(33);
+      expect(send.mock.lastCall?.[0]).toMatchObject({ moveX: 1 });
+      const buttons = Array.from({ length: 16 }, () => ({ pressed: true }));
+      vi.stubGlobal('navigator', {
+        getGamepads: () => [{ connected: true, axes: [1, 1], buttons }],
+      });
+      try {
+        controller.handleBlur();
+        const countAfterBlur = send.mock.calls.length;
+        expect(send.mock.lastCall?.[0]).toMatchObject({
+          moveX: 0,
+          moveY: 0,
+          attack: false,
+          special: false,
+          shield: false,
+          jump: false,
+          downSkill: false,
+          ultimate: false,
+          throwItem: false,
+        });
+        controller.setFramePolling(false);
+        expect(send).toHaveBeenCalledTimes(countAfterBlur);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+      send.mockClear();
+      vi.advanceTimersByTime(250);
+      expect(send).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+      controller.setFramePolling(true);
+      vi.advanceTimersByTime(33);
+      expect(send.mock.lastCall?.[0]).toMatchObject({ moveX: 0 });
+      expect(win.addEventListener).toHaveBeenCalledTimes(boundListeners);
+      expect(win.removeEventListener).not.toHaveBeenCalled();
+      controller.detach();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     it('emits ZERO INPUT frames before canEmitInput() returns true (pre-WELCOME)', () => {
       let joined = false;
       const emitted: InputFramePayload[] = [];

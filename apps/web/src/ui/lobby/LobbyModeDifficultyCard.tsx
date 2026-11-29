@@ -1,6 +1,5 @@
 import { DIFFICULTY_CATALOG, getDifficultyPreset } from '@monkeys-law/shared';
 import type { DifficultyLevel } from '@monkeys-law/shared';
-import { useState } from 'react';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import type { LobbyModeGroup } from '../LobbyOverlay.js';
@@ -23,10 +22,10 @@ export function LobbyModeDifficultyCard({
   onSelectDifficulty,
 }: LobbyModeDifficultyCardProps): JSX.Element {
   const { messages } = useI18n();
-  const [hoveredDifficulty, setHoveredDifficulty] = useState<DifficultyLevel | null>(null);
-  const previewDifficulty = hoveredDifficulty ?? activeDifficulty;
-  const previewPreset = getDifficultyPreset(previewDifficulty);
-  const previewDiffText = messages.difficulties[previewDifficulty];
+  const activePreset = getDifficultyPreset(activeDifficulty);
+  const activeText = messages.difficulties[activeDifficulty];
+  const isPve = modeGroup === 'pve_campaign' || modeGroup === 'pve_side_quest';
+  const summaryKey = isPve ? 'pveSummary' : 'botSummary';
 
   return (
     <div className="space-y-5">
@@ -89,10 +88,10 @@ export function LobbyModeDifficultyCard({
             {messages.pve.difficultyLabel}
           </h3>
           <span
-            style={{ color: previewPreset.badgeColor }}
+            style={{ color: activePreset.badgeColor }}
             className="rounded-[6px] border-[1.5px] border-[#181412] bg-[#121a15] px-2 py-0.5 text-[12px] font-extrabold shadow-[0_1.5px_0_#12100e]"
           >
-            {previewDiffText.name}
+            {activeText.name}
           </span>
         </div>
 
@@ -111,15 +110,8 @@ export function LobbyModeDifficultyCard({
                 role="radio"
                 aria-checked={selected}
                 disabled={!isHost}
-                onMouseEnter={() => setHoveredDifficulty(preset.id)}
-                onMouseLeave={() => setHoveredDifficulty(null)}
-                onFocus={() => setHoveredDifficulty(preset.id)}
-                onBlur={() => setHoveredDifficulty(null)}
-                onClick={(ev) => {
-                  onSelectDifficulty(preset.id);
-                  ev.currentTarget.blur();
-                }}
-                title={messages.pve.difficultyTooltip(dText.botSummary, dText.pveSummary)}
+                onClick={() => onSelectDifficulty(preset.id)}
+                title={dText[summaryKey]}
                 style={{
                   backgroundColor: selected ? `${preset.badgeColor}28` : undefined,
                   color: selected ? preset.badgeColor : undefined,
@@ -137,11 +129,12 @@ export function LobbyModeDifficultyCard({
         </div>
 
         <div
-          style={{ borderLeftColor: previewPreset.badgeColor }}
+          style={{ borderLeftColor: activePreset.badgeColor }}
           className="mt-2.5 rounded-xl border-2 border-[#181412] border-l-4 bg-[#101813] px-3 py-2 shadow-[inset_0_2px_3px_rgba(0,0,0,0.45)]"
         >
           <p className="va-text-sm font-medium text-[var(--ink-primary)]/90">
-            {messages.pve.difficultyTooltip(previewDiffText.botSummary, previewDiffText.pveSummary)}
+            {activeText[summaryKey]}
+            {isPve && ` ${messages.pve.allyDifficulty}`}
           </p>
         </div>
       </div>

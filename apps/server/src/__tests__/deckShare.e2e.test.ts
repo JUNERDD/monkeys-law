@@ -6,6 +6,7 @@ import type {
   WelcomeMessage,
 } from '@monkeys-law/shared';
 import { afterEach, describe, expect, it } from 'vitest';
+import { HourlyBucketTracker } from '../api/deck/deckValidation.js';
 import { DeckStore } from '../api/deckStore.js';
 import { openSharedSqliteDb } from '../api/sqliteDb.js';
 import { createMonkeysLawServer, type MonkeysLawServerInstance } from '../index.js';
@@ -226,6 +227,26 @@ describe('M5: Playable Rule Deck Share Loop & LRU Persistence E2E', () => {
     const tamperedErr = (await tamperedRoomRes.json()) as { error: { code: string } };
     expect(tamperedErr.error.code).toBe('INVALID_DECK');
   }, 15_000);
+
+  it('expires individual deck-creation hits at the window boundary across buckets', () => {
+    const tracker = new HourlyBucketTracker();
+    tracker.recordHit('room-a', 10);
+    tracker.recordHit('room-a', 20);
+    tracker.recordHit('room-b', 30);
+    tracker.pruneStale(9);
+    expect(tracker.isUnderLimit('room-a', 2)).toBe(false);
+    tracker.pruneStale(10);
+    expect(tracker.isUnderLimit('room-a', 2)).toBe(true);
+    expect(tracker.size).toBe(2);
+    tracker.recordHit('room-c', 15);
+    tracker.pruneStale(15);
+    expect(tracker.isUnderLimit('room-c', 1)).toBe(true);
+    tracker.pruneStale(20);
+    expect(tracker.isUnderLimit('room-b', 1)).toBe(false);
+    expect(tracker.size).toBe(1);
+    tracker.pruneStale(30);
+    expect(tracker.size).toBe(0);
+  });
 
   it('enforces DeckStore LRU eviction by last_accessed_at', () => {
     const db = openSharedSqliteDb(':memory:');

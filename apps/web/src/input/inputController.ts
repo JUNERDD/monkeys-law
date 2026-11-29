@@ -70,10 +70,7 @@ export type {
   TouchActionOptions,
 };
 
-/**
- * Event-driven + 30Hz active / 4Hz idle-keepalive platform-fighter input controller
- * merging keyboard, pointer/mouse, touch controls, and Gamepad API.
- */
+/** Merges keyboard, pointer, touch and gamepad input at 30Hz active / 4Hz idle. */
 export class InputController {
   private readonly options: InputControllerOptions;
   private readonly scheduler: InputFlushScheduler;
@@ -117,7 +114,7 @@ export class InputController {
       ...(options.canEmitInput ? { canEmitInput: options.canEmitInput } : {}),
       isPaused: () => this.isPaused(),
       hasPendingRisingEdge: () => hasPendingRisingEdge(this.latches),
-      sampleFrame: () => this.sampleFrame(),
+      sampleFrame: (forceNeutral) => this.sampleFrame(forceNeutral),
       onInputFrame: (frame) => this.options.onInputFrame(frame),
       shouldSuppressIdle: (gate, nowMs, hasDeferred) =>
         gate.shouldSuppress(
@@ -227,10 +224,16 @@ export class InputController {
     if (hadActive) this.scheduler.scheduleImmediateFlush();
   }
 
-  attach(win: Window, canvas: HTMLElement | null): void {
+  attach(win: Window, canvas: HTMLElement | null, pollFrames = true): void {
     this.detach();
     this.dom.attach(win, canvas, this);
-    this.scheduler.start();
+    if (pollFrames) this.scheduler.start();
+  }
+
+  setFramePolling(enabled: boolean): void {
+    this.handleBlur();
+    if (enabled) this.scheduler.start();
+    else this.scheduler.stop();
   }
 
   detach(): void {
@@ -319,11 +322,11 @@ export class InputController {
     if (this.dom.getActiveDocument()?.visibilityState === 'hidden') this.handleBlur();
   };
 
-  sampleFrame(): InputFramePayload {
+  sampleFrame(forceNeutral = false): InputFramePayload {
     this.seq += 1;
     return buildSampledInputFrame({
       seq: this.seq,
-      paused: this.isPaused(),
+      paused: forceNeutral || this.isPaused(),
       pressedKeys: this.pressedKeys,
       mouseLeftDown: this.pointerState.mouseLeftDown,
       latches: this.latches,

@@ -52,7 +52,7 @@ function ArenaApp(): JSX.Element {
   const [startBackdropOpaque, setStartBackdropOpaque] = useState(true);
   const d = useArenaDerivedState(s);
 
-  usePreloadArenaHud();
+  usePreloadArenaHud(s.connectionState);
   const audio = useArenaAudioSync({
     sfx: s.sfx,
     locale,

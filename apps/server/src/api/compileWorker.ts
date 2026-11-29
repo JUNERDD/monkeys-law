@@ -3,7 +3,7 @@ import {
   runStaticGate,
   verifyCompiledModCandidate,
   type DryRunVerifyOptions,
-} from '@monkeys-law/compiler';
+} from '@monkeys-law/compiler/verification';
 
 // ---------------------------------------------------------------------------
 // Isolated Zero-Key Verification Worker (Spawned Strictly with `{ env: {} }`)

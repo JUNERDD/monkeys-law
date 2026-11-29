@@ -85,27 +85,34 @@ export const EN_CATALOG_MESSAGES: CatalogMessages = {
   difficulties: {
     casual: {
       name: 'Casual',
-      shortDesc: 'Relaxed bots, softer enemies, +1 hero stock, 12s auto-revive.',
-      botSummary: 'Slow 6-tick bot reactions, light shielding & recovery',
-      pveSummary: '0.70× enemy HP/dmg, +1 stock, 12s auto-revive',
+      shortDesc: 'Relaxed rivals, softer enemies and an extra ring-out stock.',
+      botSummary: 'Rival bots react every 6 ticks and rarely guard. Arena events come less often.',
+      pveSummary:
+        'Minions have 70% health, bosses 75%, and enemy attacks deal 70% damage. You get an extra ring-out stock and revive in 12s with a surviving ally.',
     },
     normal: {
       name: 'Normal',
-      shortDesc: 'Balanced arena brawling & 1h+ co-op story pacing.',
-      botSummary: 'Balanced 3-tick tactical bots with solid combos & recovery',
-      pveSummary: '1.0× baseline scaling, 22s auto-revive',
+      shortDesc: 'Balanced rivals and standard campaign encounters.',
+      botSummary:
+        'Rival bots react every 3 ticks, chain hits and recover from the edge. Arena events run at their usual pace.',
+      pveSummary:
+        'Enemies use standard health, damage and group sizes. You revive in 22s with a surviving ally.',
     },
     hard: {
       name: 'Hard',
-      shortDesc: 'Sharp combo bots, larger waves & Boss Chaos Mutators.',
-      botSummary: 'Fast 2-tick combo/edgeguard bots with high parry rate',
-      pveSummary: '1.35× HP, +1 wave adds, Boss Mutators on every enrage',
+      shortDesc: 'Fast counters, larger enemy groups and quicker hazards.',
+      botSummary:
+        'Rival bots react every 2 ticks, parry and pursue offstage. Arena events come more often.',
+      pveSummary:
+        'Minions have 135% health, bosses 140%, and enemy attacks deal 130% damage. Each minion group gains one fighter. You revive in 35s with a surviving ally.',
     },
     nightmare: {
       name: 'Nightmare',
       shortDesc: '30Hz frame-accurate bots, lethal raids, -1 stock, no auto-revive.',
-      botSummary: '30Hz frame-accurate bots with 100% DI & relentless pressure',
-      pveSummary: '1.8× HP, 1.9× Boss HP, -1 stock, rescue or wave-clear revive only',
+      botSummary:
+        'Rival bots react every tick, pursue combos and steer out of launches. Arena events are most frequent.',
+      pveSummary:
+        'Minions have 180% health, bosses 190%, and enemy attacks deal 165% damage. You have one fewer ring-out stock. Revive by ally rescue or wave clear.',
     },
   },
   fighters: {

@@ -12,6 +12,8 @@ export const DEFAULT_DIFFICULTY: DifficultyLevel = 'normal';
 export interface DifficultyBotTuning {
   /** Bot AI re-evaluates tactical choices every N ticks (1 = 30Hz frame-accurate). */
   readonly decisionIntervalTicks: number;
+  /** Minimum ticks between offensive commitments outside a confirmed combo. */
+  readonly attackIntervalTicks: number;
   /** Probability [0..1] of raising shield/parry against imminent threat. */
   readonly shieldChance: number;
   /** Probability [0..1] of firing counter/bulwark/decoy Skill 3 against close melee. */
@@ -39,7 +41,7 @@ export interface DifficultyPveTuning {
   readonly enemyKnockbackMult: number;
   /** Multiplier applied to enemy attack/special cooldowns (< 1 = faster). */
   readonly enemyCooldownMult: number;
-  /** Extra minion spawns added per wave. */
+  /** Extra minions per authored group; every group keeps at least one. */
   readonly waveSizeBonus: number;
   /** Arena hazard frequency multiplier (> 1 = more frequent). */
   readonly hazardFrequencyMult: number;
@@ -49,7 +51,7 @@ export interface DifficultyPveTuning {
   readonly reviveDamagePct: number;
   /** Seconds a teammate must stand in Revive Ring to rescue a downed hero. */
   readonly reviveHoldSec: number;
-  /** Auto-revive timer in seconds during an active wave, or null (wave-clear/teammate rescue only). */
+  /** Seconds to revive while a teammate remains alive; null requires rescue or wave clear. */
   readonly autoReviveSec: number | null;
   /** Whether Boss Chaos Mutators activate automatically on Boss Enrage across all chapters. */
   readonly globalBossMutatorOnEnrage: boolean;
@@ -73,11 +75,12 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
     nameZh: '休闲',
     badgeColor: '#10B981',
     description:
-      'Relaxed bots, softer enemies, +1 hero stock, and fast 12s auto-revive for laid-back story runs.',
+      'Relaxed rivals, softer enemies, one extra ring-out stock, and a 12s revive while a teammate is alive.',
     descriptionZh:
-      '温和的电脑对手、更低敌人血量与伤害、额外 +1 条英雄命数以及 12 秒快速自动复活，适合轻松体验剧情。',
+      '电脑对手反应较慢，敌人生命与伤害较低，英雄多一次出界机会。有队友存活时，倒地 12 秒后自动复活。',
     bot: {
       decisionIntervalTicks: 6,
+      attackIntervalTicks: 48,
       shieldChance: 0.1,
       counterChance: 0.15,
       comboFollowupChance: 0.25,
@@ -100,7 +103,7 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
       reviveDamagePct: 0,
       reviveHoldSec: 1.5,
       autoReviveSec: 12,
-      globalBossMutatorOnEnrage: false,
+      globalBossMutatorOnEnrage: true,
     },
   },
   normal: {
@@ -109,10 +112,11 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
     nameZh: '标准',
     badgeColor: '#3B82F6',
     description:
-      'Balanced arena brawling and baseline 1-hour co-op campaign pacing with 22s auto-revive.',
-    descriptionZh: '均衡的格斗手感与标准 1 小时合作战役节奏，支持队友救援与 22 秒自动复活。',
+      'Balanced rivals and standard campaign encounters, with a 22s revive while a teammate is alive.',
+    descriptionZh: '电脑对手攻防均衡，战役使用标准配置。有队友存活时，倒地 22 秒后自动复活。',
     bot: {
       decisionIntervalTicks: 3,
+      attackIntervalTicks: 24,
       shieldChance: 0.28,
       counterChance: 0.45,
       comboFollowupChance: 0.65,
@@ -135,7 +139,7 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
       reviveDamagePct: 20,
       reviveHoldSec: 2.0,
       autoReviveSec: 22,
-      globalBossMutatorOnEnrage: false,
+      globalBossMutatorOnEnrage: true,
     },
   },
   hard: {
@@ -144,11 +148,12 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
     nameZh: '困难',
     badgeColor: '#F59E0B',
     description:
-      'Sharp combo bots, larger enemy waves, faster hazards, and Boss Chaos Mutators on every enrage.',
+      'Fast counters, larger enemy groups, quicker hazards, and a 35s revive while a teammate is alive.',
     descriptionZh:
-      '犀利的连击电脑、更多敌方波次、更频繁的场地灾害，且全章节首领狂暴均会触发混沌规则变异。',
+      '电脑对手反击更快，敌方编队人数增加，场地灾害更频繁。有队友存活时，倒地 35 秒后自动复活。',
     bot: {
       decisionIntervalTicks: 2,
+      attackIntervalTicks: 10,
       shieldChance: 0.5,
       counterChance: 0.68,
       comboFollowupChance: 0.85,
@@ -185,6 +190,7 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
       '30Hz 帧级反应电脑、致命团队首领、英雄命数 -1、全程首领变异且关闭自动复活，仅靠队友救援或清波复苏。',
     bot: {
       decisionIntervalTicks: 1,
+      attackIntervalTicks: 4,
       shieldChance: 0.72,
       counterChance: 0.85,
       comboFollowupChance: 0.98,

@@ -16,7 +16,7 @@ export const EN_PVE_MESSAGES: PveMessages = {
       '10 optional & Cycle II Rift trials granting Legendary Relics & Challengers.',
     difficultyLabel: 'Difficulty',
     difficultyAria: 'Select difficulty tier',
-    difficultyTooltip: (botSummary, pveSummary) => `Bots: ${botSummary} · PvE: ${pveSummary}`,
+    allyDifficulty: 'AI allies use Normal tactics at every tier.',
     chaptersHeading: 'Chronicles of the Shattered Crown',
     chaptersAria: 'Select campaign chapter',
     sideQuestsHeading: 'Optional Side-Quest Trials',

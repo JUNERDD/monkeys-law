@@ -147,7 +147,7 @@ function fireBossProjectileFan(
       emoji,
       ttl: 1.8,
       tag: 'boss_volley',
-      damage: Math.round(12 * boss.pveDamageMult),
+      damage: 12,
       baseKb: 220,
       kbScaling: 160,
       angleDeg: -26,
@@ -207,14 +207,7 @@ export function stepBossChoreography(world: WorldState, events: TickPhysicsEvent
       boss.facing = dir;
       boss.vx = dir * (420 + phase * 55);
       if (Math.hypot(target.x - boss.x, target.y - boss.y) <= 210) {
-        fireBossShockwaveSlam(
-          world,
-          boss,
-          events,
-          155 + phase * 18,
-          Math.round(15 * boss.pveDamageMult),
-          arch.accentColor,
-        );
+        fireBossShockwaveSlam(world, boss, events, 155 + phase * 18, 15, arch.accentColor);
       }
     } else if (pattern === 1) {
       // Pattern B: Multi-lane projectile volley (wider in Phase 2/3!)
@@ -259,7 +252,7 @@ export function stepBossChoreography(world: WorldState, events: TickPhysicsEvent
         telegraphSec: 0.55,
         telegraphRemainingSec: 0.55,
         activeTtlSec: 0.35,
-        damage: Math.round(16 * boss.pveDamageMult),
+        damage: 16,
         baseKb: 260,
         kbScaling: 180,
         angleDeg: -72,

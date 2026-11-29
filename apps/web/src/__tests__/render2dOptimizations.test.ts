@@ -42,6 +42,7 @@ import {
 import { resolveActorHandPalette } from '../render/mascot/celArtStyle.js';
 import { computeHandRig } from '../render/mascot/mascotHandRigUnarmed.js';
 import { drawVictimHitFlashOverlay } from '../render/mascot/mascotHandsAndAccessory.js';
+import { clearMinionRigCache, drawScaledRigPart } from '../render/mascot/bossRigCache.js';
 import { makePlayer, makeTickSnapshot } from './helpers/snapshotFixtures.js';
 
 function createMockCtx() {
@@ -330,6 +331,37 @@ describe('Render Layer 1A: Cel Particle Atlas, Exact Silhouette Hit-Flash, Gradi
     clearHitFlashScratch();
     expect(scratch.width).toBe(0);
     expect(scratch.height).toBe(0);
+  });
+
+  it('reuses the visible enemy rig in its hit flash and paints uncached silhouettes directly', () => {
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        readonly mock = createMockCtx();
+        constructor(
+          public width: number,
+          public height: number,
+        ) {}
+        getContext() {
+          return this.mock.ctx;
+        }
+      },
+    );
+    const scene = createMockCtx().typedCtx;
+    const paint = vi.fn();
+    const drawPart = (ctx: CanvasRenderingContext2D, key: string) =>
+      drawScaledRigPart(ctx, 'minion', key, 23, 2, 2, 1, 1, paint);
+    drawPart(scene, 'raider');
+    expect(paint).toHaveBeenCalledTimes(1);
+    const flashed = drawExactSilhouetteHitFlash(scene, 23, 0.8, (scratch) => {
+      drawPart(scratch, 'raider');
+      expect(scratch.drawImage).toHaveBeenCalledOnce();
+      expect(paint).toHaveBeenCalledTimes(1);
+      drawPart(scratch, 'echo');
+      expect(paint).toHaveBeenLastCalledWith(scratch, 23);
+    });
+    expect(flashed).toBe(true);
+    clearMinionRigCache(scene);
   });
 
   it('balances scratch save/restore and prevents transform corruption after a throwing renderActor callback (#30.3)', () => {

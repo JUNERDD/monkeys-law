@@ -99,7 +99,8 @@ export function StartScreen({
   useEffect(() => {
     onOpaqueBackdropChange?.(!heroArtFailed);
     return () => {
-      onOpaqueBackdropChange?.(false);
+      // A newly mounted title starts opaque while its own artwork loads.
+      onOpaqueBackdropChange?.(true);
     };
   }, [heroArtFailed, onOpaqueBackdropChange]);
 

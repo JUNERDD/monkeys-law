@@ -7,7 +7,7 @@
 **Real-time AI-modding multiplayer platform fighter & co-op story brawler.**<br/>
 Wish absurd rules into existence between rounds — compiled live by the **Monkey's Paw AI Referee** into isolated **QuickJS WASM** sandboxes.
 
-**[Download Monkey's Law for macOS, Windows or Linux](https://downloads.monkeyslaw.cc/)** · [GitHub Releases](https://github.com/JUNERDD/monkeys-law/releases/latest)
+**[Official website](https://monkeyslaw.cc/)** · [Download for macOS, Windows or Linux](https://downloads.monkeyslaw.cc/) · [GitHub Releases](https://github.com/JUNERDD/monkeys-law/releases/latest)
 
 [![CI](https://github.com/JUNERDD/monkeys-law/actions/workflows/ci.yml/badge.svg)](https://github.com/JUNERDD/monkeys-law/actions/workflows/ci.yml)
 [![Node.js >= 24](https://img.shields.io/badge/Node.js-%3E%3D24-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -232,6 +232,7 @@ pnpm check         # Run lint + format:check + typecheck + test
 - **[AGENTS.md](./AGENTS.md)** — Repository branch/PR policy (no direct pushes to `main`), package DAG rules, and security invariants for AI agents and contributors.
 - **[CONTRIBUTING.md](./CONTRIBUTING.md)** — Development workflow, coding conventions, and PR checklist.
 - **[docs/DEPLOY.md](./docs/DEPLOY.md)** — Docker, bare-metal, environment variables, and reverse-proxy deployment guide.
+- [0.7.1 performance measurements](./docs/PERFORMANCE.md) cover the desktop client, simulation, multiplayer and rule verification, with a reproducible benchmark.
 - **[SECURITY.md](./SECURITY.md)** — Vulnerability reporting and sandbox/SSRF security architecture.
 
 ---

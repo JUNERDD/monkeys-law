@@ -13,6 +13,40 @@ const TEST_LLM_STATUS: LlmStatusSummary = {
   hasHostKey: false,
 };
 
+it('keeps earlier fighter snapshots independent when temporary campaign effects expire', () => {
+  const machine = new MatchMachine({
+    matchSeed: 801,
+    config: { matchMode: 'pve_campaign', autoFillBots: false },
+  });
+  machine.addPlayer({ id: 'hero', name: 'Hero', fighterId: 'bramble' });
+  expect(machine.startMatch().ok).toBe(true);
+  const hero = machine.world.players.find((p) => p.id === 'hero')!;
+  hero.mountKind = 'war_boar';
+  hero.titanTicks = 45;
+  hero.cutscenePose = 300;
+  hero.veilGlitchPct = 0.55;
+  hero.sealAuraMask = 0xff;
+  const first = buildServerSnapshot(machine.world).players[0]!;
+
+  delete hero.mountKind;
+  hero.titanTicks = 0;
+  delete hero.cutscenePose;
+  hero.veilGlitchPct = 0;
+  hero.sealAuraMask = 0;
+  const next = buildServerSnapshot(machine.world).players[0]!;
+
+  expect(first).toMatchObject({
+    mountKind: 'war_boar',
+    titanTicks: 45,
+    cutscenePose: 255,
+    veilGlitchPct: 0.55,
+    sealAuraMask: 0x3f,
+  });
+  for (const key of ['mountKind', 'titanTicks', 'cutscenePose', 'veilGlitchPct', 'sealAuraMask']) {
+    expect(next).not.toHaveProperty(key);
+  }
+});
+
 describe('PvE snapshot dialogueLines pruning', () => {
   it('includes dialogueLines during STORY_BRIEFING and omits them outside STORY_BRIEFING without breaking schemas', () => {
     const machine = new MatchMachine({

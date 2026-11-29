@@ -12,7 +12,7 @@ export interface PveMessages {
     readonly modeSideQuestDesc: string;
     readonly difficultyLabel: string;
     readonly difficultyAria: string;
-    readonly difficultyTooltip: (botSummary: string, pveSummary: string) => string;
+    readonly allyDifficulty: string;
     readonly chaptersHeading: string;
     readonly chaptersAria: string;
     readonly sideQuestsHeading: string;

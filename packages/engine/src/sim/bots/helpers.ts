@@ -1,4 +1,5 @@
 import {
+  DEFAULT_DIFFICULTY,
   clamp,
   getDifficultyPreset,
   getEnemyArchetype,
@@ -21,6 +22,11 @@ export type BotDifficultyTuning = ReturnType<typeof getDifficultyPreset>['bot'];
 export type BotFighterDef = ReturnType<typeof getFighterDef>;
 export type BotEnemyDef = ReturnType<typeof getEnemyArchetype>;
 
+/** Changing the challenge strengthens opponents while co-op partners keep their usual reactions. */
+export function getBotTuning(world: WorldState, bot: PlayerState): BotDifficultyTuning {
+  return getDifficultyPreset(bot.team === 'heroes' ? DEFAULT_DIFFICULTY : world.difficulty).bot;
+}
+
 export interface BotContext {
   readonly def: BotFighterDef;
   readonly tuning: BotDifficultyTuning;
@@ -39,7 +45,7 @@ export function createBotContext(world: WorldState, bot: PlayerState): BotContex
   const enemyDef = bot.enemyKind ? getEnemyArchetype(bot.enemyKind) : null;
   return {
     def: getFighterDef(bot.fighterId),
-    tuning: getDifficultyPreset(world.difficulty).bot,
+    tuning: getBotTuning(world, bot),
     bz: world.arena.blastZone,
     pb,
     pbHalfW: (pb.right - pb.left) * 0.5,

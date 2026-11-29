@@ -239,10 +239,7 @@ export function LobbyDesktopBar({
           style={{
             color: activeDiffPreset.badgeColor,
           }}
-          title={messages.pve.difficultyTooltip(
-            messages.difficulties[activeDifficulty].botSummary,
-            messages.difficulties[activeDifficulty].pveSummary,
-          )}
+          title={messages.difficulties[activeDifficulty][isPve ? 'pveSummary' : 'botSummary']}
           className="va-hardware-switch hidden h-10 cursor-pointer items-center gap-1.5 rounded-[11px] px-2 text-[10.5px] font-black whitespace-nowrap xl:inline-flex 2xl:px-2.5 2xl:text-[11px]"
         >
           <span

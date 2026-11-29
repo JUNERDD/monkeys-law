@@ -134,7 +134,7 @@ export interface InputFlushSchedulerDeps {
   readonly canEmitInput?: () => boolean;
   readonly isPaused: () => boolean;
   readonly hasPendingRisingEdge: () => boolean;
-  readonly sampleFrame: () => InputFramePayload;
+  readonly sampleFrame: (forceNeutral?: boolean) => InputFramePayload;
   readonly onInputFrame: (frame: InputFramePayload) => void;
   readonly shouldSuppressIdle: (
     gate: IdleInputGate,
@@ -172,7 +172,7 @@ export class InputFlushScheduler {
   flushStopFrameIfNeeded(): void {
     if (!this.canTransmit() || !this.idleGate.lastEmittedActive) return;
     this.clearDeferredFlush();
-    this.dispatchFrame(this.deps.sampleFrame(), Date.now());
+    this.dispatchFrame(this.deps.sampleFrame(true), Date.now());
     this.idleGate.lastEmittedActive = false;
   }
 

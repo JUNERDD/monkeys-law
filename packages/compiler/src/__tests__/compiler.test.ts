@@ -43,6 +43,7 @@ import {
   type LlmCompileRequest,
   type LlmProviderAdapter,
 } from '../index.js';
+import { extractFallbackHooks } from '../pipeline/helpers.js';
 
 const VALID_ARENA_MOD = {
   title: 'Meteor Hammer Storm',
@@ -498,6 +499,15 @@ describe('T-CMP-03: Fallback Safety, Budget Guard, beforeAttempt(2) & 10 Pre-Ver
     expect(resA.fallbackId).toBe(resB.fallbackId);
     expect(isWishEpochCurrent(resA.wishEpoch, 'match_fb:3')).toBe(true);
     expect(isWishEpochCurrent(resA.wishEpoch, 'match_fb:4')).toBe(false);
+  });
+
+  it('isolates fallback hook lists and checks a new source on the same card', () => {
+    const card = { ...FALLBACK_DECK[0]!, code: 'exports.onTick = function () {};' };
+    const first = extractFallbackHooks(card);
+    expect(first).toEqual(['onTick']);
+    expect(extractFallbackHooks(card)).not.toBe(first);
+    card.code = 'exports.onPlayerDash = function () {};';
+    expect(extractFallbackHooks(card)).toEqual(['onPlayerDash']);
   });
 
   it('ALL 10 FALLBACK_DECK cards pass Zod schema, staticGate, and real 20-tick engine+QuickJS dryRunVerifier with bilingual metadata and rich visualKind commands', async () => {

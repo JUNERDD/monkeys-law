@@ -1142,9 +1142,13 @@ describe('GameTransport & REST BYOK/Deck helpers', () => {
 
     expect(pveTransport.isJoined()).toBe(true);
     expect(pveRoomStates[pveRoomStates.length - 1]?.state.config.matchMode).toBe('pve_campaign');
+    expect(pveTransport.updateRoomConfig({ difficulty: 'hard' })).toBe(true);
+    await flushMicrotasks();
+    expect(pveRoomStates.at(-1)?.state.config.difficulty).toBe('hard');
     expect(pveTransport.startMatch()).toBe(true);
     await flushMicrotasks();
     expect(pveRoomStates[pveRoomStates.length - 1]?.state.phase).not.toBe('LOBBY_WARMUP');
+    expect(pveRoomStates.at(-1)?.state.pveState?.difficulty).toBe('hard');
     expect(pveTransport.getPacketLossPct()).toBeNull();
 
     pveTransport.leaveRoom();
