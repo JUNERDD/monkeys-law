@@ -1,78 +1,102 @@
-export const reelSegments = 32;
-const shoulder = 0.35;
-const rim = 1 - shoulder;
-
-// The shallow cubic shoulder opens into the steeper right edge. Integrating its
-// magnification for X keeps the film's local pixel aspect correct along the optical axis.
-function projectedX(model, world) {
-  const t = world / model.width;
-  return (
-    world *
-    model.scale *
-    (1 + model.gain * ((shoulder / 4) * t ** 3 + model.rimArea * t ** model.power))
-  );
-}
-function magnification(model, world) {
-  const t = world / model.width;
-  return model.scale * (1 + model.gain * (shoulder * t ** 3 + rim * t ** model.power));
-}
-
-export function reelFootprint(model, nominalLeft, out = {}) {
-  const start = Math.min(model.width, Math.max(0, nominalLeft));
-  let end = Math.max(start, Math.min(model.width, nominalLeft + model.plate));
-  const left = projectedX(model, start);
-  let width = projectedX(model, end) - left;
-  if (width < 2) {
-    width = 0;
-    end = start;
-  }
-  out.start = start;
-  out.span = end - start;
-  out.left = left;
-  out.width = width;
-  out.height = width ? model.flat * magnification(model, end) : 0;
-  out.top = (model.height - out.height) / 2;
-  return out;
-}
-
-export function reelColumn(model, box, u, out = {}) {
-  const world = box.start + box.span * u;
-  // As an edge film turns away, the complete source fits into its remaining horizontal span.
-  // Its upper and lower edges still follow the same screen-space curve as every other film.
-  const height = box.span ? model.flat * magnification(model, world) : 0;
-  out.x = projectedX(model, world);
-  out.top = (model.height - height) / 2;
-  out.bottom = (model.height + height) / 2;
-  out.height = height;
-  return out;
-}
+const cardWidth = 320;
+const cardHeight = 180;
+const gap = 3;
+const tau = 2 * Math.PI;
 
 export function reelGeometry(width, height, count) {
   const slots = Math.max(1, Math.min(count, width < 680 ? 1 : width < 1000 ? 2 : 3));
-  const pitch = width / slots;
-  const gutter = Math.max(10, Math.min(20, width * 0.011));
-  const gain = width < 680 ? 0.57 : 1;
-  const power = width < 680 ? 10 : 12;
-  const rimArea = rim / (power + 1);
-  const scale = 1 / (1 + gain * (shoulder / 4 + rimArea));
-  const maximum = scale * (1 + gain);
-  const plate = Math.max(1, Math.min(pitch - gutter, ((height - 12) * 16) / (9 * maximum)));
-  const model = {
+  const mainSlot = Math.floor((slots - 1) / 2);
+  const step = tau / Math.max(1, count);
+  // The panels are tangents to a regular polygon. Their dimensions never vary with depth.
+  const radius = (cardWidth + gap) / (2 * Math.tan(Math.PI / Math.max(3, count)));
+  const outerRadius = Math.hypot(radius, cardWidth / 2);
+  const narrow = width < 680;
+  const aspect = width / Math.max(height, 1);
+  const yaw = narrow ? (aspect > 1.4 ? -0.14 : -0.075) : width < 1000 ? -0.22 : -0.34;
+  const sinYaw = Math.sin(yaw);
+  const cosYaw = Math.cos(yaw);
+  const distance = narrow ? (aspect > 1.4 ? 0.25 : 0.105) : width < 1000 ? 0.36 : 0.56;
+  const cameraZ = Math.max(
+    radius * (1 + distance + Math.min(3, Math.max(0, aspect - 2.7)) * 0.4),
+    (outerRadius + cardWidth * 0.06) / cosYaw,
+  );
+  const nearestDepth = cameraZ * cosYaw - outerRadius;
+  const near = nearestDepth * 0.5;
+  const far = cameraZ * cosYaw + outerRadius + cardWidth;
+  // Fit the full angular silhouette, including the corners as they swing past the tangent.
+  const halfAngle = Math.asin(outerRadius / cameraZ);
+  const leftSlope = Math.tan(-halfAngle - yaw);
+  const rightSlope = Math.tan(halfAngle - yaw);
+  const focal = Math.min(
+    Math.max(1, width - 10) / (rightSlope - leftSlope),
+    (Math.max(1, height - 12) * nearestDepth) / cardHeight,
+  );
+  const origin = (width - focal * (leftSlope + rightSlope)) / 2;
+  const clipOffset = (2 * origin) / width - 1;
+  const clipScaleX = (2 * focal) / width;
+  const clipScaleY = (2 * focal) / height;
+  const depthScale = (far + near) / (far - near);
+  const depthOffset = (-2 * far * near) / (far - near);
+
+  function project(index, position, out = {}) {
+    const phase = count > 1 ? ((index - position - mainSlot) % count) * step : 0;
+    const angle = phase - yaw * 0.48;
+    const sin = Math.sin(angle);
+    const cos = Math.cos(angle);
+    const centerX = radius * sin;
+    const centerZ = radius * cos;
+    out.angle = angle;
+    out.depth = sinYaw * centerX + cosYaw * (cameraZ - centerZ);
+    const normalDotEye = cameraZ * cos - radius;
+    out.facing = normalDotEye / Math.hypot(centerX, cameraZ - centerZ);
+    out.frontFacing = normalDotEye > 0;
+    const corners = (out.corners ??= [{}, {}, {}, {}]);
+    let left = Infinity;
+    let right = -Infinity;
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (let i = 0; i < 4; i++) {
+      const p = corners[i];
+      const u = i === 1 || i === 2 ? 1 : 0;
+      const v = i >= 2 ? 1 : 0;
+      const localX = (u - 0.5) * cardWidth;
+      p.u = u;
+      p.v = v;
+      p.worldX = centerX + localX * cos;
+      p.worldY = (0.5 - v) * cardHeight;
+      p.worldZ = centerZ - localX * sin;
+      const forward = cameraZ - p.worldZ;
+      const eyeX = cosYaw * p.worldX - sinYaw * forward;
+      p.w = sinYaw * p.worldX + cosYaw * forward;
+      p.clipX = clipOffset * p.w + clipScaleX * eyeX;
+      p.clipY = clipScaleY * p.worldY;
+      p.clipZ = depthScale * p.w + depthOffset;
+      p.x = (1 + p.clipX / p.w) * width * 0.5;
+      p.y = (1 - p.clipY / p.w) * height * 0.5;
+      left = Math.min(left, p.x);
+      right = Math.max(right, p.x);
+      top = Math.min(top, p.y);
+      bottom = Math.max(bottom, p.y);
+    }
+    out.left = left;
+    out.top = top;
+    out.width = right - left;
+    out.height = bottom - top;
+    out.visible = out.frontFacing && right > 0 && left < width && bottom > 0 && top < height;
+    return out;
+  }
+  return {
     width,
     height,
+    count,
     slots,
-    pitch,
-    plate,
-    gain,
-    power,
-    rimArea,
-    scale,
-    flat: (plate * 9) / 16,
-    restOffset: (pitch - plate) / 2,
-    end: width,
-    segments: reelSegments,
-    footprint: (left, out) => reelFootprint(model, left, out),
-    column: (box, u, out) => reelColumn(model, box, u, out),
+    pitch: width / slots,
+    cardWidth,
+    cardHeight,
+    radius,
+    focal,
+    cameraZ,
+    yaw,
+    project,
   };
-  return model;
 }

@@ -4,31 +4,29 @@
 }
 .work-reel {
   --reel-slots: 3;
-  --reel-gutter: clamp(10px, 1.1vw, 20px);
+  --reel-gutter: clamp(4px, 0.35vw, 5px);
   --reel-pitch: calc(100vw / var(--reel-slots));
   --reel-width: calc(var(--reel-pitch) - var(--reel-gutter));
-  --reel-gap: calc(var(--reel-pitch) - var(--reel-width));
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--reel-gap);
+  gap: var(--reel-gutter);
   width: 100%;
   height: 100%;
   min-width: 0;
   min-height: 0;
-  padding-inline: calc(var(--reel-gap) / 2);
+  padding-inline: calc(var(--reel-gutter) / 2);
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  scroll-padding-inline: calc(var(--reel-gap) / 2);
+  scroll-padding-inline: calc(var(--reel-gutter) / 2);
   scroll-snap-type: x proximity;
-  background: #0c0d10;
+  background: var(--paper);
 }
 @supports (width: 1cqw) {
   .work-reel {
     --reel-pitch: calc(100cqw / var(--reel-slots));
-    --reel-gutter: clamp(10px, 1.1cqw, 20px);
     --reel-width: max(
       1px,
       min(calc(var(--reel-pitch) - var(--reel-gutter)), calc((100cqh - 12px) * 16 / 9))
@@ -67,23 +65,23 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-.reel-frame > .reel-facet {
-  display: none;
+  pointer-events: none;
 }
 .work-reel .reel-frame:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -2px;
+  outline: 2px solid var(--ink, white);
+  outline-offset: 1px;
 }
-.work-reel.reel-mapped {
+.work-reel:is(.reel-native, .reel-mapped, .reel-primed) {
   display: block;
   padding: 0;
+  overflow: hidden;
   overflow: clip;
   scroll-snap-type: none;
   touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
+  isolation: isolate;
 }
 .reel-mesh,
 .reel-surface {
@@ -91,9 +89,6 @@
   inset: 0;
   width: 100%;
   height: 100%;
-}
-.reel-mesh,
-.reel-preview {
   pointer-events: none;
 }
 .reel-preview {
@@ -103,107 +98,45 @@
   width: 2px;
   height: 2px;
   opacity: 0;
+  pointer-events: none;
 }
-.reel-surface > .reel-frame {
+.reel-surface > .reel-frame,
+:is(.reel-native, .reel-primed) > .reel-frame {
   position: absolute;
   top: 0;
   left: 0;
-  width: 0;
-  height: 0;
-  transform-origin: left top;
-  opacity: 0;
+  transform-origin: 0 0;
+  pointer-events: auto;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.reel-mapped.is-dragging,
-.reel-mapped.is-dragging .reel-frame {
-  cursor: grabbing;
+.reel-surface > .reel-frame > img {
+  opacity: 0;
 }
-.work-reel.reel-native {
-  scroll-snap-type: none;
-  touch-action: pan-y pinch-zoom;
-}
-.reel-native > .reel-frame {
-  transform-origin: left center;
-}
-.reel-native-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+.work-reel .reel-frame.reel-culled {
+  opacity: 0;
   pointer-events: none;
 }
-.reel-projected > .reel-frame {
-  opacity: 0;
+.work-reel.is-dragging,
+.work-reel.is-dragging .reel-frame {
+  cursor: grabbing;
+}
+.reel-optic {
+  position: absolute;
+  pointer-events: none;
+}
+.reel-native .reel-frame > img,
+.reel-native-film {
+  filter: url('#reel-film-edge');
 }
 .reel-native-film {
   position: absolute;
   inset: 0;
-  pointer-events: none;
+  opacity: 0;
+  background: #000;
 }
-.work-reel:not(.reel-mapped) .reel-frame {
-  overflow: hidden;
-  isolation: isolate;
-  background: #0c0d10;
-}
-.work-reel:not(.reel-mapped) .reel-facet,
-.work-reel:not(.reel-mapped) .reel-frame::after {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-}
-.work-reel:not(.reel-mapped) .reel-facet {
-  display: block;
-  transform: skewY(-5deg) translateX(-1.4%);
-  clip-path: inset(21% 0 31%);
-  mask-image: linear-gradient(
-    103deg,
-    transparent 5%,
-    black 5.2% 14.5%,
-    transparent 14.8% 85.4%,
-    black 85.7% 94%,
-    transparent 94.3%
-  );
-  mix-blend-mode: screen;
-  filter: saturate(1.4);
-  opacity: 0.74;
-}
-.work-reel:not(.reel-mapped) .reel-frame::after {
-  content: '';
-  clip-path: inset(13% 0 22%);
-  background: linear-gradient(
-    103deg,
-    transparent 12%,
-    #69e4e36b 12.2%,
-    transparent 12.65% 86.1%,
-    #ff7f706b 86.35%,
-    transparent 86.8%
-  );
-}
-@supports (animation-timeline: view(x)) {
-  @media (min-width: 1000px) {
-    .work-reel:not(.reel-mapped) .reel-frame {
-      view-timeline: --reel-pane inline;
-    }
-    .work-reel:not(.reel-mapped) .reel-facet,
-    .work-reel:not(.reel-mapped) .reel-frame::after {
-      animation: reel-edge-glass linear both;
-      animation-timeline: --reel-pane;
-    }
-  }
-}
-@keyframes reel-edge-glass {
-  0%,
-  20%,
-  80%,
-  100% {
-    opacity: 0.78;
-  }
-  41%,
-  59% {
-    opacity: 0;
-  }
+.reel-native-film.is-playing {
+  opacity: 1;
 }
 
 @media (scripting: none) {

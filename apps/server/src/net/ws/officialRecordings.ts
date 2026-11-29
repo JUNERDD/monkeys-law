@@ -29,9 +29,8 @@ const reel = recordings
   .map(
     (
       clip,
-    ) => `<a class="reel-frame" href="/site/clips/${clip.slug}.mp4" data-frame="${clip.slug}" data-cell="${clip.cell}" data-spill="${clip.spill}">
+    ) => `<a class="reel-frame" href="/site/clips/${clip.slug}.mp4" data-frame="${clip.slug}" data-cell="${clip.cell}">
   ${plate(clip, true)}
-  <img class="reel-facet" src="/site/plates/${clip.slug}.webp?v=5" width="800" height="450" alt="" aria-hidden="true" loading="lazy" decoding="async" draggable="false" />
 </a>`,
   )
   .join('\n');

@@ -22,8 +22,8 @@ export function initNavigation() {
     guide.hidden = !inGuide;
     footer.hidden = id === 'cinema';
     for (const link of links) {
-      const headerDestination = id === 'frame' ? 'gallery' : inGuide ? 'about' : id;
-      const current = nav.contains(link) ? headerDestination : id;
+      const section = id === 'frame' ? 'gallery' : inGuide ? 'about' : id;
+      const current = nav.contains(link) ? section : id;
       if (link.hash === '#' + current) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }

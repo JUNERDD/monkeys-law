@@ -1,13 +1,11 @@
 export const reelVertex = `
-attribute vec3 point;
-uniform vec2 viewport;
-varying highp vec3 filmColumn;
-varying highp float screenX;
+attribute vec4 clipPoint;
+attribute vec2 sourceUV;
+varying highp vec2 filmUV;
 void main() {
-  float y = point.y - viewport.y * .5;
-  filmColumn = vec3(point.z, y, abs(y));
-  screenX = point.x / viewport.x;
-  gl_Position = vec4(point.xy / viewport * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
+  // Preserving clip-space w lets the rasterizer perspective-correct the full source on both triangles.
+  gl_Position = clipPoint;
+  filmUV = sourceUV;
 }`;
 
 export const reelFragment = `
@@ -15,61 +13,36 @@ precision highp float;
 uniform sampler2D plate;
 uniform vec4 crop;
 uniform vec2 fit;
-uniform float paneWidth;
 uniform vec2 lens;
-uniform float focused;
-varying highp vec3 filmColumn;
-varying highp float screenX;
+uniform float screenWidth;
+varying highp vec2 filmUV;
 
 vec4 sampleCell(vec2 p) {
   return texture2D(plate, crop.zw + crop.xy * clamp(p, 0., 1.));
 }
 
 void main() {
-  // Both triangles in a column share the same vertical mapping through the curved surface.
-  vec2 frameUV = vec2(filmColumn.x, .5 + .5 * filmColumn.y / max(.0001, filmColumn.z));
-  vec2 border = min(frameUV, 1. - frameUV) * vec2(paneWidth, 2. * filmColumn.z);
-  float edge = min(border.x, border.y);
-  if (focused > .5 && edge < 4.) {
-    gl_FragColor = edge < 2. ? vec4(.04, .05, .06, 1.) : vec4(1.);
-    return;
-  }
-
-  vec2 uv = (frameUV - .5) / fit + .5;
+  vec2 uv = (filmUV - .5) / fit + .5;
   if (min(uv.x, uv.y) < 0. || max(uv.x, uv.y) > 1.) {
-    gl_FragColor = vec4(.047, .051, .063, 1.);
+    gl_FragColor = vec4(0., 0., 0., 1.);
     return;
   }
-  float side = min(screenX, 1. - screenX);
-  vec2 margin = min(uv, 1. - uv);
-  // Keep the game’s top status strip and lower party, map and boss panels optically flat.
-  if (side >= lens.x || lens.y <= 0. || margin.x <= .018 || uv.y <= .125 || uv.y >= .78) {
+  float x = gl_FragCoord.x / screenWidth;
+  float side = min(x, 1. - x);
+  float edge = min(uv.x, 1. - uv.x);
+  if (side >= lens.x || lens.y <= 0. || edge <= .018 || uv.y <= .125 || uv.y >= .78) {
     gl_FragColor = sampleCell(uv);
     return;
   }
-
-  // The optical surface is stationary in screen space. The film moves underneath it.
-  float rim = 1. - smoothstep(.025, lens.x, side);
-  float towardsCenter = screenX < .5 ? 1. : -1.;
-  float y = uv.y * 2. - 1.;
-  float facetAxis = side / lens.x - (.43 + .108 * y);
-  float facet = 1. - smoothstep(.006, .126, abs(facetAxis));
-  // Pin all four sides of the original rectangle. All sampled channels meet there.
+  // Only the lookup coordinates move. Uniform artwork stays uniform at every view angle.
+  float rim = (1. - smoothstep(0., lens.x, side)) * lens.y;
+  float guard = smoothstep(.018, .085, edge) * smoothstep(.125, .25, uv.y)
+              * (1. - smoothstep(.65, .78, uv.y));
   vec2 envelope = 4. * uv * (1. - uv);
-  float borderFade = smoothstep(.125, .25, uv.y) * (1. - smoothstep(.65, .78, uv.y))
-                   * smoothstep(.018, .085, margin.x);
-  float window = envelope.x * envelope.y * borderFade * lens.y;
-  vec2 bent = uv + window * vec2(
-    towardsCenter * ((.147 - .037 * y * y) * rim + .044 * facet),
-    -y * (.177 * rim + .025 * facet)
-  );
-  vec2 dispersion = vec2(towardsCenter, -.17 * y) * window * (.0135 * rim + .006 * facet);
-  vec3 color = vec3(
-    sampleCell(bent + dispersion).r,
-    sampleCell(bent - .67 * dispersion).g,
-    sampleCell(bent - dispersion).b
-  );
-  float seam = 1. - smoothstep(.003, .014, abs(facetAxis + .065));
-  color += vec3(.085, .13, .15) * seam * window;
-  gl_FragColor = vec4(color, 1.);
+  float amount = rim * guard * envelope.x * envelope.y;
+  float dir = x < .5 ? 1. : -1.;
+  float y = 2. * uv.y - 1.;
+  vec2 bent = uv + vec2(dir * .055, -.065 * y) * amount;
+  vec2 spread = vec2(dir, -.15 * y) * .0045 * amount;
+  gl_FragColor = vec4(sampleCell(bent + spread).r, sampleCell(bent).g, sampleCell(bent - spread).b, 1.);
 }`;

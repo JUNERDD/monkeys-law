@@ -3,7 +3,6 @@ type Bilingual = readonly [english: string, chinese: string];
 export type Recording = {
   slug: string;
   cell: number;
-  spill: string;
   duration: number;
   audio?: true;
   kind: 'journey' | 'arena' | 'campaign';
@@ -20,7 +19,6 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'skybridge',
     cell: 0,
-    spill: '#342c1e',
     duration: 8.25,
     title: ['Six Lantern Bridges', '六界星灯桥'],
     caption: [
@@ -35,7 +33,6 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'clockwork-harbor',
     cell: 10,
-    spill: '#34271f',
     duration: 10.17,
     title: ['Clockwork Harbor', '机枢锚港'],
     caption: [
@@ -49,7 +46,6 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'astral-coronation',
     cell: 13,
-    spill: '#342d1e',
     duration: 8.58,
     title: ['Astral coronation', '星穹圣殿的加冕'],
     caption: [
@@ -63,7 +59,6 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'kingdom-map',
     cell: 4,
-    spill: '#1c3430',
     duration: 7.96,
     title: ['The kingdom map', '碎冠王国全图'],
     caption: [
@@ -79,7 +74,6 @@ export const recordings: readonly Recording[] = [
     slug: 'sunken-maelstrom',
     audio: true,
     cell: 15,
-    spill: '#1e2e34',
     duration: 11.43,
     title: ['Leviathan Maelstrom', '深海漩涡'],
     caption: [
@@ -93,7 +87,6 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'river-boarding',
     cell: 8,
-    spill: '#1f2f34',
     duration: 10.17,
     title: ['Thieves River Rapids', '盗贼急流漂筏'],
     caption: [
@@ -107,7 +100,6 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'paw-verdict',
     cell: 11,
-    spill: '#34201a',
     duration: 9.42,
     title: ['The Paw’s ruling', '猴爪裁决'],
     caption: [
@@ -121,7 +113,6 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'bamboo-break',
     cell: 2,
-    spill: '#203426',
     duration: 7.29,
     title: ['Whispering Bamboo', '听风翠竹圣境'],
     caption: [
@@ -137,7 +128,6 @@ export const recordings: readonly Recording[] = [
     slug: 'sunspire-caravan',
     audio: true,
     cell: 14,
-    spill: '#34271d',
     duration: 9.77,
     title: ['Sunspire Caravan Raid', '日尖商队突围'],
     caption: [
@@ -152,7 +142,6 @@ export const recordings: readonly Recording[] = [
     slug: 'foundry-party',
     audio: true,
     cell: 3,
-    spill: '#34261b',
     duration: 11.75,
     title: ['The Forgemaster', '围攻余烬锻炉主'],
     caption: [
@@ -167,7 +156,6 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'spirit-armory',
     cell: 12,
-    spill: '#1e3427',
     duration: 8.04,
     title: ['Spirit armory', '灵伴军械库'],
     caption: [
@@ -181,7 +169,6 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'frostpeak-titan',
     cell: 1,
-    spill: '#1f2c34',
     duration: 7.88,
     title: ['Titan Cryovex', '极寒巨像'],
     caption: [
@@ -196,7 +183,6 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'oakhaven-smithy',
     cell: 6,
-    spill: '#342d20',
     duration: 8.75,
     title: ['Gorim’s smithy', '戈林的锻坊'],
     caption: [
@@ -211,7 +197,6 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'sky-citadel',
     cell: 9,
-    spill: '#1f2b34',
     duration: 10.17,
     title: ['Tempest over Sky Citadel', '天空圣殿的狂岚'],
     caption: [
@@ -225,7 +210,6 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'arcade-hammer',
     cell: 5,
-    spill: '#1f2234',
     duration: 6.25,
     title: ['Neon Arcade', '霓虹街机顶'],
     caption: [
@@ -240,7 +224,6 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'frost-lightning',
     cell: 7,
-    spill: '#1f2c34',
     duration: 7.5,
     title: ['Crossfire on the ice', '冰原交锋'],
     caption: [

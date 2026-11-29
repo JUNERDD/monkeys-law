@@ -1,50 +1,44 @@
-// Browser hit testing and the 2D projection follow the same source columns as the GPU.
+// Preserve each corner's camera-space w so CSS interpolation matches the textured 3D plane.
 export function createReelShape(link) {
-  const box = {};
-  const columns = [];
-  const outline = [];
-  let previous;
-  let position;
-  let displayed;
+  const projection = {};
+  const matrix = new Float64Array(16);
+  matrix[10] = matrix[15] = 1;
+  let previousModel;
+  let previousIndex;
+  let previousPosition;
 
-  function place(model, nominal, nativeWidth = 0, nativeHeight = 0) {
-    if (model === previous && nominal === position) return;
-    previous = model;
-    position = nominal;
-    model.footprint(nominal, box);
-    if (!box.width) {
-      if (displayed !== false) link.style.transform = 'scale(0)';
-      displayed = false;
-      return;
+  function place(model, index, position) {
+    if (model === previousModel && index === previousIndex && position === previousPosition) return;
+    if (model !== previousModel) {
+      link.style.width = model.cardWidth + 'px';
+      link.style.height = model.cardHeight + 'px';
     }
-    displayed = true;
-    const { left, top, width, height } = box;
-    if (nativeWidth) {
-      link.style.transform = `translateX(${left - nominal}px) scale(${width / nativeWidth}, ${height / nativeHeight})`;
-    } else {
-      link.style.width = width + 'px';
-      link.style.height = height + 'px';
-      link.style.transform = `translate(${left}px, ${top}px)`;
-    }
-    const last = model.segments;
-    for (let i = 0; i <= last; i++) {
-      const point = (columns[i] ??= {});
-      model.column(box, i / last, point);
-    }
-    if (Math.abs(columns[0].height - columns[last].height) < 0.15) {
-      link.style.clipPath = '';
-      return;
-    }
-    for (let i = 0; i <= last; i++) {
-      const point = columns[i];
-      const x = (((point.x - left) * 100) / width).toFixed(3) + '% ';
-      outline[i] = x + (((point.top - top) * 100) / height).toFixed(3) + '%';
-      outline[2 * last + 1 - i] = x + (((point.bottom - top) * 100) / height).toFixed(3) + '%';
-    }
-    link.style.clipPath = 'polygon(' + outline.join(',') + ')';
+    previousModel = model;
+    previousIndex = index;
+    previousPosition = position;
+    model.project(index, position, projection);
+    link.classList.toggle('reel-culled', !projection.visible);
+    if (!projection.visible) return;
+
+    const [a, b, , d] = projection.corners;
+    const horizontal = b.w / a.w;
+    const vertical = d.w / a.w;
+    matrix[0] = (b.x * horizontal - a.x) / model.cardWidth;
+    matrix[1] = (b.y * horizontal - a.y) / model.cardWidth;
+    matrix[3] = (horizontal - 1) / model.cardWidth;
+    matrix[4] = (d.x * vertical - a.x) / model.cardHeight;
+    matrix[5] = (d.y * vertical - a.y) / model.cardHeight;
+    matrix[7] = (vertical - 1) / model.cardHeight;
+    matrix[12] = a.x;
+    matrix[13] = a.y;
+    link.style.transform = 'matrix3d(' + matrix.join(',') + ')';
+    link.style.zIndex = Math.round(1e8 / (1 + projection.depth / model.cardWidth));
   }
+
   function reset() {
-    for (const key of ['width', 'height', 'transform', 'clip-path']) link.style.removeProperty(key);
+    previousModel = undefined;
+    link.classList.remove('reel-culled');
+    for (const name of ['width', 'height', 'transform', 'z-index']) link.style.removeProperty(name);
   }
-  return { link, box, columns, place, reset };
+  return { projection, place, reset };
 }

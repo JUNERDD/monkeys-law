@@ -3,226 +3,108 @@
   grid-template-rows: minmax(0, 1fr) auto;
   height: calc(100vh - var(--header-height));
   height: calc(100svh - var(--header-height));
-  min-height: 23rem;
   background: var(--paper);
 }
 .work-stage {
-  background: radial-gradient(
-    ellipse 74% 48% at 51% 50%,
-    var(--reel-spill, #342719) 12%,
-    transparent 100%
-  );
-  position: relative;
   min-width: 0;
   min-height: 0;
+  background: var(--paper);
 }
 #cinema .work-reel {
-  background-color: transparent;
+  background-color: var(--paper);
 }
 .desk {
-  display: grid;
-  grid-template: 'title picker controls' auto / minmax(0, 1fr) auto auto;
+  display: flex;
   align-items: center;
-  gap: 0 clamp(0.8rem, 1.5vw, 1.65rem);
-  padding-block: 0 max(clamp(1.15rem, 4.2vh, 2.8rem), env(safe-area-inset-bottom));
+  justify-content: space-between;
+  gap: 0.5rem;
+  max-width: none;
+  padding-bottom: max(clamp(0.65rem, 2.5vh, 1.65rem), env(safe-area-inset-bottom));
 }
-.transport {
-  display: contents;
+.desk > .download-link {
+  flex: none;
+  margin-inline-start: auto;
 }
-.cue-title {
-  grid-area: title;
-  justify-self: start;
-  min-width: 0;
+.reel-nav,
+.reel-nav .languages {
+  display: flex;
+  align-items: center;
+}
+.reel-nav {
+  gap: clamp(0.65rem, 1.7vw, 1.7rem);
+  color: var(--muted);
+  font: 500 clamp(0.75rem, 0.9vw, 0.85rem) / 1.25 var(--serif);
+}
+.reel-nav a,
+.reel-nav .languages button {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
-  gap: 0.42em;
-  color: var(--ink);
-  font: 500 clamp(1rem, 1.2vw, 1.1875rem) / 1.28 var(--serif);
-  letter-spacing: -0.015em;
-}
-.cue-title:lang(zh) {
-  line-height: 1.4;
-  letter-spacing: 0.045em;
-}
-.cue-title i {
-  font: 450 0.62em/1 var(--serif);
-  color: var(--muted);
-}
-.cue-title:is(:hover, :focus-visible) i {
-  color: var(--accent);
-}
-.cue-picker {
-  grid-area: picker;
-  position: relative;
-  justify-self: start;
-}
-.cue-picker-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.44rem;
-  min-height: 2.75rem;
-  padding: 0 0.28rem;
-  color: var(--muted);
-  border: 0;
-}
-.transport-counter {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.16rem;
   white-space: nowrap;
-  font: 510 0.73rem/1 var(--serif);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.015em;
 }
-.transport-counter b {
-  color: var(--ink);
-  font-weight: 650;
-}
-.transport-counter i {
+.reel-nav .languages button {
+  min-width: 2rem;
+  justify-content: center;
+  padding-inline: 0.15rem;
   color: var(--muted);
-  opacity: 0.65;
-  font-style: normal;
+  font: inherit;
 }
-.cue-chevron {
-  width: 0.29rem;
-  height: 0.29rem;
-  border-inline-start: 1px solid currentColor;
-  border-block-start: 1px solid currentColor;
-  transform: translateY(1px) rotate(45deg);
+.reel-nav .languages button[aria-pressed='true'] {
+  display: none;
 }
-.cue-picker-toggle[aria-expanded='true'] .cue-chevron {
-  transform: translateY(-1px) rotate(225deg);
-}
-.cue-picker-toggle:is(:hover, :focus-visible, [aria-expanded='true']) :is(b, .cue-chevron) {
-  color: var(--accent);
-}
-.cue-track {
-  position: absolute;
-  z-index: 4;
-  inset-block-end: calc(100% + 0.35rem);
-  inset-inline-end: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px 0.3rem;
-  padding: 0.4rem;
-  width: min(28rem, calc(100vw - 2 * var(--gutter)));
-  max-height: min(24rem, calc(100svh - var(--header-height) - 5rem));
-  overflow: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--surface);
-  box-shadow: 0 12px 36px rgb(0 0 0 / 0.34);
-}
-.cue-track button {
-  display: flex;
-  align-items: baseline;
-  gap: 0.62rem;
-  min-height: 2.35rem;
-  padding: 0.68rem 0.55rem;
-  text-align: start;
-  border: 0;
-  border-radius: 2px;
-  font: 500 0.83rem/1.2 var(--serif);
-}
-.cue-track small {
-  color: var(--muted);
-  font: 500 0.63rem/1 var(--serif);
-  font-variant-numeric: tabular-nums;
-}
-.cue-track button[aria-pressed='true'] :is(small, span) {
-  color: var(--accent);
-}
-.cue-track button:is(:hover, :focus-visible) {
-  background: var(--raised);
-}
-.cue-track button:focus-visible {
-  outline-offset: -2px;
-}
-.reel-controls {
-  grid-area: controls;
-  display: flex;
-  align-items: center;
-  justify-content: end;
-}
-.reel-controls button {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 2.55rem;
-  height: 2.75rem;
-  padding: 0;
-  border: 0;
-  color: var(--muted);
-  font: 450 1.03rem/1 var(--serif);
-}
-.reel-controls .reel-toggle {
+.reel-nav :is(a, button):is(:hover, :focus-visible) {
   color: var(--ink);
 }
-.reel-toggle::before {
-  content: '';
-  position: absolute;
-  width: 1.65rem;
-  height: 1.65rem;
-  border: 1px solid var(--line);
-  border-radius: 50%;
+@media (max-width: 23rem) {
+  .reel-nav {
+    gap: 0.58rem;
+  }
 }
-.reel-controls button:is(:hover, :focus-visible),
-.reel-toggle:is(:hover, :focus-visible)::before {
-  color: var(--accent);
-  border-color: currentColor;
-}
-.reel-toggle i {
-  width: 0.43rem;
-  height: 0.53rem;
-  border: solid currentColor;
-  border-width: 0 1.5px;
-}
-.reel-toggle[aria-pressed='false'] i {
-  width: 0;
-  border-width: 0.26rem 0 0.26rem 0.42rem;
-  border-color: transparent transparent transparent currentColor;
-}
-@media (max-width: 40rem) {
+@media (max-height: 23rem) {
   .desk {
-    position: relative;
-    gap: 0 0.18rem;
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
-  }
-  .cue-title {
-    font-size: clamp(0.95rem, 3.8vw, 1rem);
-    text-wrap: balance;
-  }
-  .cue-picker {
-    position: static;
-  }
-  .cue-track {
-    inset-inline: 0;
-    width: auto;
-  }
-  .reel-controls button {
-    width: 2.1rem;
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
   }
 }
-@media (max-height: 27rem) {
-  #cinema {
-    min-height: 0;
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-entering .brand img {
+    animation: crest-in 470ms cubic-bezier(0.2, 0.75, 0.26, 1) backwards;
   }
-  .desk {
-    position: relative;
-    gap: 0 0.35rem;
-    padding-block: 0 0.22rem;
+  .site-entering #cinema .work-stage {
+    animation: recordings-in 680ms cubic-bezier(0.18, 0.74, 0.24, 1) 65ms backwards;
   }
-  .cue-title {
-    font-size: clamp(0.95rem, 2.5vw, 1rem);
+  .site-entering #cinema .desk,
+  .site-entering [data-view]:not(#cinema) .page-heading {
+    animation: navigation-in 490ms ease-out 150ms backwards;
   }
-  .cue-picker {
-    position: static;
+}
+@keyframes crest-in {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
   }
-  .cue-track {
-    inset-inline: auto 0;
-    width: min(26rem, 100%);
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes recordings-in {
+  from {
+    opacity: 0.12;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes navigation-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
