@@ -39,7 +39,6 @@ import {
   drawVaultTrapSilhouette,
 } from './entitySilhouettesTraps.js';
 import {
-  clipPiercingEmblem,
   drawCaptionPill,
   drawEntityTelegraphOverlay,
   resolveCaption,
@@ -51,7 +50,7 @@ import {
   type ColumnSilhouetteDrawer,
   type ColumnSurfaceScene,
 } from './eventColumnSurface.js';
-import { hasWorldBox } from './eventFootprint.js';
+import { drawPiercingEmblemFlow, hasWorldBox } from './eventFootprint.js';
 import { inferEntityVisualKind, type EntityRenderKind } from './eventVisualInference.js';
 import { ENGINE_PROJECTILE_DRAWERS, faceProjectileTravel } from './engineProjectileDraw.js';
 
@@ -295,8 +294,9 @@ export function drawEventOrModEntity(
     const isolateBody = ghost || piercingEmblem || rotateEmblem;
     if (isolateBody) ctx.save();
     try {
-      if (piercingEmblem)
-        clipPiercingEmblem(ctx, halfW, halfH, safeEnt.color || CANVAS_GOLD, baseAlpha, ghost);
+      if (piercingEmblem) {
+        drawPiercingEmblemFlow(ctx, safeEnt, halfW, halfH, time, baseAlpha, ghost);
+      }
       if (followsVelocity) faceProjectileTravel(ctx, safeEnt);
       else if (rotateEmblem) ctx.rotate(safeRotation);
       const spriteR = ghost ? Math.max(ENTITY_RADIUS_MIN, r * 0.85) : r;

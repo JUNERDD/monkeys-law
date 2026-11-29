@@ -3,13 +3,7 @@ import type { PackedArena, PackedEntity, PackedZone } from '@monkeys-law/shared'
 import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_FONT_BADGE, CANVAS_VERMILION } from '../arenaTheme.js';
 import { measureCachedTextWidth } from '../canvasRenderUtils.js';
-import {
-  drawFlowStrands,
-  fillEventMargins,
-  hasWorldBox,
-  traceEventFootprint,
-  visibleColumnTop,
-} from './eventFootprint.js';
+import { drawFlowStrands, hasWorldBox, visibleColumnTop } from './eventFootprint.js';
 
 export type EntitySilhouetteDrawer = (
   ctx: CanvasRenderingContext2D,
@@ -111,9 +105,9 @@ export function drawEntityTelegraphOverlay(
 ): void {
   const progress = clamp(safeFinite(ent.telegraphProgress, 0.5), 0, 1);
   const shape = ent.shape;
-  const rectangular = shape === 'beam' || shape === 'column' || shape === 'rect';
-  const hw = rectangular ? safePositiveDim(ent.w, r * 2.2, 8, 3600) * 0.5 : r;
-  const hh = rectangular ? safePositiveDim(ent.h, r * 2.2, 8, 2400) * 0.5 : r;
+  if (shape !== 'beam' && shape !== 'column') return;
+  const hw = safePositiveDim(ent.w, r * 2.2, 8, 3600) * 0.5;
+  const hh = safePositiveDim(ent.h, r * 2.2, 8, 2400) * 0.5;
   const uprightColumn =
     shape === 'column' && (hasWorldBox(ent) || Math.abs(ent.rotation ?? 0) <= 0.0005);
   const visibleTop =
@@ -130,42 +124,30 @@ export function drawEntityTelegraphOverlay(
       ctx.rect(-hw, top, hw * 2, hh - top);
       ctx.clip();
     }
-    ctx.globalAlpha = alpha * (0.28 + progress * 0.16);
+    const vertical = shape === 'column';
+    if (vertical) ctx.rotate(Math.PI * 0.5);
+    if (((vertical ? ent.dirY : ent.dirX) ?? 1) < 0) ctx.scale(-1, 1);
+    const reach = vertical ? hh : hw;
+    const spread = vertical ? hw : hh;
+    const muzzle = Math.min(39, reach * 0.35) * (0.46 + 0.54 * progress);
+    const lip = Math.min(5, spread * 0.38);
+    ctx.globalAlpha = alpha * (0.23 + progress * 0.21);
     ctx.fillStyle = accent;
-    fillEventMargins(ctx, hw, hh, rectangular, progress);
-    if (shape === 'beam' || shape === 'column') {
-      const vertical = shape === 'column';
-      if (vertical) ctx.rotate(Math.PI * 0.5);
-      const dir = vertical ? ent.dirY : ent.dirX;
-      if ((dir ?? 1) < 0) ctx.scale(-1, 1);
-      ctx.fillStyle = '#FFEDCC';
-      drawFlowStrands(
-        ctx,
-        vertical ? hh : hw,
-        vertical ? hw : hh,
-        time * 0.6 + progress * 0.4,
-        5,
-        Math.sin(ent.rotation ?? 0),
-      );
-    }
+    ctx.beginPath();
+    ctx.moveTo(-reach, 0);
+    ctx.quadraticCurveTo(-reach + muzzle * 0.24, -lip, -reach + muzzle, -lip * 0.16);
+    ctx.quadraticCurveTo(-reach + muzzle * 0.44, lip * 0.8, -reach, 0);
+    ctx.fill();
+    ctx.fillStyle = '#FFEDCC';
+    drawFlowStrands(
+      ctx,
+      reach,
+      spread,
+      time * 0.6 + progress * 0.4,
+      5,
+      Math.sin(ent.rotation ?? 0),
+    );
   } finally {
     ctx.restore();
   }
-}
-
-/** Custom emblems occupy the interior of the same piercing area used by the simulation. */
-export function clipPiercingEmblem(
-  ctx: CanvasRenderingContext2D,
-  hw: number,
-  hh: number,
-  color: string,
-  alpha: number,
-  warning: boolean,
-): void {
-  traceEventFootprint(ctx, hw, hh, true);
-  ctx.clip();
-  if (warning) return;
-  ctx.fillStyle = color;
-  ctx.globalAlpha = alpha * 0.55;
-  fillEventMargins(ctx, hw, hh, true, 1);
 }

@@ -1,6 +1,5 @@
 import { CANVAS_GOLD } from '../arenaTheme.js';
 import { magmaVentSurfaceY } from './eventFootprint.js';
-import { drawWaxSeal } from './entitySilhouettesTraps.js';
 import type { ZoneSilhouetteDrawer } from './eventCommon.js';
 
 export { drawOverdriveBeaconZone } from './zoneBeaconDraw.js';
@@ -110,10 +109,24 @@ export const drawMagmaVentZone: ZoneSilhouetteDrawer = (ctx, z) => {
 export { drawStickyHoneyZone } from './zoneSurfaceCoatings.js';
 
 export const drawGenericZoneSilhouette: ZoneSilhouetteDrawer = (ctx, z) => {
-  const size = Math.min(22, (z.isRectShape ? Math.min(z.hw, z.hh) : z.r) * 0.42);
-  ctx.save();
-  ctx.translate(0, Math.sin(z.time * 2.4) * size * 0.08);
-  ctx.globalAlpha = z.maxStrokeAlpha;
-  drawWaxSeal(ctx, size, z.zone.color || CANVAS_GOLD);
-  ctx.restore();
+  // An untyped mod field has no known force or material. Intermittent glints mark its extent.
+  const grains = Math.min(12, 3 + Math.ceil(z.hw / 75));
+  const seed = z.zone.x * 0.019 + z.zone.y * 0.011;
+  ctx.fillStyle = z.zone.color || CANVAS_GOLD;
+  for (let i = 0; i < grains; i++) {
+    const clock = z.time * 0.46 + i * 0.389 + seed;
+    const t = clock - Math.floor(clock);
+    const opacity = Math.sin(t * Math.PI);
+    const u = ((i + 0.4 + (i % 3) * 0.13) / grains) * 1.9 - 0.95;
+    const v = Math.sin((i + 1) * 22.73 + seed) * 0.79;
+    const x = u * z.hw;
+    const y = v * z.hh * (z.isRectShape ? 1 : Math.sqrt(1 - u * u));
+    const length = Math.min(5.2, z.hh * 0.16, z.hw * 0.09) * (0.47 + opacity * 0.53);
+    ctx.globalAlpha = z.maxStrokeAlpha * (0.34 + opacity * 0.62);
+    ctx.beginPath();
+    ctx.moveTo(x - length, y + length * 0.34);
+    ctx.quadraticCurveTo(x, y - length * 0.42, x + length * 0.73, y - length * 0.17);
+    ctx.quadraticCurveTo(x + length * 0.21, y + length * 0.49, x - length, y + length * 0.34);
+    ctx.fill();
+  }
 };

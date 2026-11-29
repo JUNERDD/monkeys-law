@@ -1,13 +1,12 @@
 import { ZONE_MAX_ALPHA } from '@monkeys-law/shared';
 import type { PackedArena } from '@monkeys-law/shared';
 import { CEL_INK } from '../arenaTheme.js';
-import { overdriveLampScale, fillEventMargins, traceEventFootprint } from './eventFootprint.js';
+import { overdriveLampScale, traceEventFootprint } from './eventFootprint.js';
 import { overdriveLampOffset } from './holdoutBeaconSurface.js';
 import { drawRangeOnSurfaces } from '../props/surfaceRange.js';
 import type { ZoneSilhouetteContext } from './eventCommon.js';
 
 const BRASS = '#E7B75F';
-const JADE = '#52CBB2';
 
 function drawBeaconLamp(ctx: CanvasRenderingContext2D, charge: number, time: number): void {
   // The curved vanes stay visible on either side when a fighter or prop passes in front of the lamp.
@@ -114,8 +113,6 @@ export function drawOverdriveBeaconZone(
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.globalAlpha = alpha * (0.74 + 0.26 * charge);
-  ctx.fillStyle = JADE;
-  fillEventMargins(ctx, hw, hh, z.isRectShape, charge);
 
   // The belt has a physical floor. Mark the chord where it actually intersects this field.
   const floor = z.groundOffsetY;

@@ -1,3 +1,4 @@
+export { isCircleOverlappingZone } from './zoneFootprint.js';
 export {
   getEventColumnEmissionOffset,
   getEventColumnSurfaceOffset,

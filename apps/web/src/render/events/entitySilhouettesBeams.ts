@@ -1,6 +1,6 @@
 import { WEAPON_BY_ID, clamp } from '@monkeys-law/shared';
 import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
-import { drawFlowStrands, fillEventMargins } from './eventFootprint.js';
+import { drawFlowStrands } from './eventFootprint.js';
 import { drawStageItemIcon } from '../weapons/weaponVectorDraw.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
 import { isPickupKind } from './eventVisualInference.js';
@@ -22,8 +22,6 @@ function drawBeamWake(
   ctx.quadraticCurveTo(-hw * 0.62, hh, -hw, hh * 0.44);
   ctx.quadraticCurveTo(-hw * 0.91, 0, -hw, -hh * 0.58);
   ctx.fill();
-  ctx.globalAlpha = alpha * 0.62;
-  fillEventMargins(ctx, hw, hh, true, 0.95);
 }
 
 export const drawRailBeamSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time, baseAlpha) => {

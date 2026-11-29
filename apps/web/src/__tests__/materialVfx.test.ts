@@ -10,6 +10,7 @@ import { ArenaCamera } from '../render/arena/arenaCamera.js';
 import { ArenaSensoryState } from '../render/arena/arenaSensoryState.js';
 import { drawTreasureChestGlint } from '../render/props/propAuras.js';
 import { drawRangeOnSurfaces } from '../render/props/surfaceRange.js';
+import { drawZoneActorContacts } from '../render/events/zoneActorContact.js';
 import { drawEventOrModZone } from '../render/events/eventZoneDraw.js';
 import { drawRescueSignal } from '../render/mascot/mascotPveOverlays.js';
 import { getHoldoutSupportY, holdoutEmitterY } from '../render/events/holdoutBeaconSurface.js';
@@ -380,4 +381,62 @@ it('projects a boss impact onto the actor and keeps an offscreen launch at its e
   c.ctx.translate.mockClear();
   sense.drawScreenImpactFlash(c.typed, camera, false);
   expect(c.ctx.translate).not.toHaveBeenCalled();
+});
+
+it('shows the material a moving boot actually touches in both belt lanes and clears on exit', () => {
+  const zone: PackedZone = {
+    id: 'road-ice',
+    ownerModId: '__engine__',
+    x: 80,
+    y: 50,
+    effect: 'ice',
+    color: '#D4E9E0',
+    radius: 40,
+    w: 100,
+    h: 20,
+    shape: 'rect',
+    strength: 1,
+    ttl: 3,
+  };
+  const field = {
+    zone,
+    hw: 50,
+    hh: 10,
+    r: 40,
+    w: 100,
+    h: 20,
+    isRectShape: true,
+    maxStrokeAlpha: 0.32,
+    maxFillAlpha: 0.24,
+    time: 2,
+  };
+  const skier = makePlayer({ x: 91, y: 68, radius: 10, grounded: true, vx: 150, z: -32 });
+  const base = makeTickSnapshot(75, [skier]);
+  const frame = {
+    ...base,
+    arena: { ...base.arena, beltPlane: { minZ: -80, maxZ: 80, groundY: 78 } },
+  };
+  function paint(actor: typeof skier, material = field) {
+    const c = recordCanvas();
+    drawZoneActorContacts(c.typed, material, 'ice_sheet', { ...frame, players: [actor] });
+    return c;
+  }
+  const back = paint(skier);
+  const front = paint({ ...skier, z: 40 });
+  expect(back.points.length).toBeGreaterThan(2);
+  expect(front.points[0]![1]! - back.points[0]![1]!).toBe(72);
+  for (const actor of [
+    { ...skier, y: 71 },
+    { ...skier, x: 150 },
+    { ...skier, grounded: false },
+    { ...skier, vx: 0 },
+  ]) {
+    expect(paint(actor).points).toHaveLength(0);
+  }
+  for (const z of [
+    { ...zone, phase: 'telegraph' as const },
+    { ...zone, ttl: 0 },
+  ]) {
+    expect(paint(skier, { ...field, zone: z }).points).toHaveLength(0);
+  }
 });

@@ -1,17 +1,13 @@
-import { DT, clamp, normalize2D } from '@monkeys-law/shared';
+import { DT, clamp, isCircleOverlappingZone, normalize2D } from '@monkeys-law/shared';
 import {
   addPlayerUltimateCharge,
   applyCombatHit,
   applyPassiveCorrosionDamage,
   type TickPhysicsEvents,
 } from '../combat.js';
-import {
-  findPlayer,
-  isOwnerHostileToVictim,
-  type PlayerState,
-  type WorldState,
-  type ZoneState,
-} from '../world.js';
+import { findPlayer, isOwnerHostileToVictim, type PlayerState, type WorldState } from '../world.js';
+
+export { isCircleOverlappingZone };
 
 export interface PlayerZoneInfluence {
   frictionMult: number;
@@ -19,25 +15,6 @@ export interface PlayerZoneInfluence {
   bounceMult: number;
   forceX: number;
   forceY: number;
-}
-
-export function isCircleOverlappingZone(
-  x: number,
-  y: number,
-  radius: number,
-  z: ZoneState,
-): boolean {
-  if (z.phase === 'telegraph') {
-    return false;
-  }
-  if (
-    (z.shape === 'rect' || z.shape === 'beam' || z.shape === 'column') &&
-    z.w !== undefined &&
-    z.h !== undefined
-  ) {
-    return Math.abs(x - z.x) <= z.w * 0.5 + radius && Math.abs(y - z.y) <= z.h * 0.5 + radius;
-  }
-  return Math.hypot(x - z.x, y - z.y) <= z.radius + radius * 0.25;
 }
 
 export function computeZoneInfluenceForPlayer(
