@@ -78,7 +78,6 @@
 .va-party-portrait-frame {
   width: 100%;
   height: 100%;
-  overflow: hidden;
   background: #ab9272;
   background: color-mix(in srgb, #b19c7b 82%, var(--slot-color));
   border: 1px solid #b79a6c;
@@ -89,11 +88,12 @@
   border-color: #f2cd86;
 }
 .va-party-art {
+  display: block;
   width: 100%;
   height: 100%;
+  border-radius: inherit;
   object-fit: cover;
-  transform: scale(1.42);
-  transform-origin: 50% 32%;
+  object-view-box: inset(9% 15% 21%);
 }
 .va-party-art[data-faded] {
   opacity: 0.48;
