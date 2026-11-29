@@ -1,5 +1,7 @@
 import { CEL_INK } from '../arenaTheme.js';
 import { drawInkCrossHatch, fillStrokeClosed, type BeltBiomeSpec } from './beltBiomePalettes.js';
+import { fixtureLine, lampGlass } from './beltLandmarkFixtures.js';
+import { wickLight } from './beltLandmarkLight.js';
 import { BELT_WALL_H, BELT_WALL_STRIP_W } from './beltMidWallsOutdoor.js';
 
 /** Muted Six-Realm heraldic pennant palette (all Saturation <= 28% for matte backdrop cohesion). */
@@ -104,42 +106,43 @@ function drawBalustradeBrazierLantern(
   railY: number,
   b: BeltBiomeSpec,
 ): void {
-  // Stone pedestal block seated on parapet rail
-  ctx.fillStyle = b.wall[0];
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.2;
-  ctx.fillRect(cx - 12, railY - 14, 24, 16);
-  ctx.strokeRect(cx - 12, railY - 14, 24, 16);
-
-  // Wrought-iron lantern post & warm amber glass cage
-  ctx.fillStyle = '#3B3D47';
-  ctx.fillRect(cx - 3, railY - 36, 6, 22);
-  ctx.strokeRect(cx - 3, railY - 36, 6, 22);
-
-  // Soft warm glow behind lantern panes (matte low-alpha halo, zero gradient)
-  ctx.fillStyle = '#EAB308';
-  ctx.globalAlpha = 0.16;
+  ctx.save();
+  ctx.translate(cx, railY);
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.arc(cx, railY - 46, 17, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-
-  // Lantern amber core + peaked iron cap
+  ctx.moveTo(-12, 2);
+  ctx.lineTo(-11, -10);
+  ctx.lineTo(-6, -15);
+  ctx.lineTo(7, -15);
+  ctx.lineTo(12, -9);
+  ctx.lineTo(12, 2);
+  fillStrokeClosed(ctx, b.wall[0], CEL_INK, 2.3);
   ctx.beginPath();
-  ctx.moveTo(cx - 9, railY - 36);
-  ctx.lineTo(cx - 11, railY - 54);
-  ctx.lineTo(cx + 11, railY - 54);
-  ctx.lineTo(cx + 9, railY - 36);
-  fillStrokeClosed(ctx, '#E3B254', CEL_INK, 2.2);
-
-  ctx.fillStyle = '#FFF5CC';
-  ctx.fillRect(cx - 4, railY - 50, 8, 11);
-
+  ctx.moveTo(5, -13);
+  ctx.lineTo(10.5, -8.5);
+  ctx.lineTo(10.5, 0.5);
+  ctx.lineTo(4, 0.5);
+  fillStrokeClosed(ctx, b.wall[1]);
+  fixtureLine(ctx, b.wall[2], 1.45, -9.3, -9.4, -3.5, -10.6);
   ctx.beginPath();
-  ctx.moveTo(cx - 14, railY - 54);
-  ctx.lineTo(cx, railY - 65);
-  ctx.lineTo(cx + 14, railY - 54);
-  fillStrokeClosed(ctx, '#434652', CEL_INK, 2.2);
+  ctx.moveTo(-5, -15);
+  ctx.quadraticCurveTo(-1.3, -22, -4.5, -34);
+  ctx.lineTo(4.5, -34);
+  ctx.quadraticCurveTo(1.9, -22, 5.5, -15);
+  fillStrokeClosed(ctx, '#575B57', CEL_INK, 2.2);
+  fixtureLine(ctx, '#AA9472', 1.4, -2.6, -31, -1.8, -24);
+  lampGlass(ctx, 0, -39, 9, 14, '#AB8555', '#74644F', '#786E60');
+  wickLight(ctx, 0, -39, 9, 9, b, Math.sin(cx * 0.12), -0.2);
+  ctx.beginPath();
+  ctx.moveTo(-11.5, -53);
+  ctx.quadraticCurveTo(-7, -56, -4, -57);
+  ctx.lineTo(-1, -62);
+  ctx.lineTo(1.5, -62);
+  ctx.lineTo(4, -57.5);
+  ctx.quadraticCurveTo(9, -55.5, 11.5, -53);
+  fillStrokeClosed(ctx, '#566260', CEL_INK, 2);
+  fixtureLine(ctx, '#B09772', 1.3, -8.7, -53.6, -2.5, -54.5);
+  ctx.restore();
 }
 
 /**
