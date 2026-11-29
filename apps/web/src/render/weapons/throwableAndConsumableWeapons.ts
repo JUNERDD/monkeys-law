@@ -4,7 +4,6 @@ import { CEL_INK, CEL_INNER_LINE, drawCelSpecularDot } from '../mascot/celArtSty
 import {
   drawCelFourPointStar,
   drawCelGemFacets,
-  drawCelHighlightRim,
   drawCelRivetRow,
   strokeCelContour,
 } from '../mascot/celDetailPrimitives.js';
