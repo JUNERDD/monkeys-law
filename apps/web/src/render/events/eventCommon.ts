@@ -129,7 +129,7 @@ export function drawEntityTelegraphOverlay(
       ctx.rect(-hw, top, hw * 2, hh - top);
       ctx.clip();
     }
-    ctx.globalAlpha = alpha * (0.38 + progress * 0.27);
+    ctx.globalAlpha = alpha * (0.28 + progress * 0.16);
     ctx.fillStyle = accent;
     fillEventMargins(ctx, hw, hh, rectangular, progress);
     if (shape === 'beam' || shape === 'column') {

@@ -1,5 +1,4 @@
 import { CANVAS_VERMILION_BRIGHT, CEL_INK } from '../arenaTheme.js';
-import { traceRegularPolygon } from '../canvasShapes.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
 
 /**
@@ -18,7 +17,8 @@ export const drawPetalBombSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, ti
   ctx.lineWidth = 2.4;
   for (let i = 0; i < 5; i++) {
     ctx.save();
-    ctx.rotate((i * Math.PI * 2) / 5);
+    ctx.rotate((i * Math.PI * 2) / 5 + Math.sin(i * 2.3) * 0.12);
+    ctx.scale(1, 0.94 + Math.sin(1.5 + i * 2) * 0.1);
     ctx.fillStyle = '#FB7185';
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -57,11 +57,16 @@ export const drawPetalBombSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, ti
 
   ctx.fillStyle = '#FFE066';
   ctx.lineWidth = 2.2;
-  traceRegularPolygon(ctx, 5, r * 0.36, -Math.PI * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.3, r * 0.07);
+  ctx.bezierCurveTo(-r * 0.42, -r * 0.21, -r * 0.06, -r * 0.36, r * 0.09, -r * 0.17);
+  ctx.quadraticCurveTo(r * 0.36, -r * 0.23, r * 0.28, r * 0.04);
+  ctx.quadraticCurveTo(r * 0.1, r * 0.34, -r * 0.3, r * 0.07);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#FFFFFF';
-  traceRegularPolygon(ctx, 4, r * 0.16, 0);
+  ctx.fillStyle = '#FFF1BB';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.12, -r * 0.1, r * 0.09, r * 0.055, -0.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 };

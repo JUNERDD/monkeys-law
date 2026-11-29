@@ -1,5 +1,4 @@
-import { CANVAS_GOLD, CANVAS_INK } from '../arenaTheme.js';
-import { traceRegularPolygon } from '../canvasShapes.js';
+import { CANVAS_INK, CEL_INK } from '../arenaTheme.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
 
 const BALL_TRAIL_MULTS = [-0.48, 0, 0.48] as const;
@@ -8,49 +7,63 @@ const BALL_HOLE_SPECS: readonly (readonly [number, number, number])[] = [
   [0.42, -0.04, 0.14],
   [0.1, 0.16, 0.16],
 ];
-export const drawPinballBumperSilhouette: EntitySilhouetteDrawer = (
-  ctx,
-  ent,
-  r,
-  time,
-  baseAlpha,
-) => {
-  const pulse = 0.6 + Math.sin(time * 16) * 0.4;
-  ctx.fillStyle = '#334155';
-  ctx.strokeStyle = CANVAS_INK;
-  ctx.lineWidth = 3.2;
-  traceRegularPolygon(ctx, 8, r * 1.08, Math.PI / 8);
+/** The spring's enamel cap overhangs the rubber striking edge of the bumper. */
+export const drawPinballBumperSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time) => {
+  ctx.save();
+  ctx.scale(r / 24, r / 24);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 2.2;
+  ctx.fillStyle = '#4C5353';
+  ctx.beginPath();
+  ctx.moveTo(-14, 4);
+  ctx.quadraticCurveTo(-10, 12, -13, 16);
+  ctx.lineTo(-18, 19);
+  ctx.quadraticCurveTo(-15, 24, 4, 23);
+  ctx.quadraticCurveTo(18, 23, 17, 18);
+  ctx.lineTo(11, 14);
+  ctx.lineTo(12, 4);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
-
-  ctx.fillStyle = ent.color || '#EF4444';
-  traceRegularPolygon(ctx, 8, r * 0.8, Math.PI / 8);
-  ctx.fill();
+  ctx.strokeStyle = '#CEA567';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-9, 14);
+  ctx.bezierCurveTo(-4, 17, 12, 12, 10, 10);
+  ctx.bezierCurveTo(9, 8, -11, 13, -11, 10);
+  ctx.quadraticCurveTo(-10, 7, 8, 5);
   ctx.stroke();
 
-  for (let i = 0; i < 6; i++) {
-    const a = time * 4 + (i * Math.PI * 2) / 6;
-    ctx.fillStyle = i % 2 === 0 ? '#FEF08A' : '#38BDF8';
-    ctx.globalAlpha = baseAlpha * (0.65 + pulse * 0.35);
-    const sx = Math.cos(a) * r * 0.54;
-    const sy = Math.sin(a) * r * 0.54;
-    const d = Math.max(2.6, r * 0.13);
-    ctx.beginPath();
-    ctx.moveTo(sx, sy - d);
-    ctx.lineTo(sx + d, sy);
-    ctx.lineTo(sx, sy + d);
-    ctx.lineTo(sx - d, sy);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.globalAlpha = baseAlpha;
-
-  ctx.fillStyle = '#F8FAFC';
-  ctx.strokeStyle = CANVAS_INK;
-  ctx.lineWidth = 2;
-  traceRegularPolygon(ctx, 5, r * 0.34, -Math.PI * 0.5);
+  ctx.translate(0, Math.sin(time * 5 + ent.x * 0.09) * 1.1);
+  ctx.strokeStyle = CEL_INK;
+  ctx.fillStyle = '#463B36';
+  ctx.beginPath();
+  ctx.moveTo(-23, -5);
+  ctx.quadraticCurveTo(-24, -17, -6, -19);
+  ctx.bezierCurveTo(12, -23, 23, -16, 24, -7);
+  ctx.lineTo(22, 0);
+  ctx.bezierCurveTo(15, 11, -20, 12, -23, 2);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = ent.color || '#C9504A';
+  ctx.beginPath();
+  ctx.moveTo(-23, -5);
+  ctx.bezierCurveTo(-23, -24, 13, -28, 22, -13);
+  ctx.bezierCurveTo(31, 0, -6, 11, -21, 2);
+  ctx.quadraticCurveTo(-24, 0, -23, -5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FBE0A1';
+  ctx.beginPath();
+  ctx.moveTo(-18, -7);
+  ctx.bezierCurveTo(-17, -13, -12, -17, -4, -17);
+  ctx.quadraticCurveTo(-12, -13, -14, -7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 };
 
 export const drawKarmaDuckSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time) => {
@@ -217,39 +230,55 @@ export const drawSupplyCrateSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, t
 
   const chuteY = -hh - r * 1.38;
   const chuteR = Math.max(24, hw * 1.25);
-  ctx.fillStyle = '#10B981';
-  ctx.strokeStyle = CANVAS_INK;
+  const billow = Math.sin(time * 4 + ent.x * 0.04) * chuteR * 0.08;
+  ctx.fillStyle = '#587F6D';
+  ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.arc(0, chuteY, chuteR, Math.PI, 0);
-  ctx.closePath();
+  ctx.moveTo(-chuteR, chuteY + 1);
+  ctx.bezierCurveTo(
+    -chuteR * 0.89,
+    chuteY - chuteR,
+    chuteR * 0.57 + billow,
+    chuteY - chuteR * 1.25,
+    chuteR,
+    chuteY,
+  );
+  ctx.quadraticCurveTo(chuteR * 0.66, chuteY - 6, chuteR * 0.35, chuteY + 3);
+  ctx.quadraticCurveTo(0, chuteY - 4, -chuteR * 0.33, chuteY + 4);
+  ctx.quadraticCurveTo(-chuteR * 0.7, chuteY - 4, -chuteR, chuteY + 1);
   ctx.fill();
   ctx.stroke();
-
-  ctx.fillStyle = CANVAS_GOLD;
+  ctx.fillStyle = '#DEB574';
   ctx.beginPath();
-  ctx.moveTo(-chuteR * 0.36, chuteY);
-  ctx.quadraticCurveTo(0, chuteY - chuteR * 1.28, chuteR * 0.36, chuteY);
-  ctx.closePath();
+  ctx.moveTo(-chuteR * 0.33, chuteY + 4);
+  ctx.quadraticCurveTo(-chuteR * 0.32, chuteY - chuteR * 0.83, billow, chuteY - chuteR * 0.94);
+  ctx.quadraticCurveTo(chuteR * 0.4, chuteY - chuteR * 0.64, chuteR * 0.35, chuteY + 3);
+  ctx.quadraticCurveTo(0, chuteY - 4, -chuteR * 0.33, chuteY + 4);
   ctx.fill();
   ctx.stroke();
-
-  ctx.fillStyle = '#065F46';
-  ctx.strokeStyle = CANVAS_INK;
-  ctx.lineWidth = 3;
+  ctx.fillStyle = '#916344';
   ctx.beginPath();
-  ctx.roundRect(-hw, -hh, boxW, boxH, 6);
+  ctx.roundRect(-hw, -hh, boxW, boxH, 3);
   ctx.fill();
   ctx.stroke();
-
-  ctx.fillStyle = CANVAS_GOLD;
-  ctx.fillRect(-hw + 3, -4, boxW - 6, 8);
-  ctx.fillRect(-4, -hh + 3, 8, boxH - 6);
-  ctx.fillStyle = '#FEF08A';
-  ctx.strokeStyle = CANVAS_INK;
-  ctx.lineWidth = 1.8;
-  traceRegularPolygon(ctx, 4, Math.min(hw, hh) * 0.45, 0);
-  ctx.fill();
+  ctx.strokeStyle = '#593F31';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-hw + 2, -hh * 0.36);
+  ctx.lineTo(hw - 2, -hh * 0.39);
+  ctx.moveTo(-hw + 2, hh * 0.38);
+  ctx.lineTo(hw - 2, hh * 0.33);
+  ctx.stroke();
+  ctx.lineWidth = Math.max(2, hw * 0.17);
+  ctx.strokeStyle = '#D3AC71';
+  ctx.beginPath();
+  ctx.moveTo(-hw * 0.76, hh - 2);
+  ctx.lineTo(hw * 0.77, -hh + 2);
+  ctx.moveTo(-hw * 0.79, -hh + 2);
+  ctx.lineTo(-hw * 0.72, hh - 1);
+  ctx.moveTo(hw * 0.8, -hh + 2);
+  ctx.lineTo(hw * 0.77, hh - 1);
   ctx.stroke();
   ctx.restore();
 };
