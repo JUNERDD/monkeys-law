@@ -12,6 +12,7 @@ import {
   releaseOffscreenSurface,
   type BeltBiomeSpec,
 } from './beltBiomePalettes.js';
+import { paintCourtyardWall } from './beltCourtyardWall.js';
 import { paintAbyssMidWall, paintCitadelMidWall } from './beltMidWallsArcane.js';
 import { paintBambooMidWall, paintSunspireMidWall } from './beltMidWallsExpansion.js';
 import { paintHarborMidWall, paintObsidianMidWall } from './beltMidWallsExpansionDark.js';
@@ -57,6 +58,11 @@ export function paintBeltBiomeMidWall(
   // Dispatch bespoke biome variants before falling back to shared base biome IDs
   if (b.variant === 'six_bridges') {
     paintSixBridgesMidWall(ctx, b, variant);
+    return;
+  }
+
+  if (b.variant === 'ramparts') {
+    paintCourtyardWall(ctx, b, variant);
     return;
   }
 

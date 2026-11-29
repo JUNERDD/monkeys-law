@@ -1,9 +1,11 @@
 import { CEL_INK } from '../arenaTheme.js';
 import { drawInkCrossHatch, hashUnit, type BeltBiomeSpec } from './beltBiomePalettes.js';
+import { drawCourtyardPaving } from './beltCourtyardPaving.js';
 import { drawBeltForegroundApron } from './beltForegroundApron.js';
 import {
   drawSixBridgesRoadSurface,
-  drawThreeBladeGrassTuft,
+  drawRoadShoulders,
+  drawWornRoadPatches,
   drawWeatheredRoadCracks,
 } from './beltRoadDetails.js';
 
@@ -20,7 +22,7 @@ function drawHorizonCurbBorder(
   ctx.fillStyle = 'rgba(255, 250, 238, 0.14)';
   ctx.fillRect(0, 1, w, 2);
 
-  ctx.strokeStyle = CEL_INK;
+  ctx.strokeStyle = 'rgba(24,20,18,0.72)';
   ctx.lineWidth = 2.0;
   ctx.beginPath();
   ctx.moveTo(-4, 15);
@@ -32,8 +34,9 @@ function drawHorizonCurbBorder(
   ctx.beginPath();
   for (let x = 0; x < w; x += segW) {
     const jx = x + ((x / segW + variant) % 2) * 6;
-    ctx.moveTo(jx, 1);
-    ctx.lineTo(jx, 15);
+    ctx.moveTo(jx + 3, 1);
+    ctx.lineTo(jx, 5);
+    ctx.lineTo(jx + 1, 15);
   }
   ctx.stroke();
 
@@ -51,8 +54,8 @@ function drawHorizonCurbBorder(
     }
   }
 
-  ctx.fillStyle = 'rgba(18, 14, 12, 0.18)';
-  ctx.fillRect(0, 16, w, 12);
+  ctx.fillStyle = 'rgba(30,32,30,0.16)';
+  ctx.fillRect(0, 16, w, 5);
 }
 
 function drawLowerWalkableCurb(
@@ -72,9 +75,9 @@ function drawLowerWalkableCurb(
   ctx.fillRect(0, curbY + 9, w, 7);
   ctx.fillStyle = 'rgba(255, 250, 238, 0.14)';
   ctx.fillRect(0, curbY + 1, w, 2.5);
-  drawInkCrossHatch(ctx, 0, curbY + 10, w, 12, 14, 0.22);
+  drawInkCrossHatch(ctx, 0, curbY + 11, w, 4, 16, 0.19);
 
-  ctx.strokeStyle = CEL_INK;
+  ctx.strokeStyle = 'rgba(24,20,18,0.78)';
   ctx.lineWidth = 2.4;
   ctx.beginPath();
   ctx.moveTo(-4, curbY);
@@ -87,7 +90,8 @@ function drawLowerWalkableCurb(
   ctx.beginPath();
   for (let x = 0; x < w; x += 64) {
     const jx = x + (variant === 1 ? 18 : 8);
-    ctx.moveTo(jx, curbY + 1);
+    ctx.moveTo(jx + 3, curbY + 1);
+    ctx.lineTo(jx - 1, curbY + 7);
     ctx.lineTo(jx, curbY + 15);
   }
   ctx.stroke();
@@ -99,20 +103,28 @@ function drawLowerWalkableCurb(
     ctx.globalAlpha = 1;
   }
 
-  const isTimber = b.id === 'river' || b.id === 'canopy' || b.id === 'bamboo';
+  const timber = b.id === 'river' || b.id === 'canopy' || b.id === 'bamboo' || b.id === 'harbor';
   for (let i = 0; i < 4; i++) {
-    const bx = i * 256 + (variant === 0 ? 96 : 156);
-    ctx.fillStyle = isTimber ? b.wood[0] : b.curb[0];
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.2;
+    const x = (w * (i + (variant === 0 ? 0.36 : 0.65))) / 4;
+    ctx.fillStyle = timber ? b.wood[1] : b.curb[1];
     ctx.beginPath();
-    ctx.roundRect(bx - 11, curbY - 10, 22, 22, 4);
+    ctx.moveTo(x - 10, curbY + 1);
+    ctx.lineTo(x + 12, curbY + 1);
+    ctx.lineTo(x + 7, curbY + 8);
+    ctx.lineTo(x - 12, curbY + 8);
     ctx.fill();
-    ctx.fillStyle = isTimber ? b.wood[1] : b.curb[1];
-    ctx.fillRect(bx + 1, curbY - 8, 8, 18);
+    ctx.strokeStyle = 'rgba(248,235,210,0.28)';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.roundRect(bx - 11, curbY - 10, 22, 22, 4);
+    ctx.moveTo(x - 10, curbY + 9);
+    ctx.lineTo(x + 7, curbY + 9);
+    ctx.lineTo(x + 12, curbY + 3);
     ctx.stroke();
+    if (timber) {
+      ctx.fillStyle = 'rgba(34,36,32,0.66)';
+      ctx.fillRect(x - 4, curbY + 3, 2.5, 2.5);
+      ctx.fillRect(x + 4, curbY + 3, 2.5, 2.5);
+    }
   }
 }
 
@@ -123,13 +135,13 @@ function drawBiomeRoadSurfaceDetails(
   b: BeltBiomeSpec,
   variant: 0 | 1,
 ): void {
+  if (b.variant === 'ramparts') {
+    drawCourtyardPaving(ctx, w, playableBottom, b, variant);
+    return;
+  }
+
   const seedOff = variant * 137.3;
   const span = Math.max(48, playableBottom - 44);
-
-  ctx.fillStyle = b.patch[0];
-  ctx.globalAlpha = 0.26;
-  ctx.fillRect(0, 28 + span * 0.24, w, span * 0.48);
-  ctx.globalAlpha = 1;
 
   drawWeatheredRoadCracks(ctx, w, span, seedOff);
 
@@ -190,64 +202,9 @@ function drawBiomeRoadSurfaceDetails(
     ctx.stroke();
     ctx.globalAlpha = 1;
   } else {
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 1.4;
-    for (let i = 0; i < 8; i++) {
-      const fx = hashUnit(i * 23.9 + 11 + seedOff) * (w - 80) + 20;
-      const fy = 36 + hashUnit(i * 47.1 + 5 + seedOff) * Math.max(30, span - 30);
-      const fw = 28 + (i % 3) * 10;
-      const fh = 11 + (i % 2) * 5;
-      ctx.fillStyle = i % 2 === 0 ? b.curb[0] : b.patch[0];
-      ctx.globalAlpha = 0.42;
-      ctx.beginPath();
-      ctx.roundRect(fx, fy, fw, fh, 3);
-      ctx.fill();
-      ctx.globalAlpha = 0.55;
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
+    drawWornRoadPatches(ctx, w, playableBottom, b, variant);
   }
-
-  if (
-    b.id !== 'foundry' &&
-    b.id !== 'arcade' &&
-    b.id !== 'harbor' &&
-    b.id !== 'obsidian' &&
-    b.variant !== 'six_bridges'
-  ) {
-    for (let i = 0; i < 12; i++) {
-      const tx = ((i + 0.3 + hashUnit(i * 7.1 + seedOff) * 0.4) / 12) * w;
-      drawThreeBladeGrassTuft(ctx, tx, 20 + (i % 3) * 2, 0.88 + (i % 2) * 0.14, b);
-    }
-    for (let i = 0; i < 8; i++) {
-      const baseX = hashUnit(i * 41.3 + 5.9 + seedOff) * w;
-      const ty = 48 + hashUnit(i * 53.1 + 1.3 + seedOff) * Math.max(32, span - 42);
-      const s = 0.68 + hashUnit(i * 9.7 + seedOff) * 0.24;
-      for (const off of [-w, 0, w]) {
-        const tx = baseX + off;
-        if (tx + 14 < 0 || tx - 14 > w) continue;
-        drawThreeBladeGrassTuft(ctx, tx, ty, s, b);
-      }
-    }
-  }
-
-  ctx.lineWidth = 1.4;
-  ctx.strokeStyle = CEL_INK;
-  for (let i = 0; i < 12; i++) {
-    const baseX = hashUnit(i * 61.7 + 11 + seedOff) * w;
-    const py = 28 + hashUnit(i * 73.3 + 3 + seedOff) * Math.max(36, span - 16);
-    const rx = 3.8 + hashUnit(i * 17.1 + seedOff) * 2.8;
-    const ry = 2.2 + hashUnit(i * 21.7 + seedOff) * 1.4;
-    ctx.fillStyle = i % 3 === 0 ? b.pebble[0] : b.pebble[1];
-    for (const off of [-w, 0, w]) {
-      const px = baseX + off;
-      if (px + rx + 2 < 0 || px - rx - 2 > w) continue;
-      ctx.beginPath();
-      ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-  }
+  drawRoadShoulders(ctx, w, playableBottom, b, variant);
 }
 
 export function paintMatteGroundFieldTile(
@@ -262,7 +219,16 @@ export function paintMatteGroundFieldTile(
   ctx.fillStyle = b.ground[0];
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = b.ground[1];
-  ctx.fillRect(0, lowerCurbY * 0.68, w, Math.max(0, lowerCurbY * 0.32));
+  ctx.globalAlpha = 0.46;
+  ctx.beginPath();
+  ctx.moveTo(0, lowerCurbY * 0.83);
+  const shoulder = lowerCurbY * (variant === 0 ? 0.76 : 0.9);
+  ctx.bezierCurveTo(w * 0.16, lowerCurbY * 0.83, w * 0.25, shoulder, w * 0.48, shoulder);
+  ctx.bezierCurveTo(w * 0.74, shoulder, w * 0.85, lowerCurbY * 0.83, w, lowerCurbY * 0.83);
+  ctx.lineTo(w, lowerCurbY);
+  ctx.lineTo(0, lowerCurbY);
+  ctx.fill();
+  ctx.globalAlpha = 1;
 
   drawHorizonCurbBorder(ctx, w, b, variant);
   drawBiomeRoadSurfaceDetails(ctx, w, lowerCurbY, b, variant);
