@@ -21,24 +21,12 @@ import {
   teardownSiblingAudioBuses,
   type SiblingAudioBuses,
 } from './mobileAudioUnlock.js';
+import { SfxMixer } from './sfxMixer.js';
+import type { PlayableSfxId } from './sfxSynthesizer.js';
 import {
-  computeSpatialAttenuation,
-  createNoiseBuffer,
-  prepareSynthAudio,
-  synthesizeSfx,
-  type PlayableSfxId,
-} from './sfxSynthesizer.js';
-import {
-  CHAR_VOCAL_GLOBAL_COOLDOWN_MS,
-  CHAR_VOCAL_PITCH_JITTER_RANGE,
-  isCharacterVocalSfxId,
-} from './synthCharacterVocals.js';
-import {
-  PER_SFX_COOLDOWN_MS,
   defaultAudioContextFactory,
   defaultMediaAudioFactory,
   resolveBgmTrackForPhase,
-  type AudioBufferLike,
   type AudioContextFactory,
   type AudioContextLike,
   type AudioLocale,
@@ -46,25 +34,22 @@ import {
   type SfxPlayOptions,
   type WebAudioBusContext,
 } from './types.js';
-import { VoiceBudget, MAX_ACTIVE_VOICES } from './voiceBudget.js';
+import { MAX_ACTIVE_VOICES } from './voiceBudget.js';
 import { VoicePlayer } from './voicePlayer.js';
 
 export { MAX_ACTIVE_VOICES, resolveBgmTrackForPhase, resolveLoreBgmTrack };
 export type { ExtendedAnnouncerVoiceId, ExtendedBgmTrackId, LoreBgmContext, PlayableSfxId };
 export type * from './types.js';
 
-const PITCH_JITTER_RANGE = 0.08;
-
 export class SfxEngine {
   private readonly createAudioContext: AudioContextFactory;
   private readonly nowMs: () => number;
-  private readonly rng: () => number;
+  private readonly effects: SfxMixer;
   private readonly bgm: BgmPlayer;
   private readonly voice: VoicePlayer;
   private readonly lifecycle: MobileAudioLifecycle;
 
   private buses: SiblingAudioBuses | null = null;
-  private noiseBuffer: AudioBufferLike | null = null;
   private volume: number;
   private bgmVolume: number;
   private muted: boolean;
@@ -72,18 +57,13 @@ export class SfxEngine {
   private unlocked = false;
   private disposed = false;
   private locale: AudioLocale = 'en';
-  private listenerX: number | null = null;
-  private listenerY: number | null = null;
-  private readonly lastPlayedAt = new Map<PlayableSfxId, number>();
-  private lastCharVocalAt: number | null = null;
-  private readonly voiceBudget = new VoiceBudget(MAX_ACTIVE_VOICES);
 
   constructor(options: SfxEngineOptions = {}) {
     this.createAudioContext = options.createAudioContext ?? defaultAudioContextFactory;
     const { fetchAudio } = options;
     const createMediaAudio = options.createMediaAudio ?? defaultMediaAudioFactory;
     this.nowMs = options.nowMs ?? (() => performance.now());
-    this.rng = options.rng ?? (() => Math.random());
+    this.effects = new SfxMixer(options.rng ?? Math.random, fetchAudio);
     this.volume = clamp(options.initialVolume ?? 0.68, 0, 1);
     this.bgmVolume = clamp(options.initialBgmVolume ?? 0.34, 0, 1);
     this.muted = options.initialMuted ?? false;
@@ -108,7 +88,7 @@ export class SfxEngine {
       onForegroundResume: () => {
         if (this.disposed || this.muted || !this.unlocked) return;
         this.resumeIfBlocked();
-        this.bgm.syncPlayback();
+        this.syncUnlockedAudio();
       },
     });
 
@@ -153,7 +133,7 @@ export class SfxEngine {
   getActiveBgmTrack = (): ExtendedBgmTrackId | null => this.bgm.getActiveTrack();
   isBgmDucked = (): boolean => this.bgm.isDucked();
   getLocale = (): AudioLocale => this.locale;
-  getActiveVoiceCount = (): number => this.voiceBudget.getActiveCount(this.nowMs());
+  getActiveVoiceCount = (): number => this.effects.getActiveCount(this.nowMs());
 
   setMuted(muted: boolean): void {
     this.muted = muted;
@@ -163,6 +143,7 @@ export class SfxEngine {
       this.voice.stopStoryNarration();
     } else if (this.unlocked && !this.lifecycle.isBackgroundPaused()) {
       this.resumeIfBlocked();
+      this.prepareAudibleEffects();
     }
     this.bgm.syncPlayback();
   }
@@ -179,7 +160,9 @@ export class SfxEngine {
     return this.musicMuted;
   }
   setVolume(vol: number): void {
+    const wasSilent = this.volume === 0;
     this.volume = clamp(vol, 0, 1);
+    if (wasSilent) this.prepareAudibleEffects();
     this.syncBusGains();
     this.bgm.syncVolume();
     this.voice.syncActiveStoryVolume();
@@ -195,14 +178,10 @@ export class SfxEngine {
     this.voice.onLocaleChanged(locale);
   }
   setListenerPosition(x: number, y: number): void {
-    if (Number.isFinite(x) && Number.isFinite(y)) {
-      this.listenerX = x;
-      this.listenerY = y;
-    }
+    this.effects.setListenerPosition(x, y);
   }
   clearListenerPosition(): void {
-    this.listenerX = null;
-    this.listenerY = null;
+    this.effects.clearListenerPosition();
   }
 
   unlock(): boolean {
@@ -218,9 +197,13 @@ export class SfxEngine {
     return ctx !== null;
   }
 
+  private prepareAudibleEffects(): void {
+    if (this.unlocked && !this.muted && this.volume > 0 && !this.lifecycle.isBackgroundPaused())
+      this.effects.prepare(this.buses?.ctx);
+  }
+
   private syncUnlockedAudio(): void {
-    if (this.unlocked && !this.muted && this.volume > 0)
-      this.noiseBuffer ??= prepareSynthAudio(this.buses?.ctx, this.rng);
+    this.prepareAudibleEffects();
     this.bgm.syncPlayback();
   }
 
@@ -253,34 +236,14 @@ export class SfxEngine {
     this.bgm.dispose();
     const buses = this.buses;
     this.buses = null;
-    this.noiseBuffer = null;
-    this.listenerX = null;
-    this.listenerY = null;
-    this.lastPlayedAt.clear();
-    this.lastCharVocalAt = null;
-    this.voiceBudget.clear();
+    this.effects.dispose();
     teardownSiblingAudioBuses(buses);
   }
 
-  /** Plays a layered procedural Web Audio SFX bounded by per-SFX cooldown and `MAX_ACTIVE_VOICES`. */
   play(id: PlayableSfxId, opts: SfxPlayOptions = {}): boolean {
     if (this.disposed || this.muted || this.volume <= 0 || this.lifecycle.isBackgroundPaused()) {
       return false;
     }
-    const now = this.nowMs();
-    const isCharVocal = isCharacterVocalSfxId(id);
-    if (
-      isCharVocal &&
-      id !== 'char_ko' &&
-      this.lastCharVocalAt !== null &&
-      now - this.lastCharVocalAt < CHAR_VOCAL_GLOBAL_COOLDOWN_MS
-    ) {
-      return false;
-    }
-    const prev = this.lastPlayedAt.get(id);
-    if (prev !== undefined && now - prev < (PER_SFX_COOLDOWN_MS[id] ?? 60)) return false;
-    if (!this.voiceBudget.hasCapacity(now)) return false;
-
     try {
       const ctx = this.ensureContext();
       const sfxGain = this.buses?.sfxGain ?? null;
@@ -289,28 +252,7 @@ export class SfxEngine {
         if (this.unlocked) this.lifecycle.resumeContext(ctx);
         return false;
       }
-      this.lastPlayedAt.set(id, now);
-      if (isCharVocal) this.lastCharVocalAt = now;
-      const jitterRange = isCharVocal ? CHAR_VOCAL_PITCH_JITTER_RANGE : PITCH_JITTER_RANGE;
-      const pitch = clamp(opts.pitch ?? 1.0, 0.5, 2.0) * (1 + (this.rng() * 2 - 1) * jitterRange);
-      const gainScale =
-        clamp(opts.vol ?? 1.0, 0, 1) *
-        computeSpatialAttenuation(id, this.listenerX, this.listenerY, opts.x, opts.y);
-      const baseAudioTime = ctx.currentTime;
-      synthesizeSfx(
-        {
-          ctx,
-          dest: sfxGain,
-          getNoiseBuffer: () => (this.noiseBuffer ??= createNoiseBuffer(ctx, this.rng)),
-          tryAcquireVoice: (stopAtSec: number) =>
-            this.voiceBudget.tryAcquire(now, baseAudioTime, stopAtSec),
-        },
-        id,
-        baseAudioTime,
-        pitch,
-        gainScale,
-      );
-      return true;
+      return this.effects.play(id, opts, ctx, sfxGain, this.nowMs(), this.bgm.isDucked());
     } catch {
       return false;
     }

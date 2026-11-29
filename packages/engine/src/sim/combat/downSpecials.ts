@@ -1,6 +1,7 @@
 import {
   ATTACK_KIT,
   DOWN_SPECIAL_COOLDOWN_SEC,
+  DOWN_SPECIAL_DEPLOYMENTS,
   MAX_ZONES_PER_ROOM,
   TERMINAL_SPEED,
   clamp,
@@ -65,19 +66,20 @@ export function startPlayerDownSpecial(
   player.activeWeaponKind = null;
 
   const hitPlayerIds: string[] = [];
-  world.events.push({ k: 'sfx', id: 'skill_cast', x: player.x, y: player.y });
+  const castY = player.y + (world.arena.beltPlane ? player.z : 0);
   emitCharacterVocalSfx(world, player, 'char_effort');
 
   switch (def.downSpecialKind) {
     case 'thorn_counter': {
       // Bramble: 16-tick Thorn Parry Stance — any hit triggers 115px 360° counter-slash
+      world.events.push({ k: 'sfx', id: 'skill_cast', x: player.x, y: castY });
       player.counterStanceTicks = 16;
       player.actionDurationTicks = 18;
       world.events.push({
         k: 'fx',
         preset: 'ring',
         x: player.x,
-        y: player.y,
+        y: castY,
         color: def.secondaryColor,
         count: 1,
       });
@@ -88,8 +90,13 @@ export function startPlayerDownSpecial(
       // Volt Bean: Static tesla_pylon (max 1/player, 6s TTL, 135px pulse every 1.2s)
       removeOwnedProjectilesOfKind(world, player.id, 'tesla_pylon');
       const id = `eng_tesla_${world.nextEngineEntitySeq++}`;
+      const deployment = DOWN_SPECIAL_DEPLOYMENTS.tesla_coil;
       const teslaBounds = getWorldClampBounds(world);
-      const px = clamp(player.x + player.facing * 42, teslaBounds.left, teslaBounds.right);
+      const px = clamp(
+        player.x + player.facing * deployment.offsetX,
+        teslaBounds.left,
+        teslaBounds.right,
+      );
       spawnEngineProjectile(world, {
         id,
         ownerModId: ENGINE_OWNER_MOD_ID,
@@ -109,7 +116,7 @@ export function startPlayerDownSpecial(
         color: def.color,
         emoji: '⚡',
         ttl: 6.0,
-        tag: 'tesla_pylon',
+        tag: deployment.tag,
         pulseTimer: 0.35,
         damage: 8,
         baseKb: 240,
@@ -119,8 +126,8 @@ export function startPlayerDownSpecial(
         labelZh: '特斯拉线圈',
       });
       world.events.push(
-        { k: 'sfx', id: 'zap', x: px, y: player.y, pitch: 1.25 },
-        { k: 'fx', preset: 'lightning', x: px, y: player.y, color: def.secondaryColor, count: 4 },
+        { k: 'sfx', id: deployment.sound, x: px, y: castY, pitch: deployment.pitch },
+        { k: 'fx', preset: 'lightning', x: px, y: castY, color: def.secondaryColor, count: 4 },
       );
       break;
     }
@@ -148,8 +155,8 @@ export function startPlayerDownSpecial(
         attackerTeam: player.team,
       });
       world.events.push(
-        { k: 'sfx', id: 'knockback_heavy', x: player.x, y: player.y },
-        { k: 'fx', preset: 'shockwave', x: player.x, y: player.y, color: def.color, count: 1 },
+        { k: 'sfx', id: 'knockback_heavy', x: player.x, y: castY },
+        { k: 'fx', preset: 'shockwave', x: player.x, y: castY, color: def.color, count: 1 },
       );
       pushCoalescedShake(world, 0.28, 120);
       break;
@@ -196,8 +203,8 @@ export function startPlayerDownSpecial(
         labelZh: '花瓣幻影',
       });
       world.events.push(
-        { k: 'sfx', id: 'whoosh', x: origX, y: origY, pitch: 1.4 },
-        { k: 'fx', preset: 'petals', x: origX, y: origY, color: def.secondaryColor, count: 5 },
+        { k: 'sfx', id: 'whoosh', x: origX, y: castY, pitch: 1.4 },
+        { k: 'fx', preset: 'petals', x: origX, y: castY, color: def.secondaryColor, count: 5 },
       );
       break;
     }
@@ -236,8 +243,8 @@ export function startPlayerDownSpecial(
         });
       }
       world.events.push(
-        { k: 'sfx', id: 'pop', x: player.x, y: player.y, pitch: 0.85 },
-        { k: 'fx', preset: 'splash', x: player.x, y: player.y + 12, color: '#84CC16', count: 5 },
+        { k: 'sfx', id: 'pop', x: player.x, y: castY, pitch: 0.85 },
+        { k: 'fx', preset: 'splash', x: player.x, y: castY + 12, color: '#84CC16', count: 5 },
       );
       break;
     }
@@ -246,8 +253,13 @@ export function startPlayerDownSpecial(
       // Gilded: Floating vault_trap entity (6s TTL, radius 30 -> 12 dmg + 22 ticks hitstun freeze)
       removeOwnedProjectilesOfKind(world, player.id, 'vault_trap');
       const id = `eng_snare_${world.nextEngineEntitySeq++}`;
+      const deployment = DOWN_SPECIAL_DEPLOYMENTS.gilded_snare;
       const snareBounds = getWorldClampBounds(world);
-      const sx = clamp(player.x + player.facing * 52, snareBounds.left, snareBounds.right);
+      const sx = clamp(
+        player.x + player.facing * deployment.offsetX,
+        snareBounds.left,
+        snareBounds.right,
+      );
       spawnEngineProjectile(world, {
         id,
         ownerModId: ENGINE_OWNER_MOD_ID,
@@ -267,7 +279,7 @@ export function startPlayerDownSpecial(
         color: def.color,
         emoji: '⏳',
         ttl: 6.0,
-        tag: 'vault_trap',
+        tag: deployment.tag,
         armedTimer: 0.2,
         damage: 12,
         baseKb: 140,
@@ -276,8 +288,8 @@ export function startPlayerDownSpecial(
         labelZh: '黄金时停印',
       });
       world.events.push(
-        { k: 'sfx', id: 'parry_clang', x: sx, y: player.y, pitch: 1.35 },
-        { k: 'fx', preset: 'stars', x: sx, y: player.y, color: def.color, count: 4 },
+        { k: 'sfx', id: deployment.sound, x: sx, y: castY, pitch: deployment.pitch },
+        { k: 'fx', preset: 'stars', x: sx, y: castY, color: def.color, count: 4 },
       );
       break;
     }

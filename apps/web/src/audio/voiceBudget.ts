@@ -8,7 +8,7 @@ interface ActiveVoiceEntry {
 }
 
 /**
- * Tracks concurrent procedural Web Audio voices with O(1) swap-pop release on `onended`
+ * Tracks concurrent Web Audio effects with O(1) swap-pop release on `onended`
  * plus wall-clock expiry pruning so chaotic combat bursts never spawn unbounded nodes.
  */
 export class VoiceBudget {
@@ -19,9 +19,9 @@ export class VoiceBudget {
     this.maxVoices = Math.max(1, Math.floor(maxVoices));
   }
 
-  hasCapacity(nowMs: number): boolean {
+  hasCapacity(nowMs: number, reserved = 0): boolean {
     this.pruneExpired(nowMs);
-    return this.active.length < this.maxVoices;
+    return this.active.length < this.maxVoices - reserved;
   }
 
   getActiveCount(nowMs: number): number {
@@ -29,9 +29,13 @@ export class VoiceBudget {
     return this.active.length;
   }
 
-  tryAcquire(nowMs: number, baseAudioTimeSec: number, stopAtSec: number): VoiceReleaseFn | null {
-    this.pruneExpired(nowMs);
-    if (this.active.length >= this.maxVoices) {
+  tryAcquire(
+    nowMs: number,
+    baseAudioTimeSec: number,
+    stopAtSec: number,
+    reserved = 0,
+  ): VoiceReleaseFn | null {
+    if (!this.hasCapacity(nowMs, reserved)) {
       return null;
     }
     const durationMs = Math.max(20, (stopAtSec - baseAudioTimeSec) * 1000);

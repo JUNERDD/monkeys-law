@@ -242,7 +242,7 @@ export function createArenaInputController({
         const p = jumpCtx.player;
         const zOff = hasBeltPlaneRef.current || isBeltScrollCombatRef.current ? (p.z ?? 0) : 0;
         renderer.triggerLocalJumpFeedback(p.x, p.y + zOff, p.color);
-        sfx.play(jumpCtx.sfxId, { vol: 0.55 });
+        sfx.play(jumpCtx.sfxId, { vol: 0.55, focus: 'self' });
         predictor.recordLocalJumpSfx(jumpCtx.sfxId, p.x, p.y + zOff, nowMs);
       }
     },

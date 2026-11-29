@@ -1271,7 +1271,7 @@ describe('PR4 T3.3: 30Hz snapshotEventHandler hitstun / KO / phase-exit auto-exi
         localPlayerIdRef: { current: 'p1' },
         latestLocalPlayerRef,
         sampledLocalPlayerRef,
-        lastProcessedEventTickRef: { current: -1 },
+        lastSensoryFrameRef: { current: null },
         lastCountdownSecRef: { current: null },
         pendingDeckConfigRef: { current: null },
         lastNarrationKeyRef: { current: null },

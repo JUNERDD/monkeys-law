@@ -97,9 +97,8 @@ export function synthesizeWorldAndActionSfx(
       break;
     }
     case 'combo_hit': {
-      playSynthImpactTone(synth, 'triangle', 640 * p, 1280 * p, t, 0.09, 0.56 * v);
-      playSynthImpactTone(synth, 'sine', 960 * p, 1620 * p, t + 0.025, 0.08, 0.32 * v);
-      playImpactNoise(synth, t, 0.045, 0.34 * v, 'highpass', 2400 * p, 1100 * p, 1.4);
+      // Leave the transient to the contact sound at this same position and tick.
+      playImpactNoise(synth, t + 0.016, 0.04, 0.29 * v, 'bandpass', 1350 * p, 890 * p, 1);
       break;
     }
     case 'skill_cast': {

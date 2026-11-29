@@ -13,6 +13,7 @@ import {
 } from '../index.js';
 import { findNearestHostile } from '../sim/bots/helpers.js';
 import { triggerArenaEvent } from '../sim/arenaEvents.js';
+import { advanceEntityTelegraph } from '../sim/combat/explosivesAndBeams.js';
 import { activateScrollZone } from '../sim/pve/scrollZones.js';
 
 const chapterId = 'ch1_crownhold_keep';
@@ -254,6 +255,47 @@ describe('campaign road travel', () => {
     walk(machine, hero, camp.lockMaxX + 100, 125);
     const revisit = walk(machine, hero, camp.lockMaxX - 10, 125);
     expect(revisit.filter((text) => text.includes('Camp secured'))).toHaveLength(0);
+  });
+
+  it('places a storm discharge on the road only when its column crosses the floor', () => {
+    const machine = startRoad();
+    const { world } = machine;
+    expect(triggerArenaEvent(world, 'lightning_storm')).toBe(true);
+    for (
+      let n = 0;
+      n < 4 * TICK_RATE && !world.entities.some((ent) => ent.tag === 'lightning_storm');
+      n++
+    )
+      machine.tick();
+    const bolt = world.entities.find((ent) => ent.tag === 'lightning_storm')!;
+    expect(bolt.phase).toBe('telegraph');
+    const floor = world.arena.beltPlane!.groundY;
+    expect(floor).toBe(220);
+    expect(Math.abs(bolt.y - floor)).toBeLessThan(bolt.h! / 2);
+    function discharge(atY: number, depth?: number) {
+      const point = { ...bolt, y: atY, z: depth, telegraphRemainingSec: 1 / TICK_RATE };
+      world.events.length = 0;
+      advanceEntityTelegraph(world, point);
+      return world.events.flatMap((e) =>
+        e.k === 'sfx' || e.k === 'fx' ? [[e.k === 'sfx' ? e.id : e.preset, e.x, e.y]] : [],
+      );
+    }
+    expect(discharge(bolt.y)).toEqual([
+      ['zap', bolt.x, floor],
+      ['lightning', bolt.x, floor],
+      ['shockwave', bolt.x, floor],
+    ]);
+    expect(discharge(bolt.y, 100)).toEqual([
+      ['zap', bolt.x, floor + 100],
+      ['lightning', bolt.x, floor + 100],
+      ['shockwave', bolt.x, floor + 100],
+    ]);
+    const suspendedY = floor - bolt.h! / 2 - 100;
+    expect(discharge(suspendedY)).toEqual([
+      ['zap', bolt.x, suspendedY + 180],
+      ['lightning', bolt.x, suspendedY + 200],
+      ['shockwave', bolt.x, suspendedY + 220],
+    ]);
   });
 
   it('keeps the whole authored road reachable during arena rules and locates random events near the party', () => {

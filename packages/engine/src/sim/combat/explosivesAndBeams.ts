@@ -141,10 +141,32 @@ export function advanceEntityTelegraph(world: WorldState, ent: EntityState): voi
       );
       pushCoalescedShake(world, 0.55, 210);
     } else if (ent.projectileKind === 'lightning_strike') {
+      const floor = world.arena.beltPlane?.groundY;
+      const impactY =
+        floor !== undefined &&
+        ent.shape === 'column' &&
+        ent.h !== undefined &&
+        Math.abs(floor - ent.y) <= ent.h * 0.5
+          ? floor + (ent.z ?? 0)
+          : undefined;
       world.events.push(
-        { k: 'sfx', id: 'zap', x: ent.x, y: entY + 180, pitch: 0.85 },
-        { k: 'fx', preset: 'lightning', x: ent.x, y: entY + 200, color: ent.color, count: 6 },
-        { k: 'fx', preset: 'shockwave', x: ent.x, y: entY + 220, color: '#FACC15', count: 1 },
+        { k: 'sfx', id: 'zap', x: ent.x, y: impactY ?? entY + 180, pitch: 0.85 },
+        {
+          k: 'fx',
+          preset: 'lightning',
+          x: ent.x,
+          y: impactY ?? entY + 200,
+          color: ent.color,
+          count: 6,
+        },
+        {
+          k: 'fx',
+          preset: 'shockwave',
+          x: ent.x,
+          y: impactY ?? entY + 220,
+          color: '#FACC15',
+          count: 1,
+        },
       );
       pushCoalescedShake(world, 0.3, 130);
     }

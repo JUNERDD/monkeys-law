@@ -1,4 +1,9 @@
-import { MAX_ENTITIES_PER_ROOM, MAX_ZONES_PER_ROOM, clamp } from '@monkeys-law/shared';
+import {
+  MAGMA_GEYSER_GEOMETRY,
+  MAX_ENTITIES_PER_ROOM,
+  MAX_ZONES_PER_ROOM,
+  clamp,
+} from '@monkeys-law/shared';
 import { ENGINE_OWNER_MOD_ID } from '../world.js';
 import type { ArenaEventHandler } from './types.js';
 
@@ -56,7 +61,7 @@ export const magmaGeyserHandler: ArenaEventHandler = {
         id: zId,
         ownerModId: ENGINE_OWNER_MOD_ID,
         x: vx,
-        y: vy - 12,
+        y: vy + MAGMA_GEYSER_GEOMETRY.markerOffsetY,
         radius: 56,
         effect: 'custom',
         strength: 0,
@@ -91,10 +96,10 @@ export const magmaGeyserHandler: ArenaEventHandler = {
         projectileKind: 'arena_geyser',
         visualKind: 'magma_geyser',
         shape: 'column',
-        w: 96,
-        h: 620,
+        w: MAGMA_GEYSER_GEOMETRY.width,
+        h: MAGMA_GEYSER_GEOMETRY.height,
         x: gx,
-        y: gy - 300,
+        y: gy + MAGMA_GEYSER_GEOMETRY.columnOffsetY,
         vx: 0,
         vy: 0,
         radius: 48,

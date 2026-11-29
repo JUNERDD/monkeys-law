@@ -5,6 +5,7 @@ export type AudioLocale = 'en' | 'zh-CN';
 export type AudioContextStateLike = AudioContextState | 'interrupted';
 
 export interface SfxPlayOptions {
+  readonly focus?: 'self' | 'other';
   readonly vol?: number;
   readonly pitch?: number;
   readonly x?: number;
@@ -52,6 +53,7 @@ export interface AudioBufferLike {
 export interface AudioBufferSourceNodeLike extends AudioNodeLike {
   buffer: AudioBufferLike | null;
   loop?: boolean;
+  readonly playbackRate?: AudioParamLike;
   start(when?: number, offset?: number, duration?: number): void;
   stop(when?: number): void;
   onended?: (() => void) | null;
@@ -114,28 +116,6 @@ export interface SfxEngineOptions {
   readonly initialMusicMuted?: boolean;
 }
 
-export const GLOBAL_NON_SPATIAL_SFX_IDS: ReadonlySet<string> = new Set<string>([
-  'fanfare',
-  'trombone',
-  'gong',
-  'ko_horn',
-  'star_ko_ding',
-  'card_flip',
-  'card_legendary',
-  'rule_evict_shred',
-  'countdown_tick',
-  'countdown_go',
-  'ultimate_burst',
-  'ultimate_ready',
-  'event_alert',
-  'boss_explode_chain',
-  'ko_cannon_blast',
-  'go_arrow_horn',
-  'level_up_fanfare',
-  'bargain_seal',
-  'titan_transform',
-]);
-
 export const PER_SFX_COOLDOWN_MS: Readonly<Record<string, number>> = {
   boing: 55,
   bonk: 50,
@@ -186,6 +166,13 @@ export const PER_SFX_COOLDOWN_MS: Readonly<Record<string, number>> = {
   railgun_fire: 90,
   frost_cast: 65,
   event_alert: 140,
+  danger_warning: 320,
+  smash_charge: 130,
+  smash_release: 90,
+  land: 100,
+  ui_select: 70,
+  ui_confirm: 100,
+  ui_back: 100,
   enemy_ko_crunch: 55,
   boss_explode_chain: 130,
   ko_cannon_blast: 110,

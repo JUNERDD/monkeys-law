@@ -1,4 +1,4 @@
-import { MAX_ENTITIES_PER_ROOM, clamp } from '@monkeys-law/shared';
+import { METEOR_IMPACT_GEOMETRY, MAX_ENTITIES_PER_ROOM, clamp } from '@monkeys-law/shared';
 import type { MapPickupKind } from '@monkeys-law/shared';
 import {
   ENGINE_OWNER_MOD_ID,
@@ -71,7 +71,7 @@ function spawnMeteorEntity(world: WorldState, ev: ActiveArenaEventState, idx: nu
     kbScaling: 420,
     angleDeg: -42,
     gravityScale: 0.15,
-    blastRadius: 110,
+    blastRadius: METEOR_IMPACT_GEOMETRY.blastRadius,
     label: 'METEOR',
     labelZh: '陨石',
   });
@@ -188,7 +188,7 @@ export const meteorShowerHandler: ArenaEventHandler = {
         visualKind: 'meteor',
         shape: 'circle',
         x: rx,
-        y: ry - 10,
+        y: ry + METEOR_IMPACT_GEOMETRY.markerOffsetY,
         vx: 0,
         vy: 0,
         radius: 36,
