@@ -52,6 +52,9 @@ jobs:
       - name: Run unit & integration tests
         run: pnpm test
 
+      - name: Test release download mirroring
+        run: node --test scripts/downloads/*.test.mjs
+
   desktop:
     name: Desktop installer (${{ matrix.os }})
     needs: verify
@@ -115,14 +118,29 @@ jobs:
     permissions:
       actions: read
       contents: write
+    outputs:
+      needs_mirror: ${{ steps.publish.outputs.needs_mirror }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Publish the verified desktop version
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/publish-desktop-release.sh
+
+  mirror:
+    name: Mirror the stable release
+    needs: release
+    if: needs.release.outputs.needs_mirror == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mirror-downloads.yml
+    secrets:
+      R2_DOWNLOAD_ACCOUNT_ID: ${{ secrets.R2_DOWNLOAD_ACCOUNT_ID }}
+      R2_DOWNLOAD_ACCESS_KEY_ID: ${{ secrets.R2_DOWNLOAD_ACCESS_KEY_ID }}
+      R2_DOWNLOAD_SECRET_ACCESS_KEY: ${{ secrets.R2_DOWNLOAD_SECRET_ACCESS_KEY }}
 
   deploy:
     name: Deploy to Render

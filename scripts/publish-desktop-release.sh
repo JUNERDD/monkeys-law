@@ -21,6 +21,12 @@ if [[ -n "$release" ]]; then
         <<<"$release" >/dev/null || fail "Published release $tag is missing $name."
     done
     echo "All three installers are already published under $tag."
+    if [[ -n "${GITHUB_OUTPUT:-}" && $(jq -r '.prerelease' <<<"$release") == false ]]; then
+      if ! curl --fail --silent --show-error --max-time 10 https://downloads.monkeyslaw.cc/latest.json |
+        jq -e --arg tag "$tag" '.tag == $tag' >/dev/null; then
+        echo 'needs_mirror=true' >> "$GITHUB_OUTPUT"
+      fi
+    fi
     exit 0
   fi
   [[ $(jq -r '.target_commitish' <<<"$release") == "${GITHUB_SHA:?}" ]] ||
@@ -76,3 +82,6 @@ for file in "${files[@]}"; do
     <<<"$assets" >/dev/null || fail "Uploaded bytes do not match ${file##*/}."
 done
 gh release edit "$tag" --repo "$repo" --draft=false
+if [[ ${version%%+*} != *-* && -n "${GITHUB_OUTPUT:-}" ]]; then
+  echo 'needs_mirror=true' >> "$GITHUB_OUTPUT"
+fi

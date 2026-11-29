@@ -1,0 +1,48 @@
+name: Mirror desktop downloads
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+  workflow_call:
+    secrets:
+      R2_DOWNLOAD_ACCOUNT_ID:
+        required: true
+      R2_DOWNLOAD_ACCESS_KEY_ID:
+        required: true
+      R2_DOWNLOAD_SECRET_ACCESS_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-desktop-downloads
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: Publish and verify the latest stable installers
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'release' && !github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.repository.default_branch || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Mirror GitHub Releases to R2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R2_DOWNLOAD_ACCOUNT_ID: ${{ secrets.R2_DOWNLOAD_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_DOWNLOAD_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_DOWNLOAD_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_RETRY_MODE: standard
+          AWS_MAX_ATTEMPTS: '3'
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: node scripts/downloads/mirror.mjs
