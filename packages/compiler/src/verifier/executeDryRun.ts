@@ -1,4 +1,4 @@
-import { CircuitBreaker, ResourceQuotaTracker, stepSimulation } from '@monkeys-law/engine';
+import { CircuitBreaker, ResourceQuotaTracker, stepSimulationCore } from '@monkeys-law/engine';
 import { createQuickJsModRuntime } from '@monkeys-law/sandbox';
 import {
   DRY_RUN_MAX_REJECTED_CMD_RATIO,
@@ -101,7 +101,10 @@ export async function executeDryRunOnce(
     quotaTracker.resetRoundCounters(0);
     const circuitBreaker = new CircuitBreaker();
 
-    const recordStep = (stepRes: ReturnType<typeof stepSimulation>, tickLabel: number): void => {
+    const recordStep = (
+      stepRes: ReturnType<typeof stepSimulationCore>,
+      tickLabel: number,
+    ): void => {
       let tickCpuSum = 0;
 
       for (const exec of stepRes.modExecutions) {
@@ -174,7 +177,7 @@ export async function executeDryRunOnce(
     };
 
     // Tick 0: trigger onRoundStart cleanly
-    const roundStartStep = stepSimulation(world, {
+    const roundStartStep = stepSimulationCore(world, {
       modRuntime: runtime,
       quotaTracker,
       circuitBreaker,
@@ -194,7 +197,7 @@ export async function executeDryRunOnce(
         totalPlayers,
       );
 
-      const stepRes = stepSimulation(world, {
+      const stepRes = stepSimulationCore(world, {
         modRuntime: runtime,
         quotaTracker,
         circuitBreaker,

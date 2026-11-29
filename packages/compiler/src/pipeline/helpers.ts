@@ -14,9 +14,20 @@ import type { BeforeAttemptResult } from './types.js';
 // Internal Compile Pipeline Helpers
 // ---------------------------------------------------------------------------
 
+const fallbackHooks = new WeakMap<
+  FallbackCard,
+  { readonly code: string; readonly hooks: readonly ModHookName[] }
+>();
+
 export function extractFallbackHooks(card: FallbackCard): readonly ModHookName[] {
-  const res = runStaticGate(card.code);
-  return res.ok ? res.hooks : ['onRoundStart'];
+  const code = card.code;
+  const cached = fallbackHooks.get(card);
+  if (cached?.code === code) return cached.hooks.slice();
+
+  const result = runStaticGate(code);
+  if (!result.ok) return ['onRoundStart'];
+  fallbackHooks.set(card, { code, hooks: result.hooks });
+  return result.hooks.slice();
 }
 
 export function stripJsonFences(raw: string): string {

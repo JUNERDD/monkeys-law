@@ -118,8 +118,11 @@ export function parseStoredDeckRow(
 
 export class HourlyBucketTracker {
   private readonly buckets = new Map<string, number[]>();
+  private oldestHitMs = Infinity;
 
   pruneStale(cutoff: number): void {
+    if (cutoff < this.oldestHitMs) return;
+    this.oldestHitMs = Infinity;
     for (const [key, list] of this.buckets) {
       let keepIdx = 0;
       while (keepIdx < list.length && (list[keepIdx] ?? 0) <= cutoff) {
@@ -127,8 +130,9 @@ export class HourlyBucketTracker {
       }
       if (keepIdx >= list.length) {
         this.buckets.delete(key);
-      } else if (keepIdx > 0) {
-        list.splice(0, keepIdx);
+      } else {
+        this.oldestHitMs = Math.min(this.oldestHitMs, list[keepIdx]!);
+        if (keepIdx > 0) list.splice(0, keepIdx);
       }
     }
   }
@@ -145,6 +149,7 @@ export class HourlyBucketTracker {
       this.buckets.set(key, list);
     }
     list.push(now);
+    this.oldestHitMs = Math.min(this.oldestHitMs, now);
   }
 
   get size(): number {
