@@ -232,6 +232,7 @@ pnpm check         # Run lint + format:check + typecheck + test
 - **[AGENTS.md](./AGENTS.md)** — Repository branch/PR policy (no direct pushes to `main`), package DAG rules, and security invariants for AI agents and contributors.
 - **[CONTRIBUTING.md](./CONTRIBUTING.md)** — Development workflow, coding conventions, and PR checklist.
 - **[docs/DEPLOY.md](./docs/DEPLOY.md)** — Docker, bare-metal, environment variables, and reverse-proxy deployment guide.
+- [0.7.1 performance measurements](./docs/PERFORMANCE.md) cover the desktop client, simulation, multiplayer and rule verification, with a reproducible benchmark.
 - **[SECURITY.md](./SECURITY.md)** — Vulnerability reporting and sandbox/SSRF security architecture.
 
 ---
