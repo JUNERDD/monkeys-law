@@ -242,9 +242,9 @@ function CombatAlertOverlaysInner({
                 >
                   <div className="absolute inset-x-0 bottom-0 h-1.5 border-t border-[#181412] bg-[#0e1510]">
                     <div
-                      className="h-full transition-[width] duration-150 ease-linear"
+                      className="h-full w-full origin-left transition-transform duration-150 ease-linear"
                       style={{
-                        width: `${clampedProgress * 100}%`,
+                        transform: `scaleX(${clampedProgress})`,
                         background: `linear-gradient(90deg, ${def.color}, ${def.accentColor})`,
                       }}
                     />

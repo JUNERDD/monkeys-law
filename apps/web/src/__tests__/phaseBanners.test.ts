@@ -204,8 +204,8 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
     expect(html).toContain('/art/events/overdrive_surge.webp');
     expect(html).toContain('Overdrive Surge');
     expect(html).toContain('ACTIVE');
-    expect(html).toContain('style="width:45%;background:linear-gradient(');
-    expect(html).toContain('style="width:70%;background:linear-gradient(');
+    expect(html).toContain('style="transform:scaleX(0.45);background:linear-gradient(');
+    expect(html).toContain('style="transform:scaleX(0.7);background:linear-gradient(');
     const eventPlaques = html.match(/<div style="border-left-color:[^"]+" class="[^"]+"/g) ?? [];
     expect(eventPlaques).toHaveLength(2);
     for (const plaque of eventPlaques) {
