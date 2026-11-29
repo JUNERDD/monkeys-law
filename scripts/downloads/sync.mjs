@@ -3,6 +3,9 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { matches, obsoleteKeys, releasePlan, SHORT_CACHE, textObject } from './releases.mjs';
 
+export const BUDGET_PAUSE_KEY = 'budget/paused.json';
+class BudgetPaused extends Error {}
+
 export async function hashStream(stream) {
   const hash = createHash('sha256');
   let bytes = 0;
@@ -15,7 +18,32 @@ export async function hashStream(stream) {
 
 // Workflow runs share one non-cancelling concurrency group. A GitHub release can still
 // change while the immutable objects upload, so recheck before moving the public pointers.
-export async function syncRelease({ github, bucket, verify, page }) {
+export async function syncRelease(options) {
+  async function checkBudget() {
+    if (await options.bucket.head(BUDGET_PAUSE_KEY)) throw new BudgetPaused();
+  }
+  try {
+    await checkBudget();
+    const release = await publish(options, checkBudget);
+    await checkBudget();
+    return { status: 'verified', release };
+  } catch (error) {
+    if (error instanceof BudgetPaused) return { status: 'paused' };
+    throw error;
+  }
+}
+
+async function publish({ github, bucket, verify, page }, checkBudget) {
+  async function whenBudgetOpen(operation, ...args) {
+    await checkBudget();
+    try {
+      return await operation(...args);
+    } catch (error) {
+      // The guard may have blocked the public host during an in-flight read.
+      if (!(error instanceof BudgetPaused)) await checkBudget();
+      throw error;
+    }
+  }
   const release = releasePlan(await github.latest());
   const manifest = textObject('latest.json', release.manifest, 'application/json');
   const alreadyPublished = matches(await bucket.head(manifest.key), manifest);
@@ -31,16 +59,22 @@ export async function syncRelease({ github, bucket, verify, page }) {
     if (head) {
       assert(matches(head, object), `Immutable object ${object.key} differs from GitHub.`);
     } else {
-      const file = await github.download(release.tag, object.name);
+      const file = await whenBudgetOpen(github.download, release.tag, object.name);
       const { bytes, sha256 } = await hashStream(createReadStream(file));
       assert(
         bytes === object.bytes && sha256 === object.sha256,
         `Digest or size mismatch for ${object.name}.`,
       );
-      await bucket.upload(object, file);
+      await whenBudgetOpen(bucket.upload, object, file);
     }
     // latest.json is only committed after all the versioned objects were read back in full.
-    await verify(object, alreadyPublished && head ? 'head' : 'full', !head);
+    await whenBudgetOpen(
+      verify,
+      object,
+      alreadyPublished && head ? 'head' : 'full',
+      !head,
+      checkBudget,
+    );
   }
 
   for (const object of release.assets) {
@@ -48,23 +82,26 @@ export async function syncRelease({ github, bucket, verify, page }) {
     const needsCopy = !matches(await bucket.head(alias.key), alias);
     if (needsCopy) {
       await stillLatest();
-      await bucket.copy(object.key, alias);
+      await whenBudgetOpen(bucket.copy, object.key, alias);
     }
-    await verify(
+    await whenBudgetOpen(
+      verify,
       alias,
       alreadyPublished && !needsCopy ? 'head' : 'range',
       !alreadyPublished || needsCopy,
+      checkBudget,
     );
   }
 
   for (const object of [manifest, textObject('index.html', page, 'text/html; charset=utf-8')]) {
     if (!matches(await bucket.head(object.key), object)) {
       await stillLatest();
-      await bucket.writeText(object);
+      await whenBudgetOpen(bucket.writeText, object, checkBudget);
     }
-    await verify(object, 'text', true);
+    await whenBudgetOpen(verify, object, 'text', true, checkBudget);
   }
   await stillLatest();
-  for (const key of obsoleteKeys(await bucket.keys(), release.version)) await bucket.remove(key);
+  const keys = await whenBudgetOpen(bucket.keys);
+  for (const key of obsoleteKeys(keys, release.version)) await whenBudgetOpen(bucket.remove, key);
   return release;
 }

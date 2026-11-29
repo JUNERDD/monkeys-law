@@ -5,6 +5,10 @@ on:
   release:
     types: [published]
   workflow_call:
+    outputs:
+      status:
+        description: Whether the public installers were verified or the budget guard paused synchronization
+        value: ${{ jobs.mirror.outputs.status }}
     secrets:
       R2_DOWNLOAD_ACCOUNT_ID:
         required: true
@@ -22,10 +26,12 @@ concurrency:
 
 jobs:
   mirror:
-    name: Publish and verify the latest stable installers
+    name: Synchronize public desktop downloads
     if: github.ref == 'refs/heads/main' || (github.event_name == 'release' && !github.event.release.prerelease)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      status: ${{ steps.mirror.outputs.status }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,6 +41,7 @@ jobs:
         with:
           node-version: 24
       - name: Mirror GitHub Releases to R2
+        id: mirror
         env:
           GH_TOKEN: ${{ github.token }}
           R2_DOWNLOAD_ACCOUNT_ID: ${{ secrets.R2_DOWNLOAD_ACCOUNT_ID }}
