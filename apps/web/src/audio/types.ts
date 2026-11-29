@@ -123,6 +123,8 @@ export const PER_SFX_COOLDOWN_MS: Readonly<Record<string, number>> = {
   slip: 65,
   boom: 75,
   zap: 55,
+  // Closely spaced columns in one cast share an outdoor thunder roll.
+  thunder_strike: 650,
   whoosh: 55,
   fanfare: 140,
   trombone: 160,

@@ -258,7 +258,7 @@ export function stepBossChoreography(world: WorldState, events: TickPhysicsEvent
         angleDeg: -72,
         hitTargetIds: new Set<string>(),
       });
-      world.events.push({ k: 'sfx', id: 'zap', x: target.x, y: target.y, pitch: 0.9 });
+      world.events.push({ k: 'sfx', id: 'zap', x: target.x, y: target.y, pitch: 0.9, vol: 0.45 });
     }
   }
 }

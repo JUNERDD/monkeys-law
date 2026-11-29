@@ -26,6 +26,8 @@ export const FOLEY_SLICES = {
   pickup: { offset: 4.623, duration: 0.149 },
   breath: { offset: 4.782, duration: 0.211 },
   ready: { offset: 5.003, duration: 0.203 },
+  thunder: { offset: 5.216, duration: 3 },
+  thunderAlt: { offset: 8.226, duration: 3.12 },
 } as const;
 
 export type FoleySliceId = keyof typeof FOLEY_SLICES;

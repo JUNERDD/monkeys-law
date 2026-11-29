@@ -4,6 +4,7 @@ import {
   STAGE_ITEM_STATS,
   clamp,
   getEventColumnEmissionOffset,
+  isThunderColumnTag,
 } from '@monkeys-law/shared';
 import { triggerCrumblingPlatform } from '../maps.js';
 import { BELT_AOE_Z_TOLERANCE, isWithinZLane } from '../pve/beltScroll.js';
@@ -134,6 +135,7 @@ export function advanceEntityTelegraph(world: WorldState, ent: EntityState): voi
   const total = Math.max(DT, ent.telegraphSec ?? DT);
   ent.telegraphProgress = clamp(1 - ent.telegraphRemainingSec / total, 0, 1);
   if (ent.telegraphRemainingSec <= 1e-6) {
+    const wasActive = ent.phase === 'active';
     ent.phase = 'active';
     ent.telegraphProgress = 1;
     if (ent.activeTtlSec !== undefined) {
@@ -154,6 +156,9 @@ export function advanceEntityTelegraph(world: WorldState, ent: EntityState): voi
       );
       pushCoalescedShake(world, 0.55, 210);
     } else if (ent.projectileKind === 'lightning_strike') {
+      const thunder = isThunderColumnTag(ent.tag);
+      // Fractional ticks can refresh the active TTL twice. Thunder has a single onset.
+      if (thunder && wasActive) return;
       const impactY =
         entY +
         getEventColumnEmissionOffset(
@@ -164,7 +169,7 @@ export function advanceEntityTelegraph(world: WorldState, ent: EntityState): voi
           world.zones,
         );
       world.events.push(
-        { k: 'sfx', id: 'zap', x: ent.x, y: impactY, pitch: 0.85 },
+        { k: 'sfx', id: thunder ? 'boom' : 'zap', x: ent.x, y: impactY, pitch: 0.85 },
         {
           k: 'fx',
           preset: 'lightning',

@@ -11,9 +11,18 @@ export type ActionFeedbackId =
   | 'smash_charge'
   | 'smash_release'
   | 'danger_warning'
+  | 'thunder_strike'
   | 'ui_select'
   | 'ui_confirm'
   | 'ui_back';
+
+const THUNDER_SWELLS = [
+  [0.13, 0.46],
+  [0.25, 0.79],
+  [0.43, 0.27],
+  [0.58, 0.45],
+  [0.78, 0.14],
+] as const;
 
 /** First gesture and asset-load fallback. Each cue starts on its original game tick. */
 export function synthesizeActionFeedback(
@@ -39,6 +48,10 @@ export function synthesizeActionFeedback(
     case 'danger_warning':
       playSynthImpactTone(s, 'triangle', 1100 * p, 1085 * p, t, 0.12, 0.59 * v);
       playSynthImpactTone(s, 'triangle', 920 * p, 904 * p, t + 0.128, 0.18, 0.64 * v);
+      break;
+    case 'thunder_strike':
+      playNoiseBurst(s, t, 1.7, 1.35 * v, 'lowpass', 820 * p, 125 * p, 0.82, 0.045, THUNDER_SWELLS);
+      playNoiseBurst(s, t, 0.23, 0.69 * v, 'bandpass', 1700 * p, 460 * p, 0.8, 0.022);
       break;
     case 'ui_select':
       playImpactNoise(s, t, 0.031, 0.28 * v, 'bandpass', 1550 * p, 880 * p);

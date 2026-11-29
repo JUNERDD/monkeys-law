@@ -28,6 +28,17 @@ export const METEOR_IMPACT_DEBRIS = [
   ['shockwave', '#D39A73', 1],
 ] as const satisfies readonly (readonly [ParticlePreset, string, number])[];
 
+/** Several non-electrical boss attacks also use the lightning column projectile. */
+export function isThunderColumnTag(tag: string | null | undefined): boolean {
+  return (
+    tag === 'lightning_storm' ||
+    tag === 'boss_strike' ||
+    tag === 'lightning_rod' ||
+    tag === 'thunder_overdrive' ||
+    tag === 'audit_proof_overload'
+  );
+}
+
 export const VISUAL_PHASES = ['telegraph', 'active', 'decay'] as const;
 export type VisualPhase = (typeof VISUAL_PHASES)[number];
 export const VisualPhaseSchema = z.enum(VISUAL_PHASES);

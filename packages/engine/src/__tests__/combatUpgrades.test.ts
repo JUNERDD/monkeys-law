@@ -826,7 +826,7 @@ describe('Shape/Telegraph-Aware Physics & Built-In Dynamic Arena Event Director'
     const bolt = world.entities.find((e) => e.tag === 'lightning_storm')!;
     expect(bolt.phase).toBe('telegraph');
     const warning = world.events.find((e) => e.k === 'sfx' && e.id === 'zap');
-    expect(warning).toMatchObject({ k: 'sfx', id: 'zap', x });
+    expect(warning).toMatchObject({ k: 'sfx', id: 'zap', x, vol: 0.34 });
     expect(warning && warning.k === 'sfx' ? warning.y : undefined).toBeCloseTo(surfaceY, 8);
     expect(surfaceY).toBeCloseTo(163.64, 1);
     world.events.length = 0;
@@ -834,7 +834,7 @@ describe('Shape/Telegraph-Aware Physics & Built-In Dynamic Arena Event Director'
     advanceEntityTelegraph(world, bolt);
     const cues = world.events.filter((e) => e.k === 'sfx' || e.k === 'fx');
     expect(cues.map((e) => (e.k === 'sfx' ? e.id : e.preset))).toEqual([
-      'zap',
+      'boom',
       'lightning',
       'shockwave',
     ]);

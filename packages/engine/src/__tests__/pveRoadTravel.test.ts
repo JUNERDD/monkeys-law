@@ -43,6 +43,20 @@ function startRoad(withSquad = false): MatchMachine {
   return machine;
 }
 
+function spawnStormColumn(machine: MatchMachine) {
+  const { world } = machine;
+  expect(triggerArenaEvent(world, 'lightning_storm')).toBe(true);
+  for (
+    let n = 0;
+    n < 4 * TICK_RATE && !world.entities.some((ent) => ent.tag === 'lightning_storm');
+    n++
+  )
+    machine.tick();
+  const bolt = world.entities.find((ent) => ent.tag === 'lightning_storm')!;
+  expect(bolt.phase).toBe('telegraph');
+  return bolt;
+}
+
 function place(machine: MatchMachine, actor: PlayerState, x: number, z: number): void {
   actor.x = x;
   actor.y = machine.world.arena.beltPlane!.groundY - actor.radius;
@@ -260,18 +274,14 @@ describe('campaign road travel', () => {
   it('places a storm discharge on the road only when its column crosses the floor', () => {
     const machine = startRoad();
     const { world } = machine;
-    expect(triggerArenaEvent(world, 'lightning_storm')).toBe(true);
-    for (
-      let n = 0;
-      n < 4 * TICK_RATE && !world.entities.some((ent) => ent.tag === 'lightning_storm');
-      n++
-    )
-      machine.tick();
-    const bolt = world.entities.find((ent) => ent.tag === 'lightning_storm')!;
-    expect(bolt.phase).toBe('telegraph');
+    const bolt = spawnStormColumn(machine);
     const floor = world.arena.beltPlane!.groundY;
     expect(floor).toBe(220);
     expect(Math.abs(bolt.y - floor)).toBeLessThan(bolt.h! / 2);
+    // The quiet electrical cue belongs to placement. The thunder begins at discharge.
+    expect(world.events).toContainEqual(
+      expect.objectContaining({ k: 'sfx', id: 'zap', vol: 0.34 }),
+    );
     function discharge(atY: number, depth?: number) {
       const point = { ...bolt, y: atY, z: depth, telegraphRemainingSec: 1 / TICK_RATE };
       world.events.length = 0;
@@ -281,21 +291,72 @@ describe('campaign road travel', () => {
       );
     }
     expect(discharge(bolt.y)).toEqual([
-      ['zap', bolt.x, floor],
+      ['boom', bolt.x, floor],
       ['lightning', bolt.x, floor],
       ['shockwave', bolt.x, floor],
     ]);
     expect(discharge(bolt.y, 100)).toEqual([
-      ['zap', bolt.x, floor + 100],
+      ['boom', bolt.x, floor + 100],
       ['lightning', bolt.x, floor + 100],
       ['shockwave', bolt.x, floor + 100],
     ]);
     const suspendedY = floor - bolt.h! / 2 - 100;
     expect(discharge(suspendedY)).toEqual([
-      ['zap', bolt.x, suspendedY + bolt.h! / 2],
+      ['boom', bolt.x, suspendedY + bolt.h! / 2],
       ['lightning', bolt.x, suspendedY + bolt.h! / 2],
       ['shockwave', bolt.x, suspendedY + bolt.h! / 2],
     ]);
+  });
+
+  it('emits one onset per thunder column across a fractional tick while retaining its active TTL', () => {
+    const machine = startRoad();
+    const { world } = machine;
+    const bolt = spawnStormColumn(machine);
+    const dt = 1 / TICK_RATE;
+    const tags = [
+      'lightning_storm',
+      'boss_strike',
+      'lightning_rod',
+      'thunder_overdrive',
+      'audit_proof_overload',
+    ];
+    for (const tag of [
+      ...tags,
+      'weld_harpoon_drop',
+      'mirage_echo_pillar',
+      'auditor_bell_toll',
+      'vellum_collapse_pillar',
+      'zone_hazard',
+    ]) {
+      const column = {
+        ...bolt,
+        tag,
+        telegraphRemainingSec: dt * 2 + 1e-10,
+        telegraphSec: dt * 2,
+        activeTtlSec: 0.4,
+        ttl: 0.7,
+      };
+      world.events.length = 0;
+      advanceEntityTelegraph(world, column);
+      expect(column.phase).toBe('telegraph');
+      expect(world.events).toEqual([]);
+      advanceEntityTelegraph(world, column);
+      expect(column.phase).toBe('active');
+      expect(column.telegraphRemainingSec).toBeGreaterThan(0);
+      expect(column.ttl).toBe(0.4);
+      const electric = tags.includes(tag);
+      expect(
+        world.events.map((e) => (e.k === 'sfx' ? e.id : e.k === 'fx' ? e.preset : e.k)),
+      ).toEqual([electric ? 'boom' : 'zap', 'lightning', 'shockwave', 'shake']);
+      const onset = [...world.events];
+      world.events.length = 0;
+      column.ttl -= dt;
+      advanceEntityTelegraph(world, column);
+      expect(column.telegraphRemainingSec).toBe(0);
+      expect(column.phase).toBe('active');
+      expect(column.ttl).toBe(0.4); // The original simulation refreshes TTL on this tick.
+      expect(world.events).toEqual(electric ? [] : onset);
+    }
   });
 
   it('keeps the whole authored road reachable during arena rules and locates random events near the party', () => {
