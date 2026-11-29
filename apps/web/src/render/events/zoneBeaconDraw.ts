@@ -1,9 +1,10 @@
 import { ZONE_MAX_ALPHA } from '@monkeys-law/shared';
+import type { PackedArena } from '@monkeys-law/shared';
 import { CEL_INK } from '../arenaTheme.js';
 import { overdriveLampScale, fillEventMargins, traceEventFootprint } from './eventFootprint.js';
 import { overdriveLampOffset } from './holdoutBeaconSurface.js';
 import { drawRangeOnSurfaces } from '../props/surfaceRange.js';
-import type { ZoneSilhouetteDrawer } from './eventCommon.js';
+import type { ZoneSilhouetteContext } from './eventCommon.js';
 
 const BRASS = '#E7B75F';
 const JADE = '#52CBB2';
@@ -99,7 +100,11 @@ function drawBeaconLamp(ctx: CanvasRenderingContext2D, charge: number, time: num
   ctx.fill();
 }
 
-export const drawOverdriveBeaconZone: ZoneSilhouetteDrawer = (ctx, z) => {
+export function drawOverdriveBeaconZone(
+  ctx: CanvasRenderingContext2D,
+  z: ZoneSilhouetteContext,
+  arena?: PackedArena,
+): void {
   const hw = z.isRectShape ? z.hw : z.r;
   const hh = z.isRectShape ? z.hh : z.r;
   const warning = z.zone.phase === 'telegraph';
@@ -117,7 +122,7 @@ export const drawOverdriveBeaconZone: ZoneSilhouetteDrawer = (ctx, z) => {
   const roadY = floor === undefined ? undefined : floor + z.zone.y;
   if (!z.isRectShape) {
     ctx.fillStyle = BRASS;
-    drawRangeOnSurfaces(ctx, z.zone.x, z.zone.y, z.r, z.arena?.platforms, roadY);
+    drawRangeOnSurfaces(ctx, z.zone.x, z.zone.y, z.r, arena?.platforms, roadY);
   } else if (floor !== undefined && Math.abs(floor) < hh) {
     const reach = hw;
     const length = Math.min(25, reach * 0.32);
@@ -145,10 +150,10 @@ export const drawOverdriveBeaconZone: ZoneSilhouetteDrawer = (ctx, z) => {
     traceEventFootprint(ctx, hw, hh, z.isRectShape);
     ctx.clip();
   }
-  ctx.translate(0, overdriveLampOffset(z.zone, hh, scale, z.arena, roadY));
+  ctx.translate(0, overdriveLampOffset(z.zone, hh, scale, arena, roadY));
   if (Math.abs(rotation) > 0.0005) ctx.rotate(rotation);
   ctx.scale(scale, scale);
   ctx.globalAlpha = Math.min(ZONE_MAX_ALPHA, alpha * 1.29) * (0.72 + 0.28 * charge);
   drawBeaconLamp(ctx, charge, z.time);
   ctx.restore();
-};
+}

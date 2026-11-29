@@ -1,5 +1,5 @@
 import { clamp } from '@monkeys-law/shared';
-import type { PackedArena, PackedEntity, PackedZone } from '@monkeys-law/shared';
+import type { PackedEntity, PackedZone } from '@monkeys-law/shared';
 import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_FONT_BADGE, CANVAS_VERMILION } from '../arenaTheme.js';
 import { measureCachedTextWidth } from '../canvasRenderUtils.js';
@@ -35,7 +35,6 @@ export interface ZoneSilhouetteContext {
   readonly maxStrokeAlpha: number;
   readonly time: number;
   readonly groundOffsetY?: number;
-  readonly arena?: PackedArena;
 }
 
 export type ZoneSilhouetteDrawer = (

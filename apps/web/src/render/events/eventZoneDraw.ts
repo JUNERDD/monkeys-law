@@ -61,7 +61,6 @@ const scratchZoneCtx: {
   maxStrokeAlpha: number;
   time: number;
   groundOffsetY?: number;
-  arena?: PackedArena;
 } = {
   zone: scratchSafeZone,
   w: 120,
@@ -196,13 +195,12 @@ export function drawEventOrModZone(
   scratchZoneCtx.maxStrokeAlpha = maxStrokeAlpha;
   scratchZoneCtx.time = time;
   scratchZoneCtx.groundOffsetY = floor;
-  scratchZoneCtx.arena = arena;
 
   ctx.save();
   try {
     ctx.translate(safeX, safeY);
     if (visualKind === 'overdrive_beacon') {
-      drawOverdriveBeaconZone(ctx, scratchZoneCtx);
+      drawOverdriveBeaconZone(ctx, scratchZoneCtx, arena);
     } else if (phase === 'telegraph') {
       drawZoneTelegraph(ctx, scratchZoneCtx);
     } else {

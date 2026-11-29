@@ -1,5 +1,6 @@
 import {
   getPlatformSurfaceYAtX,
+  REVIVE_RING_RADIUS,
   type PackedEntity,
   type PackedPlatform,
   type PackedZone,
@@ -9,6 +10,7 @@ import { ArenaCamera } from '../render/arena/arenaCamera.js';
 import { ArenaSensoryState } from '../render/arena/arenaSensoryState.js';
 import { drawTreasureChestGlint } from '../render/props/propAuras.js';
 import { drawEventOrModZone } from '../render/events/eventZoneDraw.js';
+import { drawRescueSignal } from '../render/mascot/mascotPveOverlays.js';
 import { getHoldoutSupportY, holdoutEmitterY } from '../render/events/holdoutBeaconSurface.js';
 import { extractSnapshotLights } from '../render/webgl/glSceneExtract.js';
 import { drawPropOrEntity } from '../render/props/stagePickupDraw.js';
@@ -37,7 +39,7 @@ function recordCanvas() {
       offsetX += x;
       offsetY += y;
     }),
-    scale: vi.fn(),
+    scale: vi.fn((_x: number, _y: number) => {}),
     rotate: vi.fn(),
     beginPath: vi.fn(),
     closePath: vi.fn(),
@@ -47,6 +49,7 @@ function recordCanvas() {
     bezierCurveTo: record,
     ellipse: vi.fn(),
     fill: vi.fn(),
+    fillText: vi.fn(),
     stroke: vi.fn(),
   };
   return { ctx, typed: ctx as unknown as CanvasRenderingContext2D, points };
@@ -110,6 +113,84 @@ it('roots a Sanctuary holdout in the intact canopy deck and emits from the seed 
   const empty = { ...arena, platforms: [] };
   expect(getHoldoutSupportY(zone, empty)).toBeUndefined();
   expect(holdoutEmitterY(zone, undefined)).toBe(zone.y);
+});
+
+it('keeps an overdrive lamp on the moving deck and a custom aerial field at its own height', () => {
+  const base = makeTickSnapshot(0, []);
+  const deck: PackedPlatform = {
+    id: 'sloped-deck',
+    kind: 'moving',
+    state: 'intact',
+    passThrough: true,
+    x: 10,
+    y: 140,
+    w: 220,
+    h: 16,
+    tilt: 0.12,
+    vx: 15,
+    vy: 5,
+  };
+  const arena = { ...base.arena, beltPlane: undefined, props: [], platforms: [deck] };
+  const zone: PackedZone = {
+    id: 'beacon',
+    ownerModId: '__engine__',
+    tag: 'overdrive_beacon',
+    visualKind: 'overdrive_beacon',
+    x: 32,
+    y: 95,
+    radius: 110,
+    effect: 'custom',
+    strength: 1,
+    ttl: 8,
+    color: '#F4C430',
+  };
+  for (const owner of ['__engine__', 'workshop']) {
+    const source = { ...zone, ownerModId: owner };
+    const frame = recordCanvas();
+    drawEventOrModZone(frame.typed, source, 270, 'en', undefined, undefined, arena);
+    const light = vi.fn();
+    extractSnapshotLights(
+      { ...base, arena, entities: [], zones: [source] },
+      { originX: 0, originY: 0, cssWidth: 800, cssHeight: 600, scale: 1 },
+      270,
+      new Float32Array(3),
+      { hasLightCapacity: () => true, addLight: light },
+    );
+    const scale = frame.ctx.scale.mock.calls[0]![0];
+    const lampY =
+      owner === '__engine__'
+        ? getPlatformSurfaceYAtX(deck, zone.x) - 21 * scale
+        : zone.y - zone.radius * 0.34;
+    expect(
+      frame.ctx.translate.mock.calls.some(
+        ([x, y]) => x === 0 && Math.abs(y - (lampY - zone.y)) < 1e-6,
+      ),
+    ).toBe(true);
+    expect(light.mock.calls[0]?.[1]).toBeCloseTo(lampY);
+  }
+});
+
+it('puts the rescue marks at the walkable edges of the revive range in the fallen hero’s lane', () => {
+  const hero = makePlayer({ x: 72, y: 0, downedReviveProgress: 0.38 });
+  const base = makeTickSnapshot(0, [hero]);
+  const floor = 20;
+  const arena = {
+    ...base.arena,
+    platforms: [],
+    beltPlane: { minZ: -100, maxZ: 100, groundY: floor },
+  };
+  const depth = 27;
+  const frame = recordCanvas();
+  drawRescueSignal(frame.typed, hero, 0.6, depth, arena);
+  const reach = Math.sqrt(REVIVE_RING_RADIUS ** 2 - floor ** 2);
+  for (const side of [-1, 1]) {
+    expect(
+      frame.points.some(
+        ([x, y]) => Math.abs(x! - (hero.x + side * reach)) < 1e-6 && y === floor + depth,
+      ),
+    ).toBe(true);
+  }
+  expect(frame.ctx.fillText).toHaveBeenCalledWith('38%', 1.5, -5);
 });
 
 it('keeps pickup glints on the moving item and a popped chest reflection at its opening', () => {
