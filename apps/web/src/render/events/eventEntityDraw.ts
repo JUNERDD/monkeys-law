@@ -1,5 +1,5 @@
 import { ENTITY_RADIUS_MAX, ENTITY_RADIUS_MIN, clamp } from '@monkeys-law/shared';
-import type { EntityVisualKind, PackedEntity } from '@monkeys-law/shared';
+import type { PackedEntity } from '@monkeys-law/shared';
 import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_GOLD } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
@@ -51,9 +51,11 @@ import {
   type ColumnSurfaceScene,
 } from './eventColumnSurface.js';
 import { hasWorldBox } from './eventFootprint.js';
-import { inferEntityVisualKind } from './eventVisualInference.js';
+import { inferEntityVisualKind, type EntityRenderKind } from './eventVisualInference.js';
+import { ENGINE_PROJECTILE_DRAWERS, faceProjectileTravel } from './engineProjectileDraw.js';
 
-const ENTITY_SILHOUETTE_DRAWERS: Readonly<Record<EntityVisualKind, ColumnSilhouetteDrawer>> = {
+const ENTITY_SILHOUETTE_DRAWERS: Readonly<Record<EntityRenderKind, ColumnSilhouetteDrawer>> = {
+  ...ENGINE_PROJECTILE_DRAWERS,
   anvil: drawAnvilSilhouette,
   meteor: drawMeteorSilhouette,
   lightning_bolt: drawLightningBoltSilhouette,
@@ -109,7 +111,7 @@ function inferSpecialHazardVectorKind(ent: PackedEntity): SpecialHazardVectorKin
   return null;
 }
 
-const SUPPRESSED_CAPTION_KINDS: ReadonlySet<EntityVisualKind> = new Set<EntityVisualKind>([
+const SUPPRESSED_CAPTION_KINDS: ReadonlySet<EntityRenderKind> = new Set<EntityRenderKind>([
   'tesla_pylon',
   'lightning_bolt',
   'meteor',
@@ -129,13 +131,13 @@ const SUPPRESSED_CAPTION_KINDS: ReadonlySet<EntityVisualKind> = new Set<EntityVi
   'pinball_bumper',
 ]);
 
-function getDefaultBeamHalfWidth(visualKind: EntityVisualKind, r: number): number {
+function getDefaultBeamHalfWidth(visualKind: EntityRenderKind, r: number): number {
   if (visualKind === 'solar_beam') return Math.max(160, r * 7);
   if (visualKind === 'rail_beam') return Math.max(120, r * 6);
   return 0;
 }
 
-function getDefaultColumnHalfHeight(visualKind: EntityVisualKind, r: number): number {
+function getDefaultColumnHalfHeight(visualKind: EntityRenderKind, r: number): number {
   if (visualKind === 'lightning_bolt') return Math.max(120, r * 4);
   if (visualKind === 'magma_geyser') return Math.max(110, r * 3.5);
   return 0;
@@ -213,9 +215,11 @@ export function drawEventOrModEntity(
   const halfH = safeH !== undefined ? safeH * 0.5 : getDefaultColumnHalfHeight(visualKind, r);
   const safeRotation = safeFinite(ent.rotation, 0);
   const worldBox = hasWorldBox(ent);
-  const rotateWhole = !worldBox && Math.abs(safeRotation) > 0.0005;
+  const followsVelocity = Object.hasOwn(ENGINE_PROJECTILE_DRAWERS, visualKind);
+  const useRotation = !followsVelocity && Math.abs(safeRotation) > 0.0005;
+  const rotateWhole = !worldBox && useRotation;
   const span = rotateWhole ? Math.hypot(halfW, halfH) : Math.max(halfW, halfH);
-  const halfSpan = Math.max(r, span) + 56;
+  const halfSpan = Math.max(followsVelocity ? r * 1.8 : r, span) + 56;
   if (isOutsideViewport(viewport, safeX, renderY, halfSpan)) {
     return;
   }
@@ -283,7 +287,7 @@ export function drawEventOrModEntity(
           (visualKind === 'rail_beam' || visualKind === 'solar_beam')) ||
           (safeEnt.shape === 'column' && visualKind === 'magma_geyser')));
     const piercingEmblem = worldBox && safeEnt.shape !== 'rect' && !paintsBox;
-    const rotateEmblem = worldBox && !paintsBox && Math.abs(safeRotation) > 0.0005;
+    const rotateEmblem = worldBox && !paintsBox && useRotation;
     const ghost = phase === 'telegraph' && !electricColumn;
     if (ghost) {
       drawEntityTelegraphOverlay(ctx, safeEnt, r, time, viewport, renderY);
@@ -293,7 +297,8 @@ export function drawEventOrModEntity(
     try {
       if (piercingEmblem)
         clipPiercingEmblem(ctx, halfW, halfH, safeEnt.color || CANVAS_GOLD, baseAlpha, ghost);
-      if (rotateEmblem) ctx.rotate(safeRotation);
+      if (followsVelocity) faceProjectileTravel(ctx, safeEnt);
+      else if (rotateEmblem) ctx.rotate(safeRotation);
       const spriteR = ghost ? Math.max(ENTITY_RADIUS_MIN, r * 0.85) : r;
       const alpha = ghost ? baseAlpha * 0.42 : baseAlpha;
       ctx.globalAlpha = alpha;

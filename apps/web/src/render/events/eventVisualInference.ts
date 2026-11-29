@@ -17,15 +17,78 @@ export function isPickupKind(val: string | null | undefined): val is MapPickupKi
 // Semantic Visual Inference (Zero Plain-Circle Fallback for Legacy Mods!)
 // ---------------------------------------------------------------------------
 
-/**
- * Resolves the canonical `EntityVisualKind` for any packed entity.
- * Prefers explicit `ent.visualKind` (when not `'generic'`), and otherwise infers
- * an iconic silhouette from `ent.kind`, `ent.tag`, and `ent.emoji`.
- */
-export function inferEntityVisualKind(ent: PackedEntity): EntityVisualKind {
+export type EngineProjectileArt =
+  | 'thorn_flame'
+  | 'gale_blade'
+  | 'spirit_ink'
+  | 'acid_splash'
+  | 'slime_glob'
+  | 'dark_wisp'
+  | 'electric_dart'
+  | 'rivet_bomb'
+  | 'edict_scroll'
+  | 'flying_coin'
+  | 'steel_sliver';
+export type EntityRenderKind = EntityVisualKind | EngineProjectileArt;
+
+const HERO_MAGIC: ReadonlyMap<string, EngineProjectileArt> = new Map([
+  ['magic_thorn_fire', 'thorn_flame'],
+  ['magic_gale_lance', 'gale_blade'],
+  ['magic_lantern_script', 'spirit_ink'],
+  ['calligraphy_lash', 'spirit_ink'],
+  ['grand_ledger_rewrite', 'spirit_ink'],
+  ['magic_acid_splash', 'acid_splash'],
+]);
+
+// The boss fan shares kind and tag across bosses. Its packed motif carries the element.
+const BOSS_VOLLEY: ReadonlyMap<string, EntityRenderKind> = new Map([
+  ['❄️', 'frost_lance'],
+  ['🔥', 'thorn_flame'],
+  ['⚡', 'electric_dart'],
+  ['🟣', 'dark_wisp'],
+  ['🪈', 'gale_blade'],
+  ['🪙', 'flying_coin'],
+  ['📜', 'edict_scroll'],
+  ['⚔️', 'steel_sliver'],
+  ['🖋️', 'spirit_ink'],
+]);
+
+function engineProjectileArt(ent: PackedEntity): EntityRenderKind | undefined {
+  if (ent.ownerModId !== '__engine__' || !ent.tag) return undefined;
+  switch (ent.kind) {
+    case 'magic_bolt':
+      return HERO_MAGIC.get(ent.tag);
+    case 'slime_shot':
+      return ent.tag === 'slime_shot' ? 'slime_glob' : undefined;
+    case 'goblin_bomb':
+      return ent.tag === 'goblin_bomb' || ent.tag === 'weld_rivet_bomb' ? 'rivet_bomb' : undefined;
+    case 'volt_bolt':
+      return ent.tag === 'volt_bolt' || ent.tag === 'syntax_dart' ? 'electric_dart' : undefined;
+    case 'dark_bolt':
+      switch (ent.tag) {
+        case 'boss_volley':
+          return BOSS_VOLLEY.get(ent.emoji ?? '');
+        case 'boiler_flame_lance':
+          return 'thorn_flame';
+        case 'bailiff_edict_seal':
+          return 'edict_scroll';
+        case 'dark_bolt':
+          return 'dark_wisp';
+        case 'sky_relay_bolt':
+        case 'pixel_cursor_lance':
+          return 'electric_dart';
+      }
+  }
+  return undefined;
+}
+
+/** Packed visuals take priority over exact engine projectile identities and legacy mod hints. */
+export function inferEntityVisualKind(ent: PackedEntity): EntityRenderKind {
   if (ent.visualKind && ent.visualKind !== 'generic') {
     return ent.visualKind;
   }
+  const projectile = engineProjectileArt(ent);
+  if (projectile) return projectile;
   const haystack = `${ent.kind} ${ent.tag ?? ''}`.toLowerCase();
   const emoji = ent.emoji ?? '';
 
