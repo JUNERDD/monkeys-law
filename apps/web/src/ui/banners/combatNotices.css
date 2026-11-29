@@ -122,8 +122,9 @@
   height: 100%;
   transform-origin: left;
   transition: transform 150ms linear;
-  /* The moving fill crosses a rounded clip. A solid paint reuses its warm GPU pipeline. */
+  /* Two flat tones keep the scaled fill on the existing texture-compositing path. */
   background: var(--event-color);
+  border-bottom: 1px solid color-mix(in srgb, var(--event-color) 82%, #332e2a);
 }
 @media (prefers-reduced-motion: reduce) {
   .va-event-track i {
