@@ -1,4 +1,4 @@
-import type { PackedPlayer } from '@monkeys-law/shared';
+import { clamp, type PackedPlayer } from '@monkeys-law/shared';
 
 export { drawHeroCompanion } from './pveCompanionDraw.js';
 export { drawHeroMount } from './pveMountDraw.js';
@@ -19,6 +19,7 @@ export function drawTitanWake(
   const back = -(1.03 + lean) * r;
 
   ctx.save();
+  ctx.globalAlpha *= clamp((p.titanTicks ?? 0) / 21, 0, 1);
   ctx.lineJoin = 'round';
   ctx.fillStyle = '#CD7735';
   ctx.strokeStyle = '#633D29';

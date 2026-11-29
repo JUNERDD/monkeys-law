@@ -283,7 +283,15 @@ export function drawPlayersLayer(
         }
 
         if (!isEnemyRig && handRig && handPalette) {
-          drawCartoonHand(ctx, handRig.front, visualR, handPalette, 'front', theme?.solidLedgeGlow);
+          drawCartoonHand(
+            ctx,
+            handRig.front,
+            visualR,
+            handPalette,
+            'front',
+            theme?.solidLedgeGlow,
+            p.titanTicks,
+          );
         }
         if (p.lifecycle === 'ALIVE')
           drawActorPowerFront(ctx, p, visualR, powerTime, handRig?.front, reducedMotion);
