@@ -1927,7 +1927,7 @@ describe('PvE Campaign UI Modals, Lobby Controls & Progress Persistence', () => 
         onDismissError: () => undefined,
       }),
     );
-    expect(suppressedToastHtml).toContain('src="/art/events/thunderstrike.webp"');
+    expect(suppressedToastHtml).toContain('src="/art/events/lightning_storm.webp"');
     expect(suppressedToastHtml).toContain('Thunderstorm Strike');
     expect(suppressedToastHtml).toContain('INCOMING');
     expect(suppressedToastHtml).toContain('2s');

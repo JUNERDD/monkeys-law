@@ -203,7 +203,7 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
     expect(html).toContain('Meteor Shower');
     expect(html).toContain('INCOMING');
     expect(html).toContain('2s');
-    expect(html).toContain('/art/events/overdrive-beacon.webp');
+    expect(html).toContain('/art/events/overdrive_surge.webp');
     expect(html).toContain('Overdrive Surge');
     expect(html).toContain('ACTIVE');
     expect(html).toContain('style="width:45%"');
@@ -1069,7 +1069,7 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
         }),
       );
       for (const hud of [field, touch]) {
-        expect(hud).toContain('/art/events/overdrive-beacon.webp');
+        expect(hud).toContain('/art/events/overdrive_surge.webp');
         expect(hud).toContain('style="width:37.5%"');
         expect(hud).not.toContain('scaleX(');
       }
