@@ -126,7 +126,7 @@ export function ComboStarburstTag({ label, count }: ComboStarburstTagProps): JSX
         key={count}
         aria-hidden="true"
         viewBox="0 0 12 12"
-        className={`h-2.5 w-2.5 shrink-0 ${count !== undefined ? 'va-hero-dock-star' : ''}`}
+        className={`h-2.5 w-2.5 shrink-0 ${count !== undefined ? 'va-hero-dock-star overflow-visible' : ''}`}
       >
         <path
           d="M6 0.6 L7.6 4.4 L11.4 6 L7.6 7.6 L6 11.4 L4.4 7.6 L0.6 6 L4.4 4.4 Z"

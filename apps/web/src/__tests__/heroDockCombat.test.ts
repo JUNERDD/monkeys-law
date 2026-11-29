@@ -1,9 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { FIGHTER_CATALOG } from '@monkeys-law/shared';
 import type { PackedPlayer } from '@monkeys-law/shared';
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { Locale } from '../i18n/index.js';
 import { HeroFighterDock } from '../ui/banners/HeroFighterDock.js';
+import { PvePartyHudCards } from '../ui/banners/PvePartyHudCards.js';
 import { makePlayer } from './helpers/snapshotFixtures.js';
 import {
   captureElementTree,
@@ -25,6 +27,35 @@ function dock(overrides: Partial<PackedPlayer>, isPveActive = true) {
   });
 }
 
+it.each([false, true])(
+  'paints the belt-scroll portrait without a subtree clip (compact %s)',
+  (compact) => {
+    const tree = captureElementTree('en', () =>
+      createElement(PvePartyHudCards, {
+        heroDockPlayers: [makePlayer({ fighterId: 'bramble' })],
+        pveState: null,
+        resolvedLocalId: 'p1',
+        compact,
+      }),
+    );
+    const frame = findElements(
+      tree,
+      (el) => el.props['data-testid'] === 'pve-hero-portrait-frame',
+    )[0]!;
+    const art = findElements(frame, (el) => el.type === 'img')[0]!;
+    expect(art.props.src).toContain('fighter-bramble.webp');
+    expect(art.props.className).toBe('va-party-art');
+    const css = readFileSync(new URL('../ui/banners/partyHud.css', import.meta.url), 'utf8');
+    const rules = Array.from(css.matchAll(/\.va-party-portrait-frame\s*\{([^}]+)\}/g));
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) expect(rule[1]).not.toMatch(/overflow[^:]*:\s*(hidden|clip)/);
+    expect(frame.props.className).not.toContain('overflow-hidden');
+    expect(
+      findElements(frame, (el) => String(el.props.className).includes('overflow-hidden')),
+    ).toHaveLength(0);
+  },
+);
+
 describe('non-scrolling combat hero dock', () => {
   it('retains the combo badge across hits and replays only the small star', () => {
     const readCombo = (count: number, locale: Locale) => {
@@ -32,6 +63,7 @@ describe('non-scrolling combat hero dock', () => {
       const badge = findElements(tree, (el) => el.props['data-testid'] === 'pvp-combo-tag-p1')[0]!;
       expect(badge.props.className).not.toContain('va-pop-in');
       const star = findElements(badge, (el) => el.type === 'svg')[0]!;
+      expect(star.props.className).toContain('overflow-visible');
       const damage = findElements(tree, (el) => el.key === 'p1' && el.type === 'div')[0]!;
       expect(extractNodeText(damage)).toBe('60%');
       return { key: badge.key, starKey: star.key, label: extractNodeText(badge) };
