@@ -70,4 +70,19 @@ pnpm build
 node scripts/performance/simulation.mjs
 ```
 
-本机一次运行得到竞技场和战役各 8,880 个有效 tick。竞技场的模拟 P99 为 0.443 ms，465 个出现技能提示的 tick 的 P99 为 0.705 ms。战役的相应值为 0.434 ms、0.560 ms（893 个技能提示 tick），其中最长一次为 34.788 ms。该采样包含离线房间的快照交付，帧率和屏幕呈现时间由上文的 Electron 重放独立测量。
+本机一次运行得到竞技场和战役各 8,880 个有效 tick。竞技场的模拟 P99 为 0.443 ms，465 个出现技能提示的 tick 的 P99 为 0.705 ms。战役的相应值为 0.434 ms、0.560 ms（893 个技能提示 tick），其中最长一次为 34.788 ms。该采样包含离线房间的快照交付。上文的 Electron 重放记录了绘制回调和回调间隔。
+
+## 核对 macOS 桌面战斗画面
+
+用 Python 3 在任意平台离线分析同一局的采样。传入战斗观察文件和对应的 Chromium 节奏报告。脚本默认在观察文件旁读取报告中命名的 trace 以及 `screen-<label>.csv`，也可显式指定路径。结果为 JSON。固定刷新率默认为 60 Hz，其他刷新率使用 `--hz` 指定。
+
+```sh
+python3 scripts/performance/window_pacing.py capture/round-match.json method/pace-match.json \
+  --trace capture/trace-match-1.json.gz --screen capture/screen-match.csv
+```
+
+- **Chromium 预计呈现。** `chromiumPredicted` 保留游戏渲染层原有的怪群、首领统计和覆盖范围。本版本的 macOS 呈现器按刷新时钟预测显示时刻，Viz 将该时刻写入呈现反馈。两个不同的提交可能被赋予同一时刻。脚本用进程内异步槽匹配原生报告，按完整的 64 位 display ID 合并同一次提交的完整与部分报告。`predictedGapComparisons` 列出预计长间隔，`immediateZeroIntervals` 统计终点同一微秒内的额外提交。缺少原始 trace、报告配对不完整或 trace 报告数据丢失时，该字段为 `null`。旧版 pace 文件仅保留每种场景最慢三段及 ≥49.9 ms 的明细，`gapListCoverage` 标明这一限制。[Chromium 的 macOS 预计呈现时间](https://github.com/chromium/chromium/blob/156.0.8078.109/gpu/ipc/service/image_transport_surface_overlay_mac.mm#L281-L307) [Viz 写入反馈时间的位置](https://github.com/chromium/chromium/blob/156.0.8078.109/components/viz/service/display/display.cc#L1242-L1263)
+- **WindowServer 游戏窗口。** 输入为只采集游戏窗口的 ScreenCaptureKit CSV，每行依次为单调时钟的 displayTime（µs）、回调到达时间（µs）、帧状态、固定战场区域的像素 CRC32 和可选原始图像偏移（未保存时为 −1）。按 `pace.clock.offsetUs` 将 displayTime 对齐到游戏快照。完整帧和流启动帧提供像素，连续的 idle 状态沿用上一份已知画面。`playfieldChangeIntervals` 记录同一段连续采样内的战场像素变化间隔，`repeatedPixelSpans` 记录连续读到相同像素的时长，包含采样结束前的重复画面。命中停顿、静止画面和玩家感受到的卡顿仍需结合战斗动作判断。窗口采样观察的是 WindowServer 合成结果。[Apple 的采样状态说明](https://developer.apple.com/documentation/screencapturekit/scframestatus)
+- **掉采与缺失。** `sampleIntervals` 记录采集时钟本身的间隔。相邻采样超过 1.5 个预期刷新周期、流重启、画面空白或暂停，都会中断像素统计。`unobserved` 给出未覆盖的区间和原因。怪群或首领完全没有窗口证据时，窗口指标为 `null`。部分覆盖时，阈值计数仅适用于已观察区间。每个预计长间隔的 `window` 都会标出窗口内的采样数、不同哈希数和证据是否完整。
+
+统计只连接同一连续战斗区间内的样本，要求主角存活并有存活敌人。主角倒地、场景或区域切换、模拟 tick 跳号都会分断区间。所有 `over100ms` 都严格计数大于 100,000 µs 的间隔。一局首领录像中，Chromium 曾把两个不同提交的反馈写在同一时刻，形成 33.333 ms 和 0 ms 的相邻间隔。该局没有窗口像素录制，可见画面是否重复仍然未知。
