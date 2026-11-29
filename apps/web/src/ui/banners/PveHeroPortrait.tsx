@@ -13,6 +13,7 @@ export interface PveHeroPortraitProps {
   readonly accentColor: string;
   readonly name: string;
   readonly eliminated?: boolean;
+  readonly compact?: boolean;
 }
 
 export function PveHeroPortrait({
@@ -21,6 +22,7 @@ export function PveHeroPortrait({
   accentColor,
   name,
   eliminated = false,
+  compact = false,
 }: PveHeroPortraitProps): JSX.Element {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const alliedPortrait = enemyKind ? ENEMY_ARCHETYPES[enemyKind]?.portraitPath : undefined;
@@ -29,17 +31,22 @@ export function PveHeroPortrait({
     : undefined;
   const showAlly = Boolean(alliedPortrait && failedSrc !== alliedPortrait);
   const src = showAlly ? alliedPortrait : challengerPortrait;
+  // Draw the 3px inner corners into the tint so repainting the HUD never clips the face paths.
+  const corner = (3 * 48) / (compact ? 24 : 42);
+  const topRight = 48 - corner;
+  const arc = `A${corner} ${corner} 0 0 1`;
   const backdrop = (
-    <>
-      <rect x="0" y="0" width="48" height="48" fill="#2A221C" />
-      <path d="M0 0 H48 V22 Q24 16 0 24 Z" fill={accentColor} fillOpacity="0.28" />
-    </>
+    <path
+      d={`M0 ${corner} ${arc} ${corner} 0 H${topRight} ${arc} 48 ${corner} V22 Q24 16 0 24 Z`}
+      fill={accentColor}
+      fillOpacity="0.28"
+    />
   );
   if (src && failedSrc !== src) {
     return (
       <div
         data-testid={showAlly ? 'pve-allied-archetype-portrait' : 'pve-challenger-portrait'}
-        className={`relative h-full w-full bg-[#2A221C] ${eliminated ? 'opacity-50 grayscale' : ''}`}
+        className={`relative h-full w-full rounded-[3px] bg-[#2A221C] ${eliminated ? 'opacity-50 grayscale' : ''}`}
       >
         <svg aria-hidden="true" viewBox="0 0 48 48" className="absolute inset-0 h-full w-full">
           {backdrop}
@@ -48,7 +55,7 @@ export function PveHeroPortrait({
           {...resolveAssetImgProps(src)}
           alt={name}
           onError={() => setFailedSrc(src)}
-          className={`relative h-full w-full ${showAlly ? 'object-contain' : 'object-cover'}`}
+          className={`relative h-full w-full rounded-[3px] ${showAlly ? 'object-contain' : 'object-cover'}`}
         />
       </div>
     );

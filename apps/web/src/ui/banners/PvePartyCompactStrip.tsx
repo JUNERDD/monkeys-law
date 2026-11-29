@@ -73,11 +73,12 @@ const CompactPveHeroPill = memo(
         <div className="relative h-7 w-7 shrink-0">
           <div
             data-testid="pve-hero-portrait-frame"
-            className={`h-7 w-7 overflow-hidden rounded-[5px] border-[2px] border-[#181412] bg-[#2A221C] ${
+            className={`h-7 w-7 rounded-[5px] border-[2px] border-[#181412] bg-[#2A221C] ${
               ultReady && isLocal ? 'va-ult-ready-pulse' : ''
             }`}
           >
             <PveHeroPortrait
+              compact
               fighterId={p.fighterId}
               {...(p.enemyKind ? { enemyKind: p.enemyKind } : {})}
               accentColor={slotAccent}
