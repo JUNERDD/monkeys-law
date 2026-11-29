@@ -92,7 +92,7 @@ function resolvePromptLayout(
   const worldX = viewport
     ? clamp(rawX, viewport.left + pillW * 0.5 + 8, viewport.right - pillW * 0.5 - 8)
     : rawX;
-  const rawTop = wy - 102 + bob;
+  const rawTop = wy - (prop.kind === 'rift_gate' ? 157 : 102) + bob;
   const worldTop = viewport ? Math.max(viewport.top + 52, rawTop) : rawTop;
   return { label, worldX, worldTop, pillW };
 }
@@ -132,7 +132,7 @@ export function computeActiveTownPropPromptRect(
 
 /**
  * Draws all visible interactive town props (all 11 `TOWN_INTERACTIVE_PROP_KINDS`) with soft
- * cel ground shadows, warm brass focus ring, and parchment/obsidian `[E]` prompt pill.
+ * cel ground shadows and a parchment/obsidian `[E]` prompt pill.
  */
 export function drawWalkableTownProps(
   ctx: CanvasRenderingContext2D,
@@ -143,6 +143,7 @@ export function drawWalkableTownProps(
   viewport: WorldBounds | undefined,
   nowMs: number,
   locale: 'en' | 'zh-CN',
+  maxSpriteScale = 2,
 ): TownInteractivePropDef | null {
   const time = townPropTime(nowMs);
   const plantedSealsCount = epochState?.plantedSeals.length ?? 0;
@@ -152,7 +153,8 @@ export function drawWalkableTownProps(
     const prop = town.props[i]!;
     if (!isTownPropVisibleInCycle(prop, cycleLayer)) continue;
     const wy = resolveTownPropWorldY(town, prop);
-    if (isOutsideViewport(viewport, prop.x, wy - 36, 90, 120)) continue;
+    if (isOutsideViewport(viewport, prop.x, wy - 36, prop.kind === 'rift_gate' ? 104 : 90, 120))
+      continue;
 
     const [srx, sry] = getPropShadowRadii(prop.kind);
     ctx.save();
@@ -164,18 +166,16 @@ export function drawWalkableTownProps(
     ctx.fill();
 
     const isFocused = nearest?.propId === prop.propId;
-    if (isFocused) {
-      ctx.save();
-      ctx.strokeStyle = '#E6B84C';
-      ctx.globalAlpha = 0.85;
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.ellipse(0, 3, srx + 8, sry + 3.2, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    drawTownPropShape(ctx, prop.kind, time, cycleLayer, plantedSealsCount);
+    drawTownPropShape(
+      ctx,
+      prop.kind,
+      time,
+      cycleLayer,
+      plantedSealsCount,
+      town.townId,
+      isFocused,
+      maxSpriteScale,
+    );
 
     if (isFocused) {
       const { label, worldX, worldTop, pillW } = resolvePromptLayout(

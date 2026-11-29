@@ -73,6 +73,7 @@ export class ArenaLoreLayers {
       viewport,
       nowMs,
       locale,
+      maxSpriteScale,
     );
     drawWalkableTownNpcs(ctx, town, cycleLayer, localPlayer, viewport, nowMs, locale, {
       skipBarks: true,
