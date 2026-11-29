@@ -1,4 +1,4 @@
-import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
+import { CANVAS_GOLD } from '../arenaTheme.js';
 import { magmaVentSurfaceY } from './eventFootprint.js';
 import { drawWaxSeal } from './entitySilhouettesTraps.js';
 import type { ZoneSilhouetteDrawer } from './eventCommon.js';
