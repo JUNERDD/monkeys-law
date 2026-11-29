@@ -51,8 +51,8 @@ _Desktop start screen with the mode selector, campaign progress and fighter rost
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="./docs/assets/coop-story.jpg" alt="Desktop campaign combat at Crownhold Keep" width="100%" />
-      <p align="center"><b>Story campaign</b><br/>A fighter engages the first patrol on the open road at Crownhold Keep.</p>
+      <img src="./docs/assets/coop-story.jpg" alt="The party fights Warden Crag amid erupting magma vents at Crownhold Keep" width="100%" />
+      <p align="center"><b>Story campaign</b><br/>The party fights Warden Crag as magma erupts across the courtyard.</p>
     </td>
     <td width="50%" valign="top">
       <img src="./docs/assets/town-trader.jpg" alt="Centered merchant window in Oakhaven with three items for sale" width="100%" />

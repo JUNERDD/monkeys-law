@@ -25,7 +25,7 @@ const chinese = {
   arenaCopy:
     '跃上可破坏的平台，把对手击飞出场。在开启实时 AI 的在线房间里，猴爪裁判可能让全场进入低重力，也可能让铁砧从天而降，砸穿脚下的桥。',
   storyZoom: '放大剧情战役截图',
-  storyAlt: '一名斗士在王冠堡垒外遭遇第一队巡逻兵。',
+  storyAlt: '莓刃骑士和两名队友在王冠堡垒庭院的信标旁迎战。',
   storyType: '单人或合作 · 1–6 人',
   storyTitle: '碎冠纪元',
   storyCopy:
