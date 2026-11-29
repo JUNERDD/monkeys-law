@@ -1,0 +1,137 @@
+.guide-nav {
+  display: flex;
+  align-items: center;
+  gap: 1.65rem;
+  padding-top: clamp(1.8rem, 4vw, 4rem);
+}
+.guide-nav a {
+  font-size: 0.88rem;
+  color: var(--muted);
+  padding-block: 0.6rem;
+  border-bottom: 1px solid transparent;
+}
+.guide-nav a:hover,
+.guide-nav a[aria-current] {
+  color: var(--gold);
+  border-bottom-color: var(--gold);
+}
+.section-inner {
+  padding-block: clamp(2.1rem, 5vw, 5.25rem);
+}
+.wish-desk h2,
+.wish-ruling h3,
+.fighter-notes h3 {
+  font-weight: 400;
+  letter-spacing: -0.035em;
+}
+.wish-desk h2 {
+  max-width: none;
+}
+.wish-options label,
+.wish-replay,
+.wish-stamp,
+.fighter-picker button {
+  font-family: var(--sans);
+  font-weight: 500;
+}
+.wish-ruling p {
+  line-height: 1.65;
+}
+.wish-print {
+  border: 1px solid #817b66;
+}
+.fighter-heading {
+  border-bottom: 1px solid var(--line);
+}
+.fighter-exhibit {
+  --fighter-rule: var(--line);
+  --fighter-muted: var(--muted);
+}
+.fighter-picker button[aria-selected='true'] {
+  background: #293932;
+  color: var(--gold);
+  box-shadow: inset 2px 0 0 var(--gold);
+}
+.fighter-picker button:hover {
+  background: #23342c;
+}
+.fighter-portrait::before {
+  background: none;
+  border-color: var(--fighter-rule);
+  transform: none;
+}
+.fighter-portrait::after {
+  inset: 12% 14% 11%;
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, var(--fighter-color) 33%, var(--ink)),
+    transparent 72%
+  );
+}
+.fighter-portrait img {
+  filter: none;
+}
+.download-view {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: min(76svh, 49rem);
+  align-items: center;
+}
+.download-scene {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #101918fc 10%, #101918e8 45%, #101918be 75%, #1019189e),
+    url('/site/art/kingdom-atlas.webp') center/cover;
+}
+.download-main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(2rem, 8vw, 8rem);
+  align-items: center;
+  padding-block: clamp(3rem, 8vw, 8rem);
+}
+.download-copy .eyebrow {
+  margin-bottom: 0.85rem;
+}
+.download-copy > p:last-child {
+  max-width: 40ch;
+  margin-top: 1.5rem;
+  color: var(--muted);
+  line-height: 1.75;
+}
+.installers a {
+  min-height: 5.5rem;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: clamp(0.65rem, 2vw, 2rem);
+  border-top: 1px solid #7e8876;
+}
+.installers li:last-child {
+  border-bottom: 1px solid #7e8876;
+}
+.installers strong {
+  font: 400 clamp(1.8rem, 3.2vw, 3.3rem)/1.2 var(--display);
+}
+.installers small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.installers a:hover,
+.installers a > span {
+  color: var(--gold);
+}
+@media (max-width: 45rem) {
+  .download-main {
+    grid-template-columns: 1fr;
+  }
+  .download-view {
+    min-height: auto;
+  }
+  .installers a {
+    min-height: 4.4rem;
+  }
+}

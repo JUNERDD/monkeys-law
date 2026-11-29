@@ -3,250 +3,268 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#241e19" />
-    <title data-copy="pageTitle">Monkey's Law | Official site and desktop downloads</title>
+    <meta name="theme-color" content="#101918" />
+    <title data-zh="猴爪法则 Monkey’s Law | 官方网站">Monkey's Law | Official site</title>
     <meta
       name="description"
-      data-meta="summary"
-      content="Discover Monkey's Law, a platform fighter with wish-made rules and a co-op story campaign. Download the desktop game for Windows, macOS or Linux."
+      data-zh-content="跟随实机镜头走进《猴爪法则》。在擂台许愿改写下一回合的规则，或与好友踏上碎冠纪元战役。提供 Windows、macOS 和 Linux 桌面版。"
+      content="Enter Monkey's Law through scenes from the game. Make wishes between arena rounds or cross a fractured kingdom in a co-op campaign. Available for Windows, macOS and Linux."
     />
     <link rel="canonical" href="https://monkeyslaw.cc/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://monkeyslaw.cc/" />
-    <meta property="og:title" data-meta="socialTitle" content="Monkey's Law" />
+    <meta property="og:title" content="Monkey's Law" data-zh-content="猴爪法则 Monkey’s Law" />
     <meta
       property="og:description"
-      data-meta="summary"
-      content="Discover Monkey's Law, a platform fighter with wish-made rules and a co-op story campaign. Download the desktop game for Windows, macOS or Linux."
+      content="Play the gameplay reel and explore the kingdom through captured fights, towns and chapter scenes."
+      data-zh-content="观看实战短片，从擂台、城镇和章节现场探索碎冠王国。"
     />
-    <meta property="og:image" content="https://monkeyslaw.cc/site/art/share.jpg" />
+    <meta property="og:image" content="https://monkeyslaw.cc/site/art/skybridge-share.jpg" />
     <meta
       property="og:image:alt"
-      data-meta="posterAlt"
-      content="Bramble and Volt Bean leap from a crumbling arena beneath a giant golden monkey’s paw."
+      content="Six broken bridges reach toward a castle suspended over golden clouds in chapter eighteen."
+      data-zh-content="第十八章的云海中，六座断桥通往一座悬空的城堡。"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/png" href="/site/art/crest.png" />
-    <link rel="stylesheet" href="/site/site.css?v=2" />
-    <link rel="stylesheet" href="/site/hero.css?v=2" />
-    <link rel="stylesheet" href="/site/sections.css?v=2" />
-    <link rel="stylesheet" href="/site/wishes.css" />
-    <link rel="stylesheet" href="/site/fighters.css" />
-    <script type="module" src="/site/site.js?v=2"></script>
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/site/fonts/instrument-serif.woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/site/site.css?v=3" />
+    <link rel="stylesheet" href="/site/cinema.css?v=3" />
+    <link rel="stylesheet" href="/site/projection.css?v=3" />
+    <link rel="stylesheet" href="/site/gallery.css?v=3" />
+    <link rel="stylesheet" href="/site/atlas.css?v=3" />
+    <link rel="stylesheet" href="/site/wishes.css?v=3" />
+    <link rel="stylesheet" href="/site/fighters.css?v=3" />
+    <link rel="stylesheet" href="/site/guide.css?v=3" />
+    <script type="module" src="/site/site.js?v=3"></script>
   </head>
-  <body id="top">
-    <a class="skip-link" href="#main" data-copy="skip">Skip to content</a>
+  <body>
+    <a href="#main" class="skip-link" data-zh="跳到主要内容">Skip to content</a>
     <header class="site-header">
-      <div class="shell header-inner">
-        <a class="brand" href="#top">
-          <img src="/site/art/crest.png" alt="" width="40" height="40" />
-          <span data-copy="brand">Monkey’s Law</span>
+      <div class="masthead">
+        <a href="#cinema" class="brand" aria-label="Monkey’s Law home" data-zh-label="猴爪法则首页">
+          <img src="/site/art/crest.png" width="34" height="34" alt="" />
+          <span lang="en">Monkey’s Law</span>
         </a>
-        <nav id="site-nav" class="site-nav" aria-label="Main navigation" data-label="nav">
-          <a href="#wishes" data-copy="wishesLink">Wish desk</a>
-          <a href="#modes" data-copy="modesLink">Game modes</a>
-          <a href="#fighters" data-copy="fightersLink">Fighters</a>
-          <a class="nav-download" href="#download" data-copy="downloadsLink">Downloads</a>
+        <nav id="site-nav" class="site-nav" aria-label="Main navigation" data-zh-label="网站导航">
+          <a href="#cinema" data-zh="放映厅">Cinema</a>
+          <a href="#gallery" data-zh="实机影集">Gallery</a>
+          <a href="#atlas" data-zh="王国地图">World atlas</a>
+          <a href="#wishes" data-zh="玩法手册">Field guide</a>
         </nav>
-        <div class="languages" role="group" aria-label="Language" data-label="language" hidden>
+        <div class="mast-actions">
+          <div class="languages" role="group" aria-label="Language" data-zh-label="语言" hidden>
+            <button type="button" data-language="en" lang="en" aria-pressed="true">EN</button>
+            <span aria-hidden="true">/</span>
+            <button type="button" data-language="zh-CN" lang="zh-CN" aria-pressed="false">
+              中文
+            </button>
+          </div>
+          <a href="#download" class="header-download"
+            ><span data-zh="下载游戏">Get the game</span> <span aria-hidden="true">↓</span></a
+          >
           <button
             type="button"
-            data-language="en"
-            lang="en"
-            aria-label="English"
-            aria-pressed="true"
+            id="menu-toggle"
+            aria-controls="site-nav"
+            aria-expanded="false"
+            aria-label="Open navigation"
+            data-zh-label="导航菜单"
+            hidden
           >
-            EN
-          </button>
-          <span aria-hidden="true">/</span>
-          <button
-            type="button"
-            data-language="zh-CN"
-            lang="zh-CN"
-            aria-label="简体中文"
-            aria-pressed="false"
-          >
-            中文
+            <i aria-hidden="true"></i>
           </button>
         </div>
-        <a class="header-download" href="#download">
-          <span class="download-icon" aria-hidden="true"></span
-          ><span data-copy="downloadsLink">Downloads</span>
-        </a>
-        <button
-          id="menu-toggle"
-          type="button"
-          aria-expanded="false"
-          aria-controls="site-nav"
-          aria-label="Menu"
-          data-label="menu"
-          hidden
-        >
-          <span aria-hidden="true"></span>
-        </button>
       </div>
     </header>
-
     <main id="main" tabindex="-1">
-      <section class="hero" aria-labelledby="game-title">
-        <div class="shell hero-layout">
-          <div class="hero-heading">
-            <p class="genre">
-              <span class="spark" aria-hidden="true"></span
-              ><span data-copy="genre">Platform fighter · 1–6 players</span>
-            </p>
-            <h1 id="game-title">
-              <span data-copy="titleFirst">Monkey’s</span>
-              <strong data-copy="titleLast">Law</strong>
-            </h1>
-          </div>
-          <picture class="hero-art">
-            <source media="(max-width: 42rem)" srcset="/site/art/wish-poster-small.webp" />
+      <section id="cinema" data-view aria-labelledby="game-title">
+        <div class="screen">
+          <picture class="screen-image">
+            <source media="(max-width: 36rem)" srcset="/site/art/skybridge-pocket.webp" />
             <img
-              src="/site/art/wish-poster.webp"
-              alt="Bramble and Volt Bean leap from a crumbling arena beneath a giant golden monkey’s paw."
-              data-alt="posterAlt"
+              src="/site/art/skybridge-cover.webp"
+              alt=""
               fetchpriority="high"
-              width="1440"
-              height="960"
+              width="1600"
+              height="686"
             />
           </picture>
-          <div class="hero-details">
-            <p class="intro" data-copy="intro">
-              Wish for a higher jump between rounds. The Monkey’s Paw AI Referee grants it to
-              everyone in the ring.
+          <div class="screen-billing">
+            <p class="screen-genre" data-zh="平台格斗 · 单人及多人合作战役">
+              Platform fighter &amp; co-op adventure
             </p>
-            <div class="hero-actions">
-              <a class="primary-link" href="#wishes"
-                ><span data-copy="wishAction">Make a wish</span><span aria-hidden="true">↘</span></a
-              >
-              <a class="quiet-link" href="#download"
-                ><span class="download-icon" aria-hidden="true"></span
-                ><span data-copy="downloadButton">Download game</span></a
+            <h1 id="game-title" data-zh="猴爪法则">Monkey’s Law</h1>
+            <p class="screen-intro" data-zh="每回合之间，向猴爪许一个愿。下一局，全场都得照办。">
+              Make a wish between rounds. Everyone fights by the new rule.
+            </p>
+            <div class="screen-actions">
+              <a class="play-link" id="play-reel" href="/site/film/gameplay.mp4">
+                <span class="play-mark" aria-hidden="true"></span
+                ><span data-zh="播放实战短片">Play gameplay reel</span>
+              </a>
+              <a class="atlas-link" href="#atlas"
+                ><span data-zh="探索王国">Explore the kingdom</span
+                ><span aria-hidden="true">↗</span></a
               >
             </div>
           </div>
+          <div class="screen-credit">
+            <span class="credit-chapter" data-zh="第十八章">Chapter XVIII</span>
+            <a data-open-shot="skybridge" href="/site/stills/skybridge.webp"
+              ><span data-zh="六界星灯桥">Six Lantern Bridges</span
+              ><span class="expand-mark" aria-hidden="true">⤢</span></a
+            >
+          </div>
+          <div
+            class="projection"
+            role="group"
+            aria-label="Choose a cover scene"
+            data-zh-label="切换封面镜头"
+            hidden
+          >
+            <button
+              type="button"
+              data-reel-step="-1"
+              aria-label="Previous scene"
+              data-zh-label="上一幕"
+            >
+              ‹
+            </button>
+            <span class="projection-count" aria-live="polite">01 / 03</span>
+            <button type="button" data-reel-step="1" aria-label="Next scene" data-zh-label="下一幕">
+              ›
+            </button>
+          </div>
         </div>
-      </section>
-
-      <!-- site:wishes -->
-
-      <section class="mode-section" id="modes" aria-labelledby="modes-title">
-        <div class="shell section-inner">
-          <h2 id="modes-title" data-copy="modesTitle">Game modes</h2>
-          <div class="modes">
-            <article class="mode">
-              <a
-                class="screenshot"
-                href="/site/art/arena.webp"
-                aria-label="Enlarge the Arena Brawl screenshot"
-                data-label="arenaZoom"
-              >
-                <img
-                  src="/site/art/arena.webp"
-                  alt="Four fighters battle across floating platforms in the Neon Arcade."
-                  data-alt="arenaAlt"
-                  width="1280"
-                  height="720"
-                  loading="lazy"
-                />
-                <span class="expand-icon" aria-hidden="true"></span>
-              </a>
-              <p class="mode-type" data-copy="arenaType">Competitive · 1–6 players</p>
-              <h3 data-copy="arenaTitle">Arena Brawl</h3>
-              <p class="mode-copy" data-copy="arenaCopy">
-                Launch rivals off breakable platforms. In online rooms with live AI, the Referee can
-                turn a wish into moon gravity or a shower of bridge-smashing anvils.
-              </p>
-            </article>
-            <article class="mode">
-              <a
-                class="screenshot"
-                href="/site/art/campaign.webp"
-                aria-label="Enlarge the story campaign screenshot"
-                data-label="storyZoom"
-              >
-                <img
-                  src="/site/art/campaign.webp"
-                  alt="Bramble and two allies fight beside a beacon in the courtyard of Crownhold Keep."
-                  data-alt="storyAlt"
-                  width="1280"
-                  height="720"
-                  loading="lazy"
-                />
-                <span class="expand-icon" aria-hidden="true"></span>
-              </a>
-              <p class="mode-type" data-copy="storyType">Solo or co-op · 1–6 players</p>
-              <h3 data-copy="storyTitle">Chronicles of the Shattered Crown</h3>
-              <p class="mode-copy" data-copy="storyCopy">
-                Leave Crownhold Keep and cross the kingdom alone or with friends. Hunt for relics
-                and take on bosses across 20 story chapters and 10 side quests.
-              </p>
-            </article>
+        <div class="screenings shell">
+          <div class="screenings-heading">
+            <h2 data-zh="实机选映">From the game</h2>
+            <a href="#gallery"
+              ><span data-zh="浏览全部实拍">All captures</span> <span aria-hidden="true">↗</span></a
+            >
+          </div>
+          <div class="screening-list">
+            <a
+              class="screening"
+              data-open-shot="frostpeak-titan"
+              href="/site/stills/frostpeak-titan.webp"
+            >
+              <img src="/site/art/frostpeak-titan-detail.webp" width="780" height="345" alt="" />
+              <div class="screening-caption">
+                <span data-zh="极寒巨像">Titan Cryovex</span
+                ><small data-zh="首领战">Boss encounter</small>
+              </div>
+            </a>
+            <a
+              class="screening"
+              data-open-shot="arcade-hammer"
+              href="/site/stills/arcade-hammer.webp"
+            >
+              <img src="/site/art/arcade-hammer-detail.webp" width="780" height="345" alt="" />
+              <div class="screening-caption">
+                <span data-zh="霓虹街机顶">Neon Arcade</span
+                ><small data-zh="竞技大乱斗">Arena brawl</small>
+              </div>
+            </a>
+            <a
+              class="screening"
+              data-open-shot="foundry-boss"
+              href="/site/stills/foundry-boss.webp"
+            >
+              <img src="/site/art/foundry-boss-detail.webp" width="780" height="345" alt="" />
+              <div class="screening-caption">
+                <span data-zh="熔岩锻炉">Magma Foundry</span
+                ><small data-zh="三人合作">Three-player co-op</small>
+              </div>
+            </a>
           </div>
         </div>
       </section>
-
+      <!-- site:gallery -->
+      <!-- site:atlas -->
+      <nav class="guide-nav shell" aria-label="Field guide" data-zh-label="玩法手册">
+        <a href="#wishes" data-zh="许愿台">Wish desk</a>
+        <a href="#fighters" data-zh="斗士名册">Fighters</a>
+      </nav>
+      <!-- site:wishes -->
       <!-- site:fighters -->
-
-      <section class="download-section" id="download" aria-labelledby="download-title">
-        <div class="shell section-inner downloads">
-          <div>
-            <h2 id="download-title" data-copy="downloadTitle">Get the game</h2>
-            <p class="download-copy" data-copy="downloadCopy">
-              Install Monkey’s Law on your computer. Play solo offline with the built-in rules, or
-              invite friends to an online room.
+      <section id="download" class="download-view" data-view aria-labelledby="download-title">
+        <div class="download-scene" aria-hidden="true"></div>
+        <div class="shell download-main">
+          <div class="download-copy">
+            <p class="eyebrow" data-zh="桌面版">Desktop edition</p>
+            <h2 id="download-title" class="page-heading" data-zh="下载游戏">Get the game</h2>
+            <p
+              data-zh="独自启程，或创建房间，邀请好友一同闯关、登台交手。离线也能使用内置规则开局。"
+            >
+              Head out alone or invite friends to a room for co-op and arena fights. The built-in
+              rules also work offline.
             </p>
           </div>
           <ul class="installers">
             <li>
-              <a href="https://downloads.monkeyslaw.cc/latest/Monkeys-Law-win-x64.exe" download>
-                <span><strong>Windows</strong><small>x64 · EXE</small></span
-                ><span class="download-icon" aria-hidden="true"></span>
-              </a>
+              <a href="https://downloads.monkeyslaw.cc/latest/Monkeys-Law-win-x64.exe" download
+                ><strong>Windows</strong><small>x64 · EXE</small
+                ><span aria-hidden="true">↓</span></a
+              >
             </li>
             <li>
-              <a href="https://downloads.monkeyslaw.cc/latest/Monkeys-Law-mac-arm64.dmg" download>
-                <span
-                  ><strong>macOS</strong
-                  ><small data-copy="macDetails">Apple silicon (ARM64) · DMG</small></span
-                ><span class="download-icon" aria-hidden="true"></span>
-              </a>
+              <a href="https://downloads.monkeyslaw.cc/latest/Monkeys-Law-mac-arm64.dmg" download
+                ><strong>macOS</strong><small data-zh="Apple 芯片 · DMG">Apple silicon · DMG</small
+                ><span aria-hidden="true">↓</span></a
+              >
             </li>
             <li>
-              <a href="https://downloads.monkeyslaw.cc/latest/Monkeys-Law-linux-amd64.deb" download>
-                <span><strong>Linux</strong><small>Debian / Ubuntu · AMD64 · DEB</small></span
-                ><span class="download-icon" aria-hidden="true"></span>
-              </a>
+              <a href="https://downloads.monkeyslaw.cc/latest/Monkeys-Law-linux-amd64.deb" download
+                ><strong>Linux</strong><small>Debian / Ubuntu · AMD64 · DEB</small
+                ><span aria-hidden="true">↓</span></a
+              >
             </li>
           </ul>
         </div>
       </section>
     </main>
-
-    <footer class="site-footer">
-      <div class="shell">
-        <span class="footer-brand" data-copy="brand">Monkey’s Law</span>
-        <a href="#top"
-          ><span data-copy="back">Back to top</span> <span aria-hidden="true">↑</span></a
-        >
-      </div>
+    <footer class="site-footer shell">
+      <a class="footer-mast" href="#cinema" lang="en">Monkey’s Law</a
+      ><a href="#download" data-zh="桌面版下载">Desktop downloads</a>
     </footer>
-
-    <dialog id="viewer" aria-labelledby="viewer-title">
-      <div class="viewer-bar">
-        <strong id="viewer-title"></strong>
-        <button
+    <dialog id="film-dialog" aria-labelledby="film-title">
+      <div class="film-heading">
+        <span id="film-title" data-zh="实战短片">Gameplay reel</span
+        ><button
+          class="close-film"
+          aria-label="Close film"
+          data-zh-label="关闭短片"
           type="button"
-          id="close-viewer"
-          aria-label="Close screenshot"
-          data-label="close"
           autofocus
         >
-          <span aria-hidden="true">×</span>
+          ×
         </button>
       </div>
-      <img id="viewer-image" alt="" width="1280" height="720" />
+      <video
+        id="gameplay-film"
+        src="/site/film/gameplay.mp4"
+        poster="/site/thumbs/arcade-hammer.webp"
+        controls
+        playsinline
+        preload="none"
+        aria-label="Gameplay montage"
+        data-zh-label="实战片段集锦"
+      ></video>
+      <p
+        class="film-caption"
+        data-zh="霓虹街机顶的擂台、熔岩锻炉的三人合作，以及霜峰冰川的首领战。片中保留了游戏界面。"
+      >
+        An arena bout at Neon Arcade, three-player co-op in Magma Foundry and the Frostpeak boss
+        fight, with the in-game interface.
+      </p>
     </dialog>
   </body>
 </html>
