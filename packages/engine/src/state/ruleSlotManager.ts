@@ -110,10 +110,14 @@ export class RuleSlotManager {
     this.syncWorldModSlots();
   }
 
-  resetRoundStartFlags(): void {
+  startRound(): void {
+    const { world, modRuntime, quotaTracker } = this.bridge;
     for (const slot of this.activeRules) {
       slot.roundStartFired = false;
     }
+    modRuntime?.resetRound(world.round, world.matchSeed);
+    quotaTracker.resetRoundCounters(world.matchTick);
+    this.syncWorldModSlots();
   }
 
   clearEvictVotes(): void {

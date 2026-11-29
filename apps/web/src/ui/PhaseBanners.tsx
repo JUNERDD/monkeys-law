@@ -15,7 +15,7 @@ import { useI18n } from '../i18n/index.js';
 import type { InputMode } from '../input/touchCapabilities.js';
 import type { ConnectionState } from '../transport/GameTransport.js';
 import { BossHealthBar, findActiveBoss, hasActiveChapterBoss } from './banners/BossHealthBar.js';
-import { isBlockingMatchModalPhase } from './app/phaseFlags.js';
+import { getCombatPresentationPhase, isBlockingMatchModalPhase } from './app/phaseFlags.js';
 import { BottomUtilityRail } from './banners/BottomUtilityRail.js';
 import { CombatAlertOverlays } from './banners/CombatAlertOverlays.js';
 import type { AnnouncementToast } from './banners/CombatAlertOverlays.js';
@@ -74,7 +74,7 @@ function isHeroOrRoomPlayer(player: RoomPlayerSummary | PackedPlayer): boolean {
 }
 
 function PhaseBannersInner({
-  phase,
+  phase: serverPhase,
   phaseTimeLeftSec,
   round,
   totalRounds,
@@ -148,6 +148,7 @@ function PhaseBannersInner({
   const resolvedLocalId = localPlayerId ?? localPlayer?.id ?? null;
 
   const isPveActive = Boolean(pveState);
+  const phase = getCombatPresentationPhase(serverPhase, pveState);
   const isMatchActivePhase =
     phase === 'ROUND_ACTIVE' ||
     phase === 'ROUND_INTRO' ||

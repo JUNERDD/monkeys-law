@@ -8,7 +8,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { SnapshotInterpolator } from '../render/interpolator.js';
 import { handleIncomingSnapshot } from '../ui/app/snapshotEventHandler.js';
 import type { TransportCallbackDeps } from '../ui/app/transportCallbacks.js';
-import { makePlayer, makeSnapshot, makeTickSnapshot } from './helpers/snapshotFixtures.js';
+import {
+  makePlayer,
+  makePveState,
+  makeSnapshot,
+  makeTickSnapshot,
+} from './helpers/snapshotFixtures.js';
 
 function session() {
   const play = vi.fn();
@@ -121,6 +126,20 @@ describe('combat cues on the received snapshot path', () => {
     push(17, [falling]);
     push(35, [makePlayer()]);
     expect(play).toHaveBeenCalledTimes(0);
+  });
+
+  it('keeps local action cues across consecutive active PvE waves', () => {
+    const { play, push } = session();
+    const pveState = makePveState({ waveIndex: 1 });
+    push(10, [makePlayer({ y: -20, vy: 550, grounded: false, actionState: 'fall' })], {
+      pveState,
+      round: 1,
+    });
+    push(11, [makePlayer()], { pveState: { ...pveState, waveIndex: 2 }, round: 2 });
+    expect(play).toHaveBeenCalledExactlyOnceWith('land', {
+      focus: 'self',
+      vol: expect.any(Number),
+    });
   });
 
   it('coalesces simultaneous telegraphs and warns again when a new column overlaps the first', () => {
@@ -261,6 +280,27 @@ describe('combat cues on the received snapshot path', () => {
 });
 
 describe('thunder on the received snapshot path', () => {
+  it('plays a single thunder cue when a legacy wave countdown precedes the discharge', () => {
+    const { play, push } = session();
+    const x = 25,
+      y = 160;
+    const packet = {
+      phase: 'ROUND_INTRO',
+      round: 2,
+      phaseTimeLeftSec: 2,
+      pveState: makePveState({ waveIndex: 2 }),
+      entities: [column({ x, y: 0, phase: 'active' })],
+      events: [
+        { k: 'sfx', id: 'countdown_tick' },
+        { k: 'voice', id: 'announce_ready' },
+        ...discharge('zap', x, y),
+      ],
+    } satisfies Partial<ServerSnapshot>;
+    push(20, [], packet);
+    push(20, [], packet);
+    expect(play.mock.calls).toEqual([['thunder_strike', { x, y }]]);
+  });
+
   it('reads a first-packet impact in both wire formats and preserves colocated arcs and explosions', () => {
     const x = 30,
       y = 160;

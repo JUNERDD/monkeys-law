@@ -5,10 +5,13 @@ import {
   STORY_BRIEFING_JSON_SCHEMA,
   type LlmProviderAdapter,
 } from '@monkeys-law/compiler';
+import { finalizePveEnemyDefeat } from '@monkeys-law/engine';
 import {
   MAX_PLAYERS,
+  PHASE_DURATIONS,
   RoomStatePayloadSchema,
   ServerSnapshotSchema,
+  TICK_RATE,
   getPveScrollStage,
   isMainChapterId,
   type LlmStatusMessage,
@@ -106,8 +109,6 @@ function clearPveMissionToPhase(
         }
       }
       room.stepTicks(6);
-    } else if (phase === 'WAVE_CLEAR') {
-      room.stepTicks(4 * 30 + 5);
     } else if (phase === 'ROUND_INTRO') {
       room.stepTicks(3 * 30 + 5);
     } else {
@@ -240,6 +241,106 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     expect(RoomStatePayloadSchema.safeParse(roomStateNow).success).toBe(true);
     expect(roomStateNow.players).toHaveLength(1);
     expect(roomStateNow.players.length).toBeLessThanOrEqual(MAX_PLAYERS);
+  });
+
+  it('streams consecutive sanctuary waves and held combat input to both heroes, then grants the relic once', async () => {
+    const server = createMonkeysLawServer({ config: { port: 0, decksDbPath: ':memory:' } });
+    activeServers.push(server);
+    const { wsUrl } = await server.listen(0);
+    const created = await server.roomManager.createRoom({
+      matchMode: 'pve_side_quest',
+      campaignMissionId: 'sq_sprite_sanctuary',
+      difficulty: 'normal',
+    });
+    if (!created.ok) throw new Error(created.message);
+    const { room, roomCode } = created;
+    room.stopLoop();
+    const peers = [];
+    for (const name of ['Host', 'Ally']) {
+      const ws = await TestWsClient.connect(wsUrl);
+      activeClients.push(ws);
+      ws.send({ type: 'JOIN_ROOM', roomCode, playerName: name });
+      const welcome = await ws.waitFor<WelcomeMessage>((m) => m.type === 'WELCOME');
+      peers.push({ ws, id: welcome.playerId });
+    }
+    peers[0]!.ws.send({ type: 'START_MATCH' });
+    await waitUntil(() => room.machine.getPhase() === 'STORY_BRIEFING');
+    await room.waitForInFlightCompiles();
+    peers[0]!.ws.send({ type: 'SKIP_STORY' });
+    await waitUntil(() => room.machine.getPhase() === 'ROUND_INTRO');
+    room.stepTicks(PHASE_DURATIONS.ROUND_INTRO * TICK_RATE);
+
+    const world = room.machine.world;
+    const pve = world.pve!;
+    const heroes = peers.map(({ id }) => world.players.find((p) => p.id === id)!);
+    for (let wave = 1; wave <= 3; wave++) {
+      for (const [i, { ws }] of peers.entries()) {
+        ws.send({
+          type: 'INPUT',
+          seq: wave,
+          moveX: i === 0 ? 0.5 : -0.5,
+          moveY: 0,
+          attack: true,
+          jump: false,
+          special: false,
+          shield: false,
+        });
+      }
+      await waitUntil(() => heroes.every((hero) => hero.lastAckSeq === wave));
+      // Bring scheduled reinforcements forward so every authored enemy is defeated.
+      for (const spawn of pve.pendingSpawns) spawn.delayRemainingSec = 0;
+      const before = room.stepOneTick()!;
+      expect(before).toMatchObject({ round: wave, phase: 'ROUND_ACTIVE' });
+      for (const enemy of world.players.filter((p) => p.team === 'enemies')) {
+        finalizePveEnemyDefeat(world, enemy, heroes[0]!, 'hp');
+      }
+      const boundary = room.stepOneTick()!;
+      const round = Math.min(3, wave + 1);
+      const phase = wave === 3 ? 'CHAPTER_COMPLETE' : 'ROUND_ACTIVE';
+      for (const { ws } of peers) {
+        const { snapshot } = await ws.waitFor<SnapshotMessage>(
+          (m) =>
+            m.type === 'SNAPSHOT' &&
+            m.snapshot.tick === boundary.tick &&
+            m.snapshot.phase === phase,
+        );
+        expect(snapshot).toMatchObject({
+          round,
+          tick: before.tick + 1,
+          pveState: { waveIndex: round },
+        });
+        for (const hero of heroes) {
+          const packed = snapshot.players.find((p) => p.id === hero.id)!;
+          expect(packed.lastAckSeq).toBe(wave);
+          if (wave === 1) {
+            const previous = before.players.find((p) => p.id === hero.id)!;
+            expect(packed.actionState).toBe(previous.actionState);
+            expect(packed.actionTick).toBe(previous.actionTick + 1);
+            expect(packed.x).not.toBe(previous.x);
+          }
+        }
+        if (wave < 3) {
+          expect(snapshot.players.some((p) => p.team === 'enemies')).toBe(true);
+          expect(snapshot.pveState!.activeRelicIds).not.toContain('relic_canopy_grace');
+        }
+        if (wave === 2) expect(snapshot.players.some((p) => p.role === 'boss')).toBe(true);
+        const { state } = await ws.waitFor<RoomStateMessage>(
+          (m) => m.type === 'ROOM_STATE' && m.state.round === round && m.state.phase === phase,
+        );
+        expect(state.pveState?.waveIndex).toBe(round);
+      }
+      expect(heroes.map((p) => [p.input.moveX, p.input.attack])).toEqual([
+        [0.5, true],
+        [-0.5, true],
+      ]);
+    }
+    room.stepTicks(5);
+    expect(pve.enemiesDefeatedTotal).toBe(12);
+    expect(pve.activeRelicIds).toEqual(['relic_canopy_grace']);
+    expect(pve.completedSideQuests).toEqual(['sq_sprite_sanctuary']);
+    expect(
+      pve.chronicleEvents.filter((line) => line === `Cleared ${pve.chapterTitle}`),
+    ).toHaveLength(1);
   });
 
   it('enforces host-only auth on all 6 PvE commands, syncs 2-client co-op state, relic picking, next chapter, retry & Play Again', async () => {
@@ -967,14 +1068,8 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
         p.stocks = 0;
       }
     }
-    room.stepTicks(6);
-    expect(room.machine.getPhase()).toBe('WAVE_CLEAR');
-
-    // Advance WAVE_CLEAR -> Wave 2 ROUND_INTRO -> Wave 2 ROUND_ACTIVE (emits 2 Boss Mutators!)
     const w2RevealStart = hostWs.messages.length;
-    room.stepTicks(4 * 30 + 5);
-    expect(room.machine.getPhase()).toBe('ROUND_INTRO');
-    room.stepTicks(3 * 30 + 5);
+    room.stepOneTick();
     expect(room.machine.getPhase()).toBe('ROUND_ACTIVE');
     expect(room.machine.world.pve?.waveIndex).toBe(2);
 
@@ -1009,19 +1104,10 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     expect(hasObservableEffect).toBe(true);
   }, 15_000);
 
-  it('aborts in-flight Oracle Prophecy & Boss Mutator on RETRY_CHAPTER/WAVE_CLEAR/zero_humans with zero stale RULE_REVEAL and zero Attempt-2 quota burn', async () => {
+  it('aborts Oracle and Boss Mutator requests on arena wave changes, squad wipes and disconnects without stale reveals or extra charges', async () => {
     let bossCalls = 0;
     let oracleCalls = 0;
     let abortedSignals = 0;
-    const bossStartedGate: { resolve: (() => void) | null } = { resolve: null };
-    const bossStarted = new Promise<void>((r) => {
-      bossStartedGate.resolve = r;
-    });
-    const oracleStartedGate: { resolve: (() => void) | null } = { resolve: null };
-    const oracleStarted = new Promise<void>((r) => {
-      oracleStartedGate.resolve = r;
-    });
-
     const server = createMonkeysLawServer({
       config: {
         port: 0,
@@ -1058,7 +1144,6 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
           }
           if (req.responseJsonSchema === ORACLE_PROPHECY_JSON_SCHEMA) {
             oracleCalls += 1;
-            oracleStartedGate.resolve?.();
             await new Promise<void>((resolve) => {
               if (req.signal?.aborted) {
                 abortedSignals += 1;
@@ -1086,7 +1171,6 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
           }
           if (req.systemPrompt === BOSS_MUTATOR_SYSTEM_PROMPT) {
             bossCalls += 1;
-            bossStartedGate.resolve?.();
             await new Promise<void>((resolve) => {
               if (req.signal?.aborted) {
                 abortedSignals += 1;
@@ -1119,8 +1203,8 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        matchMode: 'pve_campaign',
-        campaignMissionId: 'ch4_frostpeak_glacier',
+        matchMode: 'pve_side_quest',
+        campaignMissionId: 'sq_sprite_sanctuary',
         difficulty: 'hard',
       }),
     });
@@ -1145,36 +1229,40 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     const usageBeforeEffects = server.quotaManager.getDailyUsage(room.getHostIp()).ipUsed;
     const revealIdxBefore = hostWs.messages.length;
 
-    // Dispatch BOTH Oracle Prophecy and Boss Mutator concurrently
-    room.machine.world.pve!.pendingEffects.push(
-      { type: 'PVE_ORACLE_TRIGGERED' },
-      { type: 'PVE_BOSS_MUTATOR_REQUESTED', bossId: 'cryovex', bossName: 'Cryovex' },
-    );
-    room.stepOneTick();
-    await Promise.all([oracleStarted, bossStarted]);
-
-    // Trigger team wipe -> CAMPAIGN_DEFEAT (aborts BOTH in-flight jobs!) -> RETRY_CHAPTER
-    for (const p of room.machine.world.players) {
-      if (p.team === 'heroes') {
-        p.stocks = 0;
-        p.lifecycle = 'ELIMINATED';
+    for (const [index, defeatedTeam] of (['enemies', 'heroes'] as const).entries()) {
+      const calls = index + 1;
+      room.machine.world.pve!.pendingEffects.push(
+        { type: 'PVE_ORACLE_TRIGGERED' },
+        { type: 'PVE_BOSS_MUTATOR_REQUESTED', bossId: 'thornveil', bossName: 'Thornveil' },
+      );
+      room.stepOneTick();
+      await waitUntil(() => oracleCalls === calls && bossCalls === calls);
+      for (const p of room.machine.world.players) {
+        if (p.team === defeatedTeam) {
+          p.stocks = 0;
+          p.lifecycle = 'ELIMINATED';
+        }
       }
+      room.stepOneTick();
+      if (defeatedTeam === 'enemies') {
+        expect(room.machine.getPhase()).toBe('ROUND_ACTIVE');
+        expect(room.machine.world.pve?.waveIndex).toBe(2);
+      } else {
+        expect(room.machine.getPhase()).toBe('CAMPAIGN_DEFEAT');
+      }
+      await room.waitForInFlightCompiles();
+      expect(oracleCalls).toBe(calls);
+      expect(bossCalls).toBe(calls);
+      expect(abortedSignals).toBe(2 * calls);
+      expect(server.quotaManager.getDailyUsage(room.getHostIp()).ipUsed).toBe(
+        usageBeforeEffects + 2 * calls,
+      );
+      expect(room.machine.getActiveRules()).toHaveLength(0);
+      expect(room.machine.world.pve?.oracleProphecy).toBeNull();
+      expect(hostWs.messages.slice(revealIdxBefore).some((m) => m.type === 'RULE_REVEAL')).toBe(
+        false,
+      );
     }
-    room.stepTicks(5);
-    expect(room.machine.getPhase()).toBe('CAMPAIGN_DEFEAT');
-
-    await room.waitForInFlightCompiles();
-
-    // Both signals aborted immediately, Attempt 2 NEVER fired (bossCalls === 1, quota delta === 2 total for Oracle + Boss Attempt 1)
-    expect(oracleCalls).toBe(1);
-    expect(bossCalls).toBe(1);
-    expect(abortedSignals).toBe(2);
-    expect(server.quotaManager.getDailyUsage(room.getHostIp()).ipUsed).toBe(usageBeforeEffects + 2);
-    expect(room.machine.getActiveRules()).toHaveLength(0);
-    expect(room.machine.world.pve?.oracleProphecy).toBeNull();
-    expect(hostWs.messages.slice(revealIdxBefore).some((m) => m.type === 'RULE_REVEAL')).toBe(
-      false,
-    );
 
     // Now test zero_humans aborting an in-flight Boss Mutator when last human leaves!
     hostWs.send({ type: 'RETRY_CHAPTER' });
@@ -1184,19 +1272,13 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     await waitUntil(() => room.machine.getPhase() === 'ROUND_INTRO');
     room.stepTicks(3 * 30 + 2);
 
-    const leaveGate: { resolve: (() => void) | null } = { resolve: null };
-    const leaveStarted = new Promise<void>((r) => {
-      leaveGate.resolve = r;
-    });
-    bossStartedGate.resolve = leaveGate.resolve;
-
     room.machine.world.pve!.pendingEffects.push({
       type: 'PVE_BOSS_MUTATOR_REQUESTED',
-      bossId: 'cryovex',
-      bossName: 'Cryovex',
+      bossId: 'thornveil',
+      bossName: 'Thornveil',
     });
     room.stepOneTick();
-    await leaveStarted;
+    await waitUntil(() => bossCalls === 3);
 
     const abortsBeforeLeave = abortedSignals;
     hostWs.send({ type: 'LEAVE_ROOM' });
@@ -2012,19 +2094,15 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
       }
     }
     room.stepOneTick();
-    expect(room.machine.getPhase()).toBe('WAVE_CLEAR');
+    expect(room.machine.getPhase()).toBe('ROUND_ACTIVE');
+    expect(room.machine.world.pve?.waveIndex).toBe(2);
     await room.waitForInFlightCompiles();
 
     expect(oracleCalls).toBe(0);
     expect(bossCalls).toBe(0);
     expect(server.quotaManager.getDailyUsage(room.getHostIp()).ipUsed).toBe(usageBeforeWaveClear);
 
-    // Case 2: Advance to Wave 2, then same-tick squad wipe alongside Oracle + Boss Mutator
-    room.stepTicks(4 * 30 + 5);
-    expect(room.machine.getPhase()).toBe('ROUND_INTRO');
-    room.stepTicks(3 * 30 + 5);
-    expect(room.machine.getPhase()).toBe('ROUND_ACTIVE');
-
+    // Case 2: Same-tick Wave 2 squad wipe alongside Oracle + Boss Mutator
     const usageBeforeWipe = server.quotaManager.getDailyUsage(room.getHostIp()).ipUsed;
     room.machine.world.pve!.pendingEffects.push(
       { type: 'PVE_ORACLE_TRIGGERED' },

@@ -742,7 +742,7 @@ describe('i18n server/engine dynamic text localization', () => {
       expect(msg.pve.codexTitle.length).toBeGreaterThan(0);
       expect(msg.pve.retryChapter.length).toBeGreaterThan(0);
       expect(msg.pve.trueEndingTitle.length).toBeGreaterThan(0);
-      expect(msg.pve.waveClearTitle(2, 4).length).toBeGreaterThan(0);
+      expect(msg.pve.waveCounter(2, 4)).toContain('2/4');
       expect(msg.pve.chapterClearTitle(3).length).toBeGreaterThan(0);
       expect(msg.pve.codexSubtitle(4, 2, 3).length).toBeGreaterThan(0);
       expect(msg.pve.worldMapTitle.length).toBeGreaterThan(0);

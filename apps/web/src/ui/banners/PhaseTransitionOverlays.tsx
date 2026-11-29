@@ -54,39 +54,6 @@ function PhaseTransitionOverlaysInner({
 
   return (
     <>
-      {phase === 'WAVE_CLEAR' && pveState && (
-        <div className="pointer-events-none fixed inset-0 z-30 flex flex-col items-center justify-center px-4 text-center">
-          <div className="va-pop-in va-brawler-plaque relative overflow-hidden rounded-2xl px-8 py-5">
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#10B981] via-[#f4c430] to-[#10B981]"
-            />
-            <span
-              aria-hidden="true"
-              className="absolute left-2.5 top-2.5 h-1.5 w-1.5 rounded-full border border-[#181412] bg-[#d4a44a]"
-            />
-            <span
-              aria-hidden="true"
-              className="absolute right-2.5 top-2.5 h-1.5 w-1.5 rounded-full border border-[#181412] bg-[#d4a44a]"
-            />
-            <div className="inline-flex items-center gap-2 text-[#5ee08d]">
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border-2 border-[#181412] bg-[#102d20] shadow-[0_2px_0_#12100e]">
-                <ArenaIcon name="check" size={16} />
-              </span>
-              <span className="va-text-heading va-cel-ink-text font-extrabold">
-                {messages.pve.waveClearTitle(Math.max(1, pveState.waveIndex), pveState.totalWaves)}
-              </span>
-            </div>
-            <p className="va-text-body mt-1.5 font-semibold text-[#d1fae5]">
-              {messages.pve.waveClearSubtitle}
-            </p>
-            <p className="va-text-sm mt-2 inline-flex items-center rounded-[6px] border-[1.5px] border-[#181412] bg-[#241b0c] px-2.5 py-0.5 tabular-nums font-extrabold text-[#f4c430] shadow-[0_2px_0_#12100e]">
-              {messages.pve.nextWaveIn(Math.max(0, Math.ceil(phaseTimeLeftSec)))}
-            </p>
-          </div>
-        </div>
-      )}
-
       {phase === 'ROUND_INTRO' && (
         <div className="pointer-events-none fixed inset-0 z-30 flex flex-col items-center justify-center px-4 text-center">
           <div className="va-text-heading va-cel-ink-text text-[#f5f7f0]">

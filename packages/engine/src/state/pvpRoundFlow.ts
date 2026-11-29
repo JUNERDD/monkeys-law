@@ -7,15 +7,8 @@ import {
   isSketchBrawlMode,
   mulberry32,
 } from '@monkeys-law/shared';
-import type {
-  MatchAward,
-  ModRuntimePort,
-  RoomConfig,
-  RoundSummary,
-  SensoryEvent,
-} from '@monkeys-law/shared';
+import type { MatchAward, RoomConfig, RoundSummary, SensoryEvent } from '@monkeys-law/shared';
 import { populateMapLayout, resetCombatantsOnStage } from '../sim/maps.js';
-import type { ResourceQuotaTracker } from '../sim/quotaTracker.js';
 import {
   clearPlayerTransientInputs,
   isRoundContender,
@@ -32,8 +25,6 @@ import type { MatchSideEffect } from './types.js';
 export interface PvpRoundFlowBridge {
   readonly world: WorldState;
   readonly getConfig: () => RoomConfig;
-  readonly modRuntime: ModRuntimePort | undefined;
-  readonly quotaTracker: ResourceQuotaTracker;
   readonly roster: RoomRosterManager;
   readonly rules: RuleSlotManager;
   readonly pendingSideEffects: MatchSideEffect[];
@@ -154,20 +145,14 @@ export function enterRoundActivePhase(bridge: PvpRoundFlowBridge): void {
       clearPlayerTransientInputs(p);
     }
   }
-  bridge.rules.resetRoundStartFlags();
+  bridge.rules.startRound();
 
   if (world.pve !== null) {
     world.phaseTimeLeftSec = 0;
-    bridge.modRuntime?.resetRound(world.round, world.matchSeed);
-    bridge.quotaTracker.resetRoundCounters(world.matchTick);
-    bridge.rules.syncWorldModSlots();
     bridge.onPveRoundActive();
   } else {
     world.phaseTimeLeftSec =
       world.round === 1 ? PHASE_DURATIONS.ROUND_ACTIVE_R1 : PHASE_DURATIONS.ROUND_ACTIVE_DEFAULT;
-    bridge.modRuntime?.resetRound(world.round, world.matchSeed);
-    bridge.quotaTracker.resetRoundCounters(world.matchTick);
-    bridge.rules.syncWorldModSlots();
   }
 
   bridge.pendingSensoryEvents.push(

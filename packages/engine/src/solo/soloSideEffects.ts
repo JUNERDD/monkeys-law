@@ -186,6 +186,7 @@ export class SoloSideEffectCoordinator {
           case 'HOST_MIGRATED':
           case 'PLAYER_REMOVED':
           case 'BREAKER_TRIPPED':
+          case 'PVE_WAVE_ADVANCED':
           case 'PVE_STORY_BRIEFING_REQUESTED':
             break;
         }

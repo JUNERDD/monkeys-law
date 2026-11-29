@@ -247,6 +247,9 @@ export type MatchSideEffect =
       readonly event: BreakerTripEvent;
     }
   | {
+      readonly type: 'PVE_WAVE_ADVANCED';
+    }
+  | {
       readonly type: 'PVE_STORY_BRIEFING_REQUESTED';
       readonly missionId: CampaignMissionId;
       readonly chapterNumber: number;

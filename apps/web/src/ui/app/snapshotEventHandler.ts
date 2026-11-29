@@ -6,10 +6,15 @@ import { findActiveBoss } from '../banners/BossHealthBar.js';
 import {
   playCombatEvent,
   playLocalCombatTransitions,
+  playRoundCountdown,
   precedingCombatSnapshot,
   singleImpactIn,
 } from './combatAudioFeedback.js';
-import { collectDedupedSnapshotVoices, shouldClearRevealCards } from './pveSessionHelpers.js';
+import {
+  collectDedupedSnapshotVoices,
+  getPveCombatEvents,
+  shouldClearRevealCards,
+} from './pveSessionHelpers.js';
 import { hasPackedPveStateChanged } from './roomSnapshotReconciler.js';
 import { isThunderDischarge } from './thunderAudio.js';
 import type { TransportCallbackDeps } from './transportCallbacks.js';
@@ -183,9 +188,21 @@ export function hasLobbyWarmupCombatHudChanged(
   return false;
 }
 
-export function handleIncomingSnapshot(deps: TransportCallbackDeps, snap: ServerSnapshot): void {
+export function handleIncomingSnapshot(
+  deps: TransportCallbackDeps,
+  incoming: ServerSnapshot,
+): void {
   const { refs, sfx, interpolator, mergeServerPveProgress, pushToast } = deps;
-
+  const lastSensory = refs.lastSensoryFrameRef.current;
+  if (
+    lastSensory &&
+    incoming.pveState &&
+    incoming.tick < lastSensory.snapshot.tick &&
+    incoming.pveState.missionId === lastSensory.snapshot.pveState?.missionId
+  )
+    return;
+  const events = getPveCombatEvents(incoming);
+  const snap = events === incoming.events ? incoming : { ...incoming, events };
   const prevPhase = refs.currentPhaseRef.current;
   refs.currentPhaseRef.current = snap.phase;
   if (snap.pveState) {
@@ -195,7 +212,6 @@ export function handleIncomingSnapshot(deps: TransportCallbackDeps, snap: Server
     deps.setRevealCards((prev) => (prev.length > 0 ? [] : prev));
   }
   const nowMs = performance.now();
-  const lastSensory = refs.lastSensoryFrameRef.current;
   const fresh = !lastSensory || snap.tick > lastSensory.snapshot.tick;
   const previous = precedingCombatSnapshot(lastSensory?.snapshot, snap);
   interpolator.push(snap, nowMs);
@@ -235,37 +251,26 @@ export function handleIncomingSnapshot(deps: TransportCallbackDeps, snap: Server
     mergeServerPveProgress(undefined, pid, 'LOBBY_WARMUP', true);
   }
 
-  if (snap.phase === 'ROUND_INTRO') {
-    const sec = Math.ceil(snap.phaseTimeLeftSec);
-    if (sec !== refs.lastCountdownSecRef.current) {
-      refs.lastCountdownSecRef.current = sec;
-      if (sec >= 1 && sec <= 3) {
-        sfx.play('countdown_tick');
-      } else if (sec <= 0) {
-        sfx.play('countdown_go');
-      }
-    }
-  } else if (refs.lastCountdownSecRef.current !== null) {
-    if (snap.phase === 'ROUND_ACTIVE' && refs.lastCountdownSecRef.current > 0) {
-      sfx.play('countdown_go');
-    }
-    refs.lastCountdownSecRef.current = null;
-  }
+  refs.lastCountdownSecRef.current = playRoundCountdown(
+    sfx,
+    snap,
+    refs.lastCountdownSecRef.current,
+  );
 
-  if (snap.events.length > 0 && fresh) {
+  if (events.length > 0 && fresh) {
     const activeLocale = refs.localeRef.current;
     const localizedEvents =
       activeLocale === 'en'
-        ? snap.events
-        : snap.events.map((ev) =>
+        ? events
+        : events.map((ev) =>
             ev.k === 'float'
               ? { ...ev, text: localizeFloatText(ev.text, activeLocale, ev.textZh) }
               : ev,
           );
     refs.rendererRef.current?.ingestSensoryEvents(localizedEvents);
-    const singleImpact = singleImpactIn(snap.events);
-    for (let i = 0; i < snap.events.length; i++) {
-      const ev = snap.events[i]!;
+    const singleImpact = singleImpactIn(events);
+    for (let i = 0; i < events.length; i++) {
+      const ev = events[i]!;
       if (ev.k === 'sfx') {
         if (ev === releaseEcho) continue;
         if (isThunderDischarge(ev, i, snap, previous)) {
@@ -297,7 +302,7 @@ export function handleIncomingSnapshot(deps: TransportCallbackDeps, snap: Server
         );
       }
     }
-    for (const voice of collectDedupedSnapshotVoices(snap.events)) {
+    for (const voice of collectDedupedSnapshotVoices(events)) {
       sfx.playAnnouncer(voice.id, voice.vol !== undefined ? { vol: voice.vol } : undefined);
     }
   }
