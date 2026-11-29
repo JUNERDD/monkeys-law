@@ -45,6 +45,16 @@ export function isMatchActivePhase(phase: GamePhase): boolean {
   return MATCH_ACTIVE_PHASES.has(phase);
 }
 
+/** Older servers may still send a clear interval and a countdown between PvE waves. */
+export function getCombatPresentationPhase(
+  phase: GamePhase,
+  pveState: PackedPveState | null | undefined,
+): GamePhase {
+  return pveState && (phase === 'WAVE_CLEAR' || (phase === 'ROUND_INTRO' && pveState.waveIndex > 1))
+    ? 'ROUND_ACTIVE'
+    : phase;
+}
+
 export function isBlockingMatchModalPhase(phase: GamePhase): boolean {
   return MATCH_MODAL_PHASES.has(phase);
 }

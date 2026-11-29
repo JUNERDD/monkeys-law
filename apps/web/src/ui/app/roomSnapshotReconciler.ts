@@ -246,23 +246,26 @@ function synthesizePackedPlayer(
 }
 
 function reconcilePlayersWithRoomState(
-  prevPlayers: PackedPlayer[],
-  roomPlayers: readonly RoomPlayerSummary[],
-  defaultStocks: number,
-  isPve: boolean,
+  prev: ServerSnapshot,
+  state: RoomStatePayload,
 ): PackedPlayer[] {
+  const prevPlayers = prev.players;
+  const sameWave =
+    state.pveState &&
+    prev.pveState?.missionId === state.pveState.missionId &&
+    prev.pveState.waveIndex === state.pveState.waveIndex;
   const prevHeroById = new Map<string, PackedPlayer>();
   const preservedNonHeroes: PackedPlayer[] = [];
   for (const p of prevPlayers) {
     if (p.team === 'enemies' || p.team === 'neutral') {
-      if (isPve) preservedNonHeroes.push(p);
+      if (sameWave) preservedNonHeroes.push(p);
     } else {
       prevHeroById.set(p.id, p);
     }
   }
-  const nextPlayers: PackedPlayer[] = roomPlayers.map((s) => {
+  const nextPlayers: PackedPlayer[] = state.players.map((s) => {
     const e = prevHeroById.get(s.id);
-    if (!e) return synthesizePackedPlayer(s, defaultStocks, isPve);
+    if (!e) return synthesizePackedPlayer(s, state.config.stocks, state.pveState !== undefined);
     return sameFields(e, s, PLAYER_K1) && sameFields(e, s, PLAYER_K2) ? e : { ...e, ...s };
   });
   if (preservedNonHeroes.length > 0) nextPlayers.push(...preservedNonHeroes);
@@ -279,12 +282,7 @@ export function reconcileHudSnapshotWithRoomState(
 ): ServerSnapshot | null {
   if (!prev) return null;
   const arena = reconcileSketchHudArena(prev.arena, state.config.mapId, state.config.matchMode);
-  const basePlayers = reconcilePlayersWithRoomState(
-    prev.players,
-    state.players,
-    state.config.stocks,
-    state.pveState !== undefined,
-  );
+  const basePlayers = reconcilePlayersWithRoomState(prev, state);
   const players = reconcileSketchHudPlayers(basePlayers, state.config.matchMode);
   const changed =
     prev.phase !== state.phase ||

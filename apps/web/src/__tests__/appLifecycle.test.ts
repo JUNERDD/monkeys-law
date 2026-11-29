@@ -1,4 +1,4 @@
-import type { GamePhase } from '@monkeys-law/shared';
+import type { GamePhase, ServerSnapshot } from '@monkeys-law/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { getMessages } from '../i18n/index.js';
 import type { ArenaSessionRefs } from '../ui/app/transportCallbacks.js';
@@ -6,7 +6,7 @@ import { createTransportCallbacks, resetRoomSessionState } from '../ui/app/trans
 import { shouldSyncCampaignProgressInPhase } from '../ui/app/pveSessionHelpers.js';
 import { resolveEffectiveLobbyDrawer } from '../ui/LobbyOverlay.js';
 
-import { makeSnapshot } from './helpers/snapshotFixtures.js';
+import { makePveState, makeSnapshot } from './helpers/snapshotFixtures.js';
 import { makeRoomState } from './uiTestUtils.js';
 
 function createMockSessionDeps() {
@@ -88,6 +88,77 @@ function createMockSessionDeps() {
 }
 
 describe('App session lifecycle & B10/B11/B20 regression guards', () => {
+  it('keeps sound, controls and the HUD on the current PvE wave when older frames arrive', () => {
+    const { deps, refs, sfx, interpolator } = createMockSessionDeps();
+    const callbacks = createTransportCallbacks(deps);
+    const first = makePveState();
+    const next = makePveState({ waveIndex: 2, enemiesRemaining: 6 });
+    const frame = (tick: number, extra: Partial<ServerSnapshot>) =>
+      callbacks.onSnapshot?.({ type: 'SNAPSHOT', snapshot: makeSnapshot({ tick, ...extra }) });
+
+    frame(40, { phase: 'ROUND_INTRO', phaseTimeLeftSec: 2, pveState: first });
+    frame(41, { phase: 'ROUND_ACTIVE', pveState: first });
+    expect(sfx.play.mock.calls).toEqual([['countdown_tick'], ['countdown_go']]);
+    sfx.play.mockClear();
+
+    frame(100, {
+      phase: 'WAVE_CLEAR',
+      pveState: first,
+      events: [
+        { k: 'sfx', id: 'fanfare' },
+        { k: 'sfx', id: 'fanfare', x: 12, y: 20 },
+      ],
+    });
+    frame(101, {
+      phase: 'ROUND_INTRO',
+      phaseTimeLeftSec: 2,
+      round: 2,
+      pveState: next,
+      events: [
+        { k: 'sfx', id: 'countdown_tick' },
+        { k: 'voice', id: 'announce_ready' },
+      ],
+    });
+    frame(102, {
+      phase: 'ROUND_ACTIVE',
+      round: 2,
+      pveState: next,
+      events: [
+        { k: 'sfx', id: 'countdown_go' },
+        { k: 'voice', id: 'announce_fight' },
+        { k: 'sfx', id: 'event_alert' },
+        { k: 'voice', id: 'announce_wave_start' },
+        { k: 'announce', text: 'Wave 2', tone: 'hype', voiceId: 'announce_wave_start' },
+        { k: 'sfx', id: 'gong' },
+        { k: 'voice', id: 'announce_boss_warning' },
+        { k: 'announce', text: 'Boss warning', tone: 'warning', voiceId: 'announce_boss_warning' },
+      ],
+    });
+    expect(interpolator.push).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        events: [
+          { k: 'sfx', id: 'gong' },
+          { k: 'voice', id: 'announce_boss_warning' },
+          { k: 'announce', text: 'Boss warning', tone: 'warning', voiceId: 'announce_boss_warning' },
+        ],
+      }),
+      expect.any(Number),
+    );
+    const hudUpdates = deps.setHudSnapshot.mock.calls.length;
+    const pushed = interpolator.push.mock.calls.length;
+    frame(40, { phase: 'ROUND_INTRO', phaseTimeLeftSec: 2, pveState: first });
+    expect(deps.setHudSnapshot).toHaveBeenCalledTimes(hudUpdates);
+    expect(interpolator.push).toHaveBeenCalledTimes(pushed);
+    expect(refs.currentPhaseRef.current).toBe('ROUND_ACTIVE');
+    expect(refs.lastSensoryFrameRef.current?.snapshot.pveState).toBe(next);
+    expect(sfx.play.mock.calls).toEqual([
+      ['fanfare', { x: 12, y: 20 }],
+      ['gong', {}],
+    ]);
+    expect(sfx.playAnnouncer.mock.calls).toEqual([['announce_boss_warning', undefined]]);
+    expect(deps.pushToast.mock.calls).toEqual([['Boss warning', 'warning', undefined, undefined]]);
+  });
+
   it('accepts low snapshot ticks on a new match and after a same-player reconnect', () => {
     const { deps, refs, sfx } = createMockSessionDeps();
     const callbacks = createTransportCallbacks(deps);

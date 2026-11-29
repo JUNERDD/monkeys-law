@@ -5,6 +5,7 @@ import type {
   PackedPveState,
   RoomStatePayload,
   SensoryEvent,
+  ServerSnapshot,
 } from '@monkeys-law/shared';
 import { hasAnyCampaignProgress } from './campaignProgressStorage.js';
 import type { LocalCampaignProgress } from './campaignProgressStorage.js';
@@ -127,6 +128,38 @@ export function pickDefaultNicknameIndices(
 export interface DedupedVoiceDispatch {
   readonly id: AnnouncerVoiceId;
   readonly vol?: number;
+}
+
+/** Strip the old inter-wave ceremony while keeping combat, revival and authored story cues. */
+export function getPveCombatEvents({ phase, pveState, events }: ServerSnapshot): SensoryEvent[] {
+  const cleared = phase === 'WAVE_CLEAR';
+  if (
+    !pveState ||
+    (!cleared && (pveState.waveIndex <= 1 || (phase !== 'ROUND_INTRO' && phase !== 'ROUND_ACTIVE')))
+  ) {
+    return events;
+  }
+  let kept: SensoryEvent[] | undefined;
+  for (let i = 0; i < events.length; i++) {
+    const ev = events[i]!;
+    const next = events[i + 1];
+    const voice = ev.k === 'voice' ? ev.id : ev.k === 'announce' ? ev.voiceId : undefined;
+    if (
+      voice === 'announce_ready' ||
+      voice === 'announce_fight' ||
+      voice === 'announce_wave_start' ||
+      (ev.k === 'sfx' &&
+        (ev.id === 'countdown_tick' ||
+          ev.id === 'countdown_go' ||
+          (cleared && ev.id === 'fanfare' && ev.x === undefined) ||
+          (ev.id === 'event_alert' && next?.k === 'voice' && next.id === 'announce_wave_start')))
+    ) {
+      kept ??= events.slice(0, i);
+    } else {
+      kept?.push(ev);
+    }
+  }
+  return kept ?? events;
 }
 
 /**
