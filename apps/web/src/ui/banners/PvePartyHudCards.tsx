@@ -96,7 +96,7 @@ function PvePartyHeroCardInner({
         <div className="relative h-[54px] w-[54px] shrink-0">
           <div
             data-testid="pve-hero-portrait-frame"
-            className={`relative ml-[6px] mt-[2px] h-[48px] w-[48px] rounded-[6px] border-[3px] border-[#181412] bg-[#2A221C] shadow-[0_3px_0_#141110,0_5px_12px_rgba(0,0,0,0.45)] ${
+            className={`relative ml-[6px] mt-[2px] h-[48px] w-[48px] rounded-[6px] border-[3px] border-[#181412] bg-[#2A221C] shadow-[0_3px_0_#141110,0_5px_0_1px_rgba(0,0,0,0.23),0_7px_0_2px_rgba(0,0,0,0.10)] ${
               ultReady && isLocal ? 'va-ult-ready-pulse' : ''
             }`}
           >
