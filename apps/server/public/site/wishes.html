@@ -2,10 +2,7 @@
   <div class="shell manual-inner">
     <header class="manual-head">
       <h2 id="wish-heading" data-copy="wishHeading">Wish desk</h2>
-      <p data-copy="wishIntro">
-        Choose a wish to see how the Referee applies it to everyone. These three rulings come from
-        the game’s built-in deck.
-      </p>
+      <p data-copy="wishIntro">Three rulings from the Referee’s deck.</p>
     </header>
     <div class="wish-layout">
       <div class="wish-desk">
@@ -46,22 +43,19 @@
             <div class="wish-ruling wish-moon">
               <h3 data-copy="wishMoonTitle">Moon-Jump Chaos</h3>
               <p data-copy="wishMoonText">
-                Gravity eases for every fighter. Your jump carries you higher, but it also takes
-                less to send you over the edge.
+                Everyone jumps higher in low gravity. One hit near the edge can launch you out.
               </p>
             </div>
             <div class="wish-ruling wish-anvils">
               <h3 data-copy="wishAnvilsTitle">Falling Anvil Rain</h3>
               <p data-copy="wishAnvilsText">
-                Iron anvils fall across the arena. They can break the bridge beneath you and your
-                opponent in the same blow.
+                Falling anvils can smash the bridge beneath both fighters.
               </p>
             </div>
             <div class="wish-ruling wish-pinball">
               <h3 data-copy="wishPinballTitle">Pinball Cage Walls</h3>
               <p data-copy="wishPinballText">
-                The walls bounce fighters back into play. Four bumpers send anyone who touches them
-                ricocheting across the ring.
+                The walls send fighters back into play. Four bumpers keep them ricocheting.
               </p>
             </div>
           </div>
@@ -86,19 +80,19 @@
                 refY="5"
                 orient="auto-start-reverse"
               >
-                <path d="m1 1 7 4-7 4" stroke="#484843" stroke-width="1.3" fill="none" />
+                <path d="m1 1 7 4-7 4" stroke="var(--accent)" stroke-width="1.3" fill="none" />
               </marker>
               <path
                 id="wish-iron"
                 d="M-26-12H27V-5H15L7 2V7L17 11V15H-14V11L-7 7V2L-12-3Q-23-5-26-12Z"
-                fill="#373732"
+                fill="var(--ink)"
               />
               <g id="wish-bumper">
-                <circle r="19" fill="#f6f6f4" stroke="#33342f" stroke-width="2" />
-                <circle r="12" stroke="#33342f" />
+                <circle r="19" fill="var(--raised)" stroke="var(--ink)" stroke-width="2" />
+                <circle r="12" stroke="var(--ink)" />
               </g>
             </defs>
-            <g class="wish-platforms" stroke="#292925">
+            <g class="wish-platforms" stroke="var(--muted)">
               <path d="M46 340H246 M564 340H754" stroke-width="3" />
               <path d="M56 346H232 M580 346H744" opacity=".46" />
             </g>
@@ -109,7 +103,7 @@
                 marker-end="url(#wish-arrow)"
               />
               <path class="wish-route" d="M93 331 Q228 141 305 258" opacity=".42" />
-              <path d="M322 285H490" stroke="#292925" stroke-width="3" />
+              <path d="M322 285H490" stroke="var(--muted)" stroke-width="3" />
             </g>
             <g class="wish-state diagram-anvils">
               <path
@@ -122,13 +116,13 @@
               <g transform="translate(649 236)"><use class="wish-drop" href="#wish-iron" /></g>
               <path
                 d="M319 283H379L389 292 M412 301L427 284H493"
-                stroke="#292925"
+                stroke="var(--muted)"
                 stroke-width="3"
               />
-              <path d="m390 303 11 6-4 12z m20 17 5 4-2 7z" fill="#73746e" />
+              <path d="m390 303 11 6-4 12z m20 17 5 4-2 7z" fill="var(--muted)" />
             </g>
             <g class="wish-state diagram-pinball">
-              <path d="M63 119V317 M737 119V317" stroke="#292925" stroke-width="2" />
+              <path d="M63 119V317 M737 119V317" stroke="var(--muted)" stroke-width="2" />
               <path
                 class="wish-route"
                 d="m72 199 184-95 282 179 188-121"
@@ -138,7 +132,7 @@
               <g transform="translate(637 278)"><use class="wish-bumper" href="#wish-bumper" /></g>
               <g transform="translate(278 102)"><use class="wish-bumper" href="#wish-bumper" /></g>
               <g transform="translate(522 102)"><use class="wish-bumper" href="#wish-bumper" /></g>
-              <path d="M322 285H490" stroke="#292925" stroke-width="3" />
+              <path d="M322 285H490" stroke="var(--muted)" stroke-width="3" />
             </g>
           </svg>
           <img

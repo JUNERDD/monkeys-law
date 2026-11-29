@@ -1,7 +1,20 @@
-import { createReelFilm, createReelMesh, emitReel, reelGeometry, watchReel } from './reel-mesh.js';
-import { initNativeReel } from './reel-native.js';
+import {
+  createReelFilm,
+  createReelMesh,
+  emitReel,
+  reelGeometry,
+  watchReel,
+} from './reel-mesh.js?v=5';
+import { initNativeReel } from './reel-native.js?v=5';
+import {
+  centeredPosition,
+  createReelMotion,
+  guardDragClicks,
+  middleSlot,
+  resizedPosition,
+  wrap,
+} from './reel-motion.js?v=5';
 
-const wrap = (value, length) => ((value % length) + length) % length;
 const modified = (event) => event.altKey || event.ctrlKey || event.metaKey;
 
 function enableReel(root, links, canvas, mesh, fallback) {
@@ -11,24 +24,23 @@ function enableReel(root, links, canvas, mesh, fallback) {
   surface.append(...links);
   root.append(canvas, surface);
   root.classList.add('reel-mapped');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const connection = navigator.connection;
   const controller = new AbortController();
   const on = (target, event, fn, opts) =>
     target.addEventListener(event, fn, { ...opts, signal: controller.signal });
   const cells = links.map((link) => Number(link.dataset.cell));
   const positions = new Float64Array(links.length);
+  const footprint = {};
   let geometry;
-  let phase = -0.41;
+  let phase = 0;
   let destination = null;
   let speed = 0;
   let previousTime = 0;
   let drawRequest = 0;
   let needsLayout = true;
   let active = false;
-  let playPreference = null;
+  let snapAfterInput = false;
   let pointer = null;
-  let blockClick = false;
+  const suppressDragClick = guardDragClicks(root, controller.signal);
   let hovered = -1;
   let focused = -1;
   let centered = 0;
@@ -49,27 +61,41 @@ function enableReel(root, links, canvas, mesh, fallback) {
   }
   const film = createReelFilm(root, (source) => {
     // A deliberate pause holds the uploaded texture while releasing its decoder.
-    if (!source && active && playPreference === false && video?.videoWidth) {
+    if (!source && active && motion.preference === false && video?.videoWidth) {
       video = { videoWidth: video.videoWidth, videoHeight: video.videoHeight };
     } else video = source;
     upload = !!source;
     if (source && active && geometry && !drawRequest) draw(performance.now());
     else invalidate();
   });
+  function readPosition() {
+    return geometry ? phase + geometry.restOffset / geometry.pitch : 0;
+  }
+  function writePosition(value) {
+    if (!geometry) return;
+    phase = value - geometry.restOffset / geometry.pitch;
+    needsLayout = true;
+    invalidate();
+  }
+  const motion = createReelMotion({
+    read: readPosition,
+    write: writePosition,
+    signal: controller.signal,
+    media: (enabled, retry) => film(enabled, root.clientWidth, retry),
+    stop(shown) {
+      stop();
+      snapAfterInput = false;
+      if (shown) writePosition(Math.round(readPosition()));
+    },
+  });
   function layout() {
-    let distance = Infinity;
     for (let i = 0; i < links.length; i++) {
       const left = (wrap(i - phase + 1, links.length) - 1) * geometry.pitch;
       positions[i] = left;
-      const a = geometry.screenX(left);
-      const b = geometry.screenX(left + geometry.plate);
-      links[i].style.transform = `translateX(${a}px) scaleX(${b - a})`;
-      const delta = Math.abs((a + b - geometry.width) / 2);
-      if (delta < distance) {
-        distance = delta;
-        centered = i;
-      }
+      const { left: x, top, width, height } = geometry.footprint(left, footprint);
+      links[i].style.transform = `translate(${x}px, ${top}px) scale(${width}, ${height})`;
     }
+    centered = wrap(Math.round(readPosition()) + middleSlot(geometry), links.length);
     const slug = links[centered].dataset.frame;
     if (slug !== current) {
       current = slug;
@@ -105,28 +131,31 @@ function enableReel(root, links, canvas, mesh, fallback) {
       const left = positions[i];
       if (left + geometry.plate <= 0 || left >= geometry.end) continue;
       const cell = cells[i];
-      const movingPlate = Number.isInteger(cell) && cell >= 0 && cell < 8;
+      const movingPlate = Number.isInteger(cell) && cell >= 0 && cell < links.length;
       mesh.paint(geometry, i, left, focused === i, movingPlate ? video : null, cell);
     }
     if (destination !== null || speed) invalidate();
+    else if (snapAfterInput && !pointer) {
+      snapAfterInput = false;
+      motion.seek(Math.round(readPosition()));
+    }
   }
   function stop() {
     destination = null;
     speed = 0;
   }
-  function syncPlayback(retry = false) {
-    const enabled = playPreference ?? (!reduced.matches && !connection?.saveData);
-    film(active && enabled, root.clientWidth, retry);
-  }
   function visibility(shown) {
     active = shown;
-    syncPlayback();
+    motion.show(shown);
     if (active) invalidate();
     else {
       stop();
       cancelAnimationFrame(drawRequest);
       drawRequest = 0;
       hovered = focused = -1;
+      pointer = null;
+      snapAfterInput = false;
+      root.classList.remove('is-dragging');
       inspect();
     }
   }
@@ -134,17 +163,23 @@ function enableReel(root, links, canvas, mesh, fallback) {
     const { clientWidth: width, clientHeight: height } = root;
     if (width && height && (geometry?.width !== width || geometry.height !== height)) {
       const next = reelGeometry(width, height, links.length);
-      if (!geometry && (nativeScroll || width <= 600)) {
-        phase = nativeScroll ? nativeScroll / next.pitch : (next.plate - width) / (2 * next.pitch);
+      const position = geometry
+        ? resizedPosition(readPosition(), geometry, next)
+        : Math.round(nativeScroll / next.pitch);
+      if (geometry && geometry.width !== width) {
+        motion.interact();
+        stop();
+        snapAfterInput = false;
       }
       geometry = next;
+      writePosition(position);
       surface.style.clipPath = geometry.clip;
       mesh.resize(geometry);
       layout();
     }
   }
   function go(to) {
-    if (reduced.matches) {
+    if (motion.reduced) {
       phase = to;
       destination = null;
       needsLayout = true;
@@ -153,30 +188,29 @@ function enableReel(root, links, canvas, mesh, fallback) {
   }
   const indexOf = (target) => links.indexOf(target.closest?.('.reel-frame'));
   function center(i) {
-    if (!active || !geometry || i < 0) return;
-    const centerPhase = i + (geometry.plate - geometry.width) / (2 * geometry.pitch);
-    const distance = wrap(centerPhase - phase + links.length / 2, links.length) - links.length / 2;
-    speed = 0;
-    go(phase + distance);
+    if (!active || i < 0) return;
+    resize();
+    if (!geometry) return;
+    stop();
+    snapAfterInput = false;
+    motion.seek(centeredPosition(i, readPosition(), links.length, geometry));
   }
-  function focus(event) {
-    const i = indexOf(event.target);
-    if (i < 0 || !links[i].matches(':focus-visible')) return;
+  function focusIndex(i) {
     hovered = -1;
     focused = i;
+    motion.hold('focus', true);
     inspect();
     center(i);
   }
   on(document, 'reel:select', (event) =>
     center(links.findIndex((link) => link.dataset.frame === event.detail)),
   );
-  on(document, 'reel:play', (event) => {
-    if (typeof event.detail !== 'boolean' || !active || location.hash.startsWith('#frame/')) return;
-    playPreference = event.detail;
-    syncPlayback(true);
+  on(root, 'focusin', (event) => {
+    const i = indexOf(event.target);
+    if (i >= 0 && links[i].matches(':focus-visible')) focusIndex(i);
   });
-  on(root, 'focusin', focus);
   on(root, 'focusout', () => {
+    motion.hold('focus', false);
     focused = -1;
     inspect();
     invalidate();
@@ -188,7 +222,8 @@ function enableReel(root, links, canvas, mesh, fallback) {
     event.preventDefault();
     const direction = event.key === 'ArrowRight' ? 1 : -1;
     const index = wrap((focused >= 0 ? focused : centered) + direction, links.length);
-    links[index].focus({ preventScroll: true });
+    if (document.activeElement === links[index]) focusIndex(index);
+    else links[index].focus({ preventScroll: true });
   }
   on(document, 'keydown', key);
   function wheel(event) {
@@ -198,14 +233,16 @@ function enableReel(root, links, canvas, mesh, fallback) {
     event.preventDefault();
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? geometry.width : 1;
     hovered = focused = -1;
+    motion.interact();
+    snapAfterInput = true;
     speed = 0;
     go((destination ?? phase) + (delta * unit) / geometry.pitch);
   }
   on(root, 'wheel', wheel, { passive: false });
   function down(event) {
     if (!active || !geometry || !event.isPrimary || event.button !== 0 || modified(event)) return;
+    motion.hold('pointer', true);
     stop();
-    blockClick = false;
     pointer = {
       id: event.pointerId,
       start: event.clientX,
@@ -247,9 +284,11 @@ function enableReel(root, links, canvas, mesh, fallback) {
   function release(event) {
     if (!pointer || event.pointerId !== pointer.id) return;
     if (event.type === 'lostpointercapture' && event.target !== root) return;
+    motion.hold('pointer', false);
+    snapAfterInput = true;
     if (pointer.dragging) {
-      blockClick = true;
-      if (event.type === 'pointerup' && !reduced.matches && event.timeStamp - pointer.time < 90)
+      suppressDragClick();
+      if (event.type === 'pointerup' && !motion.reduced && event.timeStamp - pointer.time < 90)
         speed = pointer.velocity;
     }
     pointer = null;
@@ -265,26 +304,13 @@ function enableReel(root, links, canvas, mesh, fallback) {
       inspect();
     }
   });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) on(root, type, release);
+  for (const type of ['pointerup', 'pointercancel']) on(window, type, release);
+  on(root, 'lostpointercapture', release);
   on(root, 'pointerleave', () => {
     hovered = -1;
     inspect();
   });
-  function preventDragClick(event) {
-    if (!blockClick || event.detail === 0) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    blockClick = false;
-  }
-  on(root, 'click', preventDragClick, { capture: true });
-  on(root, 'dragstart', (event) => event.preventDefault());
-
   const refresh = watchReel(root, resize, visibility, controller.signal);
-  on(reduced, 'change', () => {
-    stop();
-    syncPlayback();
-  });
-  if (connection) on(connection, 'change', () => syncPlayback());
   on(canvas, 'webglcontextlost', () => {
     active = false;
     film(false, 0);
@@ -294,7 +320,7 @@ function enableReel(root, links, canvas, mesh, fallback) {
     for (const link of links) link.style.removeProperty('transform');
     root.replaceChildren(...links);
     root.scrollLeft = wrap(phase, links.length) * (geometry?.pitch ?? 0);
-    fallback(playPreference);
+    fallback(motion.preference);
   });
   return refresh;
 }

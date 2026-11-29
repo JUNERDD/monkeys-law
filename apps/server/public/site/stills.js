@@ -1,6 +1,7 @@
 export function initStillViewer(onPlaybackChange) {
   const dialog = document.getElementById('gallery-viewer');
   const entries = [...document.querySelectorAll('.archive-shot')];
+  document.querySelector('.archive-count').textContent = `(${entries.length})`;
   const bySlug = new Map(entries.map((anchor, index) => [anchor.dataset.openShot, index]));
   const image = dialog.querySelector('img');
   const page = dialog.querySelector('.gallery-viewer-index');

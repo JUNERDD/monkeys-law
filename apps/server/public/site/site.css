@@ -5,11 +5,13 @@
   font-display: swap;
 }
 :root {
-  --paper: #faf9f6;
-  --ink: #191b18;
-  --muted: #62645f;
-  --line: #d6d7d0;
-  --accent: #ad402d;
+  --paper: #0c0d10;
+  --ink: #f2f0e9;
+  --muted: #a7aaa9;
+  --line: #35383c;
+  --accent: #ffc276;
+  --surface: #181a1e;
+  --raised: #24272c;
   --sans: 'Instrument Sans', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
   --display: var(--sans);
   --gutter: clamp(1rem, 2.65vw, 3.25rem);
@@ -17,7 +19,7 @@
   font-family: var(--sans);
   color: var(--ink);
   background: var(--paper);
-  color-scheme: light;
+  color-scheme: dark;
   -webkit-font-smoothing: antialiased;
 }
 * {
@@ -66,8 +68,8 @@ img {
   outline: none;
 }
 ::selection {
-  color: #fff;
-  background: #983723;
+  color: var(--paper);
+  background: var(--accent);
 }
 .visually-hidden {
   position: absolute;
@@ -130,15 +132,9 @@ img {
   white-space: nowrap;
 }
 .brand strong {
-  font-size: clamp(1.1rem, 1.55vw, 1.5rem);
+  font-size: clamp(1.2rem, 1.7vw, 1.65rem);
   letter-spacing: -0.07em;
   font-weight: 700;
-}
-.brand > span,
-.mast-context {
-  color: var(--muted);
-  font-size: clamp(0.7rem, 0.82vw, 0.86rem);
-  letter-spacing: -0.018em;
 }
 .mast-right {
   gap: clamp(0.85rem, 2.8vw, 3.25rem);
@@ -170,8 +166,7 @@ img {
   background: currentColor;
 }
 .languages {
-  border-left: 1px solid var(--line);
-  padding-left: clamp(0.57rem, 1.25vw, 1.4rem);
+  color: var(--muted);
 }
 .languages button {
   padding: 0 0.1rem;
@@ -219,17 +214,9 @@ img {
 .site-footer a:hover {
   text-decoration: underline;
 }
-@media (max-width: 56rem) {
-  .mast-context {
-    display: none;
-  }
-}
 @media (max-width: 37rem) {
   :root {
     --header-height: 3.3rem;
-  }
-  .brand > span {
-    display: none;
   }
   .masthead {
     gap: 0.5rem;
@@ -252,5 +239,51 @@ img {
   #site-nav a,
   .languages button {
     font-size: 0.71rem;
+  }
+}
+
+.download-link {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.58rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.download-link:is(:hover, :focus-visible, [aria-current]) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#download .install-columns {
+  display: block;
+  max-width: 66rem;
+}
+@media (max-width: 36rem) {
+  .download-link {
+    min-height: 2.2rem;
+    padding: 0.42rem 0.55rem;
+    gap: 0.4rem;
+    font-size: 0.75rem;
+  }
+  .languages button {
+    min-width: 1.4rem;
+  }
+}
+
+@media (max-width: 30rem) {
+  .download-link span:first-child {
+    display: none;
+  }
+  .download-link {
+    justify-content: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    font-size: 1.07rem;
+    padding: 0;
   }
 }

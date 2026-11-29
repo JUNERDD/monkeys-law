@@ -1,56 +1,70 @@
 <section id="frame" class="frame-page" data-view aria-labelledby="frame-title" hidden>
   <div class="shell">
-    <header class="frame-head">
-      <p class="frame-kicker">
-        <span data-field="category"></span><span aria-hidden="true"> — </span>v0.7.3
-      </p>
-      <h1 id="frame-title" class="page-heading"></h1>
-      <div class="frame-notes">
-        <dl class="frame-facts">
-          <div>
-            <dt data-zh="地点">Location</dt>
-            <dd data-field="place"></dd>
-          </div>
-          <div>
-            <dt data-zh="媒介">Medium</dt>
-            <dd data-zh="游戏录像">Game recording</dd>
-          </div>
-          <div>
-            <dt data-zh="玩法">Play mode</dt>
-            <dd data-field="mode"></dd>
-          </div>
-          <div>
-            <dt data-zh="片长">Runtime</dt>
-            <dd data-field="duration"></dd>
-          </div>
-        </dl>
-        <p id="frame-description"></p>
+    <div class="frame-screen">
+      <header class="frame-head">
+        <a class="frame-index-link" href="#gallery"
+          ><span aria-hidden="true">←</span><span data-zh="录像库">Recordings</span></a
+        >
+        <h1 id="frame-title" class="page-heading"></h1>
+      </header>
+      <div class="frame-player">
+        <video
+          id="frame-film"
+          width="1600"
+          height="900"
+          controls
+          muted
+          loop
+          playsinline
+          preload="none"
+          aria-label="Full game recording"
+          data-zh-label="全画幅游戏录像"
+        ></video>
       </div>
-    </header>
-    <video
-      id="frame-film"
-      width="1600"
-      height="900"
-      controls
-      muted
-      loop
-      playsinline
-      preload="none"
-      aria-label="Full game recording"
-      data-zh-label="全画幅游戏录像"
-    ></video>
-    <div class="frame-under">
-      <a class="frame-index-link" href="#gallery"
-        ><span aria-hidden="true">←</span><span data-zh="返回录像库">All recordings</span></a
+      <div
+        class="player-controls"
+        role="group"
+        aria-label="Recording controls"
+        data-zh-label="录像控制"
+        hidden
       >
+        <button data-player="toggle" type="button"><span aria-hidden="true">▶</span></button>
+        <input
+          type="range"
+          min="0"
+          max="0"
+          value="0"
+          step="0.05"
+          aria-label="Recording position"
+          data-zh-label="播放进度"
+        />
+        <span class="player-time" aria-hidden="true"></span>
+        <button data-player="sound" type="button" aria-pressed="false" hidden>
+          <span data-zh="原声">Audio</span>
+        </button>
+        <button data-player="fullscreen" type="button"><span aria-hidden="true">⛶</span></button>
+      </div>
+    </div>
+    <div class="frame-under">
+      <p id="frame-description"></p>
       <a class="frame-still" data-open-shot="" href="/site/stills/skybridge.webp"
-        ><span data-zh="查看游戏截图">View still</span><span aria-hidden="true">↗</span></a
+        ><span data-zh="全幅截图">Full-size still</span><span aria-hidden="true">↗</span></a
       >
     </div>
+    <dl class="frame-facts">
+      <div>
+        <dt data-zh="地点">Location</dt>
+        <dd data-field="place"></dd>
+      </div>
+      <div>
+        <dt data-zh="玩法">Mode</dt>
+        <dd data-field="mode"></dd>
+      </div>
+    </dl>
     <nav class="frame-pagination" aria-label="Browse recordings" data-zh-label="浏览录像">
       <a class="frame-adjacent" data-jump="previous"
         ><span class="frame-direction"
-          ><span aria-hidden="true">←</span><span data-zh="上一段">Previous recording</span></span
+          ><span aria-hidden="true">←</span><span data-zh="上一段">Previous</span></span
         ><span class="frame-link-name"></span
       ></a>
       <div class="frame-ends">
@@ -60,7 +74,7 @@
       </div>
       <a class="frame-adjacent" data-jump="next"
         ><span class="frame-direction"
-          ><span data-zh="下一段">Next recording</span><span aria-hidden="true">→</span></span
+          ><span data-zh="下一段">Next</span><span aria-hidden="true">→</span></span
         ><span class="frame-link-name"></span
       ></a>
     </nav>

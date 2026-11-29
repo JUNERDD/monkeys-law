@@ -24,7 +24,7 @@
   cursor: pointer;
 }
 .fighter-picker button:is([aria-selected='true'], :hover) {
-  border-top-color: var(--ink);
+  border-top-color: var(--accent);
   color: var(--ink);
 }
 .fighter-picker button:focus-visible {
@@ -52,7 +52,7 @@
   min-height: clamp(19rem, 32vw, 34rem);
   margin: 0;
   place-items: center;
-  background: #f6f6f4;
+  background: radial-gradient(ellipse at center, var(--raised), var(--surface) 73%);
 }
 .fighter-portrait img {
   display: block;
@@ -64,7 +64,7 @@
   position: absolute;
   right: 0.9rem;
   bottom: 0.7rem;
-  color: #53544f;
+  color: var(--muted);
   font: 400 0.72rem/1.25 var(--sans);
 }
 .fighter-notes {

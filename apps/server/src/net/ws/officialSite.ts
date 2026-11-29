@@ -3,6 +3,7 @@ import { open, readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { renderRecordings } from './officialRecordings.js';
 
 const siteDirectory = new URL('../../../public/site/', import.meta.url);
 const homeLayout = new URL('index.html', siteDirectory);
@@ -50,7 +51,9 @@ async function readHomepage() {
     ),
   ]);
   const body = Buffer.from(
-    sections.reduce((html, [slot, section]) => html.replace(slot, () => section), index),
+    renderRecordings(
+      sections.reduce((html, [slot, section]) => html.replace(slot, () => section), index),
+    ),
   );
   const etag = `W/"${createHash('sha256').update(body).digest('base64url')}"`;
   cachedHome = { version, body, etag };

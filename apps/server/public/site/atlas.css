@@ -29,8 +29,8 @@
   color: var(--muted);
   font: 400 clamp(0.88rem, 1vw, 1rem) / 1.48 var(--sans);
 }
-.manual-view :where(a, button, input, [tabindex]):focus-visible {
-  outline: 2px solid var(--ink);
+.manual-view :where(a, button, input, [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 .atlas-layout {
@@ -88,17 +88,18 @@
 .atlas-pin::before {
   width: 0.86rem;
   height: 0.86rem;
-  border: 2px solid white;
+  border: 2px solid var(--ink);
   border-radius: 50%;
-  background: #171717;
-  box-shadow: 0 0 0 1px #282828;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--paper);
   content: '';
 }
 .atlas-pin[aria-current='location']::before {
   box-shadow:
-    0 0 0 2px #171717,
-    0 0 0 4px white;
-  background: #121212;
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--accent);
+  background: var(--accent);
+  border-color: var(--paper);
 }
 .atlas-pin span {
   position: absolute;
@@ -107,8 +108,9 @@
   width: max-content;
   max-width: 13rem;
   padding: 0.25rem 0.45rem;
-  color: #1a1a1a;
-  background: #fff;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
   font: 500 0.72rem/1.2 var(--sans);
   opacity: 0;
   pointer-events: none;
@@ -161,7 +163,7 @@
   white-space: nowrap;
 }
 .atlas-stops a:is([aria-selected='true'], :hover) {
-  border-top-color: var(--ink);
+  border-top-color: var(--accent);
   color: var(--ink);
 }
 .atlas-stops a:focus-visible {
@@ -191,6 +193,8 @@
 .atlas-shot img {
   aspect-ratio: 16 / 9;
   height: auto;
+  object-fit: contain;
+  background: var(--surface);
 }
 .atlas-open {
   display: flex;

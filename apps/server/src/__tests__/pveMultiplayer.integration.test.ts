@@ -1710,14 +1710,18 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     for (const section of ['cinema', 'wishes', 'fighters', 'gallery', 'frame', 'about', 'atlas']) {
       expect(html).toMatch(new RegExp(`<section\\b[^>]*\\bid="${section}"`));
     }
-    expect(html).not.toContain('<!-- site:');
+    expect(html).not.toMatch(/<!-- (?:site|recordings):/);
     const homeFrames = [...html.matchAll(/<a\b[^>]*\bclass="reel-frame"[^>]*>/g)].map(([tag]) => ({
       cell: Number(/data-cell="(\d+)"/.exec(tag)?.[1]),
       slug: /data-frame="([a-z0-9-]+)"/.exec(tag)?.[1],
     }));
-    expect(homeFrames.map(({ cell }) => cell).sort((a, b) => a - b)).toEqual([
-      0, 1, 2, 3, 4, 5, 6, 7,
-    ]);
+    expect(homeFrames.map(({ cell }) => cell).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 16 }, (_, index) => index),
+    );
+    const galleryFrames = [...html.matchAll(/<a\b[^>]*\bclass="gallery-shot"[^>]*>/g)].map(
+      ([tag]) => /data-frame="([a-z0-9-]+)"/.exec(tag)?.[1],
+    );
+    expect(galleryFrames).toEqual(homeFrames.map(({ slug }) => slug));
     expect(new Set(homeFrames.map(({ slug }) => slug)).size).toBe(homeFrames.length);
     const previews = [
       '/site/motion/reel-wide.mp4',
@@ -1729,7 +1733,9 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
       expect(preview.status, path).toBe(200);
       expect(preview.headers.get('content-type')).toBe('video/mp4');
     }
-    const assets = [...html.matchAll(/(?:src|href)="(\/site\/[^"]+)"/g)].map((match) => match[1]!);
+    const assets = [...html.matchAll(/(?:src|href|data-poster)="(\/site\/[^"]+)"/g)].map(
+      (match) => match[1]!,
+    );
     expect(assets.some((path) => new URL(path, baseUrl).pathname.endsWith('.css'))).toBe(true);
     for (const path of new Set(assets)) {
       const asset = await fetch(baseUrl + path, { method: 'HEAD' });

@@ -1,10 +1,10 @@
-import { initDesk } from './desk.js?v=4';
-import { initReel } from './reel.js?v=4';
-import { initAtlas } from './atlas.js?v=4';
-import { initGallery } from './gallery.js?v=4';
-import { fighterChinese, initFighters } from './fighters.js?v=4';
-import { initNavigation, initFilm } from './navigation.js?v=4';
-import { initWishes, wishChinese } from './wishes.js?v=4';
+import { initDesk } from './desk.js?v=5';
+import { initReel } from './reel.js?v=5';
+import { initAtlas } from './atlas.js?v=5';
+import { initGallery } from './gallery.js?v=5';
+import { fighterChinese, initFighters } from './fighters.js?v=5';
+import { initNavigation, initFilm } from './navigation.js?v=5';
+import { initWishes, wishChinese } from './wishes.js?v=5';
 
 const dictionary = { ...fighterChinese, ...wishChinese };
 const fields = [

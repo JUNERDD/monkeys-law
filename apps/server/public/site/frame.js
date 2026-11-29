@@ -1,30 +1,12 @@
-const places = {
-  bamboo: ['Whispering Bamboo', '听风翠竹圣境'],
-  foundry: ['Magma Foundry', '熔岩锻炉'],
-  skybridge: ['Six Lantern Bridges', '六界星灯桥'],
-  glacier: ['Frostpeak Glacier', '霜峰冰川'],
-  arcade: ['Neon Arcade', '霓虹街机顶'],
-  kingdom: ['Shattered Kingdom', '碎冠王国'],
-  oakhaven: ['Oakhaven', '橡港边境镇'],
-};
-
-const modes = {
-  skybridge: ['Chapter 18 dialogue', '第十八章剧情'],
-  'arcade-hammer': ['Four-fighter free-for-all', '四人混战'],
-  'oakhaven-smithy': ['Town exploration', '城镇探索'],
-  'frostpeak-titan': ['Solo boss fight', '单人首领战'],
-  'bamboo-break': ['Four-fighter free-for-all', '四人混战'],
-  'foundry-party': ['Three-player online co-op', '三人联机合作'],
-  'kingdom-map': ['Overworld navigation', '王国地图探索'],
-  'frost-lightning': ['Enemy wave', '战役遭遇战'],
-};
+import { initPlayerControls } from './frame-controls.js?v=5';
 
 function localized(pair) {
   return pair[document.documentElement.lang.startsWith('zh') ? 1 : 0];
 }
 
 export function modeName(clip) {
-  return localized(modes[clip.slug]);
+  const data = clip.node.dataset;
+  return localized([data.mode, data.modeZh]);
 }
 
 export function runtimeText(value) {
@@ -41,7 +23,6 @@ export function initFrames(clips, filteredClips) {
   const title = view.querySelector('#frame-title');
   const description = view.querySelector('#frame-description');
   const still = view.querySelector('.frame-still');
-  const runtime = view.querySelector('[data-field="duration"]');
   const links = [...view.querySelectorAll('[data-jump]')];
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let sequence = clips;
@@ -49,29 +30,20 @@ export function initFrames(clips, filteredClips) {
   let resume = false;
   let blocked = false;
   let inView = false;
+  const refreshControls = initPlayerControls(film);
   const shouldPause = () => document.hidden || lightbox.open || !inView;
-
-  function updateDuration() {
-    const value = Number.isFinite(film.duration)
-      ? film.duration
-      : Number(current?.node.dataset.duration);
-    if (!value) {
-      runtime.textContent = '—';
-      return;
-    }
-    runtime.textContent = runtimeText(value);
-  }
 
   function refresh() {
     if (!current) return;
+    refreshControls(current.node.dataset.audio === 'true', Number(current.node.dataset.duration));
     title.textContent = current.name.textContent;
     description.textContent = current.poster.alt;
-    view.querySelector('[data-field="place"]').textContent = localized(
-      places[current.node.dataset.place],
-    );
+    const data = current.node.dataset;
+    view.querySelector('[data-field="place"]').textContent = localized([
+      data.placeEn,
+      data.placeZh,
+    ]);
     view.querySelector('[data-field="mode"]').textContent = modeName(current);
-    view.querySelector('[data-field="category"]').textContent = current.kind.textContent;
-    updateDuration();
     const next = sequence.indexOf(current);
     view.querySelector('.frame-position').textContent = `${next + 1} / ${sequence.length}`;
     const targets = {
@@ -139,7 +111,7 @@ export function initFrames(clips, filteredClips) {
       current = clip;
       still.dataset.openShot = clip.node.dataset.still ?? clip.slug;
       still.href = '/site/stills/' + still.dataset.openShot + '.webp';
-      film.poster = '/site/posters/' + clip.slug + '.webp';
+      film.poster = clip.node.dataset.poster;
       blocked = shouldPause();
       resume = !reduced.matches && !navigator.connection?.saveData;
       film.autoplay = resume && !blocked;
@@ -154,6 +126,5 @@ export function initFrames(clips, filteredClips) {
   });
   screen.observe(film);
   document.addEventListener('visibilitychange', playbackGate);
-  film.addEventListener('loadedmetadata', updateDuration);
   return { refresh, playbackGate };
 }

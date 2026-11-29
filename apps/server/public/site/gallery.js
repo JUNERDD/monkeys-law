@@ -1,5 +1,5 @@
-import { initFrames, modeName, runtimeText } from './frame.js';
-import { initStillViewer } from './stills.js';
+import { initFrames, modeName, runtimeText } from './frame.js?v=5';
+import { initStillViewer } from './stills.js?v=5';
 
 function indexPlayback(gallery, body, clips, currentList) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -71,7 +71,7 @@ function indexPlayback(gallery, body, clips, currentList) {
     playing = clip;
     slot = anchor;
     anchor.append(video);
-    video.src = '/site/loops/' + clip.slug + '.mp4';
+    video.src = '/site/loops/' + clip.slug + '.mp4?v=5';
     video.play().catch(() => {});
   }
 
@@ -148,7 +148,6 @@ export function initGallery() {
       mode,
       slug: node.dataset.frame,
       media: node.getAttribute('href'),
-      kind: node.querySelector('.gallery-kind'),
       poster: node.querySelector('img'),
       plate: node.querySelector('.index-plate'),
     };
@@ -194,6 +193,7 @@ export function initGallery() {
     refresh();
   }
 
+  count.hidden = false;
   formats.hidden = false;
   filters.hidden = false;
   formats.addEventListener('click', (event) => {

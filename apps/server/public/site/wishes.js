@@ -1,6 +1,6 @@
 export const wishChinese = {
   wishHeading: '许愿台',
-  wishIntro: '选一个愿望，看看裁判如何把它施加给场上所有人。这三条判例均来自游戏的内置牌组。',
+  wishIntro: '裁判牌组中的三条规则。',
   wishLegend: '选择一个愿望',
   wishMoon: '让我跳得更高。',
   wishAnvils: '给我来点空中支援。',
@@ -8,12 +8,11 @@ export const wishChinese = {
   wishStamp: '猴爪裁决',
   wishReplay: '重播',
   wishMoonTitle: '月球弹跳狂潮',
-  wishMoonText:
-    '全场重力减弱，每位斗士都能跳得更高。飘到场边时，对手只需再补一击，就能把你打出擂台。',
+  wishMoonText: '低重力让所有斗士跳得更高。在场边挨上一击，就可能飞出擂台。',
   wishAnvilsTitle: '天降铁砧雨',
-  wishAnvilsText: '铁砧从天而降，可能一击砸断你和对手脚下的桥。',
+  wishAnvilsText: '铁砧从天而降，能把双方脚下的桥一击砸断。',
   wishPinballTitle: '弹球牢笼护墙',
-  wishPinballText: '护墙把斗士弹回场内。碰到四枚弹柱中的任何一枚，就会被弹向擂台另一侧。',
+  wishPinballText: '护墙把斗士弹回场内，四枚弹柱让他们在擂台间反弹。',
 };
 
 const bouts = {

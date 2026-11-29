@@ -1,10 +1,31 @@
 .frame-page {
-  padding-block: clamp(4.1rem, 7.2vw, 8rem) clamp(3.5rem, 7vw, 8rem);
+  --frame-pad: clamp(0.6rem, 1.8vw, 2rem);
+  padding-block: var(--frame-pad) clamp(3.5rem, 7vw, 8rem);
   color: var(--ink);
   background: var(--paper);
   font-family: var(--sans);
 }
-.frame-kicker,
+.frame-screen {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100svh - var(--header-height) - var(--frame-pad) - 0.75rem);
+}
+.frame-head {
+  display: flex;
+  align-items: baseline;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.15rem clamp(0.9rem, 2.5vw, 3rem);
+  padding-bottom: clamp(0.45rem, 1.25vw, 1.35rem);
+}
+.frame-player {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  container-type: size;
+}
 .frame-direction,
 .frame-position,
 .frame-ends a,
@@ -13,39 +34,33 @@
   font: 450 0.78rem/1.3 var(--sans);
 }
 .frame-head .page-heading {
-  max-width: 18ch;
-  margin: 0.75rem 0 0;
+  min-width: 0;
+  margin: 0;
   color: var(--ink);
-  font: 500 clamp(3.1rem, 7.3vw, 8rem) / 0.94 var(--display);
-  letter-spacing: -0.073em;
+  font: 500 clamp(1.8rem, 3.65vw, 4.2rem) / 1.04 var(--display);
+  letter-spacing: -0.065em;
   text-wrap: balance;
 }
 :lang(zh) .frame-head .page-heading {
   line-height: 1.04;
   letter-spacing: -0.05em;
 }
-.frame-notes {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
-  align-items: start;
-  gap: clamp(1.5rem, 4.5vw, 5rem);
-  margin-block: clamp(4.4rem, 11vw, 12rem) clamp(2rem, 3.3vw, 4rem);
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--line);
-}
 .frame-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.1rem 0.8rem;
-  max-width: 35rem;
-  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem clamp(1.1rem, 4vw, 4rem);
+  margin: 0 0 1rem;
+}
+.frame-facts div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
 }
 .frame-facts dd {
-  margin: 0.28rem 0 0;
+  margin: 0;
   color: var(--ink);
   font: 500 0.85rem/1.3 var(--sans);
 }
-.frame-facts [data-field='duration'],
 .frame-position {
   font-variant-numeric: tabular-nums;
 }
@@ -58,10 +73,11 @@
 #frame-film {
   display: block;
   width: 100%;
+  width: min(100cqw, calc(100cqh * 16 / 9));
   height: auto;
   aspect-ratio: 16 / 9;
   object-fit: contain;
-  background: #171717;
+  background: var(--surface);
 }
 .frame-under {
   display: flex;
@@ -69,8 +85,9 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 0.75rem;
-  padding-block: 0.3rem;
+  padding-block: 0.7rem;
 }
+.frame-index-link,
 .frame-under a,
 .frame-direction,
 .frame-ends,
@@ -80,12 +97,14 @@
   align-items: center;
   gap: 0.4rem;
 }
+.frame-index-link,
 .frame-under a,
 .frame-ends a {
   min-height: 2.75rem;
   color: inherit;
   font: 500 0.82rem/1.2 var(--sans);
 }
+.frame-index-link:hover,
 .frame-under a:hover,
 .frame-ends a:hover,
 .frame-adjacent:hover .frame-link-name {
@@ -153,12 +172,6 @@
 .index-archive[open] .archive-marker::before {
   content: '−';
 }
-.archive-edition {
-  margin: 0 0 0.35rem;
-  color: var(--muted);
-  font: 450 0.78rem/1.3 var(--sans);
-  font-variant-numeric: tabular-nums;
-}
 .archive-grid {
   padding-block: 0.55rem 2rem;
 }
@@ -166,9 +179,9 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  background: #eee;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: var(--surface);
 }
 .archive-shot > .gallery-name,
 .archive-shot > .gallery-kind {
@@ -189,8 +202,8 @@
   padding: clamp(0.55rem, 1.3vw, 1.5rem);
   overflow: auto;
   border: 0;
-  color: #171717;
-  background: #fafaf8;
+  color: var(--ink);
+  background: var(--paper);
 }
 #gallery-viewer[open] {
   display: grid;
@@ -198,7 +211,7 @@
   gap: clamp(0.55rem, 1.1vw, 1.25rem);
 }
 #gallery-viewer::backdrop {
-  background: #fafaf8;
+  background: var(--paper);
 }
 html:has(#gallery-viewer[open]) {
   overflow: hidden;
@@ -221,15 +234,17 @@ html:has(#gallery-viewer[open]) {
   min-width: 2.75rem;
   min-height: 2.75rem;
   padding: 0.35rem 0.8rem;
-  border: 1px solid #d1d2ce;
+  border: 1px solid var(--line);
   border-radius: 2rem;
-  color: #171717;
+  color: var(--ink);
   background: transparent;
   font: 500 0.87rem/1 var(--sans);
   cursor: pointer;
 }
 #gallery-viewer button:hover {
-  background: #e9e9e5;
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--raised);
 }
 .gallery-dismiss span:last-child,
 .gallery-viewer-turn span {
@@ -254,25 +269,13 @@ html:has(#gallery-viewer[open]) {
 .gallery-viewer-bottom p {
   max-width: 76ch;
   margin: 0.25rem 0 0;
-  color: #60615e;
+  color: var(--muted);
 }
 .gallery-viewer-turn {
   flex: none;
   gap: 0.3rem;
 }
-@media (max-width: 50rem) {
-  .frame-notes {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.5rem;
-  }
-}
 @media (max-width: 38rem) {
-  .frame-page {
-    padding-top: 3.75rem;
-  }
-  .frame-notes {
-    margin-block: 3.3rem 1.55rem;
-  }
   .frame-pagination {
     grid-template-columns: 1fr 1fr;
     row-gap: 0.4rem;

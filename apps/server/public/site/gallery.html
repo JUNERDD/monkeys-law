@@ -2,28 +2,21 @@
   <div class="shell">
     <header class="index-heading">
       <h1 id="gallery-title" class="page-heading" data-zh="录像库">Recordings</h1>
-      <div class="index-guide">
-        <div class="index-guide-controls">
-          <button type="button" class="index-toggle" hidden>
-            <span class="pause-preview" data-zh="暂停预览">Pause previews</span>
-            <span class="play-preview" data-zh="播放预览" hidden>Play previews</span>
-          </button>
-          <div
-            class="index-formats"
-            role="group"
-            aria-label="Recordings layout"
-            data-zh-label="录像库布局"
-            hidden
-          >
-            <button data-format="grid" type="button" aria-pressed="true" data-zh="网格">
-              Grid
-            </button>
-            <button data-format="list" type="button" aria-pressed="false" data-zh="列表">
-              List
-            </button>
-          </div>
+      <div class="index-guide-controls">
+        <button type="button" class="index-toggle" hidden>
+          <span class="pause-preview" data-zh="暂停预览">Pause previews</span>
+          <span class="play-preview" data-zh="播放预览" hidden>Play previews</span>
+        </button>
+        <div
+          class="index-formats"
+          role="group"
+          aria-label="Recordings layout"
+          data-zh-label="录像库布局"
+          hidden
+        >
+          <button data-format="grid" type="button" aria-pressed="true" data-zh="网格">Grid</button>
+          <button data-format="list" type="button" aria-pressed="false" data-zh="列表">List</button>
         </div>
-        <p data-zh="选一段游戏录像，观看完整画幅。">Select a recording to watch the full frame.</p>
       </div>
     </header>
     <div class="index-tools">
@@ -35,7 +28,7 @@
         hidden
       >
         <button type="button" data-filter="all" aria-pressed="true">
-          <span data-zh="全部">All</span><span class="index-total" aria-hidden="true">8</span>
+          <span data-zh="全部">All</span>
         </button>
         <button type="button" data-filter="campaign" aria-pressed="false" data-zh="战役">
           Campaign
@@ -45,215 +38,20 @@
           Journey
         </button>
       </div>
-      <span class="gallery-count" role="status" data-zh="8 段录像">8 recordings</span>
+      <span class="gallery-count" role="status" hidden></span>
     </div>
     <div class="index-body" data-format="grid">
       <div class="gallery-grid" id="gallery-grid">
-        <a
-          class="gallery-shot"
-          data-frame="skybridge"
-          data-still="skybridge-council"
-          data-duration="8.25"
-          data-category="journey"
-          data-place="skybridge"
-          href="/site/clips/skybridge.mp4"
-        >
-          <figure>
-            <span class="index-plate"
-              ><img
-                src="/site/plates/skybridge.webp"
-                alt="Solenne speaks beneath a citadel suspended in the clouds at the opening of the Six Lantern Bridges chapter."
-                data-zh-alt="六界星灯桥章节开场，索蕾恩在云海中的悬空城堡前讲述即将到来的战斗。"
-                width="800"
-                height="500"
-                loading="lazy"
-            /></span>
-            <figcaption>
-              <span class="gallery-name" data-zh="六界星灯桥">Six Lantern Bridges</span
-              ><small class="gallery-kind" data-zh="旅途">Journey</small>
-            </figcaption>
-          </figure>
-        </a>
-        <a
-          class="gallery-shot"
-          data-frame="bamboo-break"
-          data-duration="7.29"
-          data-category="arena"
-          data-place="bamboo"
-          href="/site/clips/bamboo-break.mp4"
-        >
-          <figure>
-            <span class="index-plate"
-              ><img
-                src="/site/plates/bamboo-break.webp"
-                alt="Fighters trade places across the bridge and leap between stone ledges deep in the bamboo grove."
-                data-zh-alt="斗士在竹林深处争夺桥面，穿过断口，在石台之间腾跃。"
-                width="800"
-                height="500"
-                loading="lazy"
-            /></span>
-            <figcaption>
-              <span class="gallery-name" data-zh="听风翠竹圣境">Whispering Bamboo</span
-              ><small class="gallery-kind" data-zh="竞技">Arena</small>
-            </figcaption>
-          </figure>
-        </a>
-        <a
-          class="gallery-shot"
-          data-frame="foundry-party"
-          data-still="foundry-uppercut"
-          data-duration="11.75"
-          data-category="campaign"
-          data-place="foundry"
-          href="/site/clips/foundry-party.mp4"
-        >
-          <figure>
-            <span class="index-plate"
-              ><img
-                src="/site/plates/foundry-party.webp"
-                alt="Three players surround Forgemaster Cinder Ignis in Chapter 9. Lightning and close-range strikes converge on the boss."
-                data-zh-alt="第九章中，三名玩家在熔炉合围余烬锻炉主·伊格尼斯。电光与近身连击一齐落向首领。"
-                width="800"
-                height="500"
-                loading="lazy"
-            /></span>
-            <figcaption>
-              <span class="gallery-name" data-zh="围攻余烬锻炉主">The Forgemaster</span
-              ><small class="gallery-kind" data-zh="战役">Campaign</small>
-            </figcaption>
-          </figure>
-        </a>
-        <a
-          class="gallery-shot"
-          data-frame="kingdom-map"
-          data-still="kingdom-foothills"
-          data-duration="7.96"
-          data-category="journey"
-          data-place="kingdom"
-          href="/site/clips/kingdom-map.mp4"
-        >
-          <figure>
-            <span class="index-plate"
-              ><img
-                src="/site/plates/kingdom-map.webp"
-                alt="Select Oakhaven on the expedition map, zoom in and trace the routes into the surrounding kingdom."
-                data-zh-alt="选中王国全图上的橡港，放大并拖动地图，看清通往各地的行军路线。"
-                width="800"
-                height="500"
-                loading="lazy"
-            /></span>
-            <figcaption>
-              <span class="gallery-name" data-zh="碎冠王国全图">The kingdom map</span
-              ><small class="gallery-kind" data-zh="旅途">Journey</small>
-            </figcaption>
-          </figure>
-        </a>
-        <a
-          class="gallery-shot"
-          data-frame="arcade-hammer"
-          data-duration="6.25"
-          data-category="arena"
-          data-place="arcade"
-          href="/site/clips/arcade-hammer.mp4"
-        >
-          <figure>
-            <span class="index-plate"
-              ><img
-                src="/site/plates/arcade-hammer.webp"
-                alt="Four rivals brawl on the Neon Arcade rooftops. An aerial spike lands above the main platform and lightning sweeps the arena."
-                data-zh-alt="四名斗士在霓虹街机顶交手，空中扣杀落向平台，雷柱随后扫过擂台。"
-                width="800"
-                height="500"
-                loading="lazy"
-            /></span>
-            <figcaption>
-              <span class="gallery-name" data-zh="霓虹街机顶">Neon Arcade</span
-              ><small class="gallery-kind" data-zh="竞技">Arena</small>
-            </figcaption>
-          </figure>
-        </a>
-        <a
-          class="gallery-shot"
-          data-frame="oakhaven-smithy"
-          data-still="oakhaven-anvil"
-          data-duration="8.75"
-          data-category="journey"
-          data-place="oakhaven"
-          href="/site/clips/oakhaven-smithy.mp4"
-        >
-          <figure>
-            <span class="index-plate"
-              ><img
-                src="/site/plates/oakhaven-smithy.webp"
-                alt="Bramble walks east through Oakhaven past the townsfolk toward Gorim’s open-air anvil."
-                data-zh-alt="莓刃骑士沿橡港边境镇的街道向东，穿过街坊，走向戈林的露天锻砧。"
-                width="800"
-                height="500"
-                loading="lazy"
-            /></span>
-            <figcaption>
-              <span class="gallery-name" data-zh="戈林的锻坊">Gorim’s smithy</span
-              ><small class="gallery-kind" data-zh="旅途">Journey</small>
-            </figcaption>
-          </figure>
-        </a>
-        <a
-          class="gallery-shot"
-          data-frame="frostpeak-titan"
-          data-duration="7.88"
-          data-category="campaign"
-          data-place="glacier"
-          href="/site/clips/frostpeak-titan.mp4"
-        >
-          <figure>
-            <span class="index-plate"
-              ><img
-                src="/site/plates/frostpeak-titan.webp"
-                alt="Titan Cryovex closes in on a lone fighter across the frozen floor of Frostpeak Glacier."
-                data-zh-alt="霜峰冰川上，极寒巨像克里奥维克斯踏过冰面，逼近独自迎战的斗士。"
-                width="800"
-                height="500"
-                loading="lazy"
-            /></span>
-            <figcaption>
-              <span class="gallery-name" data-zh="极寒巨像">Titan Cryovex</span
-              ><small class="gallery-kind" data-zh="战役">Campaign</small>
-            </figcaption>
-          </figure>
-        </a>
-        <a
-          class="gallery-shot"
-          data-frame="frost-lightning"
-          data-duration="7.50"
-          data-category="campaign"
-          data-place="glacier"
-          href="/site/clips/frost-lightning.mp4"
-        >
-          <figure>
-            <span class="index-plate"
-              ><img
-                src="/site/plates/frost-lightning.webp"
-                alt="Bolts of lightning cut across the glacier as the fighters clear a wave under a shower of green projectiles."
-                data-zh-alt="雷光劈过冰面，斗士在绿色弹雨中迎击守军，清理这一波敌人。"
-                width="800"
-                height="500"
-                loading="lazy"
-            /></span>
-            <figcaption>
-              <span class="gallery-name" data-zh="冰原交锋">Crossfire on the ice</span
-              ><small class="gallery-kind" data-zh="战役">Campaign</small>
-            </figcaption>
-          </figure>
-        </a>
+        <!-- recordings:gallery -->
       </div>
       <aside class="index-preview" aria-hidden="true">
-        <span class="index-preview-plate"><img alt="" width="800" height="500" /></span>
+        <span class="index-preview-plate"><img alt="" width="800" height="450" /></span>
         <p></p>
       </aside>
     </div>
     <details class="index-archive">
       <summary>
-        <span data-zh="实机截图">In-game stills</span><span>(20)</span
+        <span data-zh="实机截图">In-game stills</span><span class="archive-count"></span
         ><span class="archive-marker" aria-hidden="true"></span>
       </summary>
       <!-- site:stills -->
