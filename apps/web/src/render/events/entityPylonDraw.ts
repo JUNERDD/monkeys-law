@@ -1,10 +1,97 @@
+import { getPlatformSurfaceYAtX } from '@monkeys-law/shared';
 import { CEL_INK } from '../arenaTheme.js';
-import type { EntitySilhouetteDrawer } from './eventCommon.js';
+import type { ColumnSilhouetteDrawer } from './eventColumnSurface.js';
+import { findPylonSupport, PYLON_FOOT_HEIGHT } from './pylonSupport.js';
 
 const BRASS = '#D9A45D';
 const SHADE = '#8B603C';
 
-export const drawTeslaPylonSilhouette: EntitySilhouetteDrawer = (
+function drawGroundShoe(ctx: CanvasRenderingContext2D): void {
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 2.8;
+  ctx.fillStyle = SHADE;
+  ctx.beginPath();
+  ctx.moveTo(-19, -1);
+  ctx.quadraticCurveTo(-22, -1, -20, -5);
+  ctx.lineTo(-15, -8);
+  ctx.lineTo(-13, -13);
+  ctx.lineTo(-8, -13);
+  ctx.lineTo(-8, -18);
+  ctx.quadraticCurveTo(0, -15, 8, -18);
+  ctx.lineTo(9, -13);
+  ctx.lineTo(14, -13);
+  ctx.lineTo(16, -8);
+  ctx.lineTo(21, -5);
+  ctx.lineTo(20, -1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = BRASS;
+  ctx.beginPath();
+  ctx.moveTo(-18, -5);
+  ctx.lineTo(-13, -10);
+  ctx.lineTo(13, -10);
+  ctx.lineTo(10, -7);
+  ctx.lineTo(-11, -7);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// The landing arms fold back alongside the case, leaving a copper throat for the discharge.
+function drawSuspendedDrive(ctx: CanvasRenderingContext2D, pulse: number, alpha: number): void {
+  ctx.save();
+  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = CEL_INK;
+  ctx.fillStyle = SHADE;
+  ctx.beginPath();
+  ctx.moveTo(-13, -16);
+  ctx.quadraticCurveTo(-9, -18, -6, -16);
+  ctx.quadraticCurveTo(1, -12, 9, -18);
+  ctx.lineTo(14, -14);
+  ctx.lineTo(9, -7);
+  ctx.quadraticCurveTo(4, -2, -3, -4);
+  ctx.quadraticCurveTo(-9, -6, -13, -16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = BRASS;
+  ctx.beginPath();
+  ctx.moveTo(-14, -20);
+  ctx.quadraticCurveTo(-19, -18, -14, -10);
+  ctx.lineTo(-8, -8);
+  ctx.lineTo(-11, -12);
+  ctx.closePath();
+  ctx.moveTo(13, -19);
+  ctx.quadraticCurveTo(18, -17, 15, -11);
+  ctx.lineTo(9, -7);
+  ctx.lineTo(12, -13);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  const reach = 9 + pulse * 3;
+  ctx.globalAlpha = alpha * (0.82 + 0.12 * pulse);
+  ctx.fillStyle = '#469F9A';
+  ctx.beginPath();
+  ctx.moveTo(-5, -6);
+  ctx.quadraticCurveTo(-2, -2, 2, -5);
+  ctx.quadraticCurveTo(3, -2, -1, 2);
+  ctx.quadraticCurveTo(-3, 5, 1 + pulse * 2, reach);
+  ctx.quadraticCurveTo(-5, 6, -4, 2);
+  ctx.quadraticCurveTo(-1, -2, -5, -6);
+  ctx.fill();
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = '#D0F4D4';
+  ctx.beginPath();
+  ctx.moveTo(-4, -4);
+  ctx.quadraticCurveTo(1, -3, -1.5, 0);
+  ctx.moveTo(4, -5);
+  ctx.quadraticCurveTo(6 + pulse, -3, 4, 1 + pulse * 1.8);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export const drawTeslaPylonSilhouette: ColumnSilhouetteDrawer = (
   ctx,
   ent,
   r,
@@ -12,18 +99,18 @@ export const drawTeslaPylonSilhouette: EntitySilhouetteDrawer = (
   alpha,
   _scale,
   _viewport,
-  _renderY,
+  renderY = ent.y,
   groundOffsetY,
+  _piercesPlatform,
+  scene,
 ) => {
   const w = ent.w ?? r * 2.12;
   const h = ent.h ?? r * 2.44;
-  const foot = h * 0.46;
-  const nearFloor =
-    groundOffsetY !== undefined &&
-    Math.abs(ent.rotation ?? 0) < 0.0005 &&
-    Math.abs(groundOffsetY - foot) <= Math.min(7, h * 0.12);
+  const foot = h * PYLON_FOOT_HEIGHT;
+  const support = findPylonSupport(ent, renderY, w, h, groundOffsetY, scene?.arena.platforms);
+  const pulse = Math.sin(time * 9 + ent.x * 0.04);
   ctx.save();
-  ctx.translate(0, nearFloor ? groundOffsetY : foot);
+  ctx.translate(0, foot);
   ctx.scale(w / 48, h / 56);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
@@ -78,34 +165,20 @@ export const drawTeslaPylonSilhouette: EntitySilhouetteDrawer = (
     ctx.quadraticCurveTo(-2, y + 3, 8, y - 1);
     ctx.stroke();
   }
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.8;
-  ctx.fillStyle = SHADE;
-  ctx.beginPath();
-  ctx.moveTo(-19, -1);
-  ctx.quadraticCurveTo(-22, -1, -20, -5);
-  ctx.lineTo(-15, -8);
-  ctx.lineTo(-13, -13);
-  ctx.lineTo(-8, -13);
-  ctx.lineTo(-8, -18);
-  ctx.quadraticCurveTo(0, -15, 8, -18);
-  ctx.lineTo(9, -13);
-  ctx.lineTo(14, -13);
-  ctx.lineTo(16, -8);
-  ctx.lineTo(21, -5);
-  ctx.lineTo(20, -1);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = BRASS;
-  ctx.beginPath();
-  ctx.moveTo(-18, -5);
-  ctx.lineTo(-13, -10);
-  ctx.lineTo(13, -10);
-  ctx.lineTo(10, -7);
-  ctx.lineTo(-11, -7);
-  ctx.closePath();
-  ctx.fill();
+  if (support === undefined) {
+    drawSuspendedDrive(ctx, pulse, alpha);
+  } else {
+    const contact =
+      typeof support === 'number' ? support : getPlatformSurfaceYAtX(support, ent.x) - renderY;
+    ctx.save();
+    ctx.translate(0, (contact - foot) * (56 / h));
+    if (typeof support !== 'number' && support.tilt) {
+      const slope = getPlatformSurfaceYAtX(support, ent.x + 1) - (renderY + contact);
+      ctx.rotate(Math.atan(slope * (w / 48) * (56 / h)));
+    }
+    drawGroundShoe(ctx);
+    ctx.restore();
+  }
   ctx.strokeStyle = '#F2D08A';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
@@ -115,7 +188,6 @@ export const drawTeslaPylonSilhouette: EntitySilhouetteDrawer = (
   ctx.quadraticCurveTo(-1, -18, 7, -21);
   ctx.stroke();
 
-  const pulse = Math.sin(time * 9 + ent.x * 0.04);
   ctx.globalAlpha = alpha * (0.77 + 0.18 * pulse);
   ctx.fillStyle = '#C2F6E7';
   ctx.beginPath();

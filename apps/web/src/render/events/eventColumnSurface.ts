@@ -7,7 +7,11 @@ import type { EntitySilhouetteDrawer } from './eventCommon.js';
 
 export type ColumnSurfaceScene = Pick<ServerSnapshot, 'arena' | 'arenaEvents' | 'zones'>;
 export type ColumnSilhouetteDrawer = (
-  ...args: [...Parameters<EntitySilhouetteDrawer>, piercesPlatform?: boolean]
+  ...args: [
+    ...Parameters<EntitySilhouetteDrawer>,
+    piercesPlatform?: boolean,
+    scene?: ColumnSurfaceScene,
+  ]
 ) => void;
 
 export function getColumnSurfaceOffset(

@@ -325,6 +325,7 @@ export function drawEventOrModEntity(
           renderY,
           groundOffsetY,
           groundOffsetY !== undefined && (laneY === undefined || groundOffsetY !== laneY - safeY),
+          scene,
         );
       }
     } finally {
