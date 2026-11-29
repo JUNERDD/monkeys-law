@@ -1,5 +1,6 @@
 export function initDesk() {
   const desk = document.querySelector('.desk');
+  const stage = document.querySelector('.work-stage');
   const transport = desk.querySelector('.transport');
   const counter = desk.querySelector('.transport-counter');
   const title = desk.querySelector('.cue-title');
@@ -7,6 +8,7 @@ export function initDesk() {
   const track = desk.querySelector('.cue-track');
   const toggle = desk.querySelector('.reel-toggle');
   const action = toggle.querySelector('span');
+  const controls = desk.querySelector('.reel-controls');
   const links = [...document.querySelectorAll('.work-reel a[data-frame]')];
   const buttons = links.map((link) => {
     const button = document.createElement('button');
@@ -44,15 +46,18 @@ export function initDesk() {
     toggle.setAttribute('aria-pressed', String(playing));
     action.textContent = playing
       ? zh
-        ? '暂停预览'
-        : 'Pause loops'
+        ? '暂停轮播'
+        : 'Pause carousel'
       : zh
-        ? '播放预览'
-        : 'Play loops';
+        ? '自动轮播'
+        : 'Play carousel';
+    toggle.title = action.textContent;
   }
 
   document.addEventListener('reel:current', (event) => {
     centered = event.detail;
+    const frame = links.find((link) => link.dataset.frame === centered);
+    if (frame) stage.style.setProperty('--reel-spill', frame.dataset.spill);
     refresh();
   });
   document.addEventListener('reel:inspect', (event) => {
@@ -66,8 +71,17 @@ export function initDesk() {
   toggle.addEventListener('click', () => {
     document.dispatchEvent(new CustomEvent('reel:play', { detail: !playing }));
   });
+  for (const step of controls.querySelectorAll('[data-reel-step]')) {
+    step.addEventListener('click', () => {
+      const from = links.findIndex((link) => link.dataset.frame === centered);
+      const index = (from + Number(step.dataset.reelStep) + links.length) % links.length;
+      document.dispatchEvent(
+        new CustomEvent('reel:select', { detail: links[index].dataset.frame }),
+      );
+    });
+  }
   transport.hidden = false;
-  toggle.hidden = false;
+  controls.hidden = false;
   refresh();
   return refresh;
 }

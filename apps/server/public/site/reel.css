@@ -1,36 +1,74 @@
+.work-stage {
+  container-type: size;
+}
 .work-reel {
+  --reel-slots: 3;
+  --reel-gutter: clamp(10px, 1.1vw, 20px);
+  --reel-pitch: calc(100vw / var(--reel-slots));
+  --reel-width: calc(var(--reel-pitch) - var(--reel-gutter));
+  --reel-gap: calc(var(--reel-pitch) - var(--reel-width));
   position: relative;
-  --reel-gap: clamp(9px, 0.85vw, 18px);
-  --reel-width: max(29.5vw, min(76vw, 375px));
   display: flex;
   align-items: center;
   gap: var(--reel-gap);
   width: 100%;
-  max-width: 100vw;
   height: 100%;
   min-width: 0;
   min-height: 0;
+  padding-inline: calc(var(--reel-gap) / 2);
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+  scroll-padding-inline: calc(var(--reel-gap) / 2);
   scroll-snap-type: x proximity;
+  background: #0c0d10;
+}
+@supports (width: 1cqw) {
+  .work-reel {
+    --reel-pitch: calc(100cqw / var(--reel-slots));
+    --reel-gutter: clamp(10px, 1.1cqw, 20px);
+    --reel-width: max(
+      1px,
+      min(calc(var(--reel-pitch) - var(--reel-gutter)), calc((100cqh - 12px) * 16 / 9))
+    );
+  }
+}
+@media (max-height: 32rem) {
+  .work-stage {
+    max-height: calc(100svh - var(--header-height));
+  }
+}
+@media (max-width: 999px) {
+  .work-reel {
+    --reel-slots: 2;
+  }
+}
+@media (max-width: 679px) {
+  .work-reel {
+    --reel-slots: 1;
+  }
 }
 .work-reel::-webkit-scrollbar {
   display: none;
 }
 .work-reel .reel-frame {
-  display: block;
   position: relative;
+  display: block;
   flex: 0 0 var(--reel-width);
-  aspect-ratio: 16 / 10;
-  scroll-snap-align: center;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  scroll-snap-align: start;
 }
-.reel-frame > img {
+.reel-frame > img,
+.reel-native-film {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+}
+.reel-frame > .reel-facet {
+  display: none;
 }
 .work-reel .reel-frame:focus-visible {
   outline: 2px solid currentColor;
@@ -38,6 +76,7 @@
 }
 .work-reel.reel-mapped {
   display: block;
+  padding: 0;
   overflow: clip;
   scroll-snap-type: none;
   touch-action: pan-y pinch-zoom;
@@ -69,8 +108,8 @@
   top: 0;
   left: 0;
   width: 1px;
-  height: 100%;
-  transform-origin: left center;
+  height: 1px;
+  transform-origin: left top;
   opacity: 0;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -79,18 +118,104 @@
 .reel-mapped.is-dragging .reel-frame {
   cursor: grabbing;
 }
-
+.work-reel.reel-native {
+  scroll-snap-type: none;
+  touch-action: pan-y pinch-zoom;
+}
+.reel-native > .reel-frame {
+  transform-origin: left center;
+}
 .reel-native-film {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
   pointer-events: none;
 }
-
-.reel-native::before,
-.reel-native::after {
+.work-reel:not(.reel-mapped) .reel-frame {
+  overflow: hidden;
+  isolation: isolate;
+  background: #0c0d10;
+}
+.work-reel:not(.reel-mapped) .reel-facet,
+.work-reel:not(.reel-mapped) .reel-frame::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.work-reel:not(.reel-mapped) .reel-facet {
+  display: block;
+  transform: skewY(-5deg) translateX(-1.4%);
+  clip-path: inset(21% 0 31%);
+  mask-image: linear-gradient(
+    103deg,
+    transparent 5%,
+    black 5.2% 14.5%,
+    transparent 14.8% 85.4%,
+    black 85.7% 94%,
+    transparent 94.3%
+  );
+  mix-blend-mode: screen;
+  filter: saturate(1.4);
+  opacity: 0.74;
+}
+.work-reel:not(.reel-mapped) .reel-frame::after {
   content: '';
-  flex: 0 0 max(0px, calc((100% - var(--reel-width)) / 2 - var(--reel-gap)));
+  clip-path: inset(13% 0 22%);
+  background: linear-gradient(
+    103deg,
+    transparent 12%,
+    #69e4e36b 12.2%,
+    transparent 12.65% 86.1%,
+    #ff7f706b 86.35%,
+    transparent 86.8%
+  );
+}
+@supports (animation-timeline: view(x)) {
+  @media (min-width: 1000px) {
+    .work-reel:not(.reel-mapped) .reel-frame {
+      view-timeline: --reel-pane inline;
+    }
+    .work-reel:not(.reel-mapped) .reel-facet,
+    .work-reel:not(.reel-mapped) .reel-frame::after {
+      animation: reel-edge-glass linear both;
+      animation-timeline: --reel-pane;
+    }
+  }
+}
+@keyframes reel-edge-glass {
+  0%,
+  20%,
+  80%,
+  100% {
+    opacity: 0.78;
+  }
+  41%,
+  59% {
+    opacity: 0;
+  }
+}
+
+@media (scripting: none) {
+  #cinema {
+    height: auto;
+    min-height: 0;
+    grid-template-rows: auto auto;
+  }
+  .work-stage {
+    max-height: none;
+    container-type: inline-size;
+  }
+  .work-reel {
+    display: grid;
+    grid-template-columns: repeat(var(--reel-slots), minmax(0, 1fr));
+    gap: var(--reel-gutter);
+    height: auto;
+    padding: 0.5rem calc(var(--reel-gutter) / 2);
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+  .work-reel .reel-frame {
+    justify-self: center;
+    width: min(100%, calc((100svh - var(--header-height) - 12px) * 16 / 9));
+  }
 }

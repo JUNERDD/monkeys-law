@@ -1,125 +1,87 @@
 #cinema {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   height: calc(100vh - var(--header-height));
   height: calc(100svh - var(--header-height));
-  min-height: 32rem;
-}
-.screening-head {
-  position: relative;
-  z-index: 1;
-  pointer-events: none;
-  padding-top: clamp(1.45rem, 3.4vh, 3rem);
-}
-.screening-kicker {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  font: 600 clamp(0.68rem, 0.78vw, 0.85rem)/1 var(--sans);
-  letter-spacing: 0.018em;
-}
-.aperture-mark {
-  width: 0.65rem;
-  height: 0.65rem;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.screening-head h1 {
-  width: fit-content;
-  margin: 0.68rem 0 0 -0.062em;
-  font: 580 clamp(3rem, 5.5vw, 6.75rem)/1 var(--sans);
-  letter-spacing: -0.081em;
-  text-wrap: balance;
-}
-.screening-head h1:lang(zh) {
-  margin-left: -0.036em;
-  font-weight: 600;
-  font-size: clamp(2.6rem, 5.4vw, 6.45rem);
-  line-height: 1.13;
-  letter-spacing: -0.07em;
+  min-height: 23rem;
+  background: var(--paper);
 }
 .work-stage {
+  background: radial-gradient(
+    ellipse 74% 48% at 51% 50%,
+    var(--reel-spill, #342719) 12%,
+    transparent 100%
+  );
   position: relative;
   min-width: 0;
   min-height: 0;
 }
+#cinema .work-reel {
+  background-color: transparent;
+}
 .desk {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(14rem, 0.9fr) auto;
-  gap: clamp(1rem, 4vw, 5rem);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  border-top: 1px solid var(--ink);
-  padding-block: clamp(0.9rem, 2.8vh, 2.25rem);
-}
-.desk-intro {
-  max-width: 28rem;
-}
-.desk-intro p {
-  font: 520 clamp(0.92rem, 1.17vw, 1.24rem)/1.22 var(--sans);
-  letter-spacing: -0.032em;
-  text-wrap: pretty;
-}
-.desk-help {
-  display: block;
-  margin-top: 0.48rem;
-  font-size: clamp(0.73rem, 0.8vw, 0.85rem);
-  color: var(--muted);
-  line-height: 1.4;
+  gap: 0.75rem 1.5rem;
+  padding-block: 0 max(clamp(1rem, 3.3vh, 2.3rem), env(safe-area-inset-bottom));
 }
 .transport {
-  max-width: 30rem;
-  width: 100%;
+  display: contents;
 }
 .transport-line,
-.desk-actions,
 .cue-title,
-.reel-toggle,
-.download-link {
+.reel-controls {
   display: flex;
   align-items: center;
 }
 .transport-line {
-  gap: 0.8rem;
+  min-width: 0;
+  gap: clamp(0.8rem, 1.7vw, 2.25rem);
 }
 .transport-counter {
-  color: var(--muted);
-  font-size: 0.71rem;
-  font-variant-numeric: tabular-nums;
+  color: var(--accent);
   white-space: nowrap;
+  font: 550 clamp(0.7rem, 0.93vw, 0.95rem)/1 var(--sans);
+  font-variant-numeric: tabular-nums;
 }
 .cue-title {
-  gap: 0.4rem;
-  width: fit-content;
-  font-size: clamp(0.87rem, 1.1vw, 1.1rem);
-  line-height: 1.15;
-  font-weight: 570;
-  letter-spacing: -0.02em;
+  gap: 0.45em;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font: 510 clamp(1.7rem, 3.8vw, 4.5rem)/1.04 var(--sans);
+  letter-spacing: -0.073em;
+}
+.cue-title:lang(zh) {
+  font-weight: 540;
+  line-height: 1.12;
+  letter-spacing: -0.055em;
 }
 .cue-title i {
-  font-size: 0.78em;
-  font-style: normal;
+  font: 450 0.45em/1 var(--sans);
   color: var(--muted);
 }
-.cue-title:hover {
+.cue-title:is(:hover, :focus-visible) i {
   color: var(--accent);
 }
 .cue-track {
+  grid-row: 2;
+  grid-column: 1/-1;
   display: flex;
-  gap: 3px;
-  padding-top: 0.1rem;
+  gap: clamp(3px, 0.35vw, 7px);
 }
 .cue-track button {
   flex: 1;
-  min-width: 0;
-  min-height: 1.85rem;
-  padding: 0;
-  border: 0;
   display: grid;
   align-items: center;
+  min-width: 0;
+  min-height: 1.65rem;
+  padding: 0;
+  border: 0;
 }
 .cue-track button::after {
   content: '';
-  height: 3px;
+  height: 2px;
   background: var(--line);
 }
 .cue-track button:is(:hover, :focus-visible)::after {
@@ -128,108 +90,71 @@
 .cue-track button[aria-pressed='true']::after {
   background: var(--accent);
 }
-.desk-actions {
-  justify-content: flex-end;
-  gap: clamp(0.65rem, 1.8vw, 2rem);
-  white-space: nowrap;
+.reel-controls {
+  grid-row: 1;
+  grid-column: 2;
+  gap: 0.16rem;
 }
-.reel-toggle,
-.download-link {
-  min-height: 2.75rem;
-  gap: 0.52rem;
-  font-size: clamp(0.77rem, 0.91vw, 0.96rem);
-}
-.reel-toggle {
-  border: 0;
+.reel-controls button {
+  display: inline-grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
   padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  color: var(--muted);
+  font: 450 1.18rem/1 var(--sans);
+}
+.reel-controls button:is(:hover, :focus-visible) {
+  color: var(--accent);
+  background: var(--surface);
+}
+.reel-controls .reel-toggle {
+  border-color: var(--line);
+  color: var(--ink);
 }
 .reel-toggle i {
-  width: 0.63rem;
-  height: 0.69rem;
+  width: 0.56rem;
+  height: 0.68rem;
   border: solid currentColor;
-  border-width: 0 3px;
+  border-width: 0 2px;
 }
 .reel-toggle[aria-pressed='false'] i {
-  border-width: 0.345rem 0 0.345rem 0.58rem;
+  width: 0;
+  border-width: 0.35rem 0 0.35rem 0.57rem;
   border-color: transparent transparent transparent currentColor;
 }
-.reel-toggle:hover {
-  color: var(--accent);
-}
-.download-link {
-  padding: 0.55rem clamp(0.8rem, 1.5vw, 1.45rem);
-  justify-content: space-between;
-  gap: 1.15rem;
-  color: var(--paper);
-  background: var(--ink);
-}
-.download-link:hover {
-  background: var(--accent);
-}
-@media (max-width: 61rem) {
+@media (max-width: 40rem) {
   .desk {
-    grid-template-columns: minmax(0, 1fr) minmax(11rem, 0.75fr) auto;
-    gap: 1.3rem;
+    gap: 0.4rem 0.65rem;
   }
-  .desk-actions {
-    gap: 0.8rem;
+  .transport-line {
+    align-items: start;
+    flex-direction: column;
+    gap: 0.32rem;
+  }
+  .cue-title {
+    font-size: clamp(1.3rem, 5.6vw, 2.1rem);
+    min-height: 1.7rem;
+  }
+  .reel-controls button {
+    width: 2.45rem;
+    height: 2.65rem;
+  }
+  .reel-controls .reel-toggle {
+    height: 2.45rem;
   }
 }
-@media (max-width: 47rem) {
+@media (max-height: 27rem) and (min-width: 40rem) {
   #cinema {
-    min-height: 36rem;
-  }
-  .screening-head {
-    padding-top: 2rem;
-  }
-  .screening-head h1 {
-    max-width: 13ch;
-  }
-  .screening-head h1:lang(zh) {
-    max-width: none;
+    min-height: 15rem;
   }
   .desk {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.8rem 1.15rem;
-    padding-block: 0.9rem max(1rem, env(safe-area-inset-bottom));
+    padding-bottom: 0.5rem;
+    gap: 0 1rem;
   }
-  .desk-intro {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .desk-help {
-    font-size: 0.73rem;
-    margin-top: 0.32rem;
-  }
-  .transport {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .desk-actions {
-    display: contents;
-  }
-  .reel-toggle {
-    justify-self: end;
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .download-link {
-    grid-column: 2;
-    grid-row: 2;
-    align-self: start;
-  }
-}
-@media (max-height: 32rem) and (min-width: 48rem) {
-  #cinema {
-    min-height: 25rem;
-  }
-  .screening-head {
-    padding-top: 0.7rem;
-  }
-  .screening-head h1 {
-    font-size: 2.75rem;
-  }
-  .desk {
-    padding-block: 0.55rem;
+  .cue-title {
+    font-size: 1.6rem;
   }
 }

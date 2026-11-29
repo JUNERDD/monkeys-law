@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#faf9f6" />
+    <meta name="theme-color" content="#0c0d10" />
     <title data-zh="猴爪法则 Monkey’s Law | 实机放映台">Monkey's Law | Gameplay screenings</title>
     <meta
       name="description"
@@ -20,10 +20,10 @@
     />
     <meta
       property="og:description"
-      content="From the Six Lantern Bridges to a three-player foundry boss fight. Explore the game through eight recordings."
-      data-zh-content="从六界星灯桥的云海到围攻锻炉主的三人小队，在八段实机录像里穿行。"
+      content="From the Six Lantern Bridges to a three-player foundry boss fight. Explore sixteen full-frame gameplay recordings."
+      data-zh-content="从六界星灯桥的云海到围攻锻炉主的三人小队，观看十六段全画幅实机录像。"
     />
-    <meta property="og:image" content="https://monkeyslaw.cc/site/art/screenings-share.jpg" />
+    <meta property="og:image" content="https://monkeyslaw.cc/site/art/screenings-share.jpg?v=5" />
     <meta
       property="og:image:alt"
       content="Scenes recorded inside Monkey’s Law."
@@ -38,30 +38,27 @@
       href="/site/fonts/instrument-sans.woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="/site/site.css?v=4" />
-    <link rel="stylesheet" href="/site/screenings.css?v=4" />
-    <link rel="stylesheet" href="/site/reel.css?v=4" />
-    <link rel="stylesheet" href="/site/gallery.css?v=4" />
-    <link rel="stylesheet" href="/site/frame.css?v=4" />
-    <link rel="stylesheet" href="/site/atlas.css?v=4" />
-    <link rel="stylesheet" href="/site/wishes.css?v=4" />
-    <link rel="stylesheet" href="/site/fighters.css?v=4" />
-    <link rel="stylesheet" href="/site/field-guide.css?v=4" />
-    <script type="module" src="/site/site.js?v=4"></script>
+    <link rel="stylesheet" href="/site/site.css?v=5" />
+    <link rel="stylesheet" href="/site/screenings.css?v=5" />
+    <link rel="stylesheet" href="/site/reel.css?v=5" />
+    <link rel="stylesheet" href="/site/gallery.css?v=5" />
+    <link rel="stylesheet" href="/site/frame.css?v=5" />
+    <link rel="stylesheet" href="/site/frame-controls.css?v=5" />
+    <link rel="stylesheet" href="/site/atlas.css?v=5" />
+    <link rel="stylesheet" href="/site/wishes.css?v=5" />
+    <link rel="stylesheet" href="/site/fighters.css?v=5" />
+    <link rel="stylesheet" href="/site/field-guide.css?v=5" />
+    <script type="module" src="/site/site.js?v=5"></script>
   </head>
   <body>
     <a href="#main" class="skip-link" data-zh="跳到主要内容">Skip to content</a>
     <header class="site-header">
       <div class="masthead">
-        <a class="brand" href="#cinema" aria-label="Monkey’s Law home" data-zh-label="猴爪法则首页">
-          <strong lang="en">Monkey’s Law</strong><span data-zh="猴爪法则">Game archive</span>
-        </a>
-        <span class="mast-context" data-zh="平台格斗与合作冒险 · 1–6 人"
-          >Platform fighter &amp; co-op adventure · 1–6 players</span
+        <a class="brand" href="#cinema" aria-label="Monkey’s Law home" data-zh-label="猴爪法则首页"
+          ><strong data-zh="猴爪法则">Monkey’s Law</strong></a
         >
         <div class="mast-right">
           <nav id="site-nav" aria-label="Site navigation" data-zh-label="网站导航">
-            <a href="#cinema" data-zh="放映台">Screenings</a>
             <a href="#gallery" data-zh="录像库">Recordings</a>
             <a href="#about" data-zh="游戏">The game</a>
           </nav>
@@ -85,31 +82,24 @@
               中文
             </button>
           </div>
+          <a
+            href="#download"
+            class="download-link"
+            aria-label="Get the game"
+            data-zh-label="下载游戏"
+            ><span data-zh="下载游戏">Get the game</span><span aria-hidden="true">↓</span></a
+          >
         </div>
       </div>
     </header>
     <main id="main" tabindex="-1">
       <section id="cinema" data-view aria-labelledby="game-title">
-        <div class="screening-head shell">
-          <div class="screening-kicker">
-            <span class="aperture-mark" aria-hidden="true"></span
-            ><span data-zh="实机放映台">Gameplay screenings</span>
-          </div>
-          <h1 id="game-title" data-zh="许个愿，改写战局。">Make a wish. Change the rules.</h1>
-        </div>
+        <h1 id="game-title" class="visually-hidden" data-zh="游戏实录">Gameplay screenings</h1>
         <!-- site:reel -->
         <div class="desk shell">
-          <div class="desk-intro">
-            <p data-zh="去雾竹桥打场混战，或组队闯进余烬锻炉。">
-              Brawl on the bamboo bridge or take a crew into the foundry.
-            </p>
-            <span class="desk-help" data-zh="拖动或滚动浏览，点开一幕看完整录像。"
-              >Scroll or drag to browse. Open a scene for the full recording.</span
-            >
-          </div>
           <div class="transport" hidden>
             <div class="transport-line">
-              <span class="transport-counter" aria-hidden="true">01 / 08</span
+              <span class="transport-counter" aria-hidden="true"></span
               ><a
                 class="cue-title"
                 href="#frame/skybridge"
@@ -125,13 +115,28 @@
               data-zh-label="选取放映片段"
             ></div>
           </div>
-          <div class="desk-actions">
-            <button type="button" class="reel-toggle" aria-pressed="true" hidden>
-              <i aria-hidden="true"></i><span data-zh="暂停预览">Pause loops</span>
-            </button>
-            <a href="#download" class="download-link"
-              ><span data-zh="下载游戏">Get the game</span><span aria-hidden="true">↗</span></a
+          <div
+            class="reel-controls"
+            role="group"
+            aria-label="Carousel controls"
+            data-zh-label="轮播控制"
+            hidden
+          >
+            <button
+              type="button"
+              data-reel-step="-1"
+              aria-label="Previous scene"
+              data-zh-label="上一幕"
             >
+              <span aria-hidden="true">←</span>
+            </button>
+            <button type="button" class="reel-toggle" aria-pressed="true">
+              <i aria-hidden="true"></i
+              ><span class="visually-hidden" data-zh="暂停轮播">Pause carousel</span>
+            </button>
+            <button type="button" data-reel-step="1" aria-label="Next scene" data-zh-label="下一幕">
+              <span aria-hidden="true">→</span>
+            </button>
           </div>
         </div>
       </section>
@@ -150,12 +155,6 @@
       <section id="download" class="install-view shell" data-view aria-labelledby="download-title">
         <h2 id="download-title" class="page-heading" data-zh="下载游戏">Get the game</h2>
         <div class="install-columns">
-          <p
-            data-zh="在电脑上独自踏上战役，或开一个房间邀请好友。离线游玩时，猴爪会从内置牌组中授予新规则。"
-          >
-            Head out solo or invite friends to a room. Offline, the Monkey’s Paw deals new rules
-            from the built-in deck.
-          </p>
           <ul class="installers">
             <li>
               <a href="https://downloads.monkeyslaw.cc/latest/Monkeys-Law-win-x64.exe" download

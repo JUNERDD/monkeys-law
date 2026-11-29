@@ -1,138 +1,282 @@
-import { createReelVideo, emitReel, watchReel } from './reel-mesh.js';
+import { createReelVideo, emitReel, reelGeometry, watchReel } from './reel-mesh.js?v=5';
+import {
+  centeredPosition,
+  createReelMotion,
+  guardDragClicks,
+  middleSlot,
+  resizedPosition,
+  wrap,
+} from './reel-motion.js?v=5';
 
 export function initNativeReel(root, links, preference = null) {
+  const controller = new AbortController();
   const video = createReelVideo('reel-native-film');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const connection = navigator.connection;
-  const offset = links[0].offsetLeft;
-  root.classList.add('reel-native');
-  root.scrollLeft += links[0].offsetLeft - offset;
+  video.addEventListener('playing', () => {
+    video.hidden = false;
+  });
+  const count = links.length;
+  const nativeScroll = root.scrollLeft;
+  const suppressDragClick = guardDragClicks(root, controller.signal);
+  let geometry;
+  let head = 0;
+  let origin = 0;
+  let pitch = 0;
+  let plate = 0;
+  const footprint = {};
+  let written = NaN;
+  let lastPosition = 0;
   let current = null;
-  let shown = false;
-  let playing;
   let source = '';
+  let playFilm = false;
+  let shown = false;
   let inspected = null;
-  let scrolling = false;
-  let pending = 0;
-  let settled = 0;
+  let settling = 0;
+  let pressed = null;
+  let dragged = false;
+  root.classList.add('reel-native');
 
-  function report(value) {
-    if (value === playing) return;
-    playing = value;
-    emitReel('playing', value);
-  }
   function updateFilm(retry = false) {
-    const allowed = preference ?? (!reduced.matches && !connection?.saveData);
-    const clip = current?.dataset.preview || `/site/loops/${current?.dataset.frame}.mp4`;
-    let next = allowed && shown && current ? clip : '';
-    if (scrolling && next !== source) next = '';
+    const path = current?.dataset.preview || `/site/loops/${current?.dataset.frame}.mp4?v=5`;
+    let next = current && playFilm ? path : '';
+    if ((pressed || settling) && next !== source) next = '';
     if (next === source) {
-      if (retry && next && video.paused) video.play().catch(() => report(false));
+      if (retry && next && video.paused) video.play().catch(() => {});
       return;
     }
     source = next;
+    video.hidden = true;
     video.pause();
-    report(false);
     if (source) {
       current.append(video);
       video.src = source;
-      video.play().catch(() => report(false));
+      video.play().catch(() => {});
     } else {
       video.removeAttribute('src');
       video.load();
       video.remove();
     }
   }
-  function measure() {
-    pending = 0;
-    const middle = root.getBoundingClientRect().left + root.clientWidth / 2;
-    let distance = Infinity;
-    let nearest = current;
-    for (const link of links) {
-      const box = link.getBoundingClientRect();
-      const delta = Math.abs(box.left + box.width / 2 - middle);
-      if (delta < distance) {
-        distance = delta;
-        nearest = link;
-      }
+  function read() {
+    return pitch ? head + (root.scrollLeft - origin) / pitch : 0;
+  }
+  function fitFrames() {
+    const start = origin + geometry.restOffset - root.scrollLeft;
+    for (let slot = 0; slot < count; slot++) {
+      const link = links[wrap(head + slot, count)];
+      const nominal = start + slot * pitch;
+      const box = geometry.footprint(nominal, footprint);
+      link.style.transform = box.width
+        ? `translateX(${box.left - nominal}px) scale(${box.width / plate})`
+        : 'scale(0)';
     }
-    if (nearest === current) return;
-    current = nearest;
+  }
+  function selectCurrent() {
+    const slot = middleSlot(geometry);
+    const selected = links[wrap(Math.round(read()) + slot, count)];
+    if (selected === current) return;
+    current = selected;
     emitReel('current', current.dataset.frame);
     updateFilm();
   }
-  function endScroll() {
-    scrolling = false;
-    measure();
+  function rotate(to) {
+    // Recycle only the offscreen links. Their native click targets and document focus survive.
+    const moves = wrap(to - head + Math.floor(count / 2), count) - Math.floor(count / 2);
+    if (moves > 0) for (let n = 0; n < moves; n++) root.append(root.firstElementChild);
+    else for (let n = 0; n > moves; n--) root.prepend(root.lastElementChild);
+    head = to;
+  }
+  function write(position) {
+    if (!geometry) return;
+    const local = position - head;
+    const space = count - geometry.slots;
+    if (space >= 2 && (local < 1 || local > space - 1)) {
+      rotate(Math.floor(position) - Math.floor(space / 2));
+    }
+    lastPosition = position;
+    root.scrollLeft = origin + (position - head) * pitch;
+    written = root.scrollLeft;
+    fitFrames();
+    selectCurrent();
+  }
+  function resize() {
+    const { clientWidth: width, clientHeight: height } = root;
+    if (!width || !height || (width === geometry?.width && height === geometry.height)) return;
+    const previous = geometry;
+    geometry = reelGeometry(width, height, count);
+    const position = previous
+      ? resizedPosition(lastPosition, previous, geometry)
+      : Math.round(nativeScroll / geometry.pitch);
+    if (previous && previous.width !== width) {
+      clearTimeout(settling);
+      settling = 0;
+      motion.interact();
+    }
+    // Measure actual flex sizing, including fractional gaps, before fitting the edge frames.
+    const first = root.firstElementChild;
+    const second = first.nextElementSibling;
+    first.style.transform = 'none';
+    if (second) second.style.transform = 'none';
+    const box = first.getBoundingClientRect();
+    plate = box.width;
+    pitch = second ? second.getBoundingClientRect().left - box.left : geometry.pitch;
+    origin = box.left - root.getBoundingClientRect().left + root.scrollLeft - geometry.restOffset;
+    write(position);
+  }
+  const motion = createReelMotion({
+    read,
+    write,
+    preference,
+    signal: controller.signal,
+    media(enabled, retry) {
+      playFilm = enabled;
+      updateFilm(retry);
+    },
+    stop(visible) {
+      clearTimeout(settling);
+      settling = 0;
+      if (visible) write(Math.round(read()));
+    },
+  });
+  function center(index) {
+    if (!shown || index < 0) return;
+    resize();
+    if (!geometry) return;
+    clearTimeout(settling);
+    settling = 0;
     updateFilm();
+    motion.seek(centeredPosition(index, read(), count, geometry));
   }
-  function onScroll() {
-    if (!shown) return;
-    scrolling = true;
-    if (!pending) pending = requestAnimationFrame(measure);
-    clearTimeout(settled);
-    settled = setTimeout(endScroll, 140);
+  function settle() {
+    clearTimeout(settling);
+    settling = setTimeout(() => {
+      settling = 0;
+      if (shown && !pressed) {
+        motion.seek(Math.round(read()));
+        updateFilm();
+      }
+    }, 160);
   }
-  function inspect(value) {
-    if (value === inspected) return;
-    inspected = value;
-    emitReel('inspect', value);
+  function scroll() {
+    if (!shown || !geometry) return;
+    if (geometry.width !== root.clientWidth || geometry.height !== root.clientHeight)
+      return resize();
+    if (Math.abs(root.scrollLeft - written) < 0.75) return;
+    lastPosition = read();
+    fitFrames();
+    motion.interact();
+    settle();
+    selectCurrent();
   }
-  function center(link) {
-    if (shown && link)
-      link.scrollIntoView({
-        inline: 'center',
-        block: 'nearest',
-        behavior: reduced.matches ? 'instant' : 'smooth',
-      });
+  function inspect(slug) {
+    if (slug === inspected) return;
+    inspected = slug;
+    emitReel('inspect', slug);
   }
-
-  root.addEventListener('scroll', onScroll, { passive: true });
-  for (const type of ['pointerover', 'focusin'])
-    root.addEventListener(type, (event) =>
-      inspect(event.target.closest('.reel-frame')?.dataset.frame ?? null),
-    );
-  for (const type of ['pointerleave', 'focusout']) root.addEventListener(type, () => inspect(null));
+  function down(event) {
+    if (!shown || !event.isPrimary || event.button !== 0) return;
+    clearTimeout(settling);
+    motion.hold('pointer', true);
+    settling = 0;
+    pressed = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      position: read(),
+      last: event.clientX,
+      time: event.timeStamp,
+      velocity: 0,
+    };
+    dragged = false;
+  }
+  function move(event) {
+    if (!pressed || event.pointerId !== pressed.id) return;
+    const delta = pressed.x - event.clientX;
+    if (!dragged) {
+      if (
+        Math.abs(delta) < 6 ||
+        (event.pointerType === 'touch' && Math.abs(event.clientY - pressed.y) > Math.abs(delta))
+      )
+        return;
+      dragged = true;
+      root.setPointerCapture(event.pointerId);
+    }
+    const dt = Math.max(4, event.timeStamp - pressed.time);
+    const rate = Math.max(-3, Math.min(3, (pressed.last - event.clientX) / dt));
+    pressed.velocity = 0.35 * pressed.velocity + 0.65 * rate;
+    pressed.last = event.clientX;
+    pressed.time = event.timeStamp;
+    write(pressed.position + delta / pitch);
+  }
+  function release(event) {
+    if (!pressed || event.pointerId !== pressed.id) return;
+    if (event.type === 'lostpointercapture' && event.target !== root) return;
+    const fling =
+      dragged &&
+      !motion.reduced &&
+      event.type === 'pointerup' &&
+      event.timeStamp - pressed.time < 90;
+    const target = read() + (fling ? (pressed.velocity * 185) / pitch : 0);
+    if (dragged) suppressDragClick();
+    pressed = null;
+    motion.hold('pointer', false);
+    if (dragged) {
+      motion.seek(Math.round(target));
+      updateFilm();
+    } else settle();
+  }
+  function wheel(event) {
+    if (!shown || !geometry || event.ctrlKey || !event.cancelable) return;
+    event.preventDefault();
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    const pixels = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? geometry.width : 1;
+    motion.interact();
+    settle();
+    write(read() + (delta * pixels) / pitch);
+  }
+  root.addEventListener('scroll', scroll, { passive: true });
+  root.addEventListener('wheel', wheel, { passive: false });
+  root.addEventListener('pointerdown', down);
+  root.addEventListener('pointermove', move);
+  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, release);
+  root.addEventListener('lostpointercapture', release);
+  root.addEventListener('pointerover', (event) =>
+    inspect(event.target.closest('.reel-frame')?.dataset.frame ?? null),
+  );
+  root.addEventListener('pointerleave', () => inspect(null));
+  root.addEventListener('focusin', (event) => {
+    const link = event.target.closest('.reel-frame');
+    if (!link?.matches(':focus-visible')) return;
+    motion.hold('focus', true);
+    inspect(link.dataset.frame);
+    center(links.indexOf(link));
+  });
+  root.addEventListener('focusout', () => {
+    motion.hold('focus', false);
+    inspect(null);
+  });
   root.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     const from = links.indexOf(event.target.closest('.reel-frame') ?? current);
-    const step = event.key === 'ArrowRight' ? 1 : -1;
-    const link = links[(from + step + links.length) % links.length];
     event.preventDefault();
-    link.focus({ preventScroll: true });
-    center(link);
+    links[wrap(from + (event.key === 'ArrowRight' ? 1 : -1), count)].focus({ preventScroll: true });
   });
   document.addEventListener('reel:select', (event) =>
-    center(links.find((link) => link.dataset.frame === event.detail)),
+    center(links.findIndex((link) => link.dataset.frame === event.detail)),
   );
-  document.addEventListener('reel:play', (event) => {
-    if (!shown || location.hash.startsWith('#frame/') || typeof event.detail !== 'boolean') return;
-    preference = event.detail;
-    updateFilm(true);
-  });
-  video.addEventListener('playing', () => report(!!source && !video.paused));
-  video.addEventListener('pause', () => {
-    if (video.paused) report(false);
-  });
-  video.addEventListener('error', () => report(false));
-  reduced.addEventListener('change', () => updateFilm());
-  connection?.addEventListener('change', () => updateFilm());
-  report(false);
   return watchReel(
     root,
-    measure,
+    resize,
     (value) => {
       shown = value;
       if (!shown) {
-        clearTimeout(settled);
-        cancelAnimationFrame(pending);
-        pending = 0;
-        scrolling = false;
+        clearTimeout(settling);
+        settling = 0;
+        pressed = null;
         inspect(null);
       }
-      updateFilm();
+      motion.show(shown);
     },
-    new AbortController().signal,
+    controller.signal,
   );
 }
