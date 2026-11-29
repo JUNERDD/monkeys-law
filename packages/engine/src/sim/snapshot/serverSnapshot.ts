@@ -110,7 +110,7 @@ function packSnapshotPlayer(world: WorldState, p: PlayerState): PackedPlayer {
       ? p.activeWeaponSketchId
       : p.heldSketchId;
 
-  return {
+  const packed: PackedPlayer = {
     id: p.id,
     name: p.name,
     color: p.color,
@@ -159,65 +159,59 @@ function packSnapshotPlayer(world: WorldState, p: PlayerState): PackedPlayer {
     comboDamage: Math.max(0, quantize(p.comboDamage, SNAPSHOT_QUANT_SCALE)),
     activeWeaponKind: p.activeWeaponKind,
     heldItemMaxUses: Math.max(0, Math.trunc(p.heldItemMaxUses)),
-    ...(includePveMeta ? { team: p.team, role: p.role } : {}),
-    ...(p.enemyKind !== undefined ? { enemyKind: p.enemyKind } : {}),
-    ...(p.maxHp > 0
-      ? {
-          hp: Math.max(0, quantize(p.hp, SNAPSHOT_QUANT_SCALE)),
-          maxHp: Math.max(1, quantize(p.maxHp, SNAPSHOT_QUANT_SCALE)),
-        }
-      : {}),
-    ...(isBossRole ? { bossPhase: p.bossPhase, bossEnraged: p.bossEnraged } : {}),
-    ...(isDownedHero
-      ? {
-          downedReviveProgress: clamp(quantize(p.downedReviveProgress, RATIO_QUANT_SCALE), 0, 1),
-        }
-      : {}),
-    ...(world.pve !== null
-      ? {
-          ...(world.arena.beltPlane !== undefined
-            ? { z: quantize(p.z, SNAPSHOT_QUANT_SCALE) }
-            : {}),
-          ...(p.maxMana > 0
-            ? {
-                mana: clamp(quantize(p.mana, SNAPSHOT_QUANT_SCALE), 0, 200),
-                maxMana: clamp(quantize(p.maxMana, SNAPSHOT_QUANT_SCALE), 1, 200),
-              }
-            : {}),
-          ...(p.pveWeaponId ? { pveWeaponId: p.pveWeaponId.slice(0, 64) } : {}),
-          ...(p.companionId ? { companionId: p.companionId.slice(0, 64) } : {}),
-          ...(p.mountKind !== undefined ? { mountKind: p.mountKind } : {}),
-          ...(p.titanTicks > 0 ? { titanTicks: Math.trunc(p.titanTicks) } : {}),
-          ...(isPveSquadHero(p)
-            ? {
-                potions: clamp(Math.trunc(p.potions), 0, 9),
-                tonics: clamp(Math.trunc(p.tonics), 0, 9),
-                level: clamp(Math.trunc(p.level), 1, 99),
-              }
-            : {}),
-          ...(p.awakenedTier > 0 ? { awakenedTier: p.awakenedTier } : {}),
-          ...(p.visualTier !== undefined ? { visualTier: p.visualTier } : {}),
-          ...(p.rigPartMask !== undefined ? { rigPartMask: p.rigPartMask & 0xffff } : {}),
-          ...(p.cutscenePose !== undefined
-            ? { cutscenePose: clamp(Math.trunc(p.cutscenePose), 0, 255) }
-            : {}),
-          ...(p.veilGlitchPct !== undefined && p.veilGlitchPct > 0
-            ? { veilGlitchPct: clamp(quantize(p.veilGlitchPct, RATIO_QUANT_SCALE), 0, 1) }
-            : {}),
-          ...(p.sealAuraMask !== undefined && p.sealAuraMask > 0
-            ? { sealAuraMask: p.sealAuraMask & 0x3f }
-            : {}),
-        }
-      : {}),
-    ...(!p.isBot && p.lastAckSeq >= 0 ? { lastAckSeq: Math.trunc(p.lastAckSeq) } : {}),
-    ...(Math.abs(qSpeedMult - 1) > 1e-3 ? { speedMult: qSpeedMult } : {}),
-    ...(Math.abs(qJumpMult - 1) > 1e-3 ? { jumpMult: qJumpMult } : {}),
-    ...(Math.abs(qGravityMult - 1) > 1e-3 ? { gravityMult: qGravityMult } : {}),
-    ...(isSketchBrawlMode(world.matchMode)
-      ? { chalk: clamp(quantize(p.chalk, SNAPSHOT_QUANT_SCALE), 0, 100) }
-      : {}),
-    ...(sketchId ? { heldSketchId: sketchId.slice(0, 32) } : {}),
   };
+
+  if (includePveMeta) {
+    packed.team = p.team;
+    packed.role = p.role;
+  }
+  if (p.enemyKind !== undefined) packed.enemyKind = p.enemyKind;
+  if (p.maxHp > 0) {
+    packed.hp = Math.max(0, quantize(p.hp, SNAPSHOT_QUANT_SCALE));
+    packed.maxHp = Math.max(1, quantize(p.maxHp, SNAPSHOT_QUANT_SCALE));
+  }
+  if (isBossRole) {
+    packed.bossPhase = p.bossPhase;
+    packed.bossEnraged = p.bossEnraged;
+  }
+  if (isDownedHero) {
+    packed.downedReviveProgress = clamp(quantize(p.downedReviveProgress, RATIO_QUANT_SCALE), 0, 1);
+  }
+  if (world.pve !== null) {
+    if (world.arena.beltPlane !== undefined) packed.z = quantize(p.z, SNAPSHOT_QUANT_SCALE);
+    if (p.maxMana > 0) {
+      packed.mana = clamp(quantize(p.mana, SNAPSHOT_QUANT_SCALE), 0, 200);
+      packed.maxMana = clamp(quantize(p.maxMana, SNAPSHOT_QUANT_SCALE), 1, 200);
+    }
+    if (p.pveWeaponId) packed.pveWeaponId = p.pveWeaponId.slice(0, 64);
+    if (p.companionId) packed.companionId = p.companionId.slice(0, 64);
+    if (p.mountKind !== undefined) packed.mountKind = p.mountKind;
+    if (p.titanTicks > 0) packed.titanTicks = Math.trunc(p.titanTicks);
+    if (isPveSquadHero(p)) {
+      packed.potions = clamp(Math.trunc(p.potions), 0, 9);
+      packed.tonics = clamp(Math.trunc(p.tonics), 0, 9);
+      packed.level = clamp(Math.trunc(p.level), 1, 99);
+    }
+    if (p.awakenedTier > 0) packed.awakenedTier = p.awakenedTier;
+    if (p.visualTier !== undefined) packed.visualTier = p.visualTier;
+    if (p.rigPartMask !== undefined) packed.rigPartMask = p.rigPartMask & 0xffff;
+    if (p.cutscenePose !== undefined)
+      packed.cutscenePose = clamp(Math.trunc(p.cutscenePose), 0, 255);
+    if (p.veilGlitchPct !== undefined && p.veilGlitchPct > 0) {
+      packed.veilGlitchPct = clamp(quantize(p.veilGlitchPct, RATIO_QUANT_SCALE), 0, 1);
+    }
+    if (p.sealAuraMask !== undefined && p.sealAuraMask > 0)
+      packed.sealAuraMask = p.sealAuraMask & 0x3f;
+  }
+  if (!p.isBot && p.lastAckSeq >= 0) packed.lastAckSeq = Math.trunc(p.lastAckSeq);
+  if (Math.abs(qSpeedMult - 1) > 1e-3) packed.speedMult = qSpeedMult;
+  if (Math.abs(qJumpMult - 1) > 1e-3) packed.jumpMult = qJumpMult;
+  if (Math.abs(qGravityMult - 1) > 1e-3) packed.gravityMult = qGravityMult;
+  if (isSketchBrawlMode(world.matchMode)) {
+    packed.chalk = clamp(quantize(p.chalk, SNAPSHOT_QUANT_SCALE), 0, 100);
+  }
+  if (sketchId) packed.heldSketchId = sketchId.slice(0, 32);
+  return packed;
 }
 
 function packArenaEvents(world: WorldState): PackedArenaEvent[] {
