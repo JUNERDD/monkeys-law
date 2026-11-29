@@ -1,4 +1,9 @@
 import { CEL_INK } from '../arenaTheme.js';
+import {
+  COURTYARD_GATE_LOCK_Y,
+  COURTYARD_GATE_RAILS,
+  COURTYARD_GATE_X,
+} from './beltCourtyardGateGeometry.js';
 import { fillStrokeClosed, type BeltBiomeSpec } from './beltBiomePalettes.js';
 import {
   drawCypress,
@@ -113,7 +118,7 @@ function drawGatehouse(ctx: CanvasRenderingContext2D, x: number, b: BeltBiomeSpe
     ctx.fillStyle = '#90A098';
     ctx.fillRect(dx - 0.2, 79, 0.9, 100);
   }
-  for (const sy of [113, 139, 168]) {
+  for (const sy of COURTYARD_GATE_RAILS) {
     ctx.fillStyle = '#465550';
     ctx.fillRect(-50, sy, 100, 5);
     ctx.fillStyle = '#97A39A';
@@ -122,11 +127,11 @@ function drawGatehouse(ctx: CanvasRenderingContext2D, x: number, b: BeltBiomeSpe
     for (let dx = -40; dx < 43; dx += 10) ctx.fillRect(dx - 0.8, sy + 1.8, 1.6, 1.6);
   }
   ctx.fillStyle = '#515C53';
-  ctx.fillRect(-5, 136, 10, 11);
+  ctx.fillRect(-5, COURTYARD_GATE_LOCK_Y - 7, 10, 11);
   ctx.strokeStyle = '#B6A983';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.ellipse(0, 143, 2, 3, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, COURTYARD_GATE_LOCK_Y, 2, 3, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
   drawArchRing(ctx, 0, 126, 48, 45, BASE + 1, 11, b);
@@ -271,7 +276,7 @@ export function paintCourtyardWall(
     drawGallery(ctx, 34, 85, 4, b);
     drawCypress(ctx, 806, 0.7, b);
     drawGardenOak(ctx, 891, 1.1, b);
-    drawGatehouse(ctx, 539, b);
+    drawGatehouse(ctx, COURTYARD_GATE_X, b);
     drawIvySprig(ctx, 313, 93, 0.85, b);
     drawStonePlanter(ctx, 657, b);
   } else {

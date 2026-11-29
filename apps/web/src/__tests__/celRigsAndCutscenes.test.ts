@@ -28,7 +28,10 @@ import { ArenaCamera } from '../render/arena/arenaCamera.js';
 import { clearArenaQualityCaches } from '../render/arena/arenaCanvasLifecycle.js';
 import { paintBeltBiomeMidWall } from '../render/arena/beltBiomeMidWalls.js';
 import { resolveBeltBiome } from '../render/arena/beltBiomePalettes.js';
-import { drawBeltPanoramaBackdrop } from '../render/arena/beltBiomePanorama.js';
+import {
+  drawBeltPanoramaBackdrop,
+  drawBeltWorldMidWall,
+} from '../render/arena/beltBiomePanorama.js';
 import {
   clearBeltSkyVistaCache,
   getOrBakeBeltSkyVista,
@@ -43,6 +46,7 @@ import { CanvasArenaRenderer } from '../render/arenaRenderer.js';
 import { CANVAS_FONT_BADGE, CANVAS_FONT_NAMEPLATE, resolveMapTheme } from '../render/arenaTheme.js';
 import { StageCutsceneCameraController } from '../render/cutscene/stageCutsceneCamera.js';
 import {
+  drawActiveCourtyardWeld,
   drawActiveCutsceneTransforms,
   drawAmbientVeilGlitch,
   drawStageTransformVfx,
@@ -877,33 +881,92 @@ describe('M2 Cel Rigs, Challengers, Awakening, M1 Cutscenes & M3 Walkable Towns'
       expect(seamBundle.fillStyles).not.toContain('#F43F5E');
     });
 
-    it('heats each gate joint after its bolt seats and lets the weld cool at the end of the cue', () => {
-      const hotJoints = (progress: number) => {
-        const { ctx } = createMockCtx();
-        const points: number[][] = [];
-        let start: number[] = [];
-        vi.mocked(ctx.moveTo).mockImplementation((x, y) => {
-          start = [x, y];
-        });
-        vi.mocked(ctx.fill).mockImplementation(() => {
-          if (ctx.fillStyle === '#FFF0BB') points.push(start);
-        });
-        drawStageTransformVfx(ctx, 'keep_gate_weld', progress, 640, 1280, 720, 1500);
-        return points;
-      };
-      expect(hotJoints(0.25)).toEqual([]);
-      for (const [progress, boltTop] of [
-        [0.43, 0.24],
-        [0.65, 0.44],
-        [0.89, 0.64],
+    it('welds the three iron joints on the authored courtyard gatehouse in both chronicles', () => {
+      const arena = makeArena({
+        mapId: 'crownhold_keep',
+        blastZone: { left: -320, right: 9000, top: -1020, bottom: 920 },
+        beltPlane: { groundY: 220, minZ: -140, maxZ: 140, biomeTheme: 'keep' },
+      });
+      const view = { left: -320, right: 9000, top: -360, bottom: 800 };
+      const wallTop = drawBeltWorldMidWall(
+        createMockCtx().ctx,
+        arena,
+        resolveMapTheme(arena.mapId),
+        view,
+      )!;
+      expect(wallTop).toBe(-112);
+      for (const [scriptId, start, duration, gate] of [
+        ['beat_ch1_c1_gate_weld', 0, 90, 8731],
+        ['beat_ch1_c2_forged_writ_tear', 30, 70, 539],
       ] as const) {
-        const hit = hotJoints(progress);
-        expect(hit).toHaveLength(1);
-        expect(Math.abs(hit[0]![0]! - 640)).toBeLessThan(4);
-        expect(hit[0]![1]).toBeGreaterThanOrEqual(720 * boltTop);
-        expect(hit[0]![1]).toBeLessThan(720 * boltTop + 18);
+        const frame = makeSnapshot({
+          arena,
+          pveState: makePveState({
+            activeCutscene: {
+              scriptId,
+              elapsedTicks: start + 30,
+              mode: 'micro_cutscene',
+              skippable: true,
+            },
+          }),
+        });
+        const sample = (p: number, reduced = false) => {
+          const { ctx } = createMockCtx();
+          drawActiveCourtyardWeld(ctx, frame, view, wallTop, start + p * duration, 1500, reduced);
+          const hot = vi.mocked(ctx.ellipse).mock.calls;
+          return { ctx, hot };
+        };
+        expect(sample(0.25).hot).toHaveLength(0);
+        for (const [p, jointY] of [
+          [0.43, 113],
+          [0.65, 139],
+          [0.89, 168],
+        ] as const) {
+          const { ctx, hot } = sample(p);
+          expect(vi.mocked(ctx.translate).mock.calls[0]![0]).toBeCloseTo(gate + 539 / 1024);
+          expect(vi.mocked(ctx.translate).mock.calls[0]![1]).toBe(wallTop);
+          expect(hot).toHaveLength(1);
+          expect(Math.abs(hot[0]![0])).toBeLessThan(7);
+          expect(Math.abs(hot[0]![1] - jointY)).toBeLessThan(7);
+        }
+        expect(sample(1).hot).toHaveLength(0);
+        const quiet = sample(0.43, true);
+        expect(quiet.hot).toHaveLength(0);
+        expect(quiet.ctx.stroke).toHaveBeenCalled();
+        const ctx = createMockCtx().ctx;
+        expect(
+          drawActiveCourtyardWeld(
+            ctx,
+            frame,
+            { ...view, left: 7200, right: 8250 },
+            wallTop,
+            undefined,
+            1500,
+            false,
+          ),
+        ).toBe(false);
+        expect(ctx.translate).not.toHaveBeenCalled();
+        expect(
+          drawActiveCourtyardWeld(ctx, frame, view, wallTop, start + duration + 1, 1500, false),
+        ).toBe(false);
+        expect(
+          drawActiveCourtyardWeld(
+            ctx,
+            { ...frame, pveState: makePveState() },
+            view,
+            wallTop,
+            undefined,
+            1500,
+            false,
+          ),
+        ).toBe(false);
+        expect(drawActiveCourtyardWeld(ctx, frame, view, wallTop, undefined, 1500, false)).toBe(
+          true,
+        );
       }
-      expect(hotJoints(1)).toEqual([]);
+      const empty = createMockCtx();
+      drawStageTransformVfx(empty.ctx, 'keep_gate_weld', 0.43, 640, 1280, 720, 1500);
+      expect(empty.ctx.stroke).not.toHaveBeenCalled();
     });
 
     it('strikes the projected edge of the intact bridge and releases the chips after the cut begins', () => {

@@ -21,6 +21,7 @@ import type { ArenaCamera } from './arenaCamera.js';
 import type { ArenaLoreLayers } from './arenaLoreLayers.js';
 import type { ArenaSensoryState } from './arenaSensoryState.js';
 import { drawBeltObjectiveMarker } from './beltObjectiveMarker.js';
+import { drawActiveCourtyardWeld } from '../cutscene/stageGlitchOverlay.js';
 import { drawBeltWorldMidWall } from './beltBiomePanorama.js';
 import { drawBeltScrollRoad, readArenaBeltPlane } from './beltScrollBackdrop.js';
 import { drawCanvasFpsBadge } from './fpsBadgeDraw.js';
@@ -147,7 +148,20 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     frame.pveState?.stageStyle === 'walkable_town' &&
     Boolean(frame.pveState.currentTownId);
   drawLayer1StageBoundaries(ctx, arena, players, nowMs);
-  if (!isWalkableTown) drawBeltWorldMidWall(ctx, arena, theme, viewport, dpr, profile);
+  if (!isWalkableTown) {
+    const wallTop = drawBeltWorldMidWall(ctx, arena, theme, viewport, dpr, profile);
+    if (wallTop !== undefined && !isAttractMode && frame.pveState?.activeCutscene) {
+      drawActiveCourtyardWeld(
+        ctx,
+        frame,
+        viewport,
+        wallTop,
+        loreLayers?.cutsceneCamera.state.smoothTicks,
+        nowMs,
+        reducedMotion,
+      );
+    }
+  }
   drawBeltScrollRoad(ctx, arena, theme, nowMs, viewport, dpr, profile);
   if (hasBeltPlane) drawBeltObjectiveMarker(ctx, frame.pveState, localPlayer, viewport);
   if (!isAttractMode) {

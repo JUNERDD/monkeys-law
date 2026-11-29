@@ -2,6 +2,7 @@ import { clamp } from '@monkeys-law/shared';
 import type { PackedArena } from '@monkeys-law/shared';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import type { ArenaCamera } from './arenaCamera.js';
+import { BELT_WALL_DRAW_OVERLAP } from './beltCourtyardGateGeometry.js';
 import {
   BELT_PANORAMA_MID_H,
   BELT_PANORAMA_STRIP_W,
@@ -97,7 +98,8 @@ export function drawBeltPanoramaBackdrop(
 /**
  * Renders the belt-scroll horizon mid-wall architecture strictly inside the `1.0x` world pass
  * so walls, curb stones, road, landmarks, and actors stay rigidly locked with zero parallax shear
- * and zero horizon seam decoupling on screen shake.
+ * and zero horizon seam decoupling on screen shake. Returns the courtyard top only when its
+ * illustrated gatehouses were actually drawn.
  */
 export function drawBeltWorldMidWall(
   ctx: CanvasRenderingContext2D,
@@ -106,7 +108,7 @@ export function drawBeltWorldMidWall(
   viewport?: WorldBounds,
   dpr = 1,
   profile?: ResolvedGraphicsProfile,
-): void {
+): number | undefined {
   const belt = arena.beltPlane;
   if (!belt) return;
 
@@ -143,11 +145,18 @@ export function drawBeltWorldMidWall(
     for (let idx = startIdx; idx < endIdx; idx++) {
       const surface = (idx & 1) === 0 ? pair.chunkA : pair.chunkB;
       // 1px draw-width overlap seals bilinear subpixel seams under fractional world scale
-      ctx.drawImage(surface, idx * pair.width, wallTop, pair.width + 1, pair.height);
+      ctx.drawImage(
+        surface,
+        idx * pair.width,
+        wallTop,
+        pair.width + BELT_WALL_DRAW_OVERLAP,
+        pair.height,
+      );
     }
-    return;
+    return biome.variant === 'ramparts' ? wallTop : undefined;
   }
 
   ctx.fillStyle = biome.wall[0];
   ctx.fillRect(left, roadTop - 116, right - left, 124);
+  return undefined;
 }

@@ -1,115 +1,74 @@
 import { clamp } from '@monkeys-law/shared';
 import { CEL_INK } from '../arenaTheme.js';
+import {
+  COURTYARD_GATE_LOCK_Y,
+  COURTYARD_GATE_RAILS,
+  COURTYARD_GATE_X_SCALE,
+} from '../arena/beltCourtyardGateGeometry.js';
 
-function drawWeld(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  progress: number,
-  t: number,
-): void {
-  if (progress <= 0) return;
-  const stopY = y + 13 * progress;
-  const hot = Math.sin(progress * Math.PI);
-  ctx.fillStyle = '#855943';
-  ctx.beginPath();
-  ctx.moveTo(x - 1.7, y);
-  ctx.quadraticCurveTo(x - 3.1, y + progress * 5, x - 1.3, stopY);
-  ctx.lineTo(x + 2.3, stopY - progress * 0.8);
-  ctx.quadraticCurveTo(x + 1.1, y + progress * 6, x + 2.4, y);
-  ctx.closePath();
-  ctx.fill();
-  if (hot <= 0.05) return;
-  ctx.save();
-  ctx.globalAlpha *= hot;
-  ctx.fillStyle = '#EEA25D';
-  ctx.beginPath();
-  ctx.moveTo(x - 1.1, Math.max(y, stopY - 6));
-  ctx.quadraticCurveTo(x + 0.5, stopY - 4, x + 2.8, stopY - 1.5);
-  ctx.quadraticCurveTo(x + 2.6, stopY + 2.2, x - 1.6, stopY + 0.8);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#FFF0BB';
-  ctx.beginPath();
-  ctx.moveTo(x - 0.7, stopY - 1.5);
-  ctx.quadraticCurveTo(x + 4, stopY - 1.2, x + 0.2, stopY + 1.2);
-  ctx.closePath();
-  ctx.fill();
-
-  // The cinder's short tail follows the tangent of its flight away from the joint.
-  for (let i = 0; i < 3; i++) {
-    const age = (progress * 2 + i * 0.39) % 1;
-    if (age > 0.8) continue;
-    const vx = i === 1 ? -15 : 13 + i * 3;
-    const vy = -17 - i * 3 + Math.sin(t * 2 + i) * 2;
-    const sx = x + age * vx;
-    const sy = stopY + age * (vy + 24 * age);
-    const tail = (1 - age) * 0.15;
-    ctx.strokeStyle = i === 0 ? '#F5C780' : '#C88255';
-    ctx.lineWidth = 1.9 - age;
-    ctx.beginPath();
-    ctx.moveTo(sx - vx * tail, sy - (vy + 48 * age) * tail);
-    ctx.lineTo(sx, sy);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
+/** Trace the existing gatehouse iron. The middle bead runs along the edge of the lock plate. */
 export function drawKeepGateWeld(
   ctx: CanvasRenderingContext2D,
-  p: number,
-  ox: number,
-  h: number,
-  t: number,
+  progress: number,
+  gateX: number,
+  wallTop: number,
+  nowMs: number,
+  reducedMotion: boolean,
 ): void {
-  const gx = clamp(ox, 90, 1200);
-  // The three descending bolts seat across the same cold lap joint in the door.
   ctx.save();
-  ctx.globalAlpha *= 0.62;
-  ctx.fillStyle = '#443F39';
-  ctx.beginPath();
-  ctx.moveTo(gx - 2.8, h * 0.19);
-  ctx.lineTo(gx + 1.1, h * 0.23);
-  ctx.lineTo(gx + 2.1, h * 0.47);
-  ctx.lineTo(gx + 1, h * 0.7);
-  ctx.lineTo(gx - 2.1, h * 0.66);
-  ctx.lineTo(gx - 3.1, h * 0.43);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-  for (let i = 0; i < 3; i++) {
-    const drop = clamp((p - i * 0.14) / 0.35, 0, 1);
-    const by = h * (0.24 + i * 0.2) - (1 - drop) * 48;
-    ctx.fillStyle = '#566067';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 3;
+  ctx.translate(gateX, wallTop);
+  ctx.scale(COURTYARD_GATE_X_SCALE, 1);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < COURTYARD_GATE_RAILS.length; i++) {
+    const run = reducedMotion ? 1 : clamp((progress - 0.28 - i * 0.24) / 0.22, 0, 1);
+    if (run <= 0) continue;
+    const lock = i === 1;
+    const fromX = lock ? 4.5 : -4.8;
+    const fromY = lock ? COURTYARD_GATE_LOCK_Y - 5.8 : COURTYARD_GATE_RAILS[i]! + 1.2;
+    const tipX = fromX + (lock ? 0.6 : 8.4) * run;
+    const tipY = fromY + (lock ? 8.2 : 1.4) * run;
+    ctx.strokeStyle = '#504638';
+    ctx.lineWidth = 2.9;
     ctx.beginPath();
-    ctx.roundRect(gx - 38, by, 76, 18, 4);
-    ctx.fill();
+    ctx.moveTo(fromX, fromY);
+    ctx.lineTo(tipX, tipY);
     ctx.stroke();
-    ctx.fillStyle = '#364147';
+    ctx.strokeStyle = '#B09D7C';
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+    if (run >= 1) continue;
+    const heat = Math.sin(run * Math.PI);
+    ctx.save();
+    ctx.globalAlpha *= heat;
+    ctx.fillStyle = '#DC9253';
     ctx.beginPath();
-    ctx.moveTo(gx - 36, by + 13);
-    ctx.lineTo(gx + 8, by + 13);
-    ctx.lineTo(gx + 35, by + 8);
-    ctx.lineTo(gx + 34, by + 16);
-    ctx.lineTo(gx - 34, by + 16);
-    ctx.closePath();
+    ctx.ellipse(tipX, tipY, lock ? 1.9 : 3.6, lock ? 3.2 : 1.8, 0, 0, Math.PI * 2);
     ctx.fill();
-    for (let side = -1; side <= 1; side += 2) {
-      const rx = gx + side * 28;
-      ctx.fillStyle = '#323739';
+    ctx.fillStyle = '#FFF0BB';
+    ctx.beginPath();
+    ctx.moveTo(tipX - 1.2, tipY);
+    ctx.quadraticCurveTo(tipX, tipY - 2.1, tipX + 1.6, tipY - 0.3);
+    ctx.quadraticCurveTo(tipX, tipY + 1.5, tipX - 1.2, tipY);
+    ctx.fill();
+    for (let j = 0; j < 3; j++) {
+      const age = (run * 2 + j * 0.39) % 1;
+      if (age > 0.85) continue;
+      const vx = j === 1 ? -8 : 6 + j * 2;
+      const vy = -11 - j * 2 + Math.sin(nowMs * 0.002 + i) * 1.3;
+      const x = tipX + age * vx;
+      const y = tipY + age * (vy + 14 * age);
+      const tail = (1 - age) * 0.18;
+      ctx.strokeStyle = j === 0 ? '#EFC582' : '#C78554';
+      ctx.lineWidth = 1.2 - age * 0.6;
       ctx.beginPath();
-      ctx.arc(rx, by + 8, 2.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#AAA48C';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(rx, by + 8, 1.7, Math.PI, Math.PI * 1.57);
+      ctx.moveTo(x - vx * tail, y - (vy + 28 * age) * tail);
+      ctx.lineTo(x, y);
       ctx.stroke();
     }
-    drawWeld(ctx, gx + (i === 1 ? -2 : 1), by + 2.6, clamp((p - 0.35 - i * 0.16) / 0.26, 0, 1), t);
+    ctx.restore();
   }
+  ctx.restore();
 }
 
 export function drawCitadelBridgeSever(

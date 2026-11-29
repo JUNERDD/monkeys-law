@@ -1,6 +1,8 @@
 import { clamp } from '@monkeys-law/shared';
 import type { PackedPlatform, ServerSnapshot, StageTransformKind } from '@monkeys-law/shared';
 import type { ArenaCamera } from '../arena/arenaCamera.js';
+import { COURTYARD_GATE_RAILS, courtyardGateNear } from '../arena/beltCourtyardGateGeometry.js';
+import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_FONT_BADGE, CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
 import { resolveActiveStageBeatScript } from './stageCutsceneCamera.js';
 import {
@@ -37,7 +39,7 @@ export function drawStageTransformVfx(
 
   switch (kind) {
     case 'keep_gate_weld':
-      drawKeepGateWeld(ctx, p, originScreenX, height, t);
+      // Its ironwork belongs to the world-space courtyard wall, underneath the actors.
       break;
     case 'canopy_sap_purge':
       drawCanopySapPurge(ctx, p, width, height, t);
@@ -221,6 +223,51 @@ function nearbyBridgeSpan(
   return nearest;
 }
 
+/** Called only for a painted courtyard strip while the world camera and depth order are active. */
+export function drawActiveCourtyardWeld(
+  ctx: CanvasRenderingContext2D,
+  frame: ServerSnapshot,
+  viewport: WorldBounds,
+  wallTop: number,
+  smoothTicks: number | undefined,
+  nowMs: number,
+  reducedMotion: boolean,
+): boolean {
+  const pve = frame.pveState;
+  const active = pve?.activeCutscene;
+  if (!active || !frame.arena.beltPlane || pve.missionId !== 'ch1_crownhold_keep') return false;
+  const script = resolveActiveStageBeatScript(pve);
+  if (!script) return false;
+  for (const cue of script.cues) {
+    const tf = cue.stageTransform;
+    if (tf?.kind !== 'keep_gate_weld' || tf.originX === undefined) continue;
+    const elapsed = (smoothTicks ?? active.elapsedTicks) - cue.atTick;
+    if (elapsed < 0 || elapsed > tf.durationTicks) continue;
+    // Each story cue belongs to one gatehouse. Panning past another copy must not move the weld.
+    const x = courtyardGateNear(tf.originX);
+    const bounds = frame.arena.blastZone;
+    if (
+      x < bounds.left ||
+      x > bounds.right ||
+      x + 15 < viewport.left ||
+      x - 15 > viewport.right ||
+      wallTop + COURTYARD_GATE_RAILS[2] + 12 < viewport.top ||
+      wallTop + COURTYARD_GATE_RAILS[0] - 12 > viewport.bottom
+    )
+      continue;
+    drawKeepGateWeld(
+      ctx,
+      elapsed / Math.max(1, tf.durationTicks),
+      x,
+      wallTop,
+      nowMs,
+      reducedMotion,
+    );
+    return true;
+  }
+  return false;
+}
+
 /**
  * Evaluates and renders all active `stageTransform` cues for the running cutscene plus
  * maximum ambient `veilGlitchPct` across players.
@@ -238,7 +285,7 @@ export function drawActiveCutsceneTransforms(
     for (let i = 0; i < script.cues.length; i++) {
       const cue = script.cues[i]!;
       const tf = cue.stageTransform;
-      if (!tf) continue;
+      if (!tf || tf.kind === 'keep_gate_weld') continue;
       const elapsed = smoothTicks - cue.atTick;
       if (elapsed < 0 || elapsed > tf.durationTicks) continue;
       const progress = clamp(elapsed / Math.max(1, tf.durationTicks), 0, 1);
