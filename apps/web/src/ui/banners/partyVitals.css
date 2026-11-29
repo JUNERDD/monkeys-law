@@ -32,16 +32,16 @@
 }
 .va-party-meter {
   flex: 1;
+  position: relative;
   overflow: hidden;
   min-width: 5px;
   background: #131612;
   border-radius: 1px;
 }
 .va-party-meter i {
-  display: block;
-  width: 100%;
-  height: 100%;
-  transform-origin: left;
+  position: absolute;
+  inset-block: 0;
+  left: 0;
   background: var(--fill);
 }
 .va-party-hp {
@@ -62,6 +62,9 @@
 .va-party-xp {
   --fill: #c2a2c2;
   height: 4px;
+}
+.va-party-vitals[data-secondary='ultimate'] .va-party-xp {
+  --fill: #d9b477;
 }
 .va-party-vitals[data-ready] .va-party-xp {
   --fill: #ffce59;

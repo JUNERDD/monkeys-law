@@ -14,20 +14,24 @@ export function quantizeBeltBakeScale(dpr: number, profile?: ResolvedGraphicsPro
   return Math.min(maxScale, Math.max(1.5, Math.min(2, quantized)));
 }
 
-export function createOffscreen2d(width: number, height: number): Offscreen2dSurface | null {
+export function createOffscreen2d(
+  width: number,
+  height: number,
+  options?: CanvasRenderingContext2DSettings,
+): Offscreen2dSurface | null {
   const w = Math.max(1, Math.round(width));
   const h = Math.max(1, Math.round(height));
   try {
     if (typeof OffscreenCanvas !== 'undefined') {
       const surface = new OffscreenCanvas(w, h);
-      const ctx = surface.getContext('2d') as unknown as CanvasRenderingContext2D | null;
+      const ctx = surface.getContext('2d', options) as unknown as CanvasRenderingContext2D | null;
       if (ctx) return { surface: surface as unknown as CanvasImageSource, ctx };
     }
     if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
       const surface = document.createElement('canvas');
       surface.width = w;
       surface.height = h;
-      const ctx = surface.getContext('2d');
+      const ctx = surface.getContext('2d', options);
       if (ctx) return { surface, ctx };
     }
   } catch {

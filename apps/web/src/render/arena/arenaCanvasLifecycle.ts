@@ -9,8 +9,11 @@ import { clearBossRigCache, clearMinionRigCache } from '../mascot/bossRigCache.j
 import { clearHitFlashScratch } from '../mascot/hitFlashScratch.js';
 import { clearStaticPlatformCache } from '../props/platformSpriteCache.js';
 import { clearTownBackdropCache } from '../town/townBackdropCache.js';
+import { clearBackdropGradients } from './backdropGradientCache.js';
 import { clearBeltScrollRoadCache } from './beltScrollBackdrop.js';
 import type { CanvasRectCache } from './canvasRectCache.js';
+import { clearGradientFloatTextCache } from './gradientFloatText.js';
+import { clearMagnifierPortraitCache } from './magnifierPortraitCache.js';
 import type { ResolvedGraphicsProfile } from './types.js';
 
 export interface ResolvedRenderFrame {
@@ -85,6 +88,9 @@ export function applyArenaCanvasResolution(
 }
 
 export function clearArenaQualityCaches(ctx: CanvasRenderingContext2D): void {
+  clearBackdropGradients(ctx);
+  clearGradientFloatTextCache(ctx);
+  clearMagnifierPortraitCache(ctx);
   clearStaticPlatformCache(ctx);
   clearBeltScrollRoadCache(ctx);
   clearBossRigCache(ctx);

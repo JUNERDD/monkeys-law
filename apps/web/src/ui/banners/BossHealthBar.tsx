@@ -132,10 +132,7 @@ function BossHealthBarInner({
               aria-label={`${bossName} ${bossHp} / ${Math.round(bossMaxHp)}`}
               className="va-boss-track"
             >
-              <div
-                className="va-boss-health-fill"
-                style={{ transform: `scaleX(${bossHpRatio})` }}
-              />
+              <div className="va-boss-health-fill" style={{ width: `${bossHpRatio * 100}%` }} />
               {bossNotches.map((pct) => (
                 <span
                   key={pct}

@@ -16,12 +16,12 @@ function Meter({ kind, label, value, max }: MeterProps): JSX.Element {
       data-testid={kind === 'revive' ? undefined : `pve-hero-${kind}-bar`}
       role="progressbar"
       aria-label={label}
-      aria-valuenow={value}
+      aria-valuenow={Math.round(value)}
       aria-valuemax={max}
       title={label}
       className={`va-party-meter va-party-${kind}`}
     >
-      <i style={{ transform: `scaleX(${value / max})` }} />
+      <i style={{ width: `${(value / max) * 100}%` }} />
     </div>
   );
 }
@@ -42,17 +42,16 @@ export function PvePartyVitals({
   const hp = Math.max(0, Math.min(maxHp, Math.round(p.hp ?? maxHp)));
   const maxMana = Math.max(1, Math.round(p.maxMana ?? 100));
   const mana = Math.max(0, Math.min(maxMana, Math.round(p.mana ?? maxMana)));
-  const revivePct = Math.min(100, Math.max(0, Math.round((p.downedReviveProgress ?? 0) * 100)));
+  const revivePct = Math.min(100, Math.max(0, (p.downedReviveProgress ?? 0) * 100));
   const downed = p.lifecycle === 'ELIMINATED' || (p.downedReviveProgress ?? 0) > 0;
-  const reviveLabel = revivePct ? messages.pve.revivingBadge(revivePct) : messages.pve.downedBadge;
+  const reviveLabel = revivePct
+    ? messages.pve.revivingBadge(Math.round(revivePct))
+    : messages.pve.downedBadge;
   const ultPct = Math.min(100, Math.max(0, Math.round(p.ultimateCharge ?? 0)));
   const ready =
     ultPct === 100 && p.lifecycle !== 'ELIMINATED' && p.lifecycle !== 'SPECTATOR_QUEUED';
   const xpPct = heroProgress
-    ? Math.min(
-        100,
-        Math.max(0, Math.round((100 * heroProgress.xp) / Math.max(1, heroProgress.xpToNext))),
-      )
+    ? Math.min(100, Math.max(0, (heroProgress.xp / Math.max(1, heroProgress.xpToNext)) * 100))
     : ultPct;
   const ultLabel = ready
     ? messages.phaseBanners.ultimateReady
@@ -67,6 +66,7 @@ export function PvePartyVitals({
     <div
       className="va-party-vitals"
       data-low-hp={(!downed && hp > 0 && hp / maxHp <= 0.25) || undefined}
+      data-secondary={ready || !heroProgress ? 'ultimate' : 'xp'}
       data-ready={ready || undefined}
     >
       {downed ? (

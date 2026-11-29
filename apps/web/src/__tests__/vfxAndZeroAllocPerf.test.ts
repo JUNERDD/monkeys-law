@@ -624,7 +624,10 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
         },
       ],
     };
-    function renderColumn(frame: ServerSnapshot) {
+    function renderColumn(
+      frame: ServerSnapshot,
+      viewport = { left: -1000, right: 1000, top: -1500, bottom: 1000 },
+    ) {
       const mock = createMockCtx();
       const colors: unknown[] = [];
       mock.ctx.fill.mockImplementation(() => colors.push(mock.ctx.fillStyle));
@@ -634,7 +637,7 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
         ent,
         1500,
         'en',
-        undefined,
+        viewport,
         frame.arena.beltPlane !== undefined,
         undefined,
         frame.arena.beltPlane?.groundY,
@@ -701,16 +704,26 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
       ttl: 1,
       visualKind: 'magma_vent',
     };
-    const eruption = renderColumn({
+    const ventScene = {
       ...stage,
       arena: { ...stage.arena, platforms: [{ ...deck, y: surface + 17 }, plank] },
       entities: [geyser],
       zones: [vent],
       arenaEvents: [],
-    });
+    };
+    const eruption = renderColumn(ventScene);
+    expect(eruption.ctx.clip).not.toHaveBeenCalled();
     expect(eruption.lightY).toBeCloseTo(surface);
     expect(eruption.ctx.translate).toHaveBeenCalledWith(0, surface - geyser.y);
     expect(eruption.colors).toContain('#CE7047');
+    const croppedVent = renderColumn(ventScene, {
+      left: -100,
+      right: 120,
+      top: surface - 45,
+      bottom: surface + 20,
+    });
+    expect(croppedVent.ctx.clip).toHaveBeenCalledTimes(1);
+    expect(croppedVent.ctx.translate).toHaveBeenCalledWith(0, surface - geyser.y);
 
     for (const suspended of [
       { ...lightning, ownerModId: 'custom' },
@@ -760,6 +773,7 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
     expect(colors).toContain('#91D6E6');
 
     // Cropping through the discharge must not create an impact at the camera edge.
+    colors.length = 0;
     mock.ctx.translate.mockClear();
     drawEventOrModEntity(
       mock.typedCtx,
@@ -773,7 +787,23 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
     );
     expect(mock.ctx.translate).not.toHaveBeenCalledWith(0, 200);
     expect(mock.ctx.translate).not.toHaveBeenCalledWith(0, 70);
+    expect(colors).toContain('#91D6E6');
+    expect(colors).not.toContain('#587384');
     expect(mock.ctx.createLinearGradient).not.toHaveBeenCalled();
+
+    const offscreen = createMockCtx();
+    drawEventOrModEntity(
+      offscreen.typedCtx,
+      active,
+      1560,
+      'en',
+      { ...viewport, left: 1800, right: 2600 },
+      true,
+      undefined,
+      180,
+    );
+    expect(offscreen.ctx.beginPath).not.toHaveBeenCalled();
+    expect(offscreen.ctx.clip).not.toHaveBeenCalled();
   });
 
   it('marks the actual floor chord of a circular speed field only when they intersect', () => {
@@ -822,7 +852,7 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
       ctx.moveTo.mockImplementation((x: number, y: number) => move(angle, x, y));
       ctx.translate.mockImplementation((x: number, y: number) => translate(angle, x, y));
       ctx.fill.mockImplementation(() => fill(angle));
-      return { typedCtx, rect, move, translate, fill };
+      return { typedCtx, rect, move, translate, fill, clip: ctx.clip };
     }
     const rotation = 0.73;
     const box = {
@@ -862,6 +892,11 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
       expect(wind.rect).toHaveBeenCalledWith(0, -160, -15, 320, 30);
       expect(wind.fill).toHaveBeenCalledWith(-Math.PI / 2);
       expect(wind.fill).not.toHaveBeenCalledWith(rotation);
+      expect(wind.clip).toHaveBeenCalledTimes(1);
+      const still = trackAngles();
+      drawEventOrModZone(still.typedCtx, { ...force, phase, strength: 0 }, 0);
+      expect(still.clip).not.toHaveBeenCalled();
+      expect(still.fill).not.toHaveBeenCalledWith(-Math.PI / 2);
 
       const rail = trackAngles();
       drawEventOrModEntity(rail.typedCtx, { ...beam, phase }, 0);
@@ -920,8 +955,10 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
     expect(surfaces.some((s) => s.width === 512 && s.height === 256)).toBe(false);
     renderer.dispose();
 
-    // The first warning on a fresh context also draws without a gradient.
+    const initialSurfaces = surfaces.length;
     const beamMock = createMockCtx();
+    const createPattern = vi.fn();
+    Object.assign(beamMock.ctx, { createPattern });
     const lightningCol: PackedEntity = {
       id: 'boss-col-1',
       ownerModId: '__engine__',
@@ -942,8 +979,27 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
       phase: 'telegraph',
       telegraphProgress: 0.5,
     };
-    const viewport = { left: -400, right: 1200, top: -356, bottom: 720 };
-    drawEventOrModEntity(beamMock.typedCtx, lightningCol, 1500, 'en', viewport, true);
+    const viewport = { left: -400, right: 1200, top: -700, bottom: 720 };
+    for (const phase of ['telegraph', 'active', 'decay'] as const) {
+      for (const bounds of [viewport, undefined]) {
+        drawEventOrModEntity(
+          beamMock.typedCtx,
+          { ...lightningCol, phase },
+          1500,
+          'en',
+          bounds,
+          true,
+        );
+      }
+    }
+    expect(beamMock.ctx.fill).toHaveBeenCalled();
+    expect(beamMock.ctx.stroke).toHaveBeenCalled();
+    expect(beamMock.ctx.quadraticCurveTo).toHaveBeenCalled();
+    expect(beamMock.ctx.clip).not.toHaveBeenCalled();
+    expect(beamMock.ctx.drawImage).not.toHaveBeenCalled();
     expect(beamMock.ctx.createLinearGradient).not.toHaveBeenCalled();
+    expect(beamMock.ctx.createRadialGradient).not.toHaveBeenCalled();
+    expect(createPattern).not.toHaveBeenCalled();
+    expect(surfaces).toHaveLength(initialSurfaces);
   });
 });

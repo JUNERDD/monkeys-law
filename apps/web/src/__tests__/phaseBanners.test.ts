@@ -36,6 +36,8 @@ import {
 import type { AnnouncementToast } from '../ui/PhaseBanners.js';
 import { TopRuleBar } from '../ui/TopRuleBar.js';
 import { areHeroDockCardPropsEqual } from '../ui/banners/HeroDockCard.js';
+import { CombatAlertCompactTicker } from '../ui/banners/CombatAlertCompactTicker.js';
+import { PveEventNotice } from '../ui/banners/PveEventNotice.js';
 import type { HeroDockCardProps } from '../ui/banners/HeroDockCard.js';
 import { LobbyDesktopMapStrip } from '../ui/lobby/LobbyDesktopMapStrip.js';
 import { computeFighterStatBars } from '../ui/shared/fighterStats.js';
@@ -204,6 +206,15 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
     expect(html).toContain('/art/events/overdrive-beacon.webp');
     expect(html).toContain('Overdrive Surge');
     expect(html).toContain('ACTIVE');
+    expect(html).toContain('style="width:45%"');
+    expect(html).toContain('style="width:70%"');
+    const eventPlaques =
+      html.match(/<div role="group" aria-label="(?:Meteor Shower|Overdrive Surge)"[^>]*>/g) ?? [];
+    expect(eventPlaques).toHaveLength(2);
+    for (const plaque of eventPlaques) {
+      expect(plaque).not.toContain('va-pop-in');
+      expect(plaque).not.toContain('overflow-hidden');
+    }
 
     expect(html).toContain('/art/weapons/katana.webp');
     expect(html).toContain('Storm Katana: 4 of 6 uses remaining');
@@ -917,6 +928,14 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
     expect(enHtml).toContain('data-testid="pve-hero-hp-bar"');
     expect(enHtml).toContain('data-testid="pve-hero-mp-bar"');
     expect(enHtml).toContain('data-testid="pve-hero-xp-bar"');
+    expect(enHtml).toContain('aria-valuenow="220" aria-valuemax="264"');
+    expect(enHtml).toContain(`style="width:${(220 / 264) * 100}%"`);
+    expect(enHtml).toContain('aria-valuenow="67" aria-valuemax="100"');
+    expect(enHtml).toContain('style="width:67%"');
+    expect(enHtml).toContain('aria-valuenow="32" aria-valuemax="100"');
+    expect(enHtml).toContain(`style="width:${(45 / 140) * 100}%"`);
+    expect(enHtml).toContain('style="width:73%"');
+    expect(enHtml).toContain('data-secondary="ultimate"');
     expect(enHtml).toContain('data-testid="pve-hero-gold-row"');
     expect(enHtml).toContain('TurboGoliath &lt;1&gt;');
     expect(enHtml).toContain('VoltBot &lt;2&gt;');
@@ -1015,6 +1034,42 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
     expect(html).toContain('ENRAGED');
     expect(html).toContain('Phase 2/3');
     expect(html).toContain('420 / 780');
+    expect(html).toMatch(/role="progressbar"[^>]*aria-valuenow="420"[^>]*aria-valuemax="780"/);
+    expect(html).toContain(`style="width:${(420 / 780) * 100}%"`);
+  });
+
+  it('keeps field and compact event progress within the rail at its measured width', () => {
+    const event: PackedArenaEvent = {
+      id: 'keep-warning',
+      kind: 'overdrive_surge',
+      phase: 'telegraph',
+      progress: 0.375,
+      timeLeftSec: 1.8,
+    };
+    for (const locale of ['en', 'zh-CN'] as const) {
+      const field = renderWithLocale(locale, createElement(PveEventNotice, { event }));
+      const touch = renderWithLocale(
+        locale,
+        createElement(CombatAlertCompactTicker, {
+          phase: 'ROUND_ACTIVE',
+          isBeltScrollHud: true,
+          hasActiveBoss: false,
+          suddenDeath: false,
+          hasOracleProphecy: false,
+          pveState: null,
+          arenaEvents: [event],
+          latestToast: null,
+          connectionState: 'connected',
+          errorBanner: null,
+          onDismissError: () => undefined,
+        }),
+      );
+      for (const hud of [field, touch]) {
+        expect(hud).toContain('/art/events/overdrive-beacon.webp');
+        expect(hud).toContain('style="width:37.5%"');
+        expect(hud).not.toContain('scaleX(');
+      }
+    }
   });
 
   it('caps CombatAlertOverlays to a single latest combat toast banner even when 4 toasts are supplied', () => {

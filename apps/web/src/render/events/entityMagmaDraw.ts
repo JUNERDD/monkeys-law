@@ -35,9 +35,11 @@ export const drawMagmaGeyserSilhouette: ColumnSilhouetteDrawer = (
       ctx.restore();
       return;
     }
-    ctx.beginPath();
-    ctx.rect(-hw - 2, top, hw * 2 + 4, bottom - top);
-    ctx.clip();
+    if (top > -hh || bottom < source + tail + 3) {
+      ctx.beginPath();
+      ctx.rect(-hw - 2, top, hw * 2 + 4, bottom - top);
+      ctx.clip();
+    }
   }
   ctx.translate(0, source);
   ctx.strokeStyle = '#5F4239';

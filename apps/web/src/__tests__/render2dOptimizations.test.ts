@@ -427,8 +427,8 @@ describe('Live combat particles, silhouette hit flashes and render budgets', () 
     expect(sctx.translate).toHaveBeenCalledWith(handRig.back.x, handRig.back.y);
   });
 
-  it('reuses text and minimap gradients and paints dynamic arena effects with solid ink', () => {
-    // 1) Floating text numerals (damage, gold, heal) allocate 1 gradient per kind per ctx
+  it('reuses numeral palettes without a baking surface and reuses the minimap until the lava moves', () => {
+    vi.stubGlobal('OffscreenCanvas', undefined);
     const floatMock = createMockCtx();
     const floats: FloatingText[] = [
       { text: '32', x: 0, y: 0, color: '#FFE14D', age: 0.1, life: 0.72 },
@@ -440,7 +440,6 @@ describe('Live combat particles, silhouette hit flashes and render budgets', () 
     drawParticlesAndFloats(floatMock.typedCtx, [], floats);
     expect(floatMock.ctx.createLinearGradient).toHaveBeenCalledTimes(3);
 
-    // 2) Stage minimap lava gradient reuses cached instance across frames at same lavaY
     const mapMock = createMockCtx();
     const cam = new ArenaCamera();
     cam.resize(1280, 720);
@@ -459,8 +458,11 @@ describe('Live combat particles, silhouette hit flashes and render budgets', () 
       1064,
     );
     expect(mapMock.ctx.createLinearGradient).toHaveBeenCalledTimes(2);
+  });
 
-    // Moving field shapes should not allocate gradients on first contact or repeated frames.
+  it('paints moving field and projectile contours directly at changing world sizes', () => {
+    const createSurface = vi.fn();
+    vi.stubGlobal('OffscreenCanvas', createSurface);
     const zoneMock = createMockCtx();
     const baseZone: PackedZone = {
       id: 'z1',
@@ -492,7 +494,19 @@ describe('Live combat particles, silhouette hit flashes and render budgets', () 
       time: 1.0,
     };
     for (let f = 0; f < 3; f++) {
-      const frameCtx = { ...zctx, time: 1 + f * 0.1 };
+      const w = 180 + f * 25;
+      const h = 72 + f * 15;
+      const r = 90 + f * 12;
+      const frameCtx = {
+        ...zctx,
+        zone: { ...baseZone, w, h, radius: r },
+        w,
+        h,
+        hw: w / 2,
+        hh: h / 2,
+        r,
+        time: 1 + f * 0.1,
+      };
       drawOverdriveBeaconZone(zoneMock.typedCtx, frameCtx);
       drawBlossomVortexZone(zoneMock.typedCtx, frameCtx);
       drawMagmaVentZone(zoneMock.typedCtx, frameCtx);
@@ -501,6 +515,8 @@ describe('Live combat particles, silhouette hit flashes and render budgets', () 
       drawAcidPoolZone(zoneMock.typedCtx, frameCtx);
     }
     expect(zoneMock.ctx.fill).toHaveBeenCalled();
+    expect(zoneMock.ctx.quadraticCurveTo).toHaveBeenCalled();
+    expect(zoneMock.ctx.drawImage).not.toHaveBeenCalled();
     expect(zoneMock.ctx.createLinearGradient).not.toHaveBeenCalled();
     expect(zoneMock.ctx.createRadialGradient).not.toHaveBeenCalled();
 
@@ -525,12 +541,24 @@ describe('Live combat particles, silhouette hit flashes and render budgets', () 
       dirY: 0,
     };
     for (let f = 0; f < 3; f++) {
-      drawSolarBeamSilhouette(entMock.typedCtx, ent, 26, 1 + f * 0.1, 1);
-      drawFrostLanceSilhouette(entMock.typedCtx, ent, 26, 1 + f * 0.1, 1);
-      drawBowlingBallSilhouette(entMock.typedCtx, ent, 26, 1 + f * 0.1, 1);
+      const radius = 26 + f * 4;
+      drawSolarBeamSilhouette(
+        entMock.typedCtx,
+        { ...ent, shape: 'beam', w: 360 + f * 32, h: 64 + f * 8 },
+        radius,
+        1 + f * 0.1,
+        1,
+      );
+      drawFrostLanceSilhouette(entMock.typedCtx, ent, radius, 1 + f * 0.1, 1);
+      drawBowlingBallSilhouette(entMock.typedCtx, ent, radius, 1 + f * 0.1, 1);
     }
     expect(entMock.ctx.createLinearGradient).not.toHaveBeenCalled();
     expect(entMock.ctx.createRadialGradient).not.toHaveBeenCalled();
+    expect(entMock.ctx.fill).toHaveBeenCalled();
+    expect(entMock.ctx.stroke).toHaveBeenCalled();
+    expect(entMock.ctx.clip).not.toHaveBeenCalled();
+    expect(entMock.ctx.drawImage).not.toHaveBeenCalled();
+    expect(createSurface).not.toHaveBeenCalled();
   });
 
   it('preloads only fighter portraits in ArenaAssetCache.preloadAll() with zero unused combat sprite/atlas preloads', () => {

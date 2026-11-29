@@ -19,6 +19,7 @@ import {
 import { ArtImage } from '../primitives.js';
 import { ArcadeComboBadge } from './ArcadeComboBadge.js';
 import { CombatAlertCompactTicker } from './CombatAlertCompactTicker.js';
+import { ArenaEventProgress } from './ArenaEventProgress.js';
 import { GoArrowBanner } from './GoArrowBanner.js';
 import { PveEventNotice } from './PveEventNotice.js';
 import { TONE_META, computeTopAlertOffsetClass, pickVisibleToast } from './combatAlertHelpers.js';
@@ -132,7 +133,7 @@ function CombatAlertOverlaysInner({
               isBeltScrollHud ? 'top-[96px]' : hasTopBossBar ? 'top-[130px]' : 'top-[62px]'
             }`}
           >
-            <div className="va-pop-in va-crest-plaque-danger flex items-center gap-2.5 rounded-xl px-4 py-1.5">
+            <div className="va-crest-plaque-danger flex items-center gap-2.5 rounded-xl px-4 py-1.5">
               <ArenaIcon name="bolt" size={16} className="animate-pulse text-[#ffd15c]" />
               <span className="va-text-sm va-cel-ink-text-sm font-extrabold tracking-wide text-[#ffd15c]">
                 {messages.phaseBanners.suddenDeath}
@@ -159,14 +160,15 @@ function CombatAlertOverlaysInner({
               const def = ARENA_EVENT_BY_ID[ev.kind];
               const eventText = messages.arenaEvents[ev.kind];
               const isTelegraph = ev.phase === 'telegraph';
-              const clampedProgress = Math.min(1, Math.max(0, ev.progress));
               const remainingSec = Math.max(0, Math.ceil(ev.timeLeftSec));
 
               return (
                 <div
                   key={ev.id}
+                  role="group"
+                  aria-label={eventText.name}
                   style={{ borderLeftColor: def.color }}
-                  className="va-pop-in va-crest-plaque relative flex w-full max-w-md items-center gap-3 overflow-hidden rounded-xl border-l-4 px-3 py-2"
+                  className="va-crest-plaque relative flex w-full max-w-md items-center gap-3 rounded-xl border-l-4 px-3 py-2"
                 >
                   <ArtImage
                     src={def.artPath}
@@ -206,15 +208,7 @@ function CombatAlertOverlaysInner({
                     </p>
                   </div>
 
-                  <div className="absolute inset-x-0 bottom-0 h-1.5 border-t border-[#181412] bg-[#0e1510]">
-                    <div
-                      className="h-full w-full origin-left transition-transform duration-150 ease-linear"
-                      style={{
-                        transform: `scaleX(${clampedProgress})`,
-                        background: `linear-gradient(90deg, ${def.color}, ${def.accentColor})`,
-                      }}
-                    />
-                  </div>
+                  <ArenaEventProgress event={ev} layout="plaque" />
                 </div>
               );
             })}
@@ -224,10 +218,10 @@ function CombatAlertOverlaysInner({
         {directionCue}
         {hasOracleProphecy && pveState?.oracleProphecy && (
           <div className="va-combat-prophecy pointer-events-none fixed right-3 top-[116px] z-35 max-w-sm">
-            <div className="va-pop-in relative overflow-hidden rounded-xl border-[2.5px] border-[#181412] bg-[#0e2230] px-3.5 py-2.5 shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#38BDF8]/65">
+            <div className="relative rounded-xl border-[2.5px] border-[#181412] bg-[#0e2230] px-3.5 py-2.5 shadow-[0_4px_0_#12100e] ring-1 ring-inset ring-[#38BDF8]/65">
               <div
                 aria-hidden="true"
-                className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#0284C7] via-[#7DD3FC] to-[#0284C7]"
+                className="absolute inset-x-2 top-0 h-[3px] rounded-full bg-gradient-to-r from-[#0284C7] via-[#7DD3FC] to-[#0284C7]"
               />
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#7dd3fc]">

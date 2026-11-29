@@ -1,10 +1,11 @@
 import { ARENA_EVENT_BY_ID } from '@monkeys-law/shared';
 import type { ArenaEventKind, PackedArenaEvent } from '@monkeys-law/shared';
 import { useState } from 'react';
-import type { CSSProperties, JSX } from 'react';
+import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { resolveAssetImgProps } from '../../render/assetUrl.js';
 import { ArenaEventFallbackGlyph } from '../icons/hudEmblems.js';
+import { ArenaEventProgress } from './ArenaEventProgress.js';
 
 export function PveEventEmblem({ kind }: { readonly kind: ArenaEventKind }): JSX.Element {
   const { artPath, accentColor } = ARENA_EVENT_BY_ID[kind];
@@ -22,17 +23,10 @@ export function PveEventEmblem({ kind }: { readonly kind: ArenaEventKind }): JSX
 
 export function PveEventNotice({ event }: { readonly event: PackedArenaEvent }): JSX.Element {
   const { messages } = useI18n();
-  const def = ARENA_EVENT_BY_ID[event.kind];
   const { name, subtitle } = messages.arenaEvents[event.kind];
   const incoming = event.phase === 'telegraph';
-  const progress = Math.min(1, Math.max(0, event.progress));
   return (
-    <article
-      className="va-field-event"
-      aria-label={name}
-      data-phase={event.phase}
-      style={{ '--event-color': def.color } as CSSProperties}
-    >
+    <article className="va-field-event" aria-label={name} data-phase={event.phase}>
       <PveEventEmblem kind={event.kind} />
       <div className="va-event-copy">
         <div className="va-event-byline">
@@ -46,9 +40,7 @@ export function PveEventNotice({ event }: { readonly event: PackedArenaEvent }):
         <strong>{name}</strong>
         <p>{subtitle}</p>
       </div>
-      <div className="va-event-progress" aria-hidden="true">
-        <i style={{ transform: `scaleX(${progress})` }} />
-      </div>
+      <ArenaEventProgress event={event} layout="field" />
     </article>
   );
 }

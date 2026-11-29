@@ -200,7 +200,7 @@ export function drawEventOrModZone(
         ctx.fillStyle = safeZone.color || CANVAS_GOLD;
         ctx.globalAlpha = maxFillAlpha * 0.24;
         ctx.fill();
-        ctx.clip();
+        if (visualKind !== 'wind_tunnel') ctx.clip();
         ctx.globalAlpha = maxStrokeAlpha * 0.75;
         fillEventMargins(ctx, hw, hh, isRectShape, 1);
         if (visualKind !== 'wind_tunnel') {
