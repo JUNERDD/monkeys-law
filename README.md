@@ -7,7 +7,7 @@
 **Real-time AI-modding multiplayer platform fighter & co-op story brawler.**<br/>
 Wish absurd rules into existence between rounds — compiled live by the **Monkey's Paw AI Referee** into isolated **QuickJS WASM** sandboxes.
 
-**[Download Monkey's Law for macOS, Windows or Linux](https://github.com/JUNERDD/monkeys-law/releases/latest)**
+**[Download Monkey's Law for macOS, Windows or Linux](https://downloads.monkeyslaw.cc/)** · [GitHub Releases](https://github.com/JUNERDD/monkeys-law/releases/latest)
 
 [![CI](https://github.com/JUNERDD/monkeys-law/actions/workflows/ci.yml/badge.svg)](https://github.com/JUNERDD/monkeys-law/actions/workflows/ci.yml)
 [![Node.js >= 24](https://img.shields.io/badge/Node.js-%3E%3D24-339933?logo=node.js&logoColor=white)](https://nodejs.org/)

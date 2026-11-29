@@ -115,15 +115,25 @@ location / {
 
 ## 5. Desktop distribution
 
-Download the macOS, Windows and Debian/Ubuntu installers from [GitHub Releases](https://github.com/JUNERDD/monkeys-law/releases/latest). Each installer includes the renderer, fonts, art, music and offline simulation. While the repository is private, downloads require a GitHub account with read access.
+Players can download the macOS, Windows and Debian/Ubuntu installers without signing in. Each installer includes the renderer, fonts, art, music and offline simulation. The public download page links to the latest installer for each platform and its SHA-256 checksum. The private GitHub repository holds the original releases. [Public downloads](https://downloads.monkeyslaw.cc/) · [GitHub Releases](https://github.com/JUNERDD/monkeys-law/releases/latest)
 
 To ship a new version, update `version` in `apps/desktop/package.json` through a PR. After the change reaches `main` and all three packaged clients pass their launch checks, CI publishes those exact Actions artifacts as installers under the tag `v<version>`. A later build with the same version preserves the published files. If an upload is interrupted, rerun the failed release job on its original workflow run. Versions with a prerelease suffix are marked as prereleases.
+
+### Public download mirror
+
+After a stable release is published, **Mirror desktop downloads** copies the three installers into the dedicated `monkeys-law-releases` R2 Standard bucket. It verifies the versioned files against GitHub's SHA-256 digests before updating the fixed links under `/latest/` and the public manifest at `/latest.json`. To reconcile an interrupted upload, open **Actions → Mirror desktop downloads → Run workflow** and select `main`. The run uses the latest published stable GitHub release.
+
+Store the account ID, bucket-scoped access key ID and secret access key as the repository Actions secrets `R2_DOWNLOAD_ACCOUNT_ID`, `R2_DOWNLOAD_ACCESS_KEY_ID` and `R2_DOWNLOAD_SECRET_ACCESS_KEY`. The R2 token grants object read/write access only to the download bucket. A URL Rewrite Rule serves `/index.html` at the root of `downloads.monkeyslaw.cc`. A Cache Rule on this host respects the origin's edge and browser cache headers. The versioned installers use immutable caching for one year. The fixed links, download page and manifest use a 60-second cache. The bucket's lifecycle discards unfinished multipart uploads after one day. [Cloudflare public bucket configuration](https://developers.cloudflare.com/r2/buckets/public-buckets/)
+
+The mirror rejects installers larger than 512 MiB and keeps the current and one previous set of versioned installers alongside the three fixed download copies. At the size of v0.7.0, the first published version and its fixed copies occupy about 0.76 GB. Older versions remain available in GitHub Releases. R2 direct downloads have free internet egress. Storage and requests share the account's free allowance across buckets and can incur charges above it. The retention policy limits stored files, while the monthly bill also depends on request volume and the account's other usage. [R2 pricing and free tier](https://developers.cloudflare.com/r2/pricing/) · [R2 caching limits](https://developers.cloudflare.com/cache/interaction-cloudflare-products/r2/)
+
+### Local packaging and multiplayer
 
 For a local build, run `pnpm desktop:package` on the target platform. The installer appears in `apps/desktop/dist/`. The multiplayer service deploys independently. When changing the shared protocol, keep deployed clients compatible or coordinate the releases.
 
 Configure the client's default multiplayer service with `MONKEYS_LAW_SERVER_URL` at launch. Use HTTPS for remote services or a loopback HTTP origin during development. Room and deck links redirect to the registered desktop URL scheme and carry the original service address. Forward the public Host header through a reverse proxy so invitations route guests to that same service. Guests can accept a self-hosted invitation from the standard client.
 
-macOS builds without signing credentials use an ad-hoc signature. For Developer ID signing, provide the keychain identity through `CSC_NAME` or import a certificate with `CSC_LINK` and `CSC_KEY_PASSWORD`. Distribute a public macOS release after notarizing with your Apple Developer credentials.
+The v0.7.0 macOS package uses an ad hoc signature and ships without Apple notarization. The Windows installer is unsigned. For a Developer ID release on macOS, provide the keychain identity through `CSC_NAME` or import a certificate with `CSC_LINK` and `CSC_KEY_PASSWORD`, then notarize with Apple Developer credentials. Record the signing status in the release notes.
 
 ---
 
