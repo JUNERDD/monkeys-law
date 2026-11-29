@@ -11,21 +11,46 @@ export function isRangeSurface(p: PackedPlatform, roadY?: number): boolean {
   );
 }
 
-/** A short reflection lies on the two ends of each protected stretch of walkable surface. */
-function drawLitDeck(
+export type SurfaceSpanPainter = (
   ctx: CanvasRenderingContext2D,
-  r: number,
+  left: number,
+  right: number,
+  dy: number,
+  slope: number,
+) => void;
+
+function paintIntersection(
+  ctx: CanvasRenderingContext2D,
+  hw: number,
+  halfHeight: number | undefined,
   dy: number,
   slope: number,
   xmin: number,
   xmax: number,
+  paint: SurfaceSpanPainter,
 ): void {
-  const a = 1 + slope * slope;
-  const disc = a * r * r - dy * dy;
-  if (disc <= 0) return;
-  const root = Math.sqrt(disc);
-  const left = Math.max(xmin, (-dy * slope - root) / a);
-  const right = Math.min(xmax, (-dy * slope + root) / a);
+  let left = Math.max(-hw, xmin);
+  let right = Math.min(hw, xmax);
+  if (halfHeight === undefined) {
+    const a = 1 + slope * slope;
+    const disc = a * hw * hw - dy * dy;
+    if (disc <= 0) return;
+    const root = Math.sqrt(disc);
+    left = Math.max(left, (-dy * slope - root) / a);
+    right = Math.min(right, (-dy * slope + root) / a);
+  } else if (Math.abs(slope) < 1e-6) {
+    if (Math.abs(dy) > halfHeight) return;
+  } else {
+    const first = (-halfHeight - dy) / slope;
+    const last = (halfHeight - dy) / slope;
+    left = Math.max(left, Math.min(first, last));
+    right = Math.min(right, Math.max(first, last));
+  }
+  if (right - left > 1) paint(ctx, left, right, dy, slope);
+}
+
+/** A short reflection lies on the two ends of each protected stretch of walkable surface. */
+const drawLitDeck: SurfaceSpanPainter = (ctx, left, right, dy, slope) => {
   const length = Math.min(27, (right - left) * 0.27);
   if (length < 1) return;
   ctx.beginPath();
@@ -45,7 +70,7 @@ function drawLitDeck(
     ctx.quadraticCurveTo(x + dx * 0.5, y + rise * 0.5 + 1.4, x, y);
   }
   ctx.fill();
-}
+};
 
 export function drawRangeOnSurfaces(
   ctx: CanvasRenderingContext2D,
@@ -55,9 +80,11 @@ export function drawRangeOnSurfaces(
   platforms: readonly PackedPlatform[] | undefined,
   roadY?: number,
   floor?: number,
+  paint: SurfaceSpanPainter = drawLitDeck,
+  halfHeight?: number,
 ): number {
   let rootSlope = 0;
-  if (roadY !== undefined) drawLitDeck(ctx, r, roadY - yCenter, 0, -r, r);
+  if (roadY !== undefined) paintIntersection(ctx, r, halfHeight, roadY - yCenter, 0, -r, r, paint);
   if (platforms) {
     for (let i = 0; i < platforms.length; i++) {
       const p = platforms[i]!;
@@ -71,7 +98,16 @@ export function drawRangeOnSurfaces(
         Math.abs(y - slope * dx - floor) < 0.01
       )
         rootSlope = slope;
-      drawLitDeck(ctx, r, y - yCenter - slope * dx, slope, dx - p.w * 0.5, dx + p.w * 0.5);
+      paintIntersection(
+        ctx,
+        r,
+        halfHeight,
+        y - yCenter - slope * dx,
+        slope,
+        dx - p.w * 0.5,
+        dx + p.w * 0.5,
+        paint,
+      );
     }
   }
   return rootSlope;

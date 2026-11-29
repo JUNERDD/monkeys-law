@@ -218,14 +218,16 @@ export function drawEventOrModZone(
             traceEventFootprint(ctx, hw, hh, isRectShape);
             ctx.clip();
           }
+          const deckCoating = visualKind === 'ice_sheet' || visualKind === 'sticky_honey';
           const groundedSurface =
             floor !== undefined &&
             Math.abs(floor) <= hh &&
             (visualKind === 'acid_pool' ||
               visualKind === 'trampoline_pad' ||
               visualKind === 'magma_vent');
-          if (!groundedSurface && Math.abs(safeRotation) > 0.0005) ctx.rotate(safeRotation);
-          ZONE_SILHOUETTE_DRAWERS[visualKind](ctx, scratchZoneCtx);
+          if (!deckCoating && !groundedSurface && Math.abs(safeRotation) > 0.0005)
+            ctx.rotate(safeRotation);
+          ZONE_SILHOUETTE_DRAWERS[visualKind](ctx, scratchZoneCtx, arena);
         }
       } finally {
         ctx.restore();

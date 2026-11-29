@@ -9,6 +9,7 @@ import { expect, it, vi } from 'vitest';
 import { ArenaCamera } from '../render/arena/arenaCamera.js';
 import { ArenaSensoryState } from '../render/arena/arenaSensoryState.js';
 import { drawTreasureChestGlint } from '../render/props/propAuras.js';
+import { drawRangeOnSurfaces } from '../render/props/surfaceRange.js';
 import { drawEventOrModZone } from '../render/events/eventZoneDraw.js';
 import { drawRescueSignal } from '../render/mascot/mascotPveOverlays.js';
 import { getHoldoutSupportY, holdoutEmitterY } from '../render/events/holdoutBeaconSurface.js';
@@ -191,6 +192,44 @@ it('puts the rescue marks at the walkable edges of the revive range in the falle
     ).toBe(true);
   }
   expect(frame.ctx.fillText).toHaveBeenCalledWith('38%', 1.5, -5);
+});
+
+it('clips surface coatings to the intersecting stretch of each intact, sloped or separated deck', () => {
+  const deck: PackedPlatform = {
+    id: 'tilted',
+    x: 0,
+    y: 12,
+    w: 180,
+    h: 24,
+    kind: 'moving',
+    state: 'intact',
+    passThrough: true,
+    tilt: Math.atan(0.5),
+    vx: 0,
+    vy: 0,
+  };
+  const second: PackedPlatform = { ...deck, id: 'separate', x: 70, w: 30, tilt: 0 };
+  const capture = vi.fn();
+  const ctx = recordCanvas().typed;
+  drawRangeOnSurfaces(
+    ctx,
+    0,
+    0,
+    80,
+    [deck, second, { ...second, x: -75, state: 'broken' }],
+    undefined,
+    undefined,
+    capture,
+    10,
+  );
+  expect(capture.mock.calls.map(([, left, right]) => [left, right])).toEqual([
+    [-20, 20],
+    [55, 80],
+  ]);
+  capture.mockClear();
+  drawRangeOnSurfaces(ctx, 0, 0, 80, [deck], undefined, undefined, capture);
+  expect(capture.mock.calls[0]?.[1]).toBeCloseTo(-80 / Math.sqrt(1.25));
+  expect(capture.mock.calls[0]?.[2]).toBeCloseTo(80 / Math.sqrt(1.25));
 });
 
 it('keeps pickup glints on the moving item and a popped chest reflection at its opening', () => {

@@ -107,64 +107,7 @@ export const drawMagmaVentZone: ZoneSilhouetteDrawer = (ctx, z) => {
   ctx.restore();
 };
 
-const HONEY_LOBE_RADII = [1.02, 0.84, 1.06, 0.88, 0.98, 0.82, 1.04, 0.86] as const;
-
-/**
- * Smooth organic bezier-lobe honey puddle with pooled amber depth and curved cel specular drips
- * (replaces the old 10-vertex jagged polygon).
- */
-export const drawStickyHoneyZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
-  const { isRectShape, hw, hh, r, maxFillAlpha, maxStrokeAlpha } = zctx;
-  const rx = isRectShape ? hw : r;
-  const ry = isRectShape ? hh : r * 0.65;
-  const n = HONEY_LOBE_RADII.length;
-
-  ctx.globalAlpha = maxFillAlpha;
-  ctx.fillStyle = '#F59E0B';
-  ctx.beginPath();
-  for (let i = 0; i < n; i++) {
-    const a0 = (i * Math.PI * 2) / n;
-    const a1 = ((i + 1) * Math.PI * 2) / n;
-    const aMid = (a0 + a1) * 0.5;
-    const r0 = HONEY_LOBE_RADII[i]!;
-    const r1 = HONEY_LOBE_RADII[(i + 1) % n]!;
-    const rMid = (r0 + r1) * 0.5 + (i % 2 === 0 ? 0.14 : -0.05);
-    const sx = Math.cos(a0) * rx * r0;
-    const sy = Math.sin(a0) * ry * r0;
-    const cx = Math.cos(aMid) * rx * rMid;
-    const cy = Math.sin(aMid) * ry * rMid;
-    const ex = Math.cos(a1) * rx * r1;
-    const ey = Math.sin(a1) * ry * r1;
-    if (i === 0) ctx.moveTo(sx, sy);
-    ctx.quadraticCurveTo(cx, cy, ex, ey);
-  }
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.globalAlpha = maxStrokeAlpha;
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 3.2;
-  ctx.stroke();
-  ctx.strokeStyle = '#FEF08A';
-  ctx.lineWidth = 1.8;
-  ctx.stroke();
-
-  // Curved glossy cel honey drip highlights
-  ctx.fillStyle = '#FEF3C7';
-  ctx.beginPath();
-  ctx.moveTo(-rx * 0.48, -ry * 0.24);
-  ctx.quadraticCurveTo(-rx * 0.22, -ry * 0.42, -rx * 0.04, -ry * 0.16);
-  ctx.quadraticCurveTo(-rx * 0.28, -ry * 0.24, -rx * 0.48, -ry * 0.24);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(rx * 0.14, ry * 0.18);
-  ctx.quadraticCurveTo(rx * 0.36, ry * 0.06, rx * 0.48, ry * 0.24);
-  ctx.quadraticCurveTo(rx * 0.32, ry * 0.28, rx * 0.14, ry * 0.18);
-  ctx.closePath();
-  ctx.fill();
-};
+export { drawStickyHoneyZone } from './zoneSurfaceCoatings.js';
 
 export const drawGenericZoneSilhouette: ZoneSilhouetteDrawer = (ctx, z) => {
   const size = Math.min(22, (z.isRectShape ? Math.min(z.hw, z.hh) : z.r) * 0.42);

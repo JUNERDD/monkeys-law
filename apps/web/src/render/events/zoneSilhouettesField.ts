@@ -3,41 +3,7 @@ import { CANVAS_GOLD } from '../arenaTheme.js';
 import { drawFlowStrands, traceEventFootprint } from './eventFootprint.js';
 import type { ZoneSilhouetteDrawer } from './eventCommon.js';
 
-export const drawIceSheetZone: ZoneSilhouetteDrawer = (ctx, z) => {
-  const hw = z.isRectShape ? z.hw : z.r;
-  const hh = z.isRectShape ? z.hh : z.r;
-  ctx.globalAlpha = z.maxFillAlpha * 0.77;
-  ctx.fillStyle = '#8DBBBF';
-  ctx.beginPath();
-  ctx.moveTo(-hw, hh * 0.26);
-  ctx.lineTo(-hw * 0.76, -hh * 0.36);
-  ctx.lineTo(-hw * 0.56, -hh * 0.29);
-  ctx.lineTo(-hw * 0.24, -hh * 0.62);
-  ctx.lineTo(hw * 0.46, -hh * 0.35);
-  ctx.lineTo(hw * 0.82, -hh * 0.46);
-  ctx.lineTo(hw, hh * 0.12);
-  ctx.lineTo(hw * 0.58, hh * 0.49);
-  ctx.lineTo(-hw * 0.58, hh * 0.62);
-  ctx.closePath();
-  ctx.fill();
-  const floes = clamp(Math.ceil(hw / 92), 2, 7);
-  const spread = Math.min(32, hw / (floes + 1));
-  ctx.globalAlpha = z.maxStrokeAlpha;
-  ctx.strokeStyle = '#E5ECDD';
-  ctx.lineWidth = 2.1;
-  ctx.beginPath();
-  for (let i = 0; i < floes; i++) {
-    const x = -hw + (i + 0.5) * ((2 * hw) / floes);
-    const y = Math.cos(i * 3.6) * hh * 0.16;
-    ctx.moveTo(x - spread, y + hh * 0.14);
-    ctx.lineTo(x - spread * 0.12, y - hh * 0.045);
-    ctx.lineTo(x + spread * 0.1, y);
-    ctx.lineTo(x + spread, y - hh * 0.19);
-    ctx.moveTo(x - spread * 0.12, y - hh * 0.045);
-    ctx.lineTo(x - spread * 0.26, y - hh * 0.16);
-  }
-  ctx.stroke();
-};
+export { drawIceSheetZone } from './zoneSurfaceCoatings.js';
 
 export const drawWindTunnelZone: ZoneSilhouetteDrawer = (ctx, z) => {
   const { zone, hw, hh } = z;
