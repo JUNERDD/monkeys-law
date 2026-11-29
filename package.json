@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm desktop",
+    "website": "turbo run dev --filter=@monkeys-law/server --env-mode=loose",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test --concurrency=1",
