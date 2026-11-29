@@ -41,7 +41,6 @@
   display: grid;
   place-items: center;
   height: 39px;
-  overflow: hidden;
   background: #b9a07b;
   background: color-mix(in srgb, #c7ac85 87%, var(--boss-heraldry));
   border: 1px solid #bf9c69;
@@ -56,8 +55,8 @@
   object-position: 50% 37%;
 }
 .va-boss-portrait img {
-  transform: scale(1.19);
-  transform-origin: 50% 38%;
+  border-radius: inherit;
+  object-view-box: inset(6% 8% 10%);
 }
 .va-boss-entry {
   min-width: 0;
