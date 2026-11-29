@@ -1,0 +1,96 @@
+<section class="wish-exhibit" id="wishes" aria-labelledby="wish-heading">
+  <div class="shell section-inner wish-layout">
+    <div class="wish-desk">
+      <h2 id="wish-heading" data-copy="wishHeading">Make a wish.</h2>
+      <p class="wish-intro" data-copy="wishIntro">
+        Pick a wish and see what the Referee grants. Try three rules from the game’s built-in deck.
+      </p>
+      <fieldset class="wish-options">
+        <legend class="wish-visually-hidden" data-copy="wishLegend">Choose a wish</legend>
+        <label
+          ><input
+            type="radio"
+            name="arena-wish"
+            id="wish-moon"
+            value="moon"
+            aria-controls="wish-verdict"
+            checked
+          /><span data-copy="wishMoon">Let me jump higher.</span></label
+        >
+        <label
+          ><input
+            type="radio"
+            name="arena-wish"
+            id="wish-anvils"
+            value="anvils"
+            aria-controls="wish-verdict"
+          /><span data-copy="wishAnvils">Send help from above.</span></label
+        >
+        <label
+          ><input
+            type="radio"
+            name="arena-wish"
+            id="wish-pinball"
+            value="pinball"
+            aria-controls="wish-verdict"
+          /><span data-copy="wishPinball">Keep me in the ring.</span></label
+        >
+      </fieldset>
+    </div>
+    <figure class="wish-print">
+      <div class="wish-scene" aria-hidden="true">
+        <div class="wish-hazards"><i></i><i></i><i></i><i></i></div>
+        <span class="wish-ledge wish-ledge-left"></span
+        ><span class="wish-ledge wish-ledge-middle"></span
+        ><span class="wish-ledge wish-ledge-right"></span>
+        <img
+          class="wish-fighter wish-bramble"
+          src="/site/art/fighter-bramble.webp"
+          alt=""
+          width="256"
+          height="256"
+          loading="lazy"
+        />
+        <img
+          class="wish-fighter wish-volt"
+          src="/site/art/fighter-voltbean.webp"
+          alt=""
+          width="256"
+          height="256"
+          loading="lazy"
+        />
+      </div>
+      <figcaption class="wish-caption">
+        <div class="wish-caption-line">
+          <span class="wish-stamp" data-copy="wishStamp">The Paw’s ruling</span>
+          <button class="wish-replay" type="button" hidden>
+            <span aria-hidden="true">↻</span><span data-copy="wishReplay">Replay</span>
+          </button>
+        </div>
+        <div id="wish-verdict" role="status" aria-atomic="true">
+          <div class="wish-ruling wish-moon">
+            <h3 data-copy="wishMoonTitle">Moon-Jump Chaos</h3>
+            <p data-copy="wishMoonText">
+              Everyone gets a bigger jump. Drift too close to the edge and one good hit will send
+              you into orbit.
+            </p>
+          </div>
+          <div class="wish-ruling wish-anvils">
+            <h3 data-copy="wishAnvilsTitle">Falling Anvil Rain</h3>
+            <p data-copy="wishAnvilsText">
+              Something heavy is on its way! Anvils rain on every fighter and smash the platforms
+              underfoot.
+            </p>
+          </div>
+          <div class="wish-ruling wish-pinball">
+            <h3 data-copy="wishPinballTitle">Pinball Cage Walls</h3>
+            <p data-copy="wishPinballText">
+              The walls throw you right back. Four giant bumpers send everyone ricocheting across
+              the arena.
+            </p>
+          </div>
+        </div>
+      </figcaption>
+    </figure>
+  </div>
+</section>
