@@ -22,12 +22,11 @@
   justify-content: flex-end;
   gap: 6px;
 }
-.va-combo-line strong {
+.va-combo-count {
   color: #fff4d8;
   font: 850 27px/1 var(--font-display);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.05em;
-  transform-origin: center bottom;
 }
 .va-combo-line span {
   font: 800 10px/1 var(--font-sans);
@@ -54,12 +53,15 @@
   background: #51463a;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .va-combo-line strong {
-    animation: va-combo-count 160ms ease-out;
+  .va-combo-count {
+    animation: va-combo-count 220ms var(--ease-out-expo);
   }
 }
 @keyframes va-combo-count {
   from {
-    transform: scale(1.12);
+    color: #ffcc82;
+  }
+  to {
+    color: #fff4d8;
   }
 }

@@ -8,11 +8,18 @@ import { FighterAvatar } from '../icons.js';
 import { useInputMode } from '../mobile/useMobileShellEffects.js';
 import { resolveHeroDockPromptLabels } from '../shared/ControlsLegend.js';
 import { HeroChalkMeter } from './HeroChalkMeter.js';
-import { ComboStarburstTag, PlaqueCornerRivets, StockShieldToken } from './HeroDockArtwork.js';
+import {
+  ComboStarburstTag,
+  HeroDockPortrait,
+  PlaqueCornerRivets,
+  StockShieldToken,
+} from './HeroDockArtwork.js';
 import { HeroDockSkillStrip, HeroDockWeaponBadge } from './HeroDockSubparts.js';
+import { HeroDockUltimateGauge } from './HeroDockUltimateGauge.js';
+import './HeroDockCard.css';
 
-function getDamageColorClass(damagePct: number): string {
-  if (damagePct >= 150) return 'text-[#FF4D4F] animate-pulse';
+function getDamageColorClass(damagePct: number, pve: boolean): string {
+  if (damagePct >= 150) return pve ? 'text-[#FF4D4F]' : 'text-[#FF4D4F] animate-pulse';
   if (damagePct >= 100) return 'text-[#FF7A2F]';
   if (damagePct >= 50) return 'text-[#FFD54F]';
   return 'text-[#FFFDF5]';
@@ -43,6 +50,7 @@ function HeroDockCardInner({
   const reviveProgress = p.downedReviveProgress ?? 0;
   const isDownedPve = isPveActive && (p.lifecycle === 'ELIMINATED' || reviveProgress > 0);
   const isEliminated = p.lifecycle === 'ELIMINATED' || p.lifecycle === 'SPECTATOR_QUEUED';
+  const mutedPlaque = isPveActive && (isDownedPve || isEliminated);
   const displayStocks = Math.max(maxStocks, p.stocks);
   const dmgRounded = Math.round(p.damagePct);
   const dmgRef = useRef<HTMLDivElement | null>(null);
@@ -69,7 +77,7 @@ function HeroDockCardInner({
   const ultReady = ultPct >= 100 && !isEliminated;
   const chalkPct = p.chalk !== undefined ? Math.min(100, Math.max(0, Math.round(p.chalk))) : null;
   const comboCount = p.comboCount ?? 0;
-  const accentBarColor = ultReady ? '#F4C430' : p.color;
+  const accentBarColor = mutedPlaque ? '#839387' : ultReady ? '#F4C430' : p.color;
 
   const fighterText = messages.fighters[p.fighterId];
   const { skillKeys, ultReadyLabel, ultShortLabel } = resolveHeroDockPromptLabels(
@@ -100,13 +108,15 @@ function HeroDockCardInner({
   return (
     <div
       data-testid={`pvp-fighter-plaque-${p.id}`}
-      className={`relative flex min-w-[164px] max-w-[194px] shrink-0 flex-col gap-1.5 overflow-visible rounded-[14px] px-2.5 pb-2 pt-2 transition-opacity duration-200 2xl:min-w-[186px] 2xl:max-w-[228px] ${
-        isLocal ? 'va-brawler-plaque-local' : 'va-brawler-plaque'
-      } ${ultReady && isLocal ? 'va-ult-ready-pulse' : ''} ${
-        isEliminated && !isDownedPve ? 'opacity-45 grayscale' : isDownedPve ? 'opacity-85' : ''
+      data-local={isPveActive && isLocal ? '' : undefined}
+      data-downed={mutedPlaque ? '' : undefined}
+      className={`relative flex min-w-[164px] max-w-[194px] shrink-0 flex-col gap-1.5 overflow-visible rounded-[14px] px-2.5 pb-2 pt-2 2xl:min-w-[186px] 2xl:max-w-[228px] ${
+        isPveActive
+          ? 'va-hero-dock-plaque'
+          : `transition-opacity duration-200 ${isLocal ? 'va-brawler-plaque-local' : 'va-brawler-plaque'} ${ultReady && isLocal ? 'va-ult-ready-pulse' : ''} ${isEliminated ? 'opacity-45 grayscale' : ''}`
       }`}
     >
-      <PlaqueCornerRivets gilded={isLocal || ultReady} />
+      <PlaqueCornerRivets gilded={isLocal || ultReady} flat={isPveActive} />
 
       {/* Top Fighter Accent Crest Strip (clipped inside rounded corners) */}
       <div
@@ -118,11 +128,14 @@ function HeroDockCardInner({
       {/* Unclipped Comic Starburst Combo Tag perched above top-right corner */}
       {comboCount >= 2 && !isEliminated && (
         <div
-          key={`${p.id}:combo:${comboCount}`}
+          key={isPveActive ? 'combo' : `${p.id}:combo:${comboCount}`}
           data-testid={`pvp-combo-tag-${p.id}`}
-          className="va-pop-in pointer-events-none absolute -right-2 -top-4 z-20"
+          className={`pointer-events-none absolute -right-2 -top-4 z-20 ${isPveActive ? '' : 'va-pop-in'}`}
         >
-          <ComboStarburstTag label={messages.phaseBanners.comboLabel(comboCount)} />
+          <ComboStarburstTag
+            label={messages.phaseBanners.comboLabel(comboCount)}
+            count={isPveActive ? comboCount : undefined}
+          />
         </div>
       )}
 
@@ -138,25 +151,36 @@ function HeroDockCardInner({
                 : '0 4px 0 #12100e, 0 0 0 1px rgba(212,164,74,0.4)',
             }}
           >
-            <FighterAvatar
-              color={p.color}
-              name={p.name}
-              fighterId={p.fighterId}
-              size="md"
-              isBot={p.isBot}
-              isLeader={isLeader}
-              isLocal={isLocal}
-              eliminated={isEliminated}
-              className="!h-[44px] !w-[44px]"
-            />
+            {isPveActive ? (
+              <HeroDockPortrait
+                fighterId={p.fighterId}
+                name={p.name}
+                color={p.color}
+                downed={mutedPlaque}
+              />
+            ) : (
+              <FighterAvatar
+                color={p.color}
+                name={p.name}
+                fighterId={p.fighterId}
+                size="md"
+                isBot={p.isBot}
+                isLeader={isLeader}
+                isLocal={isLocal}
+                eliminated={isEliminated}
+                className="!h-[44px] !w-[44px]"
+              />
+            )}
           </div>
 
           {isLocal ? (
-            <span className="absolute -bottom-1.5 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-[5px] border-[2px] border-[#181412] bg-gradient-to-b from-[#F8CF4C] to-[#D48D14] px-1.5 py-[1px] text-[8.5px] font-black uppercase leading-none tracking-wider text-[#181412] shadow-[0_2px_0_#12100e]">
+            <span
+              className={`absolute -bottom-1.5 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-[5px] border-[2px] border-[#181412] px-1.5 py-[1px] text-[8.5px] font-black uppercase leading-none tracking-wider text-[#181412] shadow-[0_2px_0_#12100e] ${isPveActive ? 'bg-[#F4C430]' : 'bg-gradient-to-b from-[#F8CF4C] to-[#D48D14]'}`}
+            >
               {messages.phaseBanners.youBadge}
             </span>
           ) : isAlly ? (
-            <span className="absolute -bottom-1.5 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-[5px] border-[2px] border-[#181412] bg-gradient-to-b from-[#34D399] to-[#047857] px-1.5 py-[1px] text-[8.5px] font-black uppercase leading-none tracking-wider text-[#181412] shadow-[0_2px_0_#12100e]">
+            <span className="absolute -bottom-1.5 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-[5px] border-[2px] border-[#181412] bg-[#34B988] px-1.5 py-[1px] text-[8.5px] font-black uppercase leading-none tracking-wider text-[#181412] shadow-[0_2px_0_#12100e]">
               {messages.pve.allyBadge}
             </span>
           ) : null}
@@ -176,7 +200,7 @@ function HeroDockCardInner({
           <div className="mt-0.5 flex items-end justify-between gap-1.5">
             <div ref={dmgRef} key={p.id} className={dmgRounded > 0 ? 'va-dmg-shake' : ''}>
               <span
-                className={`va-pvp-dmg-num inline-block -skew-x-4 -rotate-2 tabular-nums font-black leading-none tracking-tight ${getDamageColorClass(dmgRounded)}`}
+                className={`inline-block tabular-nums font-black leading-none tracking-tight ${isPveActive ? 'va-hero-dock-damage' : 'va-pvp-dmg-num -skew-x-4 -rotate-2'} ${getDamageColorClass(dmgRounded, isPveActive)}`}
                 style={{ fontFamily: 'var(--font-display)', fontSize: '1.85rem' }}
               >
                 {dmgRounded}
@@ -190,6 +214,7 @@ function HeroDockCardInner({
                 weaponName={weaponName}
                 uses={p.heldItemUses}
                 maxUses={weaponMaxUses}
+                pve={isPveActive}
               />
             )}
           </div>
@@ -206,11 +231,18 @@ function HeroDockCardInner({
                 : messages.pve.downedBadge}
             </span>
           </div>
-          <div className="mt-0.5 h-2 w-full overflow-hidden rounded-[4px] border-[1.5px] border-[#181412] bg-[#0e1712]">
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(Math.min(1, Math.max(0, reviveProgress)) * 100)}
+            aria-label={messages.pve.downedBadge}
+            className="mt-0.5 h-2 w-full rounded-[4px] border-[1.5px] border-[#181412] bg-[#0e1712]"
+          >
             <div
-              className="h-full origin-left bg-[#34D399] transition-transform duration-150"
+              className="h-full rounded-[2px] bg-[#34D399]"
               style={{
-                transform: `scaleX(${Math.min(1, Math.max(0, reviveProgress))})`,
+                width: `${Math.min(1, Math.max(0, reviveProgress)) * 100}%`,
               }}
             />
           </div>
@@ -227,7 +259,9 @@ function HeroDockCardInner({
             })}
           </div>
 
-          {!isEliminated && <HeroDockSkillStrip skillSlots={skillSlots} isLocal={isLocal} />}
+          {!isEliminated && (
+            <HeroDockSkillStrip skillSlots={skillSlots} isLocal={isLocal} pve={isPveActive} />
+          )}
         </div>
       )}
 
@@ -241,63 +275,19 @@ function HeroDockCardInner({
         />
       )}
 
-      {/* Forged Ultimate Rage Gauge with Diagonal Sheen & Notched Ticks */}
-      <div className="relative z-10 w-full">
-        <div
-          className={`relative h-[18px] w-full overflow-hidden rounded-[6px] border-[2px] border-[#181412] bg-[#110e0c] shadow-[inset_0_2px_3px_rgba(0,0,0,0.75)] ${
-            ultReady ? 'ring-1 ring-[#FEF08A]/75' : ''
-          }`}
-        >
-          <div
-            className="relative h-full w-full origin-left transition-transform duration-150 ease-out"
-            style={{
-              transform: `scaleX(${ultPct / 100})`,
-              background: ultReady
-                ? 'linear-gradient(90deg, #EA580C 0%, #F4C430 48%, #FEF08A 100%)'
-                : 'linear-gradient(90deg, #7C2D12 0%, #D97706 60%, #F4C430 100%)',
-            }}
-          >
-            <div className="va-ult-bar-sheen absolute inset-0" />
-            <div className="h-[3px] w-full bg-[#FFFBEB]/45" />
-          </div>
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-[#181412]/55"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#181412]/65"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-3/4 w-px bg-[#181412]/55"
-          />
-          <div className="absolute inset-0 flex items-center justify-between px-1.5 text-[9.5px] font-black leading-none tracking-wide">
-            {ultReady && isLocal ? (
-              <span className="w-full text-center text-[#181412] [text-shadow:0_1px_0_rgba(255,253,245,0.6)]">
-                ★ {ultReadyLabel}
-              </span>
-            ) : (
-              <>
-                <span
-                  className={
-                    ultReady
-                      ? 'text-[#181412] [text-shadow:0_1px_0_rgba(255,253,245,0.5)]'
-                      : 'va-cel-ink-text-sm text-[#FFFDF5]'
-                  }
-                >
-                  {ultReady ? `★ ${ultShortLabel}` : messages.phaseBanners.ultimateCharging(ultPct)}
-                </span>
-                {ultReady && (
-                  <span className="tabular-nums text-[#181412] [text-shadow:0_1px_0_rgba(255,253,245,0.5)]">
-                    100%
-                  </span>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-      </div>
+      <HeroDockUltimateGauge
+        pct={ultPct}
+        ready={ultReady}
+        local={isLocal}
+        pve={isPveActive}
+        label={
+          ultReady
+            ? isLocal
+              ? ultReadyLabel
+              : ultShortLabel
+            : messages.phaseBanners.ultimateCharging(ultPct)
+        }
+      />
 
       {/* Bottom Fighter Enamel Accent Lip */}
       <div

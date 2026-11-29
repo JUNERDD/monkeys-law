@@ -82,7 +82,9 @@ function ArcadeComboBadgeInner({
         data-combo-tier={combo.count >= 10 ? 'high' : combo.count >= 6 ? 'middle' : 'base'}
       >
         <div className="va-combo-line">
-          <strong key={combo.count}>{combo.count}×</strong>
+          <strong key={combo.count} className="va-combo-count">
+            {combo.count}×
+          </strong>
           <span>{pickBilingualText('COMBO!', '连击风暴！', locale)}</span>
         </div>
         {!combo.isLocalOwner && combo.ownerName && (
@@ -98,9 +100,9 @@ function ArcadeComboBadgeInner({
             </div>
             <div className="va-combo-xp">
               <div
-                className="h-full origin-left bg-current"
+                className="h-full bg-current"
                 style={{
-                  transform: `scaleX(${Math.min(1, Math.max(0, localHeroProg.xp / Math.max(1, localHeroProg.xpToNext)))})`,
+                  width: `${100 * Math.min(1, Math.max(0, localHeroProg.xp / Math.max(1, localHeroProg.xpToNext)))}%`,
                 }}
               />
             </div>

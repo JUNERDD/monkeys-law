@@ -2,6 +2,7 @@ import { clamp } from '@monkeys-law/shared';
 import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
 import { fillSurfaceReflection } from '../props/materialReflection.js';
 import type { SurfaceCurve } from '../props/materialReflection.js';
+import { drawStageItemIcon } from '../weapons/weaponVectorDraw.js';
 import { drawCitrusMortarSilhouette, drawPetalBombSilhouette } from './entitySilhouettesFlora.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
 
@@ -112,7 +113,30 @@ export const drawVaultTrapSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, ti
   ctx.restore();
 };
 
-export const drawGenericEntitySilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time) => {
+export const drawGenericEntitySilhouette: EntitySilhouetteDrawer = (
+  ctx,
+  ent,
+  r,
+  time,
+  _baseAlpha,
+  maxSpriteScale,
+) => {
+  if (ent.ownerModId === '__engine__' && ent.kind === 'spring_mine' && ent.tag === 'spring_mine') {
+    // The trap's splayed feet show the reach of its trigger, even as the casing fades.
+    ctx.strokeStyle = '#514439';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(1.6, r * 0.13);
+    ctx.beginPath();
+    for (let side = -1; side <= 1; side += 2) {
+      ctx.moveTo(side * r * 0.43, r * 0.17);
+      ctx.lineTo(side * r * 0.72, r * 0.23);
+      ctx.lineTo(side * r * 0.86, r * 0.46);
+      ctx.lineTo(side * r * 0.97, r * 0.46);
+    }
+    ctx.stroke();
+    drawStageItemIcon(ctx, 'spring_mine', r * 0.75, time, maxSpriteScale);
+    return;
+  }
   const color = ent.color || CANVAS_GOLD;
   ctx.fillStyle = color;
   ctx.strokeStyle = CEL_INK;

@@ -1,4 +1,26 @@
+import type { FighterId } from '@monkeys-law/shared';
 import type { JSX } from 'react';
+import { PveHeroFaceArt } from './PveCoreHeroFaceArt.js';
+
+export function HeroDockPortrait({
+  fighterId,
+  name,
+  color,
+  downed,
+}: {
+  readonly fighterId: FighterId;
+  readonly name: string;
+  readonly color: string;
+  readonly downed: boolean;
+}): JSX.Element {
+  const accent = downed ? '#839387' : color;
+  return (
+    <svg role="img" aria-label={name} viewBox="0 0 48 48" className="h-[44px] w-[44px]">
+      <circle cx="24" cy="24" r="22.5" fill="#1C3125" stroke={accent} strokeWidth="3" />
+      <PveHeroFaceArt fighterId={fighterId} accentColor={accent} eliminated={downed} />
+    </svg>
+  );
+}
 
 export interface StockShieldTokenProps {
   readonly alive: boolean;
@@ -46,12 +68,16 @@ export function StockShieldToken({ alive, accentColor }: StockShieldTokenProps):
 
 export interface PlaqueCornerRivetsProps {
   readonly gilded?: boolean;
+  readonly flat?: boolean;
 }
 
 /**
  * Forged brass/iron corner rivets for PvP brawler plaques and heraldic HUD banners.
  */
-export function PlaqueCornerRivets({ gilded = false }: PlaqueCornerRivetsProps): JSX.Element {
+export function PlaqueCornerRivets({
+  gilded = false,
+  flat = false,
+}: PlaqueCornerRivetsProps): JSX.Element {
   const fill = gilded ? '#F4C430' : '#B8924C';
   const hi = gilded ? '#FFFBEB' : '#FDE68A';
   const pos = [
@@ -68,9 +94,11 @@ export function PlaqueCornerRivets({ gilded = false }: PlaqueCornerRivetsProps):
           key={cls}
           aria-hidden="true"
           className={`pointer-events-none absolute ${cls} z-10 h-[5px] w-[5px] rounded-full border border-[#181412]`}
-          style={{
-            background: `radial-gradient(circle at 32% 32%, ${hi} 0%, ${fill} 70%)`,
-          }}
+          style={
+            flat
+              ? { backgroundColor: fill, boxShadow: `inset 1px 1px 0 ${hi}` }
+              : { background: `radial-gradient(circle at 32% 32%, ${hi} 0%, ${fill} 70%)` }
+          }
         />
       ))}
     </>
@@ -79,15 +107,27 @@ export function PlaqueCornerRivets({ gilded = false }: PlaqueCornerRivetsProps):
 
 export interface ComboStarburstTagProps {
   readonly label: string;
+  readonly count?: number;
 }
 
 /**
  * Unclipped hand-inked comic starburst combo tag perched above the top-right edge of a fighter plaque.
  */
-export function ComboStarburstTag({ label }: ComboStarburstTagProps): JSX.Element {
+export function ComboStarburstTag({ label, count }: ComboStarburstTagProps): JSX.Element {
   return (
-    <div className="relative inline-flex rotate-[3deg] -skew-x-6 items-center gap-1 rounded-[7px] border-[2.5px] border-[#181412] bg-gradient-to-b from-[#FF6B2B] via-[#DC3515] to-[#A61B0C] px-2 py-0.5 shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#FEF08A]/55">
-      <svg aria-hidden="true" viewBox="0 0 12 12" className="h-2.5 w-2.5 shrink-0">
+    <div
+      className={`relative inline-flex items-center gap-1 rounded-[7px] border-[2.5px] border-[#181412] px-2 py-0.5 ${
+        count === undefined
+          ? 'rotate-[3deg] -skew-x-6 bg-gradient-to-b from-[#FF6B2B] via-[#DC3515] to-[#A61B0C] shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#FEF08A]/55'
+          : 'bg-[#DC3515] shadow-[0_3px_0_#12100e,inset_0_1px_0_#FF8A46,inset_0_-2px_0_#A61B0C]'
+      }`}
+    >
+      <svg
+        key={count}
+        aria-hidden="true"
+        viewBox="0 0 12 12"
+        className={`h-2.5 w-2.5 shrink-0 ${count !== undefined ? 'va-hero-dock-star' : ''}`}
+      >
         <path
           d="M6 0.6 L7.6 4.4 L11.4 6 L7.6 7.6 L6 11.4 L4.4 7.6 L0.6 6 L4.4 4.4 Z"
           fill="#FEF08A"

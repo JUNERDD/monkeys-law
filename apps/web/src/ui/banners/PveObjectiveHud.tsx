@@ -149,9 +149,9 @@ function PveObjectiveHudInner({
           </div>
           <div className="relative mt-1 h-2 w-full overflow-hidden rounded-[3px] border-[2px] border-[#181412] bg-[#0b110d]">
             <div
-              className="h-full origin-left bg-gradient-to-r from-[#38BDF8] to-[#5EE08D] transition-transform duration-150"
+              className="h-full bg-gradient-to-r from-[#38BDF8] to-[#5EE08D] transition-[width] duration-150"
               style={{
-                transform: `scaleX(${Math.min(1, Math.max(0, pveState.objective.progress / Math.max(1, pveState.objective.target)))})`,
+                width: `${100 * Math.min(1, Math.max(0, pveState.objective.progress / Math.max(1, pveState.objective.target)))}%`,
               }}
             >
               <div className="h-[2px] w-full bg-[#e0f2fe]/70" />
