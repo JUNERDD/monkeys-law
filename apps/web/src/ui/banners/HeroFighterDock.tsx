@@ -62,8 +62,8 @@ function HeroFighterDockInner({
             isBeltScrollHud ? (hasActiveBoss ? 'bottom-[82px]' : 'bottom-5') : 'bottom-[114px]'
           }`}
         >
-          <div className="va-pop-in inline-flex items-center gap-2 rounded-full border-2 border-[#181412] bg-[#0a291d]/95 px-3.5 py-1 text-[12px] font-bold text-[#6EE7B7] shadow-[0_3px_0_#141110]">
-            <ArenaIcon name="shield" size={14} className="animate-pulse text-[#34D399]" />
+          <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#181412] bg-[#0a291d]/95 px-3.5 py-1 text-[12px] font-bold text-[#6EE7B7] shadow-[0_3px_0_#141110]">
+            <ArenaIcon name="shield" size={14} className="text-[#34D399]" />
             <span>{messages.pve.revivePrompt}</span>
           </div>
         </div>
