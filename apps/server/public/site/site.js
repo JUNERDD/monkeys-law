@@ -1,12 +1,17 @@
+import { fighterChinese, initFighters } from './fighters.js';
+import { initWishes, wishChinese } from './wishes.js';
+
 const chinese = {
   pageTitle: '猴爪法则 Monkey’s Law | 官方网站与桌面版下载',
   socialTitle: '猴爪法则 Monkey’s Law',
   summary:
     '在《猴爪法则》的平台格斗中许愿改写规则，或与好友踏上碎冠纪元战役。下载 Windows、macOS 或 Linux 桌面版。',
-  coverAlt: '金色猴爪照亮夜空，六名斗士奔过残破的石桥。',
+  posterAlt: '一只金色巨爪从天而降，莓刃骑士和电光豆跃出正在碎裂的擂台。',
   skip: '跳到主要内容',
   brand: '猴爪法则',
   nav: '网站导航',
+  menu: '导航菜单',
+  wishesLink: '许愿台',
   modesLink: '游戏模式',
   fightersLink: '斗士',
   downloadsLink: '下载',
@@ -14,9 +19,9 @@ const chinese = {
   genre: '平台格斗 · 1–6 人',
   titleFirst: '猴爪',
   titleLast: '法则',
-  intro: '把对手击飞出场。回合间向猴爪 AI 裁判许个愿，看看下一回合的规则会变成什么样。',
+  intro: '想在下一回合跳得更高？猴爪 AI 裁判答应了。现在，你的对手也能一跃飞过你的头顶。',
   downloadButton: '下载游戏',
-  explore: '了解玩法',
+  wishAction: '许个愿试试',
   modesTitle: '游戏模式',
   arenaZoom: '放大竞技场大乱斗截图',
   arenaAlt: '四名斗士在霓虹街机顶的多层浮空平台之间交锋。',
@@ -30,26 +35,14 @@ const chinese = {
   storyTitle: '碎冠纪元',
   storyCopy:
     '从王冠堡垒出发，独自或与好友一起横穿王国。在 20 个主线章节和 10 个支线任务中搜寻遗物，迎战各地的首领。',
-  fightersTitle: '认识斗士',
-  fightersIntro: '六名初始斗士各有一招看家本领。推进战役，还能解锁四名挑战者。',
-  bramble: '莓刃骑士',
-  brambleMove: '荆刃突斩',
-  voltbean: '电光豆',
-  voltbeanMove: '抖动电球',
-  aubergoliath: '茄巨霸',
-  aubergoliathMove: '震地重砸',
-  peachy: '蜜桃舞姬',
-  peachyMove: '丝带旋风',
-  zestlock: '青柠爆客',
-  zestlockMove: '弹跳酸液瓶',
-  gilded: '镀金锁爵',
-  gildedMove: '秘库反射波',
   downloadTitle: '下载游戏',
   downloadCopy:
     '将《猴爪法则》安装到电脑上，即可使用内置规则离线单人游玩，也可以创建在线房间，邀请好友加入。',
   macDetails: 'Apple 芯片（ARM64）· DMG',
   back: '返回顶部',
   close: '关闭截图',
+  ...wishChinese,
+  ...fighterChinese,
 };
 
 const fields = { copy: null, label: 'aria-label', alt: 'alt', meta: 'content' };
@@ -68,6 +61,8 @@ const address = new URL(window.location.href);
 const viewer = document.getElementById('viewer');
 const viewerImage = document.getElementById('viewer-image');
 let enlargedLink = null;
+const updateFighterLabels = initFighters();
+initWishes();
 
 function supportedLanguage(value) {
   const language = value?.toLowerCase().split(/[-_]/, 1)[0];
@@ -111,6 +106,7 @@ function applyLanguage() {
   for (const button of languageButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.language === active));
   }
+  updateFighterLabels();
   updateScreenshot();
 }
 
@@ -135,6 +131,56 @@ for (const button of languageButtons) {
 applyLanguage();
 document.querySelector('.languages').hidden = false;
 window.addEventListener('languagechange', applyLanguage);
+
+const header = document.querySelector('.site-header');
+const menu = document.getElementById('menu-toggle');
+const navigation = document.getElementById('site-nav');
+const navLinks = [...navigation.querySelectorAll('a')];
+function setMenu(open) {
+  header.classList.toggle('menu-open', open);
+  menu.setAttribute('aria-expanded', String(open));
+}
+menu.addEventListener('click', () => {
+  const open = menu.getAttribute('aria-expanded') === 'false';
+  setMenu(open);
+  if (open) navLinks[0].focus({ preventScroll: true });
+});
+header.addEventListener('click', (event) => {
+  if (event.target.closest('a')) setMenu(false);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && header.classList.contains('menu-open')) {
+    setMenu(false);
+    menu.focus();
+  }
+});
+for (const type of ['pointerdown', 'focusin']) {
+  document.addEventListener(type, (event) => {
+    if (!header.contains(event.target) && header.classList.contains('menu-open')) setMenu(false);
+  });
+}
+window.matchMedia('(max-width: 49rem)').addEventListener('change', () => setMenu(false));
+header.classList.add('enhanced');
+menu.hidden = false;
+
+if ('IntersectionObserver' in window) {
+  const visible = new Set();
+  const sectionObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) visible.add(entry.target.id);
+        else visible.delete(entry.target.id);
+      }
+      const current = navLinks.findLast((link) => visible.has(link.hash.slice(1)));
+      for (const link of navLinks) {
+        if (link === current) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      }
+    },
+    { rootMargin: '-15% 0px -70%' },
+  );
+  for (const link of navLinks) sectionObserver.observe(document.querySelector(link.hash));
+}
 
 if (typeof viewer.showModal === 'function') {
   for (const link of document.querySelectorAll('.screenshot')) {
