@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import {
   BOSS_MUTATOR_SYSTEM_PROMPT,
   DEFAULT_GEMINI_MODEL,
@@ -1706,11 +1707,12 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     expect(home.headers.get('content-type')).toContain('text/html');
     const html = await home.text();
     expect(html).toContain('https://downloads.monkeyslaw.cc/latest/');
-    expect(html).toContain('id="wishes"');
-    expect(html).toContain('id="fighters"');
+    for (const section of ['wishes', 'fighters', 'gallery', 'atlas']) {
+      expect(html).toMatch(new RegExp(`<section\\b[^>]*\\bid="${section}"`));
+    }
     expect(html).not.toContain('<!-- site:');
     const assets = [...html.matchAll(/(?:src|href)="(\/site\/[^"]+)"/g)].map((match) => match[1]!);
-    expect(assets.some((path) => path.endsWith('.css'))).toBe(true);
+    expect(assets.some((path) => new URL(path, baseUrl).pathname.endsWith('.css'))).toBe(true);
     for (const path of new Set(assets)) {
       const asset = await fetch(baseUrl + path, { method: 'HEAD' });
       expect(asset.status, path).toBe(200);
@@ -1734,6 +1736,9 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
       '/assets/game.js',
       '/site/wishes.html',
       '/site/fighters.html',
+      '/site/gallery.html',
+      '/site/atlas.html',
+      '/site/index.html',
     ]) {
       expect((await fetch(baseUrl + route)).status).toBe(404);
     }
@@ -1746,6 +1751,48 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
       expect(invitation.href).toBe('monkeyslaw://game' + route);
     }
     expect((await fetch(baseUrl + '/api/health')).status).toBe(200);
+  });
+
+  it('serves seekable official site video with byte ranges', async () => {
+    const server = createMonkeysLawServer({ config: { port: 0, decksDbPath: ':memory:' } });
+    activeServers.push(server);
+    const { baseUrl } = await server.listen(0);
+    const html = await (await fetch(baseUrl + '/')).text();
+    const movie = /["'](\/site\/[a-z0-9_/-]+\.mp4(?:\?[^"']*)?)["']/i.exec(html)?.[1];
+    if (!movie) throw new Error('The official homepage must link its gameplay film.');
+    const head = await fetch(baseUrl + movie, { method: 'HEAD' });
+    const size = Number(head.headers.get('content-length'));
+    expect(head.status).toBe(200);
+    expect(head.headers.get('content-type')).toBe('video/mp4');
+    expect(head.headers.get('accept-ranges')).toBe('bytes');
+    expect(size).toBeGreaterThan(2);
+    expect(await head.text()).toBe('');
+    const movieFile = await readFile(
+      new URL(`../../public${new URL(movie, baseUrl).pathname}`, import.meta.url),
+    );
+    expect(size).toBe(movieFile.length);
+    for (const [range, start, end] of [
+      ['bytes=0-1', 0, 1],
+      ['bytes=-2', size - 2, size - 1],
+      [`bytes=${size - 2}-`, size - 2, size - 1],
+      [`bytes=${size - 2}-${size + 6}`, size - 2, size - 1],
+    ] as const) {
+      const response = await fetch(baseUrl + movie, { headers: { range } });
+      expect(response.status).toBe(206);
+      expect(response.headers.get('content-range')).toBe(`bytes ${start}-${end}/${size}`);
+      expect(response.headers.get('content-length')).toBe(String(end - start + 1));
+      expect(Buffer.from(await response.arrayBuffer())).toEqual(movieFile.subarray(start, end + 1));
+    }
+    for (const range of [`bytes=${size}-`, 'bytes=-0', 'bytes=5-3']) {
+      const response = await fetch(baseUrl + movie, { headers: { range } });
+      expect(response.status).toBe(416);
+      expect(response.headers.get('content-range')).toBe(`bytes */${size}`);
+      expect(await response.text()).toBe('');
+    }
+    const cached = await fetch(baseUrl + movie, {
+      headers: { 'if-none-match': head.headers.get('etag')!, range: 'bytes=0-1' },
+    });
+    expect(cached.status).toBe(304);
   });
 
   it('[B1/F12] rejects conflicting deckId + PvE matchMode across HTTP, RoomManager, and RoomInstance without overwriting PvE mode', async () => {
