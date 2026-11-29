@@ -3,6 +3,7 @@ import type { PackedPlayer } from '@monkeys-law/shared';
 import type { BeltPlaneSpec } from '../arena/types.js';
 import { CANVAS_FONT_BADGE, CANVAS_GOLD, CANVAS_VERMILION, arenaAssets } from '../arenaTheme.js';
 import { CEL_GROUND_SHADOW, CEL_INK, CEL_INNER_LINE } from './celArtStyle.js';
+export { drawBossEnrageAura, drawBossPhaseAura } from './mascotBossPower.js';
 
 /**
  * Grounds every actor with a clean soft dark oval shadow `rgba(15, 12, 10, 0.40)`.
@@ -46,67 +47,6 @@ export function drawTeamUnderRing(
   ctx.beginPath();
   ctx.ellipse(p.x, y, rx, ry, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.restore();
-}
-
-export function drawBossEnrageAura(
-  ctx: CanvasRenderingContext2D,
-  p: PackedPlayer,
-  visualR: number,
-  time: number,
-): void {
-  const pulse = 1 + Math.sin(time * 22) * 0.08;
-  const baseY = p.y + visualR * 0.86;
-  ctx.save();
-  ctx.translate(p.x, baseY);
-
-  // Hand-inked cel-shaded fiery rage wisps behind enraged boss (zero neon circles!)
-  ctx.globalAlpha = 0.82;
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.0;
-  ctx.lineJoin = 'round';
-  for (let i = -1; i <= 1; i++) {
-    const fx = i * visualR * 0.64;
-    const h = visualR * (1.1 + ((i + 2) % 2) * 0.34) * pulse;
-    const sway = Math.sin(time * 18 + i) * 6;
-    ctx.fillStyle = i === 0 ? '#FFE14D' : '#F97316';
-    ctx.beginPath();
-    ctx.moveTo(fx - 7, 0);
-    ctx.quadraticCurveTo(fx + sway - 3, -h * 0.55, fx + sway * 0.4, -h);
-    ctx.quadraticCurveTo(fx + sway + 6, -h * 0.5, fx + 7, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-export function drawBossPhaseAura(
-  ctx: CanvasRenderingContext2D,
-  p: PackedPlayer,
-  visualR: number,
-  time: number,
-): void {
-  const pulse = 0.5 + Math.sin(time * 7.5) * 0.5;
-  ctx.save();
-  ctx.translate(p.x, p.y - visualR * 0.15);
-  ctx.globalAlpha = 0.42 + pulse * 0.25;
-  ctx.fillStyle = (p.bossPhase ?? 1) >= 3 ? '#F59E0B' : '#C084FC';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 1.6;
-  for (let i = 0; i < 4; i++) {
-    const a = time * 2.4 + (i * Math.PI) / 2;
-    const sx = Math.cos(a) * visualR * 1.12;
-    const sy = Math.sin(a) * visualR * 0.65;
-    ctx.beginPath();
-    ctx.moveTo(sx, sy - 5);
-    ctx.lineTo(sx + 3.5, sy);
-    ctx.lineTo(sx, sy + 5);
-    ctx.lineTo(sx - 3.5, sy);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
   ctx.restore();
 }
 

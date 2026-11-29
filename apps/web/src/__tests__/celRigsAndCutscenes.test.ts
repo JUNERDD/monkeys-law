@@ -520,6 +520,89 @@ describe('M2 Cel Rigs, Challengers, Awakening, M1 Cutscenes & M3 Walkable Towns'
       }
     });
 
+    it('keeps each unlocked seal on its own orbit and displays every seal with reduced motion', () => {
+      const colors = ['#22C55E', '#38BDF8', '#FACC15', '#22D3EE', '#F97316', '#A855F7'];
+      for (const [i, color] of colors.entries()) {
+        const hero = makePlayer({ awakenedTier: 0, sealAuraMask: 1 << i });
+        let seenInFront = false;
+        let seenBehind = false;
+        for (const time of [0, 1, 2, 3, 4]) {
+          const rear = createMockCtx();
+          const front = createMockCtx();
+          drawAwakeningBackOverlay(rear.ctx, hero, 26, time);
+          drawAwakeningFrontOverlay(front.ctx, hero, 26, time);
+          expect([...rear.fillStyles, ...front.fillStyles]).toEqual([color]);
+          seenBehind ||= rear.fillStyles.length === 1;
+          seenInFront ||= front.fillStyles.length === 1;
+        }
+        expect(seenBehind && seenInFront).toBe(true);
+      }
+
+      const staticSash = createMockCtx();
+      const allSeals = makePlayer({ awakenedTier: 0, sealAuraMask: 0x3f });
+      drawAwakeningBackOverlay(staticSash.ctx, allSeals, 26, 0, true);
+      expect(staticSash.fillStyles).toEqual([]);
+      drawAwakeningFrontOverlay(staticSash.ctx, allSeals, 26, 0, undefined, true);
+      expect(staticSash.fillStyles).toEqual(colors);
+    });
+
+    it('projects the ready cuff with its hand and occludes boss phase marks by belt lane', () => {
+      const arena = makeArena({
+        beltPlane: { groundY: 560, minZ: -95, maxZ: 115, biomeTheme: 'keep' },
+      });
+      for (const lane of [-60, 60]) {
+        const hero = makePlayer({ id: 'hero', x: 422, z: lane, facing: -1, ultimateCharge: 100 });
+        const boss = makePlayer({
+          id: 'warden',
+          x: 421,
+          z: -lane,
+          enemyKind: 'warden_crag',
+          role: 'boss',
+          bossPhase: 3,
+          bossEnraged: true,
+        });
+        const { ctx } = createMockCtx();
+        const transforms: (string | number)[][] = [];
+        const scopes: number[] = [];
+        const painted: { color: string; transforms: (string | number)[][] }[] = [];
+        ctx.save = () => {
+          scopes.push(transforms.length);
+        };
+        ctx.restore = () => {
+          transforms.length = scopes.pop()!;
+        };
+        ctx.translate = (x, y) => {
+          transforms.push(['translate', x, y]);
+        };
+        ctx.scale = (x, y) => {
+          transforms.push(['scale', x, y]);
+        };
+        ctx.rotate = (angle) => {
+          transforms.push(['rotate', angle]);
+        };
+        ctx.fill = () => {
+          if (ctx.fillStyle === '#E3A950' || ctx.fillStyle === '#F4AF54') {
+            painted.push({ color: ctx.fillStyle, transforms: transforms.slice() });
+          }
+        };
+        drawPlayersLayer(ctx, [hero, boss], arena, new MascotSpringStore(), 1200);
+        expect(painted.map((mark) => mark.color)).toEqual(
+          lane > 0 ? ['#F4AF54', '#E3A950'] : ['#E3A950', '#F4AF54'],
+        );
+        const cuff = painted.find((mark) => mark.color === '#E3A950')!;
+        const hand = computeHandRig(hero, 26, null, 1.2).front;
+        expect(cuff.transforms).toEqual([
+          ['translate', hero.x, hero.y + lane],
+          ['scale', 1 + lane * 0.00045, 1 + lane * 0.00045],
+          ['scale', -1, 1],
+          ['translate', hand.x, hand.y],
+          ['rotate', hand.angle],
+          ['scale', 26 * 0.21 * hand.scale, 26 * 0.21 * hand.scale],
+        ]);
+        expect(scopes).toHaveLength(0);
+      }
+    });
+
     it('enforces INV-4: 6-Seal orbit renders strictly ONLY when sealAuraMask > 0', () => {
       const dormantHero = makePlayer({
         awakenedTier: 0,

@@ -15,6 +15,7 @@ export function drawCartoonHand(
   r: number,
   palette: HandPalette,
   side: 'back' | 'front',
+  reflectedLight?: string,
 ): void {
   const handR = Math.max(3.2, r * (side === 'front' ? 0.21 : 0.18)) * pose.scale;
   const shoulderX = side === 'front' ? r * 0.22 : -r * 0.24;
@@ -89,7 +90,7 @@ export function drawCartoonHand(
     ctx.quadraticCurveTo(handR * 0.08, -handR * 0.67, handR * 0.38, -handR * 0.28);
     if (pose.style === 'grip') ctx.lineTo(handR * 0.15, handR * 0.13);
     ctx.stroke();
-    ctx.strokeStyle = '#DFC393';
+    ctx.strokeStyle = reflectedLight ?? '#DFC393';
     ctx.lineWidth = Math.max(1, handR * 0.2);
     ctx.beginPath();
     ctx.moveTo(-handR * 0.46, -handR * 0.58);

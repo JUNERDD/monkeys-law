@@ -7,117 +7,91 @@ import { drawPlayerNameplate } from './mascotActorOverlays.js';
 
 export { drawPlayerNameplate };
 
-/**
- * Faceted hexagonal crystalline energy barrier with warm-ink outer rim, prismatic bevel,
- * and fracture lines when low (replaces plain circular shield bubble).
- */
+/** A strained guard bends around its bearer, with a brighter leading lip under load. */
 export function drawShieldBubble(ctx: CanvasRenderingContext2D, p: PackedPlayer, r: number): void {
-  const hpRatio = clamp(p.shieldHp / SHIELD_MAX_HP, 0.15, 1);
-  const hexR = r * (0.82 + hpRatio * 0.72);
-  const isCritical = hpRatio < 0.35;
-
+  const hp = clamp(p.shieldHp / SHIELD_MAX_HP, 0.15, 1);
+  const w = r * (0.84 + hp * 0.58);
+  const h = r * (1 + hp * 0.55);
+  const lip = hp < 0.35 ? '#F19478' : '#BFE8E2';
   ctx.save();
-  ctx.translate(p.x, p.y);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  ctx.fillStyle = isCritical ? '#EF4444' : p.color;
-  ctx.globalAlpha = 0.22;
-  traceRegularPolygon(ctx, 6, hexR, -Math.PI / 6);
+  ctx.fillStyle = hp < 0.35 ? '#DB765A' : p.color;
+  ctx.globalAlpha = 0.11 + hp * 0.035;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.23, -h);
+  ctx.bezierCurveTo(w * 0.74, -h * 1.08, w * 1.16, -h * 0.41, w * 1.12, h * 0.05);
+  ctx.bezierCurveTo(w * 1.08, h * 0.64, w * 0.67, h * 0.94, w * 0.06, h);
+  ctx.bezierCurveTo(-w * 0.91, h * 0.88, -w * 1.18, h * 0.18, -w * 0.94, -h * 0.35);
+  ctx.quadraticCurveTo(-w * 0.76, -h * 0.86, -w * 0.23, -h);
   ctx.fill();
 
-  ctx.globalAlpha = 0.34;
-  ctx.fillStyle = '#FFFFFF';
+  ctx.globalAlpha = 0.88;
+  ctx.fillStyle = lip;
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 1.65;
   ctx.beginPath();
-  ctx.moveTo(0, -hexR * 0.88);
-  ctx.lineTo(-hexR * 0.76, -hexR * 0.44);
-  ctx.lineTo(-hexR * 0.36, -hexR * 0.08);
-  ctx.lineTo(hexR * 0.34, -hexR * 0.56);
+  ctx.moveTo(w * 0.11, -h * 0.99);
+  ctx.bezierCurveTo(w * 0.82, -h * 1.02, w * 1.24, -h * 0.33, w * 1.07, h * 0.29);
+  ctx.quadraticCurveTo(w * 0.91, h * 0.81, w * 0.4, h * 0.94);
+  ctx.bezierCurveTo(w * 0.97, h * 0.56, w * 1.01, h * 0.04, w * 0.9, -h * 0.29);
+  ctx.quadraticCurveTo(w * 0.73, -h * 0.79, w * 0.11, -h * 0.99);
   ctx.closePath();
   ctx.fill();
-
-  ctx.globalAlpha = 0.9;
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 4.2;
-  traceRegularPolygon(ctx, 6, hexR, -Math.PI / 6);
   ctx.stroke();
 
-  ctx.strokeStyle = isCritical ? '#FCA5A5' : '#E0F2FE';
-  ctx.lineWidth = 2.0;
-  ctx.stroke();
-
-  ctx.strokeStyle = '#FFFFFF';
+  ctx.strokeStyle = lip;
   ctx.lineWidth = 1.6;
-  ctx.globalAlpha = 0.72;
-  for (let i = 0; i < 3; i++) {
-    const a = -Math.PI / 6 + (i * Math.PI * 2) / 3;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.82, -h * 0.54);
+  ctx.quadraticCurveTo(-w * 1.07, -h * 0.15, -w * 0.93, h * 0.24);
+  ctx.stroke();
+  if (hp < 0.45) {
+    ctx.strokeStyle = '#864F4C';
     ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * hexR * 0.72, Math.sin(a) * hexR * 0.72);
-    ctx.lineTo(Math.cos(a) * hexR * 0.95, Math.sin(a) * hexR * 0.95);
-    ctx.stroke();
-  }
-
-  if (hpRatio < 0.45) {
-    ctx.globalAlpha = 0.88;
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(-hexR * 0.35, -hexR * 0.55);
-    ctx.lineTo(-hexR * 0.12, -hexR * 0.16);
-    ctx.lineTo(-hexR * 0.32, hexR * 0.12);
-    ctx.moveTo(hexR * 0.42, hexR * 0.2);
-    ctx.lineTo(hexR * 0.14, hexR * 0.02);
+    ctx.moveTo(w, -h * 0.37);
+    ctx.lineTo(w * 0.72, -h * 0.23);
+    ctx.lineTo(w * 0.77, -h * 0.12);
+    ctx.lineTo(w * 0.6, -h * 0.07);
+    ctx.moveTo(w * 0.72, -h * 0.23);
+    ctx.lineTo(w * 0.67, -h * 0.32);
     ctx.stroke();
   }
   ctx.restore();
 }
 
-/**
- * Sharp 4-point diagonal golden star-glint + cross-flash + angled energy buckler arcs
- * for perfect parry (replaces plain circular double ring).
- */
+/** The parry flash runs out from the fighter's leading guard, then sheds a deflected spark. */
 export function drawParryGoldRing(
   ctx: CanvasRenderingContext2D,
   p: PackedPlayer,
   r: number,
   time: number,
 ): void {
-  const pulse = 1 + Math.sin(time * 32) * 0.1;
-  const rad = (r + 16) * pulse;
+  const t = clamp(p.actionTick / 9, 0, 1);
+  const reach = r * (1.05 + t * 0.42);
+  const flutter = Math.sin(time * 21) * r * 0.04;
   ctx.save();
-  ctx.translate(p.x, p.y);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-
-  for (let side = -1; side <= 1; side += 2) {
-    ctx.fillStyle = '#FFE14D';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(side * (rad * 0.52), -rad * 0.84);
-    ctx.lineTo(side * (rad * 1.12), -rad * 0.32);
-    ctx.lineTo(side * (rad * 1.12), rad * 0.32);
-    ctx.lineTo(side * (rad * 0.52), rad * 0.84);
-    ctx.lineTo(side * (rad * 0.78), 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = '#E9AB4B';
   ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.0;
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  for (let k = 0; k < 8; k++) {
-    const a = (k * Math.PI) / 4 + Math.PI / 4;
-    const len = k % 2 === 0 ? rad * (k % 4 === 0 ? 1.24 : 0.92) : rad * 0.18;
-    const px = Math.cos(a) * len;
-    const py = Math.sin(a) * len;
-    if (k === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
+  ctx.moveTo(r * 0.32, -r * 1.11);
+  ctx.quadraticCurveTo(reach * 1.27, -r * 0.72, reach, r * 0.19);
+  ctx.quadraticCurveTo(reach * 0.86, r * 0.71, r * 0.57, r * 0.88);
+  ctx.quadraticCurveTo(reach * 1.06, -r * 0.1, r * 0.32, -r * 1.11);
   ctx.closePath();
   ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#FFF4C9';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(reach * 0.85, -r * 0.58);
+  ctx.quadraticCurveTo(reach, -r * 0.38, reach, -r * 0.14);
+  ctx.moveTo(reach * 1.12, -r * (0.53 + t * 0.26));
+  ctx.quadraticCurveTo(reach * 1.27, -r * 0.8 + flutter, reach * 1.38, -r * (0.99 + t * 0.16));
   ctx.stroke();
   ctx.restore();
 }
@@ -129,38 +103,29 @@ export function drawDizzyStars(
   time: number,
 ): void {
   ctx.save();
-  ctx.translate(p.x, p.y - r - 11);
+  ctx.translate(p.x, p.y - r - 9);
   ctx.lineJoin = 'round';
-  for (let i = 0; i < 3; i++) {
-    const a = time * 5.2 + (i * Math.PI * 2) / 3;
-    const sx = Math.cos(a) * (r * 0.92);
-    const sy = Math.sin(a) * 6;
-    const sz = 5.4;
+  for (let i = 0; i < 2; i++) {
+    const phase = time * 4.6 + i * Math.PI;
+    const sx = Math.cos(phase) * r * 0.79;
+    const sy = Math.sin(phase) * r * 0.21;
+    const flap = Math.sin(time * 17 + i * 2.3) * 2;
+    const dir = Math.sin(phase) > 0 ? -1 : 1;
     ctx.fillStyle = CANVAS_GOLD;
     ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = CEL_INNER_LINE + 0.2;
+    ctx.lineWidth = CEL_INNER_LINE;
     ctx.beginPath();
-    ctx.moveTo(sx, sy - sz);
-    ctx.lineTo(sx + sz * 0.36, sy - sz * 0.32);
-    ctx.lineTo(sx + sz, sy);
-    ctx.lineTo(sx + sz * 0.36, sy + sz * 0.32);
-    ctx.lineTo(sx, sy + sz);
-    ctx.lineTo(sx - sz * 0.36, sy + sz * 0.32);
-    ctx.lineTo(sx - sz, sy);
-    ctx.lineTo(sx - sz * 0.36, sy - sz * 0.32);
-    ctx.closePath();
+    ctx.moveTo(sx - dir * 6, sy - 3 + flap);
+    ctx.quadraticCurveTo(sx - dir * 1.3, sy - 3.1, sx, sy);
+    ctx.quadraticCurveTo(sx + dir * 3.4, sy - 5.8 - flap, sx + dir * 6.4, sy - 4.3 - flap);
+    ctx.quadraticCurveTo(sx + dir * 3.7, sy - 2.8, sx + dir * 1.2, sy + 1.9);
+    ctx.quadraticCurveTo(sx - dir * 2.1, sy + 2.2, sx - dir * 6, sy - 3 + flap);
     ctx.fill();
     ctx.stroke();
   }
   ctx.restore();
 }
 
-/**
- * Distinct non-circular status glyphs (zero dashed ground ellipses):
- * - `impulseImmune`: rising golden shield-chevron ticks flanking fighter
- * - `invertControls`: twin jagged violet confusion zigzag sparks around crown
- * - `slippery`: crystalline cyan frost-shard wedges flanking boots
- */
 export function drawStatusRings(
   ctx: CanvasRenderingContext2D,
   p: PackedPlayer,
@@ -173,63 +138,54 @@ export function drawStatusRings(
   ctx.lineCap = 'round';
 
   if (p.impulseImmune) {
-    const lift = (time * 26) % 16;
-    ctx.globalAlpha = 0.84;
-    ctx.fillStyle = '#FFE14D';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 1.6;
+    const brace = 0.5 + Math.sin(time * 8) * 0.12;
+    ctx.fillStyle = '#E2B564';
+    ctx.strokeStyle = '#765332';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
     for (let side = -1; side <= 1; side += 2) {
-      const cx = side * (r * 1.08);
-      const cy = r * 0.25 - lift;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - 7);
-      ctx.lineTo(cx + 5.5, cy + 2);
-      ctx.lineTo(cx, cy - 1);
-      ctx.lineTo(cx - 5.5, cy + 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      const foot = side * r * 0.65;
+      const outside = foot + side * r * (side === p.facing ? 0.57 : 0.38);
+      ctx.moveTo(foot, r * 0.96);
+      ctx.quadraticCurveTo(outside, r * 0.94, outside + side * 2.2, r * brace);
+      ctx.quadraticCurveTo(outside - side * 2, r * 0.79, foot - side * 2, r * 0.9);
     }
+    ctx.fill();
+    ctx.stroke();
   }
 
   if (p.invertControls) {
-    const jitter = Math.sin(time * 16) * 3;
-    ctx.globalAlpha = 0.9;
-    for (let side = -1; side <= 1; side += 2) {
-      const bx = side * (r * 0.85);
-      const by = -r * 0.65 + jitter * side;
-      ctx.beginPath();
-      ctx.moveTo(bx - 5, by - 4);
-      ctx.lineTo(bx + 1, by - 9);
-      ctx.lineTo(bx - 2, by);
-      ctx.lineTo(bx + 5, by - 5);
-      ctx.strokeStyle = CEL_INK;
-      ctx.lineWidth = 4.0;
-      ctx.stroke();
-      ctx.strokeStyle = '#C084FC';
-      ctx.lineWidth = 2.0;
-      ctx.stroke();
-    }
+    const wave = Math.sin(time * 9) * 2;
+    ctx.strokeStyle = '#704A85';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.82, -r * 0.87);
+    ctx.bezierCurveTo(-r * 1.15, -r * 1.29 + wave, r * 0.42, -r * 1.22, r * 0.71, -r * 0.91);
+    ctx.quadraticCurveTo(r * 1.02, -r * 0.62, r * 0.89, -r * 1.08);
+    ctx.stroke();
+    ctx.strokeStyle = '#DABDE8';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.55, -r * 1.1);
+    ctx.quadraticCurveTo(-r * 0.3, -r * 1.36 - wave, -r * 0.77, -r * 0.98);
+    ctx.stroke();
   }
 
   if (p.slippery) {
-    const baseY = r * 0.86;
-    const shift = Math.sin(time * 12) * 2.5;
-    ctx.globalAlpha = 0.88;
-    ctx.fillStyle = '#7DD3FC';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 1.6;
-    for (let side = -1; side <= 1; side += 2) {
-      const fx = side * (r * 0.96) + shift * side;
-      ctx.beginPath();
-      ctx.moveTo(fx, baseY - 8);
-      ctx.lineTo(fx + side * 6, baseY + 1);
-      ctx.lineTo(fx, baseY + 5);
-      ctx.lineTo(fx - side * 4, baseY + 1);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
+    const skid = p.vx === 0 ? p.facing : Math.sign(p.vx);
+    const tail = -skid * r * (0.8 + Math.min(0.85, Math.abs(p.vx) / 430));
+    const heel = -skid * r * 0.43;
+    const y = r * 0.93;
+    ctx.fillStyle = '#82BACD';
+    ctx.strokeStyle = '#466878';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(heel + skid * r * 0.4, y);
+    ctx.quadraticCurveTo(heel, y + 3.4, tail, y + 0.7);
+    ctx.quadraticCurveTo(tail * 0.77, y - 0.4, tail * 0.68, y - 3.1);
+    ctx.quadraticCurveTo(heel - skid * 2, y - 1.4, heel + skid * r * 0.4, y);
+    ctx.fill();
+    ctx.stroke();
   }
   ctx.restore();
 }
