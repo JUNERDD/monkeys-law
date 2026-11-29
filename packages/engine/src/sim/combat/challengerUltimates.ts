@@ -229,7 +229,7 @@ export function stepChallengerUltimate(
             label: '20-TICK AUDIT',
             labelZh: '廿帧铁证过载',
           });
-          world.events.push({ k: 'sfx', id: 'zap', x: colX, y: player.y, pitch: 1.4 });
+          world.events.push({ k: 'sfx', id: 'zap', x: colX, y: player.y, pitch: 1.4, vol: 0.28 });
         }
       }
       return true;

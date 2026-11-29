@@ -744,6 +744,13 @@ describe('SfxEngine (Arena SFX + Gemini BGM + Bilingual Referee Announcer)', () 
       expect(midPeak).toBeCloseTo(nearPeak * 0.5, 4);
       expect(farPeak).toBeCloseTo(nearPeak * 0.35, 4);
 
+      const nearThunder = captureMaxPeakGain(() => engine.play('thunder_strike', { x: 0, y: 0 }));
+      now += 700;
+      const midThunder = captureMaxPeakGain(() => engine.play('thunder_strike', { x: 900, y: 0 }));
+      expect(midThunder / nearThunder).toBeGreaterThan(midPeak / nearPeak);
+      expect(midThunder).toBeLessThan(nearThunder);
+      now += 200;
+
       // 3. Non-finite listener updates are ignored without corrupting spatial state
       engine.setListenerPosition(Number.NaN, Number.POSITIVE_INFINITY);
       const stillFarPeak = captureMaxPeakGain(() =>

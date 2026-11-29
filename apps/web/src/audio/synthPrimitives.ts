@@ -173,6 +173,7 @@ export function playNoiseBurst(
   endFreq: number,
   q = 1.2,
   attackSec = 0.015,
+  swells?: readonly (readonly [timeFraction: number, levelFraction: number])[],
 ): boolean {
   const stopTime = startTime + duration + 0.01;
   let release: VoiceReleaseFn | null = null;
@@ -204,6 +205,15 @@ export function playNoiseBurst(
       Math.max(0.0002, peakGain),
       startTime + Math.min(attackSec, duration * 0.25),
     );
+    if (swells) {
+      src.loop = true;
+      for (const [timeFraction, levelFraction] of swells) {
+        gain.gain.linearRampToValueAtTime(
+          peakGain * levelFraction,
+          startTime + duration * timeFraction,
+        );
+      }
+    }
     gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
     const activeSrc = src;

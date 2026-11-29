@@ -354,6 +354,57 @@ describe('Pure Web Audio Sibling-Bus Pipeline, PCM Budget, Race Safety & Mobile 
     engine.dispose();
   });
 
+  it('groups a volley into one thunder roll while electric skills and warnings remain audible', async () => {
+    const audio = createWebAudioMockContext();
+    let now = 0;
+    const engine = new SfxEngine({
+      createAudioContext: () => audio.ctx,
+      createMediaAudio: () => null,
+      initialMusicMuted: true,
+      fetchAudio: async () => makeOkResponse(),
+      nowMs: () => now,
+      rng: () => 0.5,
+    });
+    engine.unlock();
+    await flushMicrotasks();
+    const point = { x: 80, y: 220 };
+    expect(engine.play('zap', point)).toBe(true);
+    expect(engine.play('thunder_strike', point)).toBe(true);
+    for (const nextColumnMs of [33, 100, 233, 333]) {
+      now = nextColumnMs;
+      expect(engine.play('thunder_strike', point)).toBe(false);
+    }
+    expect(engine.play('zap', { ...point, focus: 'self' })).toBe(true);
+    expect(engine.play('danger_warning')).toBe(true);
+    now = 1150;
+    expect(engine.play('thunder_strike', point)).toBe(true);
+    expect(audio.sources.map((s) => s.startCalls[0]?.offset)).toEqual([
+      FOLEY_SLICES.arc.offset,
+      FOLEY_SLICES.thunder.offset,
+      FOLEY_SLICES.arc.offset,
+      FOLEY_SLICES.warning.offset,
+      FOLEY_SLICES.thunderAlt.offset,
+    ]);
+    engine.dispose();
+  });
+
+  it('gives a cold thunder strike a sustained, budgeted noise tail', () => {
+    const audio = createWebAudioMockContext();
+    const engine = new SfxEngine({
+      createAudioContext: () => audio.ctx,
+      createMediaAudio: () => null,
+      initialMusicMuted: true,
+    });
+    expect(engine.play('thunder_strike', { x: 80, y: 220 })).toBe(true);
+    const roll = audio.sources.find((s) => s.loop);
+    expect(roll?.startCalls[0]?.when).toBe(audio.ctx.currentTime);
+    expect(roll?.stopCalls[0]).toBeGreaterThan(audio.ctx.currentTime + 1);
+    expect(engine.getActiveVoiceCount()).toBe(2);
+    for (const source of audio.sources) source.onended?.();
+    expect(engine.getActiveVoiceCount()).toBe(0);
+    engine.dispose();
+  });
+
   it('postpones loading the Foley bank until a silent session becomes audible', async () => {
     const audio = createWebAudioMockContext();
     const fetchAudio = vi.fn<FetchAudioFn>(async () => makeOkResponse());
