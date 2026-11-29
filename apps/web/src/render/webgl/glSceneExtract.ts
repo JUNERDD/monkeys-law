@@ -1,12 +1,13 @@
 import { getEventColumnEmissionOffset, WEAPON_BY_ID } from '@monkeys-law/shared';
 import type { MapPickupKind, PackedPlayer, ServerSnapshot } from '@monkeys-law/shared';
-import { beaconLampY, magmaVentSurfaceY, hasWorldBox } from '../events/eventFootprint.js';
+import { overdriveLampScale, magmaVentSurfaceY, hasWorldBox } from '../events/eventFootprint.js';
 import { inferZoneVisualKind } from '../events/eventVisualInference.js';
 import {
   getHoldoutSupportY,
   hasLivingBeacon,
   holdoutEmitterY,
   isHoldoutBeacon,
+  overdriveLampOffset,
 } from '../events/holdoutBeaconSurface.js';
 
 export interface WorldToUvTransform {
@@ -268,7 +269,12 @@ export function extractSnapshotLights(
     if (kind !== 'overdrive_beacon' && kind !== 'magma_vent' && kind !== 'gravity_vortex') continue;
     const hh = hasWorldBox(zone) ? zone.h! * 0.5 : zone.radius;
     let sourceY = zone.y;
-    if (kind === 'overdrive_beacon') sourceY += beaconLampY(hh);
+    if (kind === 'overdrive_beacon') {
+      const hw = hasWorldBox(zone) ? zone.w! * 0.5 : zone.radius;
+      const charge = zone.phase === 'telegraph' ? (zone.telegraphProgress ?? 0.5) : 1;
+      const scale = overdriveLampScale(hw, hh, charge);
+      sourceY += overdriveLampOffset(zone, hh, scale, arena, belt?.groundY);
+    }
     if (kind === 'magma_vent')
       sourceY += magmaVentSurfaceY(zone, hh, belt ? belt.groundY - zone.y : undefined);
     const charge = zone.phase === 'telegraph' ? 0.16 + 0.2 * (zone.telegraphProgress ?? 0.5) : 0.42;

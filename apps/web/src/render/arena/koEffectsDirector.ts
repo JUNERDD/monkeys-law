@@ -214,7 +214,7 @@ export class KoEffectsDirector {
 
     this.echoes.step(dtSec, arena, particles, decals, (bx, by, isFinale) => {
       if (isFinale) {
-        sensory.triggerScreenFlash('#FFFDF5', 50, 'all', 0.55);
+        sensory.triggerScreenFlash('#FFFDF5', 50, 'all', 0.55, bx, by);
         sensory.triggerTraumaShake(0.95, 320, 0, 1);
         camera.triggerImpulse(0.08, 0, -10);
       } else {

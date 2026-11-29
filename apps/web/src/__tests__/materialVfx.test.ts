@@ -5,6 +5,8 @@ import {
   type PackedZone,
 } from '@monkeys-law/shared';
 import { expect, it, vi } from 'vitest';
+import { ArenaCamera } from '../render/arena/arenaCamera.js';
+import { ArenaSensoryState } from '../render/arena/arenaSensoryState.js';
 import { drawTreasureChestGlint } from '../render/props/propAuras.js';
 import { drawEventOrModZone } from '../render/events/eventZoneDraw.js';
 import { getHoldoutSupportY, holdoutEmitterY } from '../render/events/holdoutBeaconSurface.js';
@@ -176,4 +178,86 @@ it('projects the sketch guard into the fighter’s belt lane while the freehand 
   } finally {
     setActiveSketchDraft(null);
   }
+});
+
+it('marks fields without painting their circle or collision box under the live material', () => {
+  const radius = 230;
+  const base: PackedZone = {
+    id: 'field',
+    ownerModId: '__engine__',
+    x: 10,
+    y: 10,
+    radius,
+    effect: 'gravity',
+    strength: 260,
+    color: '#FFB5C2',
+    ttl: 2,
+  };
+  for (const kind of [
+    'blossom_vortex',
+    'gravity_vortex',
+    'overdrive_beacon',
+    'generic',
+    'wind_tunnel',
+  ] as const) {
+    for (const shape of ['rect', 'circle'] as const) {
+      for (const phase of ['telegraph', 'active', 'decay'] as const) {
+        let startsAtRadius = false;
+        let fullBox = false;
+        let cubics = 0;
+        let flooded = false;
+        const { ctx } = recordCanvas();
+        const detector = {
+          ...ctx,
+          beginPath: () => {
+            startsAtRadius = false;
+            fullBox = false;
+            cubics = 0;
+          },
+          moveTo: (x: number, y: number) => {
+            startsAtRadius = x === radius && y === 0;
+          },
+          rect: (x: number, y: number, w: number, h: number) => {
+            fullBox = x === -radius && y === -radius && w === 2 * radius && h === 2 * radius;
+          },
+          bezierCurveTo: () => {
+            cubics++;
+          },
+          clip: vi.fn(),
+          fill: vi.fn(() => {
+            flooded ||= fullBox || (startsAtRadius && cubics === 4);
+          }),
+        };
+        drawEventOrModZone(
+          detector as unknown as CanvasRenderingContext2D,
+          { ...base, visualKind: kind, shape, w: radius * 2, h: radius * 2, phase },
+          1270,
+        );
+        expect(flooded, [kind, shape, phase].join('/')).toBe(false);
+        expect(detector.fill).toHaveBeenCalled();
+      }
+    }
+  }
+});
+
+it('projects a boss impact onto the actor and keeps an offscreen launch at its exit edge', () => {
+  const sense = new ArenaSensoryState();
+  const camera = new ArenaCamera();
+  camera.width = 800;
+  camera.height = 450;
+  camera.activeCenterX = 400;
+  camera.activeCenterY = 230;
+  camera.activeScale = 2;
+  camera.camWorldX = 10;
+  camera.camWorldY = 40;
+  const c = recordCanvas();
+  sense.triggerScreenFlash('#fff', 50, 'all', 0.5, 70, 55);
+  sense.drawScreenImpactFlash(c.typed, camera);
+  expect(c.ctx.translate).toHaveBeenCalledWith(520, 260);
+  sense.triggerScreenFlash('#fff', 50, 'right', 0.55, 1200, 85);
+  sense.drawScreenImpactFlash(c.typed, camera);
+  expect(c.ctx.translate).toHaveBeenCalledWith(800, 320);
+  c.ctx.translate.mockClear();
+  sense.drawScreenImpactFlash(c.typed, camera, false);
+  expect(c.ctx.translate).not.toHaveBeenCalled();
 });

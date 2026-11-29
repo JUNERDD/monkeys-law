@@ -61,6 +61,7 @@ const scratchZoneCtx: {
   maxStrokeAlpha: number;
   time: number;
   groundOffsetY?: number;
+  arena?: PackedArena;
 } = {
   zone: scratchSafeZone,
   w: 120,
@@ -75,14 +76,10 @@ const scratchZoneCtx: {
 };
 
 function drawZoneTelegraph(ctx: CanvasRenderingContext2D, z: ZoneSilhouetteContext): void {
-  const { zone, hw, hh, isRectShape, maxFillAlpha, maxStrokeAlpha } = z;
+  const { zone, hw, hh, isRectShape, maxStrokeAlpha } = z;
   const progress = clamp(zone.telegraphProgress ?? 0.5, 0, 1);
-  ctx.globalAlpha = maxFillAlpha * (0.38 + 0.4 * progress);
   ctx.fillStyle = zone.color || CANVAS_GOLD;
-  traceEventFootprint(ctx, hw, hh, isRectShape);
-  ctx.fill();
-  ctx.globalAlpha = maxStrokeAlpha;
-  ctx.fillStyle = zone.color || CANVAS_GOLD;
+  ctx.globalAlpha = maxStrokeAlpha * (0.64 + 0.36 * progress);
   fillEventMargins(ctx, hw, hh, isRectShape, progress);
 }
 
@@ -120,7 +117,7 @@ export function drawEventOrModZone(
     return;
   }
 
-  const time = safeFinite(nowMs, 0) * 0.001;
+  const time = reducedMotion ? 0 : safeFinite(nowMs, 0) * 0.001;
   if (
     isHoldoutBeacon(zone) &&
     Number.isFinite(zone.radius) &&
@@ -128,7 +125,7 @@ export function drawEventOrModZone(
     Number.isFinite(zone.x) &&
     Number.isFinite(zone.y)
   ) {
-    drawHoldoutBeacon(ctx, zone, reducedMotion ? 0 : time, arena, beltGroundY);
+    drawHoldoutBeacon(ctx, zone, time, arena, beltGroundY);
     return;
   }
   const visualKind = inferZoneVisualKind(zone);
@@ -199,6 +196,7 @@ export function drawEventOrModZone(
   scratchZoneCtx.maxStrokeAlpha = maxStrokeAlpha;
   scratchZoneCtx.time = time;
   scratchZoneCtx.groundOffsetY = floor;
+  scratchZoneCtx.arena = arena;
 
   ctx.save();
   try {
@@ -210,14 +208,18 @@ export function drawEventOrModZone(
     } else {
       ctx.save();
       try {
-        traceEventFootprint(ctx, hw, hh, isRectShape);
-        ctx.fillStyle = safeZone.color || CANVAS_GOLD;
-        ctx.globalAlpha = maxFillAlpha * 0.24;
-        ctx.fill();
-        if (visualKind !== 'wind_tunnel') ctx.clip();
-        ctx.globalAlpha = maxStrokeAlpha * 0.75;
-        fillEventMargins(ctx, hw, hh, isRectShape, 1);
+        if (visualKind !== 'blossom_vortex' && visualKind !== 'gravity_vortex') {
+          ctx.fillStyle = safeZone.color || CANVAS_GOLD;
+          ctx.globalAlpha = maxStrokeAlpha * 0.85;
+          fillEventMargins(ctx, hw, hh, isRectShape, 1);
+        }
         if (visualKind !== 'wind_tunnel') {
+          // Vortex paths are bounded in their own radius. Ground materials and custom art
+          // are clipped to the authoritative footprint, including when the artwork turns.
+          if (visualKind !== 'blossom_vortex' && visualKind !== 'gravity_vortex') {
+            traceEventFootprint(ctx, hw, hh, isRectShape);
+            ctx.clip();
+          }
           const groundedSurface =
             floor !== undefined &&
             Math.abs(floor) <= hh &&

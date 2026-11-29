@@ -113,6 +113,34 @@ export const drawVaultTrapSilhouette: EntitySilhouetteDrawer = (ctx, _ent, r, ti
   ctx.restore();
 };
 
+export function drawWaxSeal(ctx: CanvasRenderingContext2D, r: number, color: string): void {
+  ctx.fillStyle = color;
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.min(2.8, r * 0.17);
+  // A seal pressed into clay retains a broken edge and a low lip on its lit side.
+  ctx.beginPath();
+  ctx.moveTo(-r, r * 0.09);
+  ctx.quadraticCurveTo(-r * 0.92, -r * 0.81, -r * 0.29, -r * 0.89);
+  ctx.quadraticCurveTo(r * 0.14, -r, r * 0.53, -r * 0.7);
+  ctx.lineTo(r * 0.54, -r * 0.54);
+  ctx.lineTo(r * 0.77, -r * 0.52);
+  ctx.quadraticCurveTo(r * 1.03, -r * 0.24, r * 0.94, r * 0.31);
+  ctx.quadraticCurveTo(r * 0.69, r * 0.94, r * 0.13, r * 0.88);
+  ctx.lineTo(-r * 0.08, r * 0.96);
+  ctx.quadraticCurveTo(-r * 0.91, r * 0.82, -r, r * 0.09);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(55,36,28,0.35)';
+  ctx.beginPath();
+  ctx.moveTo(r * 0.84, -r * 0.31);
+  ctx.quadraticCurveTo(r * 0.94, r * 0.94, -r * 0.47, r * 0.76);
+  ctx.quadraticCurveTo(r * 0.57, r * 0.59, r * 0.84, -r * 0.31);
+  ctx.fill();
+  ctx.fillStyle = '#ECD4AD';
+  fillSurfaceReflection(ctx, CLAY_LIP, r, r, 0.42, r * 0.07);
+}
+
 export const drawGenericEntitySilhouette: EntitySilhouetteDrawer = (
   ctx,
   ent,
@@ -143,27 +171,7 @@ export const drawGenericEntitySilhouette: EntitySilhouetteDrawer = (
   ctx.lineJoin = 'round';
   ctx.lineWidth = ent.solid ? 2.8 : 2.4;
   if (ent.solid) {
-    // A seal pressed into clay retains a broken edge and a low lip on its lit side.
-    ctx.beginPath();
-    ctx.moveTo(-r, r * 0.09);
-    ctx.quadraticCurveTo(-r * 0.92, -r * 0.81, -r * 0.29, -r * 0.89);
-    ctx.quadraticCurveTo(r * 0.14, -r, r * 0.53, -r * 0.7);
-    ctx.lineTo(r * 0.54, -r * 0.54);
-    ctx.lineTo(r * 0.77, -r * 0.52);
-    ctx.quadraticCurveTo(r * 1.03, -r * 0.24, r * 0.94, r * 0.31);
-    ctx.quadraticCurveTo(r * 0.69, r * 0.94, r * 0.13, r * 0.88);
-    ctx.lineTo(-r * 0.08, r * 0.96);
-    ctx.quadraticCurveTo(-r * 0.91, r * 0.82, -r, r * 0.09);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(55,36,28,0.35)';
-    ctx.beginPath();
-    ctx.moveTo(r * 0.84, -r * 0.31);
-    ctx.quadraticCurveTo(r * 0.94, r * 0.94, -r * 0.47, r * 0.76);
-    ctx.quadraticCurveTo(r * 0.57, r * 0.59, r * 0.84, -r * 0.31);
-    ctx.fill();
-    ctx.fillStyle = '#ECD4AD';
-    fillSurfaceReflection(ctx, CLAY_LIP, r, r, 0.42, r * 0.07);
+    drawWaxSeal(ctx, r, color);
   } else {
     // Loose writs turn up at one corner; the creator's mark stays upright on the page.
     const lift =

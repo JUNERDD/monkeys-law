@@ -29,12 +29,14 @@ export function magmaVentSurfaceY(zone: PackedZone, hh: number, floor?: number):
   return eventSurfaceY(hh, floor, hh * 0.32);
 }
 
-export function beaconLampY(hh: number): number {
-  return -Math.min(hh * 0.34, 60);
+export function overdriveLampScale(hw: number, hh: number, charge: number): number {
+  return Math.min(1.16, hw / 57, hh / 74) * (0.76 + 0.24 * charge);
 }
 
 const CARDINAL_X = [1, 0, -1, 0] as const;
 const CARDINAL_Y = [0, 1, 0, -1] as const;
+const MARGIN_LENGTH = [0.89, 0.54, 1, 0.72] as const;
+const MARGIN_POSITION = [-0.18, 0.08, 0.24, -0.12] as const;
 const CIRCLE_HANDLE = 0.55228475;
 
 /** The engine uses a centered AABB for dimensioned beams/columns/rects, otherwise a radius. */
@@ -71,9 +73,11 @@ export function fillEventMargins(
   for (let i = 0; i < 4; i++) {
     const nx = CARDINAL_X[i]!;
     const ny = CARDINAL_Y[i]!;
-    const cx = nx * hw;
-    const cy = ny * hh;
-    const reach = Math.min(i % 2 === 0 ? hh : hw, 180) * (0.13 + 0.22 * charge);
+    const span = i % 2 === 0 ? hh : hw;
+    const offset = rectangular ? span * MARGIN_POSITION[i]! : 0;
+    const cx = nx * hw - ny * offset;
+    const cy = ny * hh + nx * offset;
+    const reach = Math.min(span, 155) * (0.13 + 0.22 * charge) * MARGIN_LENGTH[i]!;
     const tx = -ny * reach;
     const ty = nx * reach;
     const inset = rectangular ? 0 : (reach * reach) / (2 * (i % 2 === 0 ? hh : hw));
@@ -82,7 +86,7 @@ export function fillEventMargins(
     const thick = Math.min(3.6, hw * 0.13, hh * 0.13);
     ctx.moveTo(tipX - tx, tipY - ty);
     ctx.quadraticCurveTo(cx - tx * 0.42, cy - ty * 0.42, cx, cy);
-    ctx.quadraticCurveTo(cx + tx * 0.42, cy + ty * 0.42, tipX + tx, tipY + ty);
+    ctx.quadraticCurveTo(cx + tx * 0.31, cy + ty * 0.31, tipX + tx * 0.68, tipY + ty * 0.68);
     ctx.quadraticCurveTo(cx - nx * thick * 1.8, cy - ny * thick * 1.8, tipX - tx, tipY - ty);
     ctx.closePath();
   }

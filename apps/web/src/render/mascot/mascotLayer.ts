@@ -20,7 +20,7 @@ import {
   drawHeldWeaponInHand,
   drawVictimHitFlashOverlay,
 } from './mascotHandsAndAccessory.js';
-import { drawDownedReviveRing, drawTeamUnderRing } from './mascotPveOverlays.js';
+import { drawRescueSignal, drawTeamUnderRing } from './mascotPveOverlays.js';
 import { getActorVisualOffset, isPlayerInEdgePanic } from './mascotSprings.js';
 import type { MascotSpringStore } from './mascotSprings.js';
 import { sortBackToFront } from '../depthOrder.js';
@@ -123,7 +123,15 @@ export function drawPlayersLayer(
             p.downedReviveProgress !== undefined &&
             !isOutsideViewport(viewport, p.x, renderY, 120)
           ) {
-            drawDownedReviveRing(ctx, p, time, zOff);
+            const r = getEffectiveVisualRadius(p);
+            const restTime = reducedMotion ? 0 : time;
+            ctx.save();
+            ctx.translate(p.x, renderY + r * 0.34);
+            ctx.rotate(-p.facing * 1.08);
+            ctx.scale(p.facing * 0.9, 0.8);
+            drawFighterMascotBody(ctx, p, r, false, restTime, true, scratchRigCtx);
+            ctx.restore();
+            drawRescueSignal(ctx, p, restTime, zOff, arena);
           }
           continue;
         }

@@ -1,6 +1,8 @@
 import { ZONE_MAX_ALPHA } from '@monkeys-law/shared';
 import { CEL_INK } from '../arenaTheme.js';
-import { beaconLampY, fillEventMargins, traceEventFootprint } from './eventFootprint.js';
+import { overdriveLampScale, fillEventMargins, traceEventFootprint } from './eventFootprint.js';
+import { overdriveLampOffset } from './holdoutBeaconSurface.js';
+import { drawRangeOnSurfaces } from '../props/surfaceRange.js';
 import type { ZoneSilhouetteDrawer } from './eventCommon.js';
 
 const BRASS = '#E7B75F';
@@ -104,23 +106,20 @@ export const drawOverdriveBeaconZone: ZoneSilhouetteDrawer = (ctx, z) => {
   const charge = warning ? (z.zone.telegraphProgress ?? 0.5) : 1;
   const alpha = z.maxStrokeAlpha;
   ctx.save();
-  ctx.globalAlpha = z.maxFillAlpha * (0.12 + 0.1 * charge);
-  ctx.fillStyle = '#4FAE99';
-  traceEventFootprint(ctx, hw, hh, z.isRectShape);
-  ctx.fill();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.globalAlpha = alpha * (0.74 + 0.26 * charge);
   ctx.fillStyle = JADE;
   fillEventMargins(ctx, hw, hh, z.isRectShape, charge);
-  ctx.strokeStyle = '#294943';
-  ctx.lineWidth = 1.65;
-  ctx.stroke();
 
   // The belt has a physical floor. Mark the chord where it actually intersects this field.
   const floor = z.groundOffsetY;
-  if (floor !== undefined && Math.abs(floor) < hh) {
-    const reach = z.isRectShape ? hw : Math.sqrt(Math.max(0, hw * hw - floor * floor));
+  const roadY = floor === undefined ? undefined : floor + z.zone.y;
+  if (!z.isRectShape) {
+    ctx.fillStyle = BRASS;
+    drawRangeOnSurfaces(ctx, z.zone.x, z.zone.y, z.r, z.arena?.platforms, roadY);
+  } else if (floor !== undefined && Math.abs(floor) < hh) {
+    const reach = hw;
     const length = Math.min(25, reach * 0.32);
     ctx.fillStyle = BRASS;
     ctx.beginPath();
@@ -140,13 +139,13 @@ export const drawOverdriveBeaconZone: ZoneSilhouetteDrawer = (ctx, z) => {
     ctx.stroke();
   }
 
-  const scale = Math.min(1.16, hw / 57, hh / 74) * (0.76 + 0.24 * charge);
+  const scale = overdriveLampScale(hw, hh, charge);
   const rotation = z.zone.rotation ?? 0;
   if (Math.abs(rotation) > 0.0005) {
     traceEventFootprint(ctx, hw, hh, z.isRectShape);
     ctx.clip();
   }
-  ctx.translate(0, beaconLampY(hh));
+  ctx.translate(0, overdriveLampOffset(z.zone, hh, scale, z.arena, roadY));
   if (Math.abs(rotation) > 0.0005) ctx.rotate(rotation);
   ctx.scale(scale, scale);
   ctx.globalAlpha = Math.min(ZONE_MAX_ALPHA, alpha * 1.29) * (0.72 + 0.28 * charge);

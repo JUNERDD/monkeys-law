@@ -175,7 +175,7 @@ export function triggerBossCataclysmEffect(actor: KoActorParams, targets: KoEffe
   targets.particles.spawnKo('shockwave', actor.x, actor.y, 2, '#FFE14D', undefined, 2);
   targets.particles.spawnKo('boss_explosion_chain', actor.x, actor.y, 4, actor.color, undefined, 6);
   targets.sensory.triggerLocalHitstop(110);
-  targets.sensory.triggerScreenFlash('#FCA5A5', 55, 'all', 0.48);
+  targets.sensory.triggerScreenFlash('#FCA5A5', 55, 'all', 0.48, actor.x, actor.y);
   targets.sensory.triggerTraumaShake(0.95, 340, 0, -1);
   targets.camera.triggerImpulse(0.09, 0, -8);
 }
@@ -184,7 +184,7 @@ export function triggerStarKoTwinkleEffect(actor: KoActorParams, targets: KoEffe
   targets.echoes.spawn({ mode: 'star_twinkle', ...actor });
   targets.particles.spawnKo('star_burst', actor.x, actor.y, 8, '#FFE14D', undefined, 10);
   targets.particles.spawnKo('shockwave', actor.x, actor.y, 1, '#FFFFFF', undefined, 1);
-  targets.sensory.triggerScreenFlash('#FEF9C3', 38, 'top', 0.35);
+  targets.sensory.triggerScreenFlash('#FEF9C3', 38, 'top', 0.35, actor.x, actor.y);
 }
 
 export function triggerPvpKoCannonEffect(
@@ -217,7 +217,7 @@ export function triggerPvpKoCannonEffect(
   targets.particles.spawnKo('shockwave', cx, cy, 2, '#FFFFFF', undefined, 2);
 
   targets.sensory.triggerLocalHitstop(55);
-  targets.sensory.triggerScreenFlash(isLava ? '#FB923C' : '#FFFFFF', 42, edge, 0.44);
+  targets.sensory.triggerScreenFlash(isLava ? '#FB923C' : '#FFFFFF', 42, edge, 0.44, cx, cy);
   targets.sensory.triggerTraumaShake(0.78, 260, Math.cos(inwardNormal), Math.sin(inwardNormal));
   targets.camera.triggerImpulse(0.045, Math.cos(inwardNormal) * 14, Math.sin(inwardNormal) * 14);
 }

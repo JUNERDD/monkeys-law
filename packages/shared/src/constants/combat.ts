@@ -25,6 +25,9 @@ export const MAX_PVE_HERO_STOCKS = 8;
 export const SUDDEN_DEATH_DAMAGE_PCT = 150;
 export const SUDDEN_DEATH_DURATION_SEC = 20;
 
+/** Reach of a teammate assisting a downed hero, measured from actor centers. */
+export const REVIVE_RING_RADIUS = 96;
+
 export const DAMAGE_PCT_MIN = 0;
 export const DAMAGE_PCT_MAX = 999;
 

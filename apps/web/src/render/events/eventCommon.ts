@@ -1,5 +1,5 @@
 import { clamp } from '@monkeys-law/shared';
-import type { PackedEntity, PackedZone } from '@monkeys-law/shared';
+import type { PackedArena, PackedEntity, PackedZone } from '@monkeys-law/shared';
 import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_FONT_BADGE, CANVAS_VERMILION } from '../arenaTheme.js';
 import { measureCachedTextWidth } from '../canvasRenderUtils.js';
@@ -35,6 +35,7 @@ export interface ZoneSilhouetteContext {
   readonly maxStrokeAlpha: number;
   readonly time: number;
   readonly groundOffsetY?: number;
+  readonly arena?: PackedArena;
 }
 
 export type ZoneSilhouetteDrawer = (
@@ -129,22 +130,7 @@ export function drawEntityTelegraphOverlay(
       ctx.rect(-hw, top, hw * 2, hh - top);
       ctx.clip();
     }
-    ctx.globalAlpha = alpha * (0.08 + progress * 0.09);
-    ctx.fillStyle = accent;
-    if (clipped) {
-      const fade = Math.min(84, (hh - top) * 0.46);
-      ctx.beginPath();
-      ctx.moveTo(0, top);
-      ctx.quadraticCurveTo(-hw * 0.88, top + fade * 0.64, -hw, top + fade);
-      ctx.lineTo(-hw, hh);
-      ctx.lineTo(hw, hh);
-      ctx.lineTo(hw, top + fade);
-      ctx.quadraticCurveTo(hw * 0.75, top + fade * 0.5, 0, top);
-    } else {
-      traceEventFootprint(ctx, hw, hh, rectangular);
-    }
-    ctx.fill();
-    ctx.globalAlpha = alpha * (0.26 + progress * 0.18);
+    ctx.globalAlpha = alpha * (0.38 + progress * 0.27);
     ctx.fillStyle = accent;
     fillEventMargins(ctx, hw, hh, rectangular, progress);
     if (shape === 'beam' || shape === 'column') {
@@ -180,8 +166,6 @@ export function clipPiercingEmblem(
   ctx.clip();
   if (warning) return;
   ctx.fillStyle = color;
-  ctx.globalAlpha = alpha * 0.075;
-  ctx.fill();
   ctx.globalAlpha = alpha * 0.55;
   fillEventMargins(ctx, hw, hh, true, 1);
 }

@@ -17,7 +17,7 @@ import {
   drawBossCrown,
   drawBossEnrageAura,
   drawBossPhaseAura,
-  drawDownedReviveRing,
+  drawRescueSignal,
   drawFloatingPveHpBar,
   drawTeamUnderRing,
 } from './mascotPveOverlays.js';
@@ -186,7 +186,7 @@ export function drawAliveActorBackOverlays(
     ctx.save();
     ctx.translate(0, zOff);
   }
-  if (p.downedReviveProgress !== undefined) drawDownedReviveRing(ctx, p, time);
+  if (p.downedReviveProgress !== undefined) drawRescueSignal(ctx, p, time);
   if (p.actionState === 'respawn') drawRespawnPlatform(ctx, p, visualR, time);
   if (p.mountKind) drawHeroMount(ctx, p, visualR, time);
   if (zOff !== 0) ctx.restore();

@@ -116,5 +116,7 @@ export interface ScreenFlashState {
   totalMs: number;
   color: string;
   edge: ScreenFlashEdge;
+  worldX: number;
+  worldY: number;
   maxAlpha: number;
 }

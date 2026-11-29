@@ -293,7 +293,7 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     nowMs,
     profile.enableBackdropVignette,
   );
-  sensory.drawScreenImpactFlash(ctx, camera.width, camera.height, screenEffects);
+  sensory.drawScreenImpactFlash(ctx, camera, screenEffects);
   loreLayers?.drawScreenOverlays(ctx, camera, frame, nowMs, locale, isAttractMode, reducedMotion);
 
   const fpsToShow = profile.showFps && currentFps !== null ? currentFps : null;

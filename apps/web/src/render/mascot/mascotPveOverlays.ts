@@ -1,7 +1,8 @@
-import { ENEMY_ARCHETYPES, clamp } from '@monkeys-law/shared';
-import type { PackedPlayer } from '@monkeys-law/shared';
+import { ENEMY_ARCHETYPES, REVIVE_RING_RADIUS, clamp } from '@monkeys-law/shared';
+import type { PackedArena, PackedPlayer } from '@monkeys-law/shared';
 import type { BeltPlaneSpec } from '../arena/types.js';
 import { CANVAS_FONT_BADGE, CANVAS_GOLD, CANVAS_VERMILION, arenaAssets } from '../arenaTheme.js';
+import { drawRangeOnSurfaces } from '../props/surfaceRange.js';
 import { CEL_GROUND_SHADOW, CEL_INK, CEL_INNER_LINE } from './celArtStyle.js';
 export { drawBossEnrageAura, drawBossPhaseAura } from './mascotBossPower.js';
 
@@ -200,65 +201,61 @@ export function drawFloatingPveHpBar(
   ctx.restore();
 }
 
-export function drawDownedReviveRing(
+export function drawRescueSignal(
   ctx: CanvasRenderingContext2D,
   p: PackedPlayer,
   time: number,
   zOff = 0,
+  arena?: PackedArena,
 ): void {
   const progress = clamp(p.downedReviveProgress ?? 0, 0, 1);
-  const pulse = 0.5 + Math.sin(time * 6) * 0.5;
-  const ringR = 42;
-
+  const r = Math.max(12, p.radius);
   ctx.save();
   ctx.translate(p.x, p.y + zOff);
+  ctx.fillStyle = progress > 0 ? '#9CD4AE' : '#E1BC75';
+  drawRangeOnSurfaces(
+    ctx,
+    p.x,
+    p.y,
+    REVIVE_RING_RADIUS,
+    arena?.platforms,
+    arena?.beltPlane?.groundY,
+  );
 
-  ctx.globalAlpha = 0.18 + pulse * 0.12;
-  ctx.fillStyle = progress > 0 ? '#10B981' : '#FFE14D';
-  ctx.beginPath();
-  ctx.arc(0, 0, ringR, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.globalAlpha = 0.88;
+  const x = -p.facing * r * 0.76;
+  const y = -r * 0.85 - 6;
+  const flutter = Math.sin(time * 3.4 + p.x * 0.03) * 1.8;
+  // A linen pennant holds the rescue cue beside the fallen fighter. Its hem records progress.
+  ctx.translate(x, y);
   ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 4.2;
-  ctx.setLineDash([7, 5]);
-  ctx.beginPath();
-  ctx.arc(0, 0, ringR, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  if (progress > 0.005) {
-    ctx.strokeStyle = '#34D399';
-    ctx.lineWidth = 5.5;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(0, 0, ringR, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * progress);
-    ctx.stroke();
-  }
-
-  ctx.fillStyle = '#FFFDF5';
-  ctx.strokeStyle = CEL_INK;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
   ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.arc(0, 0, 16, 0, Math.PI * 2);
+  ctx.moveTo(-13, 1);
+  ctx.lineTo(-16, r * 1.54 + 5);
+  ctx.stroke();
+  ctx.fillStyle = '#364A42';
+  ctx.beginPath();
+  ctx.moveTo(-13, -12);
+  ctx.quadraticCurveTo(-3, -16, 17, -11 + flutter);
+  ctx.lineTo(22, -10 + flutter);
+  ctx.lineTo(18, -4 + flutter);
+  ctx.lineTo(22, 4 + flutter);
+  ctx.quadraticCurveTo(7, 0, -14, 5);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
-
-  ctx.fillStyle = '#E53935';
-  ctx.fillRect(-3.5, -8.5, 7, 17);
-  ctx.fillRect(-8.5, -3.5, 17, 7);
-
-  const label = progress > 0 ? `${Math.round(progress * 100)}%` : 'SOS';
+  ctx.strokeStyle = progress > 0 ? '#94DEB8' : '#D4AD70';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-12, 2);
+  ctx.quadraticCurveTo(-10 + 16 * progress, 0, -10 + 28 * progress, 1 + flutter * progress);
+  ctx.stroke();
   ctx.font = CANVAS_FONT_BADGE;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = CEL_INK;
-  ctx.beginPath();
-  ctx.roundRect(-22, ringR - 6, 44, 16, 5);
-  ctx.fill();
-  ctx.fillStyle = '#FFFDF5';
-  ctx.fillText(label, 0, ringR + 2);
-
+  ctx.fillStyle = '#FFF2CF';
+  ctx.fillText(progress > 0 ? `${Math.round(progress * 100)}%` : 'SOS', 1.5, -5);
   ctx.restore();
 }

@@ -1,52 +1,57 @@
 import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
-import { traceEventFootprint, magmaVentSurfaceY } from './eventFootprint.js';
+import { magmaVentSurfaceY } from './eventFootprint.js';
+import { drawWaxSeal } from './entitySilhouettesTraps.js';
 import type { ZoneSilhouetteDrawer } from './eventCommon.js';
 
 export { drawOverdriveBeaconZone } from './zoneBeaconDraw.js';
 
-export const drawBlossomVortexZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
-  const { maxFillAlpha, maxStrokeAlpha, time } = zctx;
-  const r = zctx.isRectShape ? Math.min(zctx.hw, zctx.hh) : zctx.r;
-  ctx.globalAlpha = maxFillAlpha * 0.66;
-  ctx.fillStyle = '#C78294';
-  traceEventFootprint(ctx, r, r, false);
-  ctx.fill();
-
-  // Swept curved gust ribbons & notched blossom petals (replaces bare circular arc strokes)
-  ctx.globalAlpha = maxStrokeAlpha;
-  ctx.strokeStyle = '#DC9A92';
-  ctx.lineWidth = 2.6;
+export const drawBlossomVortexZone: ZoneSilhouetteDrawer = (ctx, z) => {
+  const r = z.isRectShape ? Math.min(z.hw, z.hh) : z.r;
+  const petal = Math.min(10.5, r * 0.137);
+  const seed = z.zone.x * 0.017 - z.zone.y * 0.011;
+  const power = Math.min(2, Math.abs(z.zone.strength));
   ctx.lineCap = 'round';
-  for (let i = 0; i < 3; i++) {
-    const a = time * 1.75 + (i * Math.PI * 2) / 3;
-    const rad = r * (0.46 + i * 0.2);
-    const sx = Math.cos(a) * rad;
-    const sy = Math.sin(a) * rad;
-    const mx = Math.cos(a + 0.55) * (rad * 1.16);
-    const my = Math.sin(a + 0.55) * (rad * 1.16);
-    const ex = Math.cos(a + 1.05) * (rad * 0.9);
-    const ey = Math.sin(a + 1.05) * (rad * 0.9);
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.quadraticCurveTo(mx, my, ex, ey);
-    ctx.stroke();
-  }
-
-  ctx.fillStyle = '#FFE4E6';
-  for (let i = 0; i < 5; i++) {
-    const a = time * 1.9 + (i * Math.PI * 2) / 5;
-    const dist = r * (0.38 + (i % 3) * 0.22);
+  for (let i = 0; i < 8; i++) {
+    const cycle = z.time * (0.23 + power * 0.045 + (i % 3) * 0.027) + seed + i * 0.393;
+    const t = cycle - Math.floor(cycle);
+    const fade = Math.min(1, t * 9, (1 - t) * 9);
+    const a = seed + i * 1.83 + i * i * 0.28 + t * (3.2 + 1.45 * t);
+    // Two loose petals skim the outer draft while the rest curl towards the roots.
+    const outer = i === 0 || i === 5;
+    const dist = (r - petal) * (outer ? 0.99 - 0.09 * t : 0.94 - t * 0.69);
+    const x = Math.cos(a) * dist;
+    const y = Math.sin(a) * dist;
+    const length = petal * (0.61 + (i % 3) * 0.16);
+    if (i === 0 || i === 3 || i === 7) {
+      const reach = Math.min(r - petal * 0.2, dist + r * 0.045);
+      ctx.globalAlpha = z.maxStrokeAlpha * fade * 0.76;
+      ctx.strokeStyle = i === 3 ? '#CF8CA0' : '#F1C4BA';
+      ctx.lineWidth = Math.min(1.9, r * 0.038);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a - 0.48) * reach, Math.sin(a - 0.48) * reach);
+      ctx.quadraticCurveTo(Math.cos(a - 0.23) * reach, Math.sin(a - 0.23) * reach, x, y);
+      ctx.stroke();
+    }
     ctx.save();
-    ctx.translate(Math.cos(a) * dist, Math.sin(a) * dist);
-    ctx.rotate(a + 0.8);
+    ctx.translate(x, y);
+    ctx.rotate(a + 1.65 + 0.39 * Math.sin(11 * t + i));
+    const fold = length * (0.27 + 0.3 * Math.abs(Math.cos(10.1 * t + i)));
+    ctx.globalAlpha = z.maxFillAlpha * fade;
+    ctx.fillStyle = i % 3 === 1 ? '#D45579' : '#F8A9B0';
     ctx.beginPath();
-    ctx.moveTo(-6, 0);
-    ctx.quadraticCurveTo(-1, -5, 6, -1.6);
-    ctx.lineTo(4, 0);
-    ctx.lineTo(6, 1.6);
-    ctx.quadraticCurveTo(-1, 5, -6, 0);
-    ctx.closePath();
+    ctx.moveTo(-length, 0);
+    ctx.bezierCurveTo(-length * 0.42, -fold, length * 0.34, -fold * 1.6, length, -fold * 0.46);
+    ctx.quadraticCurveTo(length * 0.94, -fold * 0.07, length * 0.57, fold * 0.05);
+    ctx.quadraticCurveTo(length * 1.18, fold * 0.76, length * 0.4, fold);
+    ctx.quadraticCurveTo(-length * 0.22, fold * 1.09, -length, 0);
     ctx.fill();
+    ctx.globalAlpha = z.maxStrokeAlpha * fade;
+    ctx.strokeStyle = '#FFE1CA';
+    ctx.lineWidth = Math.min(1.45, length * 0.2);
+    ctx.beginPath();
+    ctx.moveTo(-length * 0.76, 0);
+    ctx.quadraticCurveTo(0, -fold * 0.57, length * 0.52, -fold * 0.37);
+    ctx.stroke();
     ctx.restore();
   }
 };
@@ -161,30 +166,11 @@ export const drawStickyHoneyZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
   ctx.fill();
 };
 
-export const drawGenericZoneSilhouette: ZoneSilhouetteDrawer = (ctx, zctx) => {
-  const { zone, maxFillAlpha, maxStrokeAlpha, time } = zctx;
-  const size = Math.min(22, (zctx.isRectShape ? Math.min(zctx.hw, zctx.hh) : zctx.r) * 0.42);
-  const lift = Math.sin(time * 2.4) * size * 0.1;
-  ctx.globalAlpha = maxFillAlpha;
-  ctx.fillStyle = zone.color || CANVAS_GOLD;
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.4;
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-size, lift);
-  ctx.quadraticCurveTo(-size * 0.32, lift - size * 0.07, 0, lift - size * 0.82);
-  ctx.quadraticCurveTo(size * 0.23, lift - size * 0.2, size, lift);
-  ctx.lineTo(size * 0.28, lift + size * 0.24);
-  ctx.lineTo(0, lift + size * 0.79);
-  ctx.quadraticCurveTo(-size * 0.24, lift + size * 0.17, -size, lift);
-  ctx.fill();
-  ctx.globalAlpha = maxStrokeAlpha;
-  ctx.stroke();
-  ctx.fillStyle = '#F8E9CA';
-  ctx.beginPath();
-  ctx.moveTo(-size * 0.5, lift);
-  ctx.lineTo(0, lift - size * 0.49);
-  ctx.lineTo(-size * 0.12, lift);
-  ctx.closePath();
-  ctx.fill();
+export const drawGenericZoneSilhouette: ZoneSilhouetteDrawer = (ctx, z) => {
+  const size = Math.min(22, (z.isRectShape ? Math.min(z.hw, z.hh) : z.r) * 0.42);
+  ctx.save();
+  ctx.translate(0, Math.sin(z.time * 2.4) * size * 0.08);
+  ctx.globalAlpha = z.maxStrokeAlpha;
+  drawWaxSeal(ctx, size, z.zone.color || CANVAS_GOLD);
+  ctx.restore();
 };

@@ -1,4 +1,4 @@
-import { getPlatformSurfaceYAtX } from '@monkeys-law/shared';
+import { drawRangeOnSurfaces } from '../props/surfaceRange.js';
 import type { PackedArena, PackedZone } from '@monkeys-law/shared';
 import { CEL_INK } from '../arenaTheme.js';
 import { fillStrokeClosed } from '../arena/beltBiomePalettes.js';
@@ -8,7 +8,6 @@ import {
   hasLivingBeacon,
   holdoutBeaconScale,
   holdoutEmitterY,
-  supportsBeacon,
 } from './holdoutBeaconSurface.js';
 
 const SEED_EDGE: SurfaceCurve = [-5, -10, -10, -1, -3, 8];
@@ -140,42 +139,6 @@ function paintWatchLamp(
   fillStrokeClosed(ctx, '#B98F58', CEL_INK, 1.8);
 }
 
-/** A short reflection lies on the two ends of each protected stretch of walkable surface. */
-function drawLitDeck(
-  ctx: CanvasRenderingContext2D,
-  r: number,
-  dy: number,
-  slope: number,
-  xmin: number,
-  xmax: number,
-): void {
-  const a = 1 + slope * slope;
-  const disc = a * r * r - dy * dy;
-  if (disc <= 0) return;
-  const root = Math.sqrt(disc);
-  const left = Math.max(xmin, (-dy * slope - root) / a);
-  const right = Math.min(xmax, (-dy * slope + root) / a);
-  const length = Math.min(27, (right - left) * 0.27);
-  if (length < 1) return;
-  ctx.beginPath();
-  for (let side = -1; side <= 1; side += 2) {
-    const x = side < 0 ? left : right;
-    const y = dy + slope * x;
-    const dx = -side * length;
-    const rise = slope * dx;
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(
-      x + dx * 0.22,
-      y + rise * 0.22 - 3.4,
-      x + dx * 0.51,
-      y + rise * 0.51 - 1.5,
-    );
-    ctx.quadraticCurveTo(x + dx * 0.72, y + rise * 0.72 - 3, x + dx, y + rise);
-    ctx.quadraticCurveTo(x + dx * 0.5, y + rise * 0.5 + 1.4, x, y);
-  }
-  ctx.fill();
-}
-
 export function drawHoldoutBeacon(
   ctx: CanvasRenderingContext2D,
   zone: PackedZone,
@@ -192,26 +155,9 @@ export function drawHoldoutBeacon(
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const alpha = ctx.globalAlpha;
-  let rootSlope = 0;
   ctx.globalAlpha = alpha * 0.8;
   ctx.fillStyle = living ? '#B1D192' : '#D9BC83';
-  if (roadY !== undefined) drawLitDeck(ctx, r, roadY - zone.y, 0, -r, r);
-  if (arena) {
-    for (let i = 0; i < arena.platforms.length; i++) {
-      const p = arena.platforms[i]!;
-      const dx = p.x - zone.x;
-      if (Math.abs(dx) > p.w * 0.5 + r || !supportsBeacon(p, roadY)) continue;
-      const y = getPlatformSurfaceYAtX(p, p.x);
-      const slope = getPlatformSurfaceYAtX(p, p.x + 1) - y;
-      if (
-        floor !== undefined &&
-        Math.abs(dx) <= p.w * 0.5 &&
-        Math.abs(y - slope * dx - floor) < 0.01
-      )
-        rootSlope = slope;
-      drawLitDeck(ctx, r, y - zone.y - slope * dx, slope, dx - p.w * 0.5, dx + p.w * 0.5);
-    }
-  }
+  const rootSlope = drawRangeOnSurfaces(ctx, zone.x, zone.y, r, arena?.platforms, roadY, floor);
   // Wind carries a few illuminated seeds through the upper reach of the actual guard radius.
   for (let i = 0; i < 4; i++) {
     const age = (time * 0.32 + i * 0.267) % 1;

@@ -9,6 +9,9 @@ export const VISUAL_SHAPES = ['circle', 'rect', 'beam', 'cone', 'column', 'polyg
 export type VisualShape = (typeof VISUAL_SHAPES)[number];
 export const VisualShapeSchema = z.enum(VISUAL_SHAPES);
 
+/** Vertical distance between an Overdrive field's center and its chosen surface. */
+export const OVERDRIVE_BEACON_LIFT = 40;
+
 /** The warning markers and their damaging shapes use the same ground anchor. */
 export const MAGMA_GEYSER_GEOMETRY = {
   markerOffsetY: -12,

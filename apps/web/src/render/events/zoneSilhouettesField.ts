@@ -136,37 +136,59 @@ export const drawTrampolinePadZone: ZoneSilhouetteDrawer = (ctx, z) => {
 
 export const drawGravityVortexZone: ZoneSilhouetteDrawer = (ctx, z) => {
   const r = z.isRectShape ? Math.min(z.hw, z.hh) : z.r;
-  ctx.globalAlpha = z.maxFillAlpha * 0.8;
-  ctx.fillStyle = '#80758F';
-  traceEventFootprint(ctx, r, r, false);
-  ctx.fill();
-  ctx.save();
-  ctx.rotate(z.time * 0.86);
-  for (let i = 0; i < 3; i++) {
-    ctx.rotate((Math.PI * 2) / 3);
-    const reach = r * (1 - i * 0.07);
-    ctx.globalAlpha = z.maxStrokeAlpha;
-    ctx.fillStyle = i === 0 ? '#B3A0CC' : '#786C91';
+  const grain = Math.min(8.4, r * 0.115);
+  const seed = z.zone.x * 0.012 + z.zone.y * 0.023;
+  const power = Math.min(2.2, Math.abs(z.zone.strength));
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 9; i++) {
+    const cycle = z.time * (0.22 + power * 0.055 + (i % 3) * 0.034) + seed + i * 0.371;
+    const t = cycle - Math.floor(cycle);
+    const fade = Math.min(1, t * 10, (1 - t) * 11);
+    const bearing = seed + i * 2.26 + i * i * 0.19;
+    const a = bearing - t * (1.28 + 3.6 * t);
+    const extent = r - grain;
+    const dist = extent * (0.99 - 0.92 * t * t);
+    const x = Math.cos(a) * dist;
+    const y = Math.sin(a) * dist;
+    // Dust lifts at the boundary and accelerates inwards, tracing the same path as its stone.
+    if (i === 0 || i === 2 || i === 5 || i === 8) {
+      const prev = Math.max(0, t - 0.12);
+      const pastAngle = bearing - prev * (1.28 + 3.6 * prev);
+      const pastR = extent * (0.99 - 0.92 * prev * prev);
+      const mid = (prev + t) * 0.5;
+      const angle = bearing - mid * (1.28 + 3.6 * mid);
+      const rad = extent * (0.99 - 0.92 * mid * mid);
+      ctx.globalAlpha = z.maxStrokeAlpha * fade * (0.64 + t * 0.31);
+      ctx.strokeStyle = i % 2 ? '#BAA5C8' : '#DEC4B9';
+      ctx.lineWidth = Math.min(2, r * 0.035) * (0.75 + t * 0.25);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(pastAngle) * pastR, Math.sin(pastAngle) * pastR);
+      ctx.quadraticCurveTo(Math.cos(angle) * rad, Math.sin(angle) * rad, x, y);
+      ctx.stroke();
+    }
+    const size = grain * (0.49 + (i % 3) * 0.18) * (1 - t * 0.44);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(bearing + t * (4 + i * 0.53));
+    ctx.globalAlpha = z.maxFillAlpha * fade;
+    ctx.fillStyle = i % 2 ? '#5C506B' : '#B7A4B4';
     ctx.beginPath();
-    ctx.moveTo(-reach, 0);
-    ctx.bezierCurveTo(
-      -reach * 0.74,
-      -reach * 0.88,
-      reach * 0.32,
-      -reach * 0.78,
-      reach * 0.27,
-      -reach * 0.21,
-    );
-    ctx.quadraticCurveTo(reach * 0.11, -reach * 0.57, -reach * 0.39, -reach * 0.37);
-    ctx.quadraticCurveTo(-reach * 0.8, -reach * 0.26, -reach, 0);
+    ctx.moveTo(-size, -size * 0.18);
+    ctx.lineTo(-size * 0.32, -size * 0.69);
+    ctx.lineTo(size * 0.81, -size * 0.33);
+    ctx.lineTo(size * 0.42, size * 0.68);
+    ctx.lineTo(-size * 0.62, size * 0.47);
     ctx.fill();
+    ctx.globalAlpha = z.maxStrokeAlpha * fade;
+    ctx.strokeStyle = '#E0C6CE';
+    ctx.lineWidth = Math.min(1.4, size * 0.36);
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.84, -size * 0.14);
+    ctx.lineTo(-size * 0.27, -size * 0.55);
+    ctx.lineTo(size * 0.4, -size * 0.35);
+    ctx.stroke();
+    ctx.restore();
   }
-  ctx.globalAlpha = z.maxStrokeAlpha;
-  ctx.fillStyle = '#393646';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, r * 0.18, r * 0.13, -0.42, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
 };
 
 export const drawAcidPoolZone: ZoneSilhouetteDrawer = (ctx, z) => {
