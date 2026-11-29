@@ -1,18 +1,33 @@
-// Preserve each corner's camera-space w so CSS interpolation matches the textured 3D plane.
+const svgNamespace = 'http://www.w3.org/2000/svg';
+
 export function createReelShape(link) {
   const projection = {};
-  const matrix = new Float64Array(16);
-  matrix[10] = matrix[15] = 1;
+  const outline = [];
+  let path = '';
+  let focusRing;
   let previousModel;
   let previousIndex;
   let previousPosition;
 
+  function focus() {
+    if (!link.matches(':focus-visible') || focusRing) return;
+    const svg = document.createElementNS(svgNamespace, 'svg');
+    svg.setAttribute('class', 'reel-focus-ring');
+    svg.setAttribute('aria-hidden', 'true');
+    focusRing = document.createElementNS(svgNamespace, 'path');
+    focusRing.setAttribute('d', path);
+    svg.append(focusRing);
+    link.append(svg);
+  }
+  function blur() {
+    focusRing?.parentNode.remove();
+    focusRing = null;
+  }
+  link.addEventListener('focus', focus);
+  link.addEventListener('blur', blur);
+
   function place(model, index, position) {
     if (model === previousModel && index === previousIndex && position === previousPosition) return;
-    if (model !== previousModel) {
-      link.style.width = model.cardWidth + 'px';
-      link.style.height = model.cardHeight + 'px';
-    }
     previousModel = model;
     previousIndex = index;
     previousPosition = position;
@@ -20,25 +35,29 @@ export function createReelShape(link) {
     link.classList.toggle('reel-culled', !projection.visible);
     if (!projection.visible) return;
 
-    const [a, b, , d] = projection.corners;
-    const horizontal = b.w / a.w;
-    const vertical = d.w / a.w;
-    matrix[0] = (b.x * horizontal - a.x) / model.cardWidth;
-    matrix[1] = (b.y * horizontal - a.y) / model.cardWidth;
-    matrix[3] = (horizontal - 1) / model.cardWidth;
-    matrix[4] = (d.x * vertical - a.x) / model.cardHeight;
-    matrix[5] = (d.y * vertical - a.y) / model.cardHeight;
-    matrix[7] = (vertical - 1) / model.cardHeight;
-    matrix[12] = a.x;
-    matrix[13] = a.y;
-    link.style.transform = 'matrix3d(' + matrix.join(',') + ')';
+    const { left, top, width, height, columns } = projection;
+    for (let i = 0; i < columns.length; i++) {
+      const column = columns[i];
+      const x = (column.top.x - left).toFixed(2) + ' ';
+      outline[i] = x + (column.top.y - top).toFixed(2);
+      outline[2 * columns.length - i - 1] = x + (column.bottom.y - top).toFixed(2);
+    }
+    path = 'M' + outline.join('L') + 'Z';
+    link.style.width = width + 'px';
+    link.style.height = height + 'px';
+    link.style.transform = 'translate(' + left + 'px,' + top + 'px)';
+    link.style.clipPath = 'path("' + path + '")';
     link.style.zIndex = Math.round(1e8 / (1 + projection.depth / model.cardWidth));
+    focusRing?.setAttribute('d', path);
+    if (!focusRing && document.activeElement === link) focus();
   }
-
   function reset() {
-    previousModel = undefined;
+    blur();
+    link.removeEventListener('focus', focus);
+    link.removeEventListener('blur', blur);
     link.classList.remove('reel-culled');
-    for (const name of ['width', 'height', 'transform', 'z-index']) link.style.removeProperty(name);
+    for (const name of ['width', 'height', 'transform', 'clip-path', 'z-index'])
+      link.style.removeProperty(name);
   }
   return { projection, place, reset };
 }

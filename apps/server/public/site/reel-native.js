@@ -1,5 +1,6 @@
-import { createReelShape } from './reel-shape.js?v=8';
-import { createReelVideo, emitReel, reelGeometry, watchReel } from './reel-mesh.js?v=8';
+import { createNativeProjection } from './reel-canvas.js?v=9';
+import { createReelShape } from './reel-shape.js?v=9';
+import { createReelVideo, emitReel, reelGeometry, watchReel } from './reel-mesh.js?v=9';
 import {
   centeredPosition,
   createReelMotion,
@@ -8,31 +9,14 @@ import {
   wrap,
 } from './reel-motion.js?v=7';
 
-function mountEdgeOptics(root) {
-  // A soft edge mask shifts the source itself and leaves areas of constant colour unchanged.
-  root.insertAdjacentHTML(
-    'beforeend',
-    '<svg class="reel-optic" width="0" height="0" aria-hidden="true" focusable="false">' +
-      '<defs><filter id="reel-film-edge" x="0" y="0" width="1" height="1" ' +
-      'filterUnits="objectBoundingBox" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">' +
-      '<feOffset in="SourceAlpha" dx=".075" result="left"/>' +
-      '<feOffset in="SourceAlpha" dx="-.075" result="right"/>' +
-      '<feComposite in="left" in2="right" operator="in" result="core"/>' +
-      '<feComposite in="SourceAlpha" in2="core" operator="out"/>' +
-      '<feGaussianBlur stdDeviation=".018 .008" result="rim"/>' +
-      '<feOffset in="SourceGraphic" dx=".006"/>' +
-      '<feComposite in2="rim" operator="in"/>' +
-      '<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode/></feMerge>' +
-      '</filter></defs></svg>',
-  );
-}
-
 export function initNativeReel(root, links, preference = null, initialPosition) {
   const controller = new AbortController();
   const { signal } = controller;
   const video = createReelVideo('reel-native-film');
   const count = links.length;
   const nativeScroll = root.scrollLeft;
+  const projection = createNativeProjection(root, links);
+  if (!projection.available) return projection.reset;
   const shapes = links.map(createReelShape);
   let geometry;
   let position = initialPosition ?? 0;
@@ -41,16 +25,37 @@ export function initNativeReel(root, links, preference = null, initialPosition) 
   let playFilm = false;
   let shown = false;
   let filmTimer = 0;
-  mountEdgeOptics(root);
+  let filmIndex = -1;
+  let callback = 0;
+  let frameId = -1;
   root.classList.add('reel-native');
   root.scrollLeft = 0;
+  function repaint(defer = false) {
+    projection.paint(shapes, frameId >= 0 ? video : null, filmIndex, frameId, defer);
+  }
+  function stopFrames() {
+    if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(callback);
+    else cancelAnimationFrame(callback);
+    callback = 0;
+  }
+  function present(_time, metadata) {
+    callback = 0;
+    if (!shown || !source || video.paused) return;
+    const next = metadata?.mediaTime ?? Math.floor(video.currentTime * 20);
+    if (video.readyState >= 2 && frameId !== next) {
+      frameId = next;
+      repaint(true);
+    }
+    callback = video.requestVideoFrameCallback?.(present) ?? requestAnimationFrame(present);
+  }
   video.addEventListener('playing', () => {
-    if (source && !video.paused) video.classList.add('is-playing');
+    if (!callback) present();
   });
 
   function updateFilm(retry = false) {
     if (!playFilm && shown && motion.preference === false && video.readyState >= 2) {
       video.pause();
+      stopFrames();
       return;
     }
     const next =
@@ -62,10 +67,12 @@ export function initNativeReel(root, links, preference = null, initialPosition) 
       return;
     }
     source = next;
-    video.classList.remove('is-playing');
+    stopFrames();
+    frameId = -1;
+    filmIndex = source ? links.indexOf(current) : -1;
     video.pause();
     if (source) {
-      current.append(video);
+      root.append(video);
       video.src = source;
       video.play().catch(() => {});
     } else {
@@ -73,11 +80,13 @@ export function initNativeReel(root, links, preference = null, initialPosition) 
       video.load();
       video.remove();
     }
+    if (shown && geometry) repaint();
   }
   function write(next) {
     position = next;
     if (!geometry) return;
     for (let i = 0; i < count; i++) shapes[i].place(geometry, i, position);
+    repaint();
     const selected = links[wrap(Math.round(position) + middleSlot(geometry), count)];
     if (selected === current) return;
     current = selected;

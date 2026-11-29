@@ -1,12 +1,13 @@
+import { createNativeProjection } from './reel-canvas.js?v=9';
 import {
   createReelFilm,
   createReelMesh,
   emitReel,
   reelGeometry,
   watchReel,
-} from './reel-mesh.js?v=8';
-import { createReelShape } from './reel-shape.js?v=8';
-import { initNativeReel } from './reel-native.js?v=8';
+} from './reel-mesh.js?v=9';
+import { createReelShape } from './reel-shape.js?v=9';
+import { initNativeReel } from './reel-native.js?v=9';
 import {
   centeredPosition,
   createReelMotion,
@@ -47,8 +48,7 @@ function enableReel(root, links, canvas, mesh, fallback, position) {
       video = { videoWidth: video.videoWidth, videoHeight: video.videoHeight };
     } else video = source;
     upload = !!source;
-    if (source && active && geometry && !drawRequest) draw();
-    else invalidate();
+    invalidate();
   });
   const motion = createReelMotion({
     root,
@@ -169,6 +169,7 @@ function primeReel(root, links) {
   const pitch = links[1].getBoundingClientRect().left - links[0].getBoundingClientRect().left;
   let position = pitch > 0 ? Math.round(root.scrollLeft / pitch) : 0;
   const shapes = links.map(createReelShape);
+  const posters = createNativeProjection(root, links);
   let geometry;
   function arrange() {
     const width = root.clientWidth;
@@ -178,6 +179,7 @@ function primeReel(root, links) {
     if (geometry) position = resizedPosition(position, geometry, next);
     geometry = next;
     for (let i = 0; i < links.length; i++) shapes[i].place(geometry, i, position);
+    posters.paint(shapes);
   }
   root.classList.add('reel-primed');
   root.scrollLeft = 0;
@@ -186,6 +188,7 @@ function primeReel(root, links) {
   bounds.observe(root);
   return () => {
     bounds.disconnect();
+    posters.reset();
     root.classList.remove('reel-primed');
     for (const shape of shapes) shape.reset();
     return position;

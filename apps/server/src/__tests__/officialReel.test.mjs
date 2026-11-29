@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reelGeometry } from '../../public/site/reel-geometry.js';
+import { reelGeometry, reelSegments } from '../../public/site/reel-geometry.js';
 
 const count = 16;
 const distance = (a, b) =>
@@ -55,22 +55,31 @@ describe('3D recording carousel', () => {
           expect(p.y).toBeGreaterThanOrEqual(0);
           expect(p.y).toBeLessThanOrEqual(height);
         }
-        expect((bl.y - tl.y) * tl.w).toBeCloseTo(model.focal * 180, 6);
-        expect((br.y - tr.y) * tr.w).toBeCloseTo(model.focal * 180, 6);
+        let previousX = -Infinity;
+        for (const { top, bottom } of pose.columns) {
+          expect(top.x).toBeGreaterThanOrEqual(previousX);
+          expect(bottom.x).toBe(top.x);
+          expect(top.y + bottom.y).toBeCloseTo(height, 8);
+          expect(top.w).toBeCloseTo(model.cameraZ - top.worldZ, 8);
+          expect(top.u).toBe(bottom.u);
+          expect(top.v).toBe(0);
+          expect(bottom.v).toBe(1);
+          previousX = top.x;
+        }
       }
       expect(front).toBeGreaterThanOrEqual(width >= 1000 ? 3 : 1);
       expect(front).toBeLessThan(8);
     }
   });
 
-  it('projects straight card edges with real perspective and continuous rotation', () => {
+  it('projects a rigid rotating source through the panoramic lens', () => {
     const model = reelGeometry(1365, 680, count);
     const pose = model.project(0, 0.37);
     const [left, right] = pose.corners;
+    const mid = pose.columns[reelSegments / 2].top;
     expect(Math.abs(left.w - right.w)).toBeGreaterThan(30);
-    // The projected midpoint of a world-space line differs from its screen-space average.
-    const mid = model.width * 0.5 * (1 + (left.clipX + right.clipX) / (left.w + right.w));
-    expect(Math.abs(mid - (left.x + right.x) / 2)).toBeGreaterThan(3);
+    expect(distance(left, mid)).toBeCloseTo(160, 8);
+    expect(Math.abs(mid.x - (left.x + right.x) / 2)).toBeGreaterThan(3);
     const again = model.project(0, count + 0.37);
     expect(again.corners[0].x).toBeCloseTo(left.x, 8);
     const columns = pose.corners;
@@ -79,19 +88,55 @@ describe('3D recording carousel', () => {
     expect(Math.abs(pose.corners[0].x - again.corners[0].x)).toBeLessThan(10);
   });
 
-  it('frames one large mobile recording and several visible desktop planes', () => {
-    const phone = reelGeometry(390, 731, count);
-    expect(phone.project(0, 0).width).toBeGreaterThan(phone.width * 0.7);
+  it('opens the right edge of the panorama while the left shoulder stays nearly level', () => {
     const desk = reelGeometry(1644, 744, count);
-    const poses = Array.from({ length: count }, (_, i) => desk.project(i, 0)).filter(
-      (p) => p.visible,
-    );
-    expect(poses.length).toBeGreaterThanOrEqual(4);
-    const nearest = poses.reduce((a, b) => (a.depth < b.depth ? a : b));
-    expect(nearest.left + nearest.width / 2).toBeGreaterThan(desk.width / 2);
-    const far = poses.reduce((a, b) => (a.depth > b.depth ? a : b));
-    expect(nearest.height / far.height).toBeGreaterThan(1.4);
-    expect(far.facing).toBeLessThan(nearest.facing);
+    const stations = [
+      [0.02, 0.163],
+      [0.25, 0.164],
+      [0.5, 0.171],
+      [0.75, 0.203],
+      [0.875, 0.245],
+      [0.99, 0.319],
+    ];
+    for (const phase of [0, 0.2, 0.5, 0.8]) {
+      const poses = Array.from({ length: count }, (_, i) => desk.project(i, phase)).filter(
+        (p) => p.visible,
+      );
+      const samples = poses.flatMap((p) => p.columns).sort((a, b) => a.top.x - b.top.x);
+      for (const [fraction, heightRatio] of stations) {
+        const x = fraction * desk.width;
+        const i = samples.findIndex((col) => col.top.x >= x);
+        const a = samples[i - 1];
+        const b = samples[i];
+        const t = (x - a.top.x) / (b.top.x - a.top.x);
+        const h = desk.height - 2 * (a.top.y + (b.top.y - a.top.y) * t);
+        expect(Math.abs(h / desk.width - heightRatio)).toBeLessThan(0.003);
+      }
+      if (phase === 0) {
+        expect(poses).toHaveLength(3);
+        expect(poses[1].left / desk.width).toBeCloseTo(0.295, 2);
+        expect(poses[2].left / desk.width).toBeCloseTo(0.603, 2);
+        const right = poses[2];
+        const topCenter = right.columns[reelSegments / 2].top;
+        const [tl, tr] = right.corners;
+        const chord = tl.y + ((tr.y - tl.y) * (topCenter.x - tl.x)) / (tr.x - tl.x);
+        expect(topCenter.y - chord).toBeGreaterThan(15);
+      }
+    }
+    const phone = reelGeometry(390, 731, count);
+    expect(phone.project(0, 0).width).toBeGreaterThan(phone.width * 0.9);
+  });
+
+  it('fills a short landscape display with two full recordings and their turning neighbours', () => {
+    const model = reelGeometry(568, 210, count);
+    const visibles = Array.from({ length: count }, (_, i) => model.project(i, 0))
+      .filter((pose) => pose.visible)
+      .sort((a, b) => a.left - b.left);
+    expect(visibles).toHaveLength(4);
+    expect(visibles[0].left).toBeLessThan(2);
+    expect(visibles[3].left + visibles[3].width).toBeGreaterThan(566);
+    expect(visibles[1].width).toBeGreaterThan(220);
+    expect(visibles[2].width).toBeGreaterThan(220);
   });
 
   it('turns a panel edge-on at the tangent before culling its back', () => {

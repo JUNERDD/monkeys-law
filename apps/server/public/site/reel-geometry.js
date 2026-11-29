@@ -1,88 +1,165 @@
+export const reelSegments = 32;
+
 const cardWidth = 320;
 const cardHeight = 180;
-const gap = 3;
+const pitch = cardWidth + 3;
 const tau = 2 * Math.PI;
 
-export function reelGeometry(width, height, count) {
-  const slots = Math.max(1, Math.min(count, width < 680 ? 1 : width < 1000 ? 2 : 3));
-  const mainSlot = Math.floor((slots - 1) / 2);
-  const step = tau / Math.max(1, count);
-  // The panels are tangents to a regular polygon. Their dimensions never vary with depth.
-  const radius = (cardWidth + gap) / (2 * Math.tan(Math.PI / Math.max(3, count)));
-  const outerRadius = Math.hypot(radius, cardWidth / 2);
-  const narrow = width < 680;
-  const aspect = width / Math.max(height, 1);
-  const yaw = narrow ? (aspect > 1.4 ? -0.14 : -0.075) : width < 1000 ? -0.22 : -0.34;
-  const sinYaw = Math.sin(yaw);
-  const cosYaw = Math.cos(yaw);
-  const distance = narrow ? (aspect > 1.4 ? 0.25 : 0.105) : width < 1000 ? 0.36 : 0.56;
-  const cameraZ = Math.max(
-    radius * (1 + distance + Math.min(3, Math.max(0, aspect - 2.7)) * 0.4),
-    (outerRadius + cardWidth * 0.06) / cosYaw,
-  );
-  const nearestDepth = cameraZ * cosYaw - outerRadius;
-  const near = nearestDepth * 0.5;
-  const far = cameraZ * cosYaw + outerRadius + cardWidth;
-  // Fit the full angular silhouette, including the corners as they swing past the tangent.
-  const halfAngle = Math.asin(outerRadius / cameraZ);
-  const leftSlope = Math.tan(-halfAngle - yaw);
-  const rightSlope = Math.tan(halfAngle - yaw);
-  const focal = Math.min(
-    Math.max(1, width - 10) / (rightSlope - leftSlope),
-    (Math.max(1, height - 12) * nearestDepth) / cardHeight,
-  );
-  const origin = (width - focal * (leftSlope + rightSlope)) / 2;
-  const clipOffset = (2 * origin) / width - 1;
-  const clipScaleX = (2 * focal) / width;
-  const clipScaleY = (2 * focal) / height;
-  const depthScale = (far + near) / (far - near);
-  const depthOffset = (-2 * far * near) / (far - near);
-
-  function project(index, position, out = {}) {
-    const phase = count > 1 ? ((index - position - mainSlot) % count) * step : 0;
-    const angle = phase - yaw * 0.48;
+// The stationary viewing surface unwraps camera rays into a panorama. A slight blend where
+// its facets meet keeps a moving image continuous as it crosses the optical axis of a facet.
+function panoramicLens(slots, step, radius, cameraZ, field, limit) {
+  const facets = Array.from({ length: slots }, (_, index) => {
+    const angle = (index - (slots - 1) / 2) * step;
     const sin = Math.sin(angle);
     const cos = Math.cos(angle);
-    const centerX = radius * sin;
-    const centerZ = radius * cos;
-    out.angle = angle;
-    out.depth = sinYaw * centerX + cosYaw * (cameraZ - centerZ);
-    const normalDotEye = cameraZ * cos - radius;
-    out.facing = normalDotEye / Math.hypot(centerX, cameraZ - centerZ);
-    out.frontFacing = normalDotEye > 0;
-    const corners = (out.corners ??= [{}, {}, {}, {}]);
-    let left = Infinity;
-    let right = -Infinity;
-    let top = Infinity;
-    let bottom = -Infinity;
-    for (let i = 0; i < 4; i++) {
-      const p = corners[i];
-      const u = i === 1 || i === 2 ? 1 : 0;
-      const v = i >= 2 ? 1 : 0;
-      const localX = (u - 0.5) * cardWidth;
-      p.u = u;
-      p.v = v;
-      p.worldX = centerX + localX * cos;
-      p.worldY = (0.5 - v) * cardHeight;
-      p.worldZ = centerZ - localX * sin;
-      const forward = cameraZ - p.worldZ;
-      const eyeX = cosYaw * p.worldX - sinYaw * forward;
-      p.w = sinYaw * p.worldX + cosYaw * forward;
-      p.clipX = clipOffset * p.w + clipScaleX * eyeX;
-      p.clipY = clipScaleY * p.worldY;
-      p.clipZ = depthScale * p.w + depthOffset;
-      p.x = (1 + p.clipX / p.w) * width * 0.5;
-      p.y = (1 - p.clipY / p.w) * height * 0.5;
-      left = Math.min(left, p.x);
-      right = Math.max(right, p.x);
-      top = Math.min(top, p.y);
-      bottom = Math.max(bottom, p.y);
+    const edge = (radius * sin + pitch * 0.5 * cos) / (cameraZ - radius * cos + pitch * 0.5 * sin);
+    function unwrap(ray) {
+      const along = (cameraZ * ray - radius * (cos * ray + sin)) / (cos - ray * sin);
+      return 0.5 + (index - (slots - 1) / 2 + along / pitch) / field;
     }
-    out.left = left;
-    out.top = top;
-    out.width = right - left;
-    out.height = bottom - top;
-    out.visible = out.frontFacing && right > 0 && left < width && bottom > 0 && top < height;
+    return { edge, unwrap };
+  });
+  const blend = limit * 0.06;
+  return {
+    limit,
+    coordinate(ray) {
+      for (let i = 0; i < slots - 1; i++) {
+        const facet = facets[i];
+        const distance = ray - facet.edge;
+        if (distance <= -blend) return facet.unwrap(ray);
+        if (distance < blend) {
+          const t = (distance + blend) / (2 * blend);
+          const mix = t * t * (3 - 2 * t);
+          const first = facet.unwrap(ray);
+          return first + (facets[i + 1].unwrap(ray) - first) * mix;
+        }
+      }
+      return facets[slots - 1].unwrap(ray);
+    },
+  };
+}
+
+export function reelGeometry(width, height, count) {
+  const preferredSlots = width < 680 ? 1 : width < 1000 ? 2 : 3;
+  const gain = width < 680 ? 0.57 : 1;
+  const power = width < 680 ? 10 : 12;
+  const shoulder = 0.35;
+  const rim = 1 - shoulder;
+  const rimArea = rim / (power + 1);
+  const scale = 1 / (1 + gain * (shoulder / 4 + rimArea));
+  const pictureAspect = (cardHeight / pitch) * scale;
+  // Short displays reveal adjoining films at the edges rather than shrinking the strip into the center.
+  const capacity = Math.max(1, Math.min(5, Math.floor(count / 3)));
+  const required = (width * pictureAspect * (1 + gain)) / Math.max(1, height - 12);
+  const field = Math.min(capacity, Math.max(preferredSlots, required));
+  const slots = Math.floor(field);
+  const step = tau / Math.max(3, count);
+  const radius = pitch / (2 * Math.tan(step / 2));
+  const outerRadius = Math.hypot(radius, pitch / 2);
+  const shoulderAngle = ((slots - 1) * step) / 2;
+  const halfPlate = ((field - slots + 1) * pitch) / 2;
+  const edgeX = radius * Math.sin(shoulderAngle) + halfPlate * Math.cos(shoulderAngle);
+  const edgeZ = radius * Math.cos(shoulderAngle) - halfPlate * Math.sin(shoulderAngle);
+  let cameraZ = outerRadius / Math.cos((slots * step) / 2);
+  if (field > slots) {
+    // Aim the outer corner of the next rigid panel into the extended panoramic field.
+    const angle = ((slots + 2) * step) / 2;
+    const tipX = outerRadius * Math.sin(angle);
+    const tipZ = outerRadius * Math.cos(angle);
+    cameraZ = (tipX * edgeZ - edgeX * tipZ) / (tipX - edgeX);
+  }
+  const lens = panoramicLens(slots, step, radius, cameraZ, field, edgeX / (cameraZ - edgeZ));
+  const near = (cameraZ - outerRadius) / 2;
+  const far = cameraZ + outerRadius + cardWidth;
+  const zScale = (far + near) / (far - near);
+  const zOffset = (-2 * near * far) / (far - near);
+  const heightPerWidth = pictureAspect / field;
+  const span = Math.max(1, Math.min(width, (height - 12) / (heightPerWidth * (1 + gain))));
+  const inset = (width - span) / 2;
+  const baseHeight = span * heightPerWidth;
+  const poses = Array.from({ length: count }, () => ({}));
+  let lastPosition;
+  let rayScale;
+  let rayOffset;
+
+  function poseRing(position) {
+    if (position === lastPosition) return;
+    lastPosition = position;
+    let from = Infinity;
+    let to = -Infinity;
+    for (let i = 0; i < count; i++) {
+      const p = poses[i];
+      const offset = i - position - (slots - 1) / 2;
+      p.angle = count > 1 ? (offset - count * Math.round(offset / count)) * step : 0;
+      p.sin = Math.sin(p.angle);
+      p.cos = Math.cos(p.angle);
+      p.x = radius * p.sin;
+      p.z = radius * p.cos;
+      p.depth = cameraZ - p.z;
+      const normalDotEye = cameraZ * p.cos - radius;
+      p.front = normalDotEye > 0;
+      p.facing = normalDotEye / Math.hypot(p.x, p.depth);
+      if (!p.front) continue;
+      const dx = (pitch / 2) * p.cos;
+      const dz = (pitch / 2) * p.sin;
+      from = Math.min(from, (p.x - dx) / (p.depth - dz));
+      to = Math.max(to, (p.x + dx) / (p.depth + dz));
+    }
+    // Fit the silhouette once for the entire ring, including the slivers at both tangencies.
+    // Every film uses the same aperture and retains its uncut texture and rigid world corners.
+    rayScale = (2 * lens.limit) / (to - from);
+    rayOffset = -(from + to) * 0.5 * rayScale;
+  }
+
+  function column(pose, u, { top, bottom }) {
+    const local = (u - 0.5) * cardWidth;
+    const worldX = pose.x + local * pose.cos;
+    const worldZ = pose.z - local * pose.sin;
+    const w = cameraZ - worldZ;
+    const t = pose.front ? lens.coordinate((worldX / w) * rayScale + rayOffset) : 0.5;
+    const cubic = t * t * t;
+    const edge = t ** power;
+    // Integrating the same magnification in X preserves the local picture aspect on the curved screen.
+    const x = inset + span * scale * t * (1 + gain * ((shoulder / 4) * cubic + rimArea * edge));
+    const h = baseHeight * (1 + gain * (shoulder * cubic + rim * edge));
+    top.u = bottom.u = u;
+    top.worldX = bottom.worldX = worldX;
+    top.worldZ = bottom.worldZ = worldZ;
+    top.x = bottom.x = x;
+    top.y = (height - h) / 2;
+    bottom.y = (height + h) / 2;
+    top.w = bottom.w = w;
+    top.clipX = bottom.clipX = ((2 * x) / width - 1) * w;
+    top.clipY = (h / height) * w;
+    bottom.clipY = -top.clipY;
+    top.clipZ = bottom.clipZ = zScale * w + zOffset;
+  }
+
+  function project(index, position, out = {}) {
+    poseRing(position);
+    const pose = poses[index];
+    out.angle = pose.angle;
+    out.depth = pose.depth;
+    out.facing = pose.facing;
+    out.frontFacing = out.visible = pose.front;
+    if (!out.columns) {
+      out.columns = Array.from({ length: reelSegments + 1 }, () => ({
+        top: { v: 0, worldY: cardHeight / 2 },
+        bottom: { v: 1, worldY: -cardHeight / 2 },
+      }));
+      const first = out.columns[0];
+      const last = out.columns[reelSegments];
+      out.corners = [first.top, last.top, last.bottom, first.bottom];
+    }
+    const stride = pose.front ? 1 : reelSegments;
+    for (let i = 0; i <= reelSegments; i += stride) {
+      column(pose, i / reelSegments, out.columns[i]);
+    }
+    const [a, b, c] = out.corners;
+    out.left = a.x;
+    out.top = b.y;
+    out.width = b.x - a.x;
+    out.height = c.y - b.y;
     return out;
   }
   return {
@@ -94,9 +171,7 @@ export function reelGeometry(width, height, count) {
     cardWidth,
     cardHeight,
     radius,
-    focal,
     cameraZ,
-    yaw,
     project,
   };
 }

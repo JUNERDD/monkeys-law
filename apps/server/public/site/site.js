@@ -1,5 +1,5 @@
 import { initPresentation } from './presentation.js?v=8';
-import { initReel } from './reel.js?v=8';
+import { initReel } from './reel.js?v=9';
 import { initAtlas } from './atlas.js?v=5';
 import { initGallery } from './gallery.js?v=5';
 import { fighterChinese, initFighters } from './fighters.js?v=5';

@@ -1,5 +1,6 @@
-import { reelFragment, reelVertex } from './reel-optics.js?v=8';
-export { reelGeometry } from './reel-geometry.js?v=8';
+import { reelFragment, reelVertex } from './reel-optics.js?v=9';
+import { reelGeometry, reelSegments } from './reel-geometry.js?v=9';
+export { reelGeometry, reelSegments };
 
 export function createReelMesh(canvas, images) {
   const gl = canvas.getContext('webgl', { antialias: true, depth: true, stencil: false });
@@ -31,10 +32,12 @@ export function createReelMesh(canvas, images) {
   gl.cullFace(gl.BACK);
   gl.frontFace(gl.CCW);
   gl.clearColor(0, 0, 0, 0);
-  const order = [0, 3, 1, 2];
-  const vertices = new Float32Array(4 * 6);
+  const vertexCount = (reelSegments + 1) * 2;
+  const floatsPerVertex = 7;
+  const stride = floatsPerVertex * Float32Array.BYTES_PER_ELEMENT;
+  const vertices = new Float32Array(vertexCount * floatsPerVertex);
   const point = gl.getAttribLocation(program, 'clipPoint');
-  const uv = gl.getAttribLocation(program, 'sourceUV');
+  const uv = gl.getAttribLocation(program, 'sourceColumn');
   gl.enableVertexAttribArray(point);
   gl.enableVertexAttribArray(uv);
   const buffers = images.map(() => {
@@ -123,25 +126,31 @@ export function createReelMesh(canvas, images) {
     if (w !== movieWidth || h !== movieHeight) allocate(w, h);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, video);
   }
+  function vertex(at, p, span) {
+    vertices[at] = p.clipX;
+    vertices[at + 1] = p.clipY;
+    vertices[at + 2] = p.clipZ;
+    vertices[at + 3] = p.w;
+    vertices[at + 4] = p.u;
+    vertices[at + 5] = p.v;
+    vertices[at + 6] = span;
+  }
   function paint(model, index, projection, _focus, video, cell) {
     if (!projection.visible) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, buffers[index]);
     if (previous[index] !== projection.angle) {
-      for (let i = 0; i < order.length; i++) {
-        const p = projection.corners[order[i]];
-        const at = i * 6;
-        vertices[at] = p.clipX;
-        vertices[at + 1] = p.clipY;
-        vertices[at + 2] = p.clipZ;
-        vertices[at + 3] = p.w;
-        vertices[at + 4] = p.u;
-        vertices[at + 5] = p.v;
+      for (let i = 0; i <= reelSegments; i++) {
+        const { top, bottom } = projection.columns[i];
+        const at = i * 2 * floatsPerVertex;
+        const span = top.clipY - bottom.clipY;
+        vertex(at, top, span);
+        vertex(at + floatsPerVertex, bottom, span);
       }
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);
       previous[index] = projection.angle;
     }
-    gl.vertexAttribPointer(point, 4, gl.FLOAT, false, 24, 0);
-    gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 24, 16);
+    gl.vertexAttribPointer(point, 4, gl.FLOAT, false, stride, 0);
+    gl.vertexAttribPointer(uv, 3, gl.FLOAT, false, stride, 4 * Float32Array.BYTES_PER_ELEMENT);
     const live =
       video &&
       movieWidth === video.videoWidth &&
@@ -163,7 +172,7 @@ export function createReelMesh(canvas, images) {
       (x + 0.5) / textureWidth,
       (y + 0.5) / textureHeight,
     );
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, vertexCount);
   }
   return {
     resize,

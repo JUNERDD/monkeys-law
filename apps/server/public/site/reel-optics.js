@@ -1,11 +1,10 @@
 export const reelVertex = `
 attribute vec4 clipPoint;
-attribute vec2 sourceUV;
-varying highp vec2 filmUV;
+attribute vec3 sourceColumn;
+varying highp vec3 filmColumn;
 void main() {
-  // Preserving clip-space w lets the rasterizer perspective-correct the full source on both triangles.
   gl_Position = clipPoint;
-  filmUV = sourceUV;
+  filmColumn = vec3(sourceColumn.x, sourceColumn.y * sourceColumn.z, sourceColumn.z);
 }`;
 
 export const reelFragment = `
@@ -15,13 +14,16 @@ uniform vec4 crop;
 uniform vec2 fit;
 uniform vec2 lens;
 uniform float screenWidth;
-varying highp vec2 filmUV;
+varying highp vec3 filmColumn;
 
 vec4 sampleCell(vec2 p) {
   return texture2D(plate, crop.zw + crop.xy * clamp(p, 0., 1.));
 }
 
 void main() {
+  // Divide the interpolated vertical distance by the column's span, so both triangles
+  // agree on the source row even where the viewing surface changes magnification.
+  vec2 filmUV = vec2(filmColumn.x, filmColumn.y / filmColumn.z);
   vec2 uv = (filmUV - .5) / fit + .5;
   if (min(uv.x, uv.y) < 0. || max(uv.x, uv.y) > 1.) {
     gl_FragColor = vec4(0., 0., 0., 1.);
