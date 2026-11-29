@@ -766,8 +766,19 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
       top: surface - 45,
       bottom: surface + 20,
     });
-    expect(croppedVent.ctx.clip).toHaveBeenCalledTimes(1);
+    expect(croppedVent.ctx.clip).not.toHaveBeenCalled();
     expect(croppedVent.ctx.translate).toHaveBeenCalledWith(0, surface - geyser.y);
+    expect(croppedVent.ctx.bezierCurveTo.mock.calls).toEqual(eruption.ctx.bezierCurveTo.mock.calls);
+    expect(croppedVent.ctx.quadraticCurveTo.mock.calls).toEqual(
+      eruption.ctx.quadraticCurveTo.mock.calls,
+    );
+    const belowVent = renderColumn(ventScene, {
+      left: -100,
+      right: 120,
+      top: geyser.y + geyser.h! / 2 + 4,
+      bottom: geyser.y + geyser.h! / 2 + 64,
+    });
+    expect(belowVent.ctx.fill).not.toHaveBeenCalled();
 
     for (const suspended of [
       { ...lightning, ownerModId: 'custom' },

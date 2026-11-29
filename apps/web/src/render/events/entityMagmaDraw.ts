@@ -26,22 +26,18 @@ export const drawMagmaGeyserSilhouette: ColumnSilhouetteDrawer = (
   const h = source + hh;
   const tail = grounded && piercesPlatform ? hh - source : 0;
   if (h < 1 && tail < 1) return;
+  // The camera supplies padded culling bounds. The canvas already crops partially visible jets.
+  if (
+    upright &&
+    viewport &&
+    renderY !== undefined &&
+    (renderY - hh >= viewport.bottom || renderY + source + tail + 3 <= viewport.top)
+  ) {
+    return;
+  }
   const phase = fixedColumn ? (ent.rotation ?? 0) : 0;
   const flow = time * 5.1 + ent.x * 0.037 + phase;
   ctx.save();
-  if (upright && viewport && renderY !== undefined) {
-    const top = Math.max(-hh, viewport.top - renderY);
-    const bottom = Math.min(source + tail + 3, viewport.bottom - renderY);
-    if (bottom <= top) {
-      ctx.restore();
-      return;
-    }
-    if (top > -hh || bottom < source + tail + 3) {
-      ctx.beginPath();
-      ctx.rect(-hw - 2, top, hw * 2 + 4, bottom - top);
-      ctx.clip();
-    }
-  }
   ctx.translate(0, source);
   ctx.strokeStyle = '#5F4239';
   ctx.lineWidth = 2.3;
