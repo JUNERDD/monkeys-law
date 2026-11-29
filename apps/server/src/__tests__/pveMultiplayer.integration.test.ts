@@ -1706,6 +1706,9 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     expect(home.headers.get('content-type')).toContain('text/html');
     const html = await home.text();
     expect(html).toContain('https://downloads.monkeyslaw.cc/latest/');
+    expect(html).toContain('id="wishes"');
+    expect(html).toContain('id="fighters"');
+    expect(html).not.toContain('<!-- site:');
     const assets = [...html.matchAll(/(?:src|href)="(\/site\/[^"]+)"/g)].map((match) => match[1]!);
     expect(assets.some((path) => path.endsWith('.css'))).toBe(true);
     for (const path of new Set(assets)) {
@@ -1716,6 +1719,11 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     }
     const etag = home.headers.get('etag');
     expect(etag).toBeTruthy();
+    const head = await fetch(baseUrl + '/', { method: 'HEAD' });
+    expect(head.status).toBe(200);
+    expect(head.headers.get('content-length')).toBe(String(Buffer.byteLength(html)));
+    expect(head.headers.get('etag')).toBe(etag);
+    expect(await head.text()).toBe('');
     const cached = await fetch(baseUrl + '/', { headers: { 'if-none-match': etag! } });
     expect(cached.status).toBe(304);
     for (const route of [
@@ -1724,6 +1732,8 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
       '/art/story/start-hero-keyart.webp',
       '/audio/bgm/bgm-battle.mp3',
       '/assets/game.js',
+      '/site/wishes.html',
+      '/site/fighters.html',
     ]) {
       expect((await fetch(baseUrl + route)).status).toBe(404);
     }

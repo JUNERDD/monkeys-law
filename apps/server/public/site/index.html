@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#221c29" />
+    <meta name="theme-color" content="#241e19" />
     <title data-copy="pageTitle">Monkey's Law | Official site and desktop downloads</title>
     <meta
       name="description"
@@ -22,15 +22,17 @@
     <meta property="og:image" content="https://monkeyslaw.cc/site/art/share.jpg" />
     <meta
       property="og:image:alt"
-      data-meta="coverAlt"
-      content="Six fighters cross a ruined bridge beneath a glowing golden paw."
+      data-meta="posterAlt"
+      content="Bramble and Volt Bean leap from a crumbling arena beneath a giant golden monkey’s paw."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/png" href="/site/art/crest.png" />
     <link rel="stylesheet" href="/site/site.css" />
     <link rel="stylesheet" href="/site/hero.css" />
     <link rel="stylesheet" href="/site/sections.css" />
-    <script defer src="/site/site.js"></script>
+    <link rel="stylesheet" href="/site/wishes.css" />
+    <link rel="stylesheet" href="/site/fighters.css" />
+    <script type="module" src="/site/site.js"></script>
   </head>
   <body id="top">
     <a class="skip-link" href="#main" data-copy="skip">Skip to content</a>
@@ -40,10 +42,11 @@
           <img src="/site/art/crest.png" alt="" width="40" height="40" />
           <span data-copy="brand">Monkey’s Law</span>
         </a>
-        <nav class="site-nav" aria-label="Main navigation" data-label="nav">
+        <nav id="site-nav" class="site-nav" aria-label="Main navigation" data-label="nav">
+          <a href="#wishes" data-copy="wishesLink">Wish desk</a>
           <a href="#modes" data-copy="modesLink">Game modes</a>
           <a href="#fighters" data-copy="fightersLink">Fighters</a>
-          <a href="#download" data-copy="downloadsLink">Downloads</a>
+          <a class="nav-download" href="#download" data-copy="downloadsLink">Downloads</a>
         </nav>
         <div class="languages" role="group" aria-label="Language" data-label="language" hidden>
           <button
@@ -55,6 +58,7 @@
           >
             EN
           </button>
+          <span aria-hidden="true">/</span>
           <button
             type="button"
             data-language="zh-CN"
@@ -65,35 +69,67 @@
             中文
           </button>
         </div>
+        <a class="header-download" href="#download">
+          <span class="download-icon" aria-hidden="true"></span
+          ><span data-copy="downloadsLink">Downloads</span>
+        </a>
+        <button
+          id="menu-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="site-nav"
+          aria-label="Menu"
+          data-label="menu"
+          hidden
+        >
+          <span aria-hidden="true"></span>
+        </button>
       </div>
     </header>
 
     <main id="main" tabindex="-1">
       <section class="hero" aria-labelledby="game-title">
-        <picture class="hero-art">
-          <source media="(max-width: 46rem)" srcset="/site/art/cover-small.webp" />
-          <img src="/site/art/cover.webp" alt="" fetchpriority="high" width="1440" height="810" />
-        </picture>
-        <div class="shell hero-inner">
-          <p class="genre" data-copy="genre">Platform fighter · 1–6 players</p>
-          <h1 id="game-title">
-            <span data-copy="titleFirst">Monkey’s</span> <strong data-copy="titleLast">Law</strong>
-          </h1>
-          <p class="intro" data-copy="intro">
-            Knock rivals off the stage. Between rounds, the Monkey’s Paw AI Referee twists your
-            wishes into new rules.
-          </p>
-          <div class="hero-actions">
-            <a class="primary-link" href="#download"
-              ><span class="download-icon" aria-hidden="true"></span
-              ><span data-copy="downloadButton">Download game</span></a
-            >
-            <a class="quiet-link" href="#modes"
-              ><span data-copy="explore">Game modes</span> <span aria-hidden="true">↓</span></a
-            >
+        <div class="shell hero-layout">
+          <div class="hero-heading">
+            <p class="genre">
+              <span class="spark" aria-hidden="true"></span
+              ><span data-copy="genre">Platform fighter · 1–6 players</span>
+            </p>
+            <h1 id="game-title">
+              <span data-copy="titleFirst">Monkey’s</span>
+              <strong data-copy="titleLast">Law</strong>
+            </h1>
+          </div>
+          <picture class="hero-art">
+            <source media="(max-width: 42rem)" srcset="/site/art/wish-poster-small.webp" />
+            <img
+              src="/site/art/wish-poster.webp"
+              alt="Bramble and Volt Bean leap from a crumbling arena beneath a giant golden monkey’s paw."
+              data-alt="posterAlt"
+              fetchpriority="high"
+              width="1440"
+              height="960"
+            />
+          </picture>
+          <div class="hero-details">
+            <p class="intro" data-copy="intro">
+              Wish for a higher jump between rounds. The Monkey’s Paw AI Referee grants it to
+              everyone in the ring.
+            </p>
+            <div class="hero-actions">
+              <a class="primary-link" href="#wishes"
+                ><span data-copy="wishAction">Make a wish</span><span aria-hidden="true">↘</span></a
+              >
+              <a class="quiet-link" href="#download"
+                ><span class="download-icon" aria-hidden="true"></span
+                ><span data-copy="downloadButton">Download game</span></a
+              >
+            </div>
           </div>
         </div>
       </section>
+
+      <!-- site:wishes -->
 
       <section class="mode-section" id="modes" aria-labelledby="modes-title">
         <div class="shell section-inner">
@@ -151,85 +187,7 @@
         </div>
       </section>
 
-      <section class="fighter-section" id="fighters" aria-labelledby="fighters-title">
-        <div class="shell section-inner">
-          <div class="section-intro">
-            <h2 id="fighters-title" data-copy="fightersTitle">Meet the fighters</h2>
-            <p data-copy="fightersIntro">
-              Six starting fighters, six signature moves. Unlock four more challengers in the
-              campaign.
-            </p>
-          </div>
-          <ul class="roster">
-            <li>
-              <img
-                src="/site/art/fighter-bramble.webp"
-                alt=""
-                width="256"
-                height="256"
-                loading="lazy"
-              />
-              <strong data-copy="bramble">Bramble</strong
-              ><span data-copy="brambleMove">Thornblade Dash Slash</span>
-            </li>
-            <li>
-              <img
-                src="/site/art/fighter-voltbean.webp"
-                alt=""
-                width="256"
-                height="256"
-                loading="lazy"
-              />
-              <strong data-copy="voltbean">Volt Bean</strong
-              ><span data-copy="voltbeanMove">Jitter Bolt</span>
-            </li>
-            <li>
-              <img
-                src="/site/art/fighter-aubergoliath.webp"
-                alt=""
-                width="256"
-                height="256"
-                loading="lazy"
-              />
-              <strong data-copy="aubergoliath">Aubergoliath</strong
-              ><span data-copy="aubergoliathMove">Quake Slam</span>
-            </li>
-            <li>
-              <img
-                src="/site/art/fighter-peachy.webp"
-                alt=""
-                width="256"
-                height="256"
-                loading="lazy"
-              />
-              <strong data-copy="peachy">Peachy</strong
-              ><span data-copy="peachyMove">Spinning Cyclone</span>
-            </li>
-            <li>
-              <img
-                src="/site/art/fighter-zestlock.webp"
-                alt=""
-                width="256"
-                height="256"
-                loading="lazy"
-              />
-              <strong data-copy="zestlock">Zestlock</strong
-              ><span data-copy="zestlockMove">Bouncy Acid Lob</span>
-            </li>
-            <li>
-              <img
-                src="/site/art/fighter-gilded.webp"
-                alt=""
-                width="256"
-                height="256"
-                loading="lazy"
-              />
-              <strong data-copy="gilded">Gilded</strong
-              ><span data-copy="gildedMove">Vault Reflect Burst</span>
-            </li>
-          </ul>
-        </div>
-      </section>
+      <!-- site:fighters -->
 
       <section class="download-section" id="download" aria-labelledby="download-title">
         <div class="shell section-inner downloads">
