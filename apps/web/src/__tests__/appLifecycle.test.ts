@@ -6,12 +6,15 @@ import { createTransportCallbacks, resetRoomSessionState } from '../ui/app/trans
 import { shouldSyncCampaignProgressInPhase } from '../ui/app/pveSessionHelpers.js';
 import { resolveEffectiveLobbyDrawer } from '../ui/LobbyOverlay.js';
 
+import { makeSnapshot } from './helpers/snapshotFixtures.js';
+import { makeRoomState } from './uiTestUtils.js';
+
 function createMockSessionDeps() {
   const refs: ArenaSessionRefs = {
     localPlayerIdRef: { current: null },
     latestLocalPlayerRef: { current: null },
     sampledLocalPlayerRef: { current: null },
-    lastProcessedEventTickRef: { current: -1 },
+    lastSensoryFrameRef: { current: null },
     lastCountdownSecRef: { current: null },
     pendingDeckConfigRef: { current: null },
     lastNarrationKeyRef: { current: null },
@@ -85,6 +88,36 @@ function createMockSessionDeps() {
 }
 
 describe('App session lifecycle & B10/B11/B20 regression guards', () => {
+  it('accepts low snapshot ticks on a new match and after a same-player reconnect', () => {
+    const { deps, refs, sfx } = createMockSessionDeps();
+    const callbacks = createTransportCallbacks(deps);
+    const welcome = {
+      type: 'WELCOME',
+      roomId: 'r',
+      roomCode: 'ROOM1',
+      playerId: 'p1',
+      reconnectToken: 'tok',
+      isHost: true,
+      serverTimeMs: 3,
+    } as const;
+    const frame = (tick: number) =>
+      callbacks.onSnapshot?.({
+        type: 'SNAPSHOT',
+        snapshot: makeSnapshot({ tick, events: [{ k: 'sfx', id: 'pop' }] }),
+      });
+    callbacks.onWelcome?.(welcome);
+    callbacks.onRoomState?.({ type: 'ROOM_STATE', state: makeRoomState({ matchId: 'm1' }) });
+    frame(204);
+    frame(203);
+    expect(sfx.play).toHaveBeenCalledTimes(1);
+    callbacks.onRoomState?.({ type: 'ROOM_STATE', state: makeRoomState({ matchId: 'm2' }) });
+    expect(refs.lastSensoryFrameRef.current).toBeNull();
+    frame(2);
+    callbacks.onWelcome?.(welcome);
+    frame(1);
+    expect(sfx.play).toHaveBeenCalledTimes(3);
+  });
+
   it('B10: onWelcome never sends SYNC_CAMPAIGN_PROGRESS mid-match; sync is strictly gated to host in LOBBY_WARMUP with non-empty progress', () => {
     const { deps, transport } = createMockSessionDeps();
     const callbacks = createTransportCallbacks(deps);

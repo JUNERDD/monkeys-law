@@ -213,6 +213,7 @@ describe('useRoomActions callback stability & standard React.memo boundaries (F1
       // Invoking render-0's stabilized callbacks after tick=2 commit MUST read latest tick=2 state
       // (Hero2, JOIN2, peachy, zh-CN) — deleting or breaking the paramsRef sync effect fails this!
       capturedActions[0]!.handleJoinByCode({ preventDefault: vi.fn() } as never);
+      expect(sfx.play).toHaveBeenLastCalledWith('ui_confirm');
       expect(connect).toHaveBeenCalledWith({
         playerName: 'Hero2',
         roomCode: 'JOIN2',
@@ -221,6 +222,8 @@ describe('useRoomActions callback stability & standard React.memo boundaries (F1
 
       await capturedActions[0]!.handleLaunchDeck('deck_1', true, true);
       expect(createRoom).toHaveBeenCalledWith({ deckId: 'deck_1', playerName: 'Hero2' });
+      capturedActions[0]!.handleSelectFighter('voltbean');
+      expect(sfx.play).toHaveBeenLastCalledWith('ui_select');
 
       await capturedActions[0]!.handleByokSubmit({
         provider: 'openai_compat',

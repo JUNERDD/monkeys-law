@@ -31,7 +31,7 @@ import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { useTimeoutRegistry } from '../shared/timeoutRegistry.js';
 import { parseCurrentRoute, pickDefaultNicknameIndices } from './pveSessionHelpers.js';
 import { createTransportCallbacks, resetRoomSessionState } from './transportCallbacks.js';
-import type { ArenaSessionRefs, PendingDeckConfig } from './transportCallbacks.js';
+import type { ArenaSessionRefs, PendingDeckConfig, SensoryFrame } from './transportCallbacks.js';
 import { useCampaignProgress } from './useCampaignProgress.js';
 import { useGraphicsSettings } from './useGraphicsSettings.js';
 
@@ -59,7 +59,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
   const localPlayerIdRef = useRef<string | null>(null);
   const latestLocalPlayerRef = useRef<PackedPlayer | null>(null);
   const sampledLocalPlayerRef = useRef<PackedPlayer | null>(null);
-  const lastProcessedEventTickRef = useRef(-1);
+  const lastSensoryFrameRef = useRef<SensoryFrame | null>(null);
   const lastCountdownSecRef = useRef<number | null>(null);
   const pendingDeckConfigRef = useRef<PendingDeckConfig | null>(null);
   const lastNarrationKeyRef = useRef<string | null>(null);
@@ -158,7 +158,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
       localPlayerIdRef,
       latestLocalPlayerRef,
       sampledLocalPlayerRef,
-      lastProcessedEventTickRef,
+      lastSensoryFrameRef,
       lastCountdownSecRef,
       pendingDeckConfigRef,
       lastNarrationKeyRef,

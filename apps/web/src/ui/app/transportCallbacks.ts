@@ -41,11 +41,16 @@ export interface PendingDeckConfig {
   readonly autoFillBots?: boolean;
 }
 
+export interface SensoryFrame {
+  snapshot: ServerSnapshot;
+  localPlayer: PackedPlayer | null;
+}
+
 export interface ArenaSessionRefs {
   readonly localPlayerIdRef: MutableRefObject<string | null>;
   readonly latestLocalPlayerRef: MutableRefObject<PackedPlayer | null>;
   readonly sampledLocalPlayerRef: MutableRefObject<PackedPlayer | null>;
-  readonly lastProcessedEventTickRef: MutableRefObject<number>;
+  readonly lastSensoryFrameRef: MutableRefObject<SensoryFrame | null>;
   readonly lastCountdownSecRef: MutableRefObject<number | null>;
   readonly pendingDeckConfigRef: MutableRefObject<PendingDeckConfig | null>;
   readonly lastNarrationKeyRef: MutableRefObject<string | null>;
@@ -88,7 +93,7 @@ export function resetRoomSessionState(
   sfx.clearListenerPosition();
   refs.pendingDeckConfigRef.current = null;
   refs.lastNarrationKeyRef.current = null;
-  refs.lastProcessedEventTickRef.current = -1;
+  refs.lastSensoryFrameRef.current = null;
   refs.lastCountdownSecRef.current = null;
   refs.currentPhaseRef.current = 'LOBBY_WARMUP';
   refs.isPveModeRef.current = false;
@@ -140,6 +145,7 @@ export interface TransportCallbackDeps extends RoomSessionResetDeps {
 
 export function createTransportCallbacks(deps: TransportCallbackDeps): GameTransportCallbacks {
   const { refs, transport, sfx, mergeServerPveProgress, pushToast } = deps;
+  let matchId: string | null = null;
 
   return {
     onConnectionState: (state) => {
@@ -158,6 +164,8 @@ export function createTransportCallbacks(deps: TransportCallbackDeps): GameTrans
       }
     },
     onWelcome: (msg) => {
+      refs.lastSensoryFrameRef.current = null;
+      matchId = null;
       refs.localPlayerIdRef.current = msg.playerId;
       deps.setLocalPlayerId(msg.playerId);
       deps.setErrorBanner(null);
@@ -178,6 +186,9 @@ export function createTransportCallbacks(deps: TransportCallbackDeps): GameTrans
       }
     },
     onRoomState: (msg) => {
+      if (matchId !== null && matchId !== msg.state.matchId)
+        refs.lastSensoryFrameRef.current = null;
+      matchId = msg.state.matchId;
       const prevPhase = refs.currentPhaseRef.current;
       const wasPve = refs.isPveModeRef.current;
       refs.currentPhaseRef.current = msg.state.phase;

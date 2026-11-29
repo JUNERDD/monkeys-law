@@ -5,18 +5,41 @@ import {
   synthesizeArcadeExtendedSfx,
   type ArcadeExtendedSfxId,
 } from './synthArcadeExtended.js';
+import { synthesizeActionFeedback, type ActionFeedbackId } from './synthActionFeedback.js';
 import { isCharacterVocalSfxId, synthesizeCharacterVocalSfx } from './synthCharacterVocals.js';
 import { isCombatSfxId, synthesizeCombatSfx } from './synthCombat.js';
 import { isCoreSfxId, synthesizeCoreSfx } from './synthCore.js';
 import { reserveFirstOscillator, type SynthContext } from './synthPrimitives.js';
 import { isWorldAndActionSfxId, synthesizeWorldAndActionSfx } from './synthWorldAndAction.js';
-import { GLOBAL_NON_SPATIAL_SFX_IDS } from './types.js';
 import type { AudioBufferLike, AudioContextLike } from './types.js';
 
-export type PlayableSfxId = SfxId | ArcadeExtendedSfxId;
+export type PlayableSfxId = SfxId | ArcadeExtendedSfxId | ActionFeedbackId;
 
 const SPATIAL_ATTENUATION_RANGE = 1800;
 const SPATIAL_MIN_GAIN = 0.35;
+
+const GLOBAL_NON_SPATIAL_SFX_IDS: ReadonlySet<string> = new Set<string>([
+  'fanfare',
+  'trombone',
+  'gong',
+  'ko_horn',
+  'star_ko_ding',
+  'card_flip',
+  'card_legendary',
+  'rule_evict_shred',
+  'countdown_tick',
+  'countdown_go',
+  'ultimate_burst',
+  'ultimate_ready',
+  'event_alert',
+  'danger_warning',
+  'boss_explode_chain',
+  'ko_cannon_blast',
+  'go_arrow_horn',
+  'level_up_fanfare',
+  'bargain_seal',
+  'titan_transform',
+]);
 
 export function computeSpatialAttenuation(
   id: PlayableSfxId,
@@ -79,21 +102,17 @@ export function synthesizeSfx(
     synthesizeArcadeExtendedSfx(synth, id, t, pitch, gainScale);
     return;
   }
-  if (isCoreSfxId(id as SfxId)) {
-    synthesizeCoreSfx(synth, id as Parameters<typeof synthesizeCoreSfx>[1], t, pitch, gainScale);
+  if (isCoreSfxId(id)) {
+    synthesizeCoreSfx(synth, id, t, pitch, gainScale);
     return;
   }
-  if (isCombatSfxId(id as SfxId)) {
-    synthesizeCombatSfx(
-      synth,
-      id as Parameters<typeof synthesizeCombatSfx>[1],
-      t,
-      pitch,
-      gainScale,
-    );
+  if (isCombatSfxId(id)) {
+    synthesizeCombatSfx(synth, id, t, pitch, gainScale);
     return;
   }
   if (isWorldAndActionSfxId(id)) {
     synthesizeWorldAndActionSfx(synth, id, t, pitch, gainScale);
+    return;
   }
+  synthesizeActionFeedback(synth, id, t, pitch, gainScale);
 }

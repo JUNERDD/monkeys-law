@@ -113,6 +113,7 @@ export function useRoomActions(params: UseRoomActionsParams) {
     async (launchPveCampaign = false) => {
       const p = paramsRef.current;
       p.sfx.unlock();
+      p.sfx.play('ui_confirm');
       manualJoinRef.current = true;
       autoJoinedRef.current = true;
       p.setPendingDeckConfig(null);
@@ -171,6 +172,7 @@ export function useRoomActions(params: UseRoomActionsParams) {
       p.sfx.unlock();
       const code = p.joinCodeInput.trim().toUpperCase();
       if (!code) return;
+      p.sfx.play('ui_confirm');
       manualJoinRef.current = true;
       autoJoinedRef.current = true;
       p.setPendingDeckConfig(null);
@@ -190,6 +192,7 @@ export function useRoomActions(params: UseRoomActionsParams) {
     async (deckId: string, pureDeckReplay: boolean, soloMode: boolean) => {
       const p = paramsRef.current;
       p.sfx.unlock();
+      p.sfx.play('ui_confirm');
       if (p.transport.isJoined()) {
         p.transport.leaveRoom();
         p.onResetSession();
@@ -217,19 +220,18 @@ export function useRoomActions(params: UseRoomActionsParams) {
 
   const handleLeaveRoom = useCallback(() => {
     const p = paramsRef.current;
+    p.sfx.play('ui_back');
     p.transport.leaveRoom();
     p.onResetSession();
     if (typeof window !== 'undefined') window.history.replaceState(null, '', '/');
   }, []);
-
   const handleSelectFighter = useCallback((fighterId: FighterId) => {
     const p = paramsRef.current;
     p.sfx.unlock();
     p.setSelectedFighterId(fighterId);
     if (p.transport.isJoined()) p.transport.selectFighter(fighterId);
-    p.sfx.play('item_pickup', { vol: 0.55 });
+    p.sfx.play('ui_select');
   }, []);
-
   const handleRandomizePlayerName = useCallback(() => {
     const p = paramsRef.current;
     p.sfx.unlock();
@@ -244,7 +246,7 @@ export function useRoomActions(params: UseRoomActionsParams) {
       }
       return pickDefaultNicknameIndices(adjLen, nounLen);
     });
-    p.sfx.play('item_pickup', { vol: 0.4 });
+    p.sfx.play('ui_select');
   }, []);
 
   const handleByokSubmit = useCallback(

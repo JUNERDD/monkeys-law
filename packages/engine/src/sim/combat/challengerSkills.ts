@@ -1,4 +1,5 @@
 import {
+  DOWN_SPECIAL_DEPLOYMENTS,
   MAX_ZONES_PER_ROOM,
   TERMINAL_SPEED,
   clamp,
@@ -213,6 +214,7 @@ export function executeChallengerDownSpecial(
   events: TickPhysicsEvents,
   hitPlayerIds: string[],
 ): boolean {
+  const castY = player.y + (world.arena.beltPlane ? player.z : 0);
   switch (def.downSpecialKind) {
     case 'sky_intercept': {
       // Aeris: 135px upward gale intercept burst + projectile deflection
@@ -227,8 +229,8 @@ export function executeChallengerDownSpecial(
         attackKind: 'sky_intercept',
       });
       world.events.push(
-        { k: 'sfx', id: 'whoosh', x: player.x, y: player.y, pitch: reflectedAny ? 1.45 : 1.25 },
-        { k: 'fx', preset: 'ring', x: player.x, y: player.y, color: def.secondaryColor, count: 2 },
+        { k: 'sfx', id: 'whoosh', x: player.x, y: castY, pitch: reflectedAny ? 1.45 : 1.25 },
+        { k: 'fx', preset: 'ring', x: player.x, y: castY, color: def.secondaryColor, count: 2 },
       );
       return true;
     }
@@ -237,7 +239,8 @@ export function executeChallengerDownSpecial(
       // Patch-09: Deploys a static 20-Tick Sandbox Trap (reuses vault_trap freeze logic)
       removeOwnedProjectiles(world, player.id, 'vault_trap');
       const bounds = getWorldClampBounds(world);
-      const tx = clamp(player.x + player.facing * 48, bounds.left, bounds.right);
+      const deployment = DOWN_SPECIAL_DEPLOYMENTS.sandbox_trap;
+      const tx = clamp(player.x + player.facing * deployment.offsetX, bounds.left, bounds.right);
       spawnEngineProjectile(world, {
         id: `eng_sandbox_${world.nextEngineEntitySeq++}`,
         ownerModId: ENGINE_OWNER_MOD_ID,
@@ -257,7 +260,7 @@ export function executeChallengerDownSpecial(
         color: def.secondaryColor,
         emoji: '⏳',
         ttl: 6.0,
-        tag: 'sandbox_trap',
+        tag: deployment.tag,
         armedTimer: 0.2,
         damage: 12,
         baseKb: 150,
@@ -266,8 +269,8 @@ export function executeChallengerDownSpecial(
         labelZh: '廿帧沙盒框',
       });
       world.events.push(
-        { k: 'sfx', id: 'zap', x: tx, y: player.y, pitch: 1.4 },
-        { k: 'fx', preset: 'ring', x: tx, y: player.y, color: def.secondaryColor, count: 3 },
+        { k: 'sfx', id: deployment.sound, x: tx, y: castY, pitch: deployment.pitch },
+        { k: 'fx', preset: 'ring', x: tx, y: castY, color: def.secondaryColor, count: 3 },
       );
       return true;
     }
@@ -277,8 +280,8 @@ export function executeChallengerDownSpecial(
       player.counterStanceTicks = 18;
       player.actionDurationTicks = 20;
       world.events.push(
-        { k: 'sfx', id: 'parry_clang', x: player.x, y: player.y, pitch: 1.15 },
-        { k: 'fx', preset: 'ring', x: player.x, y: player.y, color: def.secondaryColor, count: 1 },
+        { k: 'sfx', id: 'parry_clang', x: player.x, y: castY, pitch: 1.15 },
+        { k: 'fx', preset: 'ring', x: player.x, y: castY, color: def.secondaryColor, count: 1 },
       );
       return true;
     }
@@ -317,12 +320,12 @@ export function executeChallengerDownSpecial(
         });
       }
       world.events.push(
-        { k: 'sfx', id: 'chalk_peel', x: player.x, y: player.y, pitch: reflectedAny ? 1.3 : 1.05 },
+        { k: 'sfx', id: 'chalk_peel', x: player.x, y: castY, pitch: reflectedAny ? 1.3 : 1.05 },
         {
           k: 'fx',
           preset: 'chalk_dust',
           x: player.x,
-          y: player.y,
+          y: castY,
           color: def.secondaryColor,
           count: 6,
         },

@@ -9,6 +9,15 @@ export const VISUAL_SHAPES = ['circle', 'rect', 'beam', 'cone', 'column', 'polyg
 export type VisualShape = (typeof VISUAL_SHAPES)[number];
 export const VisualShapeSchema = z.enum(VISUAL_SHAPES);
 
+/** The warning markers and their damaging shapes use the same ground anchor. */
+export const MAGMA_GEYSER_GEOMETRY = {
+  markerOffsetY: -12,
+  columnOffsetY: -300,
+  width: 96,
+  height: 620,
+} as const;
+export const METEOR_IMPACT_GEOMETRY = { markerOffsetY: -10, blastRadius: 110 } as const;
+
 export const VISUAL_PHASES = ['telegraph', 'active', 'decay'] as const;
 export type VisualPhase = (typeof VISUAL_PHASES)[number];
 export const VisualPhaseSchema = z.enum(VISUAL_PHASES);

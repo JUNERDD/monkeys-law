@@ -3,6 +3,12 @@ import type { MutableRefObject } from 'react';
 import { localizeAnnouncementText, localizeFloatText } from '../../i18n/index.js';
 import type { LocalPlayerPredictor } from '../../render/interpolator/localPredictor.js';
 import { findActiveBoss } from '../banners/BossHealthBar.js';
+import {
+  playCombatEvent,
+  playLocalCombatTransitions,
+  precedingCombatSnapshot,
+  singleImpactIn,
+} from './combatAudioFeedback.js';
 import { collectDedupedSnapshotVoices, shouldClearRevealCards } from './pveSessionHelpers.js';
 import { hasPackedPveStateChanged } from './roomSnapshotReconciler.js';
 import type { TransportCallbackDeps } from './transportCallbacks.js';
@@ -188,12 +194,26 @@ export function handleIncomingSnapshot(deps: TransportCallbackDeps, snap: Server
     deps.setRevealCards((prev) => (prev.length > 0 ? [] : prev));
   }
   const nowMs = performance.now();
+  const lastSensory = refs.lastSensoryFrameRef.current;
+  const fresh = !lastSensory || snap.tick > lastSensory.snapshot.tick;
+  const previous = precedingCombatSnapshot(lastSensory?.snapshot, snap);
   interpolator.push(snap, nowMs);
 
   const pid = refs.localPlayerIdRef.current;
+  const previousLocal = lastSensory?.localPlayer ?? null;
   if (pid) {
     refs.latestLocalPlayerRef.current = snap.players.find((p) => p.id === pid) ?? null;
   }
+  const local = pid ? refs.latestLocalPlayerRef.current : null;
+  if (!lastSensory) refs.lastSensoryFrameRef.current = { snapshot: snap, localPlayer: local };
+  else if (fresh) {
+    lastSensory.snapshot = snap;
+    lastSensory.localPlayer = local;
+  }
+  const releaseEcho =
+    previous && previousLocal && local && pid === local.id
+      ? playLocalCombatTransitions(sfx, previous, snap, previousLocal, local)
+      : undefined;
   notifyLocalSnapshotFastPath(
     refs.latestLocalPlayerRef,
     snap.phase,
@@ -231,8 +251,7 @@ export function handleIncomingSnapshot(deps: TransportCallbackDeps, snap: Server
     refs.lastCountdownSecRef.current = null;
   }
 
-  if (snap.events.length > 0 && snap.tick !== refs.lastProcessedEventTickRef.current) {
-    refs.lastProcessedEventTickRef.current = snap.tick;
+  if (snap.events.length > 0 && fresh) {
     const activeLocale = refs.localeRef.current;
     const localizedEvents =
       activeLocale === 'en'
@@ -243,8 +262,10 @@ export function handleIncomingSnapshot(deps: TransportCallbackDeps, snap: Server
               : ev,
           );
     refs.rendererRef.current?.ingestSensoryEvents(localizedEvents);
+    const singleImpact = singleImpactIn(snap.events);
     for (const ev of snap.events) {
       if (ev.k === 'sfx') {
+        if (ev === releaseEcho) continue;
         if (
           predictor &&
           (ev.id === 'jump_whoosh' || ev.id === 'double_jump') &&
@@ -260,12 +281,7 @@ export function handleIncomingSnapshot(deps: TransportCallbackDeps, snap: Server
         ) {
           continue;
         }
-        sfx.play(ev.id, {
-          ...(ev.vol !== undefined ? { vol: ev.vol } : {}),
-          ...(ev.pitch !== undefined ? { pitch: ev.pitch } : {}),
-          ...(ev.x !== undefined ? { x: ev.x } : {}),
-          ...(ev.y !== undefined ? { y: ev.y } : {}),
-        });
+        playCombatEvent(sfx, ev, previous, snap, local, previousLocal, singleImpact);
       } else if (ev.k === 'announce') {
         pushToast(
           localizeAnnouncementText(ev.text, activeLocale, ev.textZh),
