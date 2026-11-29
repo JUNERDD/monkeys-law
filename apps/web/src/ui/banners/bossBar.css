@@ -55,7 +55,6 @@
   object-position: 50% 37%;
 }
 .va-boss-portrait img {
-  border-radius: inherit;
   object-view-box: inset(6% 8% 10%);
 }
 .va-boss-entry {
