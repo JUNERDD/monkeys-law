@@ -5,6 +5,7 @@ The multiplayer service runs on Node.js `>=24`. Its responsibilities include
 - The `30Hz` authoritative game loop & WebSocket endpoint (`/ws`)
 - REST endpoints (`/api/health`, `/api/rooms`, `/api/decks`, `/api/rooms/:code/llm-config`)
 - Desktop invitations for room codes and shared decks
+- The bilingual official homepage at `/` and its static assets at `/site/`. Desktop installers are served by the download mirror.
 - Native `node:sqlite` (WAL mode) persistence for playable rule decks and UTC daily platform quotas
 
 Single-process MVP capacity is intentionally capped at **`<= 10` concurrent active rooms** per vCPU.

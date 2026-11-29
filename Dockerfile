@@ -69,6 +69,7 @@ COPY --from=builder /app/packages/compiler/node_modules ./packages/compiler/node
 COPY --from=builder /app/apps/server/package.json ./apps/server/package.json
 COPY --from=builder /app/apps/server/node_modules ./apps/server/node_modules
 COPY --from=builder /app/apps/server/dist ./apps/server/dist
+COPY --from=builder /app/apps/server/public/site ./apps/server/public/site
 
 RUN mkdir -p /app/data && chown -R node:node /app/data
 

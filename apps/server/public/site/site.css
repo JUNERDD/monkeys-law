@@ -1,0 +1,236 @@
+/* Font license: /site/fonts/OFL.txt */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 600 800;
+  font-display: swap;
+  src: url('/site/fonts/bricolage-grotesque-latin.woff2') format('woff2');
+}
+
+:root {
+  --ink: #221c29;
+  --paper: #f8f0df;
+  --gold: #ffd06a;
+  --plum: #30243a;
+  --gutter: clamp(1.25rem, 5vw, 5rem);
+  --display: 'Bricolage Grotesque', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: var(--ink);
+  background: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+}
+body,
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+ul {
+  padding: 0;
+  list-style: none;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button {
+  color: inherit;
+  font: inherit;
+}
+img {
+  display: block;
+  max-width: 100%;
+}
+[hidden] {
+  display: none !important;
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid #4897e9;
+  outline-offset: 4px;
+}
+main:focus {
+  outline: 0;
+}
+
+.shell {
+  width: min(calc(100% - 2 * var(--gutter)), 80rem);
+  margin-inline: auto;
+}
+
+.skip-link {
+  position: fixed;
+  inset: 0.7rem auto auto var(--gutter);
+  z-index: 4;
+  padding: 0.7rem 1rem;
+  color: var(--ink);
+  background: var(--paper);
+  transform: translateY(-180%);
+}
+.skip-link:focus {
+  transform: none;
+}
+
+.site-header {
+  border-bottom: 1px solid #49404c;
+  color: var(--paper);
+  background: var(--ink);
+}
+.header-inner,
+.brand,
+.site-nav,
+.languages,
+.hero-actions {
+  display: flex;
+  align-items: center;
+}
+.header-inner {
+  min-height: 4.5rem;
+  gap: clamp(1.25rem, 3vw, 3rem);
+}
+.brand {
+  gap: 0.65rem;
+  font: 800 1.32rem/1 var(--display);
+  letter-spacing: -0.04em;
+}
+.brand img {
+  border-radius: 50%;
+}
+.site-nav {
+  gap: clamp(1rem, 2.4vw, 2.5rem);
+  margin-left: auto;
+}
+.site-nav a,
+.site-footer a {
+  font-size: 0.93rem;
+  font-weight: 650;
+}
+.site-nav a {
+  display: grid;
+  min-height: 2.75rem;
+  align-items: center;
+}
+.site-nav a:hover,
+.site-footer a:hover,
+.quiet-link:hover {
+  color: var(--gold);
+}
+.languages {
+  gap: 0.15rem;
+  border-left: 1px solid #5a4b5e;
+  padding-left: 1.1rem;
+}
+.languages button {
+  min-width: 2.4rem;
+  min-height: 2.25rem;
+  padding: 0.3rem;
+  border: 0;
+  border-radius: 0.25rem;
+  color: #c5bcc9;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.languages button[aria-pressed='true'] {
+  color: var(--gold);
+  background: #3d303b;
+}
+.languages button:hover {
+  color: white;
+}
+
+.genre,
+.mode-type {
+  font-size: 0.76rem;
+  font-weight: 750;
+  letter-spacing: 0.105em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+h1,
+h2,
+h3,
+.roster strong,
+.installers strong,
+.footer-brand {
+  font-family: var(--display);
+  font-weight: 800;
+}
+
+.download-icon {
+  position: relative;
+  display: inline-block;
+  width: 1.02em;
+  height: 1.04em;
+  flex: none;
+  border-bottom: 2px solid currentColor;
+}
+.download-icon::before,
+.download-icon::after {
+  position: absolute;
+  content: '';
+}
+.download-icon::before {
+  top: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 65%;
+  background: currentColor;
+}
+.download-icon::after {
+  top: 17%;
+  left: 27%;
+  width: 45%;
+  height: 45%;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+@media (max-width: 46rem) {
+  .header-inner {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0;
+    padding-top: 0.45rem;
+  }
+  .brand {
+    min-height: 2.65rem;
+    font-size: 1.1rem;
+  }
+  .brand img {
+    width: 2rem;
+    height: 2rem;
+  }
+  .languages {
+    border: 0;
+    padding-left: 0;
+  }
+  .site-nav {
+    order: 1;
+    width: 100%;
+    justify-content: space-between;
+    margin-top: 0.25rem;
+    border-top: 1px solid #44394a;
+  }
+  .site-nav a {
+    min-height: 2.2rem;
+    font-size: 0.82rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
