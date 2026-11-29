@@ -15,9 +15,9 @@ function isStunnedOrDead(p: PackedPlayer, forceDeadEyes: boolean): boolean {
 
 /**
  * 3-Tier Procedural Hand-Inked 2D Cel-Vector Enemy & Boss Rig Router:
- * - Tier 1 (`minion_compact`): compact faceless silhouettes + oversized single weapon
- * - Tier 2 (`elite_asymmetric`): asymmetric overhang breakers + secondary spring lag
- * - Tier 3 (`boss_bespoke_rig`): all 14 bespoke multi-part boss rigs (zero hero cloning!)
+ * - Tier 1 (`minion_compact`): compact silhouettes with articulated tools, foliage or cargo
+ * - Tier 2 (`elite_asymmetric`): asymmetric armored, spectral and beast silhouettes
+ * - Tier 3 (`boss_bespoke_rig`): 14 phase-aware multi-part boss rigs
  */
 export function drawEnemyOrBossPuppetBody(
   ctx: CanvasRenderingContext2D,
@@ -36,7 +36,7 @@ export function drawEnemyOrBossPuppetBody(
   }
 
   if (isTier2Elite(enemyKind)) {
-    drawEliteRig(ctx, p, enemyKind, r, time, deadEyes);
+    drawEliteRig(ctx, p, enemyKind, r, time, deadEyes, renderCtx?.maxSpriteScale);
     return;
   }
 

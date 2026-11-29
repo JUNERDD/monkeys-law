@@ -1,277 +1,100 @@
 import type { PackedPlayer } from '@monkeys-law/shared';
-import { CEL_INK, drawCelSpecularDot, isActorMoving } from './celArtStyle.js';
-import { drawCelMetalBevel, drawCelRivetRow, strokeCelContour } from './celDetailPrimitives.js';
-import {
-  drawCelArmoredTorso,
-  drawCelBladeSheen,
-  drawCelCloakShape,
-  drawCelGlowingVisor,
-  drawCelGreavePair,
-  drawCelPauldron,
-} from './celRigPrimitives.js';
 import {
   computeWeaponWindupAngle,
-  computeWeaponWindupBoost,
-  drawEliteTelegraphArc,
   drawScaledRigPart,
-  sampleSecondaryLag,
+  drawWeaponChargeRim,
 } from './bossRigCache.js';
+import { contour, enterRelief, ink, paintSurfaces, rivet, surface } from './celRigRelief.js';
+export { drawChancelleryBailiff } from './celEliteTribunalArmor.js';
 
+const armor = [
+  surface(
+    'M-22 -23 Q-14 -32 -4 -28 L3 -24 L13 -29 Q24 -28 29 -15 L22 -8 L15 -7 L11 4 L21 16 L25 30 L13 24 L8 31 L1 22 L-8 32 L-10 25 L-22 29 L-18 14 L-20 5 L-27 -5 Z',
+    '#516d7b',
+  ),
+  surface(
+    'M-24 -18 L-17 -26 L-9 -26 L-5 -19 L-10 -12 L-20 -10 Z M-12 -10 Q0 -16 6 -22 L17 -23 L22 -17 L17 -11 L3 -3 L-6 -3 Z M-15 3 L13 -3 L15 1 L3 7 L-14 10 Z',
+    '#9d8c66',
+    1.75,
+  ),
+  surface(
+    'M-14 -39 Q-16 -50 -9 -57 L0 -65 L7 -62 L16 -51 L18 -42 L12 -31 L5 -27 L-4 -30 L-8 -37 Z',
+    '#879197',
+  ),
+  surface(
+    'M-14 -47 L-3 -54 L4 -49 L11 -54 L17 -48 L15 -41 L8 -38 L4 -31 L0 -34 L0 -42 L-6 -39 L-10 -38 Z',
+    '#424e53',
+    1.5,
+  ),
+  surface(
+    'M-14 -45 L-23 -51 L-25 -59 L-17 -56 L-19 -64 L-10 -58 L-5 -55 Z M10 -53 L20 -63 L24 -64 L21 -57 L26 -58 L22 -51 L16 -47 Z',
+    '#ab9c71',
+    1.75,
+  ),
+  surface(
+    'M-10 21 L-2 20 L-1 26 L-6 32 L-1 36 L-4 39 L-15 33 Z M6 22 L14 19 L17 26 L24 30 L22 34 L12 32 Z',
+    '#687c81',
+    1.85,
+  ),
+  surface(
+    'M-17 -20 L-11 -23 M4 -13 L13 -18 M-10 -51 L-3 -56 M5 -59 L10 -54',
+    null,
+    1.55,
+    '#c5beb1',
+  ),
+];
+const wing = contour(
+  'M-2 2 Q-14 -1 -21 -15 L-14 -13 L-23 -27 L-19 -36 L-11 -26 L-3 -22 L-11 -35 L-6 -45 L1 -30 L8 -22 L10 -11 Z',
+);
+const shaft = contour('M-23 4 L-24 1 L15 -6 L18 -11 L33 -13 L45 -18 L41 -11 L31 -4 L19 -2 Z');
+const edge = contour('M20 -7 L36 -12 M-14 -18 L0 -11 M-6 -30 L5 -18');
+const eyes = contour('M-8 -46 L-2 -45 M7 -45 L13 -48');
 export function drawSkyRelayInterceptor(
-  ctx: CanvasRenderingContext2D,
+  c: CanvasRenderingContext2D,
   p: PackedPlayer,
   r: number,
   time: number,
-  deadEyes: boolean,
+  dead: boolean,
   maxScale = 2,
 ): void {
-  const hover = Math.sin(time * 8) * r * 0.12;
-  const wingBeat = Math.sin(time * 12) * 0.14;
-  drawEliteTelegraphArc(ctx, r, '#FDE047', computeWeaponWindupBoost(p) > 1.1);
-  ctx.save();
-  ctx.translate(0, hover);
-
-  // Layered feathered bronze-and-ivory kite-wings (fantasy sky-citadel glider-warden)
-  ctx.save();
-  ctx.translate(-r * 0.18, -r * 0.22);
-  ctx.rotate(-0.14 + wingBeat);
-  const wingBlades: readonly [string, string, number, number][] = [
-    ['#D97706', '#92400E', 1.46, -0.78],
-    ['#E0F2FE', '#93C5FD', 1.24, -0.36],
-    ['#FDE047', '#CA8A04', 0.98, 0.04],
-  ];
-  for (const [fill, shade, len, tipY] of wingBlades) {
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    ctx.moveTo(0, tipY * r * 0.25);
-    ctx.lineTo(-r * len, r * tipY);
-    ctx.lineTo(-r * (len * 0.72), r * (tipY + 0.34));
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = shade;
-    ctx.beginPath();
-    ctx.moveTo(0, tipY * r * 0.25 + r * 0.06);
-    ctx.lineTo(-r * len, r * tipY);
-    ctx.lineTo(-r * (len * 0.72), r * (tipY + 0.34));
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(0, tipY * r * 0.25);
-    ctx.lineTo(-r * len, r * tipY);
-    ctx.lineTo(-r * (len * 0.72), r * (tipY + 0.34));
-    ctx.closePath();
-    strokeCelContour(ctx, 2.7);
+  const beat = Math.sin(time * 6);
+  c.save();
+  c.translate(0, beat * r * 0.045);
+  enterRelief(c, r);
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1;
+    c.save();
+    c.translate(side * 17, -17);
+    c.scale(-side, 1);
+    c.rotate(-0.13 + beat * 0.14);
+    ink(c, wing, '#748e94', 2.2);
+    ink(c, edge, null, 1.3, '#c0b58b');
+    c.restore();
   }
-  drawCelRivetRow(ctx, -r * 0.2, -r * 0.24, -r * 0.2, r * 0.08, 2, 1.8, '#FDE047');
-  ctx.restore();
-
-  // Cel-inked storm-lightning pennant streamer framed in CEL_INK
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 6.4;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.42, r * 0.22);
-  ctx.lineTo(-r * 0.92, r * 0.48 + Math.sin(time * 20) * r * 0.12);
-  ctx.lineTo(-r * 1.34, r * 0.24);
-  ctx.stroke();
-  ctx.strokeStyle = '#FDE047';
-  ctx.lineWidth = 2.8;
-  ctx.stroke();
-
+  c.restore();
   drawScaledRigPart(
-    ctx,
+    c,
     'minion',
-    'e:skyrelay',
+    'e:relay_armor',
     r,
-    2.6,
-    2.6,
-    1.3,
-    1.3,
-    (c, qr) => {
-      drawCelArmoredTorso(
-        c,
-        -qr * 0.44,
-        -qr * 0.42,
-        qr * 0.94,
-        qr * 1.02,
-        qr * 0.24,
-        {
-          base: '#0284C7',
-          shadow: '#075985',
-          rim: 'rgba(224, 242, 254, 0.56)',
-          trim: '#D97706',
-          belt: '#78350F',
-          buckle: '#FDE047',
-        },
-        3.0,
-      );
-      drawCelPauldron(
-        c,
-        -qr * 0.42,
-        -qr * 0.22,
-        qr * 0.28,
-        qr * 0.22,
-        '#D97706',
-        '#92400E',
-        '#FDE047',
-        2.5,
-      );
-      c.fillStyle = '#D97706';
-      c.beginPath();
-      c.moveTo(-qr * 0.36, -qr * 0.44);
-      c.lineTo(-qr * 0.14, -qr * 0.92);
-      c.lineTo(qr * 0.44, -qr * 0.58);
-      c.lineTo(qr * 0.48, -qr * 0.36);
-      c.closePath();
-      c.fill();
-      strokeCelContour(c, 2.7);
+    2.75,
+    2.9,
+    1.38,
+    1.57,
+    (s, q) => {
+      enterRelief(s, q);
+      paintSurfaces(s, armor);
+      s.restore();
     },
     maxScale,
   );
-
-  drawCelGlowingVisor(ctx, r * 0.08, -r * 0.34, r * 0.38, r * 0.15, '#FDE047', deadEyes);
-
-  const swing = computeWeaponWindupAngle(p) * 0.45;
-  ctx.save();
-  ctx.translate(r * 0.36, r * 0.12);
-  ctx.rotate(swing - 0.12);
-  ctx.fillStyle = '#D97706';
-  ctx.fillRect(-r * 0.28, -r * 0.06, r * 0.88, r * 0.12);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.4;
-  ctx.strokeRect(-r * 0.28, -r * 0.06, r * 0.88, r * 0.12);
-  ctx.fillStyle = '#7DD3FC';
-  ctx.beginPath();
-  ctx.moveTo(r * 0.52, -r * 0.2);
-  ctx.lineTo(r * 1.24, 0);
-  ctx.lineTo(r * 0.52, r * 0.2);
-  ctx.closePath();
-  ctx.fill();
-  strokeCelContour(ctx, 2.6);
-  drawCelBladeSheen(ctx, r * 0.58, -r * 0.12, r * 1.18, 0, 2.0);
-  ctx.restore();
-  ctx.restore();
-}
-
-export function drawChancelleryBailiff(
-  ctx: CanvasRenderingContext2D,
-  p: PackedPlayer,
-  r: number,
-  time: number,
-  deadEyes: boolean,
-  maxScale = 2,
-): void {
-  const stride = isActorMoving(p) ? Math.sin(time * 12) * r * 0.14 : 0;
-  const lag = sampleSecondaryLag(p.id, -p.vx * 0.002 + Math.sin(time * 4) * 0.2, 20, 0.76);
-  drawEliteTelegraphArc(ctx, r, '#F59E0B', computeWeaponWindupBoost(p) > 1.1);
-  drawCelGreavePair(ctx, r, stride, '#3B4254', '#181A24', '#F59E0B', 3.0);
-
-  drawCelCloakShape(
-    ctx,
-    [
-      [-r * 0.54, -r * 0.62],
-      [-r * 0.92, -r * 0.58],
-      [-r * 1.2, r * 0.62 + lag * r * 0.22],
-      [-r * 0.94, r * 0.74 + lag * r * 0.22],
-      [-r * 0.58, r * 0.18],
-    ],
-    [
-      [-r * 0.72, -r * 0.6],
-      [-r * 0.92, -r * 0.58],
-      [-r * 1.2, r * 0.62 + lag * r * 0.22],
-      [-r * 0.92, r * 0.44],
-    ],
-    '#FEF3C7',
-    '#E5D5A8',
-    '#FFFBEB',
-    r,
-  );
-
-  drawScaledRigPart(
-    ctx,
-    'minion',
-    'e:bailiff',
-    r,
-    2.6,
-    2.8,
-    1.3,
-    1.4,
-    (c, qr) => {
-      drawCelArmoredTorso(
-        c,
-        -qr * 0.5,
-        -qr * 0.74,
-        qr * 1.0,
-        qr * 1.36,
-        qr * 0.16,
-        {
-          base: '#3B4254',
-          shadow: '#1B1E2B',
-          rim: 'rgba(254, 243, 199, 0.62)',
-          trim: '#F59E0B',
-          belt: '#991B1B',
-          buckle: '#FDE047',
-        },
-        3.1,
-        true,
-      );
-      c.strokeStyle = '#F59E0B';
-      c.lineWidth = 2.6;
-      c.beginPath();
-      c.moveTo(-qr * 0.34, -qr * 0.28);
-      c.lineTo(0, qr * 0.08);
-      c.lineTo(qr * 0.36, -qr * 0.28);
-      c.stroke();
-      drawCelPauldron(
-        c,
-        -qr * 0.48,
-        -qr * 0.32,
-        qr * 0.34,
-        qr * 0.3,
-        '#DC2626',
-        '#991B1B',
-        '#F59E0B',
-        2.8,
-      );
-      c.fillStyle = '#F59E0B';
-      c.fillRect(qr * 0.16, -qr * 0.72, qr * 0.12, qr * 0.42);
-    },
-    maxScale,
-  );
-
-  drawCelGlowingVisor(ctx, r * 0.02, -r * 0.56, r * 0.4, r * 0.13, '#FDE047', deadEyes);
-
-  const swing = computeWeaponWindupAngle(p) * 0.6;
-  ctx.save();
-  ctx.translate(r * 0.54, 0);
-  ctx.rotate(swing);
-  ctx.fillStyle = '#D97706';
-  ctx.fillRect(-r * 0.07, -r * 1.46, r * 0.14, r * 2.18);
-  drawCelMetalBevel(ctx, -r * 0.07, -r * 1.46, r * 0.14, r * 2.18);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.8;
-  ctx.strokeRect(-r * 0.07, -r * 1.46, r * 0.14, r * 2.18);
-  ctx.fillStyle = '#CBD5E1';
-  ctx.beginPath();
-  ctx.moveTo(r * 0.06, -r * 1.38);
-  ctx.quadraticCurveTo(r * 0.62, -r * 1.18, r * 0.56, -r * 0.76);
-  ctx.lineTo(r * 0.06, -r * 0.88);
-  ctx.closePath();
-  ctx.fill();
-  strokeCelContour(ctx, 2.6);
-  drawCelBladeSheen(ctx, r * 0.18, -r * 1.32, r * 0.52, -r * 0.82, 2.2);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 3.2;
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.48, -r * 1.24);
-  ctx.lineTo(r * 0.48, -r * 1.42);
-  ctx.stroke();
-  ctx.fillStyle = '#DC2626';
-  ctx.beginPath();
-  ctx.arc(-r * 0.44, -r * 1.04, r * 0.17, 0, Math.PI);
-  ctx.arc(r * 0.44, -r * 1.22, r * 0.17, 0, Math.PI);
-  ctx.fill();
-  strokeCelContour(ctx, 2.4);
-  drawCelSpecularDot(ctx, r * 0.44, -r * 1.18, 1.5);
-  ctx.restore();
+  enterRelief(c, r);
+  ink(c, eyes, null, dead ? 1 : 1.7, '#e4c789');
+  c.translate(16, -4);
+  c.rotate(-0.24 + computeWeaponWindupAngle(p) * 0.64);
+  ink(c, shaft, '#9ca2a0', 2.15);
+  rivet(c, 0, -2, 3, '#b79a66');
+  drawWeaponChargeRim(c, p, 48, '#edce82', 0.42, -0.19, 0.7, -0.25, 0.91, -0.36);
+  c.restore();
+  c.restore();
 }

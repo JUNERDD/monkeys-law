@@ -1,219 +1,130 @@
-import { CEL_INK, drawCelSpecularDot } from './celArtStyle.js';
 import {
-  drawCelGemFacets,
-  drawCelMetalBevel,
-  drawCelRivetRow,
-  strokeCelContour,
-} from './celDetailPrimitives.js';
-import { drawCelGlowingVisor, drawCelPauldron } from './celRigPrimitives.js';
-import { drawScaledRigPart, isRigPartEnabled, type BossRigDrawParams } from './bossRigCache.js';
+  computeWeaponWindupAngle,
+  drawScaledRigPart,
+  isRigPartEnabled,
+  type BossRigDrawParams,
+} from './bossRigCache.js';
+import { contour, enterRelief, ink, rivet } from './celRigRelief.js';
 
-/** 7. Vizier Qasim (`golden_scale_vizier`) — Ornate sash, turban jewel & tilted golden coin scales. */
-export function drawDuneSultanRig(params: BossRigDrawParams): void {
-  const { ctx, r, time, phase, partMask, isCycle2, deadEyes, maxSpriteScale } = params;
-  const hover = Math.sin(time * 4.2) * r * 0.1;
-  const tilt = Math.sin(time * 2.8) * 0.16;
-  ctx.save();
-  ctx.translate(0, hover);
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
+const carpet = contour(
+  'M-48 27 Q-38 34 -28 29 Q-11 23 5 29 Q29 37 46 21 L56 17 Q50 31 35 36 Q13 45 -8 37 Q-20 33 -29 36 Q-42 42 -51 31 Z',
+);
+const hem = contour('M-42 31 Q-37 35 -27 32 M-12 31 Q2 29 15 35 Q32 39 47 27');
+const fabric = contour(
+  'M-27 -26 Q-16 -34 -6 -31 L4 -28 Q19 -36 28 -23 L31 -16 L22 -5 L13 -1 L13 8 Q28 17 47 8 Q41 21 23 22 Q31 25 39 23 Q28 35 13 30 L5 35 L-2 29 L-15 32 L-27 26 L-35 27 Q-23 15 -24 1 L-32 -11 Z',
+);
+const shadow = contour(
+  'M-26 -22 L-17 -27 L-11 -23 L-18 -7 L-16 6 L-26 19 L-24 2 L-29 -9 Z M1 11 Q16 12 22 18 Q32 20 39 14 Q27 28 9 21 L2 27 L-5 23 Z',
+);
+const sash = contour(
+  'M-23 -23 L-15 -27 Q-5 -15 17 -6 L11 0 Q-12 -9 -23 -23 Z M-16 0 L10 -6 L16 -3 L11 4 L-15 9 Z',
+);
+const shoulder = contour('M-10 -3 Q-9 -12 0 -14 Q9 -13 13 -5 L13 0 L6 4 L-6 5 Z');
+const face = contour(
+  'M-13 -47 Q-12 -58 1 -59 L12 -56 L16 -50 L16 -45 L20 -41 L15 -39 L13 -33 L8 -29 L0 -31 L-5 -35 L-10 -37 Z',
+);
+const beard = contour(
+  'M-10 -42 L-5 -40 L-1 -37 L4 -39 L9 -39 L14 -42 L15 -36 L11 -29 L10 -25 L6 -27 L3 -23 L-1 -28 L-5 -26 L-8 -32 L-11 -34 Z',
+);
+const crown = contour(
+  'M-17 -47 Q-24 -54 -17 -64 Q-14 -73 -5 -75 L-4 -84 L2 -77 L12 -79 L10 -72 Q21 -67 19 -58 L14 -52 L7 -51 L1 -47 L-5 -49 L-11 -44 Z',
+);
+const weave = contour(
+  'M-17 -57 Q-7 -54 12 -70 M-14 -64 Q-6 -62 4 -70 M-9 -51 Q2 -52 13 -60 M-6 -31 L-2 -29 M7 -31 L10 -34',
+);
+const eyes = contour('M-7 -46 L-1 -44 M7 -45 L13 -48');
+const scales = contour(
+  'M-27 0 Q-13 -5 -3 -2 L0 -8 L4 -4 Q16 -9 25 -8 L27 -5 L23 -3 Q12 -4 4 0 L0 3 Q-12 -1 -25 4 Z',
+);
+const pan = contour('M-9 0 Q0 3 9 -1 Q8 5 4 7 L-3 7 L-8 4 Z');
+const cord = contour('M0 0 L-8 14 M0 0 L7 14');
+const arm = contour('M-6 -4 Q-2 -7 3 -5 L6 -2 L11 -4 L15 -2 L13 3 L8 5 L1 5 L-4 2 Z');
+const staff = contour('M-2 26 L-3 -31 L-6 -34 L-5 -40 L0 -44 L5 -40 L5 -34 L2 -31 L3 25 Z');
+const dust = contour('M-32 24 Q-27 19 -19 19 M3 27 Q14 30 22 26 M40 17 Q46 14 48 10');
 
-  if (isRigPartEnabled(partMask, 4)) {
-    ctx.fillStyle = '#7C2D12';
-    ctx.beginPath();
-    ctx.ellipse(0, r * 0.86, r * 1.18, r * 0.24, 0, 0, Math.PI * 2);
-    ctx.fill();
-    strokeCelContour(ctx, 3.2);
-    ctx.fillStyle = '#FACC15';
-    ctx.fillRect(-r * 0.92, r * 0.82, r * 1.84, r * 0.09);
-    for (const tx of [-r * 1.1, r * 1.1]) {
-      ctx.fillStyle = '#F59E0B';
-      ctx.beginPath();
-      ctx.arc(tx, r * 0.92, r * 0.09, 0, Math.PI * 2);
-      ctx.fill();
-      strokeCelContour(ctx, 2.0);
-    }
+export function drawDuneSultanRig({
+  ctx: c,
+  p,
+  r,
+  time,
+  phase,
+  partMask: mask,
+  isCycle2,
+  deadEyes,
+  maxSpriteScale,
+}: BossRigDrawParams): void {
+  const wave = Math.sin(time * 3.1),
+    swing = computeWeaponWindupAngle(p);
+  c.save();
+  c.translate(0, wave * r * 0.055);
+  enterRelief(c, r);
+  if (isRigPartEnabled(mask, 4)) {
+    ink(c, carpet, '#9b5340', 2.5);
+    ink(c, hem, null, 1.5, '#cca567');
   }
-
-  if (isRigPartEnabled(partMask, 0)) {
-    ctx.save();
-    ctx.translate(0, -r * 0.56);
-    ctx.rotate(phase >= 2 ? tilt * 2.1 : tilt);
-    ctx.fillStyle = '#FACC15';
-    ctx.beginPath();
-    ctx.roundRect(-r * 1.32, -r * 0.11, r * 2.64, r * 0.22, 6);
-    ctx.fill();
-    drawCelMetalBevel(ctx, -r * 1.32, -r * 0.11, r * 2.64, r * 0.22);
-    ctx.beginPath();
-    ctx.roundRect(-r * 1.32, -r * 0.11, r * 2.64, r * 0.22, 6);
-    strokeCelContour(ctx, 3.2);
-    drawCelRivetRow(ctx, -r * 0.96, 0, r * 0.96, 0, 5, 1.8, '#FFFBEB');
-    for (const side of [-1, 1] as const) {
-      const px = side * r * 1.22;
-      ctx.strokeStyle = CEL_INK;
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(px - r * 0.08, r * 0.1);
-      ctx.lineTo(px - r * 0.22, r * 0.6);
-      ctx.moveTo(px + r * 0.08, r * 0.1);
-      ctx.lineTo(px + r * 0.22, r * 0.6);
-      ctx.stroke();
-      if (side > 0) {
-        ctx.fillStyle = '#FEF08A';
-        for (const [ox, oy] of [
-          [-0.1, -0.04],
-          [0.08, -0.06],
-          [0, -0.14],
-        ] as const) {
-          ctx.beginPath();
-          ctx.ellipse(px + r * ox, r * 0.58 + r * oy, r * 0.12, r * 0.06, 0, 0, Math.PI * 2);
-          ctx.fill();
-          strokeCelContour(ctx, 1.8);
-        }
-      } else {
-        drawCelGemFacets(
-          ctx,
-          px,
-          r * 0.5,
-          r * 0.14,
-          r * 0.16,
-          '#F97316',
-          '#9A3412',
-          '#FEF08A',
-          1.8,
-        );
-      }
-      ctx.fillStyle = '#D97706';
-      ctx.beginPath();
-      ctx.arc(px, r * 0.6, r * 0.3, 0, Math.PI);
-      ctx.closePath();
-      ctx.fill();
-      strokeCelContour(ctx, 2.9);
-    }
-    ctx.restore();
-  }
-
-  if (isRigPartEnabled(partMask, 1)) {
+  c.restore();
+  if (isRigPartEnabled(mask, 1))
     drawScaledRigPart(
-      ctx,
+      c,
       'boss',
-      `boss:sultan_robe:c${isCycle2 ? 2 : 1}`,
+      `boss:qasim_silk:${+isCycle2}`,
       r,
-      2.6,
-      2.6,
-      1.3,
-      1.2,
-      (c, qr) => {
-        c.lineJoin = 'round';
-        c.fillStyle = '#D97706';
-        c.beginPath();
-        c.moveTo(-qr * 0.68, -qr * 0.44);
-        c.lineTo(qr * 0.68, -qr * 0.44);
-        c.lineTo(qr * 0.88, qr * 0.8);
-        c.lineTo(-qr * 0.88, qr * 0.8);
-        c.closePath();
-        c.fill();
-        c.fillStyle = '#92400E';
-        c.beginPath();
-        c.moveTo(-qr * 0.68, -qr * 0.44);
-        c.lineTo(-qr * 0.08, -qr * 0.44);
-        c.lineTo(-qr * 0.24, qr * 0.8);
-        c.lineTo(-qr * 0.88, qr * 0.8);
-        c.closePath();
-        c.fill();
-        c.fillStyle = '#B91C1C';
-        c.beginPath();
-        c.moveTo(-qr * 0.58, -qr * 0.42);
-        c.lineTo(-qr * 0.18, -qr * 0.42);
-        c.lineTo(qr * 0.66, qr * 0.68);
-        c.lineTo(qr * 0.24, qr * 0.68);
-        c.closePath();
-        c.fill();
-        strokeCelContour(c, 2.6);
-        c.fillStyle = '#FACC15';
-        c.fillRect(-qr * 0.84, qr * 0.62, qr * 1.68, qr * 0.16);
-        c.strokeStyle = CEL_INK;
-        c.lineWidth = 2.4;
-        c.strokeRect(-qr * 0.84, qr * 0.62, qr * 1.68, qr * 0.16);
-        c.beginPath();
-        c.moveTo(-qr * 0.68, -qr * 0.44);
-        c.lineTo(qr * 0.68, -qr * 0.44);
-        c.lineTo(qr * 0.88, qr * 0.8);
-        c.lineTo(-qr * 0.88, qr * 0.8);
-        c.closePath();
-        strokeCelContour(c, 3.4);
-        drawCelPauldron(
-          c,
-          -qr * 0.66,
-          -qr * 0.34,
-          qr * 0.28,
-          qr * 0.22,
-          '#B91C1C',
-          '#7F1D1D',
-          '#FACC15',
-          2.6,
-        );
-        drawCelPauldron(
-          c,
-          qr * 0.66,
-          -qr * 0.34,
-          qr * 0.28,
-          qr * 0.22,
-          '#B91C1C',
-          '#7F1D1D',
-          '#FACC15',
-          2.6,
-          0.18,
-        );
-        if (isCycle2) {
-          c.fillStyle = '#3F3F46';
-          c.fillRect(-qr * 0.74, qr * 0.14, qr * 0.28, qr * 0.18);
-          c.strokeRect(-qr * 0.74, qr * 0.14, qr * 0.28, qr * 0.18);
-        }
+      2.8,
+      2.3,
+      1.32,
+      1.15,
+      (s, q) => {
+        enterRelief(s, q);
+        ink(s, fabric, '#be874c', 2.8);
+        ink(s, shadow, '#91613e', 1.5);
+        ink(s, sash, '#a54f3c', 1.65);
+        s.save();
+        s.translate(-21, -21);
+        ink(s, shoulder, '#c6985c', 2);
+        s.translate(41, -2);
+        ink(s, shoulder, '#caa163', 2);
+        s.restore();
+        rivet(s, 2, 0, 3, isCycle2 ? '#dec274' : '#79938a');
+        s.restore();
       },
       maxSpriteScale,
     );
+  enterRelief(c, r);
+  if (isRigPartEnabled(mask, 2)) {
+    ink(c, face, '#a97650', 2.3);
+    ink(c, beard, '#5d4c3c', 1.55);
+    ink(c, crown, '#b68651', 2.5);
+    ink(c, weave, null, 1.55, '#e2be76');
+    ink(c, eyes, null, deadEyes ? 1.0 : 1.7, '#3d3530');
+    rivet(c, 6, -59, 2.7, '#65a89c');
   }
-
-  if (isRigPartEnabled(partMask, 2)) {
-    ctx.fillStyle = '#FEF08A';
-    ctx.beginPath();
-    ctx.ellipse(0, -r * 0.96, r * 0.54, r * 0.46, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#EAB308';
-    ctx.beginPath();
-    ctx.ellipse(0, -r * 0.96, r * 0.51, r * 0.43, 0, Math.PI * 0.52, Math.PI * 1.52);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(0, -r * 0.96, r * 0.54, r * 0.46, 0, 0, Math.PI * 2);
-    strokeCelContour(ctx, 3.3);
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.42, -r * 1.12);
-    ctx.quadraticCurveTo(0, -r * 0.86, r * 0.42, -r * 1.12);
-    ctx.stroke();
-    drawCelGemFacets(
-      ctx,
-      r * 0.08,
-      -r * 1.2,
-      r * 0.16,
-      r * 0.22,
-      '#14B8A6',
-      '#0F766E',
-      '#CCFBF1',
-      2.1,
-    );
-    drawCelGlowingVisor(ctx, -r * 0.02, -r * 0.86, r * 0.36, r * 0.13, '#5EEAD4', deadEyes);
-    drawCelSpecularDot(ctx, r * 0.22, -r * 1.06, 2.2);
+  if (isRigPartEnabled(mask, 0)) {
+    c.save();
+    c.translate(30, -39);
+    c.rotate(wave * 0.12 + swing * 0.1);
+    ink(c, scales, '#cba76b', 1.9);
+    for (let i = 0; i < 2; i++) {
+      c.save();
+      c.translate(i ? 24 : -25, i ? -4 : 2);
+      ink(c, cord, null, 1.25, '#605348');
+      c.translate(0, 14);
+      ink(c, pan, '#c49e5e', 1.6);
+      c.restore();
+    }
+    c.restore();
   }
-
-  if (phase >= 2 && isRigPartEnabled(partMask, 5)) {
-    ctx.strokeStyle = '#FEF08A';
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.ellipse(0, r * 0.2, r * 1.32, r * 0.42, Math.sin(time * 5) * 0.2, 0, Math.PI * 2);
-    ctx.stroke();
+  if (isRigPartEnabled(mask, 3)) {
+    c.save();
+    c.translate(-26, -9);
+    c.rotate(-0.14 + swing * 0.45);
+    ink(c, staff, '#a77d52', 1.8);
+    ink(c, arm, '#b78862', 1.45);
+    c.restore();
   }
-  ctx.restore();
+  if (phase >= 2 && isRigPartEnabled(mask, 5)) {
+    c.translate(wave * 3, 1 + wave);
+    ink(c, dust, null, 1.7, '#f0cb87');
+  }
+  c.restore();
+  c.restore();
 }

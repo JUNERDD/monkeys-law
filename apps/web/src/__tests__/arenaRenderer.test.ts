@@ -2658,7 +2658,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(still.ctx.rotate.mock.calls[0]?.[0]).toBeCloseTo(0, 5);
   });
 
-  it('trusts engine-packed radius on PvE elites & light minibosses without scale^2 double-scaling (B9)', () => {
+  it('trusts engine-packed radius on PvE elites & light minibosses without scale^2 double-scaling (B9)', async () => {
     const snap = makeSnapshot();
     const springs = new MascotSpringStore();
     const frostSentinel = makePlayer({
@@ -2697,6 +2697,20 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       maxHp: 260,
     });
 
+    const rigs = await import('../render/mascot/celEnemyAndBossBodies.js');
+    const drawBody = rigs.drawEnemyOrBossPuppetBody;
+    const bodyEntry: { id: string; radius: number; worldScales: number[][] }[] = [];
+    using bodySpy = vi.spyOn(rigs, 'drawEnemyOrBossPuppetBody');
+    bodySpy.mockImplementation((...args) => {
+      const [bodyCtx, actor, , radius] = args;
+      bodyEntry.push({
+        id: actor.id,
+        radius,
+        worldScales: [...vi.mocked(bodyCtx.scale).mock.calls],
+      });
+      drawBody(...args);
+    });
+
     springs.step([frostSentinel, darkClone], 1 / 60);
     const { ctx } = createMockCanvas();
     drawPlayersLayer(
@@ -2707,11 +2721,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       1000,
     );
 
-    // Body scale must be 1x (not 1.12x double-scaled)
-    const scaleCalls = ctx.scale.mock.calls as Array<[number, number]>;
-    expect(scaleCalls.length).toBe(1);
-    expect(Math.abs(scaleCalls[0]![0])).toBeCloseTo(1, 5);
-    expect(Math.abs(scaleCalls[0]![1])).toBeCloseTo(1, 5);
+    expect(bodyEntry).toEqual([{ id: frostSentinel.id, radius: 24.64, worldScales: [[1, 1]] }]);
 
     // Clean ground shadow oval rx uses visualR = 24.64 * 0.94 (NOT 24.64 * 1.12 * 0.94 double-scaled!)
     const ellipseCalls = ctx.ellipse.mock.calls as Array<
@@ -2739,10 +2749,8 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       springs,
       1000,
     );
-    const miniScaleCalls = miniMock.ctx.scale.mock.calls as Array<[number, number]>;
-    expect(miniScaleCalls.length).toBe(1);
-    expect(Math.abs(miniScaleCalls[0]![0])).toBeCloseTo(1, 5);
-    expect(Math.abs(miniScaleCalls[0]![1])).toBeCloseTo(1, 5);
+    expect(bodyEntry[1]).toEqual({ id: darkClone.id, radius: 26, worldScales: [[1, 1]] });
+    expect(bodyEntry).toHaveLength(2);
     const miniEllipseCalls = miniMock.ctx.ellipse.mock.calls as Array<
       [number, number, number, number, number, number, number]
     >;
