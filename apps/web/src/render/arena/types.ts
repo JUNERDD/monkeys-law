@@ -90,6 +90,8 @@ export interface Particle {
   endX: number;
   endY: number;
   hasEnd: boolean;
+  exitU?: number;
+  exitV?: number;
 }
 
 export interface FloatingText {

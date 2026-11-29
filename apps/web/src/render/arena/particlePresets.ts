@@ -72,6 +72,8 @@ export function initPresetParticle(
   out.endX = 0;
   out.endY = 0;
   out.hasEnd = false;
+  out.exitU = undefined;
+  out.exitV = undefined;
 
   if (
     initKoAndArcadePreset(

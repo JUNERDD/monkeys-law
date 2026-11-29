@@ -107,12 +107,12 @@ export function spawnParticlesIntoPool(
   color?: string,
   emoji?: string,
   options?: SpawnParticlesOptions,
-): void {
+): Particle | undefined {
   const cap =
     options?.maxCap !== undefined ? Math.max(0, Math.floor(options.maxCap)) : ACTIVE_PARTICLE_CAP;
   const density = options?.density !== undefined ? clamp(options.density, 0, 1) : 1;
   if (cap <= 0 || density <= 0) {
-    return;
+    return undefined;
   }
 
   const perCallLimit = options?.maxPerCall ?? PER_CALL_PARTICLE_CAP;
@@ -129,11 +129,12 @@ export function spawnParticlesIntoPool(
     const scaled = Math.round(count * density);
     count = isCriticalHitPreset(preset) ? Math.max(1, scaled) : scaled;
     if (count <= 0) {
-      return;
+      return undefined;
     }
   }
 
   const cursor = options?.ringCursor;
+  let last: Particle | undefined;
   for (let i = 0; i < count; i++) {
     const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.65;
     let slot: Particle;
@@ -160,5 +161,7 @@ export function spawnParticlesIntoPool(
       options?.blastZone,
       options?.dirAngle,
     );
+    last = slot;
   }
+  return last;
 }

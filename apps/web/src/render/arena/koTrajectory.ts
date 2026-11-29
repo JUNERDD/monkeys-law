@@ -28,6 +28,23 @@ export function koWakeViewEntry(
   return entry <= Math.min(farX, farY) ? entry : 0;
 }
 
+export interface KoViewAnchor {
+  exitU?: number;
+  exitV?: number;
+}
+
+/** Record the last visible point on the outgoing path before the camera reframes the survivors. */
+export function rememberKoExit(
+  target: KoViewAnchor | undefined,
+  x: number,
+  y: number,
+  view: WorldBounds,
+): void {
+  if (!target) return;
+  target.exitU = clamp((x - view.left) / Math.max(1, view.right - view.left), 0, 1);
+  target.exitV = clamp((y - view.top) / Math.max(1, view.bottom - view.top), 0, 1);
+}
+
 /** Older clients receive fallback effects alongside a stock loss in the same event batch. */
 export function isKoBurstCompanion(ev: SensoryEvent, events: readonly SensoryEvent[]): boolean {
   if (

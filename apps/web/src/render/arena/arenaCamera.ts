@@ -47,17 +47,17 @@ export class ArenaCamera {
     top: -600,
     bottom: 600,
   };
+  private readonly visibleViewport = { left: 0, right: 0, top: 0, bottom: 0 };
   private readonly cachedImpulseOffset = { x: 0, y: 0 };
 
   getWorldViewportBounds(padding = DEFAULT_VIEWPORT_PADDING): WorldBounds {
+    const bounds = padding === 0 ? this.visibleViewport : this.cachedViewport;
     const invScale = 1 / Math.max(0.001, this.activeScale);
-    this.cachedViewport.left = this.camWorldX - this.activeCenterX * invScale - padding;
-    this.cachedViewport.right =
-      this.camWorldX + (this.width - this.activeCenterX) * invScale + padding;
-    this.cachedViewport.top = this.camWorldY - this.activeCenterY * invScale - padding;
-    this.cachedViewport.bottom =
-      this.camWorldY + (this.height - this.activeCenterY) * invScale + padding;
-    return this.cachedViewport;
+    bounds.left = this.camWorldX - this.activeCenterX * invScale - padding;
+    bounds.right = this.camWorldX + (this.width - this.activeCenterX) * invScale + padding;
+    bounds.top = this.camWorldY - this.activeCenterY * invScale - padding;
+    bounds.bottom = this.camWorldY + (this.height - this.activeCenterY) * invScale + padding;
+    return bounds;
   }
 
   resize(width: number, height: number): void {

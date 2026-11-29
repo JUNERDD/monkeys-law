@@ -13,7 +13,7 @@ import type { ArenaSensoryState } from './arenaSensoryState.js';
 import type { DeathEchoPool } from './deathEchoPool.js';
 import type { GroundDecalPool } from './groundDecalPool.js';
 import { computeBlastZoneInwardNormal } from './particlePresetsKo.js';
-import { koWakeAngle, koWakeViewEntry } from './koTrajectory.js';
+import { koWakeAngle, koWakeViewEntry, rememberKoExit } from './koTrajectory.js';
 import type { ParticleSystem } from './particleSystem.js';
 import type { ScreenFlashEdge } from './types.js';
 
@@ -189,20 +189,17 @@ export function triggerStarKoTwinkleEffect(
   const angle = koWakeAngle(Math.PI / 2, actor.vx, actor.vy);
   const dx = Math.cos(angle);
   const dy = Math.sin(angle);
-  const entry = koWakeViewEntry(actor.x, actor.y, dx, dy, targets.camera.getWorldViewportBounds(0));
+  const view = targets.camera.getWorldViewportBounds(0);
+  const entry = koWakeViewEntry(actor.x, actor.y, dx, dy, view);
   const x = actor.x + dx * entry;
   const y = actor.y + dy * entry;
-  targets.particles.spawnKo('ko_beam', x, y, 1, actor.color, angle, 1);
-  if (entry > 0 || !fallingActorVisible) {
-    // The distant figure briefly remains in sight along its actual outgoing trajectory.
-    const inset = entry > 0 ? actor.radius * 2.9 : 0;
-    targets.echoes.spawn({
-      ...actor,
-      mode: 'star_twinkle',
-      x: x + dx * inset,
-      y: y + dy * inset,
-    });
-  }
+  const wake = targets.particles.spawnKo('ko_beam', actor.x, actor.y, 1, actor.color, angle, 1);
+  rememberKoExit(wake, x, y, view);
+  const echo = targets.echoes.spawn({ ...actor, mode: 'star_twinkle' });
+  echo.followsFallingActor = fallingActorVisible;
+  // Leave enough room for the shrinking figure to clear the edge in its original direction.
+  const inset = actor.radius * 2.9;
+  rememberKoExit(echo, x + dx * inset, y + dy * inset, view);
   targets.sensory.triggerScreenFlash('#FEF9C3', 38, 'top', 0.35, x, y);
 }
 
@@ -230,10 +227,20 @@ export function triggerPvpKoCannonEffect(
   const angle = koWakeAngle(inwardNormal, actor.vx, actor.vy);
   const dx = Math.cos(angle);
   const dy = Math.sin(angle);
-  const entry = koWakeViewEntry(cx, cy, dx, dy, targets.camera.getWorldViewportBounds(0));
+  const view = targets.camera.getWorldViewportBounds(0);
+  const entry = koWakeViewEntry(cx, cy, dx, dy, view);
   const x = cx + dx * entry;
   const y = cy + dy * entry;
-  targets.particles.spawnKo('ko_blast_cannon', x, y, 1, isLava ? '#EB773A' : actor.color, angle, 1);
+  const wake = targets.particles.spawnKo(
+    'ko_blast_cannon',
+    cx,
+    cy,
+    1,
+    isLava ? '#EB773A' : actor.color,
+    angle,
+    1,
+  );
+  rememberKoExit(wake, x, y, view);
   targets.particles.spawnKo('sparks', cx, cy, 10, isLava ? '#FFA64F' : '#F8D597', angle, 10);
   targets.particles.spawnKo('smoke', cx, cy, isLava ? 5 : 2, CEL_DUST_TAN, angle, 5);
 

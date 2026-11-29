@@ -61,6 +61,8 @@ export function initKoAndArcadePreset(
       out.size = (preset === 'ko_blast_cannon' ? 68 : 58) + Math.random() * 18;
       out.life = preset === 'ko_blast_cannon' ? 0.52 : 0.46;
       out.rotation = baseNormal + fanOffset;
+      out.variant =
+        (((Math.imul(Math.round(x), 31) ^ Math.imul(Math.round(y), 17)) >>> 0) % 13) + index;
       return true;
     }
     case 'enemy_death_burst':

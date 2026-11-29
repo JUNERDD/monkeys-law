@@ -4,7 +4,8 @@ import { ArenaCamera } from '../render/arena/arenaCamera.js';
 import { ArenaSensoryState } from '../render/arena/arenaSensoryState.js';
 import { GroundDecalPool } from '../render/arena/groundDecalPool.js';
 import { KoEffectsDirector } from '../render/arena/koEffectsDirector.js';
-import { koWakeAngle, koWakeViewEntry } from '../render/arena/koTrajectory.js';
+import { koWakeAngle, koWakeViewEntry, rememberKoExit } from '../render/arena/koTrajectory.js';
+import { drawParticlesAndFloats } from '../render/arena/particleDraw.js';
 import { ParticleSystem } from '../render/arena/particleSystem.js';
 import {
   dispatchPostProcessSensoryEvents,
@@ -53,6 +54,29 @@ describe('ring-out presentation', () => {
     expect(koWakeViewEntry(-900, -400, 1, 0, view)).toBe(0);
     expect(koWakeViewEntry(500, -350, 0.5, -0.86, view)).toBe(0);
     expect(koWakeAngle(Math.PI, 0, 0)).toBe(Math.PI);
+  });
+
+  it('holds the visible exit on the same edge while the camera rapidly reframes surviving fighters', () => {
+    const particles = new ParticleSystem();
+    const wake = particles.spawnKo('ko_blast_cannon', -1500, 12, 1, '#D66952', 0, 1)!;
+    rememberKoExit(wake, view.left, 40, view);
+    const translate = vi.fn();
+    const noop = () => {};
+    const ctx = new Proxy(
+      { translate },
+      {
+        get: (target, key) => (key === 'translate' ? target.translate : noop),
+      },
+    ) as unknown as CanvasRenderingContext2D;
+    const reframed = { left: 200, right: 800, top: -50, bottom: 250 };
+    drawParticlesAndFloats(ctx, [], [], reframed, [wake], reframed);
+    expect(translate).toHaveBeenCalledWith(200, 130);
+    expect(wake.x).toBe(-1500);
+    expect(wake.y).toBe(12);
+    const camera = new ArenaCamera();
+    const padded = camera.getWorldViewportBounds(140);
+    const exact = camera.getWorldViewportBounds(0);
+    expect(exact.left - padded.left).toBe(140);
   });
 
   it('renders two simultaneous stock losses once each across Canvas, GPU sparks and refraction, while standalone effects still work', () => {

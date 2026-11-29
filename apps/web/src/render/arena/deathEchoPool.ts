@@ -16,6 +16,9 @@ const MAX_AIRBORNE_FALL_SEC = 0.72;
 export type DeathEchoMode = 'minion_ragdoll' | 'boss_cataclysm' | 'star_twinkle';
 
 export interface DeathEchoSlot {
+  exitU?: number;
+  exitV?: number;
+  followsFallingActor?: boolean;
   active: boolean;
   mode: DeathEchoMode;
   x: number;
@@ -158,6 +161,8 @@ export class DeathEchoPool {
 
     slot.active = true;
     slot.mode = input.mode;
+    slot.exitU = slot.exitV = undefined;
+    slot.followsFallingActor = false;
     slot.x = input.x;
     slot.y = input.y;
     slot.vx = isBoss
@@ -316,9 +321,14 @@ export class DeathEchoPool {
     }
   }
 
-  draw(ctx: CanvasRenderingContext2D, nowMs: number, viewport?: WorldBounds): void {
+  draw(
+    ctx: CanvasRenderingContext2D,
+    nowMs: number,
+    viewport?: WorldBounds,
+    visible?: WorldBounds,
+  ): void {
     if (this.activeCount === 0) return;
-    drawDeathEchoSlots(ctx, this.slots, nowMs, viewport);
+    drawDeathEchoSlots(ctx, this.slots, nowMs, viewport, visible);
   }
 
   clear(): void {

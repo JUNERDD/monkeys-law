@@ -234,8 +234,13 @@ export class KoEffectsDirector {
     });
   }
 
-  draw(ctx: CanvasRenderingContext2D, nowMs: number, viewport?: WorldBounds): void {
-    this.echoes.draw(ctx, nowMs, viewport);
+  draw(
+    ctx: CanvasRenderingContext2D,
+    nowMs: number,
+    viewport?: WorldBounds,
+    visible?: WorldBounds,
+  ): void {
+    this.echoes.draw(ctx, nowMs, viewport, visible);
   }
 
   clear(): void {

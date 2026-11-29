@@ -227,7 +227,8 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     frame.pveState,
   );
   if (!isAttractMode) loreLayers?.drawWorldTownFront(ctx, frame, viewport, maxSpriteScale);
-  koDirector.draw(ctx, nowMs, viewport);
+  const visible = camera.getWorldViewportBounds(0);
+  koDirector.draw(ctx, nowMs, viewport, visible);
 
   if (!isAttractMode) localFeedback.drawOverlay(ctx, localPlayer, hasBeltPlane);
   if (localPlayer && localPlayer.lifecycle === 'ALIVE') {
@@ -235,7 +236,7 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   }
   if (arena.lavaY !== null) drawLavaHazard(ctx, arena.lavaY, arena.blastZone, nowMs, viewport);
 
-  particleSystem.draw(ctx, viewport);
+  particleSystem.draw(ctx, viewport, visible);
   if (!isAttractMode) {
     drawSketchWorldOverlays(ctx, localPlayer, nowMs, locale, hasBeltPlane);
     loreLayers?.drawWorldTownBarks(ctx, frame, localPlayer, viewport, nowMs, locale);
