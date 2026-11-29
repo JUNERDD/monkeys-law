@@ -29,7 +29,7 @@ import {
   drawVectorLeaderCrown,
 } from './mascotStatusOverlays.js';
 import { isAttackAction, type HandPose } from './mascotTypes.js';
-import { drawHeroMount, drawTitanWake } from './pveCompanionAndLootDraw.js';
+import { drawTitanWake } from './pveCompanionAndLootDraw.js';
 
 const NAMEPLATE_PILL_HEIGHT = 20;
 const NAMEPLATE_BASE_GAP = 32;
@@ -188,7 +188,6 @@ export function drawAliveActorBackOverlays(
   }
   if (p.downedReviveProgress !== undefined) drawRescueSignal(ctx, p, time);
   if (p.actionState === 'respawn') drawRespawnPlatform(ctx, p, visualR, time);
-  if (p.mountKind) drawHeroMount(ctx, p, visualR, time);
   if (zOff !== 0) ctx.restore();
 }
 

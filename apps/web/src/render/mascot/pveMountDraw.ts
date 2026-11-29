@@ -3,6 +3,14 @@ import type { PackedEntity, PackedPlayer, PveMountKind } from '@monkeys-law/shar
 import { CEL_GROUND_SHADOW, CEL_INK, isActorMoving } from './celArtStyle.js';
 import { MOUNT_BODIES } from './pveMountBodies.js';
 
+/** Height of the loaded saddle at x = -7 on each animal's spine, measured up from its hooves. */
+const SADDLE_HEIGHT: Readonly<Record<PveMountKind, number>> = {
+  war_boar: 23,
+  ram_beetle: 26,
+  frost_yak: 23,
+  flame_ostrich: 19.5,
+};
+
 /** The packed map entity carries the species in tag. The rider carries it in mountKind. */
 export function isGroundMount(ent: PackedEntity): ent is PackedEntity & { tag: PveMountKind } {
   return (
@@ -83,6 +91,51 @@ function birdLeg(ctx: CanvasRenderingContext2D, x: number, stride: number, near:
   ctx.stroke();
 }
 
+function drawSaddle(ctx: CanvasRenderingContext2D, y: number): void {
+  ctx.beginPath();
+  ctx.moveTo(-15, y - 1.5);
+  ctx.quadraticCurveTo(-9, y + 1, -1, y - 1.5);
+  ctx.lineTo(1, y + 2.8);
+  ctx.quadraticCurveTo(-3, y + 5.4, -11, y + 5.1);
+  ctx.quadraticCurveTo(-15, y + 2.8, -15, y - 1.5);
+  ctx.fillStyle = '#976344';
+  ctx.fill();
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 1.55;
+  ctx.stroke();
+}
+
+/** One bent near leg hangs over the saddle. The far leg is behind the animal. */
+export function drawRiderBoot(ctx: CanvasRenderingContext2D, r: number): void {
+  ctx.save();
+  ctx.scale(r, r);
+  ctx.beginPath();
+  ctx.moveTo(-0.3, 0.62);
+  ctx.quadraticCurveTo(-0.06, 0.58, 0.2, 0.66);
+  ctx.quadraticCurveTo(0.34, 0.76, 0.18, 0.96);
+  ctx.lineTo(0.13, 1.08);
+  ctx.quadraticCurveTo(0.38, 1.06, 0.39, 1.2);
+  ctx.quadraticCurveTo(0.22, 1.27, -0.09, 1.21);
+  ctx.lineTo(-0.11, 1.02);
+  ctx.lineTo(-0.02, 0.86);
+  ctx.quadraticCurveTo(-0.26, 0.87, -0.3, 0.72);
+  ctx.closePath();
+  ctx.fillStyle = '#684737';
+  ctx.fill();
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 0.09;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-0.1, 1.12);
+  ctx.lineTo(0.04, 1.15);
+  ctx.lineTo(0.12, 1.12);
+  ctx.strokeStyle = '#C8A877';
+  ctx.lineWidth = 0.06;
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawMount(
   ctx: CanvasRenderingContext2D,
   kind: PveMountKind,
@@ -92,10 +145,16 @@ function drawMount(
   facing: number,
   time: number,
   moving: boolean,
-): void {
+  ridden = false,
+  reducedMotion = false,
+): number {
   const scale = radius / 24;
-  const stride = moving ? Math.sin(time * 16 + footX * 0.008) : 0;
-  const lift = moving ? -Math.abs(stride) * 1.6 : Math.sin(time * 2.5 + footX * 0.013) * 0.4;
+  const stride = !reducedMotion && moving ? Math.sin(time * 16 + footX * 0.008) : 0;
+  const lift = reducedMotion
+    ? 0
+    : moving
+      ? -Math.abs(stride) * 1.6
+      : Math.sin(time * 2.5 + footX * 0.013) * 0.4;
   ctx.save();
   ctx.translate(footX, footY);
   ctx.scale(facing * scale, scale);
@@ -108,7 +167,9 @@ function drawMount(
   } else hooves(ctx, stride, kind === 'frost_yak');
   ctx.translate(0, lift);
   MOUNT_BODIES[kind](ctx);
+  if (ridden) drawSaddle(ctx, -SADDLE_HEIGHT[kind]);
   ctx.restore();
+  return (lift - SADDLE_HEIGHT[kind]) * scale;
 }
 
 export function drawGroundMount(
@@ -135,8 +196,25 @@ export function drawHeroMount(
   p: PackedPlayer,
   visualR: number,
   time: number,
-): void {
-  if (p.mountKind) {
-    drawMount(ctx, p.mountKind, p.x, p.y + visualR, visualR, p.facing, time, isActorMoving(p));
-  }
+  zOff = 0,
+  depthScale = 1,
+  reducedMotion = false,
+): number {
+  if (!p.mountKind) return 0;
+  const riderRadius = visualR * depthScale;
+  const mountRadius = riderRadius * 1.27;
+  const saddleFromFoot = drawMount(
+    ctx,
+    p.mountKind,
+    p.x + p.facing * 7 * (mountRadius / 24),
+    p.y + zOff + visualR,
+    mountRadius,
+    p.facing,
+    time,
+    isActorMoving(p),
+    true,
+    reducedMotion,
+  );
+  // The hip is 0.71 radii below the torso origin. Keep its world x over the saddle.
+  return visualR + saddleFromFoot - riderRadius * 0.71;
 }

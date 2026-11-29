@@ -25,7 +25,7 @@ import { getActorVisualOffset, isPlayerInEdgePanic } from './mascotSprings.js';
 import type { MascotSpringStore } from './mascotSprings.js';
 import { sortBackToFront } from '../depthOrder.js';
 import { drawStatusRings } from './mascotStatusOverlays.js';
-import { drawHeroCompanion } from './pveCompanionAndLootDraw.js';
+import { drawHeroCompanion, drawHeroMount } from './pveCompanionAndLootDraw.js';
 import { drawEquippedArmoryWeapon, resolveArmoryArt } from '../weapons/armoryWeaponDraw.js';
 import { drawHeldSketchWeapon } from '../sketch/sketchSpriteCache.js';
 
@@ -154,8 +154,12 @@ export function drawPlayersLayer(
         const pveActor = isPveCombatant(p, arena);
         const depthScale = beltPlane ? clamp(1 + zOff * 0.00045, 0.88, 1.12) : 1;
 
+        let riderY = 0;
         if (p.lifecycle === 'ALIVE') {
           drawTeamUnderRing(ctx, p, visualR, time, beltPlane);
+          if (p.mountKind) {
+            riderY = drawHeroMount(ctx, p, visualR, time, zOff, depthScale, reducedMotion);
+          }
         }
 
         ctx.save();
@@ -167,7 +171,7 @@ export function drawPlayersLayer(
           drawAliveActorBackOverlays(ctx, p, visualR, time, zOff, true);
         }
         ctx.save();
-        ctx.translate(p.x, renderY);
+        ctx.translate(p.x, renderY + riderY);
         if (depthScale !== 1) {
           ctx.scale(depthScale, depthScale);
         }
@@ -308,7 +312,7 @@ export function drawPlayersLayer(
           }
         }
         if (p.lifecycle === 'ALIVE') {
-          drawAliveActorFrontOverlays(ctx, p, visualR, time, highestScore, pveActor, zOff);
+          drawAliveActorFrontOverlays(ctx, p, visualR, time, highestScore, pveActor, zOff + riderY);
         }
 
         ctx.restore();
