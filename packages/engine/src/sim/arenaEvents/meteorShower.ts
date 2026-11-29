@@ -1,4 +1,5 @@
-import { DT, METEOR_IMPACT_GEOMETRY, clamp } from '@monkeys-law/shared';
+import { DT, METEOR_IMPACT_GEOMETRY, clamp, getPlatformSurfaceYAtX } from '@monkeys-law/shared';
+import { movingPlatformPositionAt } from '../maps/platformMotion.js';
 import { advanceEntityMotion, crossedEntitySurfaceY } from '../physics/entityMotion.js';
 import {
   ENGINE_OWNER_MOD_ID,
@@ -72,7 +73,29 @@ export function spawnMeteorEntity(world: WorldState, ev: ActiveArenaEventState, 
   });
 }
 
-/** Projects the same falling body against current terrain. An unsupported flight has no ground marker. */
+export function meteorSpawnInterval(ev: ActiveArenaEventState): number {
+  return ev.targetXs.length > 6 ? 0.72 : 0.95;
+}
+
+function launchDelayTicks(ev: ActiveArenaEventState, idx: number): number {
+  let elapsed = ev.elapsedSec;
+  let nextSpawn = ev.nextSpawnSec;
+  let spawned = 0;
+  const interval = meteorSpawnInterval(ev);
+  const limit = Math.ceil((ev.telegraphSec + (idx + 1) * (interval + DT)) / DT) + 1;
+  for (let ticks = 1; ticks <= limit; ticks++) {
+    elapsed += DT;
+    const activeElapsed = elapsed - ev.telegraphSec;
+    if (activeElapsed < nextSpawn) continue;
+    if (spawned++ === idx) return ticks;
+    nextSpawn = activeElapsed + interval;
+  }
+  return limit;
+}
+
+const predictedPlatform = { x: 0, y: 0 };
+
+/** Projects the same falling body and attaches its warning to the first supporting surface. */
 export function forecastMeteorContact(
   world: WorldState,
   ev: ActiveArenaEventState,
@@ -81,13 +104,24 @@ export function forecastMeteorContact(
   const probe = makeMeteor(world, ev, idx, '');
   const bounds = getWorldClampBounds(world);
   const gravityDelta = world.arena.gravityY - world.arena.baseGravityY;
-  for (let remaining = probe.ttl - DT; remaining > 0; remaining -= DT) {
+  let flightTick = world.matchTick + launchDelayTicks(ev, idx);
+  for (let remaining = probe.ttl - DT; remaining > 0; remaining -= DT, flightTick++) {
     const previousY = probe.y;
     advanceEntityMotion(world, probe, bounds, gravityDelta);
     for (const platform of world.arena.platforms) {
-      const surface = crossedEntitySurfaceY(platform, probe, previousY);
+      const moves = movingPlatformPositionAt(platform, flightTick * DT, predictedPlatform);
+      const dx = moves ? predictedPlatform.x - platform.x : 0;
+      const dy = moves ? predictedPlatform.y - platform.y : 0;
+      const surface = crossedEntitySurfaceY(platform, probe, previousY, dx, dy);
       if (surface === undefined) continue;
-      probe.y = surface;
+      if (moves || platform.isSeesaw || platform.destructible || platform.kind === 'crumbling') {
+        probe.meteorWarningSupport = {
+          platformId: platform.id,
+          offsetX: probe.x - (platform.x + dx),
+        };
+      }
+      probe.x -= dx;
+      probe.y = surface - dy;
       return probe;
     }
     const blast = world.arena.blastZone;
@@ -95,4 +129,17 @@ export function forecastMeteorContact(
       break;
   }
   return undefined;
+}
+
+export function followMeteorWarningSurface(world: WorldState, marker: EntityState): void {
+  const support = marker.meteorWarningSupport;
+  if (!support) return;
+  for (const platform of world.arena.platforms) {
+    if (platform.id !== support.platformId || platform.state === 'broken') continue;
+    marker.x = platform.x + support.offsetX;
+    marker.y = getPlatformSurfaceYAtX(platform, marker.x) + METEOR_IMPACT_GEOMETRY.markerOffsetY;
+    return;
+  }
+  marker.phase = 'decay';
+  marker.ttl = 0;
 }

@@ -79,12 +79,15 @@ export function crossedEntitySurfaceY(
   plat: PlatformState,
   e: EntityState,
   previousY: number,
+  shiftX = 0,
+  shiftY = 0,
 ): number | undefined {
   if (plat.state === 'broken' || plat.kind === 'bumper' || plat.kind === 'spring') return undefined;
   const left = plat.x - plat.w * 0.5;
   const right = plat.x + plat.w * 0.5;
-  if (e.x < left - e.radius * 0.3 || e.x > right + e.radius * 0.3) return undefined;
-  const surfaceY = getPlatformSurfaceYAtX(plat, e.x);
+  const x = e.x - shiftX;
+  if (x < left - e.radius * 0.3 || x > right + e.radius * 0.3) return undefined;
+  const surfaceY = getPlatformSurfaceYAtX(plat, x) + shiftY;
   return e.vy >= 0 && previousY + e.radius <= surfaceY + 14 && e.y + e.radius >= surfaceY
     ? surfaceY
     : undefined;

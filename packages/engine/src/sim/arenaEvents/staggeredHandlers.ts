@@ -13,7 +13,7 @@ import {
   type WorldState,
 } from '../world.js';
 import type { ArenaEventHandler } from './types.js';
-import { forecastMeteorContact, spawnMeteorEntity } from './meteorShower.js';
+import { forecastMeteorContact, meteorSpawnInterval, spawnMeteorEntity } from './meteorShower.js';
 
 const AIRLIFT_HIGH_TIER_WEAPONS: readonly MapPickupKind[] = [
   'katana',
@@ -161,6 +161,9 @@ export const meteorShowerHandler: ArenaEventHandler = {
         kind: 'meteor_reticle',
         visualKind: 'meteor',
         shape: 'circle',
+        ...(contact.meteorWarningSupport
+          ? { meteorWarningSupport: contact.meteorWarningSupport }
+          : {}),
         x: contact.x,
         y: contact.y + METEOR_IMPACT_GEOMETRY.markerOffsetY,
         vx: 0,
@@ -185,8 +188,7 @@ export const meteorShowerHandler: ArenaEventHandler = {
     }
   },
   stepActive(world, ev, activeElapsed) {
-    const intervalSec = ev.targetXs.length > 6 ? 0.72 : 0.95;
-    stepStaggeredSpawn(world, ev, activeElapsed, intervalSec, spawnMeteorEntity);
+    stepStaggeredSpawn(world, ev, activeElapsed, meteorSpawnInterval(ev), spawnMeteorEntity);
   },
 };
 

@@ -1,4 +1,6 @@
+import { followMeteorWarningSurface } from './meteorShower.js';
 import {
+  METEOR_IMPACT_GEOMETRY,
   ANNOUNCE_MAX_LEN,
   ARENA_EVENT_INTERVAL_MAX_SEC,
   ARENA_EVENT_INTERVAL_MIN_SEC,
@@ -178,6 +180,13 @@ export function stepArenaEvents(world: WorldState): void {
         const ent = world.entities.find((e) => e.id === sid);
         if (ent && ent.phase === 'telegraph') {
           ent.telegraphProgress = progress;
+          if (ent.meteorWarningSupport) {
+            followMeteorWarningSurface(world, ent);
+            if (sid === ev.spawnedIds[0]) {
+              ev.focusX = ent.ttl > 0 ? ent.x : undefined;
+              ev.focusY = ent.ttl > 0 ? ent.y - METEOR_IMPACT_GEOMETRY.markerOffsetY : undefined;
+            }
+          }
         }
       }
       continue;

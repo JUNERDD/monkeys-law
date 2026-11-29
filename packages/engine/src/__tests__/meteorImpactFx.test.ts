@@ -6,10 +6,12 @@ import {
   triggerArenaEvent,
   type EntityState,
 } from '../index.js';
+import { stepArenaEvents } from '../sim/arenaEvents.js';
+import { stepDynamicStageMechanics } from '../sim/maps/dynamicPlatforms.js';
 import { spawnMeteorEntity } from '../sim/arenaEvents/meteorShower.js';
 import { detonateBombEntity } from '../sim/combat/explosivesAndBeams.js';
 import { meteorImpactCommands } from '../sim/combat/meteorImpactFx.js';
-import { stepDynamicEntities } from '../sim/physics/entityStepping.js';
+import { pruneRemovedEntities, stepDynamicEntities } from '../sim/physics/entityStepping.js';
 
 function meteor(overrides: Partial<EntityState> = {}): EntityState {
   return {
@@ -65,6 +67,43 @@ describe('meteor material on impact', () => {
     expect(triggerArenaEvent(voidWorld, 'meteor_shower')).toBe(true);
     expect(voidWorld.entities.filter((e) => e.kind === 'meteor_reticle')).toHaveLength(0);
     expect(voidWorld.activeArenaEvents[0]!.focusY).toBeUndefined();
+  });
+  it('tracks a rising Sky Citadel lift through the warning and forecasts the scheduled second strike', () => {
+    const w = createWorld({ mapId: 'sky_citadel', matchSeed: 1, round: 1 });
+    stepDynamicStageMechanics(w);
+    triggerArenaEvent(w, 'meteor_shower');
+    const warning = w.entities.filter((e) => e.kind === 'meteor_reticle')[1]!;
+    const anchor = warning.meteorWarningSupport!;
+    const lift = w.arena.platforms.find((p) => p.id === anchor.platformId)!;
+    expect(lift.kind).toBe('moving');
+    const initialY = warning.y;
+    let strikes = 0;
+    for (let t = 1; t <= 220 && strikes < 2; t++) {
+      w.matchTick++;
+      w.events.length = 0;
+      stepDynamicStageMechanics(w);
+      stepArenaEvents(w);
+      if (t < 45) {
+        expect(warning.x).toBeCloseTo(lift.x + anchor.offsetX, 7);
+        expect(warning.y).toBeCloseTo(
+          getPlatformSurfaceYAtX(lift, warning.x) + METEOR_IMPACT_GEOMETRY.markerOffsetY,
+          7,
+        );
+        if (t === 30) expect(Math.abs(warning.y - initialY)).toBeGreaterThan(5);
+      }
+      const removed = new Set<string>();
+      stepDynamicEntities(w, createEmptyTickPhysicsEvents(), removed);
+      pruneRemovedEntities(w, removed);
+      for (const e of w.events) {
+        if (e.k !== 'fx' || e.preset !== 'debris_stone' || e.color !== '#F59A5F') continue;
+        if (++strikes !== 2) continue;
+        const x = lift.x + anchor.offsetX;
+        expect(e.x).toBeCloseTo(x, 7);
+        expect(e.y).toBeCloseTo(getPlatformSurfaceYAtX(lift, x), 7);
+        expect(e.y).toBeCloseTo(74.24858, 4);
+      }
+    }
+    expect(strikes).toBe(2);
   });
   it('ejects the shell from the actual sloped contact while damage stays at the stopping body', () => {
     const w = createWorld();
