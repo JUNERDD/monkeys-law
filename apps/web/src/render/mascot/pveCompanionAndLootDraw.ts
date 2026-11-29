@@ -1,8 +1,7 @@
-import { PVE_MOUNT_BY_ID } from '@monkeys-law/shared';
 import type { PackedPlayer } from '@monkeys-law/shared';
-import { CEL_INK, CEL_INNER_LINE } from './celArtStyle.js';
 
 export { drawHeroCompanion } from './pveCompanionDraw.js';
+export { drawHeroMount } from './pveMountDraw.js';
 export { drawPveLootEntity } from './pveLootDraw.js';
 
 /** Draws the light shed by a Titan fighter's shoulders and heels behind their silhouette. */
@@ -63,93 +62,5 @@ export function drawTitanWake(
     emberY - length,
   );
   ctx.stroke();
-  ctx.restore();
-}
-
-export function drawHeroMount(
-  ctx: CanvasRenderingContext2D,
-  p: PackedPlayer,
-  visualR: number,
-  time: number,
-): void {
-  if (!p.mountKind) return;
-  const mount = PVE_MOUNT_BY_ID[p.mountKind];
-  const gallopY = Math.abs(Math.sin(time * 16 + p.x * 0.04)) * 3.5;
-  const mw = visualR * 2.5;
-  const mh = visualR * 1.65;
-  const legSwing = Math.sin(time * 18) * 5;
-
-  ctx.save();
-  ctx.translate(p.x, p.y + visualR * 0.5 - gallopY);
-  ctx.scale(p.facing, 1);
-
-  ctx.fillStyle = '#2B2420';
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.roundRect(-mw * 0.3 + legSwing, mh * 0.16, 8, 13, 3);
-  ctx.roundRect(mw * 0.14 - legSwing, mh * 0.16, 8, 13, 3);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = mount.primaryColor;
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 2.8;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, mw * 0.44, mh * 0.36, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(24, 20, 18, 0.22)';
-  ctx.beginPath();
-  ctx.ellipse(0, mh * 0.08, mw * 0.41, mh * 0.28, 0, 0.15, Math.PI - 0.15);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(0, 0, mw * 0.44, mh * 0.36, 0, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.fillStyle = mount.accentColor;
-  ctx.beginPath();
-  ctx.ellipse(-mw * 0.04, -mh * 0.16, mw * 0.24, mh * 0.15, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  if (p.mountKind === 'war_boar' || p.mountKind === 'frost_yak') {
-    ctx.fillStyle = '#FFFDF5';
-    ctx.beginPath();
-    ctx.moveTo(mw * 0.32, mh * 0.06);
-    ctx.quadraticCurveTo(mw * 0.56, mh * 0.04, mw * 0.54, -mh * 0.24);
-    ctx.quadraticCurveTo(mw * 0.44, -mh * 0.04, mw * 0.26, -mh * 0.02);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (p.mountKind === 'ram_beetle') {
-    ctx.fillStyle = mount.accentColor;
-    ctx.beginPath();
-    ctx.moveTo(mw * 0.34, -mh * 0.02);
-    ctx.quadraticCurveTo(mw * 0.62, -mh * 0.08, mw * 0.54, -mh * 0.42);
-    ctx.lineTo(mw * 0.4, -mh * 0.22);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else {
-    ctx.fillStyle = '#FFE14D';
-    ctx.beginPath();
-    ctx.moveTo(mw * 0.36, -mh * 0.14);
-    ctx.lineTo(mw * 0.62, -mh * 0.04);
-    ctx.lineTo(mw * 0.36, mh * 0.06);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  ctx.fillStyle = '#FFFFFF';
-  ctx.lineWidth = CEL_INNER_LINE;
-  ctx.beginPath();
-  ctx.arc(mw * 0.24, -mh * 0.1, 4.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = CEL_INK;
-  ctx.beginPath();
-  ctx.arc(mw * 0.26, -mh * 0.1, 2, 0, Math.PI * 2);
-  ctx.fill();
   ctx.restore();
 }

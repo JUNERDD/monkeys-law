@@ -5,7 +5,8 @@ import { CEL_SHADOW_COLOR } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
 import { drawEventOrModEntity } from '../eventDraw.js';
 import type { ColumnSurfaceScene } from '../events/eventColumnSurface.js';
-import { drawPveLootEntity } from '../mascot/pveCompanionAndLootDraw.js';
+import { drawPveLootEntity } from '../mascot/pveLootDraw.js';
+import { drawGroundMount, isGroundMount } from '../mascot/pveMountDraw.js';
 import { sampleStarOrbPalette } from '../weapons/throwableAndConsumableWeapons.js';
 import { drawStageItemIcon } from '../weapons/weaponVectorDraw.js';
 
@@ -45,6 +46,13 @@ export function drawPropOrEntity(
 
   const zOff = hasBeltPlane && typeof ent.z === 'number' && Number.isFinite(ent.z) ? ent.z : 0;
   const renderY = ent.y + zOff;
+
+  if (isGroundMount(ent)) {
+    if (!Number.isFinite(ent.x) || !Number.isFinite(renderY) || !Number.isFinite(r)) return;
+    if (isOutsideViewport(viewport, ent.x, renderY, r * 1.65 + 4, r * 1.15 + 4)) return;
+    drawGroundMount(ctx, ent, renderY, r, Number.isFinite(time) ? time : 0);
+    return;
+  }
 
   if (ent.pickupKind) {
     if (isOutsideViewport(viewport, ent.x, renderY, r * 1.8 + 32)) {
