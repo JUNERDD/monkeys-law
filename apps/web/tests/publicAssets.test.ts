@@ -14,6 +14,7 @@ import {
   WEAPON_CATALOG,
 } from '@monkeys-law/shared';
 import { describe, expect, it } from 'vitest';
+import { FOLEY_BANK_PATH, FOLEY_SLICES } from '../src/audio/foleyCatalog.js';
 
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = path.resolve(TESTS_DIR, '..');
@@ -136,6 +137,38 @@ describe('public static asset lifecycle hygiene', () => {
   const onDiskPaths = collectPublicAssetPaths();
   const onDiskSet = new Set(onDiskPaths);
   const referencedPaths = collectReferencedAssetPaths();
+
+  it('packs distinct, audible PCM slices with clean cut points inside the shipped foley bank', () => {
+    const bank = fs.readFileSync(path.join(PUBLIC_DIR, FOLEY_BANK_PATH));
+    expect(bank.toString('ascii', 8, 12)).toBe('WAVE');
+    // Locate chunks independently of optional RIFF metadata.
+    const chunks = new Map<string, Buffer>();
+    for (let i = 12; i + 8 <= bank.length;) {
+      const size = bank.readUInt32LE(i + 4);
+      chunks.set(bank.toString('ascii', i, i + 4), bank.subarray(i + 8, i + 8 + size));
+      i += 8 + size + (size & 1);
+    }
+    const format = chunks.get('fmt ')!;
+    expect(format.readUInt16LE(0)).toBe(1);
+    expect(format.readUInt16LE(2)).toBe(1);
+    expect(format.readUInt16LE(14)).toBe(16);
+    const rate = format.readUInt32LE(4);
+    const pcm = chunks.get('data')!;
+    let previousEnd = 0;
+    for (const [name, cue] of Object.entries(FOLEY_SLICES)) {
+      const start = Math.round(cue.offset * rate);
+      const end = Math.round((cue.offset + cue.duration) * rate);
+      expect(start, name).toBeGreaterThanOrEqual(previousEnd);
+      expect(2 * end, name).toBeLessThanOrEqual(pcm.length);
+      expect(Math.abs(pcm.readInt16LE(2 * start)), name).toBeLessThan(64);
+      expect(Math.abs(pcm.readInt16LE(2 * (end - 1))), name).toBeLessThan(64);
+      let peak = 0;
+      for (let frame = start; frame < end; frame++)
+        peak = Math.max(peak, Math.abs(pcm.readInt16LE(2 * frame)));
+      expect(peak, name).toBeGreaterThan(1000);
+      previousEnd = end;
+    }
+  });
 
   it('keeps every catalog-declared art and audio path backed by a non-empty file in apps/web/public', () => {
     const missingOrEmpty = collectCatalogAssetPaths().filter((assetPath) => {

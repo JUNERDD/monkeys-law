@@ -1,4 +1,3 @@
-import type { SfxId } from '@monkeys-law/shared';
 import {
   playImpactNoise,
   playNoiseBurst,
@@ -100,7 +99,7 @@ export function synthesizeCombatSfx(
   }
 }
 
-export function isCombatSfxId(id: SfxId): id is CombatSfxId {
+export function isCombatSfxId(id: string): id is CombatSfxId {
   switch (id) {
     case 'hit_light':
     case 'hit_heavy':

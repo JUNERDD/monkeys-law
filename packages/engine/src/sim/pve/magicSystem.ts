@@ -96,7 +96,7 @@ export function triggerPveHeroMagic(
   const py = player.y + (world.arena.beltPlane ? player.z : 0);
 
   world.events.push(
-    { k: 'sfx', id: 'magic_cast', x: player.x, y: py },
+    { k: 'sfx', id: 'magic_cast', x: player.x, y: py, vol: 0.42 },
     {
       k: 'fx',
       preset: 'magic_cast_burst',

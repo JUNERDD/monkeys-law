@@ -262,7 +262,7 @@ function createSnapshotHandlerHarness(initialHud: ServerSnapshot | null) {
     localPlayerIdRef: { current: 'p1' },
     latestLocalPlayerRef: { current: null },
     sampledLocalPlayerRef: { current: null },
-    lastProcessedEventTickRef: { current: -1 },
+    lastSensoryFrameRef: { current: null },
     lastCountdownSecRef: { current: null },
     pendingDeckConfigRef: { current: null },
     lastNarrationKeyRef: { current: null },

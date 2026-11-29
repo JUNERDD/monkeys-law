@@ -40,6 +40,8 @@ import {
   type WorldState,
 } from '../index.js';
 
+import { startPlayerUpSpecial } from '../sim/combat/upSpecials.js';
+
 function makeInput(seq: number, overrides: Partial<PlayerInput> = {}): PlayerInput {
   return {
     seq,
@@ -113,6 +115,34 @@ function stepMany(
 }
 
 describe('Combat Action System — Directional Moves, Hit-Cancel Graph, Zero Whiff-Cancel & Proration', () => {
+  it.each(['voltbean', 'gilded'] as const)(
+    'projects the %s recovery sound, ring and cast burst into the same lane',
+    (fighter) => {
+      const { world, p1 } = makeArenaDuel(fighter);
+      world.arena.beltPlane = { minZ: -140, maxZ: 140, groundY: 220 };
+      p1.z = 100;
+      const startY = p1.y;
+      expect(startPlayerUpSpecial(world, p1, 0.8, createEmptyTickPhysicsEvents())).toBe(true);
+      if (fighter === 'gilded') expect(p1.y).toBeLessThan(startY);
+      const point = { x: p1.x, y: p1.y + 100 };
+      expect(world.events).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            k: 'sfx',
+            id: fighter === 'voltbean' ? 'zap' : 'magic_cast',
+            ...point,
+          }),
+          expect.objectContaining({
+            k: 'fx',
+            preset: fighter === 'voltbean' ? 'lightning' : 'stars',
+            ...point,
+          }),
+          expect.objectContaining({ k: 'fx', preset: 'ring', ...point }),
+        ]),
+      );
+    },
+  );
+
   it('executes grounded fresh up_tilt (Down+Attack), preserves Smash Charge (Side/Up+Attack), and executes all 4 aerials (neutral/forward/up/down_air)', () => {
     // 1. Fresh grounded Down+Attack -> up_tilt; Side/Up+Attack -> smash_charge
     {

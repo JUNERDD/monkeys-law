@@ -26,7 +26,7 @@ import { spawnPveMountEntity } from './lootAndMounts.js';
 import { createBeltScrollProp } from './scrollZoneProps.js';
 
 export const BELT_MELEE_Z_TOLERANCE = 44;
-export const BELT_AOE_Z_TOLERANCE = 85;
+export { BELT_AOE_Z_TOLERANCE } from '@monkeys-law/shared';
 
 export function isBeltScrollWorld(world: WorldState): boolean {
   return world.arena.beltPlane !== undefined;

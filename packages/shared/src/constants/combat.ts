@@ -14,6 +14,9 @@ export const MIN_TOTAL_ROUNDS = 1;
 export const MAX_TOTAL_ROUNDS = 10;
 export const PLAYER_NAME_MAX_LEN = 24;
 
+/** Maximum belt depth separation for an area hit, including beams and blast radii. */
+export const BELT_AOE_Z_TOLERANCE = 85;
+
 export const DEFAULT_ROUND_STOCKS = 3;
 export const MIN_ROUND_STOCKS = 1;
 export const MAX_ROUND_STOCKS = 5;

@@ -8,6 +8,9 @@ import {
   clampVector2D,
   getFighterDef,
   normalize2D,
+  type FighterUpSpecialKind,
+  type ParticlePreset,
+  type SfxId,
 } from '@monkeys-law/shared';
 import { clampToSafePlatform } from '../maps.js';
 import {
@@ -19,6 +22,42 @@ import {
 } from '../world.js';
 import { emitCharacterVocalSfx } from './characterAudio.js';
 import { specTotalTicks, type TickPhysicsEvents } from './combatTypes.js';
+
+interface RecoveryCue {
+  readonly sound: SfxId;
+  readonly pitch: number;
+  readonly burst?: {
+    readonly preset: ParticlePreset;
+    readonly count: number;
+    readonly primaryColor?: boolean;
+    readonly atFeet?: boolean;
+  };
+}
+
+const RECOVERY_CUES: Record<FighterUpSpecialKind, RecoveryCue> = {
+  rising_slash: { sound: 'katana_slash', pitch: 1.22 },
+  spark_blink: { sound: 'zap', pitch: 1.2, burst: { preset: 'lightning', count: 4 } },
+  meteor_vault: { sound: 'dash_whoosh', pitch: 0.78 },
+  peach_float_spin: { sound: 'whoosh', pitch: 1.34, burst: { preset: 'hearts', count: 3 } },
+  citrus_jet: {
+    sound: 'pop',
+    pitch: 1.18,
+    burst: { preset: 'splash', count: 4, primaryColor: true, atFeet: true },
+  },
+  golden_warp: {
+    sound: 'magic_cast',
+    pitch: 1.08,
+    burst: { preset: 'stars', count: 5, primaryColor: true },
+  },
+  tempest_ascend: { sound: 'dash_whoosh', pitch: 1.28, burst: { preset: 'lightning', count: 5 } },
+  rollback_blink: { sound: 'zap', pitch: 0.85, burst: { preset: 'lightning', count: 5 } },
+  chain_vault_cleave: { sound: 'katana_slash', pitch: 0.8, burst: { preset: 'slash', count: 4 } },
+  ink_ledge_brush: {
+    sound: 'chalk_peel',
+    pitch: 1.12,
+    burst: { preset: 'chalk_dust', count: 5, atFeet: true },
+  },
+};
 
 export function startPlayerUpSpecial(
   world: WorldState,
@@ -67,14 +106,6 @@ export function startPlayerUpSpecial(
       boostVy = UP_SPECIAL_BOOST_VY * 1.05;
       driftVx = UP_SPECIAL_DRIFT_VX * 1.65;
       player.invulnTicks = Math.max(player.invulnTicks, 5);
-      world.events.push({
-        k: 'fx',
-        preset: 'lightning',
-        x: player.x,
-        y: player.y,
-        color: def.secondaryColor,
-        count: 4,
-      });
       break;
     case 'meteor_vault':
       boostVy = UP_SPECIAL_BOOST_VY * 0.96;
@@ -83,26 +114,10 @@ export function startPlayerUpSpecial(
     case 'peach_float_spin':
       boostVy = UP_SPECIAL_BOOST_VY * 1.12;
       driftVx = UP_SPECIAL_DRIFT_VX * 1.25;
-      world.events.push({
-        k: 'fx',
-        preset: 'hearts',
-        x: player.x,
-        y: player.y,
-        color: def.secondaryColor,
-        count: 3,
-      });
       break;
     case 'citrus_jet':
       boostVy = UP_SPECIAL_BOOST_VY * 1.06;
       driftVx = UP_SPECIAL_DRIFT_VX * 1.15;
-      world.events.push({
-        k: 'fx',
-        preset: 'splash',
-        x: player.x,
-        y: player.y + player.radius,
-        color: def.color,
-        count: 4,
-      });
       break;
     case 'golden_warp': {
       boostVy = UP_SPECIAL_BOOST_VY * 0.85;
@@ -124,27 +139,11 @@ export function startPlayerUpSpecial(
         Math.max(world.arena.blastZone.top + player.radius + 24, player.y - 68),
       );
       player.invulnTicks = Math.max(player.invulnTicks, 6);
-      world.events.push({
-        k: 'fx',
-        preset: 'stars',
-        x: player.x,
-        y: player.y,
-        color: def.color,
-        count: 5,
-      });
       break;
     }
     case 'tempest_ascend':
       boostVy = UP_SPECIAL_BOOST_VY * 1.18;
       driftVx = UP_SPECIAL_DRIFT_VX * 1.45;
-      world.events.push({
-        k: 'fx',
-        preset: 'lightning',
-        x: player.x,
-        y: player.y,
-        color: def.secondaryColor,
-        count: 5,
-      });
       break;
     case 'rollback_blink': {
       boostVy = UP_SPECIAL_BOOST_VY * 0.92;
@@ -165,40 +164,16 @@ export function startPlayerUpSpecial(
         Math.max(world.arena.blastZone.top + player.radius + 24, player.y - 72),
       );
       player.invulnTicks = Math.max(player.invulnTicks, 6);
-      world.events.push({
-        k: 'fx',
-        preset: 'lightning',
-        x: player.x,
-        y: player.y,
-        color: def.secondaryColor,
-        count: 5,
-      });
       break;
     }
     case 'chain_vault_cleave':
       boostVy = UP_SPECIAL_BOOST_VY * 1.04;
       driftVx = UP_SPECIAL_DRIFT_VX * 1.12;
-      world.events.push({
-        k: 'fx',
-        preset: 'slash',
-        x: player.x,
-        y: player.y,
-        color: def.secondaryColor,
-        count: 4,
-      });
       break;
     case 'ink_ledge_brush':
       boostVy = UP_SPECIAL_BOOST_VY * 1.12;
       driftVx = UP_SPECIAL_DRIFT_VX * 1.25;
       player.invulnTicks = Math.max(player.invulnTicks, 4);
-      world.events.push({
-        k: 'fx',
-        preset: 'chalk_dust',
-        x: player.x,
-        y: player.y + player.radius,
-        color: def.secondaryColor,
-        count: 5,
-      });
       break;
   }
 
@@ -213,11 +188,24 @@ export function startPlayerUpSpecial(
   if (isTelemetryTrackedActor(player)) {
     getOrCreatePlayerTelemetry(world.telemetry, player.id).dashes += 1;
   }
+  const { sound, pitch, burst } = RECOVERY_CUES[def.upSpecialKind];
+  const x = player.x;
+  const y = player.y + (world.arena.beltPlane ? player.z : 0);
+  if (burst) {
+    world.events.push({
+      k: 'fx',
+      preset: burst.preset,
+      count: burst.count,
+      x,
+      y: burst.atFeet ? y + player.radius : y,
+      color: burst.primaryColor ? def.color : def.secondaryColor,
+    });
+  }
   world.events.push(
-    { k: 'sfx', id: 'jump_whoosh', x: player.x, y: player.y, pitch: 1.25 },
-    { k: 'fx', preset: 'ring', x: player.x, y: player.y, color: def.color, count: 1 },
+    { k: 'sfx', id: sound, pitch, x, y },
+    { k: 'fx', preset: 'ring', x, y, color: def.color, count: 1 },
   );
-  emitCharacterVocalSfx(world, player, 'char_hop', { pitchScale: 1.08 });
+  emitCharacterVocalSfx(world, player, 'char_hop', { x, y, pitchScale: 1.08 });
 
   const dirNorm = normalize2D(nextVel.x, nextVel.y);
   events.dashEvents.push({

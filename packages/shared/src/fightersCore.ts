@@ -80,6 +80,12 @@ export const FIGHTER_DOWN_SPECIAL_KINDS = [
 export type FighterDownSpecialKind = (typeof FIGHTER_DOWN_SPECIAL_KINDS)[number];
 export const FighterDownSpecialKindSchema = z.enum(FIGHTER_DOWN_SPECIAL_KINDS);
 
+export const DOWN_SPECIAL_DEPLOYMENTS = {
+  tesla_coil: { offsetX: 42, tag: 'tesla_pylon', sound: 'zap', pitch: 1.25 },
+  gilded_snare: { offsetX: 52, tag: 'vault_trap', sound: 'parry_clang', pitch: 1.35 },
+  sandbox_trap: { offsetX: 48, tag: 'sandbox_trap', sound: 'zap', pitch: 1.4 },
+} as const;
+
 export const FIGHTER_ULTIMATE_KINDS = [
   'crimson_flurry',
   'thunder_overdrive',

@@ -1,4 +1,6 @@
+import { SFX_IDS } from '@monkeys-law/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FOLEY_BANK_PATH, FOLEY_SLICES } from '../audio/foleyCatalog.js';
 import { BgmPlayer } from '../audio/bgmPlayer.js';
 import { MobileAudioLifecycle, configureAmbientAudioSession } from '../audio/mobileAudioUnlock.js';
 import { SfxEngine } from '../audio/sfxEngine.js';
@@ -174,6 +176,7 @@ function createWebAudioMockContext(opts?: {
       const disconnect = vi.fn<() => void>();
       const node: TrackedBufferSource = {
         buffer: null,
+        playbackRate: makeParam(),
         loop: false,
         onended: null,
         connectedTo,
@@ -279,6 +282,168 @@ describe('Pure Web Audio Sibling-Bus Pipeline, PCM Budget, Race Safety & Mobile 
     vi.restoreAllMocks();
   });
 
+  it('plays a cold gesture immediately, warms one bank and never replays that gesture after decode', async () => {
+    const audio = createWebAudioMockContext();
+    const decoded = createDeferred<AudioBufferLike>();
+    audio.decodeAudioData.mockImplementation(() => decoded.promise);
+    let now = 1000;
+    const fetchAudio: FetchAudioFn = vi.fn(async () => makeOkResponse());
+    const engine = new SfxEngine({
+      createAudioContext: () => audio.ctx,
+      createMediaAudio: () => null,
+      fetchAudio,
+      initialMusicMuted: true,
+      nowMs: () => now,
+      rng: () => 0.5,
+    });
+    engine.unlock();
+    engine.unlock();
+    const options = { focus: 'self', vol: 0.8 } as const;
+    expect(engine.play('hit_light', options)).toBe(true);
+    expect(audio.oscillators[0]?.connectedTo).toHaveLength(1);
+    const coldSources = audio.sources.length;
+    const buffer = createMockAudioBuffer(3.5);
+    decoded.resolve(buffer);
+    await flushMicrotasks();
+    expect(audio.sources).toHaveLength(coldSources);
+    expect(
+      vi.mocked(fetchAudio).mock.calls.filter(([url]) => url === FOLEY_BANK_PATH),
+    ).toHaveLength(1);
+
+    now += 200;
+    expect(engine.play('hit_light', options)).toBe(true);
+    const sampled = audio.sources.at(-1)!;
+    expect(sampled.buffer).toBe(buffer);
+    expect(sampled.startCalls).toEqual([{ when: audio.ctx.currentTime, ...FOLEY_SLICES.light1 }]);
+    expect(sampled.playbackRate?.setValueAtTime).toHaveBeenCalledWith(1, audio.ctx.currentTime);
+    const clipGain = audio.gains.at(-1)!;
+    expect(sampled.connectedTo).toEqual([clipGain]);
+    expect(clipGain.connectedTo).toEqual([audio.gains[0]]);
+    expect(engine.getActiveVoiceCount()).toBe(1);
+    sampled.onended?.();
+    expect(sampled.disconnect).toHaveBeenCalledOnce();
+    expect(clipGain.disconnect).toHaveBeenCalledOnce();
+    expect(engine.getActiveVoiceCount()).toBe(0);
+    now += 200;
+    engine.play('hit_light', options);
+    expect(audio.sources.at(-1)!.startCalls[0]?.offset).toBe(FOLEY_SLICES.light2.offset);
+    engine.setMuted(true);
+    expect(engine.play('danger_warning')).toBe(false);
+    expect(audio.gains[0]!.gain.value).toBe(0);
+    engine.dispose();
+  });
+
+  it('fades a short local charge at release and keeps opponent swings independent', async () => {
+    const audio = createWebAudioMockContext();
+    const engine = new SfxEngine({
+      createAudioContext: () => audio.ctx,
+      createMediaAudio: () => null,
+      fetchAudio: async () => makeOkResponse(),
+      initialMusicMuted: true,
+    });
+    engine.unlock();
+    await flushMicrotasks();
+    engine.play('smash_charge', { focus: 'self' });
+    const windup = audio.sources.at(-1)!;
+    audio.setCurrentTime(10.05);
+    engine.play('smash_release', { focus: 'other' });
+    expect(windup.stopCalls).toHaveLength(0);
+    engine.play('smash_release', { focus: 'self' });
+    expect(windup.stopCalls).toEqual([10.05 + 0.012]);
+    expect(windup.startCalls[0]?.offset).toBe(FOLEY_SLICES.windup.offset);
+    engine.dispose();
+  });
+
+  it('postpones loading the Foley bank until a silent session becomes audible', async () => {
+    const audio = createWebAudioMockContext();
+    const fetchAudio = vi.fn<FetchAudioFn>(async () => makeOkResponse());
+    const engine = new SfxEngine({
+      createAudioContext: () => audio.ctx,
+      createMediaAudio: () => null,
+      fetchAudio,
+      initialVolume: 0,
+      initialMuted: true,
+      initialMusicMuted: true,
+    });
+    engine.unlock();
+    engine.setMuted(false);
+    expect(fetchAudio).not.toHaveBeenCalled();
+    engine.setVolume(0.5);
+    await flushMicrotasks();
+    expect(fetchAudio.mock.calls.map(([url]) => url)).toEqual([FOLEY_BANK_PATH]);
+    engine.play('zap');
+    expect(audio.sources.at(-1)?.startCalls[0]?.offset).toBe(FOLEY_SLICES.arc.offset);
+    engine.dispose();
+  });
+
+  it('keeps an unavailable bank on synthesis and aborts an outstanding retry on dispose', async () => {
+    const audio = createWebAudioMockContext();
+    const retry = createDeferred<Response>();
+    const fetchAudio = vi
+      .fn<FetchAudioFn>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementationOnce(() => retry.promise);
+    const engine = new SfxEngine({
+      createAudioContext: () => audio.ctx,
+      createMediaAudio: () => null,
+      fetchAudio,
+      initialMusicMuted: true,
+    });
+    engine.unlock();
+    await flushMicrotasks();
+    expect(engine.play('danger_warning')).toBe(true);
+    expect(audio.oscillators).toHaveLength(2);
+    engine.unlock();
+    const signal = fetchAudio.mock.calls[1]?.[1]?.signal;
+    expect(signal?.aborted).toBe(false);
+    engine.dispose();
+    expect(signal?.aborted).toBe(true);
+    retry.resolve(makeOkResponse());
+    await flushMicrotasks();
+    expect(audio.decodeAudioData).not.toHaveBeenCalled();
+    expect(audio.sources).toHaveLength(0);
+  });
+
+  it('keeps local contact and danger audible after a same-tick crowd fills its voice budget', async () => {
+    const audio = createWebAudioMockContext();
+    const engine = new SfxEngine({
+      createAudioContext: () => audio.ctx,
+      createMediaAudio: () => null,
+      fetchAudio: async () => makeOkResponse(),
+      nowMs: () => 500,
+      rng: () => 0.5,
+    });
+    engine.unlock();
+    await flushMicrotasks();
+    const other = { focus: 'other' } as const;
+    expect(engine.play('hit_light', other)).toBe(true);
+    const crowdClip = audio.gains.at(-1)!;
+    const worldBus = crowdClip.connectedTo[0] as TrackedGainNode;
+    expect(worldBus.connectedTo).toEqual([audio.gains[0]]);
+    const crowdGain = crowdClip.gain.value;
+    expect(engine.play('hit_light', other)).toBe(false);
+    for (const id of SFX_IDS) {
+      if (id !== 'whoosh') engine.play(id, other);
+    }
+    expect(engine.play('whoosh', other)).toBe(false);
+    expect(engine.play('hit_light', { focus: 'self' })).toBe(true);
+    expect(audio.gains.at(-1)!.gain.value).toBeGreaterThan(crowdGain);
+    expect(audio.gains.at(-1)!.connectedTo).toEqual([audio.gains[0]]);
+    expect(engine.play('ultimate_burst', { focus: 'self' })).toBe(true);
+    expect(engine.play('danger_warning')).toBe(true);
+    expect(audio.sources.at(-1)!.startCalls[0]?.offset).toBe(FOLEY_SLICES.warning.offset);
+    expect(worldBus.gain.linearRampToValueAtTime).toHaveBeenCalledWith(
+      0.38,
+      audio.ctx.currentTime + 0.008,
+    );
+    expect(worldBus.gain.linearRampToValueAtTime).toHaveBeenCalledWith(
+      1,
+      audio.ctx.currentTime + 0.3,
+    );
+    expect(engine.getActiveVoiceCount()).toBeLessThanOrEqual(24);
+    engine.dispose();
+  });
+
   it('routes sfxGain, bgmGain, and voiceGain as sibling buses directly to ctx.destination with zero 0.55 double-attenuation', async () => {
     vi.stubEnv('VITE_ASSET_BASE_URL', 'https://cdn.monkeys-law.test/');
     const audio = createWebAudioMockContext({
@@ -345,6 +510,7 @@ describe('Pure Web Audio Sibling-Bus Pipeline, PCM Budget, Race Safety & Mobile 
     expect(storySource.connectedTo).toEqual([voiceGain]);
     expect(fetchCalls.map((c) => c.url)).toEqual([
       'https://cdn.monkeys-law.test/audio/bgm/bgm-lobby.mp3',
+      `https://cdn.monkeys-law.test${FOLEY_BANK_PATH}`,
       'https://cdn.monkeys-law.test/audio/announcer/ko.mp3',
       'https://cdn.monkeys-law.test/audio/story/ch1-intro.mp3',
     ]);
@@ -689,7 +855,10 @@ describe('Pure Web Audio Sibling-Bus Pipeline, PCM Budget, Race Safety & Mobile 
     // Unmute at currentTime = 40 -> resumes from offset 12.5 with ZERO extra fetch
     audio.setCurrentTime(40);
     engine.setMusicMuted(false);
-    expect(fetchAudio).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetchAudio).mock.calls.map(([url]) => url)).toEqual([
+      '/audio/bgm/bgm-battle.mp3',
+      FOLEY_BANK_PATH,
+    ]);
     expect(audio.sources).toHaveLength(2);
     expect(audio.sources[1]?.startCalls[0]?.offset).toBeCloseTo(12.5, 5);
 

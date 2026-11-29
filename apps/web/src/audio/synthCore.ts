@@ -1,4 +1,3 @@
-import type { SfxId } from '@monkeys-law/shared';
 import {
   playImpactNoise,
   playNoiseBurst,
@@ -124,9 +123,8 @@ export function synthesizeCoreSfx(
       break;
     }
     case 'zap': {
-      playSynthTone(synth, 'sawtooth', 1400 * p, 260 * p, t, 0.09, 0.4 * v);
-      playSynthTone(synth, 'square', 920 * p, 1850 * p, t + 0.04, 0.1, 0.28 * v);
-      playNoiseBurst(synth, t, 0.12, 0.3 * v, 'highpass', 2200, 900, 1.5);
+      playImpactNoise(synth, t, 0.076, 0.47 * v, 'bandpass', 2700 * p, 850 * p, 1.8);
+      playSynthImpactTone(synth, 'triangle', 1220 * p, 380 * p, t + 0.008, 0.082, 0.26 * v);
       break;
     }
     case 'whoosh': {
@@ -271,7 +269,7 @@ export function synthesizeCoreSfx(
   }
 }
 
-export function isCoreSfxId(id: SfxId): id is CoreSfxId {
+export function isCoreSfxId(id: string): id is CoreSfxId {
   switch (id) {
     case 'boing':
     case 'bonk':

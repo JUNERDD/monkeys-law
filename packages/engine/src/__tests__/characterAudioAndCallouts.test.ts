@@ -106,6 +106,31 @@ function stepAndCollect(
 }
 
 describe('Skill-name shoutout removal & restrained character SFX', () => {
+  it('uses the recovery move sound and emits a single material cue for a tactical deployment', () => {
+    for (const [fighter, expected] of [
+      ['bramble', 'katana_slash'],
+      ['voltbean', 'zap'],
+      ['vesper_playable', 'chalk_peel'],
+    ] as const) {
+      const { world, qt, cb } = makeDuel(fighter, 'bramble', { xA: -260, xB: 250 });
+      ingestPlayerInput(world, 'p1', makeInput(1, { special: true, moveY: -1 }));
+      const events = stepAndCollect(world, qt, cb, 1);
+      expect(events).toContainEqual(expect.objectContaining({ k: 'sfx', id: expected }));
+      expect(events).not.toContainEqual(expect.objectContaining({ k: 'sfx', id: 'jump_whoosh' }));
+    }
+    const { world, qt, cb } = makeDuel('voltbean', 'bramble', { xA: -260, xB: 250 });
+    ingestPlayerInput(world, 'p1', makeInput(1, { downSkill: true }));
+    const events = stepAndCollect(world, qt, cb, 1);
+    expect(events).toContainEqual(
+      expect.objectContaining({ k: 'sfx', id: 'zap', x: -218, y: 214 }),
+    );
+    expect(world.entities.find((entity) => entity.kind === 'tesla_pylon')?.x).toBe(-218);
+    expect(events).toContainEqual(
+      expect.objectContaining({ k: 'fx', preset: 'lightning', x: -218, y: 214 }),
+    );
+    expect(events).not.toContainEqual(expect.objectContaining({ k: 'sfx', id: 'skill_cast' }));
+  });
+
   it('removes skill-name floating/announce callouts on specials, down-specials, counter, time seal, and ultimates while preserving mechanical feedback', () => {
     // 1. Aubergoliath Iron Bulwark -> no "IRON BULWARK!" / "铁壁震吼！" float
     {
