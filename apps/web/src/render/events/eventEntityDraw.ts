@@ -1,5 +1,6 @@
 import { ENTITY_RADIUS_MAX, ENTITY_RADIUS_MIN, clamp } from '@monkeys-law/shared';
 import type { PackedEntity } from '@monkeys-law/shared';
+import { isMeteorGroundWarning, meteorDrawExtent } from './entityMeteorDraw.js';
 import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_GOLD } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
@@ -178,10 +179,7 @@ function populateSafeEntityScratch(
   return dst;
 }
 
-/**
- * Draws any non-pickup Arena Event, Skill Projectile, or Mod Entity using bespoke
- * hand-inked 2D vector-cel silhouettes with `#181412` dark ink outlines and zero per-frame cloning.
- */
+/** Draws an arena event, skill projectile or mod entity in its projected world lane. */
 export function drawEventOrModEntity(
   ctx: CanvasRenderingContext2D,
   ent: PackedEntity,
@@ -216,10 +214,12 @@ export function drawEventOrModEntity(
   const safeRotation = safeFinite(ent.rotation, 0);
   const worldBox = hasWorldBox(ent);
   const followsVelocity = Object.hasOwn(ENGINE_PROJECTILE_DRAWERS, visualKind);
-  const useRotation = !followsVelocity && Math.abs(safeRotation) > 0.0005;
+  const useRotation =
+    visualKind !== 'meteor' && !followsVelocity && Math.abs(safeRotation) > 0.0005;
   const rotateWhole = !worldBox && useRotation;
   const span = rotateWhole ? Math.hypot(halfW, halfH) : Math.max(halfW, halfH);
-  const halfSpan = Math.max(followsVelocity ? r * 1.8 : r, span) + 56;
+  const reach = visualKind === 'meteor' ? meteorDrawExtent(ent, r) : followsVelocity ? r * 1.8 : r;
+  const halfSpan = Math.max(reach, span) + 56;
   if (isOutsideViewport(viewport, safeX, renderY, halfSpan)) {
     return;
   }
@@ -288,7 +288,7 @@ export function drawEventOrModEntity(
           (safeEnt.shape === 'column' && visualKind === 'magma_geyser')));
     const piercingEmblem = worldBox && safeEnt.shape !== 'rect' && !paintsBox;
     const rotateEmblem = worldBox && !paintsBox && useRotation;
-    const ghost = phase === 'telegraph' && !electricColumn;
+    const ghost = phase === 'telegraph' && !electricColumn && !isMeteorGroundWarning(safeEnt);
     if (ghost) {
       drawEntityTelegraphOverlay(ctx, safeEnt, r, time, viewport, renderY);
     }

@@ -2,6 +2,7 @@ import { CANVAS_VERMILION, CEL_INK } from '../arenaTheme.js';
 import { safePositiveDim } from './eventCommon.js';
 import type { EntitySilhouetteDrawer } from './eventCommon.js';
 
+export { drawMeteorSilhouette } from './entityMeteorDraw.js';
 export { drawLightningBoltSilhouette } from './entityLightningDraw.js';
 export { drawMagmaGeyserSilhouette } from './entityMagmaDraw.js';
 
@@ -123,89 +124,6 @@ export const drawAnvilSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time) =
       const rx = hw * ANVIL_RIVET_MULTS[i]!;
       ctx.fillRect(rx - 2, hh * 0.82, 4, 3.2);
     }
-  } finally {
-    ctx.restore();
-  }
-};
-
-/**
- * Pure 2D orthographic side-view hand-inked vector-cel molten meteor boulder.
- */
-export const drawMeteorSilhouette: EntitySilhouetteDrawer = (ctx, ent, r, time) => {
-  const speed = Math.hypot(ent.vx, ent.vy);
-  const ang = speed > 10 ? Math.atan2(ent.vy, ent.vx) : Math.atan2(ent.dirY ?? 1, ent.dirX ?? 0.35);
-
-  ctx.save();
-  try {
-    ctx.rotate(ang);
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-
-    const flicker = Math.sin(time * 28) * 0.14;
-    const tailLen = r * (2.8 + flicker);
-    ctx.fillStyle = '#FF6A1A';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(r * 0.28, -r * 0.92);
-    ctx.quadraticCurveTo(-tailLen * 0.5, -r * 0.68, -tailLen, 0);
-    ctx.quadraticCurveTo(-tailLen * 0.5, r * 0.68, r * 0.28, r * 0.92);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#FFC233';
-    ctx.beginPath();
-    ctx.moveTo(r * 0.2, -r * 0.5);
-    ctx.quadraticCurveTo(-tailLen * 0.35, -r * 0.32, -tailLen * 0.66, 0);
-    ctx.quadraticCurveTo(-tailLen * 0.35, r * 0.32, r * 0.2, r * 0.5);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#575250';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.moveTo(r * 1.04, -r * 0.14);
-    ctx.lineTo(r * 0.64, -r * 0.86);
-    ctx.lineTo(-r * 0.18, -r * 0.94);
-    ctx.lineTo(-r * 0.9, -r * 0.46);
-    ctx.lineTo(-r * 0.8, r * 0.5);
-    ctx.lineTo(-r * 0.1, r * 0.92);
-    ctx.lineTo(r * 0.72, r * 0.74);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#3B3736';
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(r * 1.04, -r * 0.14);
-    ctx.lineTo(r * 0.72, r * 0.74);
-    ctx.lineTo(-r * 0.1, r * 0.92);
-    ctx.lineTo(-r * 0.8, r * 0.5);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(r * 1.04, -r * 0.14);
-    ctx.lineTo(r * 0.64, -r * 0.86);
-    ctx.lineTo(-r * 0.18, -r * 0.94);
-    ctx.lineTo(-r * 0.9, -r * 0.46);
-    ctx.lineTo(-r * 0.8, r * 0.5);
-    ctx.lineTo(-r * 0.1, r * 0.92);
-    ctx.lineTo(r * 0.72, r * 0.74);
-    ctx.closePath();
-    ctx.stroke();
-
-    ctx.strokeStyle = '#FFC233';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(r * 0.52, -r * 0.34);
-    ctx.lineTo(0, -r * 0.04);
-    ctx.lineTo(r * 0.36, r * 0.36);
-    ctx.moveTo(0, -r * 0.04);
-    ctx.lineTo(-r * 0.46, r * 0.16);
-    ctx.stroke();
   } finally {
     ctx.restore();
   }

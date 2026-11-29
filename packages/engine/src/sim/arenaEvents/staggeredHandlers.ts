@@ -8,12 +8,12 @@ import {
 import type { MapPickupKind } from '@monkeys-law/shared';
 import {
   ENGINE_OWNER_MOD_ID,
-  getWorldClampBounds,
   type ActiveArenaEventState,
   type EntityState,
   type WorldState,
 } from '../world.js';
 import type { ArenaEventHandler } from './types.js';
+import { forecastMeteorContact, spawnMeteorEntity } from './meteorShower.js';
 
 const AIRLIFT_HIGH_TIER_WEAPONS: readonly MapPickupKind[] = [
   'katana',
@@ -38,52 +38,6 @@ function stepStaggeredSpawn(
     ev.spawnedCount += 1;
     ev.nextSpawnSec = activeElapsed + intervalSec;
   }
-}
-
-function spawnMeteorEntity(world: WorldState, ev: ActiveArenaEventState, idx: number): void {
-  const tx = ev.targetXs[idx % Math.max(1, ev.targetXs.length)] ?? 0;
-  const ty = ev.targetYs[idx % Math.max(1, ev.targetYs.length)] ?? 220;
-  const bz = world.arena.blastZone;
-  const bounds = getWorldClampBounds(world);
-  const dirX = ev.dirX ?? 1;
-  const startY = Math.max(bounds.top + 60, bz.top + 80);
-  const travelSec = Math.max(0.5, (ty - startY) / 560);
-  const startX = clamp(tx - dirX * 240 * travelSec, bz.left + 80, bz.right - 80);
-  const id = `eng_ev_meteor_${world.nextEngineEntitySeq++}`;
-
-  world.entities.push({
-    id,
-    ownerModId: ENGINE_OWNER_MOD_ID,
-    kind: 'arena_meteor',
-    projectileKind: 'arena_meteor',
-    visualKind: 'meteor',
-    shape: 'circle',
-    x: startX,
-    y: startY,
-    vx: dirX * 240,
-    vy: 560,
-    radius: 26,
-    solid: false,
-    bounciness: 0.2,
-    color: '#EF4444',
-    emoji: '☄️',
-    ttl: 4.5,
-    tag: 'arena_meteor',
-    phase: 'active',
-    dirX,
-    dirY: 0.9,
-    rotation: Math.atan2(560, dirX * 240),
-    damage: 18,
-    baseKb: 440,
-    kbScaling: 420,
-    angleDeg: -42,
-    gravityScale: 0.15,
-    blastRadius: METEOR_IMPACT_GEOMETRY.blastRadius,
-    label: 'METEOR',
-    labelZh: '陨石',
-  });
-  ev.spawnedIds.push(id);
-  world.events.push({ k: 'sfx', id: 'whoosh', x: startX, y: ty - 160, pitch: 0.65, vol: 0.8 });
 }
 
 function spawnLightningBoltEntity(world: WorldState, ev: ActiveArenaEventState, idx: number): void {
@@ -194,17 +148,21 @@ export const meteorShowerHandler: ArenaEventHandler = {
       if (world.entities.length >= MAX_ENTITIES_PER_ROOM) {
         break;
       }
-      const rx = ev.targetXs[i]!;
-      const ry = ev.targetYs[i]!;
       const eId = `eng_ev_mwarn_${world.nextEngineEntitySeq++}`;
+      const contact = forecastMeteorContact(world, ev, i);
+      if (i === 0) {
+        ev.focusX = contact?.x;
+        ev.focusY = contact?.y;
+      }
+      if (!contact) continue;
       world.entities.push({
         id: eId,
         ownerModId: ENGINE_OWNER_MOD_ID,
         kind: 'meteor_reticle',
         visualKind: 'meteor',
         shape: 'circle',
-        x: rx,
-        y: ry + METEOR_IMPACT_GEOMETRY.markerOffsetY,
+        x: contact.x,
+        y: contact.y + METEOR_IMPACT_GEOMETRY.markerOffsetY,
         vx: 0,
         vy: 0,
         radius: 36,

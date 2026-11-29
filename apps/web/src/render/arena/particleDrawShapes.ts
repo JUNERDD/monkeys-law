@@ -78,8 +78,7 @@ export function drawTransformedParticle(
       ctx.stroke();
       break;
     }
-    case 'armor_shatter':
-    case 'debris_stone': {
+    case 'armor_shatter': {
       const r = p.size * 0.62;
       ctx.fillStyle = p.color;
       ctx.strokeStyle = CEL_INK;
@@ -94,6 +93,35 @@ export function drawTransformedParticle(
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      break;
+    }
+    case 'debris_stone': {
+      const r = p.size * 0.65;
+      const ridge = r * (0.76 + (p.variant % 3) * 0.17);
+      ctx.fillStyle = '#534B50';
+      ctx.strokeStyle = CEL_INK;
+      ctx.lineWidth = 1.5;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r, -r * 0.2);
+      ctx.lineTo(-r * 0.31, -ridge);
+      ctx.lineTo(r * 0.65, -r * 0.42);
+      ctx.lineTo(r, r * 0.04);
+      ctx.lineTo(r * 0.39, r * 0.68);
+      ctx.lineTo(-r * 0.49, r * 0.52);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.84, -r * 0.18);
+      ctx.lineTo(-r * 0.29, -ridge * 0.86);
+      ctx.lineTo(r * 0.63, -r * 0.32);
+      ctx.lineTo(r * 0.38, -r * 0.14);
+      ctx.lineTo(r * 0.04, -r * 0.28);
+      ctx.lineTo(-r * 0.27, r * 0.05);
+      ctx.closePath();
+      ctx.fill();
       break;
     }
     case 'debris_wood': {

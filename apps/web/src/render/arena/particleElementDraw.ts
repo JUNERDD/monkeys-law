@@ -1,4 +1,4 @@
-import { CEL_DUST_LIGHT, CEL_DUST_SLATE, CEL_DUST_TAN, CEL_INK } from '../mascot/celArtStyle.js';
+import { CEL_DUST_LIGHT, CEL_INK } from '../mascot/celArtStyle.js';
 import type { Particle } from './types.js';
 
 export function drawDust(ctx: CanvasRenderingContext2D, p: Particle, t: number): void {
@@ -8,8 +8,7 @@ export function drawDust(ctx: CanvasRenderingContext2D, p: Particle, t: number):
   const lean = p.vx * 0.014;
   const h = r * (0.64 + 0.12 * p.variant);
   ctx.globalAlpha = (1 - t) * 0.77;
-  ctx.fillStyle =
-    p.preset === 'chalk_dust' ? p.color : p.variant % 3 === 0 ? CEL_DUST_SLATE : CEL_DUST_TAN;
+  ctx.fillStyle = p.color;
   ctx.beginPath();
   ctx.moveTo(x - r, y + h * 0.32);
   ctx.quadraticCurveTo(x - r * 1.5, y - h * 0.52, x - r * 0.46, y - h * 0.52);

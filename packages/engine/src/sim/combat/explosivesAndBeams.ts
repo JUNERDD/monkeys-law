@@ -17,12 +17,14 @@ import {
 } from '../world.js';
 import { pushCoalescedShake, type TickPhysicsEvents } from './combatTypes.js';
 import { applyCombatHit } from './hitResolution.js';
+import { pushMeteorImpactFx } from './meteorImpactFx.js';
 
 export function detonateBombEntity(
   world: WorldState,
   bomb: EntityState,
   events: TickPhysicsEvents,
   removedIds: Set<string>,
+  contactSurfaceY?: number,
 ): void {
   if (removedIds.has(bomb.id)) {
     return;
@@ -36,20 +38,25 @@ export function detonateBombEntity(
   const attacker = bomb.ownerPlayerId ? (findPlayer(world, bomb.ownerPlayerId) ?? null) : null;
   const isPetal = bomb.projectileKind === 'petal_bomb';
 
-  const bombY = bomb.y + (world.arena.beltPlane ? (bomb.z ?? 0) : 0);
-  world.events.push(
-    { k: 'sfx', id: isPetal ? 'pop' : 'bomb_explode', x: bomb.x, y: bombY },
-    {
-      k: 'fx',
-      preset: isPetal ? 'petals' : 'flame',
-      x: bomb.x,
-      y: bombY,
-      color: isPetal ? '#FFB5C2' : '#F97316',
-      count: 6,
-    },
-    { k: 'fx', preset: 'shockwave', x: bomb.x, y: bombY, color: '#FACC15', count: 1 },
-    { k: 'fx', preset: 'smoke', x: bomb.x, y: bombY, count: 4 },
-  );
+  const depth = world.arena.beltPlane ? (bomb.z ?? 0) : 0;
+  const bombY = bomb.y + depth;
+  world.events.push({ k: 'sfx', id: isPetal ? 'pop' : 'bomb_explode', x: bomb.x, y: bombY });
+  if (bomb.projectileKind === 'arena_meteor' && bomb.visualKind !== 'bowling_ball') {
+    pushMeteorImpactFx(world.events, bomb.x, (contactSurfaceY ?? bomb.y) + depth);
+  } else {
+    world.events.push(
+      {
+        k: 'fx',
+        preset: isPetal ? 'petals' : 'flame',
+        x: bomb.x,
+        y: bombY,
+        color: isPetal ? '#FFB5C2' : '#F97316',
+        count: 6,
+      },
+      { k: 'fx', preset: 'shockwave', x: bomb.x, y: bombY, color: '#FACC15', count: 1 },
+      { k: 'fx', preset: 'smoke', x: bomb.x, y: bombY, count: 4 },
+    );
+  }
   pushCoalescedShake(world, isPetal ? 0.34 : 0.5, isPetal ? 145 : 220);
 
   const blastVictims = world.players.slice();

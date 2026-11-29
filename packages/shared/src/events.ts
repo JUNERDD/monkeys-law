@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { LocalizedText } from './providers.js';
+import type { ParticlePreset } from './sensory/events.js';
 
 // ---------------------------------------------------------------------------
 // Semantic Visual Shapes, Phases & Silhouettes (Entities & Zones)
@@ -20,6 +21,12 @@ export const MAGMA_GEYSER_GEOMETRY = {
   height: 620,
 } as const;
 export const METEOR_IMPACT_GEOMETRY = { markerOffsetY: -10, blastRadius: 110 } as const;
+export const METEOR_IMPACT_DEBRIS = [
+  ['debris_stone', '#F59A5F', 5],
+  ['flame', '#F98544', 2],
+  ['smoke', '#736873', 3],
+  ['shockwave', '#D39A73', 1],
+] as const satisfies readonly (readonly [ParticlePreset, string, number])[];
 
 export const VISUAL_PHASES = ['telegraph', 'active', 'decay'] as const;
 export type VisualPhase = (typeof VISUAL_PHASES)[number];

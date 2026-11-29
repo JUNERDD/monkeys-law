@@ -1,6 +1,11 @@
-import { getEventColumnEmissionOffset, WEAPON_BY_ID } from '@monkeys-law/shared';
+import {
+  getEventColumnEmissionOffset,
+  METEOR_IMPACT_GEOMETRY,
+  WEAPON_BY_ID,
+} from '@monkeys-law/shared';
 import type { MapPickupKind, PackedPlayer, ServerSnapshot } from '@monkeys-law/shared';
 import { overdriveLampScale, magmaVentSurfaceY, hasWorldBox } from '../events/eventFootprint.js';
+import { isMeteorGroundWarning } from '../events/entityMeteorDraw.js';
 import { inferZoneVisualKind } from '../events/eventVisualInference.js';
 import {
   getHoldoutSupportY,
@@ -226,7 +231,10 @@ export function extractSnapshotLights(
     parseCssColorInto(ent.color, colorScratch, 1, 0.65, 0.25);
     const rad = Math.max(28, Math.min(105, Math.max(ent.radius * 1.85, (ent.w ?? 0) * 0.27)));
     let sourceY = ent.y + z;
-    if (ent.shape === 'column') {
+    if (isMeteorGroundWarning(ent)) {
+      if (ent.phase !== 'telegraph') continue;
+      sourceY -= METEOR_IMPACT_GEOMETRY.markerOffsetY;
+    } else if (ent.shape === 'column') {
       sourceY += getEventColumnEmissionOffset(ent, belt?.groundY, arena, frame.arenaEvents, zones);
     }
     const phase =

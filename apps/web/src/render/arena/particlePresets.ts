@@ -1,5 +1,6 @@
 import type { BlastZone } from '@monkeys-law/shared';
 import { CANVAS_GOLD } from '../arenaTheme.js';
+import { CEL_DUST_SLATE, CEL_DUST_TAN } from '../mascot/celArtStyle.js';
 import { computeBlastZoneInwardNormal, initKoAndArcadePreset } from './particlePresetsKo.js';
 import type { ExtendedParticlePreset, Particle } from './types.js';
 
@@ -146,7 +147,7 @@ export function initPresetParticle(
       out.vx = cosA * speed;
       out.vy = sinA * speed - 20;
       out.size = 7 + Math.random() * 6;
-      out.color = color ?? '#CBD5E1';
+      out.color = color ?? (out.variant % 3 === 0 ? CEL_DUST_SLATE : CEL_DUST_TAN);
       out.life = 0.34;
       break;
     }
