@@ -19,7 +19,7 @@ import {
 export type ProgramQuad = [WebGLProgram, WebGLProgram, WebGLProgram, WebGLProgram];
 export type TargetTriple = [GlRenderTarget, GlRenderTarget, GlRenderTarget];
 
-export const SHOCKWAVE_STRIDE = 8; // [worldX, worldY, age, duration, startRad, endRad, strength, thickness]
+export const SHOCKWAVE_STRIDE = 10; // [worldX, worldY, age, duration, startRad, endRad, strength, thickness, dirX, dirY]
 
 export interface PostProcessCoreResources {
   readonly programs: ProgramQuad;
@@ -121,6 +121,29 @@ export function destroyBloomTargets(gl: WebGL2RenderingContext, targets: TargetT
   for (const t of targets) destroyRenderTarget(gl, t);
 }
 
+/** One impact can arrive as KO, FX and sound cues. Opposing measured throws keep independent fronts. */
+export function findSameFrameShockwave(
+  active: Uint8Array,
+  slots: Float32Array,
+  wx: number,
+  wy: number,
+  axisX: number,
+  axisY: number,
+): number {
+  const x = Math.fround(wx);
+  const y = Math.fround(wy);
+  for (let i = 0; i < MAX_SHOCKWAVES; i++) {
+    const o = i * SHOCKWAVE_STRIDE;
+    if (!active[i] || slots[o + 2] !== 0 || slots[o] !== x || slots[o + 1] !== y) continue;
+    const dx = slots[o + 8]!;
+    const dy = slots[o + 9]!;
+    if ((axisX === 0 && axisY === 0) || (dx === 0 && dy === 0) || dx * axisX + dy * axisY > 0.995) {
+      return i;
+    }
+  }
+  return -1;
+}
+
 export function packShockwavesIntoUniforms(
   t: WorldToUvTransform,
   swActive: Uint8Array,
@@ -143,7 +166,11 @@ export function packShockwavesIntoUniforms(
     shockwaveData[b + 3] = (swSlots[o + 6] ?? 0.028) * fade;
     shockwaveParams[b] = (swSlots[o + 7] ?? 0.045) * (0.85 + 0.5 * p);
     shockwaveParams[b + 1] = (swRimGlow[i] ?? 0.55) * fade;
-    shockwaveParams[b + 2] = shockwaveParams[b + 3] = 0;
+    const dx = swSlots[o + 8]!;
+    const dy = swSlots[o + 9]!;
+    shockwaveParams[b + 2] = dx;
+    // World y grows downward. A point-only burst lifts the material upward in UV space.
+    shockwaveParams[b + 3] = dx === 0 && dy === 0 ? 1 : -dy;
     n += 1;
   }
   return n;

@@ -175,7 +175,7 @@ void main() {
 /**
  * Final Hybrid WebGL2 composite shader:
  * - Samples the razor-sharp 2D vector-cel scene texture (`uScene`)
- * - Applies up to 4 concurrent localized radial shockwave UV distortion rings
+ * - Applies up to 4 localized, directional impact fronts in screen space
  * - Applies decaying radial KO / heavy-hit chromatic aberration punch
  * - Additively composites the Dual-Kawase Emissive Bloom (`uBloom`) with soft highlight rolloff
  * - Applies subtle dynamic lighting tint and optional edge vignette (`profile.enableBackdropVignette`)
@@ -207,16 +207,20 @@ void main() {
     vec4 params = uShockwaveParams[i];
     vec2 delta = vUv - sw.xy;
     vec2 aspectDelta = vec2(delta.x * uAspect, delta.y);
-    float dist = length(aspectDelta);
-    float ringDist = dist - sw.z;
-    float thickness = max(0.014, params.x);
-    float normDist = ringDist / thickness;
-    float mask = exp(-(normDist * normDist));
-    vec2 dir = aspectDelta / max(dist, 0.0001);
-    vec2 push = vec2(dir.x / max(uAspect, 0.001), dir.y) * normDist * mask * sw.w;
-    uvOffset -= push;
-    // Only the leading, lit face of the compression wave catches light.
-    shockHighlight += mask * params.y * max(0.0, dot(dir, vec2(-0.58, 0.81)));
+    vec2 axis = params.zw;
+    vec2 tangent = vec2(-axis.y, axis.x);
+    float forward = dot(aspectDelta, axis);
+    float breadth = max(0.014, params.x) + sw.z * 0.72;
+    float across = dot(aspectDelta, tangent) / breadth;
+    // A compressed lip travels away from contact with a long trailing shoulder on one side.
+    if (forward <= 0.0 || across <= -1.0 || across >= 0.64) continue;
+    float shoulder = smoothstep(-1.0, -0.31, across) * (1.0 - smoothstep(0.14, 0.64, across));
+    float crest = sw.z * (1.0 - 0.43 * across * across + 0.12 * across);
+    float profile = (forward - crest) / max(0.014, params.x);
+    float pressure = exp(-profile * profile) * shoulder * smoothstep(0.0, params.x * 0.62, forward);
+    vec2 shear = axis * profile + tangent * (0.20 + 0.63 * across);
+    uvOffset -= vec2(shear.x / max(uAspect, 0.001), shear.y) * pressure * sw.w;
+    shockHighlight += pressure * params.y * smoothstep(-0.24, 0.45, profile);
   }
 
   vec2 sampleUv = clamp(vUv + uvOffset, vec2(0.0005), vec2(0.9995));

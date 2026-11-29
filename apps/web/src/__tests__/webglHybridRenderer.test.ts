@@ -660,7 +660,48 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
     renderer.dispose();
   });
 
-  it('tracks up to 4 radial shockwave UV rings, decays KO chromatic punch over ~180ms, and gates vignette', () => {
+  it('keeps the direction of each KO at a shared impact and merges its point-only sound and FX', () => {
+    const target = createSpecMockCanvas();
+    const renderer = new HybridWebGL2ArenaRenderer(target.canvas, {
+      sceneCanvas: createSpecMockCanvas().canvas,
+    });
+    const ko = {
+      k: 'ko_burst',
+      x: 45,
+      y: -20,
+      vx: -3,
+      vy: 4,
+      radius: 22,
+      color: '#F4C430',
+      role: 'hero',
+      deathStyle: 'blast_cannon',
+    } as const;
+    const opposed = { ...ko, vx: 3, vy: -4 };
+    expect(hashSensoryEvents([ko])).not.toBe(hashSensoryEvents([opposed]));
+    const events: SensoryEvent[] = [
+      { k: 'fx', preset: 'shockwave', x: ko.x, y: ko.y },
+      ko,
+      { k: 'sfx', id: 'bomb_explode', x: ko.x, y: ko.y },
+      opposed,
+      { k: 'fx', preset: 'shockwave', x: ko.x + 40, y: ko.y },
+    ];
+    renderer.render(makeSnapshot({ tick: 99, events }), 3000, 1 / 60, 'p1');
+    expect(target.glTracker.uniforms.get('uShockwaveCount')).toBe(3);
+    const origins = target.glTracker.uniforms.get('uShockwaves') as Float32Array;
+    const axes = target.glTracker.uniforms.get('uShockwaveParams') as Float32Array;
+    expect(origins[0]).toBe(origins[4]);
+    expect(origins[1]).toBe(origins[5]);
+    expect(origins[8]).toBeGreaterThan(origins[0]!);
+    expect(axes[2]).toBeCloseTo(-0.6);
+    expect(axes[3]).toBeCloseTo(-0.8);
+    expect(axes[6]).toBeCloseTo(0.6);
+    expect(axes[7]).toBeCloseTo(0.8);
+    expect(axes[10]).toBe(0);
+    expect(axes[11]).toBe(1);
+    renderer.dispose();
+  });
+
+  it('tracks up to four directional impact fronts, decays KO chromatic punch over ~180ms, and gates vignette', () => {
     const target = createSpecMockCanvas();
     const scene = createSpecMockCanvas();
     const renderer = new HybridWebGL2ArenaRenderer(target.canvas, { sceneCanvas: scene.canvas });
@@ -703,7 +744,7 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
     }
     expect(renderer.getChromaStrength()).toBe(0);
 
-    // Advance past shockwave lifetime (~450ms total): all rings expire
+    // Advance past the lifetime of every impact front (~450ms total).
     for (let i = 0; i < 6; i++) {
       renderer.render(calmSnap, 3350 + i * 50, 0.05, 'p1');
     }
@@ -889,11 +930,14 @@ describe('Hybrid WebGL2 Compositor & Hardware-Tier Renderer Factory', () => {
     expect(() => hybrid.render(null, 1000, 1 / 60, null)).not.toThrow();
 
     // Local ultimate feedback spawns burst light, sparks, shockwave, and chromatic punch
-    hybrid.triggerLocalUltimateFeedback?.(1, '#F4C430');
+    hybrid.triggerLocalUltimateFeedback?.(-1, '#F4C430');
     hybrid.render(makeSnapshot({ tick: 88, events: [] }), 1016, 1 / 60, 'p1');
     expect(hybrid.getActiveLightCount()).toBeGreaterThanOrEqual(1);
     expect(hybrid.getActiveSparkCount()).toBeGreaterThanOrEqual(20);
     expect(hybrid.getActiveShockwaveCount()).toBe(1);
+    const axes = target.glTracker.uniforms.get('uShockwaveParams') as Float32Array;
+    expect(axes[2]).toBe(-1);
+    expect(axes[3]).toBeCloseTo(0);
     expect(hybrid.getChromaStrength()).toBeGreaterThan(0.005);
     hybrid.dispose();
   });

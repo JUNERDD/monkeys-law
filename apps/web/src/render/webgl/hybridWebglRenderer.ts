@@ -254,7 +254,7 @@ export class HybridWebGL2ArenaRenderer implements ArenaRenderer {
     this.syncSparkBudget();
     const a = this.resolveLocalAnchor();
     this.instancedBatch.triggerLocalBurst(a.x + facing * 22, a.y, color, true);
-    this.postProcess.spawnShockwave(a.x, a.y, 0.4, 0.36, 0.03, 0.05, 0.52);
+    this.postProcess.spawnShockwave(a.x, a.y, 0.4, 0.36, 0.03, 0.05, 0.52, facing, 0);
     this.postProcess.triggerChromaticPunch(0.008);
   }
 
