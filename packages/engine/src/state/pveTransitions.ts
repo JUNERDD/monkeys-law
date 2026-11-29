@@ -24,6 +24,7 @@ import {
   reviveDownedHeroesOnWaveClear,
   setupPveHeroesForMission,
   startMissionCutsceneTrigger,
+  startPveWave,
   type PersistentCampaignProgress,
 } from '../sim/pve.js';
 import { resetArenaAndWorldTransientState, type WorldState } from '../sim/world.js';
@@ -167,24 +168,18 @@ export function enterPveWaveIntro(ctx: PveTransitionContext, waveIndex: number):
   ctx.markRoomStateDirty();
 }
 
-export function enterPveWaveClear(ctx: PveTransitionContext): void {
+export function startNextPveWave(ctx: PveTransitionContext, waveIndex: number): void {
   const world = ctx.world;
-  const from = world.phase;
   ctx.clearPveAsyncEpochs();
-  cleanupPveEnemyHazards(world);
   reviveDownedHeroesOnWaveClear(world);
-  world.phase = 'WAVE_CLEAR';
-  ctx.roster.clampDisconnectGraceForCombat();
-  world.phaseTimeLeftSec = PVE_PHASE_DURATIONS.WAVE_CLEAR;
+  world.round = waveIndex;
+  world.roundTick = 0;
+  world.phase = 'ROUND_ACTIVE';
+  world.phaseTimeLeftSec = 0;
   world.koBeatTimer = null;
-
-  ctx.pendingSensoryEvents.push({ k: 'sfx', id: 'fanfare' });
-  ctx.pendingSideEffects.push({
-    type: 'PHASE_CHANGED',
-    from,
-    to: 'WAVE_CLEAR',
-    round: world.round,
-  });
+  ctx.rules.startRound();
+  ctx.pendingSideEffects.push({ type: 'PVE_WAVE_ADVANCED' });
+  startPveWave(world, waveIndex);
   ctx.markRoomStateDirty();
 }
 

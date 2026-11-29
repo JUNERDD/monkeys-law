@@ -100,8 +100,6 @@ export function startPveWave(world: WorldState, waveIndex: number): void {
       world.players.splice(i, 1);
       world.telemetry.byPlayer.delete(p.id);
       pve.mercyCourierId = null;
-    } else {
-      clearPlayerTransientInputs(p);
     }
   }
   for (let i = world.arena.props.length - 1; i >= 0; i--) {
@@ -311,6 +309,7 @@ export function startPveWave(world: WorldState, waveIndex: number): void {
     pushCoalescedShake(world, 0.55, 240);
   } else {
     startMissionCutsceneTrigger(world, 'wave_intro');
+    if (waveIndex > 1) return;
     world.events.push(
       { k: 'sfx', id: 'event_alert' },
       { k: 'voice', id: 'announce_wave_start' },

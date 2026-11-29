@@ -152,6 +152,12 @@ export function dispatchRoomSideEffects(
         break;
       }
 
+      case 'PVE_WAVE_ADVANCED': {
+        ctx.pveDirector.abortJobs('wave_advanced');
+        ctx.compileQueue.abortRoomBossJobs(ctx.roomId, 'wave_advanced');
+        break;
+      }
+
       case 'BREAKER_TRIPPED': {
         // RULE_EVICTED side effect is emitted alongside BREAKER_TRIPPED
         break;

@@ -109,8 +109,6 @@ export function createMatchSubsystems(opts: CreateMatchSubsystemsOptions): Match
   const wishFlow = new WishFlowManager({
     world: opts.world,
     getConfig: opts.getConfig,
-    modRuntime: opts.modRuntime,
-    quotaTracker: opts.quotaTracker,
     roster,
     rules,
     fallbackRuleProvider: opts.fallbackRuleProvider,

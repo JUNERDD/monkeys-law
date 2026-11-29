@@ -4,7 +4,7 @@ import type { WorldState } from '../sim/world.js';
 import {
   enterPveCampaignDefeat,
   enterPveChapterCompleteOrVictory,
-  enterPveWaveClear,
+  startNextPveWave,
   type PveTransitionContext,
 } from './pveTransitions.js';
 import { buildChronicleSummary, buildPveCombatTelemetry } from './pveWorldMap.js';
@@ -290,17 +290,21 @@ export function stepPveRoundActivePhase(
   if (!pve) {
     return;
   }
-  drainPveRuntimeSideEffects(ctx, epochs);
   ctx.syncPersistentFromWorld();
+  if (!pve.allHeroesWipedThisTick && !pve.waveClearedThisTick && ctx.world.phase !== 'WAVE_CLEAR') {
+    drainPveRuntimeSideEffects(ctx, epochs);
+    return;
+  }
+  // A request raised on the last tick belongs to the outgoing encounter.
+  pve.pendingEffects.length = 0;
+  pve.waveClearedThisTick = false;
   if (pve.allHeroesWipedThisTick) {
     pve.allHeroesWipedThisTick = false;
     enterPveCampaignDefeat(ctx);
-  } else if (pve.waveClearedThisTick) {
-    pve.waveClearedThisTick = false;
-    if (pve.stageStyle === 'belt_scroll' || pve.waveIndex >= pve.totalWaves) {
-      enterPveChapterCompleteOrVictory(ctx);
-    } else {
-      enterPveWaveClear(ctx);
-    }
+  } else if (pve.stageStyle === 'belt_scroll' || pve.waveIndex >= pve.totalWaves) {
+    enterPveChapterCompleteOrVictory(ctx);
+  } else {
+    startNextPveWave(ctx, pve.waveIndex + 1);
+    drainPveRuntimeSideEffects(ctx, epochs);
   }
 }
