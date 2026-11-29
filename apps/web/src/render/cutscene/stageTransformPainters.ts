@@ -1,40 +1,17 @@
 import { clamp } from '@monkeys-law/shared';
 import type { PackedPlayer } from '@monkeys-law/shared';
 import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
-import { drawCelFourPointStar } from '../mascot/celDetailPrimitives.js';
+import { fillSurfaceReflection, type SurfaceCurve } from '../props/materialReflection.js';
+export { drawCitadelBridgeSever, drawKeepGateWeld } from './stageGateAndBridge.js';
 
-export function drawKeepGateWeld(
-  ctx: CanvasRenderingContext2D,
-  p: number,
-  ox: number,
-  h: number,
-  t: number,
-): void {
-  const gx = clamp(ox, 90, 1200);
-  for (let i = 0; i < 3; i++) {
-    const drop = clamp((p - i * 0.14) / 0.35, 0, 1);
-    const by = h * (0.24 + i * 0.2) - (1 - drop) * 48;
-    ctx.fillStyle = '#475569';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 3.0;
-    ctx.beginPath();
-    ctx.roundRect(gx - 38, by, 76, 18, 4);
-    ctx.fill();
-    ctx.stroke();
-  }
-  ctx.strokeStyle = '#F97316';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(gx, h * 0.18);
-  ctx.lineTo(gx, h * (0.18 + p * 0.62));
-  ctx.stroke();
-  for (let i = 0; i < 6; i++) {
-    const a = t * 14 + i * 1.1;
-    const sx = gx + Math.cos(a) * (18 + i * 10);
-    const sy = h * (0.2 + p * 0.52) + Math.sin(a * 1.4) * 26;
-    drawCelFourPointStar(ctx, sx, sy, 5.5, i % 2 === 0 ? '#FEF08A' : '#F97316', 1.5);
-  }
-}
+const CLASH_SEAM: SurfaceCurve = [1, 0, 0, 0.5, -1, 1];
+const ICE_CRACKS = [
+  [-0.72, -0.62, -0.43, -0.28, -0.36, -0.1],
+  [-0.36, -0.1, -0.16, -0.11, 0.12, 0.19],
+  [0.12, 0.19, 0.23, 0.45, 0.64, 0.72],
+  [-0.36, -0.1, -0.5, 0.1, -0.65, 0.34],
+  [0.12, 0.19, 0.4, 0.17, 0.57, -0.04],
+] as const;
 
 export function drawCanopySapPurge(
   ctx: CanvasRenderingContext2D,
@@ -68,45 +45,20 @@ export function drawCanopySapPurge(
   ctx.lineWidth = 2.8;
   ctx.stroke();
 
-  for (let i = 0; i < 6; i++) {
-    const ly = ((i + 0.5) / 6) * h + Math.sin(t * 9 + i) * 14;
-    ctx.fillStyle = '#4ADE80';
+  for (let i = 0; i < 3; i++) {
+    const u = i === 0 ? 0.21 : i === 1 ? 0.56 : 0.78;
+    const lx = waveX + (1 - u) * u * 72 - u * u * 14;
+    const ly = -6 + (h + 12) * u;
+    const bend = Math.sin(t * 3.6 + i) * 3;
+    const length = 16 + (i % 2) * 9;
+    ctx.fillStyle = i === 1 ? '#90B779' : '#6CA47E';
     ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.0;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.ellipse(waveX - 18 - (i % 3) * 18, ly, 9, 4.5, -0.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-}
-
-export function drawCitadelBridgeSever(
-  ctx: CanvasRenderingContext2D,
-  p: number,
-  ox: number,
-  w: number,
-  h: number,
-): void {
-  const cx = clamp(ox, w * 0.2, w * 0.8);
-  ctx.globalAlpha = clamp(1 - p * 0.65, 0.25, 1);
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 12;
-  ctx.beginPath();
-  ctx.moveTo(cx + 120, 0);
-  ctx.lineTo(cx - 120, h);
-  ctx.stroke();
-  ctx.strokeStyle = '#FDE047';
-  ctx.lineWidth = 5;
-  ctx.stroke();
-
-  for (let i = 0; i < 6; i++) {
-    const fx = cx + (i - 2.5) * 44;
-    const fy = h * 0.35 + p * p * (h * 0.62) + (i % 2) * 26;
-    ctx.fillStyle = i % 2 === 0 ? '#E0F2FE' : '#FDE047';
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.roundRect(fx - 12, fy - 8, 24, 16, 3);
+    ctx.moveTo(lx, ly);
+    ctx.quadraticCurveTo(lx - 8, ly - 9 + bend, lx - length, ly - 7 + bend);
+    ctx.quadraticCurveTo(lx - 14, ly + 2.5 + bend, lx, ly);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
   }
@@ -120,26 +72,48 @@ export function drawGlacierOracleThaw(
 ): void {
   const cx = clamp(ox, 160, 1120);
   const cy = h * 0.48;
-  ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = 4.6;
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3 + 0.2;
-    const len = (40 + p * 180) * (i % 2 === 0 ? 1 : 0.78);
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
-    ctx.stroke();
-    ctx.strokeStyle = '#38BDF8';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 4.6;
-  }
-  ctx.strokeStyle = CANVAS_GOLD;
-  ctx.lineWidth = 3.0;
+  const size = Math.min(134, h * 0.223);
+  ctx.save();
+  ctx.translate(cx, cy);
+  // The frosted face thins as the rear blue stone becomes visible through the break.
+  ctx.globalAlpha *= 0.26 * (1 - p);
+  ctx.fillStyle = '#BBD3CB';
   ctx.beginPath();
-  ctx.arc(cx, cy, 24 + p * 68, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.moveTo(-size * 0.72, -size * 0.62);
+  ctx.lineTo(-size * 0.16, -size * 0.83);
+  ctx.lineTo(size * 0.53, -size * 0.58);
+  ctx.lineTo(size * 0.64, size * 0.72);
+  ctx.lineTo(-size * 0.43, size * 0.67);
+  ctx.lineTo(-size * 0.76, size * 0.18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.translate(cx, cy);
+  for (let i = 0; i < ICE_CRACKS.length; i++) {
+    const growth = clamp(p * 3.9 - i * 0.52 + 0.4, 0, 1);
+    if (growth <= 0) continue;
+    const [ax, ay, bx, by, ex, ey] = ICE_CRACKS[i]!;
+    const bend = Math.min(1, growth * 2);
+    ctx.strokeStyle = '#425B60';
+    ctx.lineWidth = i < 3 ? 3.3 : 1.8;
+    ctx.beginPath();
+    ctx.moveTo(ax * size, ay * size);
+    ctx.lineTo((ax + (bx - ax) * bend) * size, (ay + (by - ay) * bend) * size);
+    if (growth > 0.5) {
+      const tip = growth * 2 - 1;
+      ctx.lineTo((bx + (ex - bx) * tip) * size, (by + (ey - by) * tip) * size);
+    }
+    ctx.stroke();
+    ctx.fillStyle = i === 1 ? '#D5BE83' : '#C2E3DA';
+    ctx.beginPath();
+    ctx.moveTo(ax * size, ay * size - 1.2);
+    ctx.lineTo((ax + (bx - ax) * bend) * size, (ay + (by - ay) * bend) * size - 1.3);
+    ctx.lineTo((ax + (bx - ax) * bend * 0.6) * size, (ay + (by - ay) * bend * 0.6) * size - 3.3);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /**
@@ -153,11 +127,9 @@ export function drawSplitFrameClashChrome(
   leftActor: PackedPlayer | null,
   rightActor: PackedPlayer | null,
   alpha: number,
-  nowMs: number,
 ): void {
   const slantDx = Math.tan((18 * Math.PI) / 180) * height * 0.5;
   const cx = width * 0.5;
-  const t = nowMs * 0.001;
 
   ctx.save();
   ctx.lineJoin = 'round';
@@ -196,16 +168,9 @@ export function drawSplitFrameClashChrome(
   ctx.strokeStyle = CANVAS_GOLD;
   ctx.lineWidth = 4;
   ctx.stroke();
-  ctx.strokeStyle = '#FFFDF5';
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-
-  // Live 2-tone cel clash sparks bursting along the seam
-  for (let i = 0; i < 4; i++) {
-    const frac = 0.22 + i * 0.18;
-    const sx = cx + slantDx * (1 - frac * 2) + Math.sin(t * 22 + i * 2) * 8;
-    const sy = height * frac;
-    drawCelFourPointStar(ctx, sx, sy, 7 + (i % 2) * 3.5, i % 2 === 0 ? '#FEF08A' : '#FFFDF5', 1.8);
-  }
+  ctx.translate(cx, -12);
+  ctx.fillStyle = '#FFF0CB';
+  fillSurfaceReflection(ctx, CLASH_SEAM, slantDx, height + 24, alpha * 0.29, 3.5, 0.18);
+  fillSurfaceReflection(ctx, CLASH_SEAM, slantDx, height + 24, 0.82, 2.5, 0.09);
   ctx.restore();
 }

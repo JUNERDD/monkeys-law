@@ -9,6 +9,7 @@ import type {
 } from '@monkeys-law/shared';
 import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_FONT_BADGE, CEL_INK } from '../arenaTheme.js';
+import { prefersReducedMotion } from '../attractMode.js';
 import { isOutsideViewport, measureCachedTextWidth } from '../canvasRenderUtils.js';
 import { CEL_GROUND_SHADOW } from '../mascot/celArtStyle.js';
 import { drawTownPropShape, isTownAlcoveSealRadiating } from './townPropPainters.js';
@@ -25,6 +26,10 @@ export interface TownWorldRect {
 const PROMPT_PILL_H = 24;
 const PROMPT_KEYCAP_W = 28;
 const PROMPT_BADGE_TEXT = '[E]';
+
+function townPropTime(nowMs: number): number {
+  return prefersReducedMotion() ? 0 : nowMs * 0.001;
+}
 
 function getPropShadowRadii(kind: TownInteractivePropKind): readonly [number, number] {
   if (kind === 'curio_cart' || kind === 'rift_gate') return [38, 9];
@@ -114,7 +119,7 @@ export function computeActiveTownPropPromptRect(
     town,
     nearest,
     viewport,
-    nowMs * 0.001,
+    townPropTime(nowMs),
     locale,
   );
   return {
@@ -139,7 +144,7 @@ export function drawWalkableTownProps(
   nowMs: number,
   locale: 'en' | 'zh-CN',
 ): TownInteractivePropDef | null {
-  const time = nowMs * 0.001;
+  const time = townPropTime(nowMs);
   const plantedSealsCount = epochState?.plantedSeals.length ?? 0;
   const nearest = findNearestInteractableTownProp(town, cycleLayer, localPlayer);
 

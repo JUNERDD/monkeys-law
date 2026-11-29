@@ -1,45 +1,23 @@
 import { clamp } from '@monkeys-law/shared';
 import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
-import { drawCelFourPointStar } from '../mascot/celDetailPrimitives.js';
+import { fillSurfaceReflection, type SurfaceCurve } from '../props/materialReflection.js';
 
-function traceSeamRiftPath(
-  ctx: CanvasRenderingContext2D,
-  startX: number,
-  spanW: number,
-  baseY: number,
-  maxHalf: number,
-  waveAmp: number,
-  ampScale: number,
-  segs: number,
-  t: number,
-): void {
-  ctx.beginPath();
-  ctx.moveTo(startX, baseY);
-  for (let i = 1; i < segs; i++) {
-    const u = i / segs;
-    const taper = Math.sin(u * Math.PI);
-    const x = startX + spanW * u;
-    const wave = Math.sin(u * 9.5 + t * 8) * waveAmp * taper;
-    const jag = ((i & 1) === 0 ? -1 : 1) * (2.4 + (i % 3) * 1.2) * ampScale * taper;
-    ctx.lineTo(x, baseY + wave - maxHalf * taper + jag);
-  }
-  ctx.lineTo(startX + spanW, baseY);
-  for (let i = segs - 1; i >= 1; i--) {
-    const u = i / segs;
-    const taper = Math.sin(u * Math.PI);
-    const x = startX + spanW * u;
-    const wave = Math.sin(u * 9.5 + t * 8) * waveAmp * taper;
-    const jag = ((i & 1) === 0 ? 1 : -1) * (2.2 + ((i + 1) % 3) * 1.1) * ampScale * taper;
-    ctx.lineTo(x, baseY + wave + maxHalf * taper + jag);
-  }
-  ctx.closePath();
+const QUILL_EDGE: SurfaceCurve = [24, 0, -30, 0.5, 16, 1];
+const RIFT_SEGMENTS = 12;
+const RIFT_LIPS = [
+  [1, -1, '#B5814F', '#E6BB78'],
+  [5, 1, '#977B52', '#DFC38F'],
+  [8, -1, '#548984', '#A4CBB8'],
+] as const;
+
+function riftEdgeY(i: number, side: number, half: number, scale: number, t: number): number {
+  const u = i / RIFT_SEGMENTS;
+  const taper = Math.sin(u * Math.PI);
+  const tooth = ((i & 1) === 0 ? 1 : -1) * (2.2 + ((i + (side > 0 ? 1 : 0)) % 3));
+  return (Math.sin(u * 9.5 + t * 8) * 7.5 * scale + side * (half + tooth * scale)) * taper;
 }
 
-/**
- * Hand-inked 2D cel-vector torn-vellum rift fissure replacing flat orange/teal bands.
- * Zero per-frame gradients; strictly uses translucent warm parchment contours and
- * muted amber/harbor-teal facets scaled cleanly for compact/mobile viewports.
- */
+/** Split lips of parchment catch amber and verdigris as the worldline opens. */
 export function drawWorldlineSeamRift(
   ctx: CanvasRenderingContext2D,
   p: number,
@@ -49,92 +27,57 @@ export function drawWorldlineSeamRift(
 ): void {
   const env = Math.sin(p * Math.PI);
   if (env <= 0.02) return;
-
-  const isCompact = h <= 500 || w <= 900;
-  const ampScale = isCompact ? 0.6 : 1.0;
-  const segs = 12;
-  const baseY = h * (isCompact ? 0.36 : 0.42);
-  const waveAmp = 7.5 * ampScale;
-  const maxHalf = (4.5 + env * 8.5) * ampScale * (0.86 + Math.sin(t * 14) * 0.14);
-  const startX = w * 0.04;
-  const spanW = w * 0.92;
-
+  const compact = h <= 500 || w <= 900;
+  const scale = compact ? 0.6 : 1;
+  const half = (4.5 + env * 8.5) * scale * (0.86 + Math.sin(t * 7) * 0.14);
+  const step = (w * 0.92) / RIFT_SEGMENTS;
   ctx.save();
+  ctx.translate(w * 0.04, h * (compact ? 0.36 : 0.42));
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-
-  // Translucent warm torn-parchment core (kept <= 0.55 alpha so lane props read cleanly behind)
-  ctx.globalAlpha = clamp(env * 0.44, 0, 0.48);
-  traceSeamRiftPath(ctx, startX, spanW, baseY, maxHalf, waveAmp, ampScale, segs, t);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  for (let i = 1; i < RIFT_SEGMENTS; i++) {
+    ctx.lineTo(i * step, riftEdgeY(i, -1, half, scale, t));
+  }
+  ctx.lineTo(RIFT_SEGMENTS * step, 0);
+  for (let i = RIFT_SEGMENTS - 1; i > 0; i--) {
+    ctx.lineTo(i * step, riftEdgeY(i, 1, half, scale, t));
+  }
+  ctx.closePath();
+  ctx.globalAlpha = env * 0.44;
   ctx.fillStyle = '#EFE3CC';
   ctx.fill();
-
-  // Subtle amber (left) vs harbor-teal (right) cel facet slivers nestled INSIDE the tear
-  const midX = w * 0.5;
-  ctx.globalAlpha = clamp(env * 0.5, 0, 0.52);
-  ctx.fillStyle = '#D97706';
-  ctx.beginPath();
-  ctx.moveTo(startX + spanW * 0.08, baseY);
-  ctx.lineTo(midX - 6, baseY - maxHalf * 0.5);
-  ctx.lineTo(midX - 18, baseY + maxHalf * 0.42);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = '#2D8A84';
-  ctx.beginPath();
-  ctx.moveTo(startX + spanW * 0.92, baseY);
-  ctx.lineTo(midX + 6, baseY + maxHalf * 0.5);
-  ctx.lineTo(midX + 18, baseY - maxHalf * 0.42);
-  ctx.closePath();
-  ctx.fill();
-
-  // Crisp warm-ink torn edges + crackling inner amber lightning spine
-  ctx.globalAlpha = clamp(env * 0.78, 0, 0.8);
+  ctx.globalAlpha = env * 0.76;
   ctx.strokeStyle = CEL_INK;
-  ctx.lineWidth = isCompact ? 2.2 : 2.6;
-  traceSeamRiftPath(ctx, startX, spanW, baseY, maxHalf, waveAmp, ampScale, segs, t);
+  ctx.lineWidth = compact ? 2.2 : 2.6;
   ctx.stroke();
 
-  // Inner gold-amber fracture arc
-  ctx.strokeStyle = CANVAS_GOLD;
-  ctx.lineWidth = isCompact ? 1.6 : 1.9;
-  ctx.beginPath();
-  ctx.moveTo(startX + 16, baseY);
-  for (let i = 1; i < segs; i++) {
-    const u = i / segs;
-    const taper = Math.sin(u * Math.PI);
-    const x = startX + spanW * u;
-    const y =
-      baseY + Math.sin(u * 9.5 + t * 8) * waveAmp * taper + ((i & 1) === 0 ? -2 : 2) * ampScale;
-    ctx.lineTo(x, y);
-  }
-  ctx.lineTo(startX + spanW - 16, baseY);
-  ctx.stroke();
-
-  // Short organic lightning crack forks & golden cel sparks along the rift
-  for (let i = 0; i < 5; i++) {
-    const u = 0.16 + i * 0.17;
-    const sx = startX + spanW * u;
-    const dir = (i & 1) === 0 ? -1 : 1;
-    const sy = baseY + Math.sin(u * 9.5 + t * 8) * waveAmp;
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = isCompact ? 1.8 : 2.0;
+  for (const [i, side, pigment, edge] of RIFT_LIPS) {
+    const x = i * step;
+    const y0 = riftEdgeY(i, side, half, scale, t);
+    const y1 = riftEdgeY(i + 1, side, half, scale, t);
+    const y2 = riftEdgeY(i + 2, side, half, scale, t);
+    const fold = side * half * Math.sin(((i + 1) / RIFT_SEGMENTS) * Math.PI);
+    ctx.globalAlpha = env * 0.79;
+    ctx.fillStyle = pigment;
     ctx.beginPath();
-    ctx.moveTo(sx, sy + dir * 3 * ampScale);
-    ctx.lineTo(sx + dir * 9 * ampScale, sy + dir * (12 + (i % 2) * 6) * ampScale);
-    ctx.lineTo(sx + dir * 18 * ampScale, sy + dir * (18 + (i % 3) * 4) * ampScale);
-    ctx.stroke();
-
-    drawCelFourPointStar(
-      ctx,
-      sx + Math.sin(t * 15 + i * 1.9) * 8 * ampScale,
-      sy + dir * (10 + (i % 2) * 7) * ampScale,
-      (3.6 + (i % 2) * 1.8) * (isCompact ? 0.8 : 1),
-      i % 2 === 0 ? '#FEF08A' : '#F59E0B',
-      1.3,
-    );
+    ctx.moveTo(x, y0);
+    ctx.lineTo(x + step, y1);
+    ctx.lineTo(x + 2 * step, y2);
+    ctx.lineTo(x + step * 1.16, y1 + (y2 - y1) * 0.16 - fold * 0.88);
+    ctx.closePath();
+    ctx.fill();
+    const travel = 0.18 + 0.13 * Math.sin(t * 2.4 + i);
+    ctx.globalAlpha = env * 0.84;
+    ctx.fillStyle = edge;
+    ctx.beginPath();
+    ctx.moveTo(x + step * travel, y0 + (y1 - y0) * travel);
+    ctx.lineTo(x + step, y1);
+    ctx.lineTo(x + step * 0.83, y0 + (y1 - y0) * 0.83 - fold * 0.36);
+    ctx.closePath();
+    ctx.fill();
   }
-
   ctx.restore();
 }
 
@@ -196,16 +139,10 @@ export function drawVeilParchmentWipe(
   ctx.strokeStyle = CANVAS_GOLD;
   ctx.lineWidth = 4.2;
   ctx.stroke();
-  ctx.strokeStyle = '#FFFDF5';
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-
-  // Hand-inked golden quill sparks trailing off the sweep
-  for (let i = 0; i < 4; i++) {
-    const fy = h * (0.18 + i * 0.21);
-    const fx = sweepX - 10 + (i % 2 === 0 ? 14 : -8);
-    drawCelFourPointStar(ctx, fx, fy, 4.5 + (i % 2) * 2, '#FEF08A', 1.4);
-  }
+  ctx.translate(sweepX, -10);
+  ctx.fillStyle = '#F8DE9F';
+  fillSurfaceReflection(ctx, QUILL_EDGE, 1, h + 20, p, 3.7, 0.29);
+  fillSurfaceReflection(ctx, QUILL_EDGE, 1, h + 20, 0.86 - p * 0.18, 2.6, 0.09);
   ctx.restore();
 }
 
@@ -221,19 +158,15 @@ export function drawCornerParchmentFractures(
   t: number,
 ): void {
   const reach = 30 + pct * 48;
-  const corners: readonly [number, number, number, number][] = [
-    [0, 0, 1, 1],
-    [w, 0, -1, 1],
-    [0, h, 1, -1],
-    [w, h, -1, -1],
-  ];
-
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  for (let c = 0; c < corners.length; c++) {
-    const [cx, cy, dx, dy] = corners[c]!;
+  for (let c = 0; c < 4; c++) {
+    const dx = (c & 1) === 0 ? 1 : -1;
+    const dy = c < 2 ? 1 : -1;
+    const cx = dx > 0 ? 0 : w;
+    const cy = dy > 0 ? 0 : h;
     const pulse = 0.85 + Math.sin(t * 7 + c * 1.7) * 0.15;
     const r = reach * pulse;
 
@@ -261,30 +194,16 @@ export function drawCornerParchmentFractures(
     ctx.lineTo(cx + dx * r * 0.3, cy + dy * r * 0.7);
     ctx.stroke();
 
-    ctx.strokeStyle = c % 2 === 0 ? CANVAS_GOLD : '#F5EDE0';
-    ctx.lineWidth = 1.25;
-    ctx.stroke();
-
-    // Short comic speed-corner framing strokes hugging the outer margin
-    ctx.globalAlpha = clamp(pct * 0.42, 0.08, 0.44);
-    ctx.strokeStyle = CEL_INK;
-    ctx.lineWidth = 1.8;
+    // Only the lifted lip of each tear reflects light.
+    const fold = 0.42 + Math.sin(t * 2.1 + c) * 0.08;
+    ctx.globalAlpha = pct * (c === 2 ? 0.49 : 0.67);
+    ctx.fillStyle = (c & 1) === 0 ? '#D2AC70' : '#E3D3B6';
     ctx.beginPath();
-    ctx.moveTo(cx + dx * r * 0.82, cy + dy * 8);
-    ctx.lineTo(cx + dx * r * 1.28, cy + dy * 8);
-    ctx.moveTo(cx + dx * 8, cy + dy * r * 0.76);
-    ctx.lineTo(cx + dx * 8, cy + dy * r * 1.16);
-    ctx.stroke();
+    ctx.moveTo(cx + dx * r * 0.42, cy + dy * r * 0.28);
+    ctx.lineTo(cx + dx * r * 0.74, cy + dy * r * 0.46);
+    ctx.lineTo(cx + dx * r * (0.42 + 0.32 * fold), cy + dy * (r * (0.28 + 0.18 * fold) + 2.2));
+    ctx.closePath();
+    ctx.fill();
   }
-
-  // Two subtle floating amber parchment sparks tucked along outer left/right edges
-  if (pct > 0.22) {
-    ctx.globalAlpha = clamp(pct * 0.7, 0.18, 0.72);
-    const syL = h * (0.28 + Math.sin(t * 2.1) * 0.06);
-    const syR = h * (0.68 + Math.cos(t * 1.9) * 0.06);
-    drawCelFourPointStar(ctx, 22, syL, 4.0, '#FEF08A', 1.3);
-    drawCelFourPointStar(ctx, w - 22, syR, 4.0, CANVAS_GOLD, 1.3);
-  }
-
   ctx.restore();
 }

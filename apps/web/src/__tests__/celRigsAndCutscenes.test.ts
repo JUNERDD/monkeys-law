@@ -876,6 +876,87 @@ describe('M2 Cel Rigs, Challengers, Awakening, M1 Cutscenes & M3 Walkable Towns'
       expect(seamBundle.fillStyles).not.toContain('#22D3EE');
       expect(seamBundle.fillStyles).not.toContain('#F43F5E');
     });
+
+    it('heats each gate joint after its bolt seats and lets the weld cool at the end of the cue', () => {
+      const hotJoints = (progress: number) => {
+        const { ctx } = createMockCtx();
+        const points: number[][] = [];
+        let start: number[] = [];
+        vi.mocked(ctx.moveTo).mockImplementation((x, y) => {
+          start = [x, y];
+        });
+        vi.mocked(ctx.fill).mockImplementation(() => {
+          if (ctx.fillStyle === '#FFF0BB') points.push(start);
+        });
+        drawStageTransformVfx(ctx, 'keep_gate_weld', progress, 640, 1280, 720, 1500);
+        return points;
+      };
+      expect(hotJoints(0.25)).toEqual([]);
+      for (const [progress, boltTop] of [
+        [0.43, 0.24],
+        [0.65, 0.44],
+        [0.89, 0.64],
+      ] as const) {
+        const hit = hotJoints(progress);
+        expect(hit).toHaveLength(1);
+        expect(Math.abs(hit[0]![0]! - 640)).toBeLessThan(4);
+        expect(hit[0]![1]).toBeGreaterThanOrEqual(720 * boltTop);
+        expect(hit[0]![1]).toBeLessThan(720 * boltTop + 18);
+      }
+      expect(hotJoints(1)).toEqual([]);
+    });
+
+    it('strikes the projected edge of the intact bridge and releases the chips after the cut begins', () => {
+      const camera = new ArenaCamera();
+      camera.resize(1280, 720);
+      camera.camWorldX = 8550;
+      camera.camWorldY = 120;
+      camera.activeScale = 1.25;
+      const span = {
+        ...makeArena().platforms[0]!,
+        id: 'belt_elev_z4_0',
+        x: 8420,
+        y: 74,
+        w: 240,
+        h: 20,
+      };
+      const snap = makeSnapshot({
+        arena: makeArena({
+          platforms: [{ ...span, id: 'near', styleTag: 'catwalk', x: 8648, state: 'broken' }, span],
+        }),
+        pveState: makePveState({
+          missionId: 'ch3_sky_citadel',
+          activeCutscene: {
+            scriptId: 'beat_ch4_c1_bridge_sever',
+            elapsedTicks: 9,
+            skippable: true,
+            mode: 'micro_cutscene',
+          },
+        }),
+      });
+      const frame = (tick: number) => {
+        const { ctx } = createMockCtx();
+        expect(drawActiveCutsceneTransforms(ctx, camera, snap, tick, 1000)).toBe(1);
+        return vi.mocked(ctx.translate).mock.calls;
+      };
+      expect(frame(0)).toHaveLength(0);
+      const firstChip = frame(9);
+      expect(firstChip).toHaveLength(1);
+      const edge = camera.worldToScreen(span.x + span.w / 2, span.y - span.h / 2, {
+        left: 0,
+        top: 0,
+      });
+      expect(Math.abs(firstChip[0]![0] - edge.x)).toBeLessThan(10);
+      expect(Math.abs(firstChip[0]![1] - edge.y)).toBeLessThan(15);
+      const falling = frame(60);
+      expect(falling.length).toBeGreaterThan(1);
+      expect(falling[0]![1]).toBeGreaterThan(edge.y + 100);
+      camera.camWorldX += 80;
+      camera.camWorldY -= 32;
+      const panned = frame(60);
+      expect(panned[0]![0] - falling[0]![0]).toBeCloseTo(-100);
+      expect(panned[0]![1] - falling[0]![1]).toBeCloseTo(40);
+    });
   });
 
   describe('M3 Walkable 2.5D Sanctuary Towns & INV-4 Secret Alcove Dormancy', () => {

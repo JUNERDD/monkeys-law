@@ -8,6 +8,7 @@ import {
   strokeCelContour,
 } from '../mascot/celDetailPrimitives.js';
 import { getFacadeFill } from './townArchitectureDetails.js';
+import { drawLanternGlass } from './townLanternGlass.js';
 import {
   drawChimneyWithSmoke,
   drawRecessedDoorway,
@@ -41,16 +42,9 @@ export function drawCutawayInterior(
   ctx.fillRect(zone.x, topY + zone.height * 0.58, zone.width, zone.height * 0.42);
   drawCelWoodGrain(ctx, zone.x + 8, topY + zone.height * 0.6, zone.width - 16, 40, 3);
 
-  // Warm hearth fireplace / boiler furnace glow pool
+  // Firelight catches the throat of the hearth and the bevel of the stone sill.
   const hx = zone.x + zone.width * 0.22;
   const hy = groundY - 46;
-  ctx.fillStyle = isBoiler ? '#EA580C' : '#F5D68A';
-  ctx.globalAlpha = 0.22;
-  ctx.beginPath();
-  ctx.ellipse(hx + 22, hy + 22, 68, 48, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 2.6;
   ctx.fillStyle = '#57524E';
@@ -60,9 +54,32 @@ export function drawCutawayInterior(
   ctx.beginPath();
   ctx.roundRect(hx + 9, hy + 14, 28, 32, [10, 10, 0, 0]);
   ctx.fill();
-  ctx.fillStyle = isBoiler ? '#F97316' : '#F59E0B';
+  ctx.fillStyle = isBoiler ? '#BE6948' : '#C1834D';
   ctx.beginPath();
-  ctx.arc(hx + 23, hy + 38, 10, Math.PI, 0);
+  ctx.moveTo(hx + 10, hy + 43);
+  ctx.quadraticCurveTo(hx + 9, hy + 26, hx + 14, hy + 20);
+  ctx.quadraticCurveTo(hx + 13, hy + 35, hx + 17, hy + 39);
+  ctx.quadraticCurveTo(hx + 19, hy + 29, hx + 24, hy + 26);
+  ctx.quadraticCurveTo(hx + 22, hy + 34, hx + 26, hy + 36);
+  ctx.quadraticCurveTo(hx + 32, hy + 31, hx + 31, hy + 25);
+  ctx.quadraticCurveTo(hx + 39, hy + 34, hx + 34, hy + 43);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#F2C984';
+  ctx.beginPath();
+  ctx.moveTo(hx + 15, hy + 43);
+  ctx.quadraticCurveTo(hx + 21, hy + 39, hx + 22, hy + 34);
+  ctx.quadraticCurveTo(hx + 23, hy + 42, hx + 32, hy + 39);
+  ctx.lineTo(hx + 30, hy + 43);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#A47B58';
+  ctx.beginPath();
+  ctx.moveTo(hx + 5, hy + 43);
+  ctx.lineTo(hx + 40, hy + 43);
+  ctx.lineTo(hx + 31, hy + 45);
+  ctx.lineTo(hx + 8, hy + 45);
+  ctx.closePath();
   ctx.fill();
 
   // Stocked timber wall shelf + cel potion/tea bottles
@@ -114,11 +131,7 @@ export function drawCutawayInterior(
     ctx.moveTo(lx, topY);
     ctx.lineTo(lx, topY + 20);
     ctx.stroke();
-    ctx.fillStyle = '#F5D68A';
-    ctx.beginPath();
-    ctx.roundRect(lx - 5, topY + 20, 10, 12, 3);
-    ctx.fill();
-    strokeCelContour(ctx, 1.8);
+    drawLanternGlass(ctx, lx - 5, topY + 20, 10, 12, 0.7);
   }
   ctx.restore();
 

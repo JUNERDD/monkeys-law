@@ -1,7 +1,6 @@
 import type { TownCycleLayer, TownInteractivePropKind } from '@monkeys-law/shared';
 import { CEL_INK } from '../arenaTheme.js';
 import {
-  drawCelFourPointStar,
   drawCelGemFacets,
   drawCelHighlightRim,
   drawCelInkHatching,
@@ -9,6 +8,7 @@ import {
   drawCelRivetRow,
   strokeCelContour,
 } from '../mascot/celDetailPrimitives.js';
+import { fillSurfaceReflection, type SurfaceCurve } from '../props/materialReflection.js';
 import {
   drawAnvilProp,
   drawCauldronProp,
@@ -30,6 +30,10 @@ const SEAL_BEAM_COLORS = [
   '#F97316',
   '#A855F7',
 ] as const;
+
+const STELE_GEM_EDGE: SurfaceCurve = [-6.8, -54, -5.3, -58.6, -0.6, -60.3];
+const GATE_INNER_EDGE: SurfaceCurve = [-21.4, -47, -21.6, -62.1, -6.3, -68.7];
+const GATE_JAMB_EDGE: SurfaceCurve = [23.2, -45, 24, -27, 23.3, -11];
 
 /**
  * Enforces INV-4 (Blind-Spot Dormancy): planted Sovereign Seals in `secret_alcove` stay
@@ -80,14 +84,9 @@ function drawChronicleSteleProp(ctx: CanvasRenderingContext2D, time: number): vo
     ctx.stroke();
   }
 
-  ctx.save();
-  ctx.fillStyle = '#F5D68A';
-  ctx.globalAlpha = 0.22 + Math.sin(time * 3.5) * 0.08;
-  ctx.beginPath();
-  ctx.arc(0, -52, 14, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
   drawCelGemFacets(ctx, 0, -52, 8.5, 10, '#E6B84C', '#B88424', '#FFF3C4', 1.9);
+  ctx.fillStyle = '#FFEFBD';
+  fillSurfaceReflection(ctx, STELE_GEM_EDGE, 1, 1, 0.5 + Math.sin(time * 1.8) * 0.48, 2);
 }
 
 function drawRiftGateProp(
@@ -96,23 +95,25 @@ function drawRiftGateProp(
   cycleLayer: TownCycleLayer,
 ): void {
   const isAct5 = cycleLayer === 'act5_convergence';
-  const pulse = 0.76 + Math.sin(time * 4.2) * 0.14;
-  ctx.save();
-  ctx.fillStyle = isAct5 ? '#D99B38' : '#3E7A94';
-  ctx.globalAlpha = pulse;
+  const swell = Math.sin(time * 1.8);
+  ctx.fillStyle = isAct5 ? '#65503E' : '#344F5C';
   ctx.beginPath();
-  ctx.ellipse(0, -38, 22, 34, 0, 0, Math.PI * 2);
+  ctx.moveTo(-22, 1);
+  ctx.lineTo(-22, -48);
+  ctx.arc(0, -48, 22, Math.PI, 0);
+  ctx.lineTo(22, 1);
+  ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = isAct5 ? '#FDE68A' : '#A8DCEB';
+  ctx.fillStyle = isAct5 ? '#C48D48' : '#609195';
   ctx.beginPath();
-  ctx.ellipse(0, -38, 12, 22, 0, 0, Math.PI * 2);
+  ctx.moveTo(-5, -69);
+  ctx.quadraticCurveTo(12 + swell * 4, -53, -2, -36);
+  ctx.quadraticCurveTo(-12 - swell * 3, -21, 6, 0);
+  ctx.lineTo(-1, 0);
+  ctx.quadraticCurveTo(-18 - swell * 2, -22, -7, -39);
+  ctx.quadraticCurveTo(3 + swell * 3, -55, -9, -68);
+  ctx.closePath();
   ctx.fill();
-  ctx.restore();
-
-  for (let i = 0; i < 2; i++) {
-    const a = time * 1.8 + i * Math.PI;
-    drawCelFourPointStar(ctx, Math.cos(a) * 9, -38 + Math.sin(a) * 14, 4.5, '#FFFDF5', 1.1);
-  }
 
   const traceArch = (): void => {
     ctx.beginPath();
@@ -148,6 +149,24 @@ function drawRiftGateProp(
   ctx.strokeRect(-43, -8, 24, 10);
   ctx.fillRect(19, -8, 24, 10);
   ctx.strokeRect(19, -8, 24, 10);
+  ctx.fillStyle = isAct5 ? '#9A8054' : '#64807D';
+  ctx.beginPath();
+  ctx.moveTo(-20, -1.6);
+  ctx.quadraticCurveTo(-1, -2.6, 19, -0.9);
+  ctx.lineTo(19, 1);
+  ctx.lineTo(-20, 1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = isAct5 ? '#F5D38C' : '#A4CDC4';
+  fillSurfaceReflection(ctx, GATE_INNER_EDGE, 1, 1, 0.5 + swell * 0.44, 3.2, 0.69);
+  fillSurfaceReflection(ctx, GATE_JAMB_EDGE, 1, 1, 0.5 - swell * 0.37, 2.5, 0.42);
+  ctx.fillStyle = '#E0B97B';
+  ctx.beginPath();
+  ctx.moveTo(-6.2, -86.9);
+  ctx.lineTo(-2.8, -86.9);
+  ctx.lineTo(-3.9, -75.4);
+  ctx.closePath();
+  ctx.fill();
 }
 
 function drawSecretAlcoveProp(
@@ -191,24 +210,30 @@ function drawSecretAlcoveProp(
   for (let i = 0; i < 6; i++) {
     const sx = -18 + (i % 3) * 18;
     const sy = i < 3 ? -39 : -22;
-    const planted = i < plantedSealsCount;
-    if (radiating && planted) {
-      const beamCol = SEAL_BEAM_COLORS[i] ?? '#FACC15';
+    if (radiating && i < plantedSealsCount) {
+      const beamCol = SEAL_BEAM_COLORS[i]!;
+      const sweep = Math.sin(time * 2.2 + i * 1.7);
+      const tipX = sx * 1.55 + (i < 3 ? -5 : 5) + sweep * 1.9;
+      const tipY = -147 + (i % 3) * 4 + sweep * 3;
       ctx.save();
-      ctx.globalAlpha = 0.42 + Math.sin(time * 7 + i) * 0.18;
+      ctx.globalAlpha *= 0.51 + sweep * 0.09;
       ctx.fillStyle = beamCol;
       ctx.beginPath();
-      ctx.moveTo(sx - 5, sy);
-      ctx.lineTo(sx - 3, -148);
-      ctx.lineTo(sx + 3, -148);
-      ctx.lineTo(sx + 5, sy);
+      ctx.moveTo(sx - 3.8, sy);
+      ctx.quadraticCurveTo(sx - 3.4, -78, tipX - 1.2, -101);
+      ctx.quadraticCurveTo(tipX + 2.4, -120, tipX, tipY);
+      ctx.quadraticCurveTo(tipX + 5, -120, tipX + 2.5, -98);
+      ctx.quadraticCurveTo(sx + 1.8, -66, sx + 3.4, sy);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
-      ctx.fillStyle = beamCol;
-    } else {
-      ctx.fillStyle = planted ? '#4C453E' : '#181412';
     }
+  }
+  for (let i = 0; i < 6; i++) {
+    const sx = -18 + (i % 3) * 18;
+    const sy = i < 3 ? -39 : -22;
+    ctx.fillStyle =
+      i < plantedSealsCount ? (radiating ? SEAL_BEAM_COLORS[i]! : '#4C453E') : CEL_INK;
     ctx.beginPath();
     ctx.arc(sx, sy, 5.5, 0, Math.PI * 2);
     ctx.fill();

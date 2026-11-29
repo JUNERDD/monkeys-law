@@ -263,7 +263,7 @@ export class StageCutsceneCameraController {
     ctx: CanvasRenderingContext2D,
     camera: ArenaCamera,
     frame: ServerSnapshot,
-    nowMs: number,
+    _nowMs: number,
     _locale: 'en' | 'zh-CN',
   ): void {
     const { width, height } = camera;
@@ -272,7 +272,7 @@ export class StageCutsceneCameraController {
     if (splitA > 0.02) {
       const leftActor = findCutsceneActor(frame.players, this.state.splitPrimaryId ?? undefined);
       const rightActor = findCutsceneActor(frame.players, this.state.splitSecondaryId ?? undefined);
-      drawSplitFrameClashChrome(ctx, width, height, leftActor, rightActor, splitA, nowMs);
+      drawSplitFrameClashChrome(ctx, width, height, leftActor, rightActor, splitA);
     }
 
     const lb = this.state.letterboxRatio;

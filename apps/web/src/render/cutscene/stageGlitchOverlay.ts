@@ -1,5 +1,5 @@
 import { clamp } from '@monkeys-law/shared';
-import type { ServerSnapshot, StageTransformKind } from '@monkeys-law/shared';
+import type { PackedPlatform, ServerSnapshot, StageTransformKind } from '@monkeys-law/shared';
 import type { ArenaCamera } from '../arena/arenaCamera.js';
 import { CANVAS_FONT_BADGE, CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
 import { resolveActiveStageBeatScript } from './stageCutsceneCamera.js';
@@ -27,6 +27,7 @@ export function drawStageTransformVfx(
   width: number,
   height: number,
   nowMs: number,
+  contactY?: number,
 ): void {
   const p = clamp(progress, 0, 1);
   const t = nowMs * 0.001;
@@ -42,7 +43,7 @@ export function drawStageTransformVfx(
       drawCanopySapPurge(ctx, p, width, height, t);
       break;
     case 'citadel_bridge_sever':
-      drawCitadelBridgeSever(ctx, p, originScreenX, width, height);
+      drawCitadelBridgeSever(ctx, p, originScreenX, width, height, contactY);
       break;
     case 'glacier_oracle_thaw':
       drawGlacierOracleThaw(ctx, p, originScreenX, height);
@@ -199,6 +200,27 @@ export function drawAmbientVeilGlitch(
   drawCornerParchmentFractures(ctx, width, height, pct, nowMs * 0.001);
 }
 
+function nearbyBridgeSpan(
+  platforms: readonly PackedPlatform[],
+  x: number,
+): PackedPlatform | undefined {
+  let nearest: PackedPlatform | undefined;
+  let nearestGap = Infinity;
+  for (const span of platforms) {
+    if (
+      span.state === 'broken' ||
+      (span.styleTag !== 'catwalk' && !span.id.startsWith('belt_elev_'))
+    )
+      continue;
+    const gap = Math.max(0, Math.abs(span.x - x) - span.w * 0.5);
+    if (gap <= span.w && gap < nearestGap) {
+      nearest = span;
+      nearestGap = gap;
+    }
+  }
+  return nearest;
+}
+
 /**
  * Evaluates and renders all active `stageTransform` cues for the running cutscene plus
  * maximum ambient `veilGlitchPct` across players.
@@ -220,11 +242,34 @@ export function drawActiveCutsceneTransforms(
       const elapsed = smoothTicks - cue.atTick;
       if (elapsed < 0 || elapsed > tf.durationTicks) continue;
       const progress = clamp(elapsed / Math.max(1, tf.durationTicks), 0, 1);
-      const originX =
+      let originX =
         tf.originX !== undefined
           ? camera.activeCenterX + (tf.originX - camera.camWorldX) * camera.activeScale
           : camera.width * 0.5;
-      drawStageTransformVfx(ctx, tf.kind, progress, originX, camera.width, camera.height, nowMs);
+      let contactY: number | undefined;
+      if (tf.kind === 'citadel_bridge_sever' && tf.originX !== undefined) {
+        const span = nearbyBridgeSpan(frame.arena.platforms, tf.originX);
+        if (span) {
+          const dx = clamp(tf.originX - span.x, -span.w * 0.5, span.w * 0.5);
+          const dy = -span.h * 0.5;
+          const cos = Math.cos(span.tilt ?? 0);
+          const sin = Math.sin(span.tilt ?? 0);
+          const wx = span.x + dx * cos - dy * sin;
+          const wy = span.y + dx * sin + dy * cos;
+          originX = camera.activeCenterX + (wx - camera.camWorldX) * camera.activeScale;
+          contactY = camera.activeCenterY + (wy - camera.camWorldY) * camera.activeScale;
+        }
+      }
+      drawStageTransformVfx(
+        ctx,
+        tf.kind,
+        progress,
+        originX,
+        camera.width,
+        camera.height,
+        nowMs,
+        contactY,
+      );
       rendered += 1;
     }
   }

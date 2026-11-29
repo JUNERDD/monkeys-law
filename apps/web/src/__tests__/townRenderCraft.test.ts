@@ -32,6 +32,7 @@ import {
   drawWalkableTownNpcs,
 } from '../render/town/townNpcLayer.js';
 import { drawTownPropShape } from '../render/town/townPropPainters.js';
+import { drawBracketLantern } from '../render/town/townStreetDetails.js';
 import {
   computeActiveTownPropPromptRect,
   drawWalkableTownProps,
@@ -422,7 +423,57 @@ describe('Walkable Town Canvas Craftsmanship', () => {
     expect(overlapsSibling).toBe(false);
   });
 
-  it('clips drawCutawayInterior strictly to (zone.x, groundY - zone.height, zone.width, zone.height) before drawing hearth glow', () => {
+  it('keeps bracket lamp emissions inside the glass on either side of a doorway', () => {
+    for (const dir of [-1, 1] as const) {
+      const { ctx } = createMockCtx();
+      drawBracketLantern(ctx, 50, 70, dir, 0.3);
+      const [x, y, w, h] = vi.mocked(ctx.roundRect).mock.calls[0]!;
+      const pane = vi.mocked(ctx.quadraticCurveTo).mock.calls;
+      expect(pane.length).toBeGreaterThan(0);
+      for (const [cx, cy, ex, ey] of pane) {
+        expect(Math.min(cx, ex)).toBeGreaterThanOrEqual(x);
+        expect(Math.max(cx, ex)).toBeLessThanOrEqual(x + w);
+        expect(Math.min(cy, ey)).toBeGreaterThanOrEqual(y);
+        expect(Math.max(cy, ey)).toBeLessThanOrEqual(y + h);
+      }
+      expect(ctx.arc).not.toHaveBeenCalled();
+      expect(ctx.ellipse).not.toHaveBeenCalled();
+    }
+  });
+
+  it('keeps the lit town portal and its interaction prompt steady under reduced motion', () => {
+    const oakhaven = getWalkableTownStage('town_oakhaven')!;
+    const gate = oakhaven.props.find((prop) => prop.kind === 'rift_gate')!;
+    const town = { ...oakhaven, props: [gate] };
+    const hero = makeHero(gate.x, town.groundY, gate.z);
+    const portal = (now: number) => {
+      const { ctx, fillStyles } = createMockCtx();
+      const focused = drawWalkableTownProps(
+        ctx,
+        town,
+        'act5_convergence',
+        undefined,
+        hero,
+        undefined,
+        now,
+        'en',
+      );
+      expect(focused?.propId).toBe(gate.propId);
+      expect(fillStyles).toContain('#F5D38C');
+      return {
+        light: vi.mocked(ctx.quadraticCurveTo).mock.calls,
+        prompt: vi.mocked(ctx.fillText).mock.calls,
+      };
+    };
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) });
+    try {
+      expect(portal(9750)).toEqual(portal(1250));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('clips the cutaway to its room before painting the fire in the hearth', () => {
     const cloister = getWalkableTownStage('town_starlight_cloister')!;
     const zone = cloister.cutaways[0]!;
     const groundY = cloister.groundY + cloister.minZ - 4;
@@ -436,8 +487,8 @@ describe('Walkable Town Canvas Craftsmanship', () => {
     ctxAny.clip = vi.fn(() => {
       order.push('clip');
     });
-    ctxAny.ellipse = vi.fn(() => {
-      order.push('ellipse');
+    ctxAny.fill = vi.fn(() => {
+      if (bundle.ctx.fillStyle === '#F2C984') order.push('fire');
     });
 
     drawCutawayInterior(bundle.ctx, zone, groundY);
@@ -446,9 +497,9 @@ describe('Walkable Town Canvas Craftsmanship', () => {
     const rectTag = `rect:${zone.x},${groundY - zone.height},${zone.width},${zone.height}`;
     const rectIdx = order.indexOf(rectTag);
     const clipIdx = order.indexOf('clip');
-    const ellipseIdx = order.indexOf('ellipse');
+    const fireIdx = order.indexOf('fire');
     expect(rectIdx).toBeGreaterThanOrEqual(0);
     expect(clipIdx).toBe(rectIdx + 1);
-    expect(ellipseIdx).toBeGreaterThan(clipIdx);
+    expect(fireIdx).toBeGreaterThan(clipIdx);
   });
 });
