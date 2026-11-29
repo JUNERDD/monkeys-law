@@ -284,9 +284,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .va-event-rail[data-layout='plaque'] i {
-    transition: width 150ms linear;
-  }
   .va-direction-sign {
     animation: va-direction-arrive 180ms ease-out;
   }
