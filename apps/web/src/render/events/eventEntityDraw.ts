@@ -305,7 +305,7 @@ export function drawEventOrModEntity(
         const groundOffsetY = rotateEmblem
           ? undefined
           : safeEnt.shape === 'column'
-            ? getColumnSurfaceOffset(safeEnt, halfH, laneY, scene)
+            ? getColumnSurfaceOffset(safeEnt, laneY, scene)
             : laneY === undefined
               ? undefined
               : laneY - safeY;

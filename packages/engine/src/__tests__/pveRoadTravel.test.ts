@@ -292,9 +292,9 @@ describe('campaign road travel', () => {
     ]);
     const suspendedY = floor - bolt.h! / 2 - 100;
     expect(discharge(suspendedY)).toEqual([
-      ['zap', bolt.x, suspendedY + 180],
-      ['lightning', bolt.x, suspendedY + 200],
-      ['shockwave', bolt.x, suspendedY + 220],
+      ['zap', bolt.x, suspendedY + bolt.h! / 2],
+      ['lightning', bolt.x, suspendedY + bolt.h! / 2],
+      ['shockwave', bolt.x, suspendedY + bolt.h! / 2],
     ]);
   });
 

@@ -7,10 +7,7 @@ import type { MapVisualTheme } from '../arenaTheme.js';
 // Material, Damage Ratio, Fracture & Ghost Helpers
 // ---------------------------------------------------------------------------
 
-/** The long collision floor on a belt stage is drawn as a depth-dependent road. */
-export function isBeltCollisionFloor(plat: PackedPlatform, groundY: number): boolean {
-  return plat.kind === 'solid' && Math.abs(plat.y - groundY) <= 48;
-}
+export { isBeltCollisionFloor } from '@monkeys-law/shared';
 
 export function resolvePlatformMaterial(
   plat: PackedPlatform,

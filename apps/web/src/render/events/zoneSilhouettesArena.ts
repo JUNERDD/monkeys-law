@@ -1,5 +1,5 @@
 import { CANVAS_GOLD, CEL_INK } from '../arenaTheme.js';
-import { traceEventFootprint, eventSurfaceY } from './eventFootprint.js';
+import { traceEventFootprint, magmaVentSurfaceY } from './eventFootprint.js';
 import type { ZoneSilhouetteDrawer } from './eventCommon.js';
 
 export { drawOverdriveBeaconZone } from './zoneBeaconDraw.js';
@@ -54,8 +54,7 @@ export const drawBlossomVortexZone: ZoneSilhouetteDrawer = (ctx, zctx) => {
 export const drawMagmaVentZone: ZoneSilhouetteDrawer = (ctx, z) => {
   const hw = z.isRectShape ? z.hw : z.r;
   const hh = z.isRectShape ? z.hh : z.r;
-  const floor = z.groundOffsetY;
-  const y = eventSurfaceY(hh, floor, hh * 0.32);
+  const y = magmaVentSurfaceY(z.zone, hh, z.groundOffsetY);
   const depth = Math.min(12, hh * 0.58);
   ctx.save();
   ctx.translate(0, y);

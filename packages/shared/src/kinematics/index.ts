@@ -1,4 +1,10 @@
 export {
+  getEventColumnEmissionOffset,
+  getEventColumnSurfaceOffset,
+  getLightningStormColumnCenterY,
+  isBeltCollisionFloor,
+} from './eventColumnSurface.js';
+export {
   computeBumperContact,
   createMutablePlatformAabb,
   fillPlatformAabb,

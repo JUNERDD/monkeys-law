@@ -20,8 +20,8 @@ export const drawMagmaGeyserSilhouette: ColumnSilhouetteDrawer = (
   const fixedColumn = ent.shape === 'column' && hasWorldBox(ent);
   const upright = fixedColumn || Math.abs(ent.rotation ?? 0) <= 0.0005;
   const grounded =
-    upright && groundOffsetY !== undefined && groundOffsetY >= -hh && groundOffsetY <= hh;
-  const source = grounded ? groundOffsetY : hh;
+    fixedColumn && groundOffsetY !== undefined && groundOffsetY >= -hh && groundOffsetY <= hh;
+  const source = grounded ? groundOffsetY : fixedColumn ? hh : 0;
   const h = source + hh;
   const tail = grounded && piercesPlatform ? hh - source : 0;
   if (h < 1 && tail < 1) return;

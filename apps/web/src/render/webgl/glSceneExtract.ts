@@ -1,8 +1,13 @@
-import { WEAPON_BY_ID } from '@monkeys-law/shared';
+import { getEventColumnEmissionOffset, WEAPON_BY_ID } from '@monkeys-law/shared';
 import type { MapPickupKind, PackedPlayer, ServerSnapshot } from '@monkeys-law/shared';
-import { beaconLampY, eventSurfaceY, hasWorldBox } from '../events/eventFootprint.js';
-import { getColumnSurfaceOffset } from '../events/eventColumnSurface.js';
+import { beaconLampY, magmaVentSurfaceY, hasWorldBox } from '../events/eventFootprint.js';
 import { inferZoneVisualKind } from '../events/eventVisualInference.js';
+import {
+  getHoldoutSupportY,
+  hasLivingBeacon,
+  holdoutEmitterY,
+  isHoldoutBeacon,
+} from '../events/holdoutBeaconSurface.js';
 
 export interface WorldToUvTransform {
   originX: number;
@@ -220,9 +225,8 @@ export function extractSnapshotLights(
     parseCssColorInto(ent.color, colorScratch, 1, 0.65, 0.25);
     const rad = Math.max(28, Math.min(105, Math.max(ent.radius * 1.85, (ent.w ?? 0) * 0.27)));
     let sourceY = ent.y + z;
-    if (ent.shape === 'column' && hasWorldBox(ent)) {
-      const hh = ent.h! * 0.5;
-      sourceY += getColumnSurfaceOffset(ent, hh, belt?.groundY, frame) ?? hh;
+    if (ent.shape === 'column') {
+      sourceY += getEventColumnEmissionOffset(ent, belt?.groundY, arena, frame.arenaEvents, zones);
     }
     const phase =
       ent.phase === 'telegraph'
@@ -245,13 +249,28 @@ export function extractSnapshotLights(
 
   for (let i = 0; i < zones.length && out.hasLightCapacity(); i++) {
     const zone = zones[i]!;
+    if (isHoldoutBeacon(zone)) {
+      const floor = getHoldoutSupportY(zone, arena, belt?.groundY);
+      const living = hasLivingBeacon(arena);
+      out.addLight(
+        zone.x,
+        holdoutEmitterY(zone, floor),
+        62,
+        living ? 0.52 : 1,
+        0.82,
+        living ? 0.55 : 0.42,
+        0.45,
+        t,
+      );
+      continue;
+    }
     const kind = inferZoneVisualKind(zone);
     if (kind !== 'overdrive_beacon' && kind !== 'magma_vent' && kind !== 'gravity_vortex') continue;
     const hh = hasWorldBox(zone) ? zone.h! * 0.5 : zone.radius;
     let sourceY = zone.y;
     if (kind === 'overdrive_beacon') sourceY += beaconLampY(hh);
     if (kind === 'magma_vent')
-      sourceY += eventSurfaceY(hh, belt ? belt.groundY - zone.y : undefined, hh * 0.32);
+      sourceY += magmaVentSurfaceY(zone, hh, belt ? belt.groundY - zone.y : undefined);
     const charge = zone.phase === 'telegraph' ? 0.16 + 0.2 * (zone.telegraphProgress ?? 0.5) : 0.42;
     const intensity = zone.phase === 'decay' ? charge * Math.min(1, zone.ttl) : charge;
     if (kind === 'overdrive_beacon') {

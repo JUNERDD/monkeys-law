@@ -1,5 +1,5 @@
 import { ZONE_MAX_ALPHA, clamp } from '@monkeys-law/shared';
-import type { PackedZone, ZoneVisualKind } from '@monkeys-law/shared';
+import type { PackedArena, PackedZone, ZoneVisualKind } from '@monkeys-law/shared';
 import type { WorldBounds } from '../arena/types.js';
 import { CANVAS_GOLD } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
@@ -7,6 +7,8 @@ import { fillEventMargins, hasWorldBox, traceEventFootprint } from './eventFootp
 import { drawCaptionPill, resolveCaption, safeFinite, safePositiveDim } from './eventCommon.js';
 import type { ZoneSilhouetteContext, ZoneSilhouetteDrawer } from './eventCommon.js';
 import { inferZoneVisualKind } from './eventVisualInference.js';
+import { drawHoldoutBeacon } from './holdoutBeaconDraw.js';
+import { isHoldoutBeacon } from './holdoutBeaconSurface.js';
 import {
   drawBlossomVortexZone,
   drawGenericZoneSilhouette,
@@ -85,8 +87,8 @@ function drawZoneTelegraph(ctx: CanvasRenderingContext2D, z: ZoneSilhouetteConte
 }
 
 /**
- * Draws any Arena Event or Mod Zone using bespoke cel silhouettes with zero per-frame
- * context/clone allocations while strictly respecting `globalAlpha <= ZONE_MAX_ALPHA` (`0.42`).
+ * Paints translucent event fields within ZONE_MAX_ALPHA. The campaign holdout has
+ * a solid, stage-mounted objective with separate marks on the surfaces it protects.
  */
 export function drawEventOrModZone(
   ctx: CanvasRenderingContext2D,
@@ -95,6 +97,8 @@ export function drawEventOrModZone(
   locale: 'en' | 'zh-CN' = 'en',
   viewport?: WorldBounds,
   beltGroundY?: number,
+  arena?: PackedArena,
+  reducedMotion = false,
 ): void {
   const safeRadius = safePositiveDim(zone.radius, 60, 12, 1600);
   const isRectShape = hasWorldBox(zone);
@@ -117,6 +121,16 @@ export function drawEventOrModZone(
   }
 
   const time = safeFinite(nowMs, 0) * 0.001;
+  if (
+    isHoldoutBeacon(zone) &&
+    Number.isFinite(zone.radius) &&
+    zone.radius > 0 &&
+    Number.isFinite(zone.x) &&
+    Number.isFinite(zone.y)
+  ) {
+    drawHoldoutBeacon(ctx, zone, reducedMotion ? 0 : time, arena, beltGroundY);
+    return;
+  }
   const visualKind = inferZoneVisualKind(zone);
   const phase = zone.phase ?? 'active';
   const safeTtl = Math.max(0, safeFinite(zone.ttl, 1));

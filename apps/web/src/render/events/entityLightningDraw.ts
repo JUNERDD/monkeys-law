@@ -262,7 +262,8 @@ export const drawLightningBoltSilhouette: ColumnSilhouetteDrawer = (
       upright && viewport && renderY !== undefined ? viewport.bottom - renderY : Infinity;
     const grounded =
       upright && groundOffsetY !== undefined && groundOffsetY >= -hh && groundOffsetY <= hh;
-    const tip = grounded ? groundOffsetY : hh;
+    // Old snapshots without a column box emit at the entity's center.
+    const tip = grounded ? groundOffsetY : fixedColumn ? hh : 0;
     // A clipped end has no impact or source. The view merely cuts through the discharge.
     const bottom = piercesPlatform ? hh : tip;
     const top = visibleColumnTop(hh, viewTop, bottom);

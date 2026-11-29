@@ -1,4 +1,4 @@
-import { DT, MAX_ENTITIES_PER_ROOM } from '@monkeys-law/shared';
+import { DT, MAX_ENTITIES_PER_ROOM, PVE_BEACON_GEOMETRY } from '@monkeys-law/shared';
 import type { MapPickupKind } from '@monkeys-law/shared';
 import { createEmptyTickPhysicsEvents, type TickPhysicsEvents } from '../combat.js';
 import { createStageItemEntity, getLandablePlatforms, getPlatformSurfaceYAtX } from '../maps.js';
@@ -109,7 +109,10 @@ function evaluateWaveEncounter(world: WorldState): void {
       for (let i = 0; i < world.players.length; i++) {
         const p = world.players[i];
         if (!p || p.lifecycle !== 'ALIVE') continue;
-        if (Math.hypot(p.x - pve.beaconX, p.y - pve.beaconY) <= 170 + p.radius) {
+        if (
+          Math.hypot(p.x - pve.beaconX, p.y - pve.beaconY) <=
+          PVE_BEACON_GEOMETRY.radius + p.radius
+        ) {
           if (p.team === 'heroes') heroesInRing += 1;
           else if (p.team === 'enemies') enemiesInRing += 1;
         }

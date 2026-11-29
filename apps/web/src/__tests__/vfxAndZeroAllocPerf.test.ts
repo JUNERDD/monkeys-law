@@ -1,4 +1,8 @@
-import { getPlatformSurfaceYAtX } from '@monkeys-law/shared';
+import {
+  MAGMA_GEYSER_GEOMETRY,
+  getLightningStormColumnCenterY,
+  getPlatformSurfaceYAtX,
+} from '@monkeys-law/shared';
 import type { PackedEntity, PackedPlatform, PackedZone, ServerSnapshot } from '@monkeys-law/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CanvasArenaRenderer } from '../render/arenaRenderer.js';
@@ -586,7 +590,7 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
       w: 84,
       h: 1000,
       x,
-      y: -190,
+      y: getLightningStormColumnCenterY(surface, 1000),
       vx: 0,
       vy: 0,
       radius: 42,
@@ -607,6 +611,7 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
           { ...deck, state: 'broken', y: 316 },
           { ...deck, x: 500, y: 319 },
           deck,
+          { ...deck, y: surface + 38 },
           plank,
         ],
       },
@@ -651,7 +656,12 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
         new Float32Array(3),
         { hasLightCapacity: () => true, addLight: light },
       );
-      return { ctx: mock.ctx, colors, lightY: light.mock.calls[0]?.[1] as number };
+      return {
+        ctx: mock.ctx,
+        colors,
+        lightY: light.mock.calls[0]?.[1] as number,
+        lightCalls: light.mock.calls,
+      };
     }
 
     const hit = renderColumn(stage);
@@ -670,30 +680,50 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
     const onPlatform = renderColumn(raised);
     expect(onPlatform.lightY).toBeCloseTo(surface + 44);
     expect(onPlatform.ctx.translate).toHaveBeenCalledWith(0, surface - lightning.y);
-    const onRoad = renderColumn({ ...raised, arenaEvents: [] });
+    const lowerBolt = { ...lightning, y: getLightningStormColumnCenterY(290, lightning.h!) };
+    const onRoad = renderColumn({
+      ...raised,
+      entities: [{ ...lowerBolt, z: 44 }],
+      arenaEvents: [],
+    });
     expect(onRoad.lightY).toBe(334);
     const radiusOnly = { ...lightning, ownerModId: 'custom', y: 286, w: undefined, h: undefined };
     const airEmitter = renderColumn({ ...raised, entities: [radiusOnly] });
     expect(airEmitter.lightY).toBe(286);
     expect(airEmitter.colors).not.toContain('#587384');
+    const legacyHalfHeight = Math.max(240, radiusOnly.radius * 8) / 2;
+    expect(airEmitter.ctx.translate).toHaveBeenCalledWith(0, -legacyHalfHeight);
+    expect(
+      airEmitter.ctx.quadraticCurveTo.mock.calls.some(
+        ([, , x, y]) => x === 0 && y === legacyHalfHeight,
+      ),
+    ).toBe(true);
 
     const later = renderColumn({ ...stage, arenaEvents: [] });
-    expect(later.lightY).toBe(290);
-    expect(later.ctx.translate).toHaveBeenCalledWith(0, 290 - lightning.y);
+    expect(later.lightY).toBeCloseTo(surface);
+    expect(later.ctx.translate).toHaveBeenCalledWith(0, surface - lightning.y);
+    const lower = renderColumn({ ...stage, entities: [lowerBolt] });
+    expect(lower.lightY).toBeCloseTo(290);
+    expect(lower.ctx.translate).toHaveBeenCalledWith(0, 290 - lowerBolt.y);
 
     const geyser: PackedEntity = {
       ...lightning,
       kind: 'arena_geyser',
       tag: 'magma_geyser',
       visualKind: 'magma_geyser',
-      h: 620,
-      y: surface - 300,
+      w: MAGMA_GEYSER_GEOMETRY.width,
+      h: MAGMA_GEYSER_GEOMETRY.height,
+      y: surface + MAGMA_GEYSER_GEOMETRY.columnOffsetY,
     };
+    const oldGeyser = { ...geyser, shape: undefined, w: undefined, h: undefined, y: 286 };
+    const oldPlume = renderColumn({ ...raised, entities: [oldGeyser] });
+    expect(oldPlume.lightY).toBe(oldGeyser.y);
+    expect(oldPlume.ctx.translate).toHaveBeenCalledWith(0, 0);
     const vent: PackedZone = {
       id: 'vent',
       ownerModId: '__engine__',
       x,
-      y: surface - 12,
+      y: surface + MAGMA_GEYSER_GEOMETRY.markerOffsetY,
       h: 34,
       w: 110,
       radius: 56,
@@ -706,9 +736,9 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
     };
     const ventScene = {
       ...stage,
-      arena: { ...stage.arena, platforms: [{ ...deck, y: surface + 17 }, plank] },
+      arena: { ...stage.arena, platforms: [{ ...deck, y: vent.y + deck.h / 2 }, plank] },
       entities: [geyser],
-      zones: [vent],
+      zones: [{ ...vent, id: 'lower-vent', y: vent.y + 90 }, vent],
       arenaEvents: [],
     };
     const eruption = renderColumn(ventScene);
@@ -716,6 +746,20 @@ describe('Combat VFX lifecycles, readability and render budgets', () => {
     expect(eruption.lightY).toBeCloseTo(surface);
     expect(eruption.ctx.translate).toHaveBeenCalledWith(0, surface - geyser.y);
     expect(eruption.colors).toContain('#CE7047');
+    // The actual marker shares the geyser's anchor even with a second vent at this x.
+    expect(eruption.lightCalls[2]?.[1]).toBeCloseTo(surface);
+    const marker = createMockCtx();
+    drawEventOrModZone(marker.typedCtx, vent, 1500, 'en');
+    expect(marker.ctx.translate).toHaveBeenCalledWith(0, -MAGMA_GEYSER_GEOMETRY.markerOffsetY);
+    const lostSupport = renderColumn({
+      ...ventScene,
+      arena: {
+        ...ventScene.arena,
+        platforms: [ventScene.arena.platforms[0]!, { ...plank, state: 'broken' }],
+      },
+    });
+    expect(lostSupport.lightY).toBeCloseTo(geyser.y + geyser.h! / 2);
+    expect(lostSupport.colors).not.toContain('#CE7047');
     const croppedVent = renderColumn(ventScene, {
       left: -100,
       right: 120,

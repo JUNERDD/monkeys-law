@@ -1,4 +1,4 @@
-import type { PackedEntity, PackedZone } from '@monkeys-law/shared';
+import { MAGMA_GEYSER_GEOMETRY, type PackedEntity, type PackedZone } from '@monkeys-law/shared';
 
 export const SKY_SOURCE_PADDING = 140;
 
@@ -16,6 +16,17 @@ export function visibleColumnTop(hh: number, viewTop: number, tip: number): numb
 
 export function eventSurfaceY(hh: number, floor: number | undefined, fallback: number): number {
   return floor !== undefined && Math.abs(floor) <= hh ? floor : fallback;
+}
+
+export function magmaVentSurfaceY(zone: PackedZone, hh: number, floor?: number): number {
+  const markerSurface = -MAGMA_GEYSER_GEOMETRY.markerOffsetY;
+  if (
+    zone.ownerModId === '__engine__' &&
+    (zone.tag === 'magma_vent' || zone.visualKind === 'magma_vent') &&
+    markerSurface <= hh
+  )
+    return markerSurface;
+  return eventSurfaceY(hh, floor, hh * 0.32);
 }
 
 export function beaconLampY(hh: number): number {

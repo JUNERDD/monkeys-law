@@ -3,6 +3,7 @@ import {
   MAX_STAGE_PROPS,
   MAX_ZONES_PER_ROOM,
   PROP_STATS,
+  PVE_BEACON_GEOMETRY,
   clamp,
   computeScaledBossMaxHp,
   computeScaledEnemyMaxHp,
@@ -10,12 +11,10 @@ import {
   getEnemyArchetype,
   getFighterDef,
   getPveScrollStage,
-} from '@monkeys-law/shared';
-import type {
-  CampaignMissionId,
-  DifficultyLevel,
-  FighterId,
-  getCampaignMission,
+  type CampaignMissionId,
+  type DifficultyLevel,
+  type FighterId,
+  type getCampaignMission,
 } from '@monkeys-law/shared';
 import { findSafeSpawnPoint, getLandablePlatforms, getPlatformSurfaceYAtX } from '../maps.js';
 import {
@@ -312,9 +311,10 @@ export function setupBeaconHoldoutZone(world: WorldState): void {
   if (!pve) {
     return;
   }
-  const centerSpawn = findSafeSpawnPoint(world, 0, 1, 22, 0, { preferredSide: 0 });
+  const { spawnRadius, lift, radius } = PVE_BEACON_GEOMETRY;
+  const centerSpawn = findSafeSpawnPoint(world, 0, 1, spawnRadius, 0, { preferredSide: 0 });
   pve.beaconX = centerSpawn.x;
-  pve.beaconY = centerSpawn.y - 16;
+  pve.beaconY = centerSpawn.y - lift;
   pve.beaconIntegrity = 100;
   pve.waveFocusX = pve.beaconX;
   pve.waveFocusY = pve.beaconY;
@@ -332,7 +332,7 @@ export function setupBeaconHoldoutZone(world: WorldState): void {
       ownerModId: ENGINE_OWNER_MOD_ID,
       x: pve.beaconX,
       y: pve.beaconY,
-      radius: 170,
+      radius,
       effect: 'custom',
       strength: 0,
       color: '#10B981',

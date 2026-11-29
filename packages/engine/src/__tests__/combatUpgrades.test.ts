@@ -11,6 +11,9 @@ import {
   ULTIMATE_CHARGE_MAX,
   ULTIMATE_PARRY_CHARGE,
   ULTIMATE_STARTUP_INVULN_TICKS,
+  getEventColumnEmissionOffset,
+  getPlatformSurfaceYAtX,
+  SNAPSHOT_QUANT_SCALE,
   getWeaponDef,
   type FighterId,
 } from '@monkeys-law/shared';
@@ -40,6 +43,8 @@ import {
   type WorldState,
 } from '../index.js';
 
+import { stepArenaEvents } from '../sim/arenaEvents.js';
+import { advanceEntityTelegraph } from '../sim/combat/explosivesAndBeams.js';
 import { startPlayerUpSpecial } from '../sim/combat/upSpecials.js';
 
 function makeInput(seq: number, overrides: Partial<PlayerInput> = {}): PlayerInput {
@@ -791,6 +796,77 @@ describe('Shape/Telegraph-Aware Physics & Built-In Dynamic Arena Event Director'
     p1.vx = 0;
     stepMany(world, qt, cb, 4);
     expect(p1.vx).toBeGreaterThan(30);
+  });
+
+  it('emits the storm discharge and its packed light at the live PvP seesaw contact', () => {
+    const { world } = makeArenaDuel();
+    const plank = {
+      ...world.arena.platforms[0]!,
+      id: 'storm-seesaw',
+      kind: 'moving' as const,
+      passThrough: true,
+      isSeesaw: true,
+      x: 10,
+      y: 170,
+      w: 140,
+      h: 20,
+      tilt: 0.1803,
+    };
+    world.arena.platforms = [
+      { ...plank, id: 'lower-deck', kind: 'solid', isSeesaw: false, tilt: 0, y: 202 },
+      plank,
+    ];
+    expect(triggerArenaEvent(world, 'lightning_storm')).toBe(true);
+    const storm = world.activeArenaEvents[0]!;
+    const x = 30;
+    const surfaceY = getPlatformSurfaceYAtX(plank, x);
+    storm.targetXs[0] = storm.focusX = x;
+    storm.targetYs[0] = storm.focusY = surfaceY;
+    for (let i = 0; i < 4 * TICK_RATE && !storm.spawnedCount; i++) stepArenaEvents(world);
+    const bolt = world.entities.find((e) => e.tag === 'lightning_storm')!;
+    expect(bolt.phase).toBe('telegraph');
+    const warning = world.events.find((e) => e.k === 'sfx' && e.id === 'zap');
+    expect(warning).toMatchObject({ k: 'sfx', id: 'zap', x });
+    expect(warning && warning.k === 'sfx' ? warning.y : undefined).toBeCloseTo(surfaceY, 8);
+    expect(surfaceY).toBeCloseTo(163.64, 1);
+    world.events.length = 0;
+    bolt.telegraphRemainingSec = 1 / TICK_RATE;
+    advanceEntityTelegraph(world, bolt);
+    const cues = world.events.filter((e) => e.k === 'sfx' || e.k === 'fx');
+    expect(cues.map((e) => (e.k === 'sfx' ? e.id : e.preset))).toEqual([
+      'zap',
+      'lightning',
+      'shockwave',
+    ]);
+    for (const cue of cues) {
+      expect(cue.x).toBe(x);
+      expect(cue.y).toBeCloseTo(surfaceY, 8);
+      expect(cue.y).toBe(cues[0]!.y);
+    }
+    const frame = buildServerSnapshot(world);
+    const packed = frame.entities.find((e) => e.id === bolt.id)!;
+    const packedY =
+      packed.y +
+      getEventColumnEmissionOffset(packed, undefined, frame.arena, frame.arenaEvents, frame.zones);
+    expect(Math.abs(packedY - surfaceY)).toBeLessThan(1 / SNAPSHOT_QUANT_SCALE);
+
+    world.arena.platforms.length = 0;
+    world.events.length = 0;
+    for (let i = 0; i < 2 * TICK_RATE && storm.spawnedCount < 2; i++) stepArenaEvents(world);
+    const suspended = world.entities.find((e) => e.id === storm.spawnedIds[1])!;
+    const airY = suspended.y + suspended.h! / 2;
+    expect(world.events).toContainEqual(
+      expect.objectContaining({ k: 'sfx', id: 'zap', x: suspended.x, y: airY }),
+    );
+    world.events.length = 0;
+    suspended.telegraphRemainingSec = 1 / TICK_RATE;
+    advanceEntityTelegraph(world, suspended);
+    const air = world.events.filter((e) => e.k === 'sfx' || e.k === 'fx');
+    expect(air.map((e) => [e.x, e.y])).toEqual([
+      [suspended.x, airY],
+      [suspended.x, airY],
+      [suspended.x, airY],
+    ]);
   });
 
   it('triggers all 6 deterministic Arena Events, validates ServerSnapshot.arenaEvents & tag preservation, pauses in Sudden Death, and replays identically', () => {

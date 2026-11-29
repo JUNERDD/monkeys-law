@@ -1,9 +1,16 @@
-import { METEOR_IMPACT_GEOMETRY, MAX_ENTITIES_PER_ROOM, clamp } from '@monkeys-law/shared';
+import {
+  METEOR_IMPACT_GEOMETRY,
+  MAX_ENTITIES_PER_ROOM,
+  clamp,
+  getLightningStormColumnCenterY,
+  getEventColumnEmissionOffset,
+} from '@monkeys-law/shared';
 import type { MapPickupKind } from '@monkeys-law/shared';
 import {
   ENGINE_OWNER_MOD_ID,
   getWorldClampBounds,
   type ActiveArenaEventState,
+  type EntityState,
   type WorldState,
 } from '../world.js';
 import type { ArenaEventHandler } from './types.js';
@@ -83,12 +90,11 @@ function spawnLightningBoltEntity(world: WorldState, ev: ActiveArenaEventState, 
   const tx = ev.targetXs[idx % Math.max(1, ev.targetXs.length)] ?? 0;
   const ty = ev.targetYs[idx % Math.max(1, ev.targetYs.length)] ?? 220;
   const bz = world.arena.blastZone;
-  const bounds = getWorldClampBounds(world);
   const id = `eng_ev_bolt_${world.nextEngineEntitySeq++}`;
   const colH = clamp(Math.round((bz.bottom - bz.top) * 0.55), 980, 1900);
-  const colY = clamp(ty - colH * 0.43, bounds.top + 80, bounds.bottom - 80);
+  const colY = getLightningStormColumnCenterY(ty, colH, world.arena.worldBounds);
 
-  world.entities.push({
+  const bolt: EntityState = {
     id,
     ownerModId: ENGINE_OWNER_MOD_ID,
     kind: 'lightning_strike',
@@ -121,9 +127,19 @@ function spawnLightningBoltEntity(world: WorldState, ev: ActiveArenaEventState, 
     hitTargetIds: new Set<string>(),
     label: 'LIGHTNING',
     labelZh: '高压雷柱',
-  });
+  };
+  world.entities.push(bolt);
   ev.spawnedIds.push(id);
-  world.events.push({ k: 'sfx', id: 'zap', x: tx, y: ty, pitch: 1.4, vol: 0.55 });
+  const sourceY =
+    colY +
+    getEventColumnEmissionOffset(
+      bolt,
+      world.arena.beltPlane?.groundY,
+      world.arena,
+      world.activeArenaEvents,
+      world.zones,
+    );
+  world.events.push({ k: 'sfx', id: 'zap', x: tx, y: sourceY, pitch: 1.4, vol: 0.55 });
 }
 
 function spawnSupplyCrateEntity(world: WorldState, ev: ActiveArenaEventState, idx: number): void {

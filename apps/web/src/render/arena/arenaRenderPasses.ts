@@ -174,7 +174,16 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   );
   groundDecals.draw(ctx, viewport);
   for (let i = 0; i < zones.length; i++) {
-    drawEventOrModZone(ctx, zones[i]!, nowMs, locale, viewport, beltPlane?.groundY);
+    drawEventOrModZone(
+      ctx,
+      zones[i]!,
+      nowMs,
+      locale,
+      viewport,
+      beltPlane?.groundY,
+      arena,
+      reducedMotion,
+    );
   }
   if (profile.enablePlatformShadows) {
     drawLayer3PlatformShadows(ctx, players, props, entities, arena.platforms, viewport, arena);
