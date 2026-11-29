@@ -16,10 +16,13 @@ function traceMeltStream(
 ): void {
   const n = steps * 2;
   for (let i = 0; i <= n; i++) {
-    const t = from + (to - from) * (i / n);
+    const along = i / n;
+    const t = from + (to - from) * along;
     const eddy = Math.sin(phase - t * 14 + side) + 0.32 * Math.sin(phase * 1.7 - t * 27);
     const x = hw * (side * (0.18 + 0.36 * t) + eddy * (0.08 + 0.22 * t));
-    const w = width * (1 - t) * (0.64 + 0.24 * Math.sin(phase - t * 15));
+    // Free melt pinches to a tip at either side of a break; only the vent has a broad base.
+    const neck = Math.min(1, from === 0 ? 1 : along * 5, (1 - along) * 4);
+    const w = width * neck * (1 - t) * (0.64 + 0.24 * Math.sin(phase - t * 15));
     leftX[i] = x - w;
     rightX[i] = x + w;
     sampleY[i] = -height * t;
