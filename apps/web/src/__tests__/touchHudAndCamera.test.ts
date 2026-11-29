@@ -159,6 +159,7 @@ function createMockCanvasCtx() {
     closePath: vi.fn(),
     moveTo: vi.fn(),
     lineTo: vi.fn(),
+    quadraticCurveTo: vi.fn(),
     arc: vi.fn(),
     roundRect: vi.fn(),
     fill: vi.fn(),

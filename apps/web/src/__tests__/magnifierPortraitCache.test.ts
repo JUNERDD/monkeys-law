@@ -45,6 +45,7 @@ function createArena() {
     rotate: vi.fn(),
     moveTo: vi.fn(),
     lineTo: vi.fn(),
+    quadraticCurveTo: vi.fn(),
     closePath: vi.fn(),
     stroke: vi.fn(),
     roundRect: vi.fn(),
@@ -127,25 +128,37 @@ describe('off-screen magnifier portraits', () => {
     expect(scene.clip).not.toHaveBeenCalled();
   });
 
-  it('fills missing portraits directly, retries when ready, and keeps simplified indicators image-free', () => {
+  it('draws a face until its own portrait is ready and uses one unmasked draw on low quality', () => {
     const surfaces = installSoftwareCanvas();
-    const { scene, draw, fills } = createArena();
+    const { scene, draw } = createArena();
     const heroImage = sourceImage();
     const fighterLookup = vi.spyOn(arenaAssets, 'getFighterPortrait').mockReturnValue(null);
     const bossLookup = vi.spyOn(arenaAssets, 'getBossPortrait').mockReturnValue(null);
+    const cached = vi.spyOn(arenaAssets, 'getReadyPortrait').mockReturnValue(null);
     draw([fighter, boss], true);
+    expect(cached).toHaveBeenCalledTimes(2);
     expect(fighterLookup).not.toHaveBeenCalled();
     expect(bossLookup).not.toHaveBeenCalled();
     draw([fighter, boss]);
-    expect(fills).toContainEqual({ radius: 21, color: fighter.color });
-    expect(fills).toContainEqual({ radius: 24, color: boss.color });
+    expect(scene.quadraticCurveTo).toHaveBeenCalled();
     expect(scene.drawImage).not.toHaveBeenCalled();
     expect(surfaces).toHaveLength(0);
 
     fighterLookup.mockReturnValue(heroImage);
     draw([boss, fighter]);
-    expect(surfaces[0]!.paint.drawImage).toHaveBeenCalledExactlyOnceWith(heroImage, 0, 0, 96, 96);
-    expect(surfaces[1]!.paint.drawImage).toHaveBeenCalledExactlyOnceWith(heroImage, 0, 0, 84, 84);
+    expect(surfaces).toHaveLength(1);
+    expect(surfaces[0]!.paint.drawImage).toHaveBeenCalledExactlyOnceWith(heroImage, 0, 0, 84, 84);
+    cached.mockReturnValue(heroImage);
+    draw([fighter], true);
+    const halfSize = 23 * Math.SQRT1_2;
+    expect(scene.drawImage).toHaveBeenLastCalledWith(
+      heroImage,
+      -halfSize,
+      -halfSize,
+      halfSize * 2,
+      halfSize * 2,
+    );
+    expect(surfaces).toHaveLength(1);
     expect(scene.clip).not.toHaveBeenCalled();
   });
 
