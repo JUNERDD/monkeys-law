@@ -1,349 +1,262 @@
-<section id="gallery" class="gallery-page" data-view aria-labelledby="gallery-title">
+<section id="gallery" class="index-page" data-view aria-labelledby="gallery-title">
   <div class="shell">
-    <header class="gallery-heading">
-      <h2 class="page-heading" id="gallery-title" data-zh="实机影集">Gameplay gallery</h2>
-      <div class="gallery-edition">
-        <p>v0.7.3 · 1600 × 900</p>
-        <p class="gallery-count" role="status" data-zh="16 张画面">16 stills</p>
+    <header class="index-heading">
+      <h1 id="gallery-title" class="page-heading" data-zh="录像库">Recordings</h1>
+      <div class="index-guide">
+        <div class="index-guide-controls">
+          <button type="button" class="index-toggle" hidden>
+            <span class="pause-preview" data-zh="暂停预览">Pause previews</span>
+            <span class="play-preview" data-zh="播放预览" hidden>Play previews</span>
+          </button>
+          <div
+            class="index-formats"
+            role="group"
+            aria-label="Recordings layout"
+            data-zh-label="录像库布局"
+            hidden
+          >
+            <button data-format="grid" type="button" aria-pressed="true" data-zh="网格">
+              Grid
+            </button>
+            <button data-format="list" type="button" aria-pressed="false" data-zh="列表">
+              List
+            </button>
+          </div>
+        </div>
+        <p data-zh="选一段游戏录像，观看完整画幅。">Select a recording to watch the full frame.</p>
       </div>
     </header>
-    <div
-      class="gallery-filters"
-      role="group"
-      aria-label="Filter game captures"
-      data-zh-label="筛选游戏实拍画面"
-      hidden
-    >
-      <button type="button" data-filter="all" aria-pressed="true" data-zh="全部">All</button>
-      <button type="button" data-filter="campaign" aria-pressed="false" data-zh="战役">
-        Campaign
-      </button>
-      <button type="button" data-filter="arena" aria-pressed="false" data-zh="竞技">Arena</button>
-      <button type="button" data-filter="journey" aria-pressed="false" data-zh="旅途">
-        Journey
-      </button>
+    <div class="index-tools">
+      <div
+        class="gallery-filters"
+        role="group"
+        aria-label="Filter recordings"
+        data-zh-label="筛选录像"
+        hidden
+      >
+        <button type="button" data-filter="all" aria-pressed="true">
+          <span data-zh="全部">All</span><span class="index-total" aria-hidden="true">8</span>
+        </button>
+        <button type="button" data-filter="campaign" aria-pressed="false" data-zh="战役">
+          Campaign
+        </button>
+        <button type="button" data-filter="arena" aria-pressed="false" data-zh="竞技">Arena</button>
+        <button type="button" data-filter="journey" aria-pressed="false" data-zh="旅途">
+          Journey
+        </button>
+      </div>
+      <span class="gallery-count" role="status" data-zh="8 段录像">8 recordings</span>
     </div>
-    <div class="gallery-grid" id="gallery-grid">
-      <a
-        class="gallery-shot"
-        data-open-shot="bamboo-break"
-        data-category="arena"
-        data-layout="lead"
-        href="/site/stills/bamboo-break.webp"
-      >
-        <img
-          src="/site/thumbs/bamboo-break.webp"
-          alt="Volt Bean swings beside the shattered crossing in Whispering Bamboo while Peachy hangs off the left ledge."
-          data-zh-alt="听风翠竹圣境里，电光豆在断桥旁挥击，蜜桃舞姬悬在左侧平台边缘。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="竞技">Arena</small>
-        <span class="gallery-name" data-zh="竹桥断了">The bridge gives way</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="foundry-boss"
-        data-category="campaign"
-        data-layout="side"
-        href="/site/stills/foundry-boss.webp"
-      >
-        <img
-          src="/site/thumbs/foundry-boss.webp"
-          alt="Three fighters surround Cinder Ignis on the foundry floor as lightning flashes through the melee."
-          data-zh-alt="三名队员在熔炉围住余烬锻炉主·伊格尼斯，电光穿过混战的人群。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="战役">Campaign</small>
-        <span class="gallery-name" data-zh="余烬锻炉主·伊格尼斯">Forgemaster Cinder Ignis</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="skybridge"
-        data-category="journey"
-        data-layout="side"
-        href="/site/stills/skybridge.webp"
-      >
-        <img
-          src="/site/thumbs/skybridge.webp"
-          alt="Solenne speaks before the assault. Six bridges reach across the clouds toward the suspended citadel."
-          data-zh-alt="总攻开始前，索蕾恩在云海中开口。六座桥梁从不同方向伸向悬空城堡。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="旅途">Journey</small>
-        <span class="gallery-name" data-zh="六界星灯桥">The Six Lantern Bridges</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="frostpeak-titan"
-        data-category="campaign"
-        data-layout="half"
-        href="/site/stills/frostpeak-titan.webp"
-      >
-        <img
-          src="/site/thumbs/frostpeak-titan.webp"
-          alt="Titan Cryovex looms over a lone fighter on Frostpeak Glacier."
-          data-zh-alt="霜峰冰川上，极寒巨像克里奥维克斯俯身逼近独自迎战的斗士。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="战役">Campaign</small>
-        <span class="gallery-name" data-zh="极寒巨像">Titan Cryovex</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="arcade-hammer"
-        data-category="arena"
-        data-layout="half"
-        href="/site/stills/arcade-hammer.webp"
-      >
-        <img
-          src="/site/thumbs/arcade-hammer.webp"
-          alt="A Crownfall Hammer lands among four rivals on the Neon Arcade rooftops. Peachy recovers health at the far side."
-          data-zh-alt="霓虹街机顶上，四名斗士争抢碎冠重锤。平台另一端的蜜桃舞姬刚刚恢复了体力。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="竞技">Arena</small>
-        <span class="gallery-name" data-zh="碎冠重锤">Crownfall Hammer</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="foundry-party"
-        data-category="campaign"
-        data-layout="third"
-        href="/site/stills/foundry-party.webp"
-      >
-        <img
-          src="/site/thumbs/foundry-party.webp"
-          alt="Three players fight together on the foundry floor as a fresh wave of reinforcements approaches."
-          data-zh-alt="熔炉内，三名玩家在增援抵达前合力迎击守军。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="战役">Campaign</small>
-        <span class="gallery-name" data-zh="三人闯熔炉">Three at the foundry</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="six-lantern-assault"
-        data-category="campaign"
-        data-layout="third"
-        href="/site/stills/six-lantern-assault.webp"
-      >
-        <img
-          src="/site/thumbs/six-lantern-assault.webp"
-          alt="Peachy and Justiciar Solenne strike together against a shield bearer on the Six Lantern Bridges."
-          data-zh-alt="蜜桃舞姬和断链剑圣索蕾恩在六界星灯桥上并肩出招，迎击持盾的敌兵。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="战役">Campaign</small>
-        <span class="gallery-name" data-zh="并肩守桥">Holding the span</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="frost-lightning"
-        data-category="campaign"
-        data-layout="third"
-        href="/site/stills/frost-lightning.webp"
-      >
-        <img
-          src="/site/thumbs/frost-lightning.webp"
-          alt="Blue lightning cuts across the ice as green projectiles fall around the fighters."
-          data-zh-alt="蓝色闪电劈在冰面上，绿色弹雨从斗士头顶落下。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="战役">Campaign</small>
-        <span class="gallery-name" data-zh="冰原交锋">Crossfire on the ice</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="foundry-slash"
-        data-category="arena"
-        data-layout="half"
-        href="/site/stills/foundry-slash.webp"
-      >
-        <img
-          src="/site/thumbs/foundry-slash.webp"
-          alt="Bramble leaps with sword drawn above the foundry conveyors as Volt Bean and Aubergoliath take to the air."
-          data-zh-alt="熔岩锻炉的传送带上方，莓刃骑士跃起挥剑，电光豆和茄巨霸也离开了地面。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="竞技">Arena</small>
-        <span class="gallery-name" data-zh="熔炉上空">Above the forge</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="crownhold-combo"
-        data-category="campaign"
-        data-layout="half"
-        href="/site/stills/crownhold-combo.webp"
-      >
-        <img
-          src="/site/thumbs/crownhold-combo.webp"
-          alt="Bramble cuts through a patrol outside Crownhold Keep and the combo counter reaches 21."
-          data-zh-alt="莓刃骑士在王冠堡垒外突入巡逻队，连击计数升至 21。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="战役">Campaign</small>
-        <span class="gallery-name" data-zh="堡垒前的二十一连击">A 21-hit combo</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="kingdom-map"
-        data-category="journey"
-        data-layout="third"
-        href="/site/stills/kingdom-map.webp"
-      >
-        <img
-          src="/site/thumbs/kingdom-map.webp"
-          alt="The expedition map traces routes from green valleys through mountain passes, lava fields and the floating realm."
-          data-zh-alt="远征地图展开了翠绿河谷、雪山、熔岩地带与浮空界域之间的行军路线。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="旅途">Journey</small>
-        <span class="gallery-name" data-zh="碎冠王国全图">Across the kingdom</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="oakhaven-smithy"
-        data-category="journey"
-        data-layout="third"
-        href="/site/stills/oakhaven-smithy.webp"
-      >
-        <img
-          src="/site/thumbs/oakhaven-smithy.webp"
-          alt="Bramble stops beside the outdoor anvil on the smithy street in Oakhaven. Townsfolk call out nearby."
-          data-zh-alt="莓刃骑士沿橡港边境镇的街道走到露天锻砧旁，附近的居民正开口招呼。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="旅途">Journey</small>
-        <span class="gallery-name" data-zh="戈林露天锻砧">Gorim’s open-air forge</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="foundry-wish"
-        data-category="arena"
-        data-layout="third"
-        href="/site/stills/foundry-wish.webp"
-      >
-        <img
-          src="/site/thumbs/foundry-wish.webp"
-          alt="The Referee opens the wish desk between rounds. One fighter is still writing while another has locked in."
-          data-zh-alt="首轮结束，裁判开启许愿台。一名斗士仍在写愿望，另一名已经锁定。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="竞技">Arena</small>
-        <span class="gallery-name" data-zh="第二回合之前">Before round two</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="oakhaven-plaza"
-        data-category="journey"
-        data-layout="third"
-        href="/site/stills/oakhaven-plaza.webp"
-      >
-        <img
-          src="/site/thumbs/oakhaven-plaza.webp"
-          alt="Five Oakhaven townsfolk appear in the residents directory. Elder Rowan shares his greeting."
-          data-zh-alt="橡港边境镇的居民名册里列着五位街坊，罗文长老正向来访的斗士致意。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="旅途">Journey</small>
-        <span class="gallery-name" data-zh="橡港的街坊">The people of Oakhaven</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="arcade-key"
-        data-category="arena"
-        data-layout="third"
-        href="/site/stills/arcade-key.webp"
-      >
-        <img
-          src="/site/thumbs/arcade-key.webp"
-          alt="A giant golden key appears over Gilded while the other fighters gather on either side of the Neon Arcade platform."
-          data-zh-alt="霓虹街机顶上，巨大的金钥匙浮现在镀金锁爵头顶，另外三名斗士分列平台两端。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="竞技">Arena</small>
-        <span class="gallery-name" data-zh="金钥现身">The vault key</span>
-      </a>
-      <a
-        class="gallery-shot"
-        data-open-shot="crownhold-gate"
-        data-category="campaign"
-        data-layout="third"
-        href="/site/stills/crownhold-gate.webp"
-      >
-        <img
-          src="/site/thumbs/crownhold-gate.webp"
-          alt="Bramble strikes a heavy guard at the gates of Crownhold Keep as an Overdrive Surge approaches."
-          data-zh-alt="莓刃骑士在王冠堡垒的城门前迎击重装守卫，场上出现终极能量涌动的提示。"
-          width="640"
-          height="360"
-          loading="lazy"
-        />
-        <small class="gallery-kind" data-zh="战役">Campaign</small>
-        <span class="gallery-name" data-zh="堡垒城门交锋">At the keep gate</span>
-      </a>
+    <div class="index-body" data-format="grid">
+      <div class="gallery-grid" id="gallery-grid">
+        <a
+          class="gallery-shot"
+          data-frame="skybridge"
+          data-still="skybridge-council"
+          data-duration="8.25"
+          data-category="journey"
+          data-place="skybridge"
+          href="/site/clips/skybridge.mp4"
+        >
+          <figure>
+            <span class="index-plate"
+              ><img
+                src="/site/plates/skybridge.webp"
+                alt="Solenne speaks beneath a citadel suspended in the clouds at the opening of the Six Lantern Bridges chapter."
+                data-zh-alt="六界星灯桥章节开场，索蕾恩在云海中的悬空城堡前讲述即将到来的战斗。"
+                width="800"
+                height="500"
+                loading="lazy"
+            /></span>
+            <figcaption>
+              <span class="gallery-name" data-zh="六界星灯桥">Six Lantern Bridges</span
+              ><small class="gallery-kind" data-zh="旅途">Journey</small>
+            </figcaption>
+          </figure>
+        </a>
+        <a
+          class="gallery-shot"
+          data-frame="bamboo-break"
+          data-duration="7.29"
+          data-category="arena"
+          data-place="bamboo"
+          href="/site/clips/bamboo-break.mp4"
+        >
+          <figure>
+            <span class="index-plate"
+              ><img
+                src="/site/plates/bamboo-break.webp"
+                alt="Fighters trade places across the bridge and leap between stone ledges deep in the bamboo grove."
+                data-zh-alt="斗士在竹林深处争夺桥面，穿过断口，在石台之间腾跃。"
+                width="800"
+                height="500"
+                loading="lazy"
+            /></span>
+            <figcaption>
+              <span class="gallery-name" data-zh="听风翠竹圣境">Whispering Bamboo</span
+              ><small class="gallery-kind" data-zh="竞技">Arena</small>
+            </figcaption>
+          </figure>
+        </a>
+        <a
+          class="gallery-shot"
+          data-frame="foundry-party"
+          data-still="foundry-uppercut"
+          data-duration="11.75"
+          data-category="campaign"
+          data-place="foundry"
+          href="/site/clips/foundry-party.mp4"
+        >
+          <figure>
+            <span class="index-plate"
+              ><img
+                src="/site/plates/foundry-party.webp"
+                alt="Three players surround Forgemaster Cinder Ignis in Chapter 9. Lightning and close-range strikes converge on the boss."
+                data-zh-alt="第九章中，三名玩家在熔炉合围余烬锻炉主·伊格尼斯。电光与近身连击一齐落向首领。"
+                width="800"
+                height="500"
+                loading="lazy"
+            /></span>
+            <figcaption>
+              <span class="gallery-name" data-zh="围攻余烬锻炉主">The Forgemaster</span
+              ><small class="gallery-kind" data-zh="战役">Campaign</small>
+            </figcaption>
+          </figure>
+        </a>
+        <a
+          class="gallery-shot"
+          data-frame="kingdom-map"
+          data-still="kingdom-foothills"
+          data-duration="7.96"
+          data-category="journey"
+          data-place="kingdom"
+          href="/site/clips/kingdom-map.mp4"
+        >
+          <figure>
+            <span class="index-plate"
+              ><img
+                src="/site/plates/kingdom-map.webp"
+                alt="Select Oakhaven on the expedition map, zoom in and trace the routes into the surrounding kingdom."
+                data-zh-alt="选中王国全图上的橡港，放大并拖动地图，看清通往各地的行军路线。"
+                width="800"
+                height="500"
+                loading="lazy"
+            /></span>
+            <figcaption>
+              <span class="gallery-name" data-zh="碎冠王国全图">The kingdom map</span
+              ><small class="gallery-kind" data-zh="旅途">Journey</small>
+            </figcaption>
+          </figure>
+        </a>
+        <a
+          class="gallery-shot"
+          data-frame="arcade-hammer"
+          data-duration="6.25"
+          data-category="arena"
+          data-place="arcade"
+          href="/site/clips/arcade-hammer.mp4"
+        >
+          <figure>
+            <span class="index-plate"
+              ><img
+                src="/site/plates/arcade-hammer.webp"
+                alt="Four rivals brawl on the Neon Arcade rooftops. An aerial spike lands above the main platform and lightning sweeps the arena."
+                data-zh-alt="四名斗士在霓虹街机顶交手，空中扣杀落向平台，雷柱随后扫过擂台。"
+                width="800"
+                height="500"
+                loading="lazy"
+            /></span>
+            <figcaption>
+              <span class="gallery-name" data-zh="霓虹街机顶">Neon Arcade</span
+              ><small class="gallery-kind" data-zh="竞技">Arena</small>
+            </figcaption>
+          </figure>
+        </a>
+        <a
+          class="gallery-shot"
+          data-frame="oakhaven-smithy"
+          data-still="oakhaven-anvil"
+          data-duration="8.75"
+          data-category="journey"
+          data-place="oakhaven"
+          href="/site/clips/oakhaven-smithy.mp4"
+        >
+          <figure>
+            <span class="index-plate"
+              ><img
+                src="/site/plates/oakhaven-smithy.webp"
+                alt="Bramble walks east through Oakhaven past the townsfolk toward Gorim’s open-air anvil."
+                data-zh-alt="莓刃骑士沿橡港边境镇的街道向东，穿过街坊，走向戈林的露天锻砧。"
+                width="800"
+                height="500"
+                loading="lazy"
+            /></span>
+            <figcaption>
+              <span class="gallery-name" data-zh="戈林的锻坊">Gorim’s smithy</span
+              ><small class="gallery-kind" data-zh="旅途">Journey</small>
+            </figcaption>
+          </figure>
+        </a>
+        <a
+          class="gallery-shot"
+          data-frame="frostpeak-titan"
+          data-duration="7.88"
+          data-category="campaign"
+          data-place="glacier"
+          href="/site/clips/frostpeak-titan.mp4"
+        >
+          <figure>
+            <span class="index-plate"
+              ><img
+                src="/site/plates/frostpeak-titan.webp"
+                alt="Titan Cryovex closes in on a lone fighter across the frozen floor of Frostpeak Glacier."
+                data-zh-alt="霜峰冰川上，极寒巨像克里奥维克斯踏过冰面，逼近独自迎战的斗士。"
+                width="800"
+                height="500"
+                loading="lazy"
+            /></span>
+            <figcaption>
+              <span class="gallery-name" data-zh="极寒巨像">Titan Cryovex</span
+              ><small class="gallery-kind" data-zh="战役">Campaign</small>
+            </figcaption>
+          </figure>
+        </a>
+        <a
+          class="gallery-shot"
+          data-frame="frost-lightning"
+          data-duration="7.50"
+          data-category="campaign"
+          data-place="glacier"
+          href="/site/clips/frost-lightning.mp4"
+        >
+          <figure>
+            <span class="index-plate"
+              ><img
+                src="/site/plates/frost-lightning.webp"
+                alt="Bolts of lightning cut across the glacier as the fighters clear a wave under a shower of green projectiles."
+                data-zh-alt="雷光劈过冰面，斗士在绿色弹雨中迎击守军，清理这一波敌人。"
+                width="800"
+                height="500"
+                loading="lazy"
+            /></span>
+            <figcaption>
+              <span class="gallery-name" data-zh="冰原交锋">Crossfire on the ice</span
+              ><small class="gallery-kind" data-zh="战役">Campaign</small>
+            </figcaption>
+          </figure>
+        </a>
+      </div>
+      <aside class="index-preview" aria-hidden="true">
+        <span class="index-preview-plate"><img alt="" width="800" height="500" /></span>
+        <p></p>
+      </aside>
     </div>
+    <details class="index-archive">
+      <summary>
+        <span data-zh="实机截图">In-game stills</span><span>(20)</span
+        ><span class="archive-marker" aria-hidden="true"></span>
+      </summary>
+      <!-- site:stills -->
+    </details>
   </div>
 </section>
-<dialog
-  id="gallery-viewer"
-  class="gallery-viewer"
-  aria-labelledby="gallery-viewer-title"
-  aria-describedby="gallery-viewer-caption"
->
-  <div class="gallery-viewer-bar">
-    <span class="gallery-viewer-index" aria-live="polite" aria-atomic="true"></span>
-    <button
-      class="gallery-dismiss"
-      type="button"
-      aria-label="Close image"
-      data-zh-label="关闭全图"
-      autofocus
-    >
-      <span aria-hidden="true">×</span>
-    </button>
-  </div>
-  <div class="gallery-viewer-frame"><img alt="" width="1600" height="900" /></div>
-  <div class="gallery-viewer-bottom">
-    <div>
-      <h2 id="gallery-viewer-title"></h2>
-      <p id="gallery-viewer-caption"></p>
-    </div>
-    <div class="gallery-viewer-turn">
-      <button type="button" data-step="-1" aria-label="Previous image" data-zh-label="上一张">
-        ←
-      </button>
-      <button type="button" data-step="1" aria-label="Next image" data-zh-label="下一张">→</button>
-    </div>
-  </div>
-</dialog>

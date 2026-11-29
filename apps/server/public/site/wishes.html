@@ -1,96 +1,181 @@
-<section class="wish-exhibit" id="wishes" data-view aria-labelledby="wish-heading">
-  <div class="shell section-inner wish-layout">
-    <div class="wish-desk">
-      <h2 id="wish-heading" data-copy="wishHeading">Make a wish.</h2>
-      <p class="wish-intro" data-copy="wishIntro">
-        Pick a wish and see what the Referee grants. Try three rules from the game’s built-in deck.
+<section class="manual-view wish-exhibit" id="wishes" data-view aria-labelledby="wish-heading">
+  <div class="shell manual-inner">
+    <header class="manual-head">
+      <h2 id="wish-heading" data-copy="wishHeading">Wish desk</h2>
+      <p data-copy="wishIntro">
+        Choose a wish to see how the Referee applies it to everyone. These three rulings come from
+        the game’s built-in deck.
       </p>
-      <fieldset class="wish-options">
-        <legend class="wish-visually-hidden" data-copy="wishLegend">Choose a wish</legend>
-        <label
-          ><input
-            type="radio"
-            name="arena-wish"
-            id="wish-moon"
-            value="moon"
-            aria-controls="wish-verdict"
-            checked
-          /><span data-copy="wishMoon">Let me jump higher.</span></label
-        >
-        <label
-          ><input
-            type="radio"
-            name="arena-wish"
-            id="wish-anvils"
-            value="anvils"
-            aria-controls="wish-verdict"
-          /><span data-copy="wishAnvils">Send help from above.</span></label
-        >
-        <label
-          ><input
-            type="radio"
-            name="arena-wish"
-            id="wish-pinball"
-            value="pinball"
-            aria-controls="wish-verdict"
-          /><span data-copy="wishPinball">Keep me in the ring.</span></label
-        >
-      </fieldset>
-    </div>
-    <figure class="wish-print">
-      <div class="wish-scene" aria-hidden="true">
-        <div class="wish-hazards"><i></i><i></i><i></i><i></i></div>
-        <span class="wish-ledge wish-ledge-left"></span
-        ><span class="wish-ledge wish-ledge-middle"></span
-        ><span class="wish-ledge wish-ledge-right"></span>
-        <img
-          class="wish-fighter wish-bramble"
-          src="/site/art/fighter-bramble.webp"
-          alt=""
-          width="256"
-          height="256"
-          loading="lazy"
-        />
-        <img
-          class="wish-fighter wish-volt"
-          src="/site/art/fighter-voltbean.webp"
-          alt=""
-          width="256"
-          height="256"
-          loading="lazy"
-        />
+    </header>
+    <div class="wish-layout">
+      <div class="wish-desk">
+        <fieldset class="wish-options">
+          <legend data-copy="wishLegend">Choose a wish</legend>
+          <label
+            ><input
+              type="radio"
+              name="arena-wish"
+              id="wish-moon"
+              value="moon"
+              aria-controls="wish-verdict"
+              checked
+            /><span data-copy="wishMoon">Let me jump higher.</span></label
+          >
+          <label
+            ><input
+              type="radio"
+              name="arena-wish"
+              id="wish-anvils"
+              value="anvils"
+              aria-controls="wish-verdict"
+            /><span data-copy="wishAnvils">Send help from above.</span></label
+          >
+          <label
+            ><input
+              type="radio"
+              name="arena-wish"
+              id="wish-pinball"
+              value="pinball"
+              aria-controls="wish-verdict"
+            /><span data-copy="wishPinball">Keep me in the ring.</span></label
+          >
+        </fieldset>
+        <div class="wish-judgment">
+          <p class="wish-stamp" data-copy="wishStamp">The Paw’s ruling</p>
+          <div id="wish-verdict" role="status" aria-atomic="true">
+            <div class="wish-ruling wish-moon">
+              <h3 data-copy="wishMoonTitle">Moon-Jump Chaos</h3>
+              <p data-copy="wishMoonText">
+                Gravity eases for every fighter. Your jump carries you higher, but it also takes
+                less to send you over the edge.
+              </p>
+            </div>
+            <div class="wish-ruling wish-anvils">
+              <h3 data-copy="wishAnvilsTitle">Falling Anvil Rain</h3>
+              <p data-copy="wishAnvilsText">
+                Iron anvils fall across the arena. They can break the bridge beneath you and your
+                opponent in the same blow.
+              </p>
+            </div>
+            <div class="wish-ruling wish-pinball">
+              <h3 data-copy="wishPinballTitle">Pinball Cage Walls</h3>
+              <p data-copy="wishPinballText">
+                The walls bounce fighters back into play. Four bumpers send anyone who touches them
+                ricocheting across the ring.
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
-      <figcaption class="wish-caption">
-        <div class="wish-caption-line">
-          <span class="wish-stamp" data-copy="wishStamp">The Paw’s ruling</span>
+      <figure class="wish-plate">
+        <div class="wish-scene" aria-hidden="true">
+          <svg
+            class="wish-geometry"
+            viewBox="0 0 800 420"
+            fill="none"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <defs>
+              <marker
+                id="wish-arrow"
+                viewBox="0 0 10 10"
+                markerWidth="8"
+                markerHeight="8"
+                refX="8"
+                refY="5"
+                orient="auto-start-reverse"
+              >
+                <path d="m1 1 7 4-7 4" stroke="#484843" stroke-width="1.3" fill="none" />
+              </marker>
+              <path
+                id="wish-iron"
+                d="M-26-12H27V-5H15L7 2V7L17 11V15H-14V11L-7 7V2L-12-3Q-23-5-26-12Z"
+                fill="#373732"
+              />
+              <g id="wish-bumper">
+                <circle r="19" fill="#f6f6f4" stroke="#33342f" stroke-width="2" />
+                <circle r="12" stroke="#33342f" />
+              </g>
+            </defs>
+            <g class="wish-platforms" stroke="#292925">
+              <path d="M46 340H246 M564 340H754" stroke-width="3" />
+              <path d="M56 346H232 M580 346H744" opacity=".46" />
+            </g>
+            <g class="wish-state diagram-moon">
+              <path
+                class="wish-route"
+                d="M93 331 Q215 -43 378 275 M701 331 Q625 -18 455 275"
+                marker-end="url(#wish-arrow)"
+              />
+              <path class="wish-route" d="M93 331 Q228 141 305 258" opacity=".42" />
+              <path d="M322 285H490" stroke="#292925" stroke-width="3" />
+            </g>
+            <g class="wish-state diagram-anvils">
+              <path
+                class="wish-route"
+                d="M160 68V231 M400 46V224 M649 104V274"
+                marker-end="url(#wish-arrow)"
+              />
+              <g transform="translate(160 114)"><use class="wish-drop" href="#wish-iron" /></g>
+              <g transform="translate(400 168)"><use class="wish-drop" href="#wish-iron" /></g>
+              <g transform="translate(649 236)"><use class="wish-drop" href="#wish-iron" /></g>
+              <path
+                d="M319 283H379L389 292 M412 301L427 284H493"
+                stroke="#292925"
+                stroke-width="3"
+              />
+              <path d="m390 303 11 6-4 12z m20 17 5 4-2 7z" fill="#73746e" />
+            </g>
+            <g class="wish-state diagram-pinball">
+              <path d="M63 119V317 M737 119V317" stroke="#292925" stroke-width="2" />
+              <path
+                class="wish-route"
+                d="m72 199 184-95 282 179 188-121"
+                marker-end="url(#wish-arrow)"
+              />
+              <g transform="translate(159 278)"><use class="wish-bumper" href="#wish-bumper" /></g>
+              <g transform="translate(637 278)"><use class="wish-bumper" href="#wish-bumper" /></g>
+              <g transform="translate(278 102)"><use class="wish-bumper" href="#wish-bumper" /></g>
+              <g transform="translate(522 102)"><use class="wish-bumper" href="#wish-bumper" /></g>
+              <path d="M322 285H490" stroke="#292925" stroke-width="3" />
+            </g>
+          </svg>
+          <img
+            class="wish-fighter wish-bramble"
+            src="/site/art/fighter-bramble.webp"
+            alt=""
+            width="256"
+            height="256"
+            loading="lazy"
+          />
+          <img
+            class="wish-fighter wish-volt"
+            src="/site/art/fighter-voltbean.webp"
+            alt=""
+            width="256"
+            height="256"
+            loading="lazy"
+          />
+        </div>
+        <figcaption class="wish-caption">
+          <span class="wish-figure-key">
+            <span data-zh="规则图解">Rule diagram</span>
+            <span class="wish-state diagram-moon" data-zh="跳跃力度 ×1.45"
+              >Jump strength ×1.45</span
+            >
+            <span class="wish-state diagram-anvils" data-zh="每 1.4 秒落下一只铁砧"
+              >Anvil interval 1.4 s</span
+            >
+            <span class="wish-state diagram-pinball" data-zh="场内设置四枚弹柱"
+              >Four arena bumpers</span
+            >
+          </span>
           <button class="wish-replay" type="button" hidden>
             <span aria-hidden="true">↻</span><span data-copy="wishReplay">Replay</span>
           </button>
-        </div>
-        <div id="wish-verdict" role="status" aria-atomic="true">
-          <div class="wish-ruling wish-moon">
-            <h3 data-copy="wishMoonTitle">Moon-Jump Chaos</h3>
-            <p data-copy="wishMoonText">
-              Everyone gets a bigger jump. Drift too close to the edge and one good hit will send
-              you into orbit.
-            </p>
-          </div>
-          <div class="wish-ruling wish-anvils">
-            <h3 data-copy="wishAnvilsTitle">Falling Anvil Rain</h3>
-            <p data-copy="wishAnvilsText">
-              Something heavy is on its way! Anvils rain on every fighter and smash the platforms
-              underfoot.
-            </p>
-          </div>
-          <div class="wish-ruling wish-pinball">
-            <h3 data-copy="wishPinballTitle">Pinball Cage Walls</h3>
-            <p data-copy="wishPinballText">
-              The walls throw you right back. Four giant bumpers send everyone ricocheting across
-              the arena.
-            </p>
-          </div>
-        </div>
-      </figcaption>
-    </figure>
+        </figcaption>
+      </figure>
+    </div>
   </div>
 </section>

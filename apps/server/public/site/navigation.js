@@ -1,80 +1,47 @@
-const guideViews = ['wishes', 'fighters'];
+const guideViews = new Set(['about', 'atlas', 'wishes', 'fighters']);
 const aliases = new Map([
   ['top', 'cinema'],
   ['modes', 'gallery'],
 ]);
 
 export function initNavigation() {
-  const header = document.querySelector('.site-header');
   const views = [...document.querySelectorAll('main > [data-view]')];
-  const nav = document.querySelector('#site-nav');
   const guide = document.querySelector('.guide-nav');
-  const toggle = document.querySelector('#menu-toggle');
-  const links = [
-    ...nav.querySelectorAll('a'),
-    ...guide.querySelectorAll('a'),
-    document.querySelector('.header-download'),
-  ];
-
-  function setMenu(open) {
-    toggle.setAttribute('aria-expanded', String(open));
-    header.classList.toggle('menu-open', open);
-  }
+  const footer = document.querySelector('.site-footer');
+  const nav = document.getElementById('site-nav');
+  const links = [...nav.querySelectorAll('a'), ...guide.querySelectorAll('a')];
 
   function route(focus = true) {
     const hash = location.hash.slice(1);
-    // The skip link keeps the current view and moves directly to its main content.
     if (hash === 'main' && document.documentElement.classList.contains('routed')) return;
-    const section = document.getElementById(hash)?.closest('main > [data-view]');
-    const id = section?.id ?? aliases.get(hash) ?? 'cinema';
+    const target = document.getElementById(hash)?.closest('main > [data-view]');
+    const id = hash.startsWith('frame/') ? 'frame' : (target?.id ?? aliases.get(hash) ?? 'cinema');
     const active = document.getElementById(id);
     for (const view of views) view.hidden = view !== active;
-    const isGuide = guideViews.includes(id);
-    guide.hidden = !isGuide;
+    const inGuide = guideViews.has(id);
+    guide.hidden = !inGuide;
+    footer.hidden = id === 'cinema';
     for (const link of links) {
-      const destination = link.hash.slice(1);
-      const current =
-        destination === id || (nav.contains(link) && destination === 'wishes' && isGuide);
-      if (current) link.setAttribute('aria-current', 'page');
+      const headerDestination = id === 'frame' ? 'gallery' : inGuide ? 'about' : id;
+      const current = nav.contains(link) ? headerDestination : id;
+      if (link.hash === '#' + current) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    setMenu(false);
     document.documentElement.classList.add('routed');
+    document.dispatchEvent(new CustomEvent('site:viewchange', { detail: id }));
     if (focus) {
-      const heading = active.querySelector('h1,h2');
+      const heading = active.querySelector('h1, h2');
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
     }
     window.scrollTo(0, 0);
-    document.dispatchEvent(new CustomEvent('site:viewchange', { detail: id }));
   }
 
-  toggle.addEventListener('click', () => {
-    const open = toggle.getAttribute('aria-expanded') !== 'true';
-    setMenu(open);
-    if (open) nav.querySelector('a').focus({ preventScroll: true });
-  });
-  header.addEventListener('click', (event) => {
-    if (event.target.closest('a')) setMenu(false);
-  });
   document.querySelector('.skip-link').addEventListener('click', (event) => {
     event.preventDefault();
     document.querySelector('main').focus();
   });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && header.classList.contains('menu-open')) {
-      setMenu(false);
-      toggle.focus();
-    }
-  });
-  for (const type of ['pointerdown', 'focusin']) {
-    document.addEventListener(type, (event) => {
-      if (!header.contains(event.target)) setMenu(false);
-    });
-  }
-  matchMedia('(max-width: 52rem)').addEventListener('change', () => setMenu(false));
   window.addEventListener('hashchange', () => route());
-  toggle.hidden = false;
   route(false);
 }
 
@@ -88,7 +55,7 @@ export function initFilm() {
       return;
     event.preventDefault();
     dialog.showModal();
-    if (video.ended) video.currentTime = 0;
+    video.src = trigger.href;
     // Native controls also work when browser autoplay settings require another gesture.
     video.play().catch(() => {});
   });
@@ -106,6 +73,8 @@ export function initFilm() {
   });
   dialog.addEventListener('close', () => {
     video.pause();
+    video.removeAttribute('src');
+    video.load();
     if (!trigger.closest('[hidden]')) trigger.focus({ preventScroll: true });
   });
   document.addEventListener('site:viewchange', () => {

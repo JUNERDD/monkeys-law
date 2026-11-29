@@ -1,346 +1,205 @@
-.wish-exhibit {
-  color: var(--paper);
-  background: var(--ink);
-}
 .wish-layout {
   display: grid;
-  grid-template-columns: minmax(15rem, 0.72fr) minmax(0, 1.28fr);
-  align-items: center;
-  gap: clamp(2.5rem, 6vw, 6rem);
+  grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.42fr);
+  gap: clamp(2rem, 7vw, 8rem);
+  align-items: start;
 }
-.wish-desk h2 {
-  max-width: 9ch;
-  color: var(--paper);
-  font: 800 clamp(2.9rem, 5.5vw, 5.75rem) / 0.95 var(--display);
-  letter-spacing: -0.064em;
-}
-.wish-intro {
-  max-width: 34ch;
-  margin: 1rem 0 1.75rem;
-  color: #ddcfb9;
-  line-height: 1.55;
-}
+.wish-desk,
+.wish-plate,
 .wish-options {
   min-width: 0;
   margin: 0;
-  padding: 0;
+}
+.wish-options {
   border: 0;
-  border-bottom: 1px solid #72675a;
+  padding: 0;
+}
+.wish-options legend,
+.wish-stamp,
+.wish-caption {
+  color: var(--muted);
+  font: 400 0.78rem/1.4 var(--sans);
+}
+.wish-options legend {
+  display: block;
+  width: 100%;
+  margin-bottom: 0.65rem;
+  padding: 0;
 }
 .wish-options label {
   display: flex;
-  align-items: center;
+  min-height: 3.15rem;
   gap: 0.8rem;
-  min-height: 3.5rem;
-  padding: 0.7rem 0.25rem;
-  border-top: 1px solid #72675a;
-  color: #f7efdc;
-  font: 700 clamp(1rem, 1.6vw, 1.35rem) / 1.25 var(--display);
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 0.45rem 0.15rem;
+  font: 450 clamp(0.95rem, 1.25vw, 1.25rem) / 1.28 var(--sans);
   cursor: pointer;
 }
+.wish-options label:last-child {
+  border-bottom: 1px solid var(--line);
+}
 .wish-options input {
-  flex: none;
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1rem;
+  height: 1rem;
   margin: 0;
+  flex: 0 0 auto;
   appearance: none;
-  border: 1.5px solid currentColor;
+  border: 1px solid #777973;
   border-radius: 50%;
-  color: #d9cdb8;
+  background: transparent;
+  cursor: pointer;
 }
 .wish-options input:checked {
-  color: #f3be67;
-  background: radial-gradient(currentColor 0 36%, transparent 40%);
+  border-color: var(--ink);
+  background: var(--ink);
+  box-shadow: inset 0 0 0 3px var(--paper);
 }
-.wish-options label:has(:checked),
-.wish-options label:hover {
-  color: #f3be67;
+.wish-options label:hover span {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
-.wish-options label:has(:focus-visible),
-.wish-replay:focus-visible {
-  outline: 2px solid #f3be67;
-  outline-offset: 3px;
+.wish-judgment {
+  margin-top: clamp(2rem, 4vw, 4rem);
 }
-.wish-visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
+.wish-stamp {
+  margin: 0 0 0.6rem;
 }
-.wish-print {
-  min-width: 0;
+.wish-ruling h3 {
+  margin: 0 0 0.65rem;
+  font: 400 clamp(1.75rem, 2.9vw, 3.5rem) / 1.05 var(--sans);
+  letter-spacing: -0.055em;
+}
+.wish-ruling p {
+  max-width: 44ch;
   margin: 0;
-  color: var(--ink);
-  background: var(--paper);
+  font: 400 clamp(0.94rem, 1.14vw, 1.08rem) / 1.5 var(--sans);
+}
+.wish-ruling,
+.wish-state {
+  display: none;
+}
+.wish-exhibit:has(#wish-moon:checked) :is(.wish-moon, .diagram-moon),
+.wish-exhibit:has(#wish-anvils:checked) :is(.wish-anvils, .diagram-anvils),
+.wish-exhibit:has(#wish-pinball:checked) :is(.wish-pinball, .diagram-pinball) {
+  display: block;
 }
 .wish-scene {
   position: relative;
   isolation: isolate;
-  aspect-ratio: 2.05;
   overflow: hidden;
-  background: #4d506c url('/site/art/wish-colosseum.webp') center / cover;
+  aspect-ratio: 40 / 21;
+  background: #f6f6f4;
 }
 .wish-scene::before {
   position: absolute;
+  z-index: -1;
   inset: 0;
+  background: url('/site/art/wish-colosseum.webp') center 64% / cover;
+  opacity: 0.085;
+  filter: grayscale(1);
   content: '';
-  background: linear-gradient(180deg, #382d4833, transparent 65%, #241e1973);
 }
-.wish-ledge {
-  position: absolute;
-  bottom: 9%;
-  width: 44%;
-  height: 8%;
-  clip-path: polygon(0 0, 100% 0, 92% 66%, 73% 51%, 62% 100%, 28% 68%, 0 87%);
-  background:
-    repeating-linear-gradient(
-      110deg,
-      transparent 0 13%,
-      #352c4052 13.2% 14%,
-      transparent 14.2% 19%
-    ),
-    linear-gradient(#f2cea0 0 19%, #63535e 22% 36%, #af8690 37% 53%, #53475d 65%);
+.wish-geometry {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
-.wish-ledge-left {
-  left: -2%;
+.wish-route {
+  stroke: #484843;
+  stroke-width: 1.8;
+  stroke-dasharray: 5 6;
+  stroke-linecap: round;
 }
-.wish-ledge-middle {
-  left: 39%;
-  bottom: 9.5%;
-  width: 24%;
-  height: 7%;
-}
-.wish-ledge-right {
-  right: -2%;
+.wish-drop,
+.wish-bumper {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 .wish-fighter {
   position: absolute;
+  width: 15%;
   height: auto;
-  filter: drop-shadow(0 2px 0 #463445);
+  translate: -50% -50%;
 }
 .wish-bramble {
-  left: 17%;
-  bottom: 36%;
-  width: 27%;
-  rotate: -12deg;
+  left: 32%;
+  top: 32%;
 }
 .wish-volt {
-  right: 13%;
-  bottom: 19%;
-  width: 22%;
-  rotate: 10deg;
-}
-.wish-hazards i {
-  position: absolute;
-  display: none;
-}
-.wish-hazards i:first-child {
-  display: block;
-  top: 9%;
-  left: 52%;
-  width: 12%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  rotate: -18deg;
-  box-shadow: -0.9rem 0.3rem 0 #ffdc8c;
-}
-.wish-exhibit:has(#wish-anvils:checked) .wish-scene::before {
-  background: linear-gradient(180deg, #cd603c80, #c06c451c 60%, #542b2a55);
-}
-.wish-exhibit:has(#wish-anvils:checked) .wish-ledge-middle {
-  bottom: -1%;
-  rotate: 13deg;
-}
-.wish-exhibit:has(#wish-anvils:checked) .wish-hazards i {
-  display: block;
-  width: 14%;
-  aspect-ratio: 1.5;
-  border-radius: 0;
-  clip-path: polygon(
-    0 13%,
-    40% 13%,
-    40% 4%,
-    100% 4%,
-    97% 28%,
-    75% 45%,
-    65% 75%,
-    80% 84%,
-    81% 96%,
-    28% 96%,
-    31% 85%,
-    44% 75%,
-    47% 50%,
-    22% 39%
-  );
-  background: linear-gradient(
-    170deg,
-    #fbd397 0 16%,
-    #b5a99d 17% 27%,
-    #4f4a51 28% 77%,
-    #e4aa73 80% 85%,
-    #3f3940 86%
-  );
-  box-shadow: none;
-}
-.wish-exhibit:has(#wish-anvils:checked) .wish-hazards i:nth-child(1) {
-  top: 6%;
-  left: 21%;
-  rotate: -12deg;
-}
-.wish-hazards i:nth-child(2) {
-  bottom: 15%;
-  left: 43%;
-  rotate: 10deg;
-}
-.wish-hazards i:nth-child(3) {
-  top: 17%;
-  right: 22%;
-  rotate: 16deg;
-}
-.wish-exhibit:has(#wish-anvils:checked) .wish-hazards i:nth-child(4) {
-  display: none;
+  left: 72.5%;
+  top: 43%;
 }
 .wish-exhibit:has(#wish-anvils:checked) .wish-bramble {
-  bottom: 15%;
-  left: 9%;
-  rotate: -6deg;
+  left: 23%;
+  top: 68%;
 }
 .wish-exhibit:has(#wish-anvils:checked) .wish-volt {
-  bottom: 15%;
-  right: 5%;
-  rotate: 8deg;
-}
-.wish-exhibit:has(#wish-pinball:checked) .wish-scene::before {
-  background: linear-gradient(
-    90deg,
-    #ffc361 0 1%,
-    #aa323b9c 1% 2%,
-    transparent 5% 95%,
-    #aa323b9c 98% 99%,
-    #ffc361 99%
-  );
-}
-.wish-exhibit:has(#wish-pinball:checked) .wish-hazards i {
-  display: block;
-  width: 9%;
-  aspect-ratio: 1;
-  border: 2px solid #39232e;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 41% 34%,
-    #ffe4a4 0 12%,
-    #e98059 13% 30%,
-    #a53f43 31% 49%,
-    #f1bd72 50% 61%,
-    #45303d 62% 69%,
-    #d59b68 70%
-  );
-  box-shadow: 2px 3px 0 #382637;
-}
-.wish-exhibit:has(#wish-pinball:checked) .wish-hazards i:nth-child(1) {
-  top: 30%;
-  left: 3%;
-}
-.wish-exhibit:has(#wish-pinball:checked) .wish-hazards i:nth-child(4) {
-  bottom: 23%;
-  right: 4%;
+  left: 71%;
+  top: 68%;
 }
 .wish-exhibit:has(#wish-pinball:checked) .wish-bramble {
-  bottom: 34%;
-  left: 16%;
-  rotate: 20deg;
+  left: 44%;
+  top: 41%;
 }
 .wish-exhibit:has(#wish-pinball:checked) .wish-volt {
-  bottom: 19%;
-  right: 19%;
-  rotate: -18deg;
+  left: 78%;
+  top: 55%;
 }
 .wish-caption {
-  padding: 0.75rem clamp(1rem, 2vw, 1.65rem) 1.2rem;
-}
-.wish-caption-line {
   display: flex;
-  min-height: 2rem;
+  min-height: 2.8rem;
+  gap: 1rem;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  border-bottom: 1px solid var(--line);
 }
-.wish-stamp {
-  color: var(--red);
-  font: 800 0.72rem/1.4 var(--display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+.wish-figure-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.7rem;
+}
+.wish-figure-key .wish-state {
+  color: var(--ink);
 }
 .wish-replay {
   display: inline-flex;
-  min-height: 2rem;
+  min-height: 2.75rem;
+  gap: 0.4rem;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.2rem 0.45rem;
-  border: 1px solid #a89780;
+  padding: 0 0.1rem;
+  border: 0;
   color: var(--ink);
   background: transparent;
-  font: 700 0.82rem/1 var(--display);
+  font: 450 0.82rem/1 var(--sans);
   cursor: pointer;
 }
-.wish-replay:hover {
-  background: #eaddc4;
+.wish-replay > span:first-child {
+  font-size: 1.06rem;
 }
-.wish-replay:focus-visible {
-  outline-color: var(--red);
+.wish-replay:hover span:last-child {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
-.wish-replay span:first-child {
-  font:
-    1.15rem/1 system-ui,
-    sans-serif;
-}
-.wish-ruling h3 {
-  margin: 0.24rem 0;
-  color: var(--ink);
-  font: 800 clamp(1.55rem, 3vw, 2.25rem) / 1.08 var(--display);
-  letter-spacing: -0.045em;
-}
-.wish-ruling p {
-  max-width: 64ch;
-  color: #514638;
-  line-height: 1.45;
-}
-.wish-anvils,
-.wish-pinball,
-.wish-exhibit:has(#wish-anvils:checked, #wish-pinball:checked) .wish-moon {
+.wish-replay[hidden] {
   display: none;
-}
-.wish-exhibit:has(#wish-anvils:checked) .wish-anvils,
-.wish-exhibit:has(#wish-pinball:checked) .wish-pinball {
-  display: block;
-}
-html:lang(zh) #wishes :is(h2, h3) {
-  line-height: 1.12;
-  letter-spacing: -0.02em;
-}
-@media (max-width: 48rem) {
-  .wish-layout {
-    grid-template-columns: 1fr;
-    gap: 1.4rem;
-  }
-  .wish-desk h2 {
-    max-width: none;
-  }
-  .wish-intro {
-    max-width: 45ch;
-    margin: 0.7rem 0 1rem;
-  }
-  .wish-options label {
-    min-height: 2.75rem;
-  }
-  .wish-replay {
-    min-height: 2.5rem;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .wish-replay {
     display: none;
+  }
+}
+@media (forced-colors: active) {
+  .wish-options input {
+    appearance: auto;
+  }
+}
+@media (max-width: 45rem) {
+  .wish-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+  .wish-judgment {
+    margin-top: 1.6rem;
   }
 }

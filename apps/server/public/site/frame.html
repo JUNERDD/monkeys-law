@@ -1,0 +1,99 @@
+<section id="frame" class="frame-page" data-view aria-labelledby="frame-title" hidden>
+  <div class="shell">
+    <header class="frame-head">
+      <p class="frame-kicker">
+        <span data-field="category"></span><span aria-hidden="true"> — </span>v0.7.3
+      </p>
+      <h1 id="frame-title" class="page-heading"></h1>
+      <div class="frame-notes">
+        <dl class="frame-facts">
+          <div>
+            <dt data-zh="地点">Location</dt>
+            <dd data-field="place"></dd>
+          </div>
+          <div>
+            <dt data-zh="媒介">Medium</dt>
+            <dd data-zh="游戏录像">Game recording</dd>
+          </div>
+          <div>
+            <dt data-zh="玩法">Play mode</dt>
+            <dd data-field="mode"></dd>
+          </div>
+          <div>
+            <dt data-zh="片长">Runtime</dt>
+            <dd data-field="duration"></dd>
+          </div>
+        </dl>
+        <p id="frame-description"></p>
+      </div>
+    </header>
+    <video
+      id="frame-film"
+      width="1600"
+      height="900"
+      controls
+      muted
+      loop
+      playsinline
+      preload="none"
+      aria-label="Full game recording"
+      data-zh-label="全画幅游戏录像"
+    ></video>
+    <div class="frame-under">
+      <a class="frame-index-link" href="#gallery"
+        ><span aria-hidden="true">←</span><span data-zh="返回录像库">All recordings</span></a
+      >
+      <a class="frame-still" data-open-shot="" href="/site/stills/skybridge.webp"
+        ><span data-zh="查看游戏截图">View still</span><span aria-hidden="true">↗</span></a
+      >
+    </div>
+    <nav class="frame-pagination" aria-label="Browse recordings" data-zh-label="浏览录像">
+      <a class="frame-adjacent" data-jump="previous"
+        ><span class="frame-direction"
+          ><span aria-hidden="true">←</span><span data-zh="上一段">Previous recording</span></span
+        ><span class="frame-link-name"></span
+      ></a>
+      <div class="frame-ends">
+        <a data-jump="first" data-zh="首段">First</a>
+        <span class="frame-position" aria-live="polite"></span>
+        <a data-jump="last" data-zh="末段">Last</a>
+      </div>
+      <a class="frame-adjacent" data-jump="next"
+        ><span class="frame-direction"
+          ><span data-zh="下一段">Next recording</span><span aria-hidden="true">→</span></span
+        ><span class="frame-link-name"></span
+      ></a>
+    </nav>
+  </div>
+</section>
+<dialog
+  id="gallery-viewer"
+  aria-labelledby="gallery-viewer-title"
+  aria-describedby="gallery-viewer-caption"
+>
+  <div class="gallery-viewer-bar">
+    <span class="gallery-viewer-index" aria-live="polite"></span>
+    <button
+      class="gallery-dismiss"
+      type="button"
+      aria-label="Close image"
+      data-zh-label="关闭图像"
+      autofocus
+    >
+      <span data-zh="关闭">Close</span><span aria-hidden="true">×</span>
+    </button>
+  </div>
+  <div class="gallery-viewer-frame"><img alt="" width="1600" height="900" /></div>
+  <div class="gallery-viewer-bottom">
+    <div>
+      <h2 id="gallery-viewer-title"></h2>
+      <p id="gallery-viewer-caption"></p>
+    </div>
+    <div class="gallery-viewer-turn">
+      <button type="button" data-step="-1" aria-label="Previous image" data-zh-label="上一张">
+        ←
+      </button>
+      <button type="button" data-step="1" aria-label="Next image" data-zh-label="下一张">→</button>
+    </div>
+  </div>
+</dialog>

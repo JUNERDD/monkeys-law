@@ -1707,10 +1707,28 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
     expect(home.headers.get('content-type')).toContain('text/html');
     const html = await home.text();
     expect(html).toContain('https://downloads.monkeyslaw.cc/latest/');
-    for (const section of ['wishes', 'fighters', 'gallery', 'atlas']) {
+    for (const section of ['cinema', 'wishes', 'fighters', 'gallery', 'frame', 'about', 'atlas']) {
       expect(html).toMatch(new RegExp(`<section\\b[^>]*\\bid="${section}"`));
     }
     expect(html).not.toContain('<!-- site:');
+    const homeFrames = [...html.matchAll(/<a\b[^>]*\bclass="reel-frame"[^>]*>/g)].map(([tag]) => ({
+      cell: Number(/data-cell="(\d+)"/.exec(tag)?.[1]),
+      slug: /data-frame="([a-z0-9-]+)"/.exec(tag)?.[1],
+    }));
+    expect(homeFrames.map(({ cell }) => cell).sort((a, b) => a - b)).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7,
+    ]);
+    expect(new Set(homeFrames.map(({ slug }) => slug)).size).toBe(homeFrames.length);
+    const previews = [
+      '/site/motion/reel-wide.mp4',
+      '/site/motion/reel-small.mp4',
+      ...homeFrames.map(({ slug }) => '/site/loops/' + slug + '.mp4'),
+    ];
+    for (const path of previews) {
+      const preview = await fetch(baseUrl + path, { method: 'HEAD' });
+      expect(preview.status, path).toBe(200);
+      expect(preview.headers.get('content-type')).toBe('video/mp4');
+    }
     const assets = [...html.matchAll(/(?:src|href)="(\/site\/[^"]+)"/g)].map((match) => match[1]!);
     expect(assets.some((path) => new URL(path, baseUrl).pathname.endsWith('.css'))).toBe(true);
     for (const path of new Set(assets)) {
@@ -1737,6 +1755,10 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
       '/site/wishes.html',
       '/site/fighters.html',
       '/site/gallery.html',
+      '/site/reel.html',
+      '/site/frame.html',
+      '/site/stills.html',
+      '/site/about.html',
       '/site/atlas.html',
       '/site/index.html',
     ]) {

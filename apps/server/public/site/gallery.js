@@ -1,153 +1,234 @@
-function arrange(rows) {
-  let offset = 0;
-  if (rows.length === 3 || rows.length >= 5) {
-    rows[0].dataset.layout = 'lead';
-    rows[1].dataset.layout = 'side';
-    rows[2].dataset.layout = 'side';
-    offset = 3;
+import { initFrames, modeName, runtimeText } from './frame.js';
+import { initStillViewer } from './stills.js';
+
+function indexPlayback(gallery, body, clips, currentList) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const compact = matchMedia('(max-width: 54rem)');
+  const lightbox = document.getElementById('gallery-viewer');
+  const preview = gallery.querySelector('.index-preview');
+  const toggle = gallery.querySelector('.index-toggle');
+  const pauseLabel = toggle.querySelector('.pause-preview');
+  const playLabel = toggle.querySelector('.play-preview');
+  const previewPlate = preview.querySelector('.index-preview-plate');
+  const previewImage = preview.querySelector('img');
+  const text = preview.querySelector('p');
+  const ratios = new Map();
+  const video = document.createElement('video');
+  video.className = 'index-motion';
+  video.setAttribute('aria-hidden', 'true');
+  video.defaultMuted = true;
+  video.muted = true;
+  video.loop = true;
+  video.playsInline = true;
+  video.preload = 'none';
+  let enabled = false;
+  let manualMotion = null;
+  const canPlay = () => manualMotion ?? (!reduced.matches && !navigator.connection?.saveData);
+  let chosen = null;
+  let playing = null;
+  let waiting = 0;
+  let slot = null;
+
+  function stop() {
+    if (!playing) return;
+    playing = null;
+    slot = null;
+    video.pause();
+    video.classList.remove('running');
+    video.remove();
+    video.removeAttribute('src');
+    video.load();
   }
 
-  let columns = 2;
-  while (offset < rows.length) {
-    const remaining = rows.length - offset;
-    let size = Math.min(columns, remaining);
-    if (remaining - size === 1) size = remaining === 3 ? 3 : 2;
-    const layout = ['full', 'half', 'third'][size - 1];
-    for (const entry of rows.slice(offset, offset + size)) entry.dataset.layout = layout;
-    offset += size;
-    columns = size === 2 ? 3 : 2;
+  function display(clip) {
+    if (!clip || body.dataset.format !== 'list' || compact.matches) return;
+    const image = clip.poster.getAttribute('src');
+    if (previewImage.getAttribute('src') !== image) previewImage.src = image;
+    text.textContent = clip.name.textContent;
   }
+
+  function update() {
+    clearTimeout(waiting);
+    const moving = canPlay();
+    pauseLabel.hidden = !moving;
+    playLabel.hidden = moving;
+    if (!enabled || document.hidden || lightbox.open) {
+      stop();
+      return;
+    }
+    const list = currentList();
+    const first = list.find((entry) => (ratios.get(entry.node) ?? 0) > 0.32);
+    const clip = list.includes(chosen) && (ratios.get(chosen.node) ?? 0) > 0.1 ? chosen : first;
+    display(clip ?? list[0]);
+    if (!clip || !moving) {
+      stop();
+      return;
+    }
+
+    const anchor = body.dataset.format === 'list' && !compact.matches ? previewPlate : clip.plate;
+    if (clip === playing && anchor === slot) return;
+    stop();
+    playing = clip;
+    slot = anchor;
+    anchor.append(video);
+    video.src = '/site/loops/' + clip.slug + '.mp4';
+    video.play().catch(() => {});
+  }
+
+  function choose(event) {
+    const anchor = event.target.closest('.gallery-shot');
+    if (!anchor) return;
+    const next = clips.find((clip) => clip.node === anchor);
+    if (chosen === next) return;
+    chosen = next;
+    display(next);
+    clearTimeout(waiting);
+    waiting = setTimeout(update, 90);
+  }
+
+  const observer = new IntersectionObserver(
+    (changes) => {
+      for (const entry of changes) ratios.set(entry.target, entry.intersectionRatio);
+      update();
+    },
+    { threshold: [0, 0.12, 0.34, 0.7] },
+  );
+  toggle.hidden = false;
+  toggle.addEventListener('click', () => {
+    manualMotion = !canPlay();
+    update();
+  });
+  video.addEventListener('playing', () => {
+    if (playing) video.classList.add('running');
+  });
+  gallery.querySelector('.gallery-grid').addEventListener('pointerover', choose);
+  gallery.querySelector('.gallery-grid').addEventListener('focusin', choose);
+  reduced.addEventListener('change', update);
+  compact.addEventListener('change', update);
+  document.addEventListener('visibilitychange', update);
+  document.addEventListener('site:viewchange', (event) => {
+    enabled = event.detail === 'gallery';
+    observer.disconnect();
+    ratios.clear();
+    if (enabled) for (const clip of clips) observer.observe(clip.node);
+    update();
+  });
+  return update;
+}
+
+function preference(key, value) {
+  try {
+    if (value === undefined) return sessionStorage.getItem('monkeys-law:index:' + key);
+    sessionStorage.setItem('monkeys-law:index:' + key, value);
+  } catch {
+    // The chosen view still works within this page when browser storage is unavailable.
+  }
+  return null;
 }
 
 export function initGallery() {
   const gallery = document.getElementById('gallery');
-  const viewer = document.getElementById('gallery-viewer');
-  const entries = [...gallery.querySelectorAll('.gallery-shot')];
-  const bySlug = new Map(entries.map((entry) => [entry.dataset.openShot, entry]));
+  const body = gallery.querySelector('.index-body');
+  const grid = gallery.querySelector('.gallery-grid');
   const filters = gallery.querySelector('.gallery-filters');
+  const formats = gallery.querySelector('.index-formats');
   const count = gallery.querySelector('.gallery-count');
-  const image = viewer.querySelector('img');
-  const frame = viewer.querySelector('.gallery-viewer-frame');
-  const page = viewer.querySelector('.gallery-viewer-index');
-  const title = viewer.querySelector('#gallery-viewer-title');
-  const caption = viewer.querySelector('#gallery-viewer-caption');
-  const turns = viewer.querySelectorAll('[data-step]');
-  let visible = entries;
-  let sequence = [];
-  let position = 0;
-  let opener = null;
-  let touch = null;
+  const clips = [...grid.querySelectorAll('.gallery-shot')].map((node) => {
+    const mode = document.createElement('small');
+    mode.className = 'index-mode';
+    const name = node.querySelector('.gallery-name');
+    name.after(mode);
+    const time = document.createElement('small');
+    time.className = 'index-runtime';
+    time.textContent = runtimeText(Number(node.dataset.duration));
+    node.querySelector('figcaption').append(time);
+    const record = {
+      node,
+      name,
+      mode,
+      slug: node.dataset.frame,
+      media: node.getAttribute('href'),
+      kind: node.querySelector('.gallery-kind'),
+      poster: node.querySelector('img'),
+      plate: node.querySelector('.index-plate'),
+    };
+    node.href = '#frame/' + record.slug;
+    return record;
+  });
+  const savedFilter = preference('filter');
+  let filter = clips.some(({ node }) => node.dataset.category === savedFilter)
+    ? savedFilter
+    : 'all';
+  let format = preference('format') === 'list' ? 'list' : 'grid';
+  let visible = clips;
+  let returnPoint = null;
+  let lastView = null;
 
-  function updateFrame() {
-    const entry = sequence[position];
-    const source = entry.getAttribute('href');
-    if (image.getAttribute('src') !== source) image.src = source;
-    title.textContent = entry.querySelector('.gallery-name').textContent;
-    caption.textContent = entry.querySelector('img').alt;
-    const category = entry.querySelector('.gallery-kind').textContent;
-    page.textContent = `${category} · ${position + 1} / ${sequence.length}`;
-  }
+  const frames = initFrames(clips, () => visible);
+  const playback = indexPlayback(gallery, body, clips, () => visible);
+  const refreshStills = initStillViewer(() => {
+    playback();
+    frames.playbackGate();
+  });
 
   function refresh() {
     count.textContent = document.documentElement.lang.startsWith('zh')
-      ? `${visible.length} 张画面`
-      : `${visible.length} ${visible.length === 1 ? 'still' : 'stills'}`;
-    if (viewer.open) updateFrame();
+      ? `${visible.length} 段录像`
+      : `${visible.length} recordings`;
+    for (const clip of clips) clip.mode.textContent = modeName(clip);
+    playback();
+    frames.refresh();
+    refreshStills();
   }
 
-  function step(direction) {
-    position = (position + direction + sequence.length) % sequence.length;
-    updateFrame();
-  }
-
-  filters.hidden = false;
-  filters.addEventListener('click', (event) => {
-    const selected = event.target.closest('button[data-filter]');
-    if (!selected) return;
-    const filter = selected.dataset.filter;
-    visible = entries.filter((entry) => filter === 'all' || entry.dataset.category === filter);
-    for (const entry of entries) entry.hidden = !visible.includes(entry);
-    for (const button of filters.querySelectorAll('button')) {
-      button.setAttribute('aria-pressed', String(button === selected));
+  function apply() {
+    body.dataset.format = format;
+    visible = clips.filter(({ node }) => filter === 'all' || node.dataset.category === filter);
+    for (const clip of clips) {
+      clip.node.hidden = !visible.includes(clip);
     }
-    arrange(visible);
+    for (const button of formats.querySelectorAll('button'))
+      button.setAttribute('aria-pressed', String(button.dataset.format === format));
+    for (const button of filters.querySelectorAll('button'))
+      button.setAttribute('aria-pressed', String(button.dataset.filter === filter));
     refresh();
-  });
-
-  if (typeof viewer.showModal === 'function') {
-    document.addEventListener('click', (event) => {
-      if (
-        event.defaultPrevented ||
-        event.button ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        event.shiftKey
-      )
-        return;
-      const link = event.target.closest('a[data-open-shot]');
-      const entry = bySlug.get(link?.dataset.openShot);
-      if (!entry) return;
-      event.preventDefault();
-      opener = link;
-      sequence = gallery.contains(link) ? visible : entries;
-      position = sequence.indexOf(entry);
-      for (const button of turns) button.disabled = sequence.length < 2;
-      updateFrame();
-      if (!viewer.open) viewer.showModal();
-    });
-    viewer.querySelector('.gallery-dismiss').addEventListener('click', () => viewer.close());
-    for (const button of turns) {
-      button.addEventListener('click', () => step(Number(button.dataset.step)));
-    }
-    viewer.addEventListener('click', (event) => {
-      if (event.target === viewer) viewer.close();
-    });
-    viewer.addEventListener('keydown', (event) => {
-      if (event.altKey || event.metaKey || event.ctrlKey) return;
-      if (event.key === 'Home' || event.key === 'End') {
-        event.preventDefault();
-        position = event.key === 'Home' ? 0 : sequence.length - 1;
-        updateFrame();
-        return;
-      }
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      event.preventDefault();
-      step(event.key === 'ArrowLeft' ? -1 : 1);
-    });
-    frame.addEventListener('pointerdown', (event) => {
-      touch =
-        event.pointerType === 'touch' && event.isPrimary
-          ? { id: event.pointerId, x: event.clientX, y: event.clientY }
-          : null;
-    });
-    frame.addEventListener('pointerup', (event) => {
-      if (!touch || touch.id !== event.pointerId) return;
-      const dx = event.clientX - touch.x;
-      const dy = event.clientY - touch.y;
-      touch = null;
-      if (
-        Math.abs(dx) > Math.max(40, frame.clientWidth * 0.065) &&
-        Math.abs(dx) > Math.abs(dy) * 1.5
-      ) {
-        step(dx < 0 ? 1 : -1);
-      }
-    });
-    frame.addEventListener('pointercancel', () => {
-      touch = null;
-    });
-    viewer.addEventListener('close', () => {
-      if (opener?.isConnected && opener.getClientRects().length)
-        opener.focus({ preventScroll: true });
-      opener = null;
-      touch = null;
-    });
-    document.addEventListener('site:viewchange', () => {
-      if (viewer.open) viewer.close();
-    });
   }
 
-  arrange(visible);
-  refresh();
+  formats.hidden = false;
+  filters.hidden = false;
+  formats.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-format]');
+    if (!button || !formats.contains(button)) return;
+    format = button.dataset.format;
+    preference('format', format);
+    apply();
+  });
+  filters.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-filter]');
+    if (!button) return;
+    filter = button.dataset.filter;
+    preference('filter', filter);
+    apply();
+  });
+  grid.addEventListener('click', (event) => {
+    if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const anchor = event.target.closest('.gallery-shot');
+    if (anchor) returnPoint = { anchor, y: scrollY };
+  });
+  document.addEventListener('site:viewchange', (event) => {
+    if (event.detail === 'gallery') {
+      if (lastView === 'frame' && returnPoint && !returnPoint.anchor.hidden) {
+        const { anchor, y } = returnPoint;
+        requestAnimationFrame(() => {
+          if (gallery.hidden) return;
+          window.scrollTo(0, y);
+          anchor.focus({ preventScroll: true });
+        });
+      }
+    }
+    if (event.detail !== 'frame' && event.detail !== 'gallery') returnPoint = null;
+    lastView = event.detail;
+  });
+  apply();
   return refresh;
 }
