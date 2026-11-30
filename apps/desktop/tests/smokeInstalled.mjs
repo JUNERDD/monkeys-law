@@ -8,6 +8,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 const executable = process.argv[2];
 assert.ok(executable, 'Pass the installed game executable.');
+const installedVersion =
+  process.argv[3] ??
+  JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
+// A local comparison build can exercise the available-update path against a known release.
+const expectedUpdate = process.argv[4];
 const profile = await mkdtemp(path.join(tmpdir(), 'monkeys-law-smoke-'));
 const child = spawn(executable, ['--remote-debugging-port=0', '--user-data-dir=' + profile], {
   env: { ...process.env, MONKEYS_LAW_SERVER_URL: 'https://offline-test.invalid' },
@@ -34,7 +39,7 @@ let seq = 0;
 async function evaluate(expression) {
   const id = ++seq;
   const result = new Promise((resolve, reject) => {
-    const signal = AbortSignal.timeout(8000);
+    const signal = AbortSignal.timeout(15_000);
     const listener = ({ data }) => {
       const reply = JSON.parse(data);
       if (reply.id !== id) return;
@@ -51,7 +56,11 @@ async function evaluate(expression) {
     signal.addEventListener('abort', timeout, { once: true });
   });
   socket.send(
-    JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }),
+    JSON.stringify({
+      id,
+      method: 'Runtime.evaluate',
+      params: { expression, returnByValue: true, awaitPromise: true },
+    }),
   );
   return result;
 }
@@ -84,10 +93,56 @@ try {
       ),
     'the offline main menu',
   );
+  if (expectedUpdate) {
+    await waitFor(
+      () =>
+        evaluate(
+          `document.querySelector('[data-testid="desktop-update-download-home"]')?.textContent.includes(${JSON.stringify(expectedUpdate)})`,
+        ),
+      'the background update offer for ' + expectedUpdate,
+    );
+  }
+  await evaluate(`document.querySelector('[data-testid="start-display-settings-btn"]').click()`);
+  await waitFor(
+    () =>
+      evaluate(
+        `document.querySelector('[data-testid="desktop-installed-version"]')?.textContent.includes(${JSON.stringify(installedVersion)}) && !!document.querySelector('[data-testid="desktop-update-check"]')`,
+      ),
+    'the installed version and manual update control',
+  );
+  if (expectedUpdate) {
+    const checked = await evaluate(`new Promise((resolve) => {
+      let checking = false;
+      const stop = window.desktopUpdates.onStatus((status) => {
+        if (status.state === 'checking') checking = true;
+        else if (checking) { stop(); resolve(status.availableVersion); }
+      });
+      document.querySelector('[data-testid="desktop-update-check"]').click();
+    })`);
+    assert.equal(checked, expectedUpdate);
+    await waitFor(
+      () =>
+        evaluate(
+          `document.querySelector('[data-testid="desktop-update-status"]')?.textContent.includes(${JSON.stringify(expectedUpdate)})`,
+        ),
+      'the manual check result for ' + expectedUpdate,
+    );
+  }
+  await evaluate(
+    `document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true, cancelable:true}))`,
+  );
+  await waitFor(
+    () => evaluate(`!document.querySelector('[data-testid="desktop-update-settings"]')`),
+    'the main menu after closing settings',
+  );
   await evaluate(`document.querySelector('[data-game-initial]').click()`);
   await waitFor(
     () => evaluate(`!!document.querySelector('[data-testid="lobby-staging-banner"]')`),
     'a playable offline room',
+  );
+  assert.equal(
+    await evaluate(`!!document.querySelector('[data-testid="desktop-update-download-home"]')`),
+    false,
   );
   console.log('Installed game opened an offline room on ' + process.platform + '.');
 } finally {

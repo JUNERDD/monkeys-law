@@ -1,28 +1,28 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import {
+  DOWNLOAD_ORIGIN,
+  RELEASE_TARGETS,
+  STABLE_VERSION,
+  versionedInstaller,
+} from '../../apps/desktop/releaseTargets.mjs';
 
-export const ORIGIN = 'https://downloads.monkeyslaw.cc';
+export { DOWNLOAD_ORIGIN as ORIGIN };
 export const SHORT_CACHE = 'public, max-age=60, must-revalidate';
 export const LONG_CACHE = 'public, max-age=31536000, immutable';
 const MAX_BYTES = 512 * 1024 * 1024;
-const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-const PLATFORMS = [
-  ['macos', 'mac-arm64.dmg', 'application/x-apple-diskimage'],
-  ['windows', 'win-x64.exe', 'application/vnd.microsoft.portable-executable'],
-  ['linux', 'linux-amd64.deb', 'application/vnd.debian.binary-package'],
-];
 
 export function releasePlan(release) {
   const tag = release.tag_name;
   assert(!release.draft && !release.prerelease, 'Expected a published stable release.');
   assert(
-    typeof tag === 'string' && tag.startsWith('v') && VERSION.test(tag.slice(1)),
+    typeof tag === 'string' && tag.startsWith('v') && STABLE_VERSION.test(tag.slice(1)),
     'Invalid stable tag.',
   );
   const version = tag.slice(1);
   const installers = {};
-  const assets = PLATFORMS.map(([platform, suffix, type]) => {
-    const name = `Monkeys-Law-${version}-${suffix}`;
+  const assets = RELEASE_TARGETS.map((target) => {
+    const { name, key, url } = versionedInstaller(version, target);
     const matching = release.assets.filter((item) => item.name === name);
     assert(
       matching.length === 1 && matching[0].state === 'uploaded',
@@ -35,16 +35,15 @@ export function releasePlan(release) {
     );
     assert(/^sha256:[0-9a-f]{64}$/.test(digest), `Missing SHA-256 for ${name}.`);
     const sha256 = digest.slice(7);
-    const key = `releases/${tag}/${name}`;
-    const alias = `latest/Monkeys-Law-${suffix}`;
-    installers[platform] = {
+    const alias = `latest/Monkeys-Law-${target.suffix}`;
+    installers[target.key] = {
       name,
       bytes,
       sha256,
-      url: `${ORIGIN}/${key}`,
-      latest: `${ORIGIN}/${alias}`,
+      url,
+      latest: `${DOWNLOAD_ORIGIN}/${alias}`,
     };
-    return { name, key, alias, bytes, sha256, type, cache: LONG_CACHE };
+    return { name, key, alias, bytes, sha256, type: target.type, cache: LONG_CACHE };
   });
   const manifest = `${JSON.stringify({ version, tag, installers }, null, 2)}\n`;
   return { id: release.id, version, tag, assets, manifest };
@@ -83,14 +82,15 @@ export function obsoleteKeys(keys, current) {
     const [prefix, tag, name, ...rest] = key.split('/');
     if (prefix !== 'releases' || rest.length || !tag?.startsWith('v')) continue;
     const version = tag.slice(1);
-    if (!VERSION.test(version)) continue;
-    if (!PLATFORMS.some(([, suffix]) => name === `Monkeys-Law-${version}-${suffix}`)) continue;
+    if (!STABLE_VERSION.test(version)) continue;
+    if (!RELEASE_TARGETS.some((target) => name === versionedInstaller(version, target).name))
+      continue;
     if (!versions.has(version)) versions.set(version, []);
     versions.get(version).push(key);
   }
   const compare = (a, b) => a.localeCompare(b, 'en', { numeric: true });
   const previous = [...versions.keys()]
-    .filter((v) => compare(v, current) < 0 && versions.get(v).length === PLATFORMS.length)
+    .filter((v) => compare(v, current) < 0 && versions.get(v).length === RELEASE_TARGETS.length)
     .sort(compare)
     .at(-1);
   return [...versions]

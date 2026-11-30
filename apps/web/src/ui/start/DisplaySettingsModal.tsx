@@ -5,10 +5,13 @@ import { ArenaIcon } from '../icons.js';
 import { ModalFrame } from '../primitives.js';
 import { GraphicsSettingsPanel } from '../shared/GraphicsSettingsPanel.js';
 import { TouchControlsSettingsSection } from '../touch/TouchControlsSettingsSection.js';
+import { DesktopUpdateControls } from './DesktopUpdateControls.js';
+import type { DesktopUpdates } from './useDesktopUpdates.js';
 
 export const DISPLAY_SETTINGS_MODAL_TITLE_ID = 'start-display-settings-title';
 
 export interface DisplaySettingsModalProps {
+  readonly desktopUpdates?: DesktopUpdates | null;
   readonly settings: GraphicsSettings;
   readonly autoEffectiveTier: GraphicsQualityTier;
   readonly detectedHardwareTier: GraphicsQualityTier;
@@ -17,6 +20,7 @@ export interface DisplaySettingsModalProps {
 }
 
 export function DisplaySettingsModal({
+  desktopUpdates,
   settings,
   autoEffectiveTier,
   detectedHardwareTier,
@@ -27,9 +31,9 @@ export function DisplaySettingsModal({
 
   return (
     <ModalFrame
-      title={messages.graphics.modalTitle}
+      title={desktopUpdates ? messages.desktopUpdates.settings : messages.graphics.modalTitle}
       titleId={DISPLAY_SETTINGS_MODAL_TITLE_ID}
-      subtitle={messages.graphics.modalSubtitle}
+      subtitle={desktopUpdates ? undefined : messages.graphics.modalSubtitle}
       maxWidth="lg"
       zIndex="top"
       onClose={onClose}
@@ -45,6 +49,7 @@ export function DisplaySettingsModal({
       }
     >
       <div className="space-y-5">
+        {desktopUpdates && <DesktopUpdateControls updates={desktopUpdates} location="settings" />}
         <GraphicsSettingsPanel
           settings={settings}
           autoEffectiveTier={autoEffectiveTier}

@@ -176,6 +176,19 @@ export interface CoreMessages {
     readonly switchModeTitle: (currentModeLabel: string, nextModeLabel: string) => string;
     readonly modes: Readonly<Record<CameraMode, CameraModeTranslation>>;
   };
+  readonly desktopUpdates: {
+    readonly settings: string;
+    readonly heading: string;
+    readonly installed: (version: string) => string;
+    readonly check: string;
+    readonly checking: string;
+    readonly current: string;
+    readonly available: (version: string) => string;
+    readonly checkFailed: string;
+    readonly download: string;
+    readonly downloadVersion: (version: string) => string;
+    readonly openFailed: string;
+  };
   readonly graphics: {
     readonly sectionTitle: string;
     readonly modalTitle: string;

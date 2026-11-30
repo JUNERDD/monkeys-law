@@ -1,7 +1,16 @@
 module.exports = {
   appId: 'cc.monkeyslaw.client',
   artifactName: 'Monkeys-Law-${version}-${os}-${arch}.${ext}',
-  files: ['main.mjs', 'clientProtocol.mjs', 'gameSession.mjs', 'installedFile.mjs'],
+  files: [
+    'main.mjs',
+    'clientProtocol.mjs',
+    'gameSession.mjs',
+    'installedFile.mjs',
+    'desktopUpdates.mjs',
+    'releaseTargets.mjs',
+    'updateIpc.mjs',
+    'updatesPreload.cjs',
+  ],
   directories: {
     output: 'dist',
   },

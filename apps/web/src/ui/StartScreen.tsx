@@ -15,6 +15,7 @@ import { ControlsManualModal } from './start/ControlsManualModal.js';
 import { DisplaySettingsModal } from './start/DisplaySettingsModal.js';
 import { StartMenuColumn } from './start/StartMenuColumn.js';
 import { StartSystemToolbar } from './start/StartSystemToolbar.js';
+import { useDesktopUpdates } from './start/useDesktopUpdates.js';
 
 export interface StartScreenProps {
   readonly playerName: string;
@@ -88,6 +89,7 @@ export function StartScreen({
   sketchBrawlMatches,
 }: StartScreenProps): JSX.Element {
   const { isShortLandscape } = useDeviceCapabilities();
+  const desktopUpdates = useDesktopUpdates();
   const [joinExpanded, setJoinExpanded] = useState<boolean>(() => joinCodeInput.trim().length > 0);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [displaySettingsOpen, setDisplaySettingsOpen] = useState(false);
@@ -165,6 +167,7 @@ export function StartScreen({
           }`}
         >
           <StartSystemToolbar
+            desktopSettings={desktopUpdates !== null}
             canOpenServerProviders={canOpenServerProviders}
             onOpenServerProviders={onOpenServerProviders}
             {...(canOpenDisplaySettings
@@ -189,6 +192,7 @@ export function StartScreen({
           >
             <StartMenuColumn
               key="start-menu-column"
+              desktopUpdates={desktopUpdates}
               joinCodeInput={joinCodeInput}
               onChangeJoinCode={onChangeJoinCode}
               joinExpanded={joinExpanded}
@@ -237,6 +241,7 @@ export function StartScreen({
       {controlsOpen && <ControlsManualModal onClose={() => setControlsOpen(false)} />}
       {displaySettingsOpen && graphicsSettings && onChangeGraphicsSettings && (
         <DisplaySettingsModal
+          desktopUpdates={desktopUpdates}
           settings={graphicsSettings}
           autoEffectiveTier={autoEffectiveTier}
           detectedHardwareTier={detectedHardwareTier}
