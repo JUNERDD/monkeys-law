@@ -10,6 +10,7 @@ import {
   ConservedEpochStateSchema,
   SovereignSealIdSchema,
 } from '../campaign/epochTypes.js';
+import { PVE_ROAD_ACTIONS } from '../campaign/scrollStageTypes.js';
 import {
   StageBeatModeSchema,
   StoryDialogueLineSchema,
@@ -48,6 +49,8 @@ export const PveObjectiveSnapshotSchema = z
     timeLeftSec: z.number().finite().nonnegative().optional(),
     focusX: z.number().finite().optional(),
     focusY: z.number().finite().optional(),
+    focusZ: z.number().finite().optional(),
+    roadAction: z.enum(PVE_ROAD_ACTIONS).optional(),
   })
   .strict();
 

@@ -17,6 +17,7 @@ export interface RelicDraftModalProps {
   readonly pveState: PackedPveState;
   readonly timeLeftSec: number;
   readonly isHost: boolean;
+  readonly nextChapterOpensMap?: boolean;
   readonly onPickRelic: (relicId: CampaignRelicId) => void;
   readonly onNextChapter: (missionId?: CampaignMissionId) => void;
   readonly onExploreWorldMap?: () => void;
@@ -26,6 +27,7 @@ export function RelicDraftModal({
   pveState,
   timeLeftSec,
   isHost,
+  nextChapterOpensMap = false,
   onPickRelic,
   onNextChapter,
   onExploreWorldMap,
@@ -286,7 +288,7 @@ export function RelicDraftModal({
 
         {isHost ? (
           <div className="flex flex-wrap items-center gap-2.5">
-            {onExploreWorldMap && (
+            {onExploreWorldMap && !nextChapterOpensMap && (
               <button
                 type="button"
                 data-testid="explore-kingdom-map-btn"
@@ -299,15 +301,20 @@ export function RelicDraftModal({
             )}
             <button
               type="button"
-              onClick={() => onNextChapter()}
+              data-testid={nextChapterOpensMap ? 'explore-kingdom-map-btn' : undefined}
+              onClick={
+                nextChapterOpensMap && onExploreWorldMap ? onExploreWorldMap : () => onNextChapter()
+              }
               className="va-btn-brawler-primary va-text-body inline-flex cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 font-extrabold"
             >
               <span>
-                {nextMissionTitle
-                  ? messages.pve.nextChapterCta(nextMissionTitle)
-                  : pveState.chapterNumber >= MAIN_CHAPTER_IDS.length
-                    ? messages.pve.finishCampaignCta
-                    : messages.pve.continueCta}
+                {nextChapterOpensMap
+                  ? messages.pve.exploreKingdomMap
+                  : nextMissionTitle
+                    ? messages.pve.nextChapterCta(nextMissionTitle)
+                    : pveState.chapterNumber >= MAIN_CHAPTER_IDS.length
+                      ? messages.pve.finishCampaignCta
+                      : messages.pve.continueCta}
               </span>
               <ArenaIcon name="chevronRight" size={16} />
             </button>

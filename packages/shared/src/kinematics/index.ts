@@ -26,6 +26,8 @@ export {
 export {
   MOVE_INPUT_DEADZONE,
   applyStandingPlatformCarry,
+  clampBeltGateX,
+  clampBeltRoadX,
   isLocomotionActionBusy,
   normalizeMoveStick,
   resolveEffectiveMoveAxes,

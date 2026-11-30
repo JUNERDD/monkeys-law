@@ -49,6 +49,21 @@ export const PVE_SCROLL_ZONE_KINDS = [
 export type PveScrollZoneKind = (typeof PVE_SCROLL_ZONE_KINDS)[number];
 export const PveScrollZoneKindSchema = z.enum(PVE_SCROLL_ZONE_KINDS);
 
+export const PVE_ROAD_ACTIONS = [
+  'break_gate',
+  'shatter_crystal',
+  'return_to_camp',
+  'return_to_outpost',
+] as const;
+export type PveRoadAction = (typeof PVE_ROAD_ACTIONS)[number];
+
+export const PVE_ROAD_ACTION_LABELS = {
+  break_gate: { label: 'Break the castle gate', labelZh: '击破城门' },
+  shatter_crystal: { label: 'Shatter the corrupted crystal', labelZh: '击碎腐化水晶' },
+  return_to_camp: { label: 'Return to the wayfarer camp', labelZh: '返回旅人营地' },
+  return_to_outpost: { label: 'Return to the outpost', labelZh: '返回前哨据点' },
+} as const satisfies Record<PveRoadAction, { readonly label: string; readonly labelZh: string }>;
+
 export const PVE_SCROLL_HAZARD_KINDS = [
   'none',
   'catapult_barrage',

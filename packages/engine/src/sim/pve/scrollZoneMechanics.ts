@@ -36,20 +36,24 @@ export function countZoneTotalExpectedEnemies(
 
 /**
  * Triggers timed `reinforcementWaves` once `scrollZoneElapsedSec >= delaySeconds`.
- * Returns `true` if any reinforcement waves are still unspawned for the current zone.
+ * Returns the time until the next scheduled cohort, or null when all have arrived.
  */
-export function stepZoneReinforcementWaves(world: WorldState, zone: PveScrollZoneDef): boolean {
+export function stepZoneReinforcementWaves(
+  world: WorldState,
+  zone: PveScrollZoneDef,
+): number | null {
   const pve = world.pve;
   const bp = world.arena.beltPlane;
   const waves = zone.reinforcementWaves;
   if (!pve || !bp || !waves || waves.length === 0) {
-    return false;
+    return null;
   }
 
   const laneMin = bp.minZ + 22;
   const laneMax = bp.maxZ - 22;
   const laneSpan = Math.max(20, laneMax - laneMin);
   let spawnedAnyThisTick = false;
+  let nextArrivalSec = Number.POSITIVE_INFINITY;
 
   for (let ri = 0; ri < waves.length; ri++) {
     if (pve.scrollZoneTriggeredReinforcements[ri]) {
@@ -57,6 +61,7 @@ export function stepZoneReinforcementWaves(world: WorldState, zone: PveScrollZon
     }
     const rw = waves[ri]!;
     if (pve.scrollZoneElapsedSec < rw.delaySeconds) {
+      nextArrivalSec = Math.min(nextArrivalSec, rw.delaySeconds - pve.scrollZoneElapsedSec);
       continue;
     }
     pve.scrollZoneTriggeredReinforcements[ri] = true;
@@ -95,8 +100,10 @@ export function stepZoneReinforcementWaves(world: WorldState, zone: PveScrollZon
     );
   }
 
-  return pve.scrollZoneTriggeredReinforcements.some((done) => !done);
+  return Number.isFinite(nextArrivalSec) ? nextArrivalSec : null;
 }
+
+export type OutpostHoldoutStatus = 'active' | 'paused' | null;
 
 /**
  * Advances `'outpost_defense'` holdout countdown and queues staggered flank raiders
@@ -105,35 +112,24 @@ export function stepZoneReinforcementWaves(world: WorldState, zone: PveScrollZon
 export function stepOutpostDefenseTimer(
   world: WorldState,
   zone: PveScrollZoneDef,
-  activeEnemies: number,
+  hasEnemies: boolean,
   hasPendingReinforcements: boolean,
-): boolean {
+): OutpostHoldoutStatus {
   const pve = world.pve;
   const bp = world.arena.beltPlane;
-  if (!pve || !bp || zone.kind !== 'outpost_defense') {
-    return false;
+  if (!pve || !bp || zone.kind !== 'outpost_defense' || pve.scrollZoneHoldoutRemainingSec <= 0) {
+    return null;
   }
 
-  if (
-    pve.scrollZoneHoldoutRemainingSec > 0 &&
-    world.players.some(
-      (p) =>
-        isPveSquadHero(p) &&
-        p.lifecycle === 'ALIVE' &&
-        p.x >= zone.lockMinX &&
-        p.x <= zone.lockMaxX,
-    )
-  ) {
+  const squadInOutpost = world.players.some(
+    (p) =>
+      isPveSquadHero(p) && p.lifecycle === 'ALIVE' && p.x >= zone.lockMinX && p.x <= zone.lockMaxX,
+  );
+  if (squadInOutpost) {
     pve.scrollZoneHoldoutRemainingSec = Math.max(0, pve.scrollZoneHoldoutRemainingSec - DT);
   }
-  pve.waveTimeLeftSec =
-    pve.scrollZoneHoldoutRemainingSec > 0 ? pve.scrollZoneHoldoutRemainingSec : null;
 
-  if (
-    pve.scrollZoneHoldoutRemainingSec >= 2.5 &&
-    activeEnemies === 0 &&
-    !hasPendingReinforcements
-  ) {
+  if (pve.scrollZoneHoldoutRemainingSec >= 2.5 && !hasEnemies && !hasPendingReinforcements) {
     const laneMin = bp.minZ + 22;
     const laneMax = bp.maxZ - 22;
     const laneSpan = Math.max(20, laneMax - laneMin);
@@ -153,7 +149,7 @@ export function stepOutpostDefenseTimer(
     drainPendingWaveSpawns(world, 0);
   }
 
-  return pve.scrollZoneHoldoutRemainingSec > 0;
+  return pve.scrollZoneHoldoutRemainingSec > 0 ? (squadInOutpost ? 'active' : 'paused') : null;
 }
 
 export function awardOutpostDefenseClearBonus(world: WorldState): void {

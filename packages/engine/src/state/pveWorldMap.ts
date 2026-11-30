@@ -135,6 +135,34 @@ export function buildPveCombatTelemetry(world: WorldState): PveCombatTelemetry {
   };
 }
 
+export function setPveWorldMapSelection(
+  ctx: PveTransitionContext,
+  store: PersistentWorldMapStore,
+  nodeId: PveWorldMapNodeId,
+): void {
+  store.currentNodeId = nodeId;
+  if (ctx.world.pve) {
+    ctx.world.pve.currentNodeId = nodeId;
+  }
+}
+
+export function enterPveWorldMap(ctx: PveTransitionContext): void {
+  const { world } = ctx;
+  const from = world.phase;
+  world.phase = 'WORLD_MAP';
+  world.phaseTimeLeftSec = 0;
+  if (world.pve) {
+    world.pve.crossroads = null;
+  }
+  ctx.pendingSideEffects.push({
+    type: 'PHASE_CHANGED',
+    from,
+    to: 'WORLD_MAP',
+    round: world.round,
+  });
+  ctx.markRoomStateDirty();
+}
+
 export function selectMapNodeAction(
   ctx: PveTransitionContext,
   store: PersistentWorldMapStore,
@@ -172,25 +200,13 @@ export function selectMapNodeAction(
   if (phase === 'CHAPTER_COMPLETE') {
     autoGrantFirstRelic();
   }
-  store.currentNodeId = nodeId;
-  if (world.pve) {
-    world.pve.currentNodeId = nodeId;
-  }
+  setPveWorldMapSelection(ctx, store, nodeId);
 
   if (phase === 'CHAPTER_COMPLETE' || canLeaveCrossroads) {
-    world.phase = 'WORLD_MAP';
-    world.phaseTimeLeftSec = 0;
-    if (world.pve) {
-      world.pve.crossroads = null;
-    }
-    ctx.pendingSideEffects.push({
-      type: 'PHASE_CHANGED',
-      from: phase,
-      to: 'WORLD_MAP',
-      round: world.round,
-    });
+    enterPveWorldMap(ctx);
+  } else {
+    ctx.markRoomStateDirty();
   }
-  ctx.markRoomStateDirty();
   return { ok: true };
 }
 
@@ -243,10 +259,7 @@ export function enterMapNodeAction(
     callbacks.autoGrantFirstRelic();
   }
 
-  store.currentNodeId = nodeId;
-  if (world.pve) {
-    world.pve.currentNodeId = nodeId;
-  }
+  setPveWorldMapSelection(ctx, store, nodeId);
 
   if ((node.kind === 'stage' || node.kind === 'shrine') && node.missionId) {
     callbacks.enterStoryBriefing(node.missionId);
@@ -261,17 +274,10 @@ export function enterMapNodeAction(
     return { ok: true };
   }
 
-  const from = world.phase;
-  if (from !== 'WORLD_MAP') {
-    world.phase = 'WORLD_MAP';
-    world.phaseTimeLeftSec = 0;
-    ctx.pendingSideEffects.push({
-      type: 'PHASE_CHANGED',
-      from,
-      to: 'WORLD_MAP',
-      round: world.round,
-    });
+  if (world.phase !== 'WORLD_MAP') {
+    enterPveWorldMap(ctx);
+  } else {
+    ctx.markRoomStateDirty();
   }
-  ctx.markRoomStateDirty();
   return { ok: true };
 }

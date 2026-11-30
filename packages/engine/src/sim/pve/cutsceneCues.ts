@@ -1,5 +1,6 @@
 import {
   DT,
+  SCREEN_SHAKE_MAX_MS,
   STAGE_BEAT_ACTOR_POSES,
   clamp,
   sanitizeText,
@@ -226,7 +227,11 @@ export function executeStageBeatCue(world: WorldState, cue: StageBeatCue, isSkip
 
   if (!isSkip && cue.camera && cue.camera.op === 'shake') {
     const intensity = clamp((cue.camera.intensity ?? 4) / 10, 0.15, 0.9);
-    const ms = clamp(Math.round((cue.camera.durationTicks ?? 24) * DT * 1000), 80, 1200);
+    const ms = clamp(
+      Math.round((cue.camera.durationTicks ?? 24) * DT * 1000),
+      80,
+      SCREEN_SHAKE_MAX_MS,
+    );
     pushCoalescedShake(world, intensity, ms);
   }
 }

@@ -231,6 +231,9 @@ export function buildPredictionStepEnv(
       gravityY: snap.arena.gravityY,
       beltPlane: snap.arena.beltPlane,
       worldBounds: resolveWorldClampBounds(snap.arena),
+      ...(snap.pveState?.stageStyle === 'belt_scroll' && snap.arena.playableBounds
+        ? { beltRoadBounds: snap.arena.playableBounds, beltRoadProps: snap.arena.props }
+        : {}),
     },
     zone: zoneInf,
   };

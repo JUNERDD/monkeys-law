@@ -188,7 +188,7 @@
   align-items: flex-start;
   text-align: start;
 }
-.va-belt-notices > .va-field-direction[data-direction='right'] {
+.va-belt-notices > .va-field-direction:not([data-direction='left']) {
   position: static;
 }
 .va-direction-sign {
@@ -212,6 +212,18 @@
 .va-direction-sign strong {
   white-space: nowrap;
   font: 800 19px/1.05 var(--font-display);
+}
+.va-field-direction[data-road-action] .va-direction-sign strong {
+  white-space: normal;
+  font: 800 14px/1.2 var(--font-sans);
+}
+.va-field-direction[data-road-action] .va-direction-sign b {
+  font: 800 18px/1 var(--font-sans);
+}
+.va-field-direction[data-road-action]:not([data-direction='left'], [data-direction='right'])
+  .va-direction-sign {
+  padding-inline: 9px;
+  clip-path: none;
 }
 .va-field-direction p {
   padding: 3px 7px;

@@ -1,6 +1,6 @@
 import * as sim from '../constants/simulation.js';
 import { getFighterDef, type FighterDef } from '../fighters.js';
-import type { BlastZone } from '../maps/types.js';
+import type { BlastZone, PackedProp } from '../maps/types.js';
 import { clamp, clampVector2D, isFiniteNumber } from '../prng.js';
 import type { PlayerActionState, PlayerFacing } from '../protocol/common.js';
 import type { BeltPlane, PackedArena, PackedPlayer } from '../protocol/snapshot.js';
@@ -31,6 +31,8 @@ export interface KinematicsArenaEnv {
   readonly gravityY: number;
   readonly beltPlane: BeltPlane | undefined;
   readonly worldBounds: BlastZone;
+  readonly beltRoadBounds?: Pick<BlastZone, 'left' | 'right'>;
+  readonly beltRoadProps?: readonly Pick<PackedProp, 'kind' | 'x' | 'w' | 'hp'>[];
 }
 export interface KinematicsZoneEnv {
   readonly speedMult: number;
@@ -108,6 +110,38 @@ export function resolveWorldClampBounds(
     top: Math.max(sim.WORLD_COORD_MIN, wb.top),
     bottom: Math.min(sim.WORLD_COORD_MAX, wb.bottom),
   };
+}
+
+export function clampBeltRoadX(
+  body: Pick<PlayerKinematicsBody, 'x' | 'vx' | 'radius'>,
+  bounds: Pick<BlastZone, 'left' | 'right'>,
+): void {
+  const left = bounds.left + body.radius;
+  const right = bounds.right - body.radius;
+  if (body.x <= left) {
+    body.x = left;
+    body.vx = Math.max(0, body.vx);
+  } else if (body.x >= right) {
+    body.x = right;
+    body.vx = Math.min(0, body.vx);
+  }
+}
+
+export function clampBeltGateX(
+  body: Pick<PlayerKinematicsBody, 'x' | 'vx' | 'radius'>,
+  previousX: number,
+  props: NonNullable<KinematicsArenaEnv['beltRoadProps']>,
+): void {
+  const desiredX = body.x;
+  for (const prop of props) {
+    if (prop.kind !== 'castle_gate' || prop.hp <= 0) continue;
+    const clearance = prop.w * 0.5 + body.radius;
+    body.x =
+      previousX <= prop.x
+        ? Math.min(body.x, prop.x - clearance)
+        : Math.max(body.x, prop.x + clearance);
+  }
+  if ((desiredX - body.x) * body.vx > 0) body.vx = 0;
 }
 
 export function isLocomotionActionBusy(s: PlayerActionState): boolean {
@@ -206,6 +240,7 @@ export function stepPlayerKinematicsBody(
   const wb = ar.worldBounds;
   b.x = clamp(b.x + b.vx * dt, wb.left, wb.right);
   b.y = clamp(b.y + b.vy * dt, wb.top, wb.bottom);
+  if (ar.beltRoadBounds) clampBeltRoadX(b, ar.beltRoadBounds);
 }
 
 /** Pure non-hitstun 30Hz locomotion step used by client prediction and parity tests. */
@@ -215,6 +250,7 @@ export function stepPlayerLocomotionTick(
   env: LocomotionStepEnv,
 ): { readonly jumpTriggered: 'ground' | 'air' | null; readonly droppedThrough: boolean } {
   const def = getFighterDef(s.fighterId);
+  const previousX = s.x;
   if (s.coyoteTicks > 0) s.coyoteTicks -= 1;
   if (s.jumpBufferTicks > 0) s.jumpBufferTicks -= 1;
   if (s.dropThroughTicks > 0) s.dropThroughTicks -= 1;
@@ -271,6 +307,7 @@ export function stepPlayerLocomotionTick(
     arena: env.arena,
     zone: env.zone,
   });
+  if (env.arena.beltRoadProps) clampBeltGateX(s, previousX, env.arena.beltRoadProps);
   let landedId: string | null = null;
   const r = s.radius;
   const sid = s.standingPlatformId;
@@ -289,6 +326,8 @@ export function stepPlayerLocomotionTick(
       }
     } else if (geo.resolveSolidPlatformLocomotion(s, box, prevX, prevY, false)) landedId = plat.id;
   }
+  if (env.arena.beltRoadBounds) clampBeltRoadX(s, env.arena.beltRoadBounds);
+  if (env.arena.beltRoadProps) clampBeltGateX(s, previousX, env.arena.beltRoadProps);
   s.grounded = landedId !== null;
   s.standingPlatformId = landedId;
   if (landedId !== null) {

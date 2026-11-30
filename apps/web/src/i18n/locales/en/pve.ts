@@ -66,7 +66,7 @@ export const EN_PVE_MESSAGES: PveMessages = {
     sideQuestDetourCta: (title) => `Detour: ${title}`,
     nextChapterCta: (title) => `Next: ${title}`,
     finishCampaignCta: 'Claim Victory',
-    continueCta: 'Next Chapter',
+    continueCta: 'Continue',
     saveImport: {
       title: 'Import an older campaign save',
       instructions: (key) =>

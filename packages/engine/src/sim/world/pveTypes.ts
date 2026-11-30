@@ -17,6 +17,7 @@ import type {
   PveBountyId,
   PveCurioOfferId,
   PveEncounterKind,
+  PveRoadAction,
   PveScrollBounds,
   PveSideObjectiveKind,
   PveTownBuffId,
@@ -142,6 +143,8 @@ export interface PveWorldRuntimeState {
   waveTimeLeftSec: number | null;
   waveFocusX?: number;
   waveFocusY?: number;
+  waveFocusZ: number | null;
+  waveRoadAction: PveRoadAction | null;
   waveWeaponRain: boolean;
   waveWeaponRainTimer: number;
   beaconIntegrity: number;

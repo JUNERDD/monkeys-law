@@ -1,4 +1,4 @@
-import { clamp } from '@monkeys-law/shared';
+import { clamp, type PveScrollBounds } from '@monkeys-law/shared';
 import { isWithinZLane } from '../pve/beltScroll.js';
 import {
   findPlayer,
@@ -64,10 +64,16 @@ export function tryCourierFlee(
   });
 }
 
-function fleeDirection(x: number, ctx: BotContext, away: number, edgeRatio: number): number {
+function fleeDirection(
+  x: number,
+  ctx: BotContext,
+  away: number,
+  edgeRatio: number,
+  encounter?: Pick<PveScrollBounds, 'minX' | 'maxX'> | null,
+): number {
   const margin = ctx.isBeltPlane ? 90 : ctx.pbHalfW * (1 - edgeRatio);
-  if (x <= ctx.pb.left + margin) return 1;
-  if (x >= ctx.pb.right - margin) return -1;
+  if (x <= (encounter?.minX ?? ctx.pb.left) + margin) return 1;
+  if (x >= (encounter?.maxX ?? ctx.pb.right) - margin) return -1;
   return away;
 }
 
@@ -84,7 +90,8 @@ export function tryMimicFlee(
     return null;
   }
   const away = nearest.x >= bot.x ? -1 : 1;
-  let moveX = fleeDirection(bot.x, ctx, away, 0.72);
+  const encounter = ctx.isBeltPlane && world.pve?.scrollZoneActive ? world.pve.scrollBounds : null;
+  let moveX = fleeDirection(bot.x, ctx, away, 0.72, encounter);
   let jump = false;
   let attack = false;
 

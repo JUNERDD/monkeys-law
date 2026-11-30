@@ -8,6 +8,7 @@ import {
   ULTIMATE_PASSIVE_CHARGE_PER_SEC,
   applyStandingPlatformCarry,
   clamp,
+  clampBeltGateX,
   clampVector2D,
   getFighterDef,
   resolveEffectiveMoveAxes,
@@ -15,7 +16,13 @@ import {
 } from '@monkeys-law/shared';
 import { addPlayerUltimateCharge, type TickPhysicsEvents } from '../combat.js';
 import { triggerCrumblingPlatform } from '../maps.js';
-import { findPlatform, getWorldClampBounds, type PlayerState, type WorldState } from '../world.js';
+import {
+  findPlatform,
+  getWorldClampBounds,
+  isPveSquadHero,
+  type PlayerState,
+  type WorldState,
+} from '../world.js';
 import { finalizePlayerInputTick } from './inputBuffer.js';
 import { stepLedgeHang, tryLedgeGrab } from './ledgeGrab.js';
 import { resolvePlayerPlatforms } from './platformCollision.js';
@@ -72,6 +79,7 @@ function applyBumpBorderBounce(world: WorldState, p: PlayerState, zoneBounceMult
 export function stepAlivePlayers(
   world: WorldState,
   events: TickPhysicsEvents,
+  gateStartXs?: ReadonlyMap<string, number>,
 ): Map<string, number> {
   const bounds = getWorldClampBounds(world);
   const playerBounceMult = new Map<string, number>();
@@ -199,9 +207,14 @@ export function stepAlivePlayers(
         gravityY: world.arena.gravityY,
         beltPlane,
         worldBounds: bounds,
+        ...(world.pve?.stageStyle === 'belt_scroll' && isPveSquadHero(p)
+          ? { beltRoadBounds: world.arena.playableBounds }
+          : {}),
       },
       zone: zoneInf,
     });
+    const gateStartX = gateStartXs?.get(p.id);
+    if (gateStartX !== undefined) clampBeltGateX(p, gateStartX, world.arena.props);
 
     // Resolve collisions against stage platforms (using swept prevX/prevY for solid floors/ceilings)
     resolvePlayerPlatforms(world, p, prevX, prevY, zoneInf.bounceMult);

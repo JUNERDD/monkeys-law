@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ServerSnapshotSchema,
+  decodeBinarySnapshot,
+  encodeBinarySnapshot,
   getDifficultyPreset,
   getPveScrollStage,
+  isFastValidSnapshotMessage,
   type CrossroadsWaveTwist,
   type PveScrollZoneDef,
 } from '@monkeys-law/shared';
@@ -22,6 +26,7 @@ import {
   applyCrossroadsWaveTwistIfPending,
   stepBeltZoneHazard,
 } from '../sim/pve/scrollZoneHazards.js';
+import { buildServerSnapshot } from '../sim/snapshot.js';
 
 function makeBeltPveWorld(
   missionId: 'ch1_crownhold_keep' | 'ch4_frostpeak_glacier' = 'ch1_crownhold_keep',
@@ -324,6 +329,36 @@ describe('bossBehaviors (stepBossChoreography & emitBossBanterIfEligible)', () =
     boss.hitstunTicks = 10;
     stepBossChoreography(world, events);
     expect(boss.bossPatternIdx).toBe(3);
+  });
+
+  it('keeps final-phase collapse pillar telegraphs valid in JSON and binary snapshots', () => {
+    const { world, hero } = makeBeltPveWorld();
+    const boss = createPlayerState({
+      id: 'vellum',
+      name: 'High Censor Vellum',
+      fighterId: 'gilded',
+      team: 'enemies',
+      role: 'boss',
+      enemyKind: 'censor_vellum',
+      x: hero.x + 120,
+      y: hero.y,
+    });
+    boss.bossPhase = 3;
+    boss.bossPatternIdx = 2;
+    boss.bossAim = { x: hero.x, y: hero.y, z: hero.z };
+    world.players.push(boss);
+
+    stepBossChoreography(world, createEmptyTickPhysicsEvents());
+    const snapshot = buildServerSnapshot(world);
+    const frame = { type: 'SNAPSHOT', snapshot } as const;
+    const pillars = snapshot.entities.filter((entity) => entity.tag === 'vellum_collapse_pillar');
+    expect(pillars).toHaveLength(3);
+    expect(pillars.every((entity) => entity.phase === 'telegraph')).toBe(true);
+    expect(ServerSnapshotSchema.safeParse(snapshot).success).toBe(true);
+    expect(isFastValidSnapshotMessage(frame)).toBe(true);
+    expect(decodeBinarySnapshot(encodeBinarySnapshot(frame))?.snapshot.entities).toEqual(
+      snapshot.entities,
+    );
   });
 
   it('emits deduplicated intro, enrage, high_combo, and hero_down banter triggers per boss phase', () => {

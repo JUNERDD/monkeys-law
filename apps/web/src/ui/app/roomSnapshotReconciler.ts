@@ -198,6 +198,8 @@ export function hasPackedPveStateChanged(
   return (
     prev.enemiesRemaining !== next.enemiesRemaining ||
     !sameFields(prev.objective, next.objective, OBJ_KEYS) ||
+    prev.objective?.roadAction !== next.objective?.roadAction ||
+    prev.objective?.focusZ !== next.objective?.focusZ ||
     Math.ceil(prev.objective?.timeLeftSec ?? -1) !== Math.ceil(next.objective?.timeLeftSec ?? -1) ||
     !sameFields(prev.sideObjective, next.sideObjective, SIDE_KEYS)
   );

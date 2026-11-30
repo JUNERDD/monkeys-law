@@ -61,7 +61,7 @@ describe('Campaign gate crossing', () => {
     calls.mockClear();
     translate.mockClear();
   });
-  it('interleaves back wall, colliding leaves and outer pier across the physical cover lane', () => {
+  it('occludes the closed gate and its two stone walls according to lane depth', () => {
     const pass = prepareCastleGatePass(
       ctx,
       snapshot([gate], 'belt_scroll'),
@@ -71,25 +71,29 @@ describe('Campaign gate crossing', () => {
       1,
     )!;
     const parts = () => calls.mock.calls.map(([, part]) => part);
-    expect(parts()).toEqual(['approach']);
+    expect(parts()).toEqual(['closed_approach']);
     pass(-BELT_MELEE_Z_TOLERANCE - 1);
-    expect(parts()).toEqual(['approach']);
+    expect(parts()).toEqual(['closed_approach']);
     pass(-BELT_MELEE_Z_TOLERANCE);
-    expect(parts()).toEqual(['approach', 'masonry']);
+    expect(parts()).toEqual(['closed_approach', 'masonry']);
     pass(-1);
     expect(parts()).toHaveLength(2);
     pass(0);
-    expect(parts()).toEqual(['approach', 'masonry', 'leaves']);
+    expect(parts()).toEqual(['closed_approach', 'masonry', 'leaves']);
     pass(BELT_MELEE_Z_TOLERANCE - 1);
     expect(parts()).toHaveLength(3);
     pass(BELT_MELEE_Z_TOLERANCE);
-    pass(Infinity);
-    expect(parts()).toEqual(['approach', 'masonry', 'leaves', 'near']);
-    expect(translate.mock.calls).toEqual(Array(4).fill([gate.x, gate.y]));
+    expect(parts()).toEqual(['closed_approach', 'masonry', 'leaves', 'near']);
+    pass(scenery.maxZ);
+    expect(parts()).toEqual(['closed_approach', 'masonry', 'leaves', 'near', 'front_wall']);
+    expect(translate.mock.calls).toEqual(Array(5).fill([gate.x, gate.y]));
     expect(
       calls.mock.calls.every(
-        ([, , size, biome, rear, , scale]) =>
-          size === gate && biome === 'keep' && rear === -140 && scale === 1,
+        ([, part, size, biome, depth, , scale]) =>
+          size === gate &&
+          biome === 'keep' &&
+          depth === (part === 'front_wall' ? scenery.maxZ : scenery.minZ) &&
+          scale === 1,
       ),
     ).toBe(true);
   });
@@ -118,7 +122,7 @@ describe('Campaign gate crossing', () => {
       },
     );
     expect(observed).toEqual([
-      [-65, 'approach'],
+      [-65, 'closed_approach'],
       [0, 'leaves'],
       [70, 'near'],
     ]);

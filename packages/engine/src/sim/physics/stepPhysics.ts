@@ -1,3 +1,4 @@
+import { clampBeltGateX, clampBeltRoadX } from '@monkeys-law/shared';
 import { stepArenaEvents } from '../arenaEvents.js';
 import {
   createEmptyTickPhysicsEvents,
@@ -19,7 +20,7 @@ import {
   stepReflectiveInkWalls,
   stepSketchSimulation,
 } from '../sketch.js';
-import type { WorldState } from '../world.js';
+import { isPveSquadHero, type WorldState } from '../world.js';
 import {
   stepEntityVsEntityCollisions,
   stepPlayerVsEntityCollisions,
@@ -32,6 +33,14 @@ import { stepSpecialEngineZones, stepZoneTtls } from './zoneStepping.js';
 export function stepPhysics(world: WorldState): TickPhysicsEvents {
   const events = createEmptyTickPhysicsEvents();
   const removedEntityIds = new Set<string>();
+  const isChapterRoad = world.pve?.stageStyle === 'belt_scroll';
+  const gateStartXs =
+    isChapterRoad && world.arena.props.some((prop) => prop.kind === 'castle_gate')
+      ? new Map<string, number>()
+      : undefined;
+  if (gateStartXs) {
+    for (const player of world.players) gateStartXs.set(player.id, player.x);
+  }
 
   // 1. Dynamic Stage Platforms, Ink Forge Lifecycle, Periodic Stage Items & Arena Events
   stepDynamicStageMechanics(world);
@@ -44,7 +53,7 @@ export function stepPhysics(world: WorldState): TickPhysicsEvents {
   stepSpecialEngineZones(world, events);
 
   // 3. Step all ALIVE fighters
-  const playerBounceMult = stepAlivePlayers(world, events);
+  const playerBounceMult = stepAlivePlayers(world, events, gateStartXs);
 
   // 4. Resolve Active Melee & Special Hitboxes (fighters + destructible terrain & props)
   resolveActiveAttackHitboxes(world, events);
@@ -76,6 +85,16 @@ export function stepPhysics(world: WorldState): TickPhysicsEvents {
 
   // 11. Magma Foundry Lava Hazard
   stepLavaHazard(world, events);
+
+  // Body and prop separation can move heroes again after locomotion.
+  if (isChapterRoad) {
+    for (const player of world.players) {
+      if (player.lifecycle !== 'ALIVE') continue;
+      if (isPveSquadHero(player)) clampBeltRoadX(player, world.arena.playableBounds);
+      const gateStartX = gateStartXs?.get(player.id);
+      if (gateStartX !== undefined) clampBeltGateX(player, gateStartX, world.arena.props);
+    }
+  }
 
   return events;
 }

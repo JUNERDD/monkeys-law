@@ -65,7 +65,7 @@ export const ZH_CN_PVE_MESSAGES: PveMessages = {
     sideQuestDetourCta: (title) => `前往支线：${title}`,
     nextChapterCta: (title) => `下一章：${title}`,
     finishCampaignCta: '领取凯旋奖励',
-    continueCta: '进入下一章',
+    continueCta: '继续',
     saveImport: {
       title: '导入旧版战役存档',
       instructions: (key) =>

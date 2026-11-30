@@ -1,11 +1,28 @@
-import { isPveMatchMode, type CampaignMissionId, type CampaignRelicId } from '@monkeys-law/shared';
+import {
+  getWorldMapNode,
+  isPveMatchMode,
+  resolveWorldMapNavigationTarget,
+  type CampaignMissionId,
+  type CampaignRelicId,
+} from '@monkeys-law/shared';
 import {
   grantSquadRelic,
   resolveNextChapterMission,
   type PersistentCampaignTrackers,
 } from './pveProgressSync.js';
 import { enterPveCampaignVictory, type PveTransitionContext } from './pveTransitions.js';
+import {
+  enterPveWorldMap,
+  setPveWorldMapSelection,
+  type PersistentWorldMapStore,
+} from './pveWorldMap.js';
 import type { PveActionResult } from './types.js';
+
+interface ChapterContinuation {
+  readonly autoGrantFirstRelic: () => void;
+  readonly enterStoryBriefing: (missionId: CampaignMissionId) => void;
+  readonly returnToMapAfterShrine: boolean;
+}
 
 function guardChapterPhase(
   ctx: PveTransitionContext,
@@ -72,8 +89,7 @@ export function nextChapterAction(
   ctx: PveTransitionContext,
   trackers: PersistentCampaignTrackers,
   playerId: string,
-  autoGrantFirstRelic: () => void,
-  enterStoryBriefing: (missionId: CampaignMissionId) => void,
+  continueChapter: (missionId: CampaignMissionId | null) => void,
   missionId?: CampaignMissionId,
 ): PveActionResult {
   const err = guardChapterPhase(ctx, playerId, 'CHAPTER_COMPLETE');
@@ -85,13 +101,39 @@ export function nextChapterAction(
   );
   if (!resolved.ok) return { ok: false, reason: 'INVALID_MISSION' };
   trackers.returnChapterAfterSideQuest = resolved.updatedReturnChapter;
-  autoGrantFirstRelic();
-  if (!resolved.targetMissionId) {
-    enterPveCampaignVictory(ctx);
-    return { ok: true };
-  }
-  enterStoryBriefing(resolved.targetMissionId);
+  continueChapter(resolved.targetMissionId);
   return { ok: true };
+}
+
+export function continueFromPveChapterComplete(
+  ctx: PveTransitionContext,
+  store: PersistentWorldMapStore,
+  nextMissionId: CampaignMissionId | null,
+  continuation: ChapterContinuation,
+): void {
+  const pve = ctx.world.pve;
+  if (!pve) return;
+  continuation.autoGrantFirstRelic();
+  if (pve.isSideQuest && pve.returnChapterAfterSideQuest !== null) {
+    pve.returnChapterAfterSideQuest = null;
+    ctx.syncPersistentFromWorld();
+  }
+  if (!nextMissionId && !continuation.returnToMapAfterShrine) {
+    enterPveCampaignVictory(ctx);
+    return;
+  }
+  const nodeId = resolveWorldMapNavigationTarget({
+    nextMissionId,
+    currentNodeId: pve.currentNodeId,
+    unlockedNodeIds: pve.unlockedNodeIds,
+  });
+  if (!nodeId) return;
+  setPveWorldMapSelection(ctx, store, nodeId);
+  if (nextMissionId && getWorldMapNode(nodeId).missionId === nextMissionId) {
+    continuation.enterStoryBriefing(nextMissionId);
+  } else {
+    enterPveWorldMap(ctx);
+  }
 }
 
 export function retryChapterAction(

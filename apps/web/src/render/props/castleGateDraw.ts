@@ -7,7 +7,7 @@ import {
   drawStoneCap,
 } from '../arena/beltCourtyardMasonry.js';
 import { CEL_INK } from '../arenaTheme.js';
-import { paintCastleGateReturn } from './castleGateReturn.js';
+import { paintCastleGateClosedReturn, paintCastleGateReturn } from './castleGateReturn.js';
 
 const GATE = PROP_STATS.castle_gate;
 export const CASTLE_GATE_LATCH_HEIGHTS = [0.72, 0.49, 0.26] as const;
@@ -66,12 +66,14 @@ export function paintCastleGateApproach(
   h: number,
   biome: string,
   rearDepth: number,
+  closed = false,
 ): void {
   const b = resolveBeltBiome('keep', biome);
   ctx.save();
   gateScale(ctx, w, h);
   const dock = (rearDepth * GATE.h) / h;
-  paintCastleGateReturn(ctx, b, dock);
+  if (closed) paintCastleGateClosedReturn(ctx, b, dock);
+  else paintCastleGateReturn(ctx, b, dock);
   ctx.fillStyle = 'rgba(35,33,29,0.24)';
   ctx.beginPath();
   ctx.ellipse(57, (BELT_MELEE_Z_TOLERANCE * GATE.h) / h + 1.1, 25, 4.2, -0.04, 0, Math.PI * 2);
@@ -267,12 +269,12 @@ export function paintCastleGateLeaves(
     for (const level of CASTLE_GATE_LATCH_HEIGHTS)
       hinge(ctx, -GATE.h * level, dir, dir === 1 ? damageBucket * 2 : 0);
   }
-  face(ctx, [-8, -89, 0, -92, 8, -87, 6, -77, -2, -73, -9, -80], '#514A38', 1.8);
-  ctx.strokeStyle = '#B2A47C';
-  ctx.lineWidth = 2;
+  face(ctx, [-8, -89, 0, -94, 9, -88, 8, -74, -7, -74], '#A5804C', 2);
+  ctx.fillStyle = CEL_INK;
   ctx.beginPath();
-  ctx.ellipse(-1, -81, 3.5, 5, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.arc(0, -84, 2.1, 0, Math.PI * 2);
+  ctx.rect(-1.3, -84, 2.6, 6.8);
+  ctx.fill();
   ctx.restore();
 }
 

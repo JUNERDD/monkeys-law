@@ -92,7 +92,9 @@ function addGate(
   z: number,
   groundY: number,
   minZ: number,
+  maxZ: number,
   prop: PackedProp | null,
+  closeRoad: boolean,
   viewport: WorldBounds,
 ): void {
   const size = prop ?? AUTHORED_GATE_SIZE;
@@ -104,14 +106,15 @@ function addGate(
       x,
       centerY,
       size.w * CASTLE_GATE_SIDE_REACH,
-      Math.max(size.h * 0.79, size.h * 0.5 + BELT_MELEE_Z_TOLERANCE + 3, -rear + 4),
+      Math.max(size.h * 0.79, size.h * 0.5 + maxZ - z, -rear + 64),
     )
   )
     return;
-  addSlice('approach', ROAD_LAYER, x, centerY, rear, prop);
+  addSlice(closeRoad ? 'closed_approach' : 'approach', ROAD_LAYER, x, centerY, rear, prop);
   addSlice('masonry', z - BELT_MELEE_Z_TOLERANCE, x, centerY, rear, prop);
   addSlice(prop ? 'leaves' : 'splinters', z, x, centerY, rear, prop);
   addSlice('near', z + BELT_MELEE_Z_TOLERANCE, x, centerY, rear, prop);
+  if (closeRoad) addSlice('front_wall', maxZ, x, centerY, maxZ - z, prop);
 }
 
 /** Rebuild only visible planes. The catalog still locates the masonry in a first snapshot after breach. */
@@ -131,15 +134,17 @@ export function prepareCastleGatePass(
   pass.biome = belt.biomeTheme ?? theme.themeStyle;
   pass.time = nowMs * 0.001;
   pass.maxScale = maxScale;
-  for (const p of props) {
-    if (p.kind === 'castle_gate') addGate(p.x, p.z ?? 0, belt.groundY, belt.minZ, p, viewport);
-  }
   const pve = frame.pveState;
   const stage =
     pve &&
     (pve.stageStyle === 'belt_scroll' || (pve.stageStyle === undefined && !pve.currentTownId))
       ? getPveScrollStage(pve.missionId)
       : undefined;
+  for (const p of props) {
+    if (p.kind === 'castle_gate') {
+      addGate(p.x, p.z ?? 0, belt.groundY, belt.minZ, belt.maxZ, p, Boolean(stage), viewport);
+    }
+  }
   if (stage) {
     for (const site of authoredGates(stage)) {
       if (
@@ -160,7 +165,8 @@ export function prepareCastleGatePass(
           break;
         }
       }
-      if (!closed) addGate(site.x, site.z, belt.groundY, belt.minZ, null, viewport);
+      if (!closed)
+        addGate(site.x, site.z, belt.groundY, belt.minZ, belt.maxZ, null, false, viewport);
     }
   }
   if (!pending.length) return undefined;
