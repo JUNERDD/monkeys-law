@@ -162,6 +162,8 @@ pnpm desktop:package
 
 The first command prepares the workspace. `pnpm desktop` opens the game. The packaging command creates a macOS disk image, Windows installer or Debian/Ubuntu package for the build host in `apps/desktop/dist/`. A fresh installation starts in Local Solo. Game code, art, audio and the solo simulation ship together.
 
+Starting with 0.8.0, the installed game checks for stable updates at startup and every hour. It downloads and verifies the update in the background. You can keep playing, quit normally or reopen the game offline with the download saved. When you are ready, choose **Restart and install** on the main menu or in **Settings → Desktop updates**, then confirm. Debian/Ubuntu may ask for system authorization. Players on 0.7.x can install their first 0.8.x client from the public download page. [Desktop installers](https://downloads.monkeyslaw.cc/)
+
 ### Bring a campaign over from the browser edition
 
 Open the original game address in its original browser profile. In the browser's developer tools, open Local Storage for that site and copy the value of `monkeys-law:campaign-progress:v3`. Older profiles may use the `v2`, `v1`, or `vibe-arena:campaign-progress:v1` key. In the desktop main menu, open **Codex → Import an older campaign save**, paste the value and preview the chapters and gold. Confirm the replacement to save it on this device.

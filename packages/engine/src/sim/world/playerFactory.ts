@@ -215,6 +215,7 @@ export function createPlayerState(options: CreatePlayerOptions): PlayerState {
     downedTicks: 0,
     botDecisionTick: -1,
     botNextAttackTick: 0,
+    nextEnemyAttackTick: 0,
 
     z: 0,
     vz: 0,

@@ -58,12 +58,16 @@ jobs:
   desktop:
     name: Desktop installer (${{ matrix.os }})
     needs: verify
+    # PR macOS bundles use the same ad-hoc signature as release builds. This job receives no signing secrets.
+    env:
+      CSC_FOR_PULL_REQUEST: ${{ matrix.os == 'macos-latest' && 'true' || 'false' }}
+      CSC_NAME: ${{ matrix.os == 'macos-latest' && github.event_name == 'pull_request' && '-' || '' }}
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -73,32 +77,62 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm desktop:package
-      - name: Install and launch the Linux client
+      - name: Build an isolated older client with a test signing key
+        run: node apps/desktop/tests/buildUpdateFixture.mjs "${{ runner.temp }}/update-fixture"
+      - name: Verify the Debian download and native upgrade
         if: runner.os == 'Linux'
         run: |
+          fixture="$RUNNER_TEMP/update-fixture"
+          package=$(realpath apps/desktop/dist/*.deb)
           sudo apt-get update -qq
-          sudo apt-get install -y xvfb xauth ./apps/desktop/dist/*.deb
+          sudo apt-get install -y xvfb xauth "$fixture"/build/*.deb
+          # Authorize only the installed game updater on this disposable, headless runner.
+          policy=/etc/polkit-1/rules.d/00-monkeys-law-smoke.rules
+          trap 'sudo rm -f "$policy"' EXIT
+          sudo tee "$policy" > /dev/null <<'POLKIT'
+          polkit.addRule(function (action, subject) {
+            if (subject.user === 'runner' && action.id === 'org.freedesktop.policykit.exec' &&
+                action.lookup('program') === "/opt/Monkey's Law/resources/install-deb")
+              return polkit.Result.YES;
+          });
+          POLKIT
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          node apps/desktop/tests/smokeInstallPackage.mjs /usr/bin/monkeys-law "$package" "$version" "$fixture" --reject-only
+          xvfb-run -a node apps/desktop/tests/smokeDownloaded.mjs /usr/bin/monkeys-law "$package" "$fixture"
           xvfb-run -a node apps/desktop/tests/smokeInstalled.mjs /usr/bin/monkeys-law
-      - name: Launch the macOS client from the disk image
+      - name: Verify the macOS disk image and in-app upgrade
         if: runner.os == 'macOS'
         run: |
-          mkdir "$RUNNER_TEMP/game-image"
-          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/game-image" apps/desktop/dist/*.dmg
-          node apps/desktop/tests/smokeInstalled.mjs "$RUNNER_TEMP/game-image/Monkey's Law.app/Contents/MacOS/Monkey's Law"
-          hdiutil detach "$RUNNER_TEMP/game-image"
-      - name: Install and launch the Windows client
+          fixture="$RUNNER_TEMP/update-fixture"
+          mount="$RUNNER_TEMP/game-image"
+          installed="$fixture/installed/Monkey's Law.app"
+          mkdir -p "$mount" "$fixture/installed"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$fixture"/build/*.dmg
+          ditto "$mount/Monkey's Law.app" "$installed"
+          hdiutil detach "$mount"
+          codesign --verify --deep --strict "$installed"
+          node apps/desktop/tests/smokeDownloaded.mjs "$installed/Contents/MacOS/Monkey's Law" apps/desktop/dist/*.dmg "$fixture"
+          node apps/desktop/tests/smokeMacUpdate.mjs
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" apps/desktop/dist/*.dmg
+          node apps/desktop/tests/smokeInstalled.mjs "$mount/Monkey's Law.app/Contents/MacOS/Monkey's Law"
+          hdiutil detach "$mount"
+      - name: Verify the Windows download and native upgrade
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $installer = (Get-ChildItem apps/desktop/dist/*.exe).FullName
+          $fixture = Join-Path $env:RUNNER_TEMP 'update-fixture'
+          $old = (Get-ChildItem "$fixture/build/*.exe").FullName
+          $package = (Get-ChildItem apps/desktop/dist/*.exe).FullName
           $destination = Join-Path $env:RUNNER_TEMP 'ml-game-client'
-          $install = Start-Process $installer -ArgumentList '/S', "/D=$destination" -PassThru -Wait
+          $install = Start-Process $old -ArgumentList '/S', "/D=$destination" -PassThru -Wait
           if ($install.ExitCode -ne 0) { throw "Installer exited with $($install.ExitCode)" }
           $game = Join-Path $destination "Monkey's Law.exe"
           if (-not (Test-Path $game)) {
             $game = (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs') -Recurse -Filter "Monkey's Law.exe" -File | Select-Object -First 1).FullName
           }
           if (-not $game) { throw 'The installed executable was not found.' }
+          node apps/desktop/tests/smokeDownloaded.mjs $game $package $fixture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node apps/desktop/tests/smokeInstalled.mjs $game
       - uses: actions/upload-artifact@v4
         with:
@@ -128,6 +162,7 @@ jobs:
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
+          DESKTOP_UPDATE_PRIVATE_KEY: ${{ secrets.DESKTOP_UPDATE_PRIVATE_KEY }}
         run: bash scripts/publish-desktop-release.sh
 
   mirror:

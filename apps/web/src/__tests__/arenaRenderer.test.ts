@@ -3655,6 +3655,10 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       renderer.ingestSensoryEvents([{ k: 'float', text: 'SMASH!', x: 300, y: 100 }], 2950);
       expect(internal.floatingTexts.filter((f) => f.text === 'SMASH!')).toHaveLength(2);
 
+      renderer.ingestSensoryEvents([{ k: 'float', text: '!', x: 300, y: 140 }], 3000);
+      renderer.ingestSensoryEvents([{ k: 'float', text: '!', x: 305, y: 140 }], 3300);
+      expect(internal.floatingTexts.filter((f) => f.text === '!')).toHaveLength(2);
+
       // Render all 19 PvE enemy & boss archetypes + all 8 Spirit Companions + 4 Mounts + 9 Loot drops cleanly with balanced save/restore
       const fullRosterPlayers: PackedPlayer[] = ENEMY_ARCHETYPE_IDS.map((enemyKind, idx) =>
         makePlayer({

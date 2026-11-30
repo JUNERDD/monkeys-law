@@ -269,6 +269,8 @@ export interface PlayerState {
   downedTicks: number;
   botDecisionTick: number;
   botNextAttackTick: number;
+  /** Earliest tick another PvE enemy can commit to an attack against this target. */
+  nextEnemyAttackTick: number;
   botLastInput?: PlayerInput;
 
   // 2.5D Belt-Scroller, Elemental Magic, Spirit Companions, Mounts & RPG Runtime
@@ -287,6 +289,7 @@ export interface PlayerState {
   companionCooldownSec: number;
   bossActionCooldownSec: number;
   bossPatternIdx: number;
+  bossAim?: Readonly<Pick<PlayerState, 'x' | 'y' | 'z'>>;
   cprLastTapTick: number;
   necroSummonCooldownSec: number;
 

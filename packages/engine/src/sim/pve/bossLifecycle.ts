@@ -45,6 +45,7 @@ function applyBossPhaseShift(
   },
 ): void {
   boss.bossPhase = opts.phase;
+  delete boss.bossAim;
   boss.bossEnraged = true;
   boss.invulnTicks = Math.max(boss.invulnTicks, opts.invulnTicks);
   boss.damagePct = Math.min(boss.damagePct, opts.maxDamagePct);

@@ -2,7 +2,7 @@ import {
   ANNOUNCE_MAX_LEN,
   MAX_ACTIVE_COMBATANTS,
   getCampaignMission,
-  getDifficultyPreset,
+  getPveSpawnCount,
   getEnemyArchetype,
   sanitizeText,
 } from '@monkeys-law/shared';
@@ -86,8 +86,6 @@ export function startPveWave(world: WorldState, waveIndex: number): void {
     return;
   }
 
-  const preset = getDifficultyPreset(world.difficulty);
-
   // Clean up prior wave's enemies, non-allied couriers, enemy hazards, corrupted crystals & beacon zones
   cleanupPveEnemyHazards(world);
   for (let i = world.players.length - 1; i >= 0; i--) {
@@ -158,10 +156,7 @@ export function startPveWave(world: WorldState, waveIndex: number): void {
       (pve.epochState.cycle === 'chronicle_2' ? mission.cycle2Override?.bossId : undefined) ??
       mission.bossId;
     for (const spawnEntry of waveDef.spawns) {
-      const adjustedCount =
-        spawnEntry.role === 'minion'
-          ? Math.max(1, spawnEntry.count + preset.pve.waveSizeBonus)
-          : spawnEntry.count;
+      const adjustedCount = getPveSpawnCount(spawnEntry, world.difficulty);
       const archetypeId =
         spawnEntry.role === 'boss' &&
         (waveDef.kind === 'boss_battle' || spawnEntry.archetypeId === mission.bossId)

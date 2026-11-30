@@ -20,7 +20,7 @@ export interface ExpansionBossCallbacks {
   readonly fireFan: (
     world: WorldState,
     boss: PlayerState,
-    target: PlayerState,
+    target: NonNullable<PlayerState['bossAim']>,
     count: number,
     color: string,
     emoji: string,
@@ -35,7 +35,7 @@ export interface ExpansionBossCallbacks {
 export function executeExpansionBossPattern(
   world: WorldState,
   boss: PlayerState,
-  target: PlayerState,
+  target: NonNullable<PlayerState['bossAim']>,
   pattern: number,
   events: TickPhysicsEvents,
   cb: ExpansionBossCallbacks,

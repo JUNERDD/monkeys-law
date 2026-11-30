@@ -1,0 +1,42 @@
+#!/bin/bash -p
+# Installed by dpkg. Package bytes arrive on stdin from the unprivileged game.
+set -euo pipefail
+export LC_ALL=C
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+[[ $EUID == 0 && $# == 4 ]] || exit 1
+version=$1
+bytes=$2
+digest=$3
+signature=$4
+stable='(0|[1-9][0-9]*)'
+[[ ${#version} -le 256 && $version =~ ^$stable\.$stable\.$stable$ ]] || exit 1
+[[ $bytes =~ ^[1-9][0-9]{0,8}$ && $bytes -le 536870912 ]] || exit 1
+[[ $digest =~ ^[0-9a-f]{64}$ && $signature =~ ^[A-Za-z0-9+/]{85}[AQgw]==$ ]] || exit 1
+
+key="/opt/Monkey's Law/resources/update-public-key.pem"
+work=$(mktemp -d /var/tmp/monkeys-law-update.XXXXXXXX)
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+archive="$work/game.deb"
+printf '["desktop-update-v1","cc.monkeyslaw.client","%s","linux",%s,"%s"]' \
+  "$version" "$bytes" "$digest" > "$work/identity"
+printf '%s' "$signature" | base64 --decode > "$work/signature"
+openssl pkeyutl -verify -rawin -pubin -inkey "$key" -sigfile "$work/signature" \
+  -in "$work/identity" > /dev/null
+
+# The package manager only sees this root-owned copy. Detect both truncation and extra input.
+head -c "$bytes" > "$archive"
+[[ $(stat -c %s "$archive") == "$bytes" && $(head -c 1 | wc -c) -eq 0 ]] || exit 1
+actual=$(sha256sum "$archive")
+[[ ${actual%% *} == "$digest" ]] || exit 1
+
+fields=$'${Package}\t${Version}\t${Architecture}'
+description=$(dpkg-deb --showformat="$fields" --show "$archive")
+IFS=$'\t' read -r name deb_version arch <<< "$description"
+[[ $name == monkeys-law && $arch == amd64 && ${deb_version%%-*} == "$version" ]] || exit 1
+# Maintainer scripts should create system files with the normal installation permissions.
+umask 022
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-remove --no-install-recommends "$archive" < /dev/null
+installed=$(dpkg-query --showformat='${db:Status-Status}\t'"$fields" --show monkeys-law:amd64)
+[[ $installed == "installed"$'\t'"$description" ]]

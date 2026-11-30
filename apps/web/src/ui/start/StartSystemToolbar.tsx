@@ -9,6 +9,7 @@ import {
 } from '../shared/MediaControlButtons.js';
 
 export interface StartSystemToolbarProps {
+  readonly desktopSettings?: boolean;
   readonly canOpenServerProviders: boolean;
   readonly onOpenServerProviders: () => void;
   readonly onOpenDisplaySettings?: () => void;
@@ -22,6 +23,7 @@ export interface StartSystemToolbarProps {
 }
 
 export function StartSystemToolbar({
+  desktopSettings = false,
   canOpenServerProviders,
   onOpenServerProviders,
   onOpenDisplaySettings,
@@ -35,6 +37,9 @@ export function StartSystemToolbar({
 }: StartSystemToolbarProps): JSX.Element {
   const { locale, messages, toggleLocale, supportedLocales } = useI18n();
   const btnHeight = compactLandscape ? 'h-8' : 'h-10';
+  const settingsTitle = desktopSettings
+    ? messages.desktopUpdates.settings
+    : messages.graphics.toolbarTitle;
 
   return (
     <div
@@ -105,12 +110,14 @@ export function StartSystemToolbar({
               onOpenDisplaySettings();
               ev.currentTarget.blur();
             }}
-            title={messages.graphics.toolbarTitle}
-            aria-label={messages.graphics.toolbarTitle}
+            title={settingsTitle}
+            aria-label={settingsTitle}
             className={`va-text-sm inline-flex ${btnHeight} cursor-pointer items-center gap-1.5 px-2.5 font-semibold text-[var(--ink-primary)] transition-[background-color,color] duration-150 hover:bg-[var(--surface-elevated)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-bright)] sm:px-3`}
           >
             <ArenaIcon name="sliders" size={15} className="shrink-0 text-[var(--tone-warning)]" />
-            <span className="hidden sm:inline">{messages.graphics.toolbarLabel}</span>
+            <span className="hidden sm:inline">
+              {desktopSettings ? settingsTitle : messages.graphics.toolbarLabel}
+            </span>
           </button>
           <span aria-hidden="true" className="h-5 w-px bg-[var(--border-hairline)]" />
         </>

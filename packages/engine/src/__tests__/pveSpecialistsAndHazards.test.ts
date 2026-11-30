@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getDifficultyPreset,
   getPveScrollStage,
   type CrossroadsWaveTwist,
   type PveScrollZoneDef,
@@ -173,6 +174,9 @@ describe('pveEnemyBrain (computePveEnemySpecialistInput)', () => {
     expect(castInput?.moveX).toBe(0);
     expect(world.players.length).toBe(initialPlayers + 1);
     expect(necro.necroSummonCooldownSec).toBeGreaterThan(0);
+    expect(world.entities.some((e) => e.projectileKind === 'dark_bolt')).toBe(false);
+    world.matchTick = necro.botNextAttackTick;
+    computePveEnemySpecialistInput(world, necro, ctx, hero, 280, () => 0.9);
     expect(world.entities.some((e) => e.projectileKind === 'dark_bolt')).toBe(true);
     expect(world.events.some((e) => e.k === 'sfx' && e.id === 'magic_cast')).toBe(true);
 
@@ -272,9 +276,18 @@ describe('bossBehaviors (stepBossChoreography & emitBossBanterIfEligible)', () =
 
     const events = createEmptyTickPhysicsEvents();
     const heroHpBefore = hero.hp;
+    const releasePattern = (afterWarning?: () => void) => {
+      stepBossChoreography(world, events);
+      expect(boss.bossAim).toBeDefined();
+      afterWarning?.();
+      for (let t = 0; t < getDifficultyPreset(world.difficulty).pve.bossWindupTicks; t++) {
+        world.matchTick++;
+        stepBossChoreography(world, events);
+      }
+    };
 
     // Pattern 0: Lane charge + shockwave slam
-    stepBossChoreography(world, events);
+    releasePattern();
     expect(boss.bossPatternIdx).toBe(1);
     expect(boss.vx).toBeLessThan(0);
     expect(hero.hp).toBeLessThan(heroHpBefore);
@@ -289,17 +302,21 @@ describe('bossBehaviors (stepBossChoreography & emitBossBanterIfEligible)', () =
     // Pattern 1: Multi-lane projectile volley (Phase 3 fires 3 bolts with frost emoji!)
     boss.bossPhase = 3;
     boss.bossActionCooldownSec = 0;
-    stepBossChoreography(world, events);
+    releasePattern();
     const volley = world.entities.filter((e) => e.tag === 'boss_volley');
     expect(volley).toHaveLength(3);
     expect(volley.every((e) => e.emoji === '❄️')).toBe(true);
 
-    // Pattern 2: Telegraphed vertical hazard column at hero position
+    // The column stays on the lane marked at the warning even when the hero dodges.
     boss.bossActionCooldownSec = 0;
-    stepBossChoreography(world, events);
+    const marked = { x: hero.x, z: hero.z };
+    releasePattern(() => {
+      hero.x += 160;
+      hero.z += 65;
+    });
     const strike = world.entities.find((e) => e.tag === 'boss_strike');
     expect(strike).toBeDefined();
-    expect(strike?.x).toBe(hero.x);
+    expect(strike).toMatchObject(marked);
     expect(strike?.phase).toBe('telegraph');
 
     // Guard: hitstun prevents boss actions

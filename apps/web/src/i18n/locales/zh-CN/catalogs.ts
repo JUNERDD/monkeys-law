@@ -1,4 +1,5 @@
 import type { CatalogMessages } from '../../types.js';
+import { campaignDifficultyStats } from '../campaignDifficulty.js';
 import { ZH_CN_CHALLENGER_FIGHTERS } from './fightersChallengers.js';
 
 export const ZH_CN_CATALOG_MESSAGES: CatalogMessages = {
@@ -75,28 +76,25 @@ export const ZH_CN_CATALOG_MESSAGES: CatalogMessages = {
       name: '休闲',
       shortDesc: '电脑对手反应较慢，敌人较弱，英雄多一次出界机会。',
       botSummary: '电脑对手每 6 帧决策一次，很少防御。场地事件间隔较长。',
-      pveSummary:
-        '小兵生命为标准的 70%，首领为 75%，敌方伤害为 70%。英雄多一次出界机会。有队友存活时，倒地 12 秒后自动复活。',
+      pveSummary: `敌人以小队出场，两次进攻之间有较长空档。英雄多一次出界机会。${campaignDifficultyStats('casual', 'zh-CN')}`,
     },
     normal: {
       name: '标准',
-      shortDesc: '电脑对手攻防均衡，战役使用标准配置。',
+      shortDesc: '电脑对手攻防均衡，战役敌人出招留有反击空档。',
       botSummary: '电脑对手每 3 帧决策一次，会连招和回场。场地事件按常规节奏发生。',
-      pveSummary: '敌人使用标准生命、伤害与编队人数。有队友存活时，倒地 22 秒后自动复活。',
+      pveSummary: `敌人轮流攻击同一名英雄。留意首领出招前的提示，可以躲开或打断重击。${campaignDifficultyStats('normal', 'zh-CN')}`,
     },
     hard: {
       name: '困难',
-      shortDesc: '电脑反击更快，敌方编队人数增加，场地灾害更频繁。',
+      shortDesc: '电脑反击较快，战役敌人全队出战，首领预警较短。',
       botSummary: '电脑对手每 2 帧决策一次，擅长弹反和场外追击。场地事件更频繁。',
-      pveSummary:
-        '小兵生命为标准的 135%，首领为 140%，敌方伤害为 130%，每组小兵增加一名。有队友存活时，倒地 35 秒后自动复活。',
+      pveSummary: `敌人全队出战，连续进攻的间隔更短。首领出招时留给你的反应时间较少。${campaignDifficultyStats('hard', 'zh-CN')}`,
     },
     nightmare: {
       name: '噩梦',
       shortDesc: '30Hz 帧级电脑、致命首领、命数 -1、关闭自动复活。',
       botSummary: '电脑对手逐帧决策，主动追击连招，被击飞后会调整方向。场地事件最频繁。',
-      pveSummary:
-        '小兵生命为标准的 180%，首领为 190%，敌方伤害为 165%。英雄少一次出界机会，倒地后依靠队友救援或清波复活。',
+      pveSummary: `敌方编队人数增加，攻势紧密。英雄少一次出界机会。${campaignDifficultyStats('nightmare', 'zh-CN')}`,
     },
   },
   fighters: {

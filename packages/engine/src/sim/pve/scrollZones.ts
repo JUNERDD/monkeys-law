@@ -4,7 +4,7 @@ import {
   MAX_ACTIVE_COMBATANTS,
   clamp,
   getCampaignMission,
-  getDifficultyPreset,
+  getPveSpawnCount,
   getPveScrollStage,
   sanitizeText,
 } from '@monkeys-law/shared';
@@ -101,13 +101,11 @@ export function activateScrollZone(world: WorldState, zoneIndex: number): void {
   const effectiveBossId =
     (pve.epochState.cycle === 'chronicle_2' ? mission.cycle2Override?.bossId : undefined) ??
     mission.bossId;
-  const preset = getDifficultyPreset(world.difficulty);
   const laneMin = bp.minZ + 22;
   const laneMax = bp.maxZ - 22;
   const laneSpan = Math.max(20, laneMax - laneMin);
   for (const entry of zone.spawns) {
-    const count =
-      entry.role === 'minion' ? Math.max(1, entry.count + preset.pve.waveSizeBonus) : entry.count;
+    const count = getPveSpawnCount(entry, world.difficulty);
     const archetypeId =
       entry.role === 'boss' && (zone.kind === 'boss_arena' || entry.archetypeId === mission.bossId)
         ? effectiveBossId
@@ -131,7 +129,7 @@ export function activateScrollZone(world: WorldState, zoneIndex: number): void {
   if (zoneIndex === 0) {
     applyCrossroadsWaveTwistIfPending(world, zone);
   }
-  pve.waveObjectiveTarget = countZoneTotalExpectedEnemies(zone, preset.pve.waveSizeBonus);
+  pve.waveObjectiveTarget = countZoneTotalExpectedEnemies(zone, world.difficulty);
   pve.waveObjectiveProgress = 0;
 
   drainPendingWaveSpawns(world, 0);

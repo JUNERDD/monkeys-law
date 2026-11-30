@@ -13,7 +13,9 @@ import {
   RoomStatePayloadSchema,
   ServerSnapshotSchema,
   TICK_RATE,
+  getCampaignMission,
   getPveScrollStage,
+  getPveSpawnCount,
   isMainChapterId,
   type LlmStatusMessage,
   type RoomStateMessage,
@@ -336,7 +338,10 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
       ]);
     }
     room.stepTicks(5);
-    expect(pve.enemiesDefeatedTotal).toBe(12);
+    const expectedDefeats = getCampaignMission('sq_sprite_sanctuary')
+      .waves.flatMap((wave) => wave.spawns)
+      .reduce((count, group) => count + getPveSpawnCount(group, 'normal'), 0);
+    expect(pve.enemiesDefeatedTotal).toBe(expectedDefeats);
     expect(pve.activeRelicIds).toEqual(['relic_canopy_grace']);
     expect(pve.completedSideQuests).toEqual(['sq_sprite_sanctuary']);
     expect(

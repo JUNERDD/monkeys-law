@@ -225,11 +225,11 @@ export function stepArenaEvents(world: WorldState): void {
   const baseInterval =
     ARENA_EVENT_INTERVAL_MIN_SEC +
     world.eventRng() * (ARENA_EVENT_INTERVAL_MAX_SEC - ARENA_EVENT_INTERVAL_MIN_SEC);
-  const rawHazardFreq = getDifficultyPreset(world.difficulty).pve.hazardFrequencyMult;
+  const preset = getDifficultyPreset(world.difficulty);
   const effectiveFreq =
     isPveMatchMode(world.matchMode) || world.pve !== null
-      ? rawHazardFreq
-      : 1 + (rawHazardFreq - 1) * 0.5;
+      ? preset.pve.hazardFrequencyMult
+      : preset.pvpHazardFrequencyMult;
   world.nextArenaEventTimer = baseInterval / Math.max(0.5, effectiveFreq);
 
   if (world.activeArenaEvents.length >= MAX_ACTIVE_ARENA_EVENTS) {

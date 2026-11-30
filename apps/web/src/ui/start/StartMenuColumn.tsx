@@ -5,10 +5,13 @@ import { ArenaIcon } from '../icons.js';
 import { DEFAULT_PLAY_NETWORK_MODE } from '../playNetworkMode.js';
 import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { ArtImage } from '../primitives.js';
+import { DesktopUpdateControls } from './DesktopUpdateControls.js';
 import { StartJoinRoomPanel } from './StartJoinRoomPanel.js';
 import { StartNetworkModeSwitch } from './StartNetworkModeSwitch.js';
+import type { DesktopUpdates } from './useDesktopUpdates.js';
 
 export interface StartMenuColumnProps {
+  readonly desktopUpdates?: DesktopUpdates | null;
   readonly joinCodeInput: string;
   readonly onChangeJoinCode: (code: string) => void;
   readonly joinExpanded: boolean;
@@ -30,6 +33,7 @@ export interface StartMenuColumnProps {
 }
 
 export function StartMenuColumn({
+  desktopUpdates,
   joinCodeInput,
   onChangeJoinCode,
   joinExpanded,
@@ -96,6 +100,7 @@ export function StartMenuColumn({
             {localSolo ? messages.startScreen.soloTagline : messages.startScreen.tagline}
           </p>
         )}
+        {desktopUpdates && <DesktopUpdateControls updates={desktopUpdates} location="home" />}
       </header>
 
       {!compactLandscape && (
