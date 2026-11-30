@@ -1,5 +1,7 @@
 // One muted atlas film carries every looping recording in a 4 × 4 grid. Each decoded frame is
 // handed to the renderer, which uploads it once and crops each panel's cell on the GPU.
+const atlasFrameRate = 30;
+
 export function emitReel(name, detail) {
   document.dispatchEvent(new CustomEvent(`reel:${name}`, { detail }));
 }
@@ -69,8 +71,7 @@ export function createReelFilm(root, onFrame) {
   function frame(_now, metadata) {
     callback = 0;
     if (!source || video.paused) return;
-    // Some decoders report completed frames in batches; the atlas runs at 20 fps.
-    const id = metadata?.mediaTime ?? Math.floor(video.currentTime * 20);
+    const id = metadata?.mediaTime ?? Math.floor(video.currentTime * atlasFrameRate);
     if (id !== previousFrame && video.readyState >= 2) {
       previousFrame = id;
       onFrame(video);
@@ -91,7 +92,7 @@ export function createReelFilm(root, onFrame) {
 
   return {
     set(enabled, width, retry = false) {
-      const next = enabled ? `/site/motion/reel-${width <= 700 ? 'small' : 'wide'}.mp4?v=5` : '';
+      const next = enabled ? `/site/motion/reel-${width <= 700 ? 'small' : 'wide'}.mp4?v=6` : '';
       if (next === source) {
         if (retry && source && video.paused) video.play().catch(() => {});
         return;

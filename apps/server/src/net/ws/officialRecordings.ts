@@ -22,14 +22,16 @@ function bilingual(name: string, [en, zh]: readonly [string, string]) {
 // Every reel frame carries what the full-recording viewer shows when it is opened.
 function frame(clip: Recording) {
   const [title, titleZh] = clip.title.map(escapeText);
+  const videoVersion = clip.mediaVersion === undefined ? '' : `?v=${clip.mediaVersion}`;
+  const stillVersion = clip.mediaVersion ?? 5;
   const facts = [
     bilingual('kind', kinds[clip.kind]),
     bilingual('caption', clip.caption),
     bilingual('place', clip.place),
     bilingual('mode', clip.mode),
   ].join(' ');
-  return `<a class="reel-frame" href="/site/clips/${clip.slug}.mp4" data-frame="${clip.slug}" data-cell="${clip.cell}" data-category="${clip.kind}" data-duration="${clip.duration}"${clip.audio ? ' data-audio="true"' : ''} data-poster="/site/posters/${clip.slug}.webp?v=5" ${facts}>
-  <img src="/site/plates/${clip.slug}.webp?v=5" width="800" height="450" alt="${title}" data-zh-alt="${titleZh}" loading="lazy" decoding="async" draggable="false" />
+  return `<a class="reel-frame" href="/site/clips/${clip.slug}.mp4${videoVersion}" data-frame="${clip.slug}" data-cell="${clip.cell}" data-category="${clip.kind}" data-duration="${clip.duration}"${clip.audio ? ' data-audio="true"' : ''} data-poster="/site/posters/${clip.slug}.webp?v=${stillVersion}" ${facts}>
+  <img src="/site/plates/${clip.slug}.webp?v=${stillVersion}" width="800" height="450" alt="${title}" data-zh-alt="${titleZh}" loading="lazy" decoding="async" draggable="false" />
 </a>`;
 }
 
