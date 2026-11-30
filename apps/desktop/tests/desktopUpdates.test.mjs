@@ -55,6 +55,15 @@ async function fixture(t, overrides = {}) {
   return { updates, calls, statuses, installs, manifest, directory };
 }
 
+test('a missing release key disables update operations independently of the game', async (t) => {
+  const { updates, calls, installs } = await fixture(t, { publicKey: null });
+  await updates.check();
+  assert.equal(updates.status.state, 'error');
+  assert.equal(await updates.install(version, () => true), false);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(installs, []);
+});
+
 test('background and manual checks share the signed download and never arm install on exit', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { updates, calls, statuses, installs, directory } = await fixture(t);

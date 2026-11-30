@@ -35,6 +35,10 @@ export function startUpdateChecks({
   }
 
   async function refresh() {
+    if (!publicKey) {
+      publish('error');
+      return;
+    }
     if (!restored) {
       restored = true;
       staged = await restoreUpdate(directory, selection, lifetime.signal);

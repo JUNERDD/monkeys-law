@@ -20,17 +20,33 @@ export function enableDesktopUpdates(target, gameOrigins) {
     );
   }
 
+  let publicKey;
+  try {
+    publicKey = readFileSync(path.join(process.resourcesPath, 'update-public-key.pem'));
+  } catch {
+    console.warn('The desktop update public key could not be loaded.');
+  }
   const updates = startUpdateChecks({
     currentVersion: app.getVersion(),
     target,
-    publicKey: readFileSync(new URL('./update-public-key.pem', import.meta.url)),
+    publicKey,
     directory: path.join(app.getPath('userData'), 'desktop-updates'),
     request: (url, options) => net.fetch(url, options),
     install: (verified) => {
       const options = { ...verified, executable: process.execPath, quit: () => app.quit() };
-      return target.platform === 'darwin'
-        ? installMac(options)
-        : installPackage({ ...options, platform: target.platform, relaunch: () => app.relaunch() });
+      const result =
+        target.platform === 'darwin'
+          ? installMac(options)
+          : installPackage({
+              ...options,
+              platform: target.platform,
+              relaunch: () => app.relaunch(),
+            });
+      return result.catch((error) => {
+        if (error?.code !== 'UPDATE_CANCELLED')
+          console.warn('Desktop update installation failed.', error.message);
+        throw error;
+      });
     },
     onStatus(status) {
       for (const win of BrowserWindow.getAllWindows()) {

@@ -39,21 +39,32 @@ async function installedState() {
     return { version: packageVersion.split('-')[0], installed: status === 'installed' };
   }
   // Read the actual executable and the NSIS-launched process. It receives --updated on restart.
-  const script = `
+  const script = String.raw`
     $ErrorActionPreference = 'Stop'
-    $exe = Get-Item -LiteralPath $env:MONKEYS_LAW_SMOKE_EXE -ErrorAction SilentlyContinue
-    if ($null -ne $exe) {
-      $v = $exe.VersionInfo
-      $procs = Get-CimInstance Win32_Process -Filter "Name LIKE 'Monkey%Law.exe'"
-      $started = @($procs | Where-Object { $_.ExecutablePath -eq $exe.FullName -and $_.CommandLine -match '(?:^|\\s)--updated(?:$|\\s)' }).Count -gt 0
+    $path = $env:MONKEYS_LAW_SMOKE_EXE
+    try {
+      if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { exit 0 }
+      try { $v = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path) }
+      catch [System.IO.FileNotFoundException] { exit 0 }
+      catch [System.IO.DirectoryNotFoundException] { exit 0 }
+      $procs = Get-CimInstance -ClassName Win32_Process -Filter "Name LIKE 'Monkey%Law.exe'"
+      $started = @($procs | Where-Object { $_.ExecutablePath -eq $path -and $_.CommandLine -match '(?:^|\s)--updated(?:$|\s)' }).Count -gt 0
       '{0}.{1}.{2}|{3}' -f $v.ProductMajorPart, $v.ProductMinorPart, $v.ProductBuildPart, $started
+      exit 0
+    } catch {
+      [Console]::Error.WriteLine($_.Exception.Message)
+      exit 1
     }
   `;
+  const encoded = Buffer.from(script, 'utf16le').toString('base64');
   const { stdout } = await run(
     'powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-Command', script],
-    { env: { ...process.env, MONKEYS_LAW_SMOKE_EXE: executable } },
-  );
+    ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+    { env: { ...process.env, MONKEYS_LAW_SMOKE_EXE: executable }, timeout: 15_000 },
+  ).catch((error) => {
+    const detail = error.stderr?.trim() || error.signal || error.code;
+    throw new Error(`Windows could not inspect the installed game at ${executable} (${detail}).`);
+  });
   const [packageVersion, running] = stdout.trim().split('|');
   return { version: packageVersion, installed: running === 'True' };
 }
@@ -151,5 +162,9 @@ while ((!current.installed || current.version !== version) && Date.now() < deadl
   await sleep(500);
   current = await installedState();
 }
-assert.deepEqual(current, { installed: true, version });
+assert.deepEqual(
+  current,
+  { installed: true, version },
+  `Timed out waiting for v${version} at ${executable}. Last observed ${JSON.stringify(current)}.`,
+);
 console.log(`Verified native update to ${version} on ${process.platform}.`);

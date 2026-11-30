@@ -11,7 +11,6 @@ module.exports = {
     'updateFeed.mjs',
     'updateCache.mjs',
     'updateSignature.mjs',
-    'update-public-key.pem',
     'installMac.mjs',
     'installPackage.mjs',
     'updateIpc.mjs',
@@ -21,6 +20,7 @@ module.exports = {
     output: 'dist',
   },
   extraResources: [
+    { from: 'update-public-key.pem', to: 'update-public-key.pem' },
     {
       from: '../web/dist',
       to: 'game',
@@ -56,10 +56,7 @@ module.exports = {
   },
   linux: {
     target: 'deb',
-    extraResources: [
-      { from: 'native/install-deb', to: 'install-deb' },
-      { from: 'update-public-key.pem', to: 'update-public-key.pem' },
-    ],
+    extraResources: [{ from: 'native/install-deb', to: 'install-deb' }],
     category: 'Game',
     executableName: 'monkeys-law',
     syncDesktopName: true,

@@ -10,10 +10,7 @@ const directory = path.resolve(process.argv[2]);
 const desktop = fileURLToPath(new URL('../', import.meta.url));
 const appDir = path.join(directory, 'app');
 await mkdir(appDir, { recursive: true, mode: 0o700 });
-for (const file of [
-  'package.json',
-  ...base.files.filter((name) => name !== 'update-public-key.pem'),
-]) {
+for (const file of ['package.json', ...base.files]) {
   await cp(path.join(desktop, file), path.join(appDir, file));
 }
 await cp(
@@ -49,12 +46,9 @@ await builder.build({
   publish: 'never',
   config: {
     ...base,
-    linux: {
-      ...base.linux,
-      extraResources: base.linux.extraResources.map((resource) =>
-        resource.to === 'update-public-key.pem' ? { ...resource, from: publicFile } : resource,
-      ),
-    },
+    extraResources: base.extraResources.map((resource) =>
+      resource.to === 'update-public-key.pem' ? { ...resource, from: publicFile } : resource,
+    ),
     directories: { output: path.join(directory, 'build'), app: appDir },
     electronVersion: JSON.parse(
       await readFile(path.join(desktop, 'node_modules/electron/package.json'), 'utf8'),

@@ -58,6 +58,10 @@ jobs:
   desktop:
     name: Desktop installer (${{ matrix.os }})
     needs: verify
+    # PR macOS bundles use the same ad-hoc signature as release builds. This job receives no signing secrets.
+    env:
+      CSC_FOR_PULL_REQUEST: ${{ matrix.os == 'macos-latest' && 'true' || 'false' }}
+      CSC_NAME: ${{ matrix.os == 'macos-latest' && github.event_name == 'pull_request' && '-' || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -106,6 +110,7 @@ jobs:
           hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$fixture"/build/*.dmg
           ditto "$mount/Monkey's Law.app" "$installed"
           hdiutil detach "$mount"
+          codesign --verify --deep --strict "$installed"
           node apps/desktop/tests/smokeDownloaded.mjs "$installed/Contents/MacOS/Monkey's Law" apps/desktop/dist/*.dmg "$fixture"
           node apps/desktop/tests/smokeMacUpdate.mjs
           hdiutil attach -readonly -nobrowse -mountpoint "$mount" apps/desktop/dist/*.dmg

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -115,7 +115,7 @@ export async function smokeInstalled(
           await Promise.race([
             exited,
             sleep(90_000, undefined, { ref: false }).then(() => {
-              throw new Error('The confirmed update did not quit.');
+              throw new Error('The confirmed update did not quit.\n' + diagnostics);
             }),
           ]);
           return;
@@ -174,6 +174,18 @@ export async function smokeInstalled(
 }
 
 if (import.meta.main) {
+  if (!process.argv[4]) {
+    const binary = await realpath(process.argv[2]);
+    const resources =
+      process.platform === 'darwin'
+        ? path.resolve(binary, '../../Resources')
+        : path.join(path.dirname(binary), 'resources');
+    assert.deepEqual(
+      await readFile(path.join(resources, 'update-public-key.pem')),
+      await readFile(new URL('../update-public-key.pem', import.meta.url)),
+      'The installed release must contain the pinned update public key.',
+    );
+  }
   const version =
     process.argv[3] ??
     JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
