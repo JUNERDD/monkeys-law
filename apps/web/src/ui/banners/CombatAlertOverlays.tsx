@@ -1,9 +1,10 @@
-import { ARENA_EVENT_BY_ID } from '@monkeys-law/shared';
+import { ARENA_EVENT_BY_ID, PVE_ROAD_ACTION_LABELS } from '@monkeys-law/shared';
 import type {
   GamePhase,
   PackedArenaEvent,
   PackedPlayer,
   PackedPveState,
+  PveObjectiveSnapshot,
 } from '@monkeys-law/shared';
 import { memo } from 'react';
 import type { JSX } from 'react';
@@ -21,11 +22,24 @@ import { ArcadeComboBadge } from './ArcadeComboBadge.js';
 import { CombatAlertCompactTicker } from './CombatAlertCompactTicker.js';
 import { ArenaEventProgress } from './ArenaEventProgress.js';
 import { GoArrowBanner } from './GoArrowBanner.js';
+import type { RoadObjectiveDirection } from './GoArrowBanner.js';
 import { PveEventNotice } from './PveEventNotice.js';
 import { TONE_META, computeTopAlertOffsetClass, pickVisibleToast } from './combatAlertHelpers.js';
 import type { AnnouncementToast } from './combatAlertHelpers.js';
 
 export type { AnnouncementToast };
+
+function getRoadObjectiveDirection(
+  objective: PveObjectiveSnapshot,
+  localPlayer: PackedPlayer | null,
+): RoadObjectiveDirection | undefined {
+  if (!localPlayer || objective.focusX === undefined) return undefined;
+  const dx = objective.focusX - localPlayer.x;
+  const dz = objective.focusZ === undefined ? 0 : objective.focusZ - (localPlayer.z ?? 0);
+  if (Math.abs(dx) < 120 && Math.abs(dz) > 32) return dz < 0 ? 'up' : 'down';
+  if (Math.abs(dx) > 65) return dx < 0 ? 'left' : 'right';
+  return undefined;
+}
 
 export interface CombatAlertOverlaysProps {
   readonly phase: GamePhase;
@@ -68,9 +82,18 @@ function CombatAlertOverlaysInner({
   const isGoArrowVisible = Boolean(
     isPveActive && isMatchActivePhase && pveState?.scrollBounds?.goArrow,
   );
-  const directionCue = isGoArrowVisible && pveState?.scrollBounds && (
+  const objective = pveState?.objective;
+  const roadAction = isPveActive && isMatchActivePhase ? objective?.roadAction : undefined;
+  const actionLabels = roadAction ? PVE_ROAD_ACTION_LABELS[roadAction] : undefined;
+  const actionDirection =
+    roadAction && objective && getRoadObjectiveDirection(objective, localPlayer);
+  const directionCue = (isGoArrowVisible || actionLabels) && pveState?.scrollBounds && (
     <GoArrowBanner
       scrollBounds={pveState.scrollBounds}
+      {...(actionLabels
+        ? { actionLabel: pickBilingualText(actionLabels.label, actionLabels.labelZh, locale) }
+        : {})}
+      {...(actionDirection ? { actionDirection } : {})}
       pointLeft={Boolean(
         localPlayer &&
         pveState.objective?.focusX !== undefined &&
@@ -78,7 +101,7 @@ function CombatAlertOverlaysInner({
       )}
     />
   );
-  const latestToast = pickVisibleToast(toasts, isGoArrowVisible);
+  const latestToast = pickVisibleToast(toasts, isGoArrowVisible || Boolean(roadAction));
   const hasOracleProphecy = Boolean(isPveActive && pveState?.oracleProphecy && isMatchActivePhase);
   const hasTopBossBar = hasActiveBoss && !isBeltScrollHud;
   const useCompactTicker =

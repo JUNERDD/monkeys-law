@@ -80,7 +80,7 @@ export function scanBotTargets(
       if (!wantsItem) {
         continue;
       }
-      if (!findPlatformBelow(world, ent.x, ent.y, 180)) {
+      if (!findPlatformBelow(world, ent.x, ent.y, 180, ent.z)) {
         continue;
       }
       const d = stageDistance(world, ent, bot);
@@ -265,11 +265,11 @@ export function computeNavigationDraft(
 
   if (bot.grounded && moveX !== 0) {
     const lookAheadX = bot.x + moveX * 52;
-    const aheadGround = findPlatformBelow(world, lookAheadX, bot.y + bot.radius, 130);
+    const aheadGround = findPlatformBelow(world, lookAheadX, bot.y + bot.radius, 130, bot.z);
     if (!aheadGround) {
       const fartherGround =
-        findPlatformBelow(world, bot.x + moveX * 165, bot.y + bot.radius, 220) ??
-        findPlatformBelow(world, bot.x + moveX * 240, bot.y + bot.radius, 260);
+        findPlatformBelow(world, bot.x + moveX * 165, bot.y + bot.radius, 220, bot.z) ??
+        findPlatformBelow(world, bot.x + moveX * 240, bot.y + bot.radius, 260, bot.z);
       if ((fartherGround || commitEdgeguard) && !bot.prevJump) {
         jump = true;
       } else {

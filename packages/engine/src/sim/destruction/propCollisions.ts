@@ -44,6 +44,8 @@ function stepPlayerVsPropCollisions(
       if (!prop || detonatedIds.has(prop.id)) {
         continue;
       }
+      // Chapter gates already resolve against their full road footprint in locomotion.
+      if (prop.kind === 'castle_gate' && world.pve?.stageStyle === 'belt_scroll') continue;
       if (!isWithinZLane(world, p.z, prop.z, BELT_MELEE_Z_TOLERANCE)) {
         continue;
       }
@@ -51,6 +53,8 @@ function stepPlayerVsPropCollisions(
       const right = prop.x + prop.w * 0.5;
       const top = prop.y - prop.h * 0.5;
       const bottom = prop.y + prop.h * 0.5;
+      // The belt pillar cap is resolved together with the other vertical supports.
+      if (world.arena.beltPlane && prop.kind === 'pillar' && p.y <= top) continue;
       const closestX = clamp(p.x, left, right);
       const closestY = clamp(p.y, top, bottom);
       const dx = p.x - closestX;

@@ -8,14 +8,24 @@ import {
   ULTIMATE_PASSIVE_CHARGE_PER_SEC,
   applyStandingPlatformCarry,
   clamp,
+  clampBeltGateX,
   clampVector2D,
+  findBeltPillarSupport,
   getFighterDef,
+  isWithinBeltPlatformDepth,
   resolveEffectiveMoveAxes,
   stepPlayerKinematicsBody,
+  type BeltRoadPoint,
 } from '@monkeys-law/shared';
 import { addPlayerUltimateCharge, type TickPhysicsEvents } from '../combat.js';
 import { triggerCrumblingPlatform } from '../maps.js';
-import { findPlatform, getWorldClampBounds, type PlayerState, type WorldState } from '../world.js';
+import {
+  findPlatform,
+  getWorldClampBounds,
+  isPveSquadHero,
+  type PlayerState,
+  type WorldState,
+} from '../world.js';
 import { finalizePlayerInputTick } from './inputBuffer.js';
 import { stepLedgeHang, tryLedgeGrab } from './ledgeGrab.js';
 import { resolvePlayerPlatforms } from './platformCollision.js';
@@ -72,6 +82,7 @@ function applyBumpBorderBounce(world: WorldState, p: PlayerState, zoneBounceMult
 export function stepAlivePlayers(
   world: WorldState,
   events: TickPhysicsEvents,
+  gateStarts?: ReadonlyMap<string, BeltRoadPoint>,
 ): Map<string, number> {
   const bounds = getWorldClampBounds(world);
   const playerBounceMult = new Map<string, number>();
@@ -142,12 +153,19 @@ export function stepAlivePlayers(
     // Carry fighter with standing moving / conveyor platform
     if (p.grounded && p.standingPlatformId) {
       const standingPlat = findPlatform(world, p.standingPlatformId);
-      if (standingPlat && standingPlat.state !== 'broken') {
+      if (
+        standingPlat &&
+        standingPlat.state !== 'broken' &&
+        isWithinBeltPlatformDepth(standingPlat, world.arena.beltPlane ? p.z : undefined)
+      ) {
         applyStandingPlatformCarry(p, standingPlat);
         if (standingPlat.kind === 'crumbling') {
           triggerCrumblingPlatform(world, standingPlat);
         }
-      } else {
+      } else if (
+        !world.arena.beltPlane ||
+        findBeltPillarSupport(p, p.y, world.arena.props)?.id !== p.standingPlatformId
+      ) {
         p.grounded = false;
         p.standingPlatformId = null;
       }
@@ -199,9 +217,15 @@ export function stepAlivePlayers(
         gravityY: world.arena.gravityY,
         beltPlane,
         worldBounds: bounds,
+        ...(world.pve?.stageStyle === 'belt_scroll' && isPveSquadHero(p)
+          ? { beltRoadBounds: world.arena.playableBounds }
+          : {}),
       },
       zone: zoneInf,
     });
+    const gateStart = gateStarts?.get(p.id);
+    if (gateStart && beltPlane)
+      clampBeltGateX(p, gateStart.x, gateStart.z ?? 0, beltPlane.minZ, world.arena.props);
 
     // Resolve collisions against stage platforms (using swept prevX/prevY for solid floors/ceilings)
     resolvePlayerPlatforms(world, p, prevX, prevY, zoneInf.bounceMult);

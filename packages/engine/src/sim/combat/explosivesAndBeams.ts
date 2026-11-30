@@ -7,7 +7,7 @@ import {
   isThunderColumnTag,
 } from '@monkeys-law/shared';
 import { triggerCrumblingPlatform } from '../maps.js';
-import { BELT_AOE_Z_TOLERANCE, isWithinZLane } from '../pve/beltScroll.js';
+import { BELT_AOE_Z_TOLERANCE, isBeltGateBetween, isWithinZLane } from '../pve/beltScroll.js';
 import {
   findPlayer,
   isOwnerHostileToVictim,
@@ -78,7 +78,7 @@ export function detonateBombEntity(
     const dx = victim.x - bomb.x;
     const dy = victim.y - bomb.y;
     const d = Math.hypot(dx, dy);
-    if (d > blastRadius + victim.radius) {
+    if (d > blastRadius + victim.radius || isBeltGateBetween(world, bomb, victim)) {
       continue;
     }
     const nx = d > 1e-4 ? dx / d : 0;

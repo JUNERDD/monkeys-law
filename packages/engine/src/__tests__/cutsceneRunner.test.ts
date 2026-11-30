@@ -1,5 +1,6 @@
 import {
   PHASE_DURATIONS,
+  SCREEN_SHAKE_MAX_MS,
   ServerSnapshotSchema,
   TICK_RATE,
   createInitialEpochState,
@@ -317,7 +318,18 @@ describe('M1 Live 30Hz Cutscene Runner, Dialogue Triggers & Ch 20 Clash Lock', (
       special: false,
       shield: false,
     });
-    for (let i = 0; i < 100; i++) m.tick();
+    let sawRewindShake = false;
+    for (let i = 0; i < 100; i++) {
+      const { snapshot } = m.tick();
+      const shake = snapshot.events.find((event) => event.k === 'shake');
+      if (shake?.intensity === 0.5) {
+        expect(shake.ms).toBe(SCREEN_SHAKE_MAX_MS);
+        expect(ServerSnapshotSchema.safeParse(snapshot).success).toBe(true);
+        expect(isFastValidSnapshotMessage({ type: 'SNAPSHOT', snapshot })).toBe(true);
+        sawRewindShake = true;
+      }
+    }
+    expect(sawRewindShake).toBe(true);
     expect(h1.x).toBeGreaterThan(startX + 10);
     expect(m.world.pve?.committedStageTransforms).toContain('epochal_rewind_field');
 

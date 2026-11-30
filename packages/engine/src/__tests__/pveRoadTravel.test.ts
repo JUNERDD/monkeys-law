@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PHASE_DURATIONS, TICK_RATE, getPveScrollStage } from '@monkeys-law/shared';
+import {
+  PHASE_DURATIONS,
+  TICK_RATE,
+  getPveScrollStage,
+  getBeltGateEdgeX,
+  type MainChapterId,
+} from '@monkeys-law/shared';
 import {
   MatchMachine,
   ResourceQuotaTracker,
@@ -19,13 +25,13 @@ import { activateScrollZone } from '../sim/pve/scrollZones.js';
 const chapterId = 'ch1_crownhold_keep';
 const road = getPveScrollStage(chapterId);
 
-function startRoad(withSquad = false): MatchMachine {
+function startRoad(withSquad = false, missionId: MainChapterId = chapterId): MatchMachine {
   const machine = new MatchMachine({
     roomId: 'road',
     matchSeed: 1457,
     config: {
       matchMode: 'pve_campaign',
-      campaignMissionId: chapterId,
+      campaignMissionId: missionId,
       difficulty: 'normal',
       autoFillBots: withSquad,
       botFillCount: 3,
@@ -110,7 +116,96 @@ function settleEnemyWave(machine: MatchMachine): void {
 }
 
 describe('campaign road travel', () => {
-  it('walks past two encounter borders and the gate in another lane with enemies alive, then retraces the same road', () => {
+  it.each([-1, 1])('keeps the hero grounded when running past road end %s', (moveX) => {
+    const machine = startRoad();
+    const { world } = machine;
+    const hero = findPlayer(world, 'host')!;
+    const edge = moveX < 0 ? 0 : road.stageWidth;
+    place(machine, hero, edge - moveX * 100, 130);
+    const stocks = hero.stocks;
+
+    for (let tick = 0; tick < 90; tick++) {
+      machine.ingestInput(hero.id, { ...hero.input, seq: hero.lastAckSeq + 1, moveX });
+      machine.tick();
+      expect(hero.lifecycle).toBe('ALIVE');
+      expect(hero.standingPlatformId).toBe('belt_road_floor');
+    }
+
+    expect(hero.x).toBe(edge - moveX * hero.radius);
+    expect(hero.vx).toBe(0);
+    expect(hero.stocks).toBe(stocks);
+    walk(machine, hero, edge - 180 * moveX, 130);
+  });
+
+  it.each([
+    { moveX: 1, lane: -140, face: -156.28 },
+    { moveX: -1, lane: -140, face: -140.28 },
+    { moveX: 1, lane: 0, face: -34 },
+    { moveX: 1, lane: 135, face: -34 },
+  ])(
+    'blocks approach $moveX in lane $lane at the wall face and opens after breach',
+    ({ moveX, lane, face }) => {
+      const machine = startRoad();
+      const { world } = machine;
+      const hero = findPlayer(world, 'host')!;
+      const gate = world.arena.props.find((prop) => prop.kind === 'castle_gate')!;
+      const stopX = gate.x + face - moveX * hero.radius;
+      place(machine, hero, gate.x - moveX * 245, lane);
+      for (let tick = 0; tick < 90; tick++) {
+        machine.ingestInput(hero.id, {
+          ...hero.input,
+          seq: hero.lastAckSeq + 1,
+          moveX,
+          jump: tick % 25 === 0,
+        });
+        machine.tick();
+        expect((hero.x - stopX) * moveX).toBeLessThan(1e-7);
+      }
+      expect(hero.x).toBeCloseTo(stopX);
+      expect(gate.hp).toBe(gate.maxHp);
+
+      for (let tick = 0; tick < 540 && world.arena.props.includes(gate); tick++) {
+        const dz = (gate.z ?? 0) - hero.z;
+        machine.ingestInput(hero.id, {
+          ...hero.input,
+          seq: hero.lastAckSeq + 1,
+          moveX,
+          moveY: Math.abs(dz) > 12 ? Math.sign(dz) : 0,
+          aimX: moveX,
+          jump: false,
+          attack: Math.abs(dz) <= 12 && tick % 15 === 0,
+        });
+        machine.tick();
+      }
+      expect(world.arena.props, `gate hp=${gate.hp}`).not.toContain(gate);
+      walk(machine, hero, gate.x + moveX * 190, lane);
+    },
+  );
+
+  it('keeps diagonal travel on the approach side as the rear wall moves toward the hero', () => {
+    const machine = startRoad();
+    const { world } = machine;
+    const hero = findPlayer(world, 'host')!;
+    const gate = world.arena.props.find((prop) => prop.kind === 'castle_gate')!;
+    const { minZ } = world.arena.beltPlane!;
+    place(machine, hero, gate.x - gate.w / 2 - hero.radius, -20);
+    for (let tick = 0; tick < 50; tick++) {
+      machine.ingestInput(hero.id, {
+        ...hero.input,
+        seq: hero.lastAckSeq + 1,
+        moveX: 1,
+        moveY: -1,
+      });
+      machine.tick();
+      expect(hero.x + hero.radius).toBeLessThanOrEqual(
+        getBeltGateEdgeX(gate, minZ, hero.z, -1) + 1e-7,
+      );
+    }
+    expect(hero.z).toBe(minZ);
+    expect(hero.x + hero.radius).toBeCloseTo(gate.x - 156.28);
+  });
+
+  it('walks past encounter borders with enemies alive after breaching the gate, then retraces the road', () => {
     function replay() {
       const machine = startRoad();
       const { world } = machine;
@@ -124,11 +219,12 @@ describe('campaign road travel', () => {
       )!;
       expect(campChest).toBeDefined();
       walk(machine, hero, first.lockMinX - 140, 125);
+      damageProp(world, gate, gate.maxHp, 0, 0, hero.id, createEmptyTickPhysicsEvents());
       walk(machine, hero, road.zones[2]!.triggerX, 125);
       expect(pursuer.x).toBeGreaterThan(first.lockMaxX + 200);
       expect(world.pve?.scrollZoneIndex).toBe(0);
       expect(world.pve?.scrollZoneActive).toBe(true);
-      expect(world.arena.props).toContain(gate);
+      expect(world.arena.props).not.toContain(gate);
       const turn = world.players.map((p) => [p.id, p.x, p.y, p.z]);
       walk(machine, hero, first.lockMinX - 160, -115);
       expect(pursuer.x).toBeLessThan(first.lockMaxX);
@@ -137,6 +233,23 @@ describe('campaign road travel', () => {
       return [turn, world.players.map((p) => [p.id, p.x, p.y, p.z, p.hp]), world.pve!.partyGold];
     }
     expect(replay()).toEqual(replay());
+  });
+
+  it('keeps a fleeing mimic in reach of the encounter that spawned it', () => {
+    const missionId = 'ch4_frostpeak_glacier';
+    const zone = getPveScrollStage(missionId).zones[4]!;
+    const machine = startRoad(false, missionId);
+    const { world } = machine;
+    const hero = findPlayer(world, 'host')!;
+    activateScrollZone(world, zone.zoneIndex);
+    const mimic = world.players.find((actor) => actor.enemyKind === 'treasure_mimic')!;
+    place(machine, hero, zone.lockMinX + 60, -110);
+    place(machine, mimic, zone.lockMaxX - 210, 45);
+
+    for (let tick = 0; tick < 160; tick++) {
+      machine.tick();
+      expect(mimic.x).toBeLessThan(zone.lockMaxX);
+    }
   });
 
   it('requires a living human to reach the next encounter when a party splits and keeps the far player in place', () => {

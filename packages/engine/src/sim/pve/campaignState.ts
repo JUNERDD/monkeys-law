@@ -162,6 +162,8 @@ export function createPveRuntimeState(
     waveObjectiveProgress: 0,
     waveObjectiveTarget: Math.max(1, mission.waves[0]?.objectiveTarget ?? 1),
     waveTimeLeftSec: null,
+    waveFocusZ: null,
+    waveRoadAction: null,
     waveWeaponRain: false,
     waveWeaponRainTimer: 0,
     beaconIntegrity: 100,

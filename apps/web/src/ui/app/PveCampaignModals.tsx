@@ -1,9 +1,8 @@
-import { PVE_WORLD_MAP_NODES } from '@monkeys-law/shared';
+import { getWorldMapNode, resolveWorldMapNavigationTarget } from '@monkeys-law/shared';
 import type {
   GamePhase,
   PackedPlayer,
   PackedPveState,
-  PveWorldMapNodeId,
   RoomConfigPatch,
   RoomStatePayload,
 } from '@monkeys-law/shared';
@@ -51,20 +50,6 @@ export interface PveCampaignModalsProps {
 
 const EMPTY_AWARDS: NonNullable<RoomStatePayload['awards']> = [];
 
-function findNextMapNodeId(pveState: PackedPveState): PveWorldMapNodeId {
-  if (pveState.nextMissionId) {
-    const match = PVE_WORLD_MAP_NODES.find((n) => n.missionId === pveState.nextMissionId);
-    if (match) return match.id;
-  }
-  const unlocked = pveState.unlockedNodeIds ?? [];
-  const completed = new Set(pveState.completedNodeIds ?? []);
-  const candidate = unlocked.find((id) => !completed.has(id));
-  if (candidate && PVE_WORLD_MAP_NODES.some((n) => n.id === candidate)) {
-    return candidate as PveWorldMapNodeId;
-  }
-  return 'node_ch1_keep';
-}
-
 function PveCampaignModalsInner({
   transport,
   sfx,
@@ -90,6 +75,21 @@ function PveCampaignModalsInner({
   inputMode,
 }: PveCampaignModalsProps): JSX.Element {
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const mapTarget =
+    activePveState && (activePhase === 'CHAPTER_COMPLETE' || activePhase === 'PVE_CROSSROADS')
+      ? resolveWorldMapNavigationTarget(activePveState)
+      : null;
+  const nextChapterOpensMap = Boolean(
+    mapTarget &&
+    activePveState?.nextMissionId &&
+    getWorldMapNode(mapTarget).missionId !== activePveState.nextMissionId,
+  );
+
+  const selectNextMapNode = () => {
+    if (!mapTarget) return;
+    sfx.unlock();
+    transport.selectMapNode(mapTarget);
+  };
 
   const handleEnterPvpMode = (mode: 'standard' | 'sketch_brawl') => {
     sfx.unlock();
@@ -210,10 +210,7 @@ function PveCampaignModalsInner({
               sfx.play('bargain_seal', { vol: 0.7 });
               transport.submitCrossroadsBargain(payload);
             }}
-            onContinueFromCrossroads={() => {
-              sfx.unlock();
-              transport.selectMapNode(findNextMapNodeId(activePveState));
-            }}
+            onContinueFromCrossroads={selectNextMapNode}
           />
         </LazyModalErrorBoundary>
       )}
@@ -244,6 +241,7 @@ function PveCampaignModalsInner({
           pveState={activePveState}
           timeLeftSec={effectiveTimeLeft}
           isHost={canControlPve}
+          nextChapterOpensMap={nextChapterOpensMap}
           onPickRelic={(relicId) => {
             if (activePveState.relicPickedId) return;
             sfx.unlock();
@@ -254,10 +252,7 @@ function PveCampaignModalsInner({
             sfx.unlock();
             transport.nextChapter(missionId);
           }}
-          onExploreWorldMap={() => {
-            sfx.unlock();
-            transport.selectMapNode(findNextMapNodeId(activePveState));
-          }}
+          onExploreWorldMap={selectNextMapNode}
         />
       )}
 

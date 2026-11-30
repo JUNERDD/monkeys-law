@@ -9,7 +9,7 @@ import {
   sanitizeText,
 } from '@monkeys-law/shared';
 import { pushCoalescedShake } from '../combat/combatTypes.js';
-import { isPveSquadHero, type WorldState } from '../world.js';
+import type { WorldState } from '../world.js';
 import { emitBossBanterIfEligible } from './bossBehaviors.js';
 import { cleanupPveEnemyHazards } from './campaignState.js';
 import { emitStoryDialogueBubbles, startMissionCutsceneTrigger } from './cutsceneRunner.js';
@@ -27,25 +27,10 @@ import {
   stepZoneReinforcementWaves,
   triggerWayfarerCampEncounter,
 } from './scrollZoneMechanics.js';
-import { findScrollObjectiveProp } from './scrollZoneProps.js';
+import { squadReached, syncScrollZoneObjective } from './scrollZoneObjectives.js';
 import { drainPendingWaveSpawns, spawnPveActor } from './spawner.js';
 
 export { spawnSingleZoneMinion };
-
-function squadReached(world: WorldState, fromX: number, toX: number): boolean {
-  let humanAlive = false;
-  let botInRange = false;
-  for (const hero of world.players) {
-    if (!isPveSquadHero(hero) || !hero.connected || hero.lifecycle !== 'ALIVE') continue;
-    const inRange = hero.x >= fromX && hero.x <= toX;
-    if (hero.isBot) botInRange ||= inRange;
-    else {
-      if (inRange) return true;
-      humanAlive = true;
-    }
-  }
-  return !humanAlive && botInRange;
-}
 
 export function activateScrollZone(world: WorldState, zoneIndex: number): void {
   const pve = world.pve;
@@ -79,6 +64,8 @@ export function activateScrollZone(world: WorldState, zoneIndex: number): void {
         : 'elimination';
   pve.waveTimeLeftSec = zone.kind === 'outpost_defense' ? pve.scrollZoneHoldoutRemainingSec : null;
   const objLabels = formatScrollZoneObjective(zone.kind, zoneIndex, spec.zones.length);
+  pve.waveRoadAction = null;
+  pve.waveFocusZ = null;
   pve.waveObjectiveLabel = objLabels.label;
   pve.waveObjectiveLabelZh = objLabels.labelZh;
   pve.waveFocusX = zone.triggerX;
@@ -220,22 +207,9 @@ export function stepBeltScrollZones(world: WorldState): boolean {
   }
 
   pve.scrollZoneElapsedSec += DT;
-  const hasPendingReinforcements = stepZoneReinforcementWaves(world, currentZone);
+  const reinforcementSec = stepZoneReinforcementWaves(world, currentZone);
   stepBeltZoneHazard(world, currentZone);
 
-  let activeEnemies = pve.pendingSpawns.length;
-  for (let i = 0; i < world.players.length; i++) {
-    const p = world.players[i];
-    if (p && p.team === 'enemies' && (p.lifecycle === 'ALIVE' || p.lifecycle === 'FALLING')) {
-      activeEnemies += 1;
-    }
-  }
-  const holdoutActive = stepOutpostDefenseTimer(
-    world,
-    currentZone,
-    activeEnemies,
-    hasPendingReinforcements,
-  );
   if (currentZone.kind === 'boss_arena') {
     const boss = world.players.find(
       (p) => p.role === 'boss' && (p.lifecycle === 'ALIVE' || p.lifecycle === 'FALLING'),
@@ -257,32 +231,29 @@ export function stepBeltScrollZones(world: WorldState): boolean {
     return true;
   }
 
-  const objectiveProp = findScrollObjectiveProp(world);
-  const focus = holdoutActive
-    ? undefined
-    : (objectiveProp ?? world.players.find((p) => p.team === 'enemies' && p.lifecycle === 'ALIVE'));
-  pve.waveFocusX = focus?.x ?? currentZone.triggerX;
-  pve.waveFocusY = focus?.y ?? spec.beltPlane.groundY;
-  pve.waveObjectiveProgress = Math.min(pve.waveObjectiveTarget, pve.enemiesDefeatedInWave);
-  if (!hasPendingReinforcements && !holdoutActive && activeEnemies === 0) {
-    if (objectiveProp) {
-      const gate = objectiveProp.kind === 'castle_gate';
-      pve.waveObjectiveLabel = gate ? 'Break the castle gate' : 'Shatter the corrupted crystal';
-      pve.waveObjectiveLabelZh = gate ? '击破城门' : '击碎腐化水晶';
-      pve.waveObjectiveProgress = 0;
-      pve.waveObjectiveTarget = 1;
-      return true;
-    }
+  const enemy = world.players.find(
+    (p) => p.team === 'enemies' && (p.lifecycle === 'ALIVE' || p.lifecycle === 'FALLING'),
+  );
+  const holdout = stepOutpostDefenseTimer(
+    world,
+    currentZone,
+    enemy !== undefined || pve.pendingSpawns.length > 0,
+    reinforcementSec !== null,
+  );
+  if (
+    syncScrollZoneObjective(
+      world,
+      pve,
+      currentZone,
+      spec.beltPlane.groundY,
+      enemy,
+      reinforcementSec,
+      holdout,
+    )
+  ) {
     if (currentZone.kind === 'outpost_defense') {
       awardOutpostDefenseClearBonus(world);
     } else if (currentZone.kind === 'wayfarer_camp' && currentZone.campEncounter) {
-      if (!squadReached(world, currentZone.lockMinX, currentZone.lockMaxX)) {
-        pve.waveObjectiveLabel = 'Return to the wayfarer camp';
-        pve.waveObjectiveLabelZh = '返回旅人营地';
-        pve.waveObjectiveProgress = 0;
-        pve.waveObjectiveTarget = 1;
-        return true;
-      }
       triggerWayfarerCampEncounter(world, currentZone.campEncounter);
     }
 

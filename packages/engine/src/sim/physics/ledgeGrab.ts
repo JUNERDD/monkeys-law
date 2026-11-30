@@ -3,6 +3,7 @@ import {
   LEDGE_HANG_MAX_TICKS,
   LEDGE_INVULN_TICKS,
   getFighterDef,
+  isWithinBeltPlatformDepth,
 } from '@monkeys-law/shared';
 import {
   clearTransientCombatState,
@@ -25,6 +26,7 @@ function isLedgeCornerBlocked(
   topY: number,
   side: -1 | 1,
   radius: number,
+  depth?: number,
 ): boolean {
   const reachX = radius * 2 + 10;
   const checkMinX = side === -1 ? cornerX - reachX : cornerX;
@@ -38,6 +40,7 @@ function isLedgeCornerBlocked(
       !other ||
       other.id === ownerPlatId ||
       other.state === 'broken' ||
+      !isWithinBeltPlatformDepth(other, depth) ||
       other.passThrough ||
       other.kind === 'bumper' ||
       other.kind === 'spring'
@@ -106,12 +109,14 @@ export function tryLedgeGrab(world: WorldState, p: PlayerState, my: number): boo
 
   const def = getFighterDef(p.fighterId);
   const grabReach = LEDGE_GRAB_RADIUS + p.radius * 0.55;
+  const depth = world.arena.beltPlane ? p.z : undefined;
 
   for (let i = 0; i < world.arena.platforms.length; i++) {
     const plat = world.arena.platforms[i];
     if (
       !plat ||
       plat.state === 'broken' ||
+      !isWithinBeltPlatformDepth(plat, depth) ||
       plat.passThrough ||
       plat.kind === 'bumper' ||
       plat.kind === 'spring' ||
@@ -133,7 +138,7 @@ export function tryLedgeGrab(world: WorldState, p: PlayerState, my: number): boo
     if (
       p.x <= leftX + 12 &&
       Math.hypot(p.x - leftX, p.y - topY) <= grabReach &&
-      !isLedgeCornerBlocked(world, plat.id, leftX, topY, -1, p.radius)
+      !isLedgeCornerBlocked(world, plat.id, leftX, topY, -1, p.radius, depth)
     ) {
       attachPlayerToLedge(world, p, plat, -1, leftX, topY, def.airJumps);
       return true;
@@ -143,7 +148,7 @@ export function tryLedgeGrab(world: WorldState, p: PlayerState, my: number): boo
     if (
       p.x >= rightX - 12 &&
       Math.hypot(p.x - rightX, p.y - topY) <= grabReach &&
-      !isLedgeCornerBlocked(world, plat.id, rightX, topY, 1, p.radius)
+      !isLedgeCornerBlocked(world, plat.id, rightX, topY, 1, p.radius, depth)
     ) {
       attachPlayerToLedge(world, p, plat, 1, rightX, topY, def.airJumps);
       return true;
@@ -159,7 +164,8 @@ export function stepLedgeHang(world: WorldState, p: PlayerState, mx: number, my:
   }
 
   const plat = findPlatform(world, p.ledgePlatformId);
-  if (!plat || plat.state === 'broken') {
+  const depth = world.arena.beltPlane ? p.z : undefined;
+  if (!plat || plat.state === 'broken' || !isWithinBeltPlatformDepth(plat, depth)) {
     p.ledgePlatformId = null;
     p.ledgeSide = null;
     p.ledgeHangTicks = 0;
@@ -173,7 +179,7 @@ export function stepLedgeHang(world: WorldState, p: PlayerState, mx: number, my:
   const topY = plat.y - plat.h * 0.5;
 
   // Defense-in-depth: if an adjacent bridge rebuilt into this ledge space, release cleanly onto deck top
-  if (isLedgeCornerBlocked(world, plat.id, cornerX, topY, side, p.radius)) {
+  if (isLedgeCornerBlocked(world, plat.id, cornerX, topY, side, p.radius, depth)) {
     p.ledgePlatformId = null;
     p.ledgeSide = null;
     p.ledgeHangTicks = 0;

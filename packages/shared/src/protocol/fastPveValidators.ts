@@ -1,3 +1,4 @@
+import { PVE_ROAD_ACTIONS } from '../campaign/scrollStageTypes.js';
 import {
   CAMPAIGN_MISSION_IDS,
   CAMPAIGN_RELIC_IDS,
@@ -38,7 +39,8 @@ const MAIN_CHAPTER_SET = new Set<string>(MAIN_CHAPTER_IDS);
 const SIDE_QUEST_SET = new Set<string>(SIDE_QUEST_IDS);
 const EASTER_EGG_SET = new Set<string>(EASTER_EGG_IDS);
 
-const PVE_OBJ_OPT_KEYS = ['timeLeftSec', 'focusX', 'focusY'] as const;
+const PVE_ROAD_ACTION_SET = new Set<string>(PVE_ROAD_ACTIONS);
+const PVE_OBJ_OPT_KEYS = ['timeLeftSec', 'focusX', 'focusY', 'focusZ', 'roadAction'] as const;
 const DIALOGUE_OPT_KEYS = ['audioClipId'] as const;
 const PVE_STATE_OPT_KEYS = [
   'objective',
@@ -81,6 +83,8 @@ function isValidFastPveObjective(val: unknown): boolean {
     (val.timeLeftSec === undefined || isNonNegNum(val.timeLeftSec)) &&
     (val.focusX === undefined || isFiniteNum(val.focusX)) &&
     (val.focusY === undefined || isFiniteNum(val.focusY)) &&
+    (val.focusZ === undefined || isFiniteNum(val.focusZ)) &&
+    (val.roadAction === undefined || isInSet(val.roadAction, PVE_ROAD_ACTION_SET)) &&
     hasOnlyKnownKeys(val, 5, PVE_OBJ_OPT_KEYS)
   );
 }

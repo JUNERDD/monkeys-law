@@ -6,8 +6,10 @@ import {
   computeBumperContact,
   createMutablePlatformAabb,
   fillPlatformAabb,
+  findBeltPillarSupport,
   getFighterDef,
   isSpringContact,
+  isWithinBeltPlatformDepth,
   resolvePassThroughSurfaceY,
 } from '@monkeys-law/shared';
 import { activateStageFixture } from '../destruction/platformContact.js';
@@ -32,10 +34,11 @@ export function resolvePlayerPlatforms(
   const def = getFighterDef(p.fighterId);
   let landedPlatform: PlatformState | null = null;
   let launchedByFixture = false;
+  const depth = world.arena.beltPlane ? p.z : undefined;
 
   for (let i = 0; i < world.arena.platforms.length; i++) {
     const plat = world.arena.platforms[i];
-    if (!plat || plat.state === 'broken') {
+    if (!plat || plat.state === 'broken' || !isWithinBeltPlatformDepth(plat, depth)) {
       continue;
     }
 
@@ -155,15 +158,24 @@ export function resolvePlayerPlatforms(
     }
   }
 
-  if (landedPlatform && !launchedByFixture) {
+  const pillar =
+    depth !== undefined && !launchedByFixture && p.vy >= 0
+      ? findBeltPillarSupport(p, prevY, world.arena.props)
+      : undefined;
+  if (pillar) {
+    p.y = pillar.y - pillar.h * 0.5 - p.radius;
+    p.vy = 0;
+  }
+
+  if ((pillar || landedPlatform) && !launchedByFixture) {
     p.grounded = true;
-    p.standingPlatformId = landedPlatform.id;
+    p.standingPlatformId = pillar?.id ?? landedPlatform?.id ?? null;
     p.jumpsLeft = def.airJumps;
     p.upSpecialUsed = false;
     p.ledgeGrabRefreshed = true;
     p.fastFalling = false;
     p.coyoteTicks = COYOTE_TICKS;
-    if (landedPlatform.kind === 'crumbling') {
+    if (!pillar && landedPlatform?.kind === 'crumbling') {
       triggerCrumblingPlatform(world, landedPlatform);
     }
   } else {

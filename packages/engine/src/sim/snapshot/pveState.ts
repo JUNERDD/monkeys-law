@@ -210,6 +210,10 @@ export function buildPackedPveState(
           ...(pve.waveFocusY !== undefined
             ? { focusY: quantize(pve.waveFocusY, SNAPSHOT_QUANT_SCALE) }
             : {}),
+          ...(pve.waveFocusZ !== null
+            ? { focusZ: quantize(pve.waveFocusZ, SNAPSHOT_QUANT_SCALE) }
+            : {}),
+          ...(pve.waveRoadAction !== null ? { roadAction: pve.waveRoadAction } : {}),
         }
       : undefined;
 

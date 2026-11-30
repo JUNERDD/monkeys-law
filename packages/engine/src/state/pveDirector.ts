@@ -1,3 +1,4 @@
+import { isSideQuestId } from '@monkeys-law/shared';
 import { startPveWave, type PersistentCampaignProgress } from '../sim/pve.js';
 import type { LobbyPveStateFallback } from '../sim/snapshot.js';
 import type { WorldState } from '../sim/world.js';
@@ -10,6 +11,7 @@ import {
 } from './pveArmoryShop.js';
 import {
   advanceStoryAction,
+  continueFromPveChapterComplete,
   nextChapterAction,
   pickRelicAction,
   retryChapterAction,
@@ -26,7 +28,6 @@ import {
   createInitialPveDirectorState,
   grantSquadRelic,
   snapshotPersistentCampaignProgress,
-  stepPveChapterCompleteTimeout,
   syncCampaignProgressAction,
   syncTrackersAndStoreFromWorld,
   type PersistentCampaignTrackers,
@@ -94,6 +95,7 @@ export interface PveDirectorBridge {
  */
 export class PveDirector {
   private readonly bridge: PveDirectorBridge;
+  private returnToMapAfterShrine = false;
   private pendingCrossroadsMutator: T.CompiledRuleInput | null = null;
   private readonly trackers: PersistentCampaignTrackers;
   private readonly store: PersistentWorldMapStore;
@@ -158,7 +160,8 @@ export class PveDirector {
       this.store,
     );
   }
-  enterStoryBriefing(missionId: T.CampaignMissionId): void {
+  enterStoryBriefing(missionId: T.CampaignMissionId, returnToMapAfterShrine = false): void {
+    this.returnToMapAfterShrine = returnToMapAfterShrine;
     enterPveStoryBriefing(this.getTransitionContext(), missionId);
   }
   enterWaveIntro(waveIndex: number): void {
@@ -185,6 +188,13 @@ export class PveDirector {
     }
   }
 
+  private readonly continueChapter = (missionId: T.CampaignMissionId | null): void =>
+    continueFromPveChapterComplete(this.getTransitionContext(), this.store, missionId, {
+      autoGrantFirstRelic: () => this.autoGrantFirstRelicIfUnpicked(),
+      enterStoryBriefing: (id) => this.enterStoryBriefing(id),
+      returnToMapAfterShrine: this.returnToMapAfterShrine,
+    });
+
   advanceStory(playerId: string): T.PveActionResult {
     return advanceStoryAction(this.getTransitionContext(), playerId, (w) => this.enterWaveIntro(w));
   }
@@ -199,14 +209,13 @@ export class PveDirector {
       this.getTransitionContext(),
       this.trackers,
       playerId,
-      () => this.autoGrantFirstRelicIfUnpicked(),
-      (id) => this.enterStoryBriefing(id),
+      this.continueChapter,
       missionId,
     );
   }
   retryChapter(playerId: string): T.PveActionResult {
     return retryChapterAction(this.getTransitionContext(), playerId, (id) =>
-      this.enterStoryBriefing(id),
+      this.enterStoryBriefing(id, this.returnToMapAfterShrine),
     );
   }
   selectMapNode(playerId: string, nodeId: string): T.PveActionResult {
@@ -217,7 +226,13 @@ export class PveDirector {
   enterMapNode(playerId: string, nodeId: string): T.PveActionResult {
     return enterMapNodeAction(this.getTransitionContext(), this.store, playerId, nodeId, {
       autoGrantFirstRelic: () => this.autoGrantFirstRelicIfUnpicked(),
-      enterStoryBriefing: (missionId) => this.enterStoryBriefing(missionId),
+      enterStoryBriefing: (missionId) => {
+        const fromCampaignMap =
+          this.bridge.world.phase !== 'LOBBY_WARMUP' ||
+          this.bridge.getConfig().matchMode === 'pve_campaign';
+        this.trackers.returnChapterAfterSideQuest = null;
+        this.enterStoryBriefing(missionId, fromCampaignMap && isSideQuestId(missionId));
+      },
       enterCrossroads: (nid) =>
         enterPveCrossroadsAction(this.getTransitionContext(), this.epochs, this.store, nid),
       enterTown: (nid, tid) =>
@@ -330,10 +345,6 @@ export class PveDirector {
     stepPveCrossroadsTickAction(this.getTransitionContext(), this.epochs, this.store);
   }
   handleChapterCompleteTimeout(): void {
-    stepPveChapterCompleteTimeout(
-      this.getTransitionContext(),
-      () => this.autoGrantFirstRelicIfUnpicked(),
-      (missionId) => this.enterStoryBriefing(missionId),
-    );
+    this.continueChapter(this.bridge.world.pve?.nextMissionId ?? null);
   }
 }

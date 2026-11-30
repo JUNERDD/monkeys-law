@@ -13,6 +13,7 @@ import {
   isWithinZLane,
   mountPveMountEntity,
 } from '../pve.js';
+import { isBeltGateBetween } from '../pve/beltScroll.js';
 import {
   ENGINE_OWNER_MOD_ID,
   MAP_OWNER_MOD_ID,
@@ -27,6 +28,7 @@ export function stepPlayerVsPlayerCollisions(
   playerBounceMult: Map<string, number>,
 ): void {
   const bounds = getWorldClampBounds(world);
+  const belt = world.arena.beltPlane;
   for (let i = 0; i < world.players.length; i++) {
     const a = world.players[i];
     if (!a || a.lifecycle !== 'ALIVE') {
@@ -38,30 +40,34 @@ export function stepPlayerVsPlayerCollisions(
         continue;
       }
       // Co-op partners can cross paths in the same lane, including a returning scout.
-      if (world.arena.beltPlane && a.team === 'heroes' && b.team === 'heroes') continue;
-      if (!isWithinZLane(world, a.z, b.z, BELT_MELEE_Z_TOLERANCE)) {
-        continue;
-      }
+      if (belt && a.team === 'heroes' && b.team === 'heroes') continue;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
-      const d = Math.hypot(dx, dy);
+      const dz = belt ? b.z - a.z : 0;
+      const d = belt ? Math.hypot(dx, dy, dz) : Math.hypot(dx, dy);
       const minDist = a.radius + b.radius;
-      if (d >= minDist) {
+      if (d >= minDist || isBeltGateBetween(world, a, b)) {
         continue;
       }
 
       const nx = d > 1e-4 ? dx / d : 1;
       const ny = d > 1e-4 ? dy / d : 0;
+      const nz = d > 1e-4 ? dz / d : 0;
       const overlap = minDist - d;
       const sep = Math.min(overlap * 0.45, SOLID_OVERLAP_MAX_SEPARATION_PER_TICK);
       // Primarily push apart horizontally in side-view so fighters don't boost each other vertically randomly
       a.x = clamp(a.x - nx * sep, bounds.left, bounds.right);
       b.x = clamp(b.x + nx * sep, bounds.left, bounds.right);
+      if (belt) {
+        a.z = clamp(a.z - nz * sep, belt.minZ, belt.maxZ);
+        b.z = clamp(b.z + nz * sep, belt.minZ, belt.maxZ);
+      }
 
       const rvx = b.vx - a.vx;
       const rvy = b.vy - a.vy;
-      const relSpeed = Math.hypot(rvx, rvy);
-      const velAlongNormal = rvx * nx + rvy * ny;
+      const rvz = belt ? b.vz - a.vz : 0;
+      const relSpeed = belt ? Math.hypot(rvx, rvy, rvz) : Math.hypot(rvx, rvy);
+      const velAlongNormal = rvx * nx + rvy * ny + rvz * nz;
       const aDashing = a.dashTimer > 0;
       const bDashing = b.dashTimer > 0;
 
@@ -91,6 +97,18 @@ export function stepPlayerVsPlayerCollisions(
         a.vy = nextVelA.y;
         b.vx = nextVelB.x;
         b.vy = nextVelB.y;
+        if (belt) {
+          a.vz = clamp(
+            a.vz - nz * impulse * a.mods.knockbackTakenMult,
+            -TERMINAL_SPEED,
+            TERMINAL_SPEED,
+          );
+          b.vz = clamp(
+            b.vz + nz * impulse * b.mods.knockbackTakenMult,
+            -TERMINAL_SPEED,
+            TERMINAL_SPEED,
+          );
+        }
 
         events.collideEvents.push({
           playerAId: a.id,
@@ -112,6 +130,7 @@ export function stepPlayerVsEntityCollisions(
   removedEntityIds: Set<string>,
 ): void {
   const bounds = getWorldClampBounds(world);
+  const belt = world.arena.beltPlane;
   for (let i = 0; i < world.players.length; i++) {
     const p = world.players[i];
     if (!p || p.lifecycle !== 'ALIVE') {
@@ -123,25 +142,29 @@ export function stepPlayerVsEntityCollisions(
         !e ||
         removedEntityIds.has(e.id) ||
         e.projectileKind !== undefined ||
-        e.phase === 'telegraph' ||
-        !isWithinZLane(world, p.z, e.z, BELT_MELEE_Z_TOLERANCE)
+        e.phase === 'telegraph'
       ) {
         continue;
       }
       const dx = p.x - e.x;
       const dy = p.y - e.y;
-      const d = Math.hypot(dx, dy);
       const isPickupOrMount =
         e.pickupKind !== undefined || e.lootKind !== undefined || e.mountKind !== undefined;
+      if (isPickupOrMount && !isWithinZLane(world, p.z, e.z, BELT_MELEE_Z_TOLERANCE)) {
+        continue;
+      }
+      const dz = belt && !isPickupOrMount ? p.z - (e.z ?? 0) : 0;
+      const d = belt && !isPickupOrMount ? Math.hypot(dx, dy, dz) : Math.hypot(dx, dy);
       const reach = isPickupOrMount
         ? Math.max(p.radius + e.radius, STAGE_ITEM_PICKUP_RADIUS)
         : p.radius + e.radius;
-      if (d >= reach) {
+      if (d >= reach || isBeltGateBetween(world, p, e)) {
         continue;
       }
 
       const nx = d > 1e-4 ? dx / d : 1;
       const ny = d > 1e-4 ? dy / d : 0;
+      const nz = d > 1e-4 ? dz / d : 0;
       const relSpeed = Math.hypot(p.vx - e.vx, p.vy - e.vy);
 
       if (e.lootKind !== undefined) {
@@ -179,15 +202,17 @@ export function stepPlayerVsEntityCollisions(
         const sepPlayer = e.static ? sep : sep * 0.65;
         const sepEntity = e.static ? 0 : sep * 0.35;
         p.x = clamp(p.x + nx * sepPlayer, bounds.left, bounds.right);
-        p.y = clamp(p.y + ny * sepPlayer, bounds.top, bounds.bottom);
+        if (!belt || !p.grounded) p.y = clamp(p.y + ny * sepPlayer, bounds.top, bounds.bottom);
+        if (belt) p.z = clamp(p.z + nz * sepPlayer, belt.minZ, belt.maxZ);
         if (!e.static) {
           e.x = clamp(e.x - nx * sepEntity, bounds.left, bounds.right);
           e.y = clamp(e.y - ny * sepEntity, bounds.top, bounds.bottom);
+          if (belt && nz !== 0) e.z = clamp((e.z ?? 0) - nz * sepEntity, belt.minZ, belt.maxZ);
         }
 
         const rvx = p.vx - e.vx;
         const rvy = p.vy - e.vy;
-        const velAlongNormal = rvx * nx + rvy * ny;
+        const velAlongNormal = rvx * nx + rvy * ny + (belt ? p.vz * nz : 0);
         if (velAlongNormal < 0) {
           const massP = Math.max(0.25, p.radius * p.radius);
           const massE = Math.max(0.25, e.radius * e.radius);
@@ -204,6 +229,7 @@ export function stepPlayerVsEntityCollisions(
           );
           p.vx = nextVelP.x;
           p.vy = nextVelP.y;
+          if (belt) p.vz = clamp(p.vz + nz * impulse * invMassP, -TERMINAL_SPEED, TERMINAL_SPEED);
           if (!e.static) {
             const nextVelE = clampVector2D(
               e.vx - nx * impulse * invMassE,
@@ -225,101 +251,6 @@ export function stepPlayerVsEntityCollisions(
           targetId: p.id,
           x: e.x + nx * e.radius,
           y: e.y + ny * e.radius,
-          relSpeed,
-        });
-      }
-    }
-  }
-}
-
-export function stepEntityVsEntityCollisions(
-  world: WorldState,
-  events: TickPhysicsEvents,
-  removedEntityIds: Set<string>,
-): void {
-  const bounds = getWorldClampBounds(world);
-  for (let i = 0; i < world.entities.length; i++) {
-    const a = world.entities[i];
-    if (!a || !a.solid || removedEntityIds.has(a.id)) {
-      continue;
-    }
-    for (let j = i + 1; j < world.entities.length; j++) {
-      const b = world.entities[j];
-      if (!b || !b.solid || removedEntityIds.has(b.id)) {
-        continue;
-      }
-      if (a.static && b.static) {
-        continue;
-      }
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const d = Math.hypot(dx, dy);
-      const minDist = a.radius + b.radius;
-      if (d >= minDist) {
-        continue;
-      }
-
-      const nx = d > 1e-4 ? dx / d : 1;
-      const ny = d > 1e-4 ? dy / d : 0;
-      const overlap = minDist - d;
-      const sep = Math.min(overlap, SOLID_OVERLAP_MAX_SEPARATION_PER_TICK);
-      const sepA = a.static ? 0 : b.static ? sep : sep * 0.5;
-      const sepB = b.static ? 0 : a.static ? sep : sep * 0.5;
-      if (sepA > 0) {
-        a.x = clamp(a.x - nx * sepA, bounds.left, bounds.right);
-        a.y = clamp(a.y - ny * sepA, bounds.top, bounds.bottom);
-      }
-      if (sepB > 0) {
-        b.x = clamp(b.x + nx * sepB, bounds.left, bounds.right);
-        b.y = clamp(b.y + ny * sepB, bounds.top, bounds.bottom);
-      }
-
-      const rvx = b.vx - a.vx;
-      const rvy = b.vy - a.vy;
-      const relSpeed = Math.hypot(rvx, rvy);
-      const velAlongNormal = rvx * nx + rvy * ny;
-      if (velAlongNormal < 0) {
-        const invMassA = a.static ? 0 : 1 / Math.max(0.25, a.radius * a.radius);
-        const invMassB = b.static ? 0 : 1 / Math.max(0.25, b.radius * b.radius);
-        const invSum = invMassA + invMassB;
-        if (invSum > 0) {
-          const restitution = Math.min(a.bounciness, b.bounciness);
-          const impulse = (-(1 + restitution) * velAlongNormal) / invSum;
-          if (!a.static) {
-            const nextA = clampVector2D(
-              a.vx - nx * impulse * invMassA,
-              a.vy - ny * impulse * invMassA,
-              TERMINAL_SPEED,
-            );
-            a.vx = nextA.x;
-            a.vy = nextA.y;
-          }
-          if (!b.static) {
-            const nextB = clampVector2D(
-              b.vx + nx * impulse * invMassB,
-              b.vy + ny * impulse * invMassB,
-              TERMINAL_SPEED,
-            );
-            b.vx = nextB.x;
-            b.vy = nextB.y;
-          }
-        }
-      }
-
-      if (
-        a.ownerModId !== MAP_OWNER_MOD_ID &&
-        a.ownerModId !== ENGINE_OWNER_MOD_ID &&
-        b.ownerModId !== MAP_OWNER_MOD_ID &&
-        b.ownerModId !== ENGINE_OWNER_MOD_ID
-      ) {
-        events.entityHitEvents.push({
-          entityId: a.id,
-          entityKind: a.kind,
-          ownerModId: a.ownerModId,
-          targetType: 'entity',
-          targetId: b.id,
-          x: (a.x + b.x) * 0.5,
-          y: (a.y + b.y) * 0.5,
           relSpeed,
         });
       }

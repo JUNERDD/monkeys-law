@@ -29,7 +29,6 @@ import {
 import { cloneEpochState } from './epochTransition.js';
 import type { PveAsyncEpochState } from './pveRuntimeHooks.js';
 import { mergeSyncedStoreProgress } from './pveTownSync.js';
-import { enterPveCampaignVictory, type PveTransitionContext } from './pveTransitions.js';
 import type { PersistentWorldMapStore } from './pveWorldMap.js';
 import type { RoomRosterManager } from './roomRoster.js';
 import type { CampaignProgressSyncInput, PveActionResult } from './types.js';
@@ -289,19 +288,4 @@ export function syncCampaignProgressAction(
   }
   markRoomStateDirty();
   return { ok: true };
-}
-
-export function stepPveChapterCompleteTimeout(
-  ctx: PveTransitionContext,
-  autoGrantFirstRelic: () => void,
-  enterStoryBriefing: (missionId: CampaignMissionId) => void,
-): void {
-  const pve = ctx.world.pve;
-  if (!pve) return;
-  autoGrantFirstRelic();
-  if (pve.nextMissionId) {
-    enterStoryBriefing(pve.nextMissionId);
-  } else {
-    enterPveCampaignVictory(ctx);
-  }
 }

@@ -4,6 +4,9 @@ import type { BlastZone } from '../maps/types.js';
 import { clamp, clampVector2D, isFiniteNumber } from '../prng.js';
 import type { PlayerActionState, PlayerFacing } from '../protocol/common.js';
 import type { BeltPlane, PackedArena, PackedPlayer } from '../protocol/snapshot.js';
+import { findBeltPillarSupport, type BeltPillarProp } from './beltPillarContact.js';
+import { isWithinBeltPlatformDepth } from './beltPlatformDepth.js';
+import { clampBeltGateX, clampBeltRoadX } from './beltRoadBoundary.js';
 import * as geo from './platformGeometry.js';
 
 export const MOVE_INPUT_DEADZONE = 0.08;
@@ -31,6 +34,8 @@ export interface KinematicsArenaEnv {
   readonly gravityY: number;
   readonly beltPlane: BeltPlane | undefined;
   readonly worldBounds: BlastZone;
+  readonly beltRoadBounds?: Pick<BlastZone, 'left' | 'right'>;
+  readonly beltRoadProps?: readonly BeltPillarProp[];
 }
 export interface KinematicsZoneEnv {
   readonly speedMult: number;
@@ -206,6 +211,7 @@ export function stepPlayerKinematicsBody(
   const wb = ar.worldBounds;
   b.x = clamp(b.x + b.vx * dt, wb.left, wb.right);
   b.y = clamp(b.y + b.vy * dt, wb.top, wb.bottom);
+  if (ar.beltRoadBounds) clampBeltRoadX(b, ar.beltRoadBounds);
 }
 
 /** Pure non-hitstun 30Hz locomotion step used by client prediction and parity tests. */
@@ -215,6 +221,8 @@ export function stepPlayerLocomotionTick(
   env: LocomotionStepEnv,
 ): { readonly jumpTriggered: 'ground' | 'air' | null; readonly droppedThrough: boolean } {
   const def = getFighterDef(s.fighterId);
+  const previousX = s.x;
+  const previousZ = s.z;
   if (s.coyoteTicks > 0) s.coyoteTicks -= 1;
   if (s.jumpBufferTicks > 0) s.jumpBufferTicks -= 1;
   if (s.dropThroughTicks > 0) s.dropThroughTicks -= 1;
@@ -228,11 +236,20 @@ export function stepPlayerLocomotionTick(
   if (inp.jumpPressed) s.jumpBufferTicks = sim.JUMP_BUFFER_TICKS;
   const st =
     s.grounded && s.standingPlatformId
-      ? (env.platforms.find((pl) => pl.id === s.standingPlatformId && pl.state !== 'broken') ??
-        null)
+      ? (env.platforms.find(
+          (pl) =>
+            pl.id === s.standingPlatformId &&
+            pl.state !== 'broken' &&
+            isWithinBeltPlatformDepth(pl, env.arena.beltPlane ? s.z : undefined),
+        ) ?? null)
       : null;
   if (st) applyStandingPlatformCarry(s, st);
-  else if (s.grounded && s.standingPlatformId) {
+  else if (
+    s.grounded &&
+    s.standingPlatformId &&
+    (!env.arena.beltRoadProps ||
+      findBeltPillarSupport(s, s.y, env.arena.beltRoadProps)?.id !== s.standingPlatformId)
+  ) {
     s.grounded = false;
     s.standingPlatformId = null;
   }
@@ -271,12 +288,22 @@ export function stepPlayerLocomotionTick(
     arena: env.arena,
     zone: env.zone,
   });
+  if (env.arena.beltPlane && env.arena.beltRoadProps) {
+    clampBeltGateX(s, previousX, previousZ, env.arena.beltPlane.minZ, env.arena.beltRoadProps);
+  }
   let landedId: string | null = null;
   const r = s.radius;
   const sid = s.standingPlatformId;
+  const depth = env.arena.beltPlane ? s.z : undefined;
   for (let i = 0; i < env.platforms.length; i++) {
     const plat = env.platforms[i];
-    if (!plat || plat.state === 'broken' || plat.kind === 'bumper' || plat.kind === 'spring')
+    if (
+      !plat ||
+      plat.state === 'broken' ||
+      plat.kind === 'bumper' ||
+      plat.kind === 'spring' ||
+      !isWithinBeltPlatformDepth(plat, depth)
+    )
       continue;
     const box = geo.fillPlatformAabb(plat, PLAT_AABB);
     if (plat.passThrough) {
@@ -288,6 +315,18 @@ export function stepPlayerLocomotionTick(
         landedId = plat.id;
       }
     } else if (geo.resolveSolidPlatformLocomotion(s, box, prevX, prevY, false)) landedId = plat.id;
+  }
+  if (s.vy >= 0 && env.arena.beltRoadProps) {
+    const pillar = findBeltPillarSupport(s, prevY, env.arena.beltRoadProps);
+    if (pillar) {
+      s.y = pillar.y - pillar.h * 0.5 - s.radius;
+      s.vy = 0;
+      landedId = pillar.id;
+    }
+  }
+  if (env.arena.beltRoadBounds) clampBeltRoadX(s, env.arena.beltRoadBounds);
+  if (env.arena.beltPlane && env.arena.beltRoadProps) {
+    clampBeltGateX(s, previousX, previousZ, env.arena.beltPlane.minZ, env.arena.beltRoadProps);
   }
   s.grounded = landedId !== null;
   s.standingPlatformId = landedId;

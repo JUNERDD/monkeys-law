@@ -53,6 +53,43 @@ function makeDeckSnapshot(
 }
 
 describe('LocalPlayerPredictor & SnapshotInterpolator integration', () => {
+  it('starts to fall when predicted depth input moves off a center-lane catwalk', () => {
+    const predictor = new LocalPlayerPredictor();
+    const player = makePlayer({ id: 'p1', x: 0, y: 78, z: 24, grounded: true, lastAckSeq: 0 });
+    const initial = makeDeckSnapshot(1, [player]);
+    const snap: ServerSnapshot = {
+      ...initial,
+      arena: {
+        ...initial.arena,
+        beltPlane: { minZ: -140, maxZ: 140, groundY: 200 },
+        platforms: [
+          ...initial.arena.platforms,
+          {
+            id: 'catwalk',
+            x: 0,
+            y: 110,
+            w: 240,
+            h: 20,
+            kind: 'passthrough',
+            passThrough: true,
+            vx: 0,
+            vy: 0,
+            state: 'intact',
+            styleTag: 'catwalk',
+          },
+        ],
+      },
+      pveState: makePveState({ stageStyle: 'belt_scroll' }),
+    };
+    predictor.onServerSnapshot(snap, player.id, 1000);
+    predictor.recordInputFrame(makeInput(1, { moveY: 1 }));
+    const leftWalkway = predictor.sample(1034, DT, player.id);
+    expect(leftWalkway?.z).toBeGreaterThan(28);
+    expect(leftWalkway?.grounded).toBe(false);
+    const falling = predictor.sample(1068, DT, player.id);
+    expect(falling?.y).toBeGreaterThan(player.y);
+  });
+
   it('stays inactive on legacy snapshots without lastAckSeq and preserves backward compatibility', () => {
     const predictor = new LocalPlayerPredictor();
     const interp = new SnapshotInterpolator(20, 75);

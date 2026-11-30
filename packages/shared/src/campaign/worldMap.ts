@@ -111,6 +111,42 @@ export function getInitialUnlockedMapNodeIds(): readonly PveWorldMapNodeId[] {
   return ['node_ch1_keep', 'node_town_oakhaven'];
 }
 
+export function resolveWorldMapNavigationTarget({
+  nextMissionId,
+  unlockedNodeIds = getInitialUnlockedMapNodeIds(),
+  currentNodeId,
+  crossroads,
+}: {
+  readonly nextMissionId?: CampaignMissionId | null | undefined;
+  readonly unlockedNodeIds?: readonly string[] | undefined;
+  readonly currentNodeId?: string | undefined;
+  readonly crossroads?: { readonly nodeId: string } | null | undefined;
+}): PveWorldMapNodeId | null {
+  const unlocked = new Set(unlockedNodeIds);
+  if (crossroads) {
+    const successor = PVE_WORLD_MAP_NODES.find(
+      (node) => unlocked.has(node.id) && node.parentIds.some((id) => id === crossroads.nodeId),
+    );
+    if (successor) return successor.id;
+  }
+  const missionNode = nextMissionId
+    ? PVE_WORLD_MAP_NODES.find((node) => node.missionId === nextMissionId)
+    : undefined;
+  if (missionNode) {
+    const pending = new Set([missionNode.id]);
+    for (const nodeId of pending) {
+      if (unlocked.has(nodeId)) return nodeId;
+      for (const parentId of getWorldMapNode(nodeId).parentIds) {
+        pending.add(parentId);
+      }
+    }
+  }
+  const focused = PVE_WORLD_MAP_NODES.find(
+    (node) => node.id === currentNodeId && unlocked.has(node.id),
+  );
+  return focused?.id ?? PVE_WORLD_MAP_NODES.find((node) => unlocked.has(node.id))?.id ?? null;
+}
+
 export const PVE_SHOP_CONSUMABLE_PRICES = {
   potion_heal: 25,
   titan_tonic: 35,

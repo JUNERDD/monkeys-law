@@ -3,8 +3,10 @@ import {
   MAX_STAGE_PROPS,
   clamp,
   getMapCatalogEntry,
+  getBeltGateCenterX,
   getPveScrollStage,
   isMainChapterId,
+  type BeltRoadPoint,
   type CampaignMissionId,
   type MainChapterId,
   type MapPropKind,
@@ -37,6 +39,21 @@ export function isWithinZLane(
   tolerance: number,
 ): boolean {
   return !world.arena.beltPlane || Math.abs((zA ?? 0) - (zB ?? 0)) <= tolerance;
+}
+
+export function isBeltGateBetween(
+  world: WorldState,
+  from: BeltRoadPoint,
+  to: BeltRoadPoint,
+): boolean {
+  const belt = world.arena.beltPlane;
+  if (!belt || world.pve?.stageStyle !== 'belt_scroll') return false;
+  return world.arena.props.some((prop) => {
+    if (prop.kind !== 'castle_gate' || prop.hp <= 0) return false;
+    const fromSide = from.x - getBeltGateCenterX(prop, belt.minZ, from.z ?? 0);
+    const toSide = to.x - getBeltGateCenterX(prop, belt.minZ, to.z ?? 0);
+    return fromSide * toSide < 0;
+  });
 }
 
 function makeBeltPlatform(

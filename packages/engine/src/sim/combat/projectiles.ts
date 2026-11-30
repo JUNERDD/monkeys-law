@@ -1,5 +1,5 @@
 import { DT, STAGE_ITEM_STATS } from '@monkeys-law/shared';
-import { BELT_MELEE_Z_TOLERANCE, isWithinZLane } from '../pve/beltScroll.js';
+import { BELT_MELEE_Z_TOLERANCE, isBeltGateBetween, isWithinZLane } from '../pve/beltScroll.js';
 import {
   findPlayer,
   isOwnerHostileToVictim,
@@ -10,13 +10,25 @@ import {
 } from '../world.js';
 import type { TickPhysicsEvents } from './combatTypes.js';
 import {
+  beltProjectileTargetTime,
+  findBeltProjectileGateContact,
+  findFirstBeltProjectileTarget,
+  isImpactBomb,
+  placeBeltProjectileAtContact,
+  resolveBeltProjectileGateContact,
+} from './beltProjectileContacts.js';
+import {
   advanceEntityTelegraph,
   detonateBombEntity,
   stepPiercingBeamOrColumn,
   stepTeslaPylonEntity,
 } from './explosivesAndBeams.js';
 import { applyCombatHit } from './hitResolution.js';
-import { resolveTrapOrCrateTargetContact, stepBoomerangFlight } from './projectileTraps.js';
+import {
+  isProximityProjectile,
+  resolveTrapOrCrateTargetContact,
+  stepBoomerangFlight,
+} from './projectileTraps.js';
 import { shatterSupplyCrateEntity } from './weaponGrants.js';
 
 const projTargetSnapBuf: PlayerState[] = [];
@@ -49,6 +61,11 @@ export function stepCombatProjectiles(
       if (ent.armedTimer !== undefined && ent.armedTimer > 0) {
         ent.armedTimer = Math.max(0, ent.armedTimer - DT);
       }
+      const proximity = isProximityProjectile(ent.projectileKind);
+      const travelsInBelt =
+        ent.motionStartX !== undefined && !proximity && world.arena.beltPlane !== undefined;
+      const pierces = ent.shape === 'beam' || ent.shape === 'column';
+      const gate = travelsInBelt && !pierces ? findBeltProjectileGateContact(world, ent) : null;
 
       // Fuse / TTL expiry for explosives & supply crates
       if (
@@ -59,7 +76,8 @@ export function stepCombatProjectiles(
           ent.projectileKind === 'goblin_bomb') &&
         ent.ttl <= DT + 1e-6
       ) {
-        detonateBombEntity(world, ent, events, removedIds);
+        if (gate) resolveBeltProjectileGateContact(world, ent, gate, events, removedIds);
+        else detonateBombEntity(world, ent, events, removedIds);
         continue;
       }
       if (ent.projectileKind === 'supply_crate' && ent.ttl <= DT + 1e-6) {
@@ -92,11 +110,7 @@ export function stepCombatProjectiles(
       }
 
       // Piercing AABB Beams & Columns (`rail_beam`, `solar_beam`, `lightning_strike`, `arena_geyser`)
-      if (
-        (ent.shape === 'beam' || ent.shape === 'column') &&
-        ent.w !== undefined &&
-        ent.h !== undefined
-      ) {
+      if (pierces && ent.w !== undefined && ent.h !== undefined) {
         stepPiercingBeamOrColumn(world, ent, events);
         continue;
       }
@@ -110,9 +124,24 @@ export function stepCombatProjectiles(
           projTargetSnapBuf[k] = world.players[k]!;
         }
       }
+      const usesFirstContact = travelsInBelt && ent.projectileKind !== 'boomerang';
+      const first = usesFirstContact
+        ? findFirstBeltProjectileTarget(
+            world,
+            ent,
+            projOwner,
+            projTargetSnapBuf,
+            gate?.time ?? Infinity,
+          )
+        : null;
+      let deflected = false;
       for (let pi = 0; pi < targetCount; pi++) {
         const target = projTargetSnapBuf[pi];
-        if (!target || target.lifecycle !== 'ALIVE') {
+        if (
+          !target ||
+          target.lifecycle !== 'ALIVE' ||
+          (usesFirstContact && target !== first?.target)
+        ) {
           continue;
         }
 
@@ -142,18 +171,18 @@ export function stepCombatProjectiles(
           continue;
         }
 
-        const d = Math.hypot(target.x - ent.x, target.y - ent.y);
-        if (d > ent.radius + target.radius) {
+        const previousX = ent.motionStartX ?? ent.x;
+        const canHit = travelsInBelt
+          ? (first?.time ?? beltProjectileTargetTime(ent, target)) < (gate?.time ?? Infinity)
+          : Math.hypot(target.x - ent.x, target.y - ent.y) <= ent.radius + target.radius;
+        if (!canHit || isBeltGateBetween(world, { x: previousX, z: ent.z }, target)) {
           continue;
         }
 
-        if (
-          ent.projectileKind === 'thrown_bomb' ||
-          ent.projectileKind === 'citrus_mortar' ||
-          ent.projectileKind === 'arena_meteor' ||
-          ent.projectileKind === 'catapult_boulder' ||
-          ent.projectileKind === 'goblin_bomb'
-        ) {
+        const endX = ent.x;
+        const endY = ent.y;
+        if (first) placeBeltProjectileAtContact(ent, first.time);
+        if (isImpactBomb(ent.projectileKind)) {
           detonateBombEntity(world, ent, events, removedIds);
           break;
         }
@@ -191,20 +220,22 @@ export function stepCombatProjectiles(
           );
           setTimedMapPlayerMod(world, target.id, 'slippery', true, chillSec);
           recomputePlayerModifiers(world, target);
+          const targetY = target.y + (world.arena.beltPlane ? target.z : 0);
           world.events.push(
-            { k: 'fx', preset: 'frost', x: target.x, y: target.y, color: '#38BDF8', count: 5 },
+            { k: 'fx', preset: 'frost', x: target.x, y: targetY, color: '#38BDF8', count: 5 },
             {
               k: 'float',
               text: 'FROZEN!',
               textZh: '寒霜减速！',
               x: target.x,
-              y: target.y - target.radius - 16,
+              y: targetY - target.radius - 16,
               color: '#38BDF8',
             },
           );
         }
 
         if (ent.projectileKind === 'boomerang') {
+          deflected ||= outcome === 'parried';
           if (outcome === 'hit' || outcome === 'blocked') {
             ent.hitTargetIds?.add(target.id);
           }
@@ -214,7 +245,15 @@ export function stepCombatProjectiles(
         if (outcome !== 'parried' && outcome !== 'ignored') {
           removedIds.add(ent.id);
         }
+        if (outcome === 'ignored') {
+          ent.x = endX;
+          ent.y = endY;
+        }
+        deflected = outcome === 'parried';
         break;
+      }
+      if (gate && !deflected && !removedIds.has(ent.id)) {
+        resolveBeltProjectileGateContact(world, ent, gate, events, removedIds);
       }
     }
   } finally {

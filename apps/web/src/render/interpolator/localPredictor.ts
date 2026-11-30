@@ -172,7 +172,13 @@ export class LocalPlayerPredictor {
     }
 
     const standing = sp.grounded
-      ? pred.findStandingPlatform(sp.x, sp.y, sp.radius, snapshot.arena.platforms)
+      ? pred.findStandingPlatform(
+          sp.x,
+          sp.y,
+          sp.radius,
+          snapshot.arena.platforms,
+          snapshot.arena.beltPlane ? (sp.z ?? 0) : undefined,
+        )
       : null;
     inp.advanceAuthoritativeAirTimers(rt.authTimers, snapshot, prevAuth, sp, standing, hardReset);
     const zInf = pred.computeZoneLocomotionInfluence(sp.x, sp.y, sp.radius, snapshot.zones);
@@ -218,6 +224,7 @@ export class LocalPlayerPredictor {
       standing,
       matched?.post ?? null,
       rt.authTimers,
+      snapshot.arena.beltPlane ? snapshot.arena.props : undefined,
     );
     for (let i = 0; i < rt.slots.length; i++) {
       const slot = rt.slots[i]!;

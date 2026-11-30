@@ -2,10 +2,12 @@ import {
   DT,
   STAGE_ITEM_STATS,
   TERMINAL_SPEED,
+  clamp,
   clampVector2D,
   getWeaponDef,
   normalize2D,
 } from '@monkeys-law/shared';
+import { BELT_MELEE_Z_TOLERANCE, isBeltGateBetween, isWithinZLane } from '../pve/beltScroll.js';
 import {
   findPlayer,
   isOwnerHostileToVictim,
@@ -42,8 +44,10 @@ export function stepBoomerangFlight(
   }
   const dx = owner.x - ent.x;
   const dy = owner.y - ent.y;
-  const d = Math.hypot(dx, dy);
-  if (d <= owner.radius + ent.radius + 14) {
+  const belt = world.arena.beltPlane;
+  const dz = belt ? owner.z - (ent.z ?? 0) : 0;
+  const d = Math.hypot(dx, dy, dz);
+  if (d <= owner.radius + ent.radius + 14 && !isBeltGateBetween(world, ent, owner)) {
     // Owner catches returning boomerang -> restore +1 use up to maxUses!
     const boomDef = getWeaponDef('boomerang');
     if (owner.heldItem === 'boomerang') {
@@ -55,10 +59,17 @@ export function stepBoomerangFlight(
       owner.heldItemUses = 1;
       owner.heldItemMaxUses = boomDef.uses;
     }
-    world.events.push({ k: 'sfx', id: 'pop', x: owner.x, y: owner.y, pitch: 1.35 });
+    world.events.push({
+      k: 'sfx',
+      id: 'pop',
+      x: owner.x,
+      y: owner.y + (belt ? owner.z : 0),
+      pitch: 1.35,
+    });
     removedIds.add(ent.id);
     return true;
   }
+  if (belt) ent.z = (ent.z ?? 0) + clamp(dz, -360 * DT, 360 * DT);
   const dir = normalize2D(dx, dy);
   const targetSpeed = 740;
   const nextVel = clampVector2D(
@@ -69,6 +80,15 @@ export function stepBoomerangFlight(
   ent.vx = nextVel.x;
   ent.vy = nextVel.y;
   return false;
+}
+
+export function isProximityProjectile(kind: EntityState['projectileKind']): boolean {
+  return (
+    kind === 'supply_crate' ||
+    kind === 'spring_mine_trap' ||
+    kind === 'petal_bomb' ||
+    kind === 'vault_trap'
+  );
 }
 
 /**
@@ -84,6 +104,14 @@ export function resolveTrapOrCrateTargetContact(
   events: TickPhysicsEvents,
   removedIds: Set<string>,
 ): 'break' | 'continue' | 'not_trap' {
+  if (!isProximityProjectile(ent.projectileKind)) return 'not_trap';
+  if (
+    !isWithinZLane(world, ent.z, target.z, BELT_MELEE_Z_TOLERANCE) ||
+    isBeltGateBetween(world, ent, target)
+  ) {
+    return 'continue';
+  }
+  const contactY = ent.y + (world.arena.beltPlane ? (ent.z ?? 0) : 0);
   if (ent.projectileKind === 'supply_crate') {
     if (world.pve !== null && (target.team === 'enemies' || target.team === 'neutral')) {
       return 'continue';
@@ -108,8 +136,8 @@ export function resolveTrapOrCrateTargetContact(
     if (d <= stats.triggerRadius + target.radius * 0.5) {
       removedIds.add(ent.id);
       world.events.push(
-        { k: 'sfx', id: 'boing', x: ent.x, y: ent.y, pitch: 1.2 },
-        { k: 'fx', preset: 'shockwave', x: ent.x, y: ent.y, color: stats.color, count: 1 },
+        { k: 'sfx', id: 'boing', x: ent.x, y: contactY, pitch: 1.2 },
+        { k: 'fx', preset: 'shockwave', x: ent.x, y: contactY, color: stats.color, count: 1 },
       );
       applyCombatHit(world, events, {
         attacker: projOwner,

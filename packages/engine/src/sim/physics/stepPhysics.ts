@@ -1,3 +1,10 @@
+import {
+  clampBeltGateX,
+  clampBeltRoadX,
+  findBeltPillarSupport,
+  isWithinBeltPlatformDepth,
+  type BeltRoadPoint,
+} from '@monkeys-law/shared';
 import { stepArenaEvents } from '../arenaEvents.js';
 import {
   createEmptyTickPhysicsEvents,
@@ -19,12 +26,9 @@ import {
   stepReflectiveInkWalls,
   stepSketchSimulation,
 } from '../sketch.js';
-import type { WorldState } from '../world.js';
-import {
-  stepEntityVsEntityCollisions,
-  stepPlayerVsEntityCollisions,
-  stepPlayerVsPlayerCollisions,
-} from './bodyCollisions.js';
+import { findPlatform, isPveSquadHero, type WorldState } from '../world.js';
+import { stepPlayerVsEntityCollisions, stepPlayerVsPlayerCollisions } from './bodyCollisions.js';
+import { stepEntityVsEntityCollisions } from './entityBodyCollisions.js';
 import { pruneRemovedEntities, stepDynamicEntities } from './entityStepping.js';
 import { stepAlivePlayers } from './playerKinematics.js';
 import { stepSpecialEngineZones, stepZoneTtls } from './zoneStepping.js';
@@ -32,6 +36,14 @@ import { stepSpecialEngineZones, stepZoneTtls } from './zoneStepping.js';
 export function stepPhysics(world: WorldState): TickPhysicsEvents {
   const events = createEmptyTickPhysicsEvents();
   const removedEntityIds = new Set<string>();
+  const isChapterRoad = world.pve?.stageStyle === 'belt_scroll';
+  const gateStarts =
+    isChapterRoad && world.arena.props.some((prop) => prop.kind === 'castle_gate')
+      ? new Map<string, BeltRoadPoint>()
+      : undefined;
+  if (gateStarts) {
+    for (const player of world.players) gateStarts.set(player.id, { x: player.x, z: player.z });
+  }
 
   // 1. Dynamic Stage Platforms, Ink Forge Lifecycle, Periodic Stage Items & Arena Events
   stepDynamicStageMechanics(world);
@@ -44,7 +56,7 @@ export function stepPhysics(world: WorldState): TickPhysicsEvents {
   stepSpecialEngineZones(world, events);
 
   // 3. Step all ALIVE fighters
-  const playerBounceMult = stepAlivePlayers(world, events);
+  const playerBounceMult = stepAlivePlayers(world, events, gateStarts);
 
   // 4. Resolve Active Melee & Special Hitboxes (fighters + destructible terrain & props)
   resolveActiveAttackHitboxes(world, events);
@@ -76,6 +88,37 @@ export function stepPhysics(world: WorldState): TickPhysicsEvents {
 
   // 11. Magma Foundry Lava Hazard
   stepLavaHazard(world, events);
+
+  // Body and prop separation can move heroes again after locomotion.
+  if (isChapterRoad) {
+    for (const player of world.players) {
+      if (player.lifecycle !== 'ALIVE') continue;
+      if (isPveSquadHero(player)) clampBeltRoadX(player, world.arena.playableBounds);
+      const gateStart = gateStarts?.get(player.id);
+      if (gateStart && world.arena.beltPlane) {
+        clampBeltGateX(
+          player,
+          gateStart.x,
+          gateStart.z ?? 0,
+          world.arena.beltPlane.minZ,
+          world.arena.props,
+        );
+      }
+      const supportId = player.standingPlatformId;
+      if (!player.grounded || !supportId || supportId === 'belt_road_floor') continue;
+      const platform = findPlatform(world, supportId);
+      const canStand = platform
+        ? platform.state !== 'broken' &&
+          isWithinBeltPlatformDepth(platform, player.z) &&
+          (platform.styleTag !== 'catwalk' ||
+            Math.abs(player.x - platform.x) <= platform.w * 0.5 + player.radius * 0.45)
+        : findBeltPillarSupport(player, player.y, world.arena.props)?.id === supportId;
+      if (!canStand) {
+        player.grounded = false;
+        player.standingPlatformId = null;
+      }
+    }
+  }
 
   return events;
 }

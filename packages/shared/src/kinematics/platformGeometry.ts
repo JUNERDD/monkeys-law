@@ -16,6 +16,7 @@ export type KinematicPlatform = Pick<
   | 'state'
   | 'conveyorSpeed'
   | 'tilt'
+  | 'styleTag'
 > & { readonly isSeesaw?: boolean };
 export type KinematicPlatformGeometry = Pick<KinematicPlatform, 'x' | 'y' | 'w' | 'h'>;
 export type KinematicPlatformSurface = KinematicPlatformGeometry &

@@ -32,9 +32,10 @@ export function drawTeamUnderRing(
   if (beltPlane) {
     const zOff = p.z ?? 0;
     const depthScale = clamp(1 + zOff * 0.00045, 0.88, 1.12);
-    const jumpHeight = Math.max(0, beltPlane.groundY - (p.y + visualR));
+    const supportY = p.grounded ? p.y + p.radius : beltPlane.groundY;
+    const jumpHeight = Math.max(0, supportY - (p.y + visualR));
     const jumpShrink = clamp(1 - jumpHeight / 280, 0.42, 1);
-    y = beltPlane.groundY + zOff;
+    y = supportY + zOff;
     rx = baseRx * depthScale * jumpShrink;
     ry = Math.max(3.5, baseRy * depthScale * jumpShrink);
     alphaMult = clamp(1 - jumpHeight / 340, 0.42, 1);

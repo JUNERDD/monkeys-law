@@ -3,7 +3,7 @@ import { isOutsideViewport } from '../canvasRenderUtils.js';
 import { CEL_INK } from '../mascot/celArtStyle.js';
 import type { WorldBounds } from './types.js';
 
-/** An in-world road marking at the next encounter's actual approach point. */
+/** Marks the next encounter, a return point, or a prop the squad needs to break. */
 export function drawBeltObjectiveMarker(
   ctx: CanvasRenderingContext2D,
   state: PackedPveState | undefined,
@@ -12,7 +12,7 @@ export function drawBeltObjectiveMarker(
 ): void {
   const focus = state?.objective;
   if (
-    !state?.scrollBounds?.goArrow ||
+    (!state?.scrollBounds?.goArrow && !focus?.roadAction) ||
     !local ||
     local.lifecycle !== 'ALIVE' ||
     focus?.focusX === undefined ||
@@ -20,11 +20,13 @@ export function drawBeltObjectiveMarker(
   )
     return;
   const x = focus.focusX;
-  const y = focus.focusY;
-  if (isOutsideViewport(viewport, x, y, 36, 16)) return;
+  const y = focus.focusY + (focus.focusZ ?? 0);
+  if (isOutsideViewport(viewport, x, y, 36, 28)) return;
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(local.x > x ? -1 : 1, 1);
+  if (focus.roadAction === 'break_gate' || focus.roadAction === 'shatter_crystal') {
+    ctx.rotate(Math.PI / 2);
+  } else ctx.scale(local.x > x ? -1 : 1, 1);
   ctx.fillStyle = '#E7BF77';
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 2.25;

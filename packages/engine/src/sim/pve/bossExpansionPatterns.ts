@@ -264,7 +264,7 @@ export function executeExpansionBossPattern(
             target.y,
             target.z,
             phase >= 3 ? '#F5F0E1' : '#DC2626',
-            phase >= 3 ? '✦' : '📜',
+            phase >= 3 ? '✨' : '📜',
             16 + phase * 2,
             'vellum_collapse_pillar',
           );

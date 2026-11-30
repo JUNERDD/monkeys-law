@@ -7,6 +7,7 @@ import {
   hash32,
   isPveMatchMode,
   normalizeCampaignMissionId,
+  resolveWorldMapNavigationTarget,
   sanitizeText,
   type CrossroadsOutcomeDef,
   type PackedCrossroadsResolution,
@@ -24,8 +25,10 @@ import type { PveTransitionContext } from './pveTransitions.js';
 import {
   buildChronicleSummary,
   clipTextWithEllipsis,
+  enterPveWorldMap,
   isValidWorldMapNodeId,
   recomputeUnlockedMapNodes,
+  setPveWorldMapSelection,
   type PersistentWorldMapStore,
 } from './pveWorldMap.js';
 import type { CompiledRuleInput, CrossroadsResolutionInput, PveActionResult } from './types.js';
@@ -293,16 +296,11 @@ export function stepPveCrossroadsTickAction(
       const enc = getCrossroadsEncounter(pve.crossroads.encounterId);
       applyCrossroadsFallbackOutcome(ctx, store, enc.choices[0].fallbackOutcome);
     } else {
-      world.phase = 'WORLD_MAP';
-      world.phaseTimeLeftSec = 0;
-      pve.crossroads = null;
-      ctx.pendingSideEffects.push({
-        type: 'PHASE_CHANGED',
-        from: 'PVE_CROSSROADS',
-        to: 'WORLD_MAP',
-        round: world.round,
-      });
-      ctx.markRoomStateDirty();
+      const nodeId = resolveWorldMapNavigationTarget(pve);
+      if (nodeId) {
+        setPveWorldMapSelection(ctx, store, nodeId);
+      }
+      enterPveWorldMap(ctx);
     }
   }
 }
