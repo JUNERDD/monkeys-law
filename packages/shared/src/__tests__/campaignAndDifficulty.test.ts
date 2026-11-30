@@ -71,6 +71,7 @@ import {
   getCampaignMission,
   getCampaignRelic,
   getDifficultyPreset,
+  getPveSpawnCount,
   getEasterEggDef,
   getEnemyArchetype,
   getWorldMapNode,
@@ -233,21 +234,33 @@ describe('4 Selectable Difficulty Tiers (PvP + PvE)', () => {
     expect(normal.pve.reviveHoldSec).toBeLessThan(hard.pve.reviveHoldSec);
     expect(hard.pve.reviveHoldSec).toBeLessThan(nightmare.pve.reviveHoldSec);
 
-    expect(casual.pve.autoReviveSec).toBe(12);
-    expect(normal.pve.autoReviveSec).toBe(22);
-    expect(hard.pve.autoReviveSec).toBe(35);
+    expect(casual.pve.autoReviveSec).toBe(10);
+    expect(normal.pve.autoReviveSec).toBe(18);
+    expect(hard.pve.autoReviveSec).toBe(28);
     expect(nightmare.pve.autoReviveSec).toBeNull();
     expect(casual.pve.heroStockDelta).toBe(1);
     expect(nightmare.pve.heroStockDelta).toBe(-1);
 
+    // Keep singleton and elite groups intact, including timed reinforcements.
+    for (const level of DIFFICULTY_LEVELS) {
+      expect(getPveSpawnCount({ role: 'minion', count: 1 }, level)).toBe(1);
+      expect(getPveSpawnCount({ role: 'elite', count: 3 }, level)).toBe(3);
+    }
+    expect(
+      DIFFICULTY_LEVELS.map((level) => getPveSpawnCount({ role: 'minion', count: 5 }, level)),
+    ).toEqual([2, 4, 5, 6]);
+    expect(DIFFICULTY_CATALOG.map((preset) => preset.pvpHazardFrequencyMult)).toEqual([
+      0.875, 1, 1.1, 1.2,
+    ]);
+
     // Co-op HP scaling formulas
-    expect(computeScaledBossMaxHp(400, 'normal', 1)).toBe(400);
-    expect(computeScaledBossMaxHp(400, 'normal', 4)).toBe(Math.round(400 * (1 + 3 * 0.42)));
+    expect(computeScaledBossMaxHp(400, 'normal', 1)).toBe(328);
+    expect(computeScaledBossMaxHp(400, 'normal', 4)).toBe(Math.round(328 * (1 + 3 * 0.42)));
     expect(computeScaledBossMaxHp(400, 'nightmare', 6)).toBeGreaterThan(
       computeScaledBossMaxHp(400, 'hard', 6),
     );
-    expect(computeScaledEnemyMaxHp(100, 'casual', 1)).toBe(70);
-    expect(computeScaledEnemyMaxHp(100, 'normal', 3)).toBe(Math.round(100 * (1 + 2 * 0.18)));
+    expect(computeScaledEnemyMaxHp(100, 'casual', 1)).toBe(56);
+    expect(computeScaledEnemyMaxHp(100, 'normal', 3)).toBe(Math.round(83 * (1 + 2 * 0.18)));
   });
 });
 

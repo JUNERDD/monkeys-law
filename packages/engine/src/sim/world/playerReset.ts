@@ -158,6 +158,7 @@ export function resetPlayerTransientCombatState(
   player.downedTicks = 0;
   player.botDecisionTick = -1;
   player.botNextAttackTick = 0;
+  player.nextEnemyAttackTick = 0;
   delete player.botLastInput;
   player.vz = 0;
   player.titanTicks = 0;
@@ -166,6 +167,7 @@ export function resetPlayerTransientCombatState(
   player.companionCooldownSec = 0;
   player.bossActionCooldownSec = 0;
   player.bossPatternIdx = 0;
+  delete player.bossAim;
   player.cprLastTapTick = -100;
   player.necroSummonCooldownSec = 0;
   delete player.cutscenePose;

@@ -1,4 +1,4 @@
-import { clamp } from '@monkeys-law/shared';
+import { DT, clamp } from '@monkeys-law/shared';
 import { ingestPlayerInputForPlayer } from '../physics/inputIngestion.js';
 import { isActionBusy } from '../physics/playerActions.js';
 import type { PlayerInput, PlayerState, WorldState } from '../world.js';
@@ -12,6 +12,7 @@ import {
   makeBotInput,
 } from './helpers.js';
 import { applyOffensiveMixups } from './offense.js';
+import { commitEnemyAttack, pressedAttack, waitForEnemyAttack } from './pveAttackPacing.js';
 import { computePveEnemySpecialistInput } from './pveEnemyBrain.js';
 import {
   tryLedgeRecovery,
@@ -52,73 +53,79 @@ function decideBotInput(world: WorldState, bot: PlayerState, rng: () => number):
   const offStageRecovery = tryOffStageRecovery(world, bot, ctx, recoveryPlat, recoveryTopY, rng);
   if (offStageRecovery) return offStageRecovery;
 
+  if (bot.bossAim || (world.pve && bot.role === 'boss' && bot.bossActionCooldownSec <= DT)) {
+    return makeBotInput(bot, { aimX: bot.facing });
+  }
+
   const courierFlee = tryCourierFlee(world, bot, ctx, rng);
   if (courierFlee) return courierFlee;
 
   const guide = findBeltSquadGuide(world, bot);
   const { nearest, nearestDist } = findNearestHostile(world, bot, guide);
 
-  if (bot.team === 'enemies') {
-    const specialist = computePveEnemySpecialistInput(world, bot, ctx, nearest, nearestDist, rng);
-    if (specialist) return specialist;
-  }
+  const enemyTarget = world.pve && bot.team === 'enemies' ? nearest : null;
+  const waiting = enemyTarget ? waitForEnemyAttack(world, bot, enemyTarget, ctx) : null;
+  let decision =
+    (enemyTarget &&
+      computePveEnemySpecialistInput(world, bot, ctx, enemyTarget, nearestDist, rng, !waiting)) ??
+    tryMimicFlee(world, bot, ctx, nearest, nearestDist, rng) ??
+    tryBarrelReaction(world, bot) ??
+    tryDefensiveGuard(world, bot, ctx, nearest, nearestDist, rng);
 
-  const mimicFlee = tryMimicFlee(world, bot, ctx, nearest, nearestDist, rng);
-  if (mimicFlee) return mimicFlee;
+  if (waiting) return decision && !pressedAttack(decision) ? decision : waiting;
 
-  const barrelReaction = tryBarrelReaction(world, bot);
-  if (barrelReaction) return barrelReaction;
+  if (!decision) {
+    const targets = scanBotTargets(world, bot, ctx, nearestDist, guide);
+    const draft = computeNavigationDraft(
+      world,
+      bot,
+      ctx,
+      nearest,
+      nearestDist,
+      targets,
+      recoveryPlat,
+      recoveryTopY,
+      rng,
+    );
 
-  const defensiveGuard = tryDefensiveGuard(world, bot, ctx, nearest, nearestDist, rng);
-  if (defensiveGuard) return defensiveGuard;
-
-  const targets = scanBotTargets(world, bot, ctx, nearestDist, guide);
-  const draft = computeNavigationDraft(
-    world,
-    bot,
-    ctx,
-    nearest,
-    nearestDist,
-    targets,
-    recoveryPlat,
-    recoveryTopY,
-    rng,
-  );
-
-  if (
-    nearest &&
-    (bot.canHitCancel ||
-      (!isActionBusy(bot.actionState) && world.matchTick >= bot.botNextAttackTick)) &&
-    !targets.downedAlly &&
-    !targets.targetItem &&
-    (!targets.targetProp || nearestDist < 90)
-  ) {
-    applyOffensiveMixups(bot, ctx, nearest, nearestDist, draft, rng);
-    if (draft.attack || draft.special || draft.downSkill || draft.ultimate || draft.throwItem) {
-      bot.botNextAttackTick = world.matchTick + ctx.tuning.attackIntervalTicks;
+    if (
+      nearest &&
+      (bot.canHitCancel ||
+        (!isActionBusy(bot.actionState) && world.matchTick >= bot.botNextAttackTick)) &&
+      !targets.downedAlly &&
+      !targets.targetItem &&
+      (!targets.targetProp || nearestDist < 90)
+    ) {
+      applyOffensiveMixups(bot, ctx, nearest, nearestDist, draft, rng);
+      if (pressedAttack(draft)) {
+        bot.botNextAttackTick = world.matchTick + ctx.tuning.attackIntervalTicks;
+      }
     }
+
+    decision = makeBotInput(bot, {
+      moveX: draft.moveX,
+      moveY: draft.moveY,
+      jump: draft.jump,
+      attack: draft.attack,
+      special: draft.special,
+      shield: false,
+      downSkill: draft.downSkill,
+      ultimate: draft.ultimate,
+      throwItem: draft.throwItem,
+      aimX:
+        targets.targetProp && draft.attack
+          ? Math.sign(targets.targetProp.x - bot.x) || bot.facing
+          : nearest
+            ? nearest.x >= bot.x
+              ? 1
+              : -1
+            : bot.facing,
+      aimY: draft.moveY,
+    });
   }
 
-  return makeBotInput(bot, {
-    moveX: draft.moveX,
-    moveY: draft.moveY,
-    jump: draft.jump,
-    attack: draft.attack,
-    special: draft.special,
-    shield: false,
-    downSkill: draft.downSkill,
-    ultimate: draft.ultimate,
-    throwItem: draft.throwItem,
-    aimX:
-      targets.targetProp && draft.attack
-        ? Math.sign(targets.targetProp.x - bot.x) || bot.facing
-        : nearest
-          ? nearest.x >= bot.x
-            ? 1
-            : -1
-          : bot.facing,
-    aimY: draft.moveY,
-  });
+  if (enemyTarget && pressedAttack(decision)) commitEnemyAttack(world, bot, enemyTarget);
+  return decision;
 }
 
 const HELD_BOT_INPUT = {

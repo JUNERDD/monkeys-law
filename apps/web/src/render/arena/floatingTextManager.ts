@@ -69,9 +69,9 @@ export class FloatingTextManager {
       }
     }
 
-    // 3) Deduplicate repeated non-numeric callouts within 900ms (numeric damage pops like `30` + `30` flow freely!)
+    // A fresh boss windup can follow an interruption within the callout deduplication window.
     const isNumericDamage = NUMERIC_DAMAGE_RE.test(trimmed) || goldMatch !== null;
-    if (!isNumericDamage) {
+    if (!isNumericDamage && trimmed !== '!') {
       const dedupKey = trimmed.toUpperCase();
       const lastMs = this.recentFloatMs.get(dedupKey);
       if (lastMs !== undefined && this.clockMs - lastMs < FLOAT_DEDUP_WINDOW_MS) {

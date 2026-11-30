@@ -11,6 +11,7 @@ import {
   getEnemyArchetype,
   getFighterDef,
   getPveScrollStage,
+  getPveSpawnCount,
   type CampaignMissionId,
   type DifficultyLevel,
   type FighterId,
@@ -41,13 +42,9 @@ export function countWaveQueuedEnemies(
   if (waveDef.mirrorHeroSquad && missionId === 'sq_shadow_mirror' && waveIndex === 3) {
     return Math.max(1, heroCount);
   }
-  const preset = getDifficultyPreset(difficulty);
   let total = 0;
   for (const spawnEntry of waveDef.spawns) {
-    total +=
-      spawnEntry.role === 'minion'
-        ? Math.max(1, spawnEntry.count + preset.pve.waveSizeBonus)
-        : spawnEntry.count;
+    total += getPveSpawnCount(spawnEntry, difficulty);
   }
   return total;
 }

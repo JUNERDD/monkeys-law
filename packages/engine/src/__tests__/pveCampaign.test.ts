@@ -580,7 +580,7 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     world.entities.push(loot, hazard);
     ally.lifecycle = 'ELIMINATED';
     ally.stocks = 0;
-    hero.hp = 37;
+    hero.damagePct = 37;
     hero.stocks = 2;
     hero.upSpecialCooldown = 3;
     hero.grounded = false;
@@ -603,7 +603,7 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
       round: 2,
       roundTick: 0,
       phaseTimeLeftSec: 0,
-      pveState: { waveIndex: 2, enemiesRemaining: 5, objective: { kind: 'beacon_holdout' } },
+      pveState: { waveIndex: 2, enemiesRemaining: 4, objective: { kind: 'beacon_holdout' } },
     });
     expect(cleared.snapshot.events.some((event) => event.k === 'ko_burst')).toBe(true);
     expect(
@@ -624,7 +624,7 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     expect(ally).toMatchObject({ lifecycle: 'ALIVE', stocks: 1 });
     expect(world.entities).toContain(loot);
     expect(world.entities).not.toContain(hazard);
-    expect(hero).toMatchObject({ lifecycle: 'ALIVE', hp: 37, stocks: 2, hitstunTicks: 1 });
+    expect(hero).toMatchObject({ lifecycle: 'ALIVE', damagePct: 37, stocks: 2, hitstunTicks: 1 });
     expect(hero.x).toBeGreaterThan(position.x);
     expect(hero.y).toBeLessThan(position.y);
     expect(hero.vx).toBeGreaterThan(0);
@@ -2424,7 +2424,7 @@ describe('Online Co-op PvE Campaign Engine (@monkeys-law/engine)', () => {
     expect(sqBeacon.world.pve?.waveTimeLeftSec).toBeNull();
     const beaconSnap = buildServerSnapshot(sqBeacon.world);
     expect(beaconSnap.pveState?.objective?.timeLeftSec).toBeUndefined();
-    expect(beaconSnap.pveState?.objective?.target).toBe(5);
+    expect(beaconSnap.pveState?.objective?.target).toBe(4);
 
     // Park hero inside beacon ring and simulate 65 seconds elapsed while enemies stay alive far away
     sqBeacon.world.pve!.waveElapsedSec = 65;

@@ -8,6 +8,7 @@ import {
   type WorldState,
 } from '../world.js';
 import { makeBotInput, type BotContext } from './helpers.js';
+import { commitEnemyAttack } from './pveAttackPacing.js';
 import { computeExpansionEnemyInput } from './pveEnemyExpansionBrain.js';
 
 function computeZFlankMoveY(
@@ -29,6 +30,7 @@ function computeZFlankMoveY(
 }
 
 function lobGoblinBomb(world: WorldState, bot: PlayerState, target: PlayerState): void {
+  commitEnemyAttack(world, bot, target);
   const dir = target.x >= bot.x ? 1 : -1;
   bot.facing = dir;
   spawnEngineProjectile(world, {
@@ -61,6 +63,7 @@ function lobGoblinBomb(world: WorldState, bot: PlayerState, target: PlayerState)
 }
 
 function fireNecroDarkBolt(world: WorldState, bot: PlayerState, target: PlayerState): void {
+  commitEnemyAttack(world, bot, target);
   const dir = target.x >= bot.x ? 1 : -1;
   bot.facing = dir;
   spawnEngineProjectile(world, {
@@ -105,6 +108,7 @@ export function computePveEnemySpecialistInput(
   nearest: PlayerState | null,
   nearestDist: number,
   rng: () => number,
+  canCast = true,
 ): PlayerInput | null {
   if (!world.pve || bot.team !== 'enemies' || !nearest || !bot.enemyKind) {
     return null;
@@ -169,7 +173,7 @@ export function computePveEnemySpecialistInput(
           aimX: faceSign,
         });
       }
-      if (absDx <= 390 && zAligned && bot.abilityCooldown <= 0) {
+      if (canCast && absDx <= 390 && zAligned && bot.abilityCooldown <= 0) {
         bot.abilityCooldown = 2.1 * bot.pveCooldownMult;
         lobGoblinBomb(world, bot, nearest);
         return makeBotInput(bot, {
@@ -189,11 +193,13 @@ export function computePveEnemySpecialistInput(
       // Periodically summon an undead minion if under combatant cap
       const activeEnemies = world.players.filter((p) => p.team === 'enemies').length;
       if (
+        canCast &&
         bot.necroSummonCooldownSec <= 0 &&
         activeEnemies < 8 &&
         world.players.length < MAX_ACTIVE_COMBATANTS - 1 &&
         rng() < 0.35
       ) {
+        commitEnemyAttack(world, bot, nearest);
         bot.necroSummonCooldownSec = 9.0 * bot.pveCooldownMult;
         const summonKind = world.pveRng() < 0.5 ? 'ironpaw_raider' : 'abyss_shade';
         spawnSingleZoneMinion(world, summonKind, bot.x + faceSign * 65, bot.z);
@@ -209,6 +215,7 @@ export function computePveEnemySpecialistInput(
             count: 5,
           },
         );
+        return makeBotInput(bot, { moveY, aimX: faceSign });
       }
       if (absDx < 155 && retreatRoom) {
         return makeBotInput(bot, {
@@ -217,7 +224,7 @@ export function computePveEnemySpecialistInput(
           aimX: faceSign,
         });
       }
-      if (absDx <= 430 && zAligned && bot.abilityCooldown <= 0) {
+      if (canCast && absDx <= 430 && zAligned && bot.abilityCooldown <= 0) {
         bot.abilityCooldown = 2.2 * bot.pveCooldownMult;
         fireNecroDarkBolt(world, bot, nearest);
         return makeBotInput(bot, {
@@ -270,6 +277,7 @@ export function computePveEnemySpecialistInput(
         zAligned,
         retreatRoom,
         rng,
+        canCast,
       );
       if (expansionInput) {
         return expansionInput;

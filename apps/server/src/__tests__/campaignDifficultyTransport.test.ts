@@ -3,6 +3,8 @@ import {
   DIFFICULTY_LEVELS,
   PHASE_DURATIONS,
   TICK_RATE,
+  computeScaledEnemyMaxHp,
+  getEnemyArchetype,
   type ClientMessage,
   type RoomStateMessage,
   type ServerMessage,
@@ -36,7 +38,7 @@ it('carries each lobby tier through the same first wave and restart online and o
     expect(room.machine.world.difficulty).toBe('normal');
     expect(local.getMachine().world.difficulty).toBe('normal');
 
-    for (const [i, difficulty] of DIFFICULTY_LEVELS.entries()) {
+    for (const difficulty of DIFFICULTY_LEVELS) {
       const fromConfig = send({
         type: 'UPDATE_ROOM_CONFIG',
         patch: { matchMode: 'pve_campaign', difficulty, autoFillBots: false },
@@ -59,7 +61,7 @@ it('carries each lobby tier through the same first wave and restart online and o
       for (const m of [room.machine, local.getMachine()]) {
         expect(m.world.phase).toBe('ROUND_ACTIVE');
         expect(m.world.players.find((p) => p.enemyKind === 'ironpaw_raider')?.maxHp).toBe(
-          [48, 68, 92, 122][i],
+          computeScaledEnemyMaxHp(getEnemyArchetype('ironpaw_raider').baseHp, difficulty, 1),
         );
       }
 

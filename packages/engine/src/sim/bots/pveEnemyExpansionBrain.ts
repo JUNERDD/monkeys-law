@@ -6,10 +6,12 @@ import {
   type WorldState,
 } from '../world.js';
 import { makeBotInput } from './helpers.js';
+import { commitEnemyAttack } from './pveAttackPacing.js';
 
 function fireExpansionBolt(
   world: WorldState,
   bot: PlayerState,
+  target: PlayerState,
   faceSign: 1 | -1,
   opts: {
     readonly idPrefix: string;
@@ -21,6 +23,7 @@ function fireExpansionBolt(
     readonly pitch: number;
   },
 ): void {
+  commitEnemyAttack(world, bot, target);
   bot.facing = faceSign;
   spawnEngineProjectile(world, {
     id: `${opts.idPrefix}_${world.nextEngineEntitySeq++}`,
@@ -67,6 +70,7 @@ export function computeExpansionEnemyInput(
   zAligned: boolean,
   retreatRoom: boolean,
   rng: () => number,
+  canCast: boolean,
 ): PlayerInput | null {
   switch (bot.enemyKind) {
     case 'crypt_thrall': {
@@ -106,9 +110,9 @@ export function computeExpansionEnemyInput(
           aimX: faceSign,
         });
       }
-      if (absDx <= 390 && zAligned && bot.abilityCooldown <= 0) {
+      if (canCast && absDx <= 390 && zAligned && bot.abilityCooldown <= 0) {
         bot.abilityCooldown = 1.85 * bot.pveCooldownMult;
-        fireExpansionBolt(world, bot, faceSign, {
+        fireExpansionBolt(world, bot, nearest, faceSign, {
           idPrefix: 'pve_pixel_dart',
           speed: 560,
           color: '#22D3EE',
@@ -132,9 +136,9 @@ export function computeExpansionEnemyInput(
       if (nearestDist < 120 && zAligned && bot.downSpecialCooldown <= 0 && !bot.prevDownSkill) {
         return makeBotInput(bot, { moveX: faceSign, moveY: 0, downSkill: true, aimX: faceSign });
       }
-      if (absDx >= 115 && absDx <= 290 && zAligned && bot.abilityCooldown <= 0) {
+      if (canCast && absDx >= 115 && absDx <= 290 && zAligned && bot.abilityCooldown <= 0) {
         bot.abilityCooldown = 2.3 * bot.pveCooldownMult;
-        fireExpansionBolt(world, bot, faceSign, {
+        fireExpansionBolt(world, bot, nearest, faceSign, {
           idPrefix: 'pve_boiler_flame',
           speed: 450,
           color: '#F97316',
@@ -153,9 +157,9 @@ export function computeExpansionEnemyInput(
 
     case 'sky_relay_interceptor': {
       // Wingframe scout: hops into air, swoops with lightning bolts or dive melee
-      if (absDx >= 145 && absDx <= 380 && zAligned && bot.abilityCooldown <= 0) {
+      if (canCast && absDx >= 145 && absDx <= 380 && zAligned && bot.abilityCooldown <= 0) {
         bot.abilityCooldown = 2.0 * bot.pveCooldownMult;
-        fireExpansionBolt(world, bot, faceSign, {
+        fireExpansionBolt(world, bot, nearest, faceSign, {
           idPrefix: 'pve_sky_lance',
           speed: 620,
           color: '#FDE047',
@@ -199,9 +203,9 @@ export function computeExpansionEnemyInput(
       ) {
         return makeBotInput(bot, { moveX: 0, moveY: 0, shield: true, aimX: faceSign });
       }
-      if (absDx >= 165 && absDx <= 330 && zAligned && bot.abilityCooldown <= 0) {
+      if (canCast && absDx >= 165 && absDx <= 330 && zAligned && bot.abilityCooldown <= 0) {
         bot.abilityCooldown = 2.4 * bot.pveCooldownMult;
-        fireExpansionBolt(world, bot, faceSign, {
+        fireExpansionBolt(world, bot, nearest, faceSign, {
           idPrefix: 'pve_edict_seal',
           speed: 500,
           color: '#DC2626',

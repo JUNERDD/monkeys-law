@@ -82,7 +82,8 @@ export function stepBeltZoneHazard(world: WorldState, zone: PveScrollZoneDef): v
   if (!pve || !bp || !zone.hazard || zone.hazard === 'none') {
     return;
   }
-  pve.scrollZoneHazardTimer -= DT * getDifficultyPreset(world.difficulty).pve.hazardFrequencyMult;
+  const tuning = getDifficultyPreset(world.difficulty).pve;
+  pve.scrollZoneHazardTimer -= DT * tuning.hazardFrequencyMult;
   if (pve.scrollZoneHazardTimer > 0) {
     return;
   }
@@ -104,6 +105,7 @@ export function stepBeltZoneHazard(world: WorldState, zone: PveScrollZoneDef): v
       visualKind: 'bowling_ball',
       shape: 'circle',
       ownerTeam: 'enemies',
+      pveDamageMult: tuning.enemyDamageMult,
       x: targetX,
       y: bp.groundY - 420,
       z: targetZ,
@@ -133,6 +135,7 @@ export function stepBeltZoneHazard(world: WorldState, zone: PveScrollZoneDef): v
       w: 62,
       h: 560,
       ownerTeam: 'enemies',
+      pveDamageMult: tuning.enemyDamageMult,
       x: targetX,
       y: bp.groundY - 220,
       z: targetZ,

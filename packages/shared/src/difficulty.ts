@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CombatantRole } from './campaign/types.js';
 
 // ---------------------------------------------------------------------------
 // Selectable Difficulty Tiers (PvP Bots + Online Co-op PvE Campaign)
@@ -41,8 +42,12 @@ export interface DifficultyPveTuning {
   readonly enemyKnockbackMult: number;
   /** Multiplier applied to enemy attack/special cooldowns (< 1 = faster). */
   readonly enemyCooldownMult: number;
-  /** Extra minions per authored group; every group keeps at least one. */
-  readonly waveSizeBonus: number;
+  /** Minimum ticks between enemies starting attacks against the same hero. */
+  readonly enemyGroupAttackGapTicks: number;
+  /** Time between a boss locking its aim and releasing a choreographed pattern. */
+  readonly bossWindupTicks: number;
+  /** Scale each authored minion group, preserving at least one of every archetype. */
+  readonly minionGroupSizeMult: number;
   /** Arena hazard frequency multiplier (> 1 = more frequent). */
   readonly hazardFrequencyMult: number;
   /** Bonus/penalty stocks added to config.stocks for heroes in PvE. */
@@ -64,6 +69,7 @@ export interface DifficultyPreset {
   readonly badgeColor: string;
   readonly description: string;
   readonly descriptionZh: string;
+  readonly pvpHazardFrequencyMult: number;
   readonly bot: DifficultyBotTuning;
   readonly pve: DifficultyPveTuning;
 }
@@ -75,9 +81,10 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
     nameZh: '休闲',
     badgeColor: '#10B981',
     description:
-      'Relaxed rivals, softer enemies, one extra ring-out stock, and a 12s revive while a teammate is alive.',
+      'Relaxed rivals and small campaign groups that take turns attacking. Gain a ring-out stock and revive after 10s with a surviving ally.',
     descriptionZh:
-      '电脑对手反应较慢，敌人生命与伤害较低，英雄多一次出界机会。有队友存活时，倒地 12 秒后自动复活。',
+      '电脑对手反应较慢，战役小队轮流出招。英雄多一次出界机会，有队友存活时倒地 10 秒自动复活。',
+    pvpHazardFrequencyMult: 0.875,
     bot: {
       decisionIntervalTicks: 6,
       attackIntervalTicks: 48,
@@ -92,17 +99,19 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
       aggressionScale: 0.72,
     },
     pve: {
-      enemyHpMult: 0.7,
-      bossHpMult: 0.75,
-      enemyDamageMult: 0.7,
-      enemyKnockbackMult: 0.8,
-      enemyCooldownMult: 1.35,
-      waveSizeBonus: -1,
-      hazardFrequencyMult: 0.75,
+      enemyHpMult: 0.56,
+      bossHpMult: 0.6,
+      enemyDamageMult: 0.54,
+      enemyKnockbackMult: 0.68,
+      enemyCooldownMult: 1.55,
+      enemyGroupAttackGapTicks: 30,
+      bossWindupTicks: 27,
+      minionGroupSizeMult: 0.45,
+      hazardFrequencyMult: 0.65,
       heroStockDelta: 1,
       reviveDamagePct: 0,
-      reviveHoldSec: 1.5,
-      autoReviveSec: 12,
+      reviveHoldSec: 1.25,
+      autoReviveSec: 10,
       globalBossMutatorOnEnrage: true,
     },
   },
@@ -112,8 +121,10 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
     nameZh: '标准',
     badgeColor: '#3B82F6',
     description:
-      'Balanced rivals and standard campaign encounters, with a 22s revive while a teammate is alive.',
-    descriptionZh: '电脑对手攻防均衡，战役使用标准配置。有队友存活时，倒地 22 秒后自动复活。',
+      'Balanced rivals. Campaign enemies leave room to counter, and bosses signal heavy attacks. Revive after 18s with a surviving ally.',
+    descriptionZh:
+      '电脑对手攻防均衡。战役敌人出招留有反击空档，首领重招前会示警。有队友存活时倒地 18 秒自动复活。',
+    pvpHazardFrequencyMult: 1,
     bot: {
       decisionIntervalTicks: 3,
       attackIntervalTicks: 24,
@@ -128,17 +139,19 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
       aggressionScale: 1.0,
     },
     pve: {
-      enemyHpMult: 1.0,
-      bossHpMult: 1.0,
-      enemyDamageMult: 1.0,
-      enemyKnockbackMult: 1.0,
-      enemyCooldownMult: 1.0,
-      waveSizeBonus: 0,
-      hazardFrequencyMult: 1.0,
+      enemyHpMult: 0.83,
+      bossHpMult: 0.82,
+      enemyDamageMult: 0.78,
+      enemyKnockbackMult: 0.88,
+      enemyCooldownMult: 1.22,
+      enemyGroupAttackGapTicks: 15,
+      bossWindupTicks: 21,
+      minionGroupSizeMult: 0.75,
+      hazardFrequencyMult: 0.85,
       heroStockDelta: 0,
-      reviveDamagePct: 20,
-      reviveHoldSec: 2.0,
-      autoReviveSec: 22,
+      reviveDamagePct: 12,
+      reviveHoldSec: 1.75,
+      autoReviveSec: 18,
       globalBossMutatorOnEnrage: true,
     },
   },
@@ -148,9 +161,10 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
     nameZh: '困难',
     badgeColor: '#F59E0B',
     description:
-      'Fast counters, larger enemy groups, quicker hazards, and a 35s revive while a teammate is alive.',
+      'Quick rivals and full campaign formations. Boss openings are shorter. Revive after 28s with a surviving ally.',
     descriptionZh:
-      '电脑对手反击更快，敌方编队人数增加，场地灾害更频繁。有队友存活时，倒地 35 秒后自动复活。',
+      '电脑对手反击迅速，战役敌人按完整编队出战，首领留给玩家的反应时间较短。有队友存活时倒地 28 秒自动复活。',
+    pvpHazardFrequencyMult: 1.1,
     bot: {
       decisionIntervalTicks: 2,
       attackIntervalTicks: 10,
@@ -165,17 +179,19 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
       aggressionScale: 1.22,
     },
     pve: {
-      enemyHpMult: 1.35,
-      bossHpMult: 1.4,
-      enemyDamageMult: 1.3,
-      enemyKnockbackMult: 1.18,
-      enemyCooldownMult: 0.8,
-      waveSizeBonus: 1,
-      hazardFrequencyMult: 1.2,
+      enemyHpMult: 1.12,
+      bossHpMult: 1.12,
+      enemyDamageMult: 1.06,
+      enemyKnockbackMult: 1.02,
+      enemyCooldownMult: 1,
+      enemyGroupAttackGapTicks: 9,
+      bossWindupTicks: 15,
+      minionGroupSizeMult: 1,
+      hazardFrequencyMult: 1.05,
       heroStockDelta: 0,
-      reviveDamagePct: 40,
-      reviveHoldSec: 2.8,
-      autoReviveSec: 35,
+      reviveDamagePct: 30,
+      reviveHoldSec: 2.4,
+      autoReviveSec: 28,
       globalBossMutatorOnEnrage: true,
     },
   },
@@ -185,9 +201,10 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
     nameZh: '噩梦',
     badgeColor: '#EF4444',
     description:
-      'Frame-accurate 30Hz bots, lethal raid bosses, -1 stock, global Boss Mutators, and zero auto-revive.',
+      'Frame-accurate rivals and reinforced campaign groups. Boss warnings are brief. Lose one ring-out stock and rely on rescue or wave clears to revive.',
     descriptionZh:
-      '30Hz 帧级反应电脑、致命团队首领、英雄命数 -1、全程首领变异且关闭自动复活，仅靠队友救援或清波复苏。',
+      '电脑对手逐帧反应，战役编队获得增援，首领示警短促。英雄少一次出界机会，倒地后靠队友救援或清波复活。',
+    pvpHazardFrequencyMult: 1.2,
     bot: {
       decisionIntervalTicks: 1,
       attackIntervalTicks: 4,
@@ -202,16 +219,18 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
       aggressionScale: 1.45,
     },
     pve: {
-      enemyHpMult: 1.8,
-      bossHpMult: 1.9,
-      enemyDamageMult: 1.65,
-      enemyKnockbackMult: 1.35,
-      enemyCooldownMult: 0.62,
-      waveSizeBonus: 2,
-      hazardFrequencyMult: 1.4,
+      enemyHpMult: 1.43,
+      bossHpMult: 1.45,
+      enemyDamageMult: 1.32,
+      enemyKnockbackMult: 1.17,
+      enemyCooldownMult: 0.84,
+      enemyGroupAttackGapTicks: 4,
+      bossWindupTicks: 10,
+      minionGroupSizeMult: 1.2,
+      hazardFrequencyMult: 1.22,
       heroStockDelta: -1,
-      reviveDamagePct: 60,
-      reviveHoldSec: 3.5,
+      reviveDamagePct: 45,
+      reviveHoldSec: 3,
       autoReviveSec: null,
       globalBossMutatorOnEnrage: true,
     },
@@ -234,6 +253,17 @@ export function normalizeDifficultyLevel(input: unknown): DifficultyLevel {
 
 export function getDifficultyPreset(level?: DifficultyLevel): DifficultyPreset {
   return DIFFICULTY_PRESETS[level ?? DEFAULT_DIFFICULTY];
+}
+
+export function getPveSpawnCount(
+  group: { readonly role: CombatantRole; readonly count: number },
+  difficulty: DifficultyLevel,
+): number {
+  if (group.role !== 'minion') return group.count;
+  return Math.max(
+    1,
+    Math.round(group.count * getDifficultyPreset(difficulty).pve.minionGroupSizeMult),
+  );
 }
 
 /**

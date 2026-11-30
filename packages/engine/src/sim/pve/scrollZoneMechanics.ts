@@ -3,10 +3,11 @@ import {
   DAMAGE_PCT_MIN,
   DT,
   clamp,
-  getDifficultyPreset,
+  getPveSpawnCount,
   getPveNpcDef,
   getPveTownBuffDef,
   sanitizeText,
+  type DifficultyLevel,
   type PveScrollCampEncounter,
   type PveScrollZoneDef,
 } from '@monkeys-law/shared';
@@ -19,15 +20,15 @@ import { drainPendingWaveSpawns } from './spawner.js';
 
 export function countZoneTotalExpectedEnemies(
   zone: PveScrollZoneDef,
-  waveSizeBonus: number,
+  difficulty: DifficultyLevel,
 ): number {
   let total = 0;
   for (const entry of zone.spawns) {
-    total += entry.role === 'minion' ? Math.max(1, entry.count + waveSizeBonus) : entry.count;
+    total += getPveSpawnCount(entry, difficulty);
   }
   for (const rw of zone.reinforcementWaves ?? []) {
     for (const entry of rw.spawns) {
-      total += entry.role === 'minion' ? Math.max(1, entry.count + waveSizeBonus) : entry.count;
+      total += getPveSpawnCount(entry, difficulty);
     }
   }
   return Math.max(1, total);
@@ -45,7 +46,6 @@ export function stepZoneReinforcementWaves(world: WorldState, zone: PveScrollZon
     return false;
   }
 
-  const preset = getDifficultyPreset(world.difficulty);
   const laneMin = bp.minZ + 22;
   const laneMax = bp.maxZ - 22;
   const laneSpan = Math.max(20, laneMax - laneMin);
@@ -63,8 +63,7 @@ export function stepZoneReinforcementWaves(world: WorldState, zone: PveScrollZon
     spawnedAnyThisTick = true;
 
     for (const entry of rw.spawns) {
-      const count =
-        entry.role === 'minion' ? Math.max(1, entry.count + preset.pve.waveSizeBonus) : entry.count;
+      const count = getPveSpawnCount(entry, world.difficulty);
       for (let c = 0; c < count; c++) {
         const frac =
           count > 1 ? (c + 0.15 + world.pveRng() * 0.7) / count : 0.22 + world.pveRng() * 0.56;

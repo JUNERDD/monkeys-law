@@ -1,4 +1,5 @@
 import type { CatalogMessages } from '../../types.js';
+import { campaignDifficultyStats } from '../campaignDifficulty.js';
 import { EN_CHALLENGER_FIGHTERS } from './fightersChallengers.js';
 
 export const EN_CATALOG_MESSAGES: CatalogMessages = {
@@ -87,32 +88,28 @@ export const EN_CATALOG_MESSAGES: CatalogMessages = {
       name: 'Casual',
       shortDesc: 'Relaxed rivals, softer enemies and an extra ring-out stock.',
       botSummary: 'Rival bots react every 6 ticks and rarely guard. Arena events come less often.',
-      pveSummary:
-        'Minions have 70% health, bosses 75%, and enemy attacks deal 70% damage. You get an extra ring-out stock and revive in 12s with a surviving ally.',
+      pveSummary: `Small groups leave long openings between attacks. You get an extra ring-out stock. ${campaignDifficultyStats('casual', 'en')}`,
     },
     normal: {
       name: 'Normal',
-      shortDesc: 'Balanced rivals and standard campaign encounters.',
+      shortDesc: 'Balanced rivals and room to counter in the campaign.',
       botSummary:
         'Rival bots react every 3 ticks, chain hits and recover from the edge. Arena events run at their usual pace.',
-      pveSummary:
-        'Enemies use standard health, damage and group sizes. You revive in 22s with a surviving ally.',
+      pveSummary: `Enemies space out attacks on each hero. Watch for the boss warning, then dodge or interrupt. ${campaignDifficultyStats('normal', 'en')}`,
     },
     hard: {
       name: 'Hard',
-      shortDesc: 'Fast counters, larger enemy groups and quicker hazards.',
+      shortDesc: 'Fast counters, full campaign groups and shorter boss warnings.',
       botSummary:
         'Rival bots react every 2 ticks, parry and pursue offstage. Arena events come more often.',
-      pveSummary:
-        'Minions have 135% health, bosses 140%, and enemy attacks deal 130% damage. Each minion group gains one fighter. You revive in 35s with a surviving ally.',
+      pveSummary: `Full groups attack in quicker succession. Bosses give less warning. ${campaignDifficultyStats('hard', 'en')}`,
     },
     nightmare: {
       name: 'Nightmare',
       shortDesc: '30Hz frame-accurate bots, lethal raids, -1 stock, no auto-revive.',
       botSummary:
         'Rival bots react every tick, pursue combos and steer out of launches. Arena events are most frequent.',
-      pveSummary:
-        'Minions have 180% health, bosses 190%, and enemy attacks deal 165% damage. You have one fewer ring-out stock. Revive by ally rescue or wave clear.',
+      pveSummary: `Reinforced groups leave little time between attacks. You have one fewer ring-out stock. ${campaignDifficultyStats('nightmare', 'en')}`,
     },
   },
   fighters: {

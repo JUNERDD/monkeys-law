@@ -1,4 +1,5 @@
-import { DT, clamp, getEnemyArchetype } from '@monkeys-law/shared';
+import { DT, clamp, getDifficultyPreset, getEnemyArchetype } from '@monkeys-law/shared';
+import { isActionBusy } from '../physics/playerActions.js';
 import { applyCombatHit } from '../combat/hitResolution.js';
 import {
   pushCoalescedShake,
@@ -117,7 +118,7 @@ function fireBossShockwaveSlam(
 function fireBossProjectileFan(
   world: WorldState,
   boss: PlayerState,
-  target: PlayerState,
+  target: NonNullable<PlayerState['bossAim']>,
   count: number,
   color: string,
   emoji: string,
@@ -171,20 +172,47 @@ export function stepBossChoreography(world: WorldState, events: TickPhysicsEvent
     if (!boss || boss.role !== 'boss' || boss.lifecycle !== 'ALIVE' || !boss.enemyKind) {
       continue;
     }
-    if (boss.hitstunTicks > 0 || boss.dizzyTicks > 0) {
+    if (boss.hitstunTicks > 0 || boss.dizzyTicks > 0 || boss.invulnTicks > 0) {
+      delete boss.bossAim;
       continue;
     }
 
     boss.bossActionCooldownSec = Math.max(0, boss.bossActionCooldownSec - DT);
-    if (boss.bossActionCooldownSec > 0) {
+    if (boss.bossActionCooldownSec > 1e-6) {
       continue;
     }
 
-    const target = findPrimaryHeroTarget(world, boss);
+    const target = boss.bossAim;
     if (!target) {
+      if (isActionBusy(boss.actionState)) continue;
+      const hero = findPrimaryHeroTarget(world, boss);
+      if (!hero) continue;
+      const tuning = getDifficultyPreset(world.difficulty).pve;
+      boss.bossAim = { x: hero.x, y: hero.y, z: hero.z };
+      boss.facing = hero.x >= boss.x ? 1 : -1;
+      boss.bossActionCooldownSec = tuning.bossWindupTicks * DT;
+      // Nearby troops give the marked hero time to read this boss pattern.
+      hero.nextEnemyAttackTick = Math.max(
+        hero.nextEnemyAttackTick,
+        world.matchTick + tuning.bossWindupTicks + tuning.enemyGroupAttackGapTicks,
+      );
+      const y = boss.y + (world.arena.beltPlane ? boss.z : 0);
+      world.events.push(
+        { k: 'sfx', id: 'skill_cast', x: boss.x, y, pitch: 0.72 },
+        { k: 'fx', preset: 'ring', x: boss.x, y, color: boss.color, count: 3 },
+        {
+          k: 'float',
+          text: '!',
+          textZh: '!',
+          x: boss.x,
+          y: y - boss.radius * 2.1 - 20,
+          color: '#FACC15',
+        },
+      );
       continue;
     }
 
+    delete boss.bossAim;
     const arch = getEnemyArchetype(boss.enemyKind);
     const phase = boss.bossPhase;
     const baseCd = phase >= 3 ? 2.4 : phase === 2 ? 3.0 : 4.2;
