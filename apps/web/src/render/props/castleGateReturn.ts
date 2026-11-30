@@ -1,3 +1,4 @@
+import { BELT_GATE_REAR_JOIN_DEPTH, PROP_STATS, getBeltGateEdgeX } from '@monkeys-law/shared';
 import { fillStrokeClosed, type BeltBiomeSpec } from '../arena/beltBiomePalettes.js';
 import { CEL_INK } from '../arenaTheme.js';
 
@@ -9,6 +10,8 @@ function paintStoneWall(
   x1: number,
   y1: number,
   height: number,
+  farWidth = 16,
+  nearWidth = 16,
 ): void {
   const dx = x1 - x0;
   const dy = y1 - y0;
@@ -18,8 +21,8 @@ function paintStoneWall(
   ctx.beginPath();
   ctx.moveTo(x0 - 5, y0 + 7);
   ctx.lineTo(x1 - 5, y1 + 7);
-  ctx.lineTo(x1 + 18, y1 + 4);
-  ctx.lineTo(x0 + 18, y0 + 4);
+  ctx.lineTo(x1 + nearWidth + 2, y1 + 4);
+  ctx.lineTo(x0 + farWidth + 2, y0 + 4);
   ctx.fillStyle = 'rgba(39,35,29,0.2)';
   ctx.fill();
 
@@ -31,8 +34,8 @@ function paintStoneWall(
   fillStrokeClosed(ctx, b.wall[0], CEL_INK, 2.8);
   ctx.beginPath();
   ctx.moveTo(x1, roof1);
-  ctx.lineTo(x1 + 16, roof1 - 7);
-  ctx.lineTo(x1 + 16, y1 - 8);
+  ctx.lineTo(x1 + nearWidth, roof1 - 7);
+  ctx.lineTo(x1 + nearWidth, y1 - 8);
   ctx.lineTo(x1, y1);
   fillStrokeClosed(ctx, b.wall[1], CEL_INK, 2.1);
 
@@ -58,30 +61,49 @@ function paintStoneWall(
   const cap = b.id === 'ramparts' ? '#63787D' : b.fg[1];
   ctx.beginPath();
   ctx.moveTo(x0 - 3, roof0 + 3);
-  ctx.lineTo(x0 + 13, roof0 - 9);
-  ctx.lineTo(x1 + 19, roof1 - 9);
+  ctx.lineTo(x0 + farWidth - 3, roof0 - 9);
+  ctx.lineTo(x1 + nearWidth + 3, roof1 - 9);
   ctx.lineTo(x1 + 1, roof1 + 3);
   fillStrokeClosed(ctx, cap, CEL_INK, 2.6);
   ctx.strokeStyle = b.wall[2];
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(x0 + 7, roof0 - 2);
-  ctx.lineTo(x1 + 10, roof1 - 2);
+  ctx.lineTo(x1 + nearWidth - 6, roof1 - 2);
   for (let i = 1; i < 5; i++) {
     const t = i * 0.2;
     ctx.moveTo(x0 + dx * t, roof0 + dy * t + 2);
-    ctx.lineTo(x0 + dx * t + 14, roof0 + dy * t - 7);
+    ctx.lineTo(x0 + dx * t + farWidth + (nearWidth - farWidth) * t - 2, roof0 + dy * t - 7);
   }
   ctx.stroke();
 }
+
+const authoredGate = { x: 0, w: PROP_STATS.castle_gate.w };
 
 export function paintCastleGateClosedReturn(
   ctx: CanvasRenderingContext2D,
   b: BeltBiomeSpec,
   rear: number,
+  h: number,
 ): void {
-  const x = -60 - Math.min(104, Math.max(26, (-rear - 24) * 0.83));
-  paintStoneWall(ctx, b, x, rear + 4, -48, -20, 62);
+  const join = -BELT_GATE_REAR_JOIN_DEPTH;
+  if (rear >= join) return;
+  const depthScale = PROP_STATS.castle_gate.h / h;
+  const farLeft = getBeltGateEdgeX(authoredGate, rear, rear, -1);
+  const farRight = getBeltGateEdgeX(authoredGate, rear, rear, 1);
+  const nearLeft = getBeltGateEdgeX(authoredGate, rear, join, -1);
+  const nearRight = getBeltGateEdgeX(authoredGate, rear, join, 1);
+  paintStoneWall(
+    ctx,
+    b,
+    farLeft,
+    rear * depthScale,
+    nearLeft,
+    join * depthScale,
+    62,
+    farRight - farLeft,
+    nearRight - nearLeft,
+  );
 }
 
 export function paintCastleGateFrontWall(

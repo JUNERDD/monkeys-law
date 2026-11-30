@@ -3,6 +3,7 @@ import {
   PHASE_DURATIONS,
   TICK_RATE,
   getPveScrollStage,
+  getBeltGateEdgeX,
   type MainChapterId,
 } from '@monkeys-law/shared';
 import {
@@ -136,15 +137,20 @@ describe('campaign road travel', () => {
     walk(machine, hero, edge - 180 * moveX, 130);
   });
 
-  it.each([-1, 1])(
-    'blocks approach %s in every lane and opens when the gate is broken',
-    (moveX) => {
+  it.each([
+    { moveX: 1, lane: -140, face: -156.28 },
+    { moveX: -1, lane: -140, face: -140.28 },
+    { moveX: 1, lane: 0, face: -34 },
+    { moveX: 1, lane: 135, face: -34 },
+  ])(
+    'blocks approach $moveX in lane $lane at the wall face and opens after breach',
+    ({ moveX, lane, face }) => {
       const machine = startRoad();
       const { world } = machine;
       const hero = findPlayer(world, 'host')!;
       const gate = world.arena.props.find((prop) => prop.kind === 'castle_gate')!;
-      const stopX = gate.x - moveX * (gate.w / 2 + hero.radius);
-      place(machine, hero, gate.x - moveX * 130, moveX * 135);
+      const stopX = gate.x + face - moveX * hero.radius;
+      place(machine, hero, gate.x - moveX * 245, lane);
       for (let tick = 0; tick < 90; tick++) {
         machine.ingestInput(hero.id, {
           ...hero.input,
@@ -153,12 +159,12 @@ describe('campaign road travel', () => {
           jump: tick % 25 === 0,
         });
         machine.tick();
-        expect((hero.x - stopX) * moveX).toBeLessThanOrEqual(0);
+        expect((hero.x - stopX) * moveX).toBeLessThan(1e-7);
       }
-      expect(hero.x).toBe(stopX);
+      expect(hero.x).toBeCloseTo(stopX);
       expect(gate.hp).toBe(gate.maxHp);
 
-      for (let tick = 0; tick < 360 && world.arena.props.includes(gate); tick++) {
+      for (let tick = 0; tick < 540 && world.arena.props.includes(gate); tick++) {
         const dz = (gate.z ?? 0) - hero.z;
         machine.ingestInput(hero.id, {
           ...hero.input,
@@ -171,10 +177,33 @@ describe('campaign road travel', () => {
         });
         machine.tick();
       }
-      expect(world.arena.props).not.toContain(gate);
-      walk(machine, hero, gate.x + moveX * 140, moveX * 135);
+      expect(world.arena.props, `gate hp=${gate.hp}`).not.toContain(gate);
+      walk(machine, hero, gate.x + moveX * 190, lane);
     },
   );
+
+  it('keeps diagonal travel on the approach side as the rear wall moves toward the hero', () => {
+    const machine = startRoad();
+    const { world } = machine;
+    const hero = findPlayer(world, 'host')!;
+    const gate = world.arena.props.find((prop) => prop.kind === 'castle_gate')!;
+    const { minZ } = world.arena.beltPlane!;
+    place(machine, hero, gate.x - gate.w / 2 - hero.radius, -20);
+    for (let tick = 0; tick < 50; tick++) {
+      machine.ingestInput(hero.id, {
+        ...hero.input,
+        seq: hero.lastAckSeq + 1,
+        moveX: 1,
+        moveY: -1,
+      });
+      machine.tick();
+      expect(hero.x + hero.radius).toBeLessThanOrEqual(
+        getBeltGateEdgeX(gate, minZ, hero.z, -1) + 1e-7,
+      );
+    }
+    expect(hero.z).toBe(minZ);
+    expect(hero.x + hero.radius).toBeCloseTo(gate.x - 156.28);
+  });
 
   it('walks past encounter borders with enemies alive after breaching the gate, then retraces the road', () => {
     function replay() {

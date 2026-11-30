@@ -1,4 +1,4 @@
-import { clamp, type CombatantTeam } from '@monkeys-law/shared';
+import { clamp, getBeltGateEdgeX, type CombatantTeam } from '@monkeys-law/shared';
 import { getActiveAttackHitbox, type TickPhysicsEvents } from '../combat.js';
 import {
   BELT_AOE_Z_TOLERANCE,
@@ -49,27 +49,32 @@ export function applyExplosionToTerrainAndProps(
     damageDestructiblePlatform(world, plat, Math.round(baseDamage * falloff), closestX, closestY);
   }
 
+  const road = world.pve?.stageStyle === 'belt_scroll' ? world.arena.beltPlane : undefined;
   const snapshotProps = world.arena.props.slice();
   for (let i = 0; i < snapshotProps.length; i++) {
     const prop = snapshotProps[i];
     if (!prop || detonatedIds.has(prop.id)) {
       continue;
     }
-    const acrossRoadGate = prop.kind === 'castle_gate' && world.pve?.stageStyle === 'belt_scroll';
-    if (
-      !acrossRoadGate &&
-      cz !== undefined &&
-      !isWithinZLane(world, cz, prop.z, BELT_AOE_Z_TOLERANCE)
-    ) {
+    let propX = prop.x;
+    let propWidth = prop.w;
+    let propZ = prop.z;
+    if (prop.kind === 'castle_gate' && road) {
+      propZ = cz ?? prop.z ?? 0;
+      const left = getBeltGateEdgeX(prop, road.minZ, propZ, -1);
+      const right = getBeltGateEdgeX(prop, road.minZ, propZ, 1);
+      propX = (left + right) * 0.5;
+      propWidth = right - left;
+    } else if (cz !== undefined && !isWithinZLane(world, cz, prop.z, BELT_AOE_Z_TOLERANCE)) {
       continue;
     }
     if (
-      !circleIntersectsAabb(cx, cy, radius, prop.x, prop.y, prop.w, prop.h) ||
-      isBeltGateBetween(world, cx, prop.x)
+      !circleIntersectsAabb(cx, cy, radius, propX, prop.y, propWidth, prop.h) ||
+      isBeltGateBetween(world, { x: cx, z: cz ?? propZ }, { x: propX, z: propZ })
     ) {
       continue;
     }
-    const dx = prop.x - cx;
+    const dx = propX - cx;
     const dy = prop.y - cy;
     const d = Math.hypot(dx, dy);
     const nx = d > 1e-4 ? dx / d : 1;

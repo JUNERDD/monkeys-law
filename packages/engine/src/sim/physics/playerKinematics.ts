@@ -15,6 +15,7 @@ import {
   isWithinBeltPlatformDepth,
   resolveEffectiveMoveAxes,
   stepPlayerKinematicsBody,
+  type BeltRoadPoint,
 } from '@monkeys-law/shared';
 import { addPlayerUltimateCharge, type TickPhysicsEvents } from '../combat.js';
 import { triggerCrumblingPlatform } from '../maps.js';
@@ -81,7 +82,7 @@ function applyBumpBorderBounce(world: WorldState, p: PlayerState, zoneBounceMult
 export function stepAlivePlayers(
   world: WorldState,
   events: TickPhysicsEvents,
-  gateStartXs?: ReadonlyMap<string, number>,
+  gateStarts?: ReadonlyMap<string, BeltRoadPoint>,
 ): Map<string, number> {
   const bounds = getWorldClampBounds(world);
   const playerBounceMult = new Map<string, number>();
@@ -222,8 +223,9 @@ export function stepAlivePlayers(
       },
       zone: zoneInf,
     });
-    const gateStartX = gateStartXs?.get(p.id);
-    if (gateStartX !== undefined) clampBeltGateX(p, gateStartX, world.arena.props);
+    const gateStart = gateStarts?.get(p.id);
+    if (gateStart && beltPlane)
+      clampBeltGateX(p, gateStart.x, gateStart.z ?? 0, beltPlane.minZ, world.arena.props);
 
     // Resolve collisions against stage platforms (using swept prevX/prevY for solid floors/ceilings)
     resolvePlayerPlatforms(world, p, prevX, prevY, zoneInf.bounceMult);

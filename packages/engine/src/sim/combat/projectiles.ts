@@ -175,7 +175,7 @@ export function stepCombatProjectiles(
         const canHit = travelsInBelt
           ? (first?.time ?? beltProjectileTargetTime(ent, target)) < (gate?.time ?? Infinity)
           : Math.hypot(target.x - ent.x, target.y - ent.y) <= ent.radius + target.radius;
-        if (!canHit || isBeltGateBetween(world, previousX, target.x)) {
+        if (!canHit || isBeltGateBetween(world, { x: previousX, z: ent.z }, target)) {
           continue;
         }
 

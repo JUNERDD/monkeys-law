@@ -1,3 +1,4 @@
+import { getBeltGateCenterX, getBeltGateEdgeX } from '@monkeys-law/shared';
 import { damageProp } from '../destruction/propDamage.js';
 import { BELT_MELEE_Z_TOLERANCE, isBeltGateBetween, isWithinZLane } from '../pve/beltScroll.js';
 import {
@@ -13,28 +14,37 @@ import { detonateBombEntity } from './explosivesAndBeams.js';
 interface GateContact {
   readonly prop: PropState;
   readonly time: number;
+  readonly edge: number;
+  readonly direction: -1 | 1;
 }
 
 export function findBeltProjectileGateContact(
   world: WorldState,
   ent: EntityState,
 ): GateContact | null {
+  const belt = world.arena.beltPlane;
   const start = ent.motionStartX;
-  if (world.pve?.stageStyle !== 'belt_scroll' || start === undefined || ent.x === start)
+  if (!belt || world.pve?.stageStyle !== 'belt_scroll' || start === undefined || ent.x === start)
     return null;
   const dx = ent.x - start;
+  const direction = dx < 0 ? -1 : 1;
+  const side = dx < 0 ? 1 : -1;
+  const z = ent.z ?? 0;
   let bestTime = Infinity;
+  let bestEdge = 0;
   let best: PropState | null = null;
   for (const prop of world.arena.props) {
-    if (prop.kind !== 'castle_gate' || prop.hp <= 0 || (prop.x - start) * dx < 0) continue;
-    const edge = prop.x - Math.sign(dx) * (prop.w * 0.5 + ent.radius);
+    if (prop.kind !== 'castle_gate' || prop.hp <= 0) continue;
+    if ((getBeltGateCenterX(prop, belt.minZ, z) - start) * direction < 0) continue;
+    const edge = getBeltGateEdgeX(prop, belt.minZ, z, side) + side * ent.radius;
     const time = Math.max(0, (edge - start) / dx);
     if (time <= 1 && time < bestTime) {
       best = prop;
       bestTime = time;
+      bestEdge = edge;
     }
   }
-  return best ? { prop: best, time: bestTime } : null;
+  return best ? { prop: best, time: bestTime, edge: bestEdge, direction } : null;
 }
 
 /** First intersection of the center's travel segment with an expanded circular hurtbox. */
@@ -75,7 +85,11 @@ export function findFirstBeltProjectileTarget(
     )
       continue;
     const time = beltProjectileTargetTime(ent, target);
-    if (time >= bestTime || isBeltGateBetween(world, ent.motionStartX ?? ent.x, target.x)) continue;
+    if (
+      time >= bestTime ||
+      isBeltGateBetween(world, { x: ent.motionStartX ?? ent.x, z: ent.z }, target)
+    )
+      continue;
     first = target;
     bestTime = time;
   }
@@ -106,10 +120,9 @@ export function resolveBeltProjectileGateContact(
   events: TickPhysicsEvents,
   removedIds: Set<string>,
 ): void {
-  const fromLeft = (ent.motionStartX ?? ent.x) <= contact.prop.x;
   placeBeltProjectileAtContact(ent, contact.time);
   // Keep the splash/bounce outside even when the projectile started inside the wall.
-  ent.x = contact.prop.x + (fromLeft ? -1 : 1) * (contact.prop.w * 0.5 + ent.radius);
+  ent.x = contact.edge;
   if (isImpactBomb(ent.projectileKind)) {
     detonateBombEntity(world, ent, events, removedIds);
     return;
@@ -127,7 +140,7 @@ export function resolveBeltProjectileGateContact(
   if (ent.projectileKind === 'boomerang') {
     ent.returning = true;
     ent.outboundTimer = 0;
-    ent.vx = (fromLeft ? -1 : 1) * Math.abs(ent.vx);
+    ent.vx = -contact.direction * Math.abs(ent.vx);
   } else {
     removedIds.add(ent.id);
   }

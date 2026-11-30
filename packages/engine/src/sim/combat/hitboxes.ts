@@ -266,7 +266,7 @@ export function resolveActiveAttackHitboxes(world: WorldState, events: TickPhysi
         }
 
         const d = Math.hypot(victim.x - hitbox.cx, victim.y - hitbox.cy);
-        if (d > hitbox.radius + victim.radius || isBeltGateBetween(world, attacker.x, victim.x)) {
+        if (d > hitbox.radius + victim.radius || isBeltGateBetween(world, attacker, victim)) {
           continue;
         }
 

@@ -38,7 +38,7 @@ export function stepEntityVsEntityCollisions(
       const dz = belt ? (b.z ?? 0) - (a.z ?? 0) : 0;
       const d = belt ? Math.hypot(dx, dy, dz) : Math.hypot(dx, dy);
       const minDist = a.radius + b.radius;
-      if (d >= minDist || isBeltGateBetween(world, a.x, b.x)) {
+      if (d >= minDist || isBeltGateBetween(world, a, b)) {
         continue;
       }
 

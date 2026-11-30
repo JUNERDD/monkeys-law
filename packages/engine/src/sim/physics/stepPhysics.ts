@@ -3,6 +3,7 @@ import {
   clampBeltRoadX,
   findBeltPillarSupport,
   isWithinBeltPlatformDepth,
+  type BeltRoadPoint,
 } from '@monkeys-law/shared';
 import { stepArenaEvents } from '../arenaEvents.js';
 import {
@@ -36,12 +37,12 @@ export function stepPhysics(world: WorldState): TickPhysicsEvents {
   const events = createEmptyTickPhysicsEvents();
   const removedEntityIds = new Set<string>();
   const isChapterRoad = world.pve?.stageStyle === 'belt_scroll';
-  const gateStartXs =
+  const gateStarts =
     isChapterRoad && world.arena.props.some((prop) => prop.kind === 'castle_gate')
-      ? new Map<string, number>()
+      ? new Map<string, BeltRoadPoint>()
       : undefined;
-  if (gateStartXs) {
-    for (const player of world.players) gateStartXs.set(player.id, player.x);
+  if (gateStarts) {
+    for (const player of world.players) gateStarts.set(player.id, { x: player.x, z: player.z });
   }
 
   // 1. Dynamic Stage Platforms, Ink Forge Lifecycle, Periodic Stage Items & Arena Events
@@ -55,7 +56,7 @@ export function stepPhysics(world: WorldState): TickPhysicsEvents {
   stepSpecialEngineZones(world, events);
 
   // 3. Step all ALIVE fighters
-  const playerBounceMult = stepAlivePlayers(world, events, gateStartXs);
+  const playerBounceMult = stepAlivePlayers(world, events, gateStarts);
 
   // 4. Resolve Active Melee & Special Hitboxes (fighters + destructible terrain & props)
   resolveActiveAttackHitboxes(world, events);
@@ -93,8 +94,16 @@ export function stepPhysics(world: WorldState): TickPhysicsEvents {
     for (const player of world.players) {
       if (player.lifecycle !== 'ALIVE') continue;
       if (isPveSquadHero(player)) clampBeltRoadX(player, world.arena.playableBounds);
-      const gateStartX = gateStartXs?.get(player.id);
-      if (gateStartX !== undefined) clampBeltGateX(player, gateStartX, world.arena.props);
+      const gateStart = gateStarts?.get(player.id);
+      if (gateStart && world.arena.beltPlane) {
+        clampBeltGateX(
+          player,
+          gateStart.x,
+          gateStart.z ?? 0,
+          world.arena.beltPlane.minZ,
+          world.arena.props,
+        );
+      }
       const supportId = player.standingPlatformId;
       if (!player.grounded || !supportId || supportId === 'belt_road_floor') continue;
       const platform = findPlatform(world, supportId);

@@ -72,7 +72,7 @@ export function paintCastleGateApproach(
   ctx.save();
   gateScale(ctx, w, h);
   const dock = (rearDepth * GATE.h) / h;
-  if (closed) paintCastleGateClosedReturn(ctx, b, dock);
+  if (closed) paintCastleGateClosedReturn(ctx, b, rearDepth, h);
   else paintCastleGateReturn(ctx, b, dock);
   ctx.fillStyle = 'rgba(35,33,29,0.24)';
   ctx.beginPath();

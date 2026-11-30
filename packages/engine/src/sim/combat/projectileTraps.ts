@@ -47,7 +47,7 @@ export function stepBoomerangFlight(
   const belt = world.arena.beltPlane;
   const dz = belt ? owner.z - (ent.z ?? 0) : 0;
   const d = Math.hypot(dx, dy, dz);
-  if (d <= owner.radius + ent.radius + 14 && !isBeltGateBetween(world, ent.x, owner.x)) {
+  if (d <= owner.radius + ent.radius + 14 && !isBeltGateBetween(world, ent, owner)) {
     // Owner catches returning boomerang -> restore +1 use up to maxUses!
     const boomDef = getWeaponDef('boomerang');
     if (owner.heldItem === 'boomerang') {
@@ -107,7 +107,7 @@ export function resolveTrapOrCrateTargetContact(
   if (!isProximityProjectile(ent.projectileKind)) return 'not_trap';
   if (
     !isWithinZLane(world, ent.z, target.z, BELT_MELEE_Z_TOLERANCE) ||
-    isBeltGateBetween(world, ent.x, target.x)
+    isBeltGateBetween(world, ent, target)
   ) {
     return 'continue';
   }

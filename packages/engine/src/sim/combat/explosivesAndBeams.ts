@@ -78,7 +78,7 @@ export function detonateBombEntity(
     const dx = victim.x - bomb.x;
     const dy = victim.y - bomb.y;
     const d = Math.hypot(dx, dy);
-    if (d > blastRadius + victim.radius || isBeltGateBetween(world, bomb.x, victim.x)) {
+    if (d > blastRadius + victim.radius || isBeltGateBetween(world, bomb, victim)) {
       continue;
     }
     const nx = d > 1e-4 ? dx / d : 0;

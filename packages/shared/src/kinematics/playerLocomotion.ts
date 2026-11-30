@@ -222,6 +222,7 @@ export function stepPlayerLocomotionTick(
 ): { readonly jumpTriggered: 'ground' | 'air' | null; readonly droppedThrough: boolean } {
   const def = getFighterDef(s.fighterId);
   const previousX = s.x;
+  const previousZ = s.z;
   if (s.coyoteTicks > 0) s.coyoteTicks -= 1;
   if (s.jumpBufferTicks > 0) s.jumpBufferTicks -= 1;
   if (s.dropThroughTicks > 0) s.dropThroughTicks -= 1;
@@ -287,7 +288,9 @@ export function stepPlayerLocomotionTick(
     arena: env.arena,
     zone: env.zone,
   });
-  if (env.arena.beltRoadProps) clampBeltGateX(s, previousX, env.arena.beltRoadProps);
+  if (env.arena.beltPlane && env.arena.beltRoadProps) {
+    clampBeltGateX(s, previousX, previousZ, env.arena.beltPlane.minZ, env.arena.beltRoadProps);
+  }
   let landedId: string | null = null;
   const r = s.radius;
   const sid = s.standingPlatformId;
@@ -322,7 +325,9 @@ export function stepPlayerLocomotionTick(
     }
   }
   if (env.arena.beltRoadBounds) clampBeltRoadX(s, env.arena.beltRoadBounds);
-  if (env.arena.beltRoadProps) clampBeltGateX(s, previousX, env.arena.beltRoadProps);
+  if (env.arena.beltPlane && env.arena.beltRoadProps) {
+    clampBeltGateX(s, previousX, previousZ, env.arena.beltPlane.minZ, env.arena.beltRoadProps);
+  }
   s.grounded = landedId !== null;
   s.standingPlatformId = landedId;
   if (landedId !== null) {

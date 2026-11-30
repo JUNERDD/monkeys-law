@@ -1,4 +1,11 @@
-export { clampBeltGateX, clampBeltRoadX } from './beltRoadBoundary.js';
+export {
+  BELT_GATE_REAR_JOIN_DEPTH,
+  clampBeltGateX,
+  clampBeltRoadX,
+  getBeltGateCenterX,
+  getBeltGateEdgeX,
+  type BeltRoadPoint,
+} from './beltRoadBoundary.js';
 export { findBeltPillarSupport } from './beltPillarContact.js';
 export { isCircleOverlappingZone } from './zoneFootprint.js';
 export { getBeltPlatformHalfDepth, isWithinBeltPlatformDepth } from './beltPlatformDepth.js';

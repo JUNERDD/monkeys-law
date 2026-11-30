@@ -46,7 +46,7 @@ export function stepPlayerVsPlayerCollisions(
       const dz = belt ? b.z - a.z : 0;
       const d = belt ? Math.hypot(dx, dy, dz) : Math.hypot(dx, dy);
       const minDist = a.radius + b.radius;
-      if (d >= minDist || isBeltGateBetween(world, a.x, b.x)) {
+      if (d >= minDist || isBeltGateBetween(world, a, b)) {
         continue;
       }
 
@@ -158,7 +158,7 @@ export function stepPlayerVsEntityCollisions(
       const reach = isPickupOrMount
         ? Math.max(p.radius + e.radius, STAGE_ITEM_PICKUP_RADIUS)
         : p.radius + e.radius;
-      if (d >= reach || isBeltGateBetween(world, p.x, e.x)) {
+      if (d >= reach || isBeltGateBetween(world, p, e)) {
         continue;
       }
 

@@ -158,6 +158,31 @@ describe('belt-scroll contact depth', () => {
     expect(world.entities).not.toContain(bolt);
   });
 
+  it('intercepts a rear-lane shot at the side wall before it reaches an enemy', () => {
+    const { world, hero, visitor } = road();
+    const gate = world.arena.props.find((prop) => prop.kind === 'castle_gate')!;
+    const z = world.arena.beltPlane!.minZ;
+    hero.x = gate.x - 220;
+    hero.z = z;
+    visitor.x = gate.x - 103;
+    visitor.z = z;
+    const shot = projectile({
+      x: gate.x - 180,
+      y: visitor.y,
+      z,
+      vx: 2500,
+      ownerPlayerId: hero.id,
+      ownerTeam: 'heroes',
+    });
+    const hp = visitor.hp;
+    world.entities.push(shot);
+    stepPhysics(world);
+    expect(visitor.hp).toBe(hp);
+    expect(gate.hp).toBeLessThan(gate.maxHp);
+    expect(shot.x).toBeCloseTo(gate.x - 156.28 - shot.radius);
+    expect(world.entities).not.toContain(shot);
+  });
+
   it('uses the earliest contact along a traveling shot even when the victim was added later', () => {
     const { world, hero, visitor } = road();
     visitor.x = 677;

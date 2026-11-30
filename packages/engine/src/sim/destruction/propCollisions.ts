@@ -44,6 +44,8 @@ function stepPlayerVsPropCollisions(
       if (!prop || detonatedIds.has(prop.id)) {
         continue;
       }
+      // Chapter gates already resolve against their full road footprint in locomotion.
+      if (prop.kind === 'castle_gate' && world.pve?.stageStyle === 'belt_scroll') continue;
       if (!isWithinZLane(world, p.z, prop.z, BELT_MELEE_Z_TOLERANCE)) {
         continue;
       }
