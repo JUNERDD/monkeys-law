@@ -19,3 +19,26 @@ export function sortBackToFront<T extends DepthPoint>(items: T[]): void {
     items[j + 1] = item;
   }
 }
+
+export function depthSortIfNeeded<T extends DepthPoint>(
+  source: readonly T[],
+  scratch: T[],
+  hasBeltPlane: boolean,
+): readonly T[] {
+  if (!hasBeltPlane || source.length <= 1) return source;
+  let hasZ = false;
+  for (let i = 0; i < source.length; i++) {
+    const z = source[i]!.z;
+    if (typeof z === 'number' && z !== 0) {
+      hasZ = true;
+      break;
+    }
+  }
+  if (!hasZ) return source;
+  scratch.length = 0;
+  for (let i = 0; i < source.length; i++) {
+    scratch.push(source[i]!);
+  }
+  sortBackToFront(scratch);
+  return scratch;
+}

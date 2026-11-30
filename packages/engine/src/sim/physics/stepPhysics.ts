@@ -1,4 +1,9 @@
-import { clampBeltGateX, clampBeltRoadX } from '@monkeys-law/shared';
+import {
+  clampBeltGateX,
+  clampBeltRoadX,
+  findBeltPillarSupport,
+  isWithinBeltPlatformDepth,
+} from '@monkeys-law/shared';
 import { stepArenaEvents } from '../arenaEvents.js';
 import {
   createEmptyTickPhysicsEvents,
@@ -20,12 +25,9 @@ import {
   stepReflectiveInkWalls,
   stepSketchSimulation,
 } from '../sketch.js';
-import { isPveSquadHero, type WorldState } from '../world.js';
-import {
-  stepEntityVsEntityCollisions,
-  stepPlayerVsEntityCollisions,
-  stepPlayerVsPlayerCollisions,
-} from './bodyCollisions.js';
+import { findPlatform, isPveSquadHero, type WorldState } from '../world.js';
+import { stepPlayerVsEntityCollisions, stepPlayerVsPlayerCollisions } from './bodyCollisions.js';
+import { stepEntityVsEntityCollisions } from './entityBodyCollisions.js';
 import { pruneRemovedEntities, stepDynamicEntities } from './entityStepping.js';
 import { stepAlivePlayers } from './playerKinematics.js';
 import { stepSpecialEngineZones, stepZoneTtls } from './zoneStepping.js';
@@ -93,6 +95,19 @@ export function stepPhysics(world: WorldState): TickPhysicsEvents {
       if (isPveSquadHero(player)) clampBeltRoadX(player, world.arena.playableBounds);
       const gateStartX = gateStartXs?.get(player.id);
       if (gateStartX !== undefined) clampBeltGateX(player, gateStartX, world.arena.props);
+      const supportId = player.standingPlatformId;
+      if (!player.grounded || !supportId || supportId === 'belt_road_floor') continue;
+      const platform = findPlatform(world, supportId);
+      const canStand = platform
+        ? platform.state !== 'broken' &&
+          isWithinBeltPlatformDepth(platform, player.z) &&
+          (platform.styleTag !== 'catwalk' ||
+            Math.abs(player.x - platform.x) <= platform.w * 0.5 + player.radius * 0.45)
+        : findBeltPillarSupport(player, player.y, world.arena.props)?.id === supportId;
+      if (!canStand) {
+        player.grounded = false;
+        player.standingPlatformId = null;
+      }
     }
   }
 

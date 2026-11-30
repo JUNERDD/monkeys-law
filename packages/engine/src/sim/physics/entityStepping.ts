@@ -1,4 +1,4 @@
-import { DT } from '@monkeys-law/shared';
+import { DT, isWithinBeltPlatformDepth } from '@monkeys-law/shared';
 import { detonateBombEntity, shatterSupplyCrateEntity, type TickPhysicsEvents } from '../combat.js';
 import { getWorldClampBounds, type WorldState } from '../world.js';
 import { advanceEntityMotion, crossedEntitySurfaceY } from './entityMotion.js';
@@ -38,6 +38,10 @@ export function stepDynamicEntities(
       continue;
     }
 
+    if (world.arena.beltPlane && e.projectileKind) {
+      e.motionStartX = e.x;
+      e.motionStartY = e.y;
+    }
     const prevEntY = e.y;
     advanceEntityMotion(world, e, bounds, modGravityYDelta);
 
@@ -56,9 +60,10 @@ export function stepDynamicEntities(
       e.projectileKind === 'supply_crate' ||
       e.projectileKind === 'thrown_weapon'
     ) {
+      const depth = world.arena.beltPlane ? (e.z ?? 0) : undefined;
       for (let pi = 0; pi < world.arena.platforms.length; pi++) {
         const plat = world.arena.platforms[pi];
-        if (!plat) continue;
+        if (!plat || !isWithinBeltPlatformDepth(plat, depth)) continue;
         const surfaceY = crossedEntitySurfaceY(plat, e, prevEntY);
         if (surfaceY !== undefined) {
           e.y = surfaceY - e.radius;

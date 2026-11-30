@@ -1,9 +1,10 @@
-import { clamp } from '@monkeys-law/shared';
+import { clamp, getBeltPlatformHalfDepth } from '@monkeys-law/shared';
 import type { PackedPlatform } from '@monkeys-law/shared';
 import type { BeltPlaneSpec, WorldBounds } from '../arena/types.js';
 import { CEL_INK } from '../arenaTheme.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import { isOutsideViewport } from '../canvasRenderUtils.js';
+import { drawBeltCatwalkSurface } from './beltCatwalkSurface.js';
 import {
   computeDamageRatio,
   isBeltCollisionFloor,
@@ -115,6 +116,7 @@ export function drawPlatformsLayer(
   maxSpriteScale?: number,
   enableLiveOverlays = true,
   beltPlane?: BeltPlaneSpec | null,
+  deferBeltCatwalks = false,
 ): void {
   const time = nowMs * 0.001;
 
@@ -127,8 +129,11 @@ export function drawPlatformsLayer(
     if (isOutsideViewport(viewport, plat.x, plat.y, plat.w * 0.6 + 64, plat.h * 0.6 + 96)) {
       continue;
     }
+    const halfDepth = beltPlane ? getBeltPlatformHalfDepth(plat) : Infinity;
+    const laneDeck = Number.isFinite(halfDepth);
+    if (laneDeck && deferBeltCatwalks) continue;
     ctx.save();
-    ctx.translate(plat.x, plat.y);
+    ctx.translate(plat.x, plat.y + (laneDeck ? halfDepth : 0));
     if (plat.tilt && Math.abs(plat.tilt) > 0.0005) {
       ctx.rotate(plat.tilt);
     }
@@ -242,6 +247,8 @@ export function drawPlatformsLayer(
         );
         break;
     }
+
+    if (laneDeck) drawBeltCatwalkSurface(ctx, plat, halfDepth, pixelScale, maxSpriteScale);
 
     // Overlay fracture cracks & compact HP crack bar on any damaged destructible platform
     if (

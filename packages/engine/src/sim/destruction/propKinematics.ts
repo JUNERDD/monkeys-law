@@ -1,4 +1,10 @@
-import { DT, TERMINAL_SPEED, clamp, clampVector2D } from '@monkeys-law/shared';
+import {
+  DT,
+  TERMINAL_SPEED,
+  clamp,
+  clampVector2D,
+  isWithinBeltPlatformDepth,
+} from '@monkeys-law/shared';
 import { getLavaCauldronHalfWidth } from '../combat.js';
 import { onPvePropDestroyed } from '../pve.js';
 import {
@@ -33,10 +39,11 @@ function resolvePropPlatforms(
   const hh = prop.h * 0.5;
   let landedPlatform: PlatformState | null = null;
   let launchedByFixture = false;
+  const depth = world.arena.beltPlane ? (prop.z ?? 0) : undefined;
 
   for (let i = 0; i < world.arena.platforms.length; i++) {
     const plat = world.arena.platforms[i];
-    if (!plat || plat.state === 'broken') {
+    if (!plat || plat.state === 'broken' || !isWithinBeltPlatformDepth(plat, depth)) {
       continue;
     }
 

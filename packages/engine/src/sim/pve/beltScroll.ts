@@ -39,6 +39,15 @@ export function isWithinZLane(
   return !world.arena.beltPlane || Math.abs((zA ?? 0) - (zB ?? 0)) <= tolerance;
 }
 
+export function isBeltGateBetween(world: WorldState, fromX: number, toX: number): boolean {
+  if (world.pve?.stageStyle !== 'belt_scroll' || fromX === toX) return false;
+  const left = Math.min(fromX, toX);
+  const right = Math.max(fromX, toX);
+  return world.arena.props.some(
+    (prop) => prop.kind === 'castle_gate' && prop.hp > 0 && left < prop.x && prop.x < right,
+  );
+}
+
 function makeBeltPlatform(
   id: string,
   x: number,

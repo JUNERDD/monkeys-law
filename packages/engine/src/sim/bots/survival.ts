@@ -62,7 +62,7 @@ export function tryOffStageRecovery(
 ): PlayerInput | null {
   const dropCheckRange = Math.max(360, (ctx.pb.bottom - ctx.pb.top) * 0.35);
   const deepDeckThreshold = Math.max(420, ctx.pb.bottom - 120);
-  const groundBelow = findPlatformBelow(world, bot.x, bot.y + bot.radius, dropCheckRange);
+  const groundBelow = findPlatformBelow(world, bot.x, bot.y + bot.radius, dropCheckRange, bot.z);
   const nearLava = world.arena.lavaY !== null && bot.y + bot.radius > world.arena.lavaY - 125;
   const offStage =
     !bot.grounded &&

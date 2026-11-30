@@ -5,6 +5,7 @@ import {
   getEnemyArchetype,
   getFighterDef,
   getWeaponDef,
+  isWithinBeltPlatformDepth,
 } from '@monkeys-law/shared';
 import type { MapPickupKind } from '@monkeys-law/shared';
 import { getLandablePlatforms, getPlatformSurfaceYAtX } from '../maps.js';
@@ -92,9 +93,11 @@ export function findPlatformBelow(
   x: number,
   y: number,
   maxDrop: number,
+  z?: number,
 ): PlatformState | null {
   let best: PlatformState | null = null;
   let bestTop = Number.POSITIVE_INFINITY;
+  const depth = world.arena.beltPlane ? (z ?? 0) : undefined;
   for (let i = 0; i < world.arena.platforms.length; i++) {
     const plat = world.arena.platforms[i];
     if (
@@ -102,7 +105,8 @@ export function findPlatformBelow(
       plat.state === 'broken' ||
       plat.kind === 'bumper' ||
       plat.kind === 'spring' ||
-      plat.kind === 'breakable_wall'
+      plat.kind === 'breakable_wall' ||
+      !isWithinBeltPlatformDepth(plat, depth)
     ) {
       continue;
     }

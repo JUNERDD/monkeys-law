@@ -1,6 +1,6 @@
 import type { PackedEntity, PackedPlayer, PackedProp, ServerSnapshot } from '@monkeys-law/shared';
 import { prepareCastleGatePass } from '../props/castleGatePass.js';
-import { sortBackToFront } from '../depthOrder.js';
+import { depthSortIfNeeded } from '../depthOrder.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
 import { drawEventOrModZone } from '../eventDraw.js';
 import { drawPlayersLayer } from '../mascotDraw.js';
@@ -21,6 +21,7 @@ import {
 import type { ArenaCamera } from './arenaCamera.js';
 import type { ArenaLoreLayers } from './arenaLoreLayers.js';
 import type { ArenaSensoryState } from './arenaSensoryState.js';
+import { prepareBeltCatwalkPass } from './beltCatwalkPass.js';
 import { drawBeltObjectiveMarker } from './beltObjectiveMarker.js';
 import { drawActiveCourtyardWeld } from '../cutscene/stageGlitchOverlay.js';
 import { drawBeltWorldMidWall } from './beltBiomePanorama.js';
@@ -43,29 +44,6 @@ const ZERO_SHAKE = { shakeX: 0, shakeY: 0 } as const;
 const ZERO_IMPULSE = { x: 0, y: 0 } as const;
 const scratchSortedProps: PackedProp[] = [];
 const scratchSortedEntities: PackedEntity[] = [];
-
-function depthSortIfNeeded<T extends { readonly y: number; readonly z?: number }>(
-  source: readonly T[],
-  scratch: T[],
-  hasBeltPlane: boolean,
-): readonly T[] {
-  if (!hasBeltPlane || source.length <= 1) return source;
-  let hasZ = false;
-  for (let i = 0; i < source.length; i++) {
-    const z = source[i]!.z;
-    if (typeof z === 'number' && z !== 0) {
-      hasZ = true;
-      break;
-    }
-  }
-  if (!hasZ) return source;
-  scratch.length = 0;
-  for (let i = 0; i < source.length; i++) {
-    scratch.push(source[i]!);
-  }
-  sortBackToFront(scratch);
-  return scratch;
-}
 
 export interface ArenaRenderPassInput {
   readonly ctx: CanvasRenderingContext2D;
@@ -186,6 +164,7 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     profile.spriteCacheMaxScale,
     profile.tier !== 'low',
     beltPlane,
+    hasBeltPlane,
   );
   groundDecals.draw(ctx, viewport);
   for (let i = 0; i < zones.length; i++) {
@@ -211,6 +190,18 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
   const gatePass = hasBeltPlane
     ? prepareCastleGatePass(ctx, frame, theme, viewport, nowMs, maxSpriteScale)
     : undefined;
+  const sceneryPass = prepareBeltCatwalkPass(
+    ctx,
+    arena.platforms,
+    theme,
+    viewport,
+    beltPlane,
+    nowMs,
+    dpr * camera.activeScale,
+    maxSpriteScale,
+    profile.tier !== 'low',
+    gatePass,
+  );
   drawPropsLayer(
     ctx,
     orderedProps,
@@ -254,9 +245,9 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     isCycle2,
     reducedMotion,
     frame.pveState,
-    gatePass,
+    sceneryPass,
   );
-  gatePass?.(Infinity);
+  sceneryPass?.(Infinity);
   if (!isAttractMode) loreLayers?.drawWorldTownFront(ctx, frame, viewport, maxSpriteScale);
   const visible = camera.getWorldViewportBounds(0);
   koDirector.draw(ctx, nowMs, viewport, visible);

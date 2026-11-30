@@ -45,7 +45,7 @@ export function tryCourierFlee(
     moveX = nearestHero.x >= bot.x ? 1 : -1;
   }
   if (bot.grounded && moveX !== 0) {
-    const ahead = findPlatformBelow(world, bot.x + moveX * 56, bot.y + bot.radius, 140);
+    const ahead = findPlatformBelow(world, bot.x + moveX * 56, bot.y + bot.radius, 140, bot.z);
     if (!ahead) {
       moveX = -moveX;
     }
@@ -96,9 +96,9 @@ export function tryMimicFlee(
   let attack = false;
 
   if (bot.grounded && moveX !== 0) {
-    const ahead = findPlatformBelow(world, bot.x + moveX * 58, bot.y + bot.radius, 150);
+    const ahead = findPlatformBelow(world, bot.x + moveX * 58, bot.y + bot.radius, 150, bot.z);
     if (!ahead) {
-      const farther = findPlatformBelow(world, bot.x + moveX * 175, bot.y + bot.radius, 240);
+      const farther = findPlatformBelow(world, bot.x + moveX * 175, bot.y + bot.radius, 240, bot.z);
       if (farther && !bot.prevJump) {
         jump = true;
       } else {

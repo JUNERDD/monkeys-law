@@ -8,7 +8,7 @@ import {
   type AttackSpec,
 } from '@monkeys-law/shared';
 import { triggerCrumblingPlatform } from '../maps.js';
-import { BELT_MELEE_Z_TOLERANCE, isWithinZLane } from '../pve/beltScroll.js';
+import { BELT_MELEE_Z_TOLERANCE, isBeltGateBetween, isWithinZLane } from '../pve/beltScroll.js';
 import { areHostileCombatants, type PlayerState, type WorldState } from '../world.js';
 import type { ResolvedHitbox, TickPhysicsEvents } from './combatTypes.js';
 import { applyCombatHit } from './hitResolution.js';
@@ -266,7 +266,7 @@ export function resolveActiveAttackHitboxes(world: WorldState, events: TickPhysi
         }
 
         const d = Math.hypot(victim.x - hitbox.cx, victim.y - hitbox.cy);
-        if (d > hitbox.radius + victim.radius) {
+        if (d > hitbox.radius + victim.radius || isBeltGateBetween(world, attacker.x, victim.x)) {
           continue;
         }
 

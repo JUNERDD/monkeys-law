@@ -1,4 +1,7 @@
+export { clampBeltGateX, clampBeltRoadX } from './beltRoadBoundary.js';
+export { findBeltPillarSupport } from './beltPillarContact.js';
 export { isCircleOverlappingZone } from './zoneFootprint.js';
+export { getBeltPlatformHalfDepth, isWithinBeltPlatformDepth } from './beltPlatformDepth.js';
 export {
   getEventColumnEmissionOffset,
   getEventColumnSurfaceOffset,
@@ -26,8 +29,6 @@ export {
 export {
   MOVE_INPUT_DEADZONE,
   applyStandingPlatformCarry,
-  clampBeltGateX,
-  clampBeltRoadX,
   isLocomotionActionBusy,
   normalizeMoveStick,
   resolveEffectiveMoveAxes,

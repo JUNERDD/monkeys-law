@@ -1,14 +1,16 @@
 import {
+  BELT_MELEE_Z_TOLERANCE,
   COYOTE_TICKS,
   DT,
   clamp,
   computeBumperContact,
   createMutablePlatformAabb,
   fillPlatformAabb,
+  findBeltPillarSupport,
   getFighterDef,
   getPlatformSurfaceYAtX,
   isSpringContact,
-  normalize2D,
+  isWithinBeltPlatformDepth,
   resolveWorldClampBounds,
   stepPlayerLocomotionTick,
 } from '@monkeys-law/shared';
@@ -18,11 +20,13 @@ import type {
   LocomotionTickInput,
   PackedPlatform,
   PackedPlayer,
-  PackedZone,
   PlayerActionState,
   ServerSnapshot,
 } from '@monkeys-law/shared';
 import type { LocalFeedbackState } from '../arena/localInputFeedbackTracker.js';
+import { computeZoneLocomotionInfluence, type ZoneLocomotionInfluence } from './predictionZones.js';
+
+export { computeZoneLocomotionInfluence, type ZoneLocomotionInfluence };
 
 export const TELEPORT_SNAP_THRESHOLD = 140;
 
@@ -46,13 +50,6 @@ export interface PlayerDiscontinuitySnapshot {
   readonly stocks: number;
   readonly x: number;
   readonly y: number;
-}
-export interface ZoneLocomotionInfluence {
-  readonly speedMult: number;
-  readonly frictionMult: number;
-  readonly forceX: number;
-  readonly forceY: number;
-  readonly touchesBouncy: boolean;
 }
 export interface LocalJumpFeedbackContext {
   readonly player: PackedPlayer;
@@ -117,13 +114,20 @@ export function findStandingPlatform(
   y: number,
   radius: number,
   platforms: readonly PackedPlatform[],
+  depth?: number,
 ): PackedPlatform | null {
   let best: PackedPlatform | null = null;
   let bestDist = 15;
   const footY = y + radius;
   for (let i = 0; i < platforms.length; i++) {
     const plat = platforms[i];
-    if (!plat || plat.state === 'broken' || plat.kind === 'bumper' || plat.kind === 'spring')
+    if (
+      !plat ||
+      plat.state === 'broken' ||
+      plat.kind === 'bumper' ||
+      plat.kind === 'spring' ||
+      !isWithinBeltPlatformDepth(plat, depth)
+    )
       continue;
     const box = fillPlatformAabb(plat, PROBE_AABB);
     if (x + radius * 0.45 < box.left || x - radius * 0.45 > box.right) continue;
@@ -160,63 +164,6 @@ export function overlapsFixturePlatform(
     }
   }
   return false;
-}
-
-export function computeZoneLocomotionInfluence(
-  x: number,
-  y: number,
-  radius: number,
-  zones: readonly PackedZone[],
-): ZoneLocomotionInfluence {
-  let speedMult = 1;
-  let frictionMult = 1;
-  let forceX = 0;
-  let forceY = 0;
-  let touchesBouncy = false;
-  for (let i = 0; i < zones.length; i++) {
-    const z = zones[i];
-    if (!z || z.phase === 'telegraph') continue;
-    const overlaps =
-      (z.shape === 'rect' || z.shape === 'beam' || z.shape === 'column') &&
-      z.w !== undefined &&
-      z.h !== undefined
-        ? Math.abs(x - z.x) <= z.w * 0.5 + radius && Math.abs(y - z.y) <= z.h * 0.5 + radius
-        : Math.hypot(x - z.x, y - z.y) <= z.radius + radius * 0.25;
-    if (!overlaps) continue;
-    if (z.effect === 'bouncy') {
-      touchesBouncy = true;
-      continue;
-    }
-    if (z.visualKind === 'acid_pool' || z.visualKind === 'blossom_vortex') continue;
-    const dx = x - z.x;
-    const dy = y - z.y;
-    const d = Math.hypot(dx, dy);
-    if (z.effect === 'ice') frictionMult *= 0.12;
-    else if (z.effect === 'sticky') {
-      speedMult *= 0.45;
-      frictionMult *= 2.4;
-    } else if (z.effect === 'speed') {
-      speedMult *=
-        z.visualKind === 'overdrive_beacon'
-          ? 1.25
-          : clamp(1 + Math.abs(z.strength) / 350, 1.3, 2.2);
-    } else if (z.effect === 'gravity' && d > 4) {
-      forceX += (-dx / d) * z.strength * 2.5;
-      forceY += (-dy / d) * z.strength * 2.5;
-    } else if (
-      z.effect === 'repel' ||
-      (z.effect === 'custom' &&
-        (z.visualKind === 'wind_tunnel' || z.dirX !== undefined || z.dirY !== undefined))
-    ) {
-      const hasDir = z.visualKind === 'wind_tunnel' || z.dirX !== undefined || z.dirY !== undefined;
-      const dir = hasDir ? normalize2D(z.dirX ?? 1, z.dirY ?? 0) : null;
-      const ux = dir ? (dir.length > 1e-4 ? dir.x : 1) : d > 1e-4 ? dx / d : 1;
-      const uy = dir ? (dir.length > 1e-4 ? dir.y : 0) : d > 1e-4 ? dy / d : 0;
-      forceX += ux * z.strength * 2.5;
-      forceY += uy * z.strength * 2.5;
-    }
-  }
-  return { speedMult, frictionMult, forceX, forceY, touchesBouncy };
 }
 
 export function buildPredictionStepEnv(
@@ -267,6 +214,16 @@ export function shouldYieldLocalPrediction(
     (Math.abs(standingPlat.vx) > 1 ||
       Math.abs(standingPlat.vy) > 1 ||
       Math.abs(standingPlat.tilt ?? 0) > 1e-4);
+  const nearBeltPillarSide =
+    snap.arena.beltPlane !== undefined &&
+    snap.arena.props.some(
+      (prop) =>
+        prop.kind === 'pillar' &&
+        Math.abs(p.x - prop.x) <= prop.w * 0.5 + p.radius + 20 &&
+        Math.abs((p.z ?? 0) - (prop.z ?? 0)) <= BELT_MELEE_Z_TOLERANCE + 12 &&
+        p.y > prop.y - prop.h * 0.5 &&
+        p.y - p.radius < prop.y + prop.h * 0.5,
+    );
   return (
     (snap.phase !== 'ROUND_ACTIVE' && snap.phase !== 'LOBBY_WARMUP') ||
     p.lastAckSeq === undefined ||
@@ -276,6 +233,7 @@ export function shouldYieldLocalPrediction(
     p.mountKind !== undefined ||
     zoneInf.touchesBouncy ||
     standingMoving ||
+    nearBeltPillarSide ||
     overlapsFixturePlatform(p.x, p.y, p.radius, snap.arena.platforms) ||
     nowMs < divergenceYieldUntilMs
   );
@@ -286,6 +244,7 @@ export function createAnchoredLocomotionState(
   standingPlat: PackedPlatform | null,
   m: SlotPostSnapshot | null,
   authTimers?: { readonly coyoteTicks: number; readonly dropThroughTicks: number },
+  beltProps?: ServerSnapshot['arena']['props'],
 ): LocomotionPlayerState {
   const def = getFighterDef(p.fighterId);
   return {
@@ -300,7 +259,9 @@ export function createAnchoredLocomotionState(
     radius: p.radius,
     facing: p.facing,
     grounded: p.grounded,
-    standingPlatformId: standingPlat?.id ?? null,
+    standingPlatformId:
+      standingPlat?.id ??
+      (p.grounded && beltProps ? (findBeltPillarSupport(p, p.y, beltProps)?.id ?? null) : null),
     coyoteTicks: p.grounded ? COYOTE_TICKS : (m?.coyoteTicks ?? authTimers?.coyoteTicks ?? 0),
     jumpBufferTicks: m?.jumpBufferTicks ?? 0,
     jumpsLeft: p.jumpsLeft,

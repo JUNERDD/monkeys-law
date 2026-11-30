@@ -51,6 +51,8 @@ function stepPlayerVsPropCollisions(
       const right = prop.x + prop.w * 0.5;
       const top = prop.y - prop.h * 0.5;
       const bottom = prop.y + prop.h * 0.5;
+      // The belt pillar cap is resolved together with the other vertical supports.
+      if (world.arena.beltPlane && prop.kind === 'pillar' && p.y <= top) continue;
       const closestX = clamp(p.x, left, right);
       const closestY = clamp(p.y, top, bottom);
       const dx = p.x - closestX;

@@ -10,7 +10,9 @@ import {
   clamp,
   clampBeltGateX,
   clampVector2D,
+  findBeltPillarSupport,
   getFighterDef,
+  isWithinBeltPlatformDepth,
   resolveEffectiveMoveAxes,
   stepPlayerKinematicsBody,
 } from '@monkeys-law/shared';
@@ -150,12 +152,19 @@ export function stepAlivePlayers(
     // Carry fighter with standing moving / conveyor platform
     if (p.grounded && p.standingPlatformId) {
       const standingPlat = findPlatform(world, p.standingPlatformId);
-      if (standingPlat && standingPlat.state !== 'broken') {
+      if (
+        standingPlat &&
+        standingPlat.state !== 'broken' &&
+        isWithinBeltPlatformDepth(standingPlat, world.arena.beltPlane ? p.z : undefined)
+      ) {
         applyStandingPlatformCarry(p, standingPlat);
         if (standingPlat.kind === 'crumbling') {
           triggerCrumblingPlatform(world, standingPlat);
         }
-      } else {
+      } else if (
+        !world.arena.beltPlane ||
+        findBeltPillarSupport(p, p.y, world.arena.props)?.id !== p.standingPlatformId
+      ) {
         p.grounded = false;
         p.standingPlatformId = null;
       }
