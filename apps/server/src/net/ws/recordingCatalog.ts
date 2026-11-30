@@ -4,6 +4,7 @@ export type Recording = {
   slug: string;
   cell: number;
   duration: number;
+  mediaVersion?: number;
   audio?: true;
   kind: 'journey' | 'arena' | 'campaign';
   title: Bilingual;
@@ -56,7 +57,8 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'kingdom-map',
     cell: 4,
-    duration: 7.96,
+    duration: 7.97,
+    mediaVersion: 6,
     title: ['The kingdom map', '碎冠王国全图'],
     caption: [
       'Select Oakhaven on the expedition map, zoom in and trace the routes into the surrounding kingdom.',
@@ -83,7 +85,8 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'river-boarding',
     cell: 8,
-    duration: 10.17,
+    duration: 9.17,
+    mediaVersion: 6,
     title: ['Thieves River Rapids', '盗贼急流漂筏'],
     caption: [
       'The fighter jumps across the raft as goblins close in from both sides.',
@@ -96,7 +99,8 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'paw-verdict',
     cell: 11,
-    duration: 9.42,
+    duration: 9.1,
+    mediaVersion: 6,
     title: ['The Paw’s ruling', '猴爪裁决'],
     caption: [
       'A fighter asks for moon gravity. The Paw turns its rule cards over before the next round.',
@@ -109,7 +113,8 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'bamboo-break',
     cell: 2,
-    duration: 7.29,
+    duration: 7.3,
+    mediaVersion: 6,
     title: ['Whispering Bamboo', '听风翠竹圣境'],
     caption: [
       'Fighters trade places across the bridge and leap between stone ledges deep in the bamboo grove.',
@@ -150,7 +155,8 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'spirit-armory',
     cell: 12,
-    duration: 8.04,
+    duration: 8.03,
+    mediaVersion: 6,
     title: ['Spirit armory', '灵伴军械库'],
     caption: [
       'Open the expedition armory and browse weapons, spirit companions and supplies.',
@@ -177,6 +183,7 @@ export const recordings: readonly Recording[] = [
     slug: 'oakhaven-smithy',
     cell: 6,
     duration: 8.75,
+    mediaVersion: 6,
     title: ['Gorim’s smithy', '戈林的锻坊'],
     caption: [
       'Bramble walks east through Oakhaven past the townsfolk toward Gorim’s open-air anvil.',
@@ -189,7 +196,8 @@ export const recordings: readonly Recording[] = [
   {
     slug: 'sky-citadel',
     cell: 9,
-    duration: 10.17,
+    duration: 9.17,
+    mediaVersion: 6,
     title: ['Tempest over Sky Citadel', '天空圣殿的狂岚'],
     caption: [
       'Raiders close in among the open arches of the floating citadel.',
@@ -203,10 +211,11 @@ export const recordings: readonly Recording[] = [
     slug: 'arcade-hammer',
     cell: 5,
     duration: 6.25,
+    mediaVersion: 6,
     title: ['Neon Arcade', '霓虹街机顶'],
     caption: [
-      'Four rivals brawl on the Neon Arcade rooftops. An aerial spike lands above the main platform and lightning sweeps the arena.',
-      '四名斗士在霓虹街机顶交手，空中扣杀落向平台，雷柱随后扫过擂台。',
+      'Four rivals clash across the Neon Arcade rooftops as lightning sweeps the platforms.',
+      '四名斗士在霓虹街机顶的浮台间交锋，雷柱扫过擂台。',
     ],
     place: ['Neon Arcade', '霓虹街机顶'],
     mode: ['Four-fighter free-for-all', '四人混战'],
@@ -216,10 +225,11 @@ export const recordings: readonly Recording[] = [
     slug: 'frost-lightning',
     cell: 7,
     duration: 7.5,
+    mediaVersion: 6,
     title: ['Crossfire on the ice', '冰原交锋'],
     caption: [
-      'Bolts of lightning cut across the glacier as the fighters clear a wave under a shower of green projectiles.',
-      '雷光劈过冰面，斗士在绿色弹雨中迎击守军，清理这一波敌人。',
+      'Volt Bean fires repeated lightning strikes at the glacier’s defenders.',
+      '电光豆在冰川上迎击守军，雷光接连划过冰面。',
     ],
     place: ['Frostpeak Glacier', '霜峰冰川'],
     mode: ['Enemy wave', '战役遭遇战'],

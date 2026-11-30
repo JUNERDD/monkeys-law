@@ -1,5 +1,5 @@
 import { reelGeometry, wrap } from './reel-geometry.js?v=13';
-import { createReelFilm, emitReel, watchReel } from './reel-film.js?v=11';
+import { createReelFilm, emitReel, watchReel } from './reel-film.js?v=12';
 import { createReelRenderer } from './reel-gl.js?v=1';
 import { centeredPosition, createReelMotion } from './reel-motion.js?v=9';
 
