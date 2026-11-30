@@ -6,24 +6,29 @@ fail() {
   exit 1
 }
 
+# Only the signer subprocess receives the private key.
+desktop_release_private_pem=${DESKTOP_UPDATE_PRIVATE_KEY:-}
+unset DESKTOP_UPDATE_PRIVATE_KEY
 repo=${GITHUB_REPOSITORY:?}
 version=$(node -p "require('./apps/desktop/package.json').version")
 tag="v$version"
 prefix="Monkeys-Law-$version"
 names=("$prefix-mac-arm64.dmg" "$prefix-win-x64.exe" "$prefix-linux-amd64.deb")
+sidecar=desktop-update-signatures.json
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
 release=$(gh api --paginate "repos/$repo/releases?per_page=100" |
   jq -c --arg tag "$tag" '.[] | select(.tag_name == $tag)')
 
 if [[ -n "$release" ]]; then
   if [[ $(jq -r '.draft' <<<"$release") == false ]]; then
-    for name in "${names[@]}"; do
-      jq -e --arg name "$name" 'any(.assets[]; .name == $name and .state == "uploaded" and .size > 0)' \
-        <<<"$release" >/dev/null || fail "Published release $tag is missing $name."
-    done
-    echo "All three installers are already published under $tag."
+    unset desktop_release_private_pem
+    printf '%s\n' "$release" > "$stage/release.json"
+    node scripts/desktop-release-signatures.mjs verify "$stage/release.json" > "$stage/expected.json"
+    echo "Verified the three published installers for $tag."
     if [[ -n "${GITHUB_OUTPUT:-}" && $(jq -r '.prerelease' <<<"$release") == false ]]; then
       if ! curl --fail --silent --show-error --max-time 10 https://downloads.monkeyslaw.cc/latest.json |
-        jq -e --arg tag "$tag" '.tag == $tag' >/dev/null; then
+        jq -e --slurpfile expected "$stage/expected.json" '. == $expected[0]' >/dev/null; then
         echo 'needs_mirror=true' >> "$GITHUB_OUTPUT"
       fi
     fi
@@ -41,8 +46,6 @@ if [[ -n "$tag_ref" ]]; then
   [[ "$tag_commit" == "${GITHUB_SHA:?}" ]] || fail "$ref already points to $tag_commit."
 fi
 
-stage=$(mktemp -d)
-trap 'rm -rf -- "$stage"' EXIT
 gh run download "${GITHUB_RUN_ID:?}" --repo "$repo" --pattern 'desktop-*' --dir "$stage"
 files=()
 for name in "${names[@]}"; do
@@ -50,6 +53,10 @@ for name in "${names[@]}"; do
   [[ ${#matches[@]} -eq 1 && -s "${matches[0]}" ]] || fail "Expected one nonempty $name."
   files+=("${matches[0]}")
 done
+DESKTOP_UPDATE_PRIVATE_KEY="$desktop_release_private_pem" node scripts/desktop-release-signatures.mjs \
+  sign "$version" "$stage/$sidecar" "${files[@]}"
+unset desktop_release_private_pem
+files+=("$stage/$sidecar")
 
 if [[ -z "$release" ]]; then
   prerelease=false

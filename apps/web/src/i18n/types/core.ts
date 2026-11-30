@@ -183,11 +183,16 @@ export interface CoreMessages {
     readonly check: string;
     readonly checking: string;
     readonly current: string;
-    readonly available: (version: string) => string;
     readonly checkFailed: string;
-    readonly download: string;
-    readonly downloadVersion: (version: string) => string;
-    readonly openFailed: string;
+    readonly downloading: (version: string, percent: number) => string;
+    readonly progress: string;
+    readonly downloadFailed: string;
+    readonly retryDownload: string;
+    readonly ready: (version: string) => string;
+    readonly restart: string;
+    readonly installing: string;
+    readonly installFailed: string;
+    readonly moveApp: string;
   };
   readonly graphics: {
     readonly sectionTitle: string;

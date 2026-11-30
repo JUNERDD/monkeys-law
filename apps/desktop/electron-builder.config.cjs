@@ -8,6 +8,12 @@ module.exports = {
     'installedFile.mjs',
     'desktopUpdates.mjs',
     'releaseTargets.mjs',
+    'updateFeed.mjs',
+    'updateCache.mjs',
+    'updateSignature.mjs',
+    'update-public-key.pem',
+    'installMac.mjs',
+    'installPackage.mjs',
     'updateIpc.mjs',
     'updatesPreload.cjs',
   ],
@@ -28,16 +34,32 @@ module.exports = {
     },
   ],
   icon: '../web/public/art/brand/icon-512.png',
+  beforePack: async ({ electronPlatformName }) => {
+    if (electronPlatformName === 'darwin') {
+      const { buildMacHelper } = await import('./native/buildMacHelper.mjs');
+      await buildMacHelper();
+    }
+  },
   mac: {
     target: 'dmg',
     category: 'public.app-category.action-games',
     identity: process.env.CSC_NAME || (process.env.CSC_LINK ? undefined : '-'),
+    extraResources: [
+      {
+        from: 'node_modules/.cache/monkeys-law-native/monkeys-law-updater',
+        to: 'monkeys-law-updater',
+      },
+    ],
   },
   win: {
     target: 'nsis',
   },
   linux: {
     target: 'deb',
+    extraResources: [
+      { from: 'native/install-deb', to: 'install-deb' },
+      { from: 'update-public-key.pem', to: 'update-public-key.pem' },
+    ],
     category: 'Game',
     executableName: 'monkeys-law',
     syncDesktopName: true,
@@ -45,6 +67,8 @@ module.exports = {
   },
   deb: {
     packageName: 'monkeys-law',
+    // Append the updater dependencies to electron-builder's runtime library list.
+    fpm: ['--depends', 'pkexec | policykit-1', '--depends', 'openssl (>= 3.0.0)'],
     maintainer: "Monkey's Law contributors <JUNERDD@users.noreply.github.com>",
   },
 };

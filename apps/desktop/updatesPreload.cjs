@@ -11,6 +11,6 @@ if (process.isMainFrame) {
       };
     },
     check: () => ipcRenderer.send('updates:check'),
-    openDownload: () => ipcRenderer.invoke('updates:download'),
+    install: (version, locale) => ipcRenderer.invoke('updates:install', version, locale),
   });
 }

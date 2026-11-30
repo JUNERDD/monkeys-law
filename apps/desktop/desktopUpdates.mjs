@@ -1,103 +1,139 @@
-import semver from 'semver';
-import { DOWNLOAD_ORIGIN, STABLE_VERSION, versionedInstaller } from './releaseTargets.mjs';
+import { discardUpdate, restoreUpdate, stageUpdate, verifyFile } from './updateCache.mjs';
+import { readManifest, selectUpdate } from './updateFeed.mjs';
+import { verifyInstallerSignature } from './updateSignature.mjs';
 
 const CHECK_INTERVAL = 60 * 60 * 1000;
-const MAX_MANIFEST_BYTES = 16 * 1024;
 
-async function readManifest(request, signal) {
-  const response = await request(`${DOWNLOAD_ORIGIN}/latest.json`, {
-    bypassCustomProtocolHandlers: true,
-    credentials: 'omit',
-    redirect: 'error',
-    headers: { Accept: 'application/json' },
-    signal,
-  });
-  try {
-    if (
-      response.status !== 200 ||
-      response.redirected ||
-      response.headers.get('content-type')?.split(';')[0] !== 'application/json' ||
-      !response.body
-    ) {
-      throw new Error('The update manifest is unavailable.');
-    }
-    if (Number(response.headers.get('content-length')) > MAX_MANIFEST_BYTES) {
-      throw new Error('The update manifest is too large.');
-    }
-    const chunks = [];
-    let size = 0;
-    for await (const chunk of response.body) {
-      size += chunk.length;
-      if (size > MAX_MANIFEST_BYTES) throw new Error('The update manifest is too large.');
-      chunks.push(chunk);
-    }
-    return JSON.parse(Buffer.concat(chunks, size).toString('utf8'));
-  } finally {
-    await response.body?.cancel().catch(() => {});
+export function startUpdateChecks({
+  currentVersion,
+  target,
+  publicKey,
+  directory,
+  request,
+  install,
+  onStatus,
+}) {
+  const selection = { currentVersion, target, publicKey };
+  const lifetime = new AbortController();
+  let status = { state: 'idle', currentVersion, availableVersion: null, percent: 0 };
+  let staged;
+  let checking;
+  let installing;
+  let restored = false;
+  let timer = schedule(4000);
+
+  function schedule(delay) {
+    const timeout = setTimeout(check, delay);
+    timeout.unref();
+    return timeout;
   }
-}
 
-function availableVersion(manifest, currentVersion, target) {
-  const version = manifest?.version;
-  if (
-    typeof version !== 'string' ||
-    !STABLE_VERSION.test(version) ||
-    semver.valid(version) !== version ||
-    manifest.tag !== `v${version}`
-  ) {
-    throw new Error('Invalid stable release.');
-  }
-  const installer = manifest.installers?.[target.key];
-  const expected = versionedInstaller(version, target);
-  if (
-    installer?.name !== expected.name ||
-    installer.url !== expected.url ||
-    !Number.isSafeInteger(installer.bytes) ||
-    installer.bytes < 1 ||
-    !/^[a-f0-9]{64}$/.test(installer.sha256)
-  ) {
-    throw new Error('The release has no matching installer.');
-  }
-  return semver.gt(version, currentVersion) ? version : null;
-}
-
-export function startUpdateChecks({ currentVersion, target, request, openExternal, onStatus }) {
-  let status = { state: 'idle', currentVersion, availableVersion: null };
-  let stopped = false;
-  let active;
-  let pending;
-  // Let the first game window load independently of the update service.
-  let timer = setTimeout(check, 4000);
-  timer.unref();
-
-  function publish(state, version = null) {
-    status = { state, currentVersion, availableVersion: version };
+  function publish(state, version = null, percent = 0) {
+    if (lifetime.signal.aborted) return;
+    status = { state, currentVersion, availableVersion: version, percent };
     onStatus(status);
   }
 
-  function check() {
-    if (stopped || pending) return pending;
-    clearTimeout(timer);
-    active = new AbortController();
-    const signal = AbortSignal.any([active.signal, AbortSignal.timeout(10_000)]);
-    publish('checking');
-    pending = readManifest(request, signal)
-      .then((manifest) => {
-        const version = availableVersion(manifest, currentVersion, target);
-        if (!stopped) publish(version ? 'available' : 'current', version);
-      })
-      .catch(() => {
-        if (!stopped) publish('error');
-      })
-      .finally(() => {
-        active = undefined;
-        pending = undefined;
-        if (!stopped) {
-          timer = setTimeout(check, CHECK_INTERVAL);
-          timer.unref();
+  async function refresh() {
+    if (!restored) {
+      restored = true;
+      staged = await restoreUpdate(directory, selection, lifetime.signal);
+      if (staged) publish('ready', staged.version);
+    }
+    if (!staged) publish('checking');
+    let update;
+    try {
+      const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(10_000)]);
+      const manifest = await readManifest(request, signal);
+      // A visible confirmation owns the exact staged release until the player answers.
+      if (installing || status.state === 'installing' || lifetime.signal.aborted) return;
+      update = selectUpdate(manifest, selection);
+      if (staged && update?.sha256 === staged.sha256 && update.version === staged.version) return;
+      if (!update) {
+        if (staged) {
+          // An authenticated current release can withdraw an offer. Legacy unsigned feeds cannot.
+          if (
+            !verifyInstallerSignature(
+              manifest.version,
+              target,
+              manifest.installers?.[target.key],
+              publicKey,
+            )
+          )
+            return;
+          staged = undefined;
+          await discardUpdate(directory);
         }
+        publish('current');
+        return;
+      }
+      publish('downloading', update.version);
+      if (staged) {
+        staged = undefined;
+        await discardUpdate(directory);
+      }
+      await stageUpdate({
+        directory,
+        update,
+        manifest,
+        request,
+        signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(30 * 60 * 1000)]),
+        onProgress: (percent) => publish('downloading', update.version, percent),
       });
-    return pending;
+      staged = update;
+      publish('ready', update.version);
+    } catch {
+      if (installing || status.state === 'installing') return;
+      if (staged) publish('ready', staged.version);
+      else if (update) publish('downloadError', update.version);
+      else publish('error');
+    }
+  }
+
+  function check() {
+    if (lifetime.signal.aborted || installing || status.state === 'installing') return;
+    if (checking) return checking;
+    clearTimeout(timer);
+    checking = refresh()
+      .catch(() => publish('error'))
+      .finally(() => {
+        checking = undefined;
+        if (!lifetime.signal.aborted) timer = schedule(CHECK_INTERVAL);
+      });
+    return checking;
+  }
+
+  async function confirmAndInstall(version, confirm) {
+    if (lifetime.signal.aborted || staged?.version !== version) return false;
+    try {
+      if (!(await confirm(version)) || lifetime.signal.aborted) return false;
+      publish('installing', version);
+      let file;
+      try {
+        // The player may have left this file staged between sessions.
+        file = await verifyFile(directory, staged, lifetime.signal);
+      } catch {
+        if (!lifetime.signal.aborted) {
+          staged = undefined;
+          await discardUpdate(directory);
+          publish('downloadError', version);
+        }
+        return false;
+      }
+      lifetime.signal.throwIfAborted();
+      const { bytes, sha256, signature } = staged;
+      await install({ file, version, bytes, sha256, signature });
+      return true;
+    } catch (error) {
+      const state =
+        error?.code === 'ERR_UPDATE_LOCATION'
+          ? 'locationError'
+          : error?.code === 'UPDATE_CANCELLED'
+            ? 'ready'
+            : 'installError';
+      publish(state, version);
+      return false;
+    }
   }
 
   return {
@@ -105,21 +141,26 @@ export function startUpdateChecks({ currentVersion, target, request, openExterna
     get status() {
       return status;
     },
-    async openDownload() {
-      if (stopped || !status.availableVersion) return false;
-      // Only the main process selects the immutable installer opened by the user's browser.
-      const { url } = versionedInstaller(status.availableVersion, target);
-      try {
-        await openExternal(url);
-        return true;
-      } catch {
-        return false;
-      }
+    install(version, confirm) {
+      if (
+        installing ||
+        lifetime.signal.aborted ||
+        staged?.version !== version ||
+        !['ready', 'installError', 'locationError'].includes(status.state)
+      )
+        return Promise.resolve(false);
+      installing = confirmAndInstall(version, confirm).finally(() => {
+        installing = undefined;
+        if (!lifetime.signal.aborted && status.state !== 'installing') {
+          clearTimeout(timer);
+          timer = schedule(CHECK_INTERVAL);
+        }
+      });
+      return installing;
     },
     stop() {
-      stopped = true;
       clearTimeout(timer);
-      active?.abort();
+      lifetime.abort();
     },
   };
 }

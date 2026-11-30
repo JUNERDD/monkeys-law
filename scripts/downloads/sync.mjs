@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { matches, obsoleteKeys, releasePlan, SHORT_CACHE, textObject } from './releases.mjs';
+import {
+  matches,
+  obsoleteKeys,
+  readSignatureFile,
+  releasePlan,
+  SHORT_CACHE,
+  signatureAsset,
+  stableReleaseVersion,
+  textObject,
+} from './releases.mjs';
 
 export const BUDGET_PAUSE_KEY = 'budget/paused.json';
 class BudgetPaused extends Error {}
@@ -33,7 +42,7 @@ export async function syncRelease(options) {
   }
 }
 
-async function publish({ github, bucket, verify, page }, checkBudget) {
+async function publish({ github, bucket, verify, page, publicKey }, checkBudget) {
   async function whenBudgetOpen(operation, ...args) {
     await checkBudget();
     try {
@@ -44,13 +53,21 @@ async function publish({ github, bucket, verify, page }, checkBudget) {
       throw error;
     }
   }
-  const release = releasePlan(await github.latest());
+  const source = await github.latest();
+  stableReleaseVersion(source);
+  const sidecar = signatureAsset(source);
+  const signatureFile = sidecar
+    ? await readSignatureFile(await whenBudgetOpen(github.download, source.tag_name, sidecar.name))
+    : undefined;
+  const release = releasePlan(source, signatureFile, publicKey);
   const manifest = textObject('latest.json', release.manifest, 'application/json');
   const alreadyPublished = matches(await bucket.head(manifest.key), manifest);
   async function stillLatest() {
-    const current = releasePlan(await github.latest());
+    const current = await github.latest();
     assert(
-      current.id === release.id && current.manifest === release.manifest,
+      current.id === release.id &&
+        current.tag_name === release.tag &&
+        releasePlan(current, signatureFile, publicKey).manifest === release.manifest,
       'The latest GitHub release changed. Run the mirror again.',
     );
   }

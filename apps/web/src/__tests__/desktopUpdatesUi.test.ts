@@ -14,53 +14,69 @@ function update(state: DesktopUpdates['status']['state']) {
     status: {
       state,
       currentVersion: '1.9.2',
-      availableVersion: state === 'available' ? '1.10.0' : null,
+      availableVersion: ['idle', 'checking', 'current', 'error'].includes(state) ? null : '1.10.0',
+      percent: 42,
     },
-    bridge: { onStatus: vi.fn(), check: vi.fn(), openDownload: vi.fn(async () => true) },
+    bridge: { onStatus: vi.fn(), check: vi.fn(), install: vi.fn(async () => true) },
   };
 }
 
 describe('desktop updates on the start screen', () => {
-  it('keeps background checks quiet and offers a versioned download when a release is available', async () => {
+  it('keeps ordinary checks quiet, and shows download progress without offering to quit', () => {
     for (const state of ['idle', 'checking', 'current', 'error'] as const) {
-      const home = createElement(DesktopUpdateControls, {
-        updates: update(state),
-        location: 'home',
-      });
-      expect(renderWithLocale('en', home)).toBe('');
+      expect(
+        renderWithLocale(
+          'en',
+          createElement(DesktopUpdateControls, {
+            updates: update(state),
+            location: 'home',
+          }),
+        ),
+      ).toBe('');
     }
-    const updates = update('available');
-    const tree = captureElementTree('en', () =>
+    const updates = update('downloading');
+    const html = renderWithLocale(
+      'zh-CN',
       createElement(DesktopUpdateControls, { updates, location: 'home' }),
     );
-    const [download] = findElements(tree, (el) => el.type === 'button');
-    expect(extractNodeText(download)).toBe('Download update v1.10.0');
-    expect(updates.bridge.openDownload).not.toHaveBeenCalled();
-    await (download!.props['onClick'] as () => Promise<void>)();
-    expect(updates.bridge.openDownload).toHaveBeenCalledOnce();
+    expect(html).toContain('正在下载 v1.10.0 · 42%');
+    expect(html).toContain('<progress');
+    expect(html).not.toContain('重启并安装');
+    expect(updates.bridge.install).not.toHaveBeenCalled();
   });
 
-  it('shows the installed version, check outcome and retry action in settings', () => {
+  it('passes the displayed release and interface language for confirmation when the player clicks', () => {
+    const updates = update('ready');
+    const tree = captureElementTree('zh-CN', () =>
+      createElement(DesktopUpdateControls, { updates, location: 'home' }),
+    );
+    expect(extractNodeText(tree)).toContain('更新 v1.10.0 已就绪');
+    const [button] = findElements(tree, (el) => el.type === 'button');
+    expect(extractNodeText(button)).toBe('重启并安装');
+    expect(updates.bridge.install).not.toHaveBeenCalled();
+    (button!.props['onClick'] as () => void)();
+    expect(updates.bridge.install).toHaveBeenCalledWith('1.10.0', 'zh-CN');
+  });
+
+  it('offers a retry after download or install errors and explains a read-only launch', () => {
     const render = (state: DesktopUpdates['status']['state']) =>
       renderWithLocale(
-        'zh-CN',
+        'en',
         createElement(DesktopUpdateControls, { updates: update(state), location: 'settings' }),
       );
-    expect(render('idle')).toContain('已安装版本 1.9.2');
-    expect(render('checking')).toContain('正在检查更新');
-    expect(render('checking')).toContain('aria-disabled="true"');
-    expect(render('current')).toContain('已是最新版本');
-    expect(render('available')).toContain('发现新版本 1.10.0');
-    expect(render('available')).toContain('在浏览器中下载');
-    expect(render('error')).toContain('请检查网络连接后重试');
-
-    const updates = update('error');
+    expect(render('idle')).toContain('Installed version 1.9.2');
+    expect(render('checking')).toContain('disabled=""');
+    expect(render('current')).toContain('You’re up to date.');
+    expect(render('error')).toContain('Check your connection');
+    expect(render('locationError')).toContain('writable Applications folder');
+    expect(render('installError')).toContain('Restart and install');
+    const broken = update('downloadError');
     const tree = captureElementTree('zh-CN', () =>
-      createElement(DesktopUpdateControls, { updates, location: 'settings' }),
+      createElement(DesktopUpdateControls, { updates: broken, location: 'home' }),
     );
-    const [check] = findElements(tree, (el) => el.type === 'button');
-    expect(check!.props['aria-disabled']).toBe(false);
-    (check!.props['onClick'] as () => void)();
-    expect(updates.bridge.check).toHaveBeenCalledOnce();
+    const [retry] = findElements(tree, (el) => el.type === 'button');
+    expect(extractNodeText(retry)).toBe('重新下载');
+    (retry!.props['onClick'] as () => void)();
+    expect(broken.bridge.check).toHaveBeenCalledOnce();
   });
 });

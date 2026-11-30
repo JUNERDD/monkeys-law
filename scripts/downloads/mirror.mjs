@@ -12,6 +12,7 @@ try {
     bucket: r2Bucket(directory),
     verify: publicVerifier(),
     page: await readFile(new URL('./index.html', import.meta.url)),
+    publicKey: await readFile(new URL('../../apps/desktop/update-public-key.pem', import.meta.url)),
   });
   const message =
     result.status === 'paused'

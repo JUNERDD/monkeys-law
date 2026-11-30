@@ -162,7 +162,7 @@ pnpm desktop:package
 
 The first command prepares the workspace. `pnpm desktop` opens the game. The packaging command creates a macOS disk image, Windows installer or Debian/Ubuntu package for the build host in `apps/desktop/dist/`. A fresh installation starts in Local Solo. Game code, art, audio and the solo simulation ship together.
 
-Starting with 0.8.0, the installed game checks for stable releases at startup and once an hour while it is open. A download button appears on the main menu when a newer version is available. Select it to open the installer in your browser, then run it when you finish playing. Open **Settings → Desktop updates** to see your installed version or check manually. Players on 0.7.x can get their first update from the [public download page](https://downloads.monkeyslaw.cc/).
+Starting with 0.8.0, the installed game checks for stable updates at startup and every hour. It downloads and verifies the update in the background. You can keep playing, quit normally or reopen the game offline with the download saved. When you are ready, choose **Restart and install** on the main menu or in **Settings → Desktop updates**, then confirm. Debian/Ubuntu may ask for system authorization. Players on 0.7.x can install their first 0.8.x client from the public download page. [Desktop installers](https://downloads.monkeyslaw.cc/)
 
 ### Bring a campaign over from the browser edition
 
