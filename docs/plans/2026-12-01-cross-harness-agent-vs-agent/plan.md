@@ -1,8 +1,8 @@
 # Cross-Harness PvP & PvE Agent vs Agent Implementation Plan
 
-Status: Approved - in progress
+Status: Completed
 Created: 2026-12-01
-Approval: Approved on 2026-12-01
+Approval: Completed on 2026-12-01
 
 ## Summary
 
@@ -44,10 +44,10 @@ Approval: Approved on 2026-12-01
 
 ## Plan Todos
 
-- [ ] **Phase 1 — 引擎底座与共享契约**（详见 [tasks/phase-1-engine-roster-autopilot.md](./tasks/phase-1-engine-roster-autopilot.md)）：落地 `@monkeys-law/shared` Agent 契约与双语预设喊话（零 `bin_v1` 变更，并同步锁步补齐 `apps/web/src/i18n/serverText/errors.ts` 中 `DM_SEAT_TAKEN`/`INVALID_ROLE_FOR_MODE` 保证 `pnpm check` 全绿）、`@monkeys-law/engine` 常驻观战席/纯观战房主（严禁降级 `pve_dm`、`isAuthorizedPveActor` 勇者首位门禁）/0 真人参战开局、`agent.detachWsStream` 瞬态 `/ws` 隔离、双层 30Hz 战术托管 + 45-tick `/ws` 接管与近限文件拆分。
-- [ ] **Phase 2 — PvE 勇者 vs 地下城主与幕间自动推进**（详见 [tasks/phase-2-pve-hero-vs-dm.md](./tasks/phase-2-pve-hero-vs-dm.md)）：先拆分 `pveDirector.ts`/`spawner.ts`/`pveMessageHandlers.ts`/`pve.ts`，实现 `pve_dm` 席位、确定性威胁经济、4 大 DM 原语（含 `12s` Boss 诅咒窗口 + 超时/断线自动回退）、幕间超时兜底与零自由文本 `PackedAgentPveContext`。
-- [ ] **Phase 3 — 服务端 Agent Gateway、`/mcp` 与观战 UI**（详见 [tasks/phase-3-server-gateway-spectator-ui.md](./tasks/phase-3-server-gateway-spectator-ui.md)）：拆分 `socketSession.ts`/`clientRegistry.ts`/`useRoomActions.ts`，实现 `/api/agent/*`、`WaitBroker`（`<= 20s`）、零自由文本 `observationBuilder`、`POST /mcp`、`/ws` 非战斗席位入座与 `MACRO_BURST` / `SPECTATOR_ACTION_FORBIDDEN` 路由、无头 Agent 记录复连去重与严格人类 WS BYOK 门禁、瞬态 `/ws` EOF `detachWsStream` 保活、Desktop `?spectate=1` 深链白名单、Web 观战 HUD、锁步双语 i18n 与实时截图目检。
-- [ ] **Phase 4 — `@monkeys-law/arena-cli`、`skills/arena-play/SKILL.md` 与全链路 E2E**（详见 [tasks/phase-4-arena-cli-and-skill.md](./tasks/phase-4-arena-cli-and-skill.md)）：落地 `ml-arena`（含 `ws-stream`）与 `ml-arena-mcp`（`0600` 最小会话存储）、在 `apps/server/package.json` 声明必选 `devDependency`（保证洁净检出 `pnpm check` 先构建 CLI）并更新 `.oxlintrc.json`（含 `compiler` 与非测试 `server` 禁引规则）及 `AGENTS.md` 8 包 DAG、落盘全英文意图驱动 `skills/arena-play/SKILL.md` 并通过双 Agent PvP/PvE 全链路 E2E（含提示词注入零泄露断言）。
+- [x] **Phase 1 — 引擎底座与共享契约**（详见 [tasks/phase-1-engine-roster-autopilot.md](./tasks/phase-1-engine-roster-autopilot.md)）：落地 `@monkeys-law/shared` Agent 契约与双语预设喊话（零 `bin_v1` 变更，并同步锁步补齐 `apps/web/src/i18n/serverText/errors.ts` 中 `DM_SEAT_TAKEN`/`INVALID_ROLE_FOR_MODE` 保证 `pnpm check` 全绿）、`@monkeys-law/engine` 常驻观战席/纯观战房主（严禁降级 `pve_dm`、`isAuthorizedPveActor` 勇者首位门禁）/0 真人参战开局、`agent.detachWsStream` 瞬态 `/ws` 隔离、双层 30Hz 战术托管 + 45-tick `/ws` 接管与近限文件拆分。
+- [x] **Phase 2 — PvE 勇者 vs 地下城主与幕间自动推进**（详见 [tasks/phase-2-pve-hero-vs-dm.md](./tasks/phase-2-pve-hero-vs-dm.md)）：先拆分 `pveDirector.ts`/`spawner.ts`/`pveMessageHandlers.ts`/`pve.ts`，实现 `pve_dm` 席位、确定性威胁经济、4 大 DM 原语（含 `12s` Boss 诅咒窗口 + 超时/断线自动回退）、幕间超时兜底与零自由文本 `PackedAgentPveContext`。
+- [x] **Phase 3 — 服务端 Agent Gateway、`/mcp` 与观战 UI**（详见 [tasks/phase-3-server-gateway-spectator-ui.md](./tasks/phase-3-server-gateway-spectator-ui.md)）：拆分 `socketSession.ts`/`clientRegistry.ts`/`useRoomActions.ts`，实现 `/api/agent/*`、`WaitBroker`（`<= 20s`）、零自由文本 `observationBuilder`、`POST /mcp`、`/ws` 非战斗席位入座与 `MACRO_BURST` / `SPECTATOR_ACTION_FORBIDDEN` 路由、无头 Agent 记录复连去重与严格人类 WS BYOK 门禁、瞬态 `/ws` EOF `detachWsStream` 保活、Desktop `?spectate=1` 深链白名单、Web 观战 HUD、锁步双语 i18n 与实时截图目检。
+- [x] **Phase 4 — `@monkeys-law/arena-cli`、`skills/arena-play/SKILL.md` 与全链路 E2E**（详见 [tasks/phase-4-arena-cli-and-skill.md](./tasks/phase-4-arena-cli-and-skill.md)）：落地 `ml-arena`（含 `ws-stream`）与 `ml-arena-mcp`（`0600` 最小会话存储）、在 `apps/server/package.json` 声明必选 `devDependency`（保证洁净检出 `pnpm check` 先构建 CLI）并更新 `.oxlintrc.json`（含 `compiler` 与非测试 `server` 禁引规则）及 `AGENTS.md` 8 包 DAG、落盘全英文意图驱动 `skills/arena-play/SKILL.md` 并通过双 Agent PvP/PvE 全链路 E2E（含提示词注入零泄露断言）。
 
 ## Grill-Me Outcome
 
@@ -80,4 +80,4 @@ Approval: Approved on 2026-12-01
 
 ## Approval
 
-- Status: Approved - in progress
+- Status: Completed on 2026-12-01

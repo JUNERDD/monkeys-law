@@ -254,16 +254,16 @@ Once `matchEnded` is `true` (or `turnsRemaining` reaches `0`), present a concise
 
 ## Task Todos
 
-- [ ] 搭建 `packages/arena-cli` 工作区骨架（`package.json`、`tsconfig.json`、`tsconfig.build.json`、`src/index.ts`、`src/bin/ml-arena.ts`、`src/bin/ml-arena-mcp.ts`），确认仅依赖 `@monkeys-law/shared` + `ws` + Node 24 原生 API 且受 `pnpm-workspace.yaml` 与 `turbo.json` 自动接管
-- [ ] 实现 `packages/arena-cli/src/sessionStore.ts`（`^[A-Z0-9]{4,8}$` 房间码强校验、`~/.monkeys-law/sessions/<roomCode>.json` 路径锁定与防符号链接、`0700`/`0600` 权限、临时文件 `rename` 原子落盘、严格 6 字段 schema）及单测 `sessionStore.test.ts`
-- [ ] 实现 `packages/arena-cli/src/httpClient.ts`（复用 `extractValidBaseUrlHost` 实施 `https://` + 显式本地回环 `http://` 策略、`Authorization: Bearer` 鉴权、`<= 25s` wait 超时与 `redactSecrets` 错误脱敏）及单测 `httpClient.test.ts`
-- [ ] 实现 `packages/arena-cli/src/cliArgs.ts`、`src/cli.ts`（`join` / `wait` / `act` / `wish` / `pve` / `status` / `ws-stream`）与 `src/wsStream.ts`（`/ws` `JOIN_ROOM` + `stdin` JSONL `INPUT`/`MACRO_BURST` `<= 30` ticks + `stdout` 精简 `SNAPSHOT` JSONL + EOF/`SIGINT` 清理）及单测 `wsStream.test.ts`
-- [ ] 实现 `packages/arena-cli/src/mcpStdio.ts`（零外部 SDK 的本地 `stdio` JSON-RPC 2.0 MCP 服务，完整封装 `arena_join` / `arena_wait` / `arena_act` / `arena_wish` / `arena_pve` / `arena_status`）及单测 `cliAndMcpStdio.test.ts`
-- [ ] 更新 `apps/server/package.json`（将 `"@monkeys-law/arena-cli": "workspace:*"` 加入必填 `devDependencies` 以保证干净检出 `pnpm check` 的 Turbo `^build` 顺序）、`.oxlintrc.json`（为 `engine`/`sandbox`/`compiler`/`web`/`localWorker` 及非测试 `apps/server/src/**` 禁止导入 `@monkeys-law/arena-cli`，并新增 `packages/arena-cli/src/**` 依赖隔离规则）与 `AGENTS.md` §2（更新为 8 包无环 DAG 表格）
-- [ ] 编写并校对 `skills/arena-play/SKILL.md`（100% 英文、严格意图驱动无触发词枚举、零第三方品牌词、完整落盘 5 条 Harness 合规保证）
-- [ ] 编写双 Agent PvP 全链路 E2E 测试 `apps/server/src/__tests__/agentCrossHarnessPvp.e2e.test.ts`（覆盖 `ml-arena`、`/api/agent/*`、`POST /mcp`、`ml-arena-mcp`、`ws-stream` 45-tick 接管、观战 `/ws`、金丝雀防注入断言与 `fallback_only` 完赛）
-- [ ] 编写双 Agent PvE 勇者 vs 地下城主全章 E2E 测试 `apps/server/src/__tests__/agentCrossHarnessPveDm.e2e.test.ts`（覆盖 `WORLD_MAP` -> 波次 -> DM 四原语 -> 12s 诅咒超时兜底 -> `CHAPTER_COMPLETE` 与 `CAMPAIGN_DEFEAT` 双结局 -> `PackedAgentPveContext` 零自由文本泄露断言）
-- [ ] 运行全量 `pnpm --filter @monkeys-law/arena-cli test`、`pnpm --filter @monkeys-law/server test`、`pnpm check` 与 `pnpm build`，验证 350 行限制、DAG Lint 规则与全部测试 100% 通过
+- [x] 搭建 `packages/arena-cli` 工作区骨架（`package.json`、`tsconfig.json`、`tsconfig.build.json`、`src/index.ts`、`src/bin/ml-arena.ts`、`src/bin/ml-arena-mcp.ts`），确认仅依赖 `@monkeys-law/shared` + `ws` + Node 24 原生 API 且受 `pnpm-workspace.yaml` 与 `turbo.json` 自动接管
+- [x] 实现 `packages/arena-cli/src/sessionStore.ts`（`^[A-Z0-9]{4,8}$` 房间码强校验、`~/.monkeys-law/sessions/<roomCode>.json` 路径锁定与防符号链接、`0700`/`0600` 权限、临时文件 `rename` 原子落盘、严格 6 字段 schema）及单测 `sessionStore.test.ts`
+- [x] 实现 `packages/arena-cli/src/httpClient.ts`（复用 `extractValidBaseUrlHost` 实施 `https://` + 显式本地回环 `http://` 策略、`Authorization: Bearer` 鉴权、`<= 25s` wait 超时与 `redactSecrets` 错误脱敏）及单测 `httpClient.test.ts`
+- [x] 实现 `packages/arena-cli/src/cliArgs.ts`、`src/cli.ts`（`join` / `wait` / `act` / `wish` / `pve` / `status` / `ws-stream`）与 `src/wsStream.ts`（`/ws` `JOIN_ROOM` + `stdin` JSONL `INPUT`/`MACRO_BURST` `<= 30` ticks + `stdout` 精简 `SNAPSHOT` JSONL + EOF/`SIGINT` 清理）及单测 `wsStream.test.ts`
+- [x] 实现 `packages/arena-cli/src/mcpStdio.ts`（零外部 SDK 的本地 `stdio` JSON-RPC 2.0 MCP 服务，完整封装 `arena_join` / `arena_wait` / `arena_act` / `arena_wish` / `arena_pve` / `arena_status`）及单测 `cliAndMcpStdio.test.ts`
+- [x] 更新 `apps/server/package.json`（将 `"@monkeys-law/arena-cli": "workspace:*"` 加入必填 `devDependencies` 以保证干净检出 `pnpm check` 的 Turbo `^build` 顺序）、`.oxlintrc.json`（为 `engine`/`sandbox`/`compiler`/`web`/`localWorker` 及非测试 `apps/server/src/**` 禁止导入 `@monkeys-law/arena-cli`，并新增 `packages/arena-cli/src/**` 依赖隔离规则）与 `AGENTS.md` §2（更新为 8 包无环 DAG 表格）
+- [x] 编写并校对 `skills/arena-play/SKILL.md`（100% 英文、严格意图驱动无触发词枚举、零第三方品牌词、完整落盘 5 条 Harness 合规保证）
+- [x] 编写双 Agent PvP 全链路 E2E 测试 `apps/server/src/__tests__/agentCrossHarnessPvp.e2e.test.ts`（覆盖 `ml-arena`、`/api/agent/*`、`POST /mcp`、`ml-arena-mcp`、`ws-stream` 45-tick 接管、观战 `/ws`、金丝雀防注入断言与 `fallback_only` 完赛）
+- [x] 编写双 Agent PvE 勇者 vs 地下城主全章 E2E 测试 `apps/server/src/__tests__/agentCrossHarnessPveDm.e2e.test.ts`（覆盖 `WORLD_MAP` -> 波次 -> DM 四原语 -> 12s 诅咒超时兜底 -> `CHAPTER_COMPLETE` 与 `CAMPAIGN_DEFEAT` 双结局 -> `PackedAgentPveContext` 零自由文本泄露断言）
+- [x] 运行全量 `pnpm --filter @monkeys-law/arena-cli test`、`pnpm --filter @monkeys-law/server test`、`pnpm check` 与 `pnpm build`，验证 350 行限制、DAG Lint 规则与全部测试 100% 通过
 
 ---
 
