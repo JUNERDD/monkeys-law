@@ -21,6 +21,7 @@ test('installed documents, workers, art and audio stay on disk in both modes', a
   for (const route of [
     '/',
     '/room/ORCHRD',
+    '/room/ORCHRD?spectate=1',
     '/?deck=violet',
     '/assets/solo.worker.js',
     '/art/cover.webp',
@@ -49,6 +50,35 @@ test('installed documents, workers, art and audio stay on disk in both modes', a
 
 test('invites keep only supported room or deck identifiers on the configured service', () => {
   assert.deepEqual(parseInvitation('monkeyslaw://game/room/ORCHRD'), { route: '/room/ORCHRD' });
+  assert.deepEqual(parseInvitation('monkeyslaw://game/room/ORCHRD?spectate=1'), {
+    route: '/room/ORCHRD?spectate=1',
+  });
+  assert.deepEqual(
+    parseInvitation('monkeyslaw://game/room/K9X2?spectate=1&server=https%3A%2F%2Fplay.example.org'),
+    { route: '/room/K9X2?spectate=1', origin: 'https://play.example.org' },
+  );
+  assert.deepEqual(
+    parseInvitation('monkeyslaw://game/room/K9X2?spectate=1&server=http%3A%2F%2F127.0.0.1%3A3210'),
+    { route: '/room/K9X2?spectate=1', origin: 'http://127.0.0.1:3210' },
+  );
+  assert.deepEqual(parseInvitation('monkeyslaw://game/room/K9X2?spectate=1&extra=ignored'), {
+    route: '/room/K9X2?spectate=1',
+  });
+  assert.equal(parseInvitation('monkeyslaw://game/room/K9X2?spectate=true'), null);
+  assert.equal(parseInvitation('monkeyslaw://game/room/K9X2?spectate=0'), null);
+  assert.equal(parseInvitation('monkeyslaw://game/room/K9X2?spectate='), null);
+  assert.equal(parseInvitation('monkeyslaw://game/room/K9X2?spectate=1%26x%3D2'), null);
+  assert.equal(parseInvitation('monkeyslaw://game/room/K9X2?spectate=1&spectate=0'), null);
+  assert.equal(
+    parseInvitation('monkeyslaw://game/room/K9X2?spectate=1&server=http%3A%2F%2Fevil.invalid'),
+    null,
+  );
+  assert.equal(
+    parseInvitation('monkeyslaw://game/room/K9X2?spectate=1&server=http://evil.invalid'),
+    null,
+  );
+  assert.equal(parseInvitation('monkeyslaw://user:pass@game/room/K9X2?spectate=1'), null);
+  assert.equal(parseInvitation('monkeyslaw://game/room/invalid/path?spectate=1'), null);
   assert.deepEqual(parseInvitation('monkeyslaw://game/?deck=dk_284'), { route: '/?deck=dk_284' });
   assert.deepEqual(
     parseInvitation('monkeyslaw://game/room/ORCHRD?server=https%3A%2F%2Fplay.example.org'),
