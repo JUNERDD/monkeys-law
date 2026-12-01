@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PackedPveDmSummarySchema } from '../agent/pveDm.js';
 import { ForgedPveGearSchema, PveHeroStatsSchema } from '../campaign/armory.js';
 import {
   CrossroadsChoiceToneSchema,
@@ -238,6 +239,8 @@ export const PackedPveStateSchema = z
     // Two-Cycle Epochal Rewind & Live Stage Cutscene State (Optional; omitted in PvP)
     epochState: ConservedEpochStateSchema.optional(),
     activeCutscene: PackedCutsceneStateSchema.optional(),
+    // Asymmetrical PvE Dungeon Master Summary (Optional; present when DM seat is active)
+    dmState: PackedPveDmSummarySchema.optional(),
   })
   .strict();
 

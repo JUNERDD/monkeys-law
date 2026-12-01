@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import { TacticalStanceSchema } from '../agent/directives.js';
+import {
+  AgentControlModeSchema,
+  MAX_SPECTATOR_SEATS,
+  ParticipantRoleSchema,
+  RoomSeatSummarySchema,
+} from '../agent/roles.js';
 import { MAIN_CHAPTER_IDS } from '../campaign/types.js';
 import {
   MAX_PLAYERS,
@@ -35,6 +42,11 @@ export const RoomPlayerSummarySchema = z
     connected: z.boolean(),
     score: z.number().int().nonnegative(),
     lifecycle: PlayerLifecycleSchema,
+    participantRole: ParticipantRoleSchema.optional(),
+    controlMode: AgentControlModeSchema.optional(),
+    isAgent: z.boolean().optional(),
+    slotLabel: z.string().min(1).max(16).optional(),
+    currentStance: TacticalStanceSchema.optional(),
   })
   .strict();
 
@@ -97,6 +109,8 @@ export const RoomStatePayloadSchema = z
     loadedDeck: DeckPreviewSchema.nullable().optional(),
     pveState: PackedPveStateSchema.optional(),
     sketches: z.array(SketchVectorDefSchema).max(SKETCH_MAX_ROOM_DEFINITIONS).optional(),
+    spectators: z.array(RoomSeatSummarySchema).max(MAX_SPECTATOR_SEATS).optional(),
+    dmSeat: RoomSeatSummarySchema.nullable().optional(),
   })
   .strict();
 
@@ -118,6 +132,11 @@ export const SERVER_ERROR_CODES = [
   'DECK_NOT_FOUND',
   'RATE_LIMITED',
   'INTERNAL_ERROR',
+  'DM_SEAT_TAKEN',
+  'INVALID_ROLE_FOR_MODE',
+  'AGENT_TURN_LIMIT_REACHED',
+  'WAIT_CONFLICT',
+  'SPECTATOR_ACTION_FORBIDDEN',
 ] as const;
 
 export type ServerErrorCode = (typeof SERVER_ERROR_CODES)[number];
