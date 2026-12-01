@@ -23,10 +23,10 @@ const INTERMISSION_PHASES = new Set<GamePhase>([
   'CAMPAIGN_DEFEAT',
 ]);
 
-function sameFields<T extends object>(
-  a: T | undefined,
-  b: T | undefined,
-  keys: readonly (keyof T)[],
+function sameFields<K extends PropertyKey>(
+  a: Partial<Record<K, unknown>> | undefined,
+  b: Partial<Record<K, unknown>> | undefined,
+  keys: readonly K[],
 ): boolean {
   return a === b || (Boolean(a && b) && keys.every((k) => a![k] === b![k]));
 }
@@ -205,13 +205,18 @@ export function hasPackedPveStateChanged(
   );
 }
 
+function pickPackedSummary(s: RoomPlayerSummary) {
+  const { id, name, color, fighterId, isBot, isHost, connected, score, lifecycle } = s;
+  return { id, name, color, fighterId, isBot, isHost, connected, score, lifecycle };
+}
+
 function synthesizePackedPlayer(
   summary: RoomPlayerSummary,
   defaultStocks: number,
   isPve: boolean,
 ): PackedPlayer {
   return {
-    ...summary,
+    ...pickPackedSummary(summary),
     x: 0,
     y: 0,
     vx: 0,
@@ -268,7 +273,9 @@ function reconcilePlayersWithRoomState(
   const nextPlayers: PackedPlayer[] = state.players.map((s) => {
     const e = prevHeroById.get(s.id);
     if (!e) return synthesizePackedPlayer(s, state.config.stocks, state.pveState !== undefined);
-    return sameFields(e, s, PLAYER_K1) && sameFields(e, s, PLAYER_K2) ? e : { ...e, ...s };
+    return sameFields(e, s, PLAYER_K1) && sameFields(e, s, PLAYER_K2)
+      ? e
+      : { ...e, ...pickPackedSummary(s) };
   });
   if (preservedNonHeroes.length > 0) nextPlayers.push(...preservedNonHeroes);
   return nextPlayers.length === prevPlayers.length &&
