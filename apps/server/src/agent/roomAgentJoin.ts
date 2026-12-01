@@ -7,12 +7,24 @@ import {
   type AgentControlMode,
   type AgentJoinRequest,
   type AgentJoinSide,
+  type AgentObservation,
   type AgentSlot,
   type ParticipantRole,
 } from '@monkeys-law/shared';
+import { WS_OPEN } from '../rooms/instance/types.js';
 import { AgentGatewayError, type AgentExecutionHost } from './agentActionExecutor.js';
 import { generateAgentSessionToken, type AgentSessionStore } from './agentSessionStore.js';
 import type { WaitBroker } from './waitBroker.js';
+
+export interface AgentJoinOutcome {
+  readonly sessionToken: string;
+  readonly playerId: string;
+  readonly slot: AgentSlot;
+  readonly role: ParticipantRole;
+  readonly controlMode: AgentControlMode;
+  readonly turnsRemaining: number;
+  readonly observation: AgentObservation;
+}
 
 export interface EnrolledAgentSeat {
   readonly playerId: string;
@@ -56,6 +68,17 @@ export function evictIdleAgentSessions(
   for (const playerId of expired) {
     const removed = sessions.removeSession(playerId);
     waitBroker.removeSession(playerId);
+    const attachedSocket = host.clients.getClient(playerId)?.socket;
+    if (attachedSocket) {
+      host.clients.detachSocket(attachedSocket);
+      if (attachedSocket.readyState === WS_OPEN) {
+        try {
+          attachedSocket.close(1000, 'agent_idle_timeout');
+        } catch {
+          // Ignore close errors
+        }
+      }
+    }
     host.clients.cleanupPlayerRecord(playerId);
     if (removed?.role === 'pve_dm') {
       host.pveDirector.dm.handleDmDisconnected(playerId, 'remove');

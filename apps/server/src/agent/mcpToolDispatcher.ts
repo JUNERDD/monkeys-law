@@ -1,6 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AgentGatewayError, type AgentGatewayService } from './agentRoutes.js';
 
+const HOST_HEADER_RE = /^(?:\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::[0-9]{1,5})?$/i;
+
 export function isAllowedMcpOrigin(
   req: IncomingMessage,
   isCrossSite: (r: IncomingMessage) => boolean,
@@ -24,19 +26,28 @@ export function isAllowedMcpOrigin(
   } catch {
     return false;
   }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+  if (
+    (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+    parsed.username.length > 0 ||
+    parsed.password.length > 0 ||
+    parsed.pathname !== '/' ||
+    parsed.search.length > 0 ||
+    parsed.hash.length > 0
+  ) {
     return false;
   }
-  const hostNoBrackets = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (
-    hostNoBrackets === 'localhost' ||
-    hostNoBrackets === '127.0.0.1' ||
-    hostNoBrackets === '::1'
-  ) {
-    return true;
+  const rawHost = Array.isArray(req.headers['host']) ? req.headers['host'][0] : req.headers['host'];
+  const reqHost = rawHost?.trim();
+  if (!reqHost || !HOST_HEADER_RE.test(reqHost)) {
+    return false;
   }
-  const reqHost = req.headers.host?.trim().toLowerCase();
-  return Boolean(reqHost && parsed.host.toLowerCase() === reqHost);
+  let expectedHost: string;
+  try {
+    expectedHost = new URL(`${parsed.protocol}//${reqHost}`).host.toLowerCase();
+  } catch {
+    return false;
+  }
+  return parsed.host.toLowerCase() === expectedHost;
 }
 
 function normalizeMatchModeAlias(raw: unknown): unknown {

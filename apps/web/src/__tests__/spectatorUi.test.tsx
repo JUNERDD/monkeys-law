@@ -435,6 +435,52 @@ describe('Spectator route parsing, transport wiring, lobby readiness, and HUD', 
     expect(pvpRosterHtml).not.toContain('DungeonArchitect');
   });
 
+  it('offsets SpectatorHud below PvePartyHudCards in belt-scroll combat and widens max-width for single-row EN controls', () => {
+    const spectatorHost = makeSpectatorSeat();
+    const roomState = makeRoomState({
+      roomCode: 'PA4K',
+      hostPlayerId: spectatorHost.id,
+      config: { ...makeRoomState().config, matchMode: 'pve_campaign' },
+      spectators: [spectatorHost],
+      dmSeat: makeDmSeat(),
+    });
+    const pveState = makePveState({ dmState: makeDmSummary() });
+
+    const defaultTree = captureElementTree('en', () =>
+      createElement(SpectatorHud, {
+        roomState,
+        pveState,
+        isHost: false,
+      }),
+    );
+    const defaultAside = findElements(
+      defaultTree,
+      (el) => el.type === 'aside' && el.props['data-testid'] === 'spectator-hud',
+    )[0];
+    expect((defaultAside?.props['style'] as { top?: string } | undefined)?.top).toBe(
+      'calc(env(safe-area-inset-top, 0px) + 52px)',
+    );
+    expect(String(defaultAside?.props['className'])).toContain(
+      'max-w-[min(430px,calc(100vw-20px))]',
+    );
+
+    const beltScrollTree = captureElementTree('en', () =>
+      createElement(SpectatorHud, {
+        roomState,
+        pveState,
+        isHost: false,
+        isBeltScrollCombat: true,
+      }),
+    );
+    const beltAside = findElements(
+      beltScrollTree,
+      (el) => el.type === 'aside' && el.props['data-testid'] === 'spectator-hud',
+    )[0];
+    expect((beltAside?.props['style'] as { top?: string } | undefined)?.top).toBe(
+      'calc(env(safe-area-inset-top, 0px) + 92px)',
+    );
+  });
+
   it('blocks spectator SYNC_CAMPAIGN_PROGRESS, WishModal VOTE_EVICT, and hero-only PvE lobby actions while keeping spectator-host controls', () => {
     // 1. Spectators never emit SYNC_CAMPAIGN_PROGRESS (neither guest spectator with heroProgress nor spectator host)
     const savedHeroProgress: LocalCampaignProgress = {

@@ -1,3 +1,4 @@
+import http from 'node:http';
 import { checkBossPhaseTransitions, spawnPveActor } from '@monkeys-law/engine';
 import {
   AgentObservationSchema,
@@ -11,9 +12,13 @@ import {
   type WelcomeMessage,
 } from '@monkeys-law/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { WebSocket } from 'ws';
+import { AgentGatewayError, RoomAgentBridge } from '../agent/roomAgentBridge.js';
 import { createMonkeysLawServer, type MonkeysLawServerInstance } from '../index.js';
+import { RoomClientRegistry } from '../rooms/instance/clientRegistry.js';
 import {
   TestWsClient,
+  VALID_MOD_CODE,
   createMockProvider,
   makeValidModCandidate,
   waitUntil,
@@ -1035,6 +1040,516 @@ describe('Phase 3 Server: Authoritative Agent Gateway, /mcp, WaitBroker, BYOK & 
       while (!room.isDisposed()) {
         await new Promise((r) => setTimeout(r, 15));
       }
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('evicts pve_dm AgentSession, wakes pending waiter with match_ended, rejects token, and stops/evicts room on PvE -> PvP UPDATE_ROOM_CONFIG', async () => {
+    const server = createMonkeysLawServer({
+      config: {
+        port: 0,
+        decksDbPath: ':memory:',
+        idleRoomGcMs: 60,
+        unjoinedRoomGcMs: 60,
+      },
+    });
+    activeServers.push(server);
+    const bound = await server.listen(0);
+
+    // Human host creates PvE room and connects via WS
+    const createRes = await fetch(`${bound.baseUrl}/api/rooms`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ matchMode: 'pve_campaign' }),
+    });
+    expect(createRes.status).toBe(201);
+    const { roomCode } = (await createRes.json()) as { roomCode: string };
+
+    const hostWs = await TestWsClient.connect(bound.wsUrl);
+    activeClients.push(hostWs);
+    hostWs.send({ type: 'JOIN_ROOM', playerName: 'PveHumanHost', roomCode });
+    const hostWelcome = await hostWs.waitFor<WelcomeMessage>((m) => m.type === 'WELCOME');
+    expect(hostWelcome.isHost).toBe(true);
+
+    // Agent joins as pve_dm and opens a pending /wait
+    const dmJoinRes = await fetch(`${bound.baseUrl}/api/agent/rooms/${roomCode}/join`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ side: 'pve_dm', autoStart: false }),
+    });
+    expect(dmJoinRes.status).toBe(200);
+    const dm = (await dmJoinRes.json()) as AgentJoinResponse;
+    expect(dm.role).toBe('pve_dm');
+
+    const room = server.roomManager.getRoomByCode(roomCode)!;
+    const bridge = room.getAgentBridge();
+    expect(bridge.getActiveSessionCount()).toBe(1);
+
+    const dmWaitPromise = fetch(`${bound.baseUrl}/api/agent/rooms/${roomCode}/wait`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${dm.sessionToken}`,
+      },
+      body: JSON.stringify({ timeoutMs: 10_000 }),
+    });
+    await waitUntil(() => bridge.getPendingWaiterCount() === 1);
+
+    // Pause tick loop to verify UPDATE_ROOM_CONFIG drains side effects synchronously
+    room.stopLoop();
+    hostWs.send({ type: 'UPDATE_ROOM_CONFIG', patch: { matchMode: 'standard' } });
+
+    const dmWaitRes = await dmWaitPromise;
+    expect(dmWaitRes.status).toBe(200);
+    const dmWaitJson = (await dmWaitRes.json()) as AgentWaitResponse;
+    expect(dmWaitJson.observation.wakeReason).toBe('match_ended');
+    expect(dmWaitJson.matchEnded).toBe(true);
+    expect(bridge.getActiveSessionCount()).toBe(0);
+    expect(bridge.getPendingWaiterCount()).toBe(0);
+
+    // Evicted DM token is rejected on both /status and /wait
+    const dmStatusAfter = await fetch(`${bound.baseUrl}/api/agent/rooms/${roomCode}/status`, {
+      headers: { authorization: `Bearer ${dm.sessionToken}` },
+    });
+    expect(dmStatusAfter.status).toBe(401);
+
+    const dmWaitAfter = await fetch(`${bound.baseUrl}/api/agent/rooms/${roomCode}/wait`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${dm.sessionToken}`,
+      },
+      body: JSON.stringify({ timeoutMs: 1000 }),
+    });
+    expect(dmWaitAfter.status).toBe(401);
+
+    // Human host leaves -> zero humans + zero active agents -> loop stops & room evicts
+    room.startLoop();
+    hostWs.send({ type: 'LEAVE_ROOM' });
+    await hostWs.close();
+    await waitUntil(() => !room.isLoopRunning());
+    await waitUntil(() => room.isDisposed(), 2000);
+    expect(server.roomManager.getRoomByCode(roomCode)).toBeUndefined();
+    expect(server.roomManager.getRoomCount()).toBe(0);
+  });
+
+  it('wakes ineligible 3rd PvP combatant and 0-slot skipped wish phase with phase_changed instead of wish_phase_open', async () => {
+    const server = createMonkeysLawServer({
+      config: { port: 0, decksDbPath: ':memory:' },
+    });
+    activeServers.push(server);
+    const bound = await server.listen(0);
+
+    // (a) 3-combatant PvP Round 1 (activeRules.length === 0): winner is excluded from the 2 wish slots
+    const p1Create = await fetch(`${bound.baseUrl}/api/agent/rooms`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        autoJoin: true,
+        fighterId: 'bramble',
+        controlMode: 'manual_ws',
+        stocks: 1,
+        totalRounds: 2,
+      }),
+    });
+    const p1 = (await p1Create.json()) as AgentCreateRoomResponse;
+    const p2 = (await (
+      await fetch(`${bound.baseUrl}/api/agent/rooms/${p1.roomCode}/join`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ fighterId: 'peachy', controlMode: 'manual_ws', autoStart: false }),
+      })
+    ).json()) as AgentJoinResponse;
+    const p3 = (await (
+      await fetch(`${bound.baseUrl}/api/agent/rooms/${p1.roomCode}/join`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ fighterId: 'voltbean', controlMode: 'manual_ws', autoStart: false }),
+      })
+    ).json()) as AgentJoinResponse;
+
+    const room3 = server.roomManager.getRoomByCode(p1.roomCode)!;
+    room3.stopLoop();
+    expect(room3.machine.startMatch()).toEqual({ ok: true });
+    room3.stepTicks(3 * 30 + 2);
+    expect(room3.machine.getPhase()).toBe('ROUND_ACTIVE');
+
+    const waitAgent = (code: string, token: string) =>
+      fetch(`${bound.baseUrl}/api/agent/rooms/${code}/wait`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ timeoutMs: 5000 }),
+      });
+
+    // KO P2 and P3 so P1 wins Round 1 (score 1) -> reach ROUND_END first, drain ROUND_END wakes,
+    // then open concurrent waiters right before ROUND_END -> WISH_PHASE
+    const p2State = room3.machine.world.players.find((p) => p.id === p2.playerId)!;
+    const p3State = room3.machine.world.players.find((p) => p.id === p3.playerId)!;
+    p2State.stocks = 1;
+    p2State.y = 2600;
+    p3State.stocks = 1;
+    p3State.y = 2600;
+    for (let i = 0; i < 120 && room3.machine.getPhase() !== 'ROUND_END'; i++) {
+      room3.stepOneTick();
+    }
+    expect(room3.machine.getPhase()).toBe('ROUND_END');
+    await Promise.all([
+      waitAgent(p1.roomCode, p1.sessionToken!),
+      waitAgent(p1.roomCode, p2.sessionToken),
+      waitAgent(p1.roomCode, p3.sessionToken),
+    ]);
+
+    const w1 = waitAgent(p1.roomCode, p1.sessionToken!);
+    const w2 = waitAgent(p1.roomCode, p2.sessionToken);
+    const w3 = waitAgent(p1.roomCode, p3.sessionToken);
+    await waitUntil(() => room3.getAgentBridge().getPendingWaiterCount() === 3);
+
+    for (let i = 0; i < 400 && room3.machine.getPhase() !== 'WISH_PHASE'; i++) {
+      room3.stepOneTick();
+    }
+    expect(room3.machine.getPhase()).toBe('WISH_PHASE');
+    expect(room3.machine.getActiveRules()).toHaveLength(0);
+    const wisherIds = new Set(room3.machine.getWishSlotStatuses().map((s) => s.playerId));
+    expect(wisherIds.size).toBe(2);
+    expect(wisherIds.has(p1.playerId!)).toBe(false);
+
+    const [r1, r2, r3] = (await Promise.all([
+      w1.then((r) => r.json()),
+      w2.then((r) => r.json()),
+      w3.then((r) => r.json()),
+    ])) as [AgentWaitResponse, AgentWaitResponse, AgentWaitResponse];
+
+    expect(r1.observation.phase).toBe('WISH_PHASE');
+    expect(r1.observation.wakeReason).toBe('phase_changed');
+    expect(r1.observation.availableActions).not.toContain('submit_wish');
+    expect(r1.observation.availableActions).not.toContain('vote_evict');
+    expect(r2.observation.phase).toBe('WISH_PHASE');
+    expect(r2.observation.wakeReason).toBe('wish_phase_open');
+    expect(r2.observation.availableActions).toContain('submit_wish');
+    expect(r3.observation.phase).toBe('WISH_PHASE');
+    expect(r3.observation.wakeReason).toBe('wish_phase_open');
+    expect(r3.observation.availableActions).toContain('submit_wish');
+
+    // (b) 0-slot skipped wish phase (even with activeRules > 0): same tick skips WISH_PHASE -> ROUND_INTRO
+    const skipCreate = await fetch(`${bound.baseUrl}/api/agent/rooms`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        autoJoin: false,
+        autoFillBots: true,
+        botFillCount: 2,
+        stocks: 1,
+        totalRounds: 2,
+      }),
+    });
+    const skipCreated = (await skipCreate.json()) as AgentCreateRoomResponse;
+    const skipRoom = server.roomManager.getRoomByCode(skipCreated.roomCode)!;
+    skipRoom.stopLoop();
+    skipRoom.machine.updateConfig({ chaosBotEnabled: false });
+    skipRoom.machine.loadDeck({
+      schemaVersion: 1,
+      deckId: 'deck_skip_wish',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      rules: [
+        {
+          meta: {
+            id: 'rule_skip_1',
+            title: 'Spring Floor',
+            monkeyPawNote: 'Extra bounce.',
+            category: 'physics',
+            iconEmoji: '🎈',
+            fairnessMode: 'symmetric',
+          },
+          code: VALID_MOD_CODE,
+        },
+      ],
+    });
+    expect(skipRoom.machine.startMatch()).toEqual({ ok: true });
+    skipRoom.stepTicks(3 * 30 + 2);
+    expect(skipRoom.machine.getPhase()).toBe('ROUND_ACTIVE');
+
+    // Join an Agent combatant mid-round so it is SPECTATOR_QUEUED (0 eligible wishers when chaosBotEnabled=false)
+    const lateAgent = (await (
+      await fetch(`${bound.baseUrl}/api/agent/rooms/${skipCreated.roomCode}/join`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ fighterId: 'bramble', autoStart: false }),
+      })
+    ).json()) as AgentJoinResponse;
+    expect(skipRoom.machine.world.players.find((p) => p.id === lateAgent.playerId)?.lifecycle).toBe(
+      'SPECTATOR_QUEUED',
+    );
+
+    // KO one active bot to enter ROUND_END first, drain ROUND_END wake, then await the 0-slot WISH_PHASE skip -> ROUND_INTRO
+    const activeBot = skipRoom.machine.world.players.find((p) => p.isBot)!;
+    activeBot.stocks = 1;
+    activeBot.y = 2600;
+    for (let i = 0; i < 120 && skipRoom.machine.getPhase() !== 'ROUND_END'; i++) {
+      skipRoom.stepOneTick();
+    }
+    expect(skipRoom.machine.getPhase()).toBe('ROUND_END');
+    await waitAgent(skipCreated.roomCode, lateAgent.sessionToken);
+
+    const skipWait = waitAgent(skipCreated.roomCode, lateAgent.sessionToken);
+    await waitUntil(() => skipRoom.getAgentBridge().getPendingWaiterCount() === 1);
+
+    for (let i = 0; i < 400 && skipRoom.machine.getPhase() !== 'ROUND_INTRO'; i++) {
+      skipRoom.stepOneTick();
+    }
+    expect(skipRoom.machine.getPhase()).toBe('ROUND_INTRO');
+
+    const skipWaitJson = (await (await skipWait).json()) as AgentWaitResponse;
+    expect(skipWaitJson.observation.phase).toBe('ROUND_INTRO');
+    expect(skipWaitJson.observation.wakeReason).toBe('phase_changed');
+  });
+
+  it('enforces strict same-origin Host matching on POST /mcp and rejects loopback Origins on remote Hosts or mismatched ports', async () => {
+    const server = createMonkeysLawServer({
+      config: { port: 0, decksDbPath: ':memory:' },
+    });
+    activeServers.push(server);
+    const bound = await server.listen(0);
+
+    const rawMcpPost = (headers: Record<string, string>) =>
+      new Promise<{ status: number; body: string }>((resolve, reject) => {
+        const payload = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' });
+        const req = http.request(
+          {
+            hostname: '127.0.0.1',
+            port: bound.port,
+            path: '/mcp',
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'content-length': Buffer.byteLength(payload),
+              ...headers,
+            },
+          },
+          (res) => {
+            const chunks: Buffer[] = [];
+            res.on('data', (c: Buffer) => chunks.push(c));
+            res.on('end', () =>
+              resolve({
+                status: res.statusCode ?? 0,
+                body: Buffer.concat(chunks).toString('utf8'),
+              }),
+            );
+          },
+        );
+        req.on('error', reject);
+        req.end(payload);
+      });
+
+    // Reject loopback Origins when targeting a non-loopback Host
+    expect(
+      (await rawMcpPost({ host: 'arena.example.com', origin: 'http://localhost:9999' })).status,
+    ).toBe(403);
+    expect(
+      (await rawMcpPost({ host: 'arena.example.com', origin: 'http://127.0.0.1:9999' })).status,
+    ).toBe(403);
+    expect(
+      (await rawMcpPost({ host: 'arena.example.com', origin: 'http://[::1]:9999' })).status,
+    ).toBe(403);
+
+    // Reject cross-port / hostname-mismatched local Origins
+    expect(
+      (
+        await rawMcpPost({
+          host: `127.0.0.1:${bound.port}`,
+          origin: 'http://localhost:9999',
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await rawMcpPost({
+          host: `127.0.0.1:${bound.port}`,
+          origin: `http://127.0.0.1:${bound.port + 1}`,
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await rawMcpPost({
+          host: `127.0.0.1:${bound.port}`,
+          origin: `http://localhost:${bound.port}`,
+        })
+      ).status,
+    ).toBe(403);
+
+    // Allow strict same-origin requests and Origin-less non-browser CLI/MCP clients
+    expect(
+      (
+        await rawMcpPost({
+          host: `127.0.0.1:${bound.port}`,
+          origin: `http://127.0.0.1:${bound.port}`,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await rawMcpPost({
+          host: 'arena.example.com',
+          origin: 'https://arena.example.com',
+        })
+      ).status,
+    ).toBe(200);
+    expect((await rawMcpPost({ host: `127.0.0.1:${bound.port}` })).status).toBe(200);
+    expect(
+      (
+        await rawMcpPost({
+          host: `127.0.0.1:${bound.port}`,
+          'sec-fetch-site': 'cross-site',
+        })
+      ).status,
+    ).toBe(403);
+  });
+
+  it('prevents room leaks and pending-room exhaustion when createRoom + autoJoin fails role validation or joinAgent throws', async () => {
+    const server = createMonkeysLawServer({
+      config: { port: 0, decksDbPath: ':memory:' },
+    });
+    activeServers.push(server);
+    const bound = await server.listen(0);
+
+    // Repeat 4 invalid role creations (> maxPendingUnjoinedRoomsPerIp = 3)
+    for (const payload of [
+      { matchMode: 'standard', side: 'pve_dm' },
+      { matchMode: 'standard', side: 'hero' },
+      { side: 'pve_dm' },
+      { side: 'hero' },
+    ]) {
+      const res = await fetch(`${bound.baseUrl}/api/agent/rooms`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      expect(res.status).toBe(400);
+      const err = (await res.json()) as { error: { code: string } };
+      expect(err.error.code).toBe('INVALID_ROLE_FOR_MODE');
+      expect(server.roomManager.getRoomCount()).toBe(0);
+    }
+
+    // Same via POST /mcp arena_join without roomCode
+    const badMcpCreate = await mcpRpc(bound.baseUrl, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'arena_join', arguments: { matchMode: 'pvp', side: 'pve_dm' } },
+    });
+    expect((badMcpCreate.json!['result'] as { isError: boolean }).isError).toBe(true);
+    expect(server.roomManager.getRoomCount()).toBe(0);
+
+    // Safety net: if joinAgent throws after room allocation, evict/dispose newly created room
+    const joinSpy = vi.spyOn(RoomAgentBridge.prototype, 'joinAgent').mockImplementationOnce(() => {
+      throw new AgentGatewayError(409, 'ROOM_FULL', 'Simulated join failure');
+    });
+    try {
+      const failedAutoJoin = await fetch(`${bound.baseUrl}/api/agent/rooms`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ autoJoin: true, fighterId: 'bramble' }),
+      });
+      expect(failedAutoJoin.status).toBe(409);
+      expect(server.roomManager.getRoomCount()).toBe(0);
+    } finally {
+      joinSpy.mockRestore();
+    }
+
+    // Subsequent valid room creation succeeds without hitting pending-room rate limit
+    const okCreate = await fetch(`${bound.baseUrl}/api/agent/rooms`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ autoJoin: true, fighterId: 'bramble' }),
+    });
+    expect(okCreate.status).toBe(201);
+    expect(server.roomManager.getRoomCount()).toBe(1);
+  });
+
+  it('closes attached WS sockets when evicting idle Agents and never lets non-host Agents overwrite null hostIp', async () => {
+    // 1. Non-host headless Agent must never overwrite null hostIp
+    const registry = new RoomClientRegistry();
+    const fakeHostSocket = { readyState: 1, send: vi.fn(), close: vi.fn() } as unknown as WebSocket;
+    registry.registerNewClient('human_host', 'tok_human', fakeHostSocket, null, true);
+    expect(registry.getHostIp()).toBeNull();
+
+    registry.registerHeadlessAgentClient('ag_non_host', 'tok_ag_guest', '203.0.113.55', false);
+    expect(registry.getHostIp()).toBeNull();
+
+    registry.registerHeadlessAgentClient('ag_host', 'tok_ag_host', '203.0.113.77', true);
+    expect(registry.getHostIp()).toBe('203.0.113.77');
+
+    // 2. Idle Agent with open attached ws-stream socket gets its WS closed cleanly on eviction
+    let fakeNow = Date.now();
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => fakeNow);
+    try {
+      const server = createMonkeysLawServer({
+        nowMs: () => fakeNow,
+        config: { port: 0, decksDbPath: ':memory:', idleRoomGcMs: 60 },
+      });
+      activeServers.push(server);
+      const bound = await server.listen(0);
+
+      const p1 = (await (
+        await fetch(`${bound.baseUrl}/api/agent/rooms`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ autoJoin: true, fighterId: 'bramble' }),
+        })
+      ).json()) as AgentCreateRoomResponse;
+      const p2 = (await (
+        await fetch(`${bound.baseUrl}/api/agent/rooms/${p1.roomCode}/join`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ fighterId: 'peachy', autoStart: false }),
+        })
+      ).json()) as AgentJoinResponse;
+
+      const room = server.roomManager.getRoomByCode(p1.roomCode)!;
+      room.stopLoop();
+
+      // Attach live /ws stream for p2
+      const p2Ws = await TestWsClient.connect(bound.wsUrl);
+      activeClients.push(p2Ws);
+      p2Ws.send({
+        type: 'JOIN_ROOM',
+        playerName: 'AgentStream',
+        roomCode: p1.roomCode,
+        reconnectToken: p2.sessionToken,
+      });
+      await p2Ws.waitFor<WelcomeMessage>((m) => m.type === 'WELCOME');
+      const p2ClosedPromise = new Promise<{ code: number; reason: string }>((resolve) => {
+        p2Ws.ws.once('close', (code, reasonBuf) => {
+          resolve({ code, reason: reasonBuf.toString('utf8') });
+        });
+      });
+
+      // Keep p1 alive via an active /wait while p2 goes idle past 90s TTL
+      const p1Wait = fetch(`${bound.baseUrl}/api/agent/rooms/${p1.roomCode}/wait`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${p1.sessionToken!}`,
+        },
+        body: JSON.stringify({ timeoutMs: 1000 }),
+      });
+      await waitUntil(() => room.getAgentBridge().getPendingWaiterCount() === 1);
+
+      fakeNow += 95_000;
+      room.stepTicks(35);
+
+      const closeEvt = await p2ClosedPromise;
+      expect(closeEvt.code).toBe(1000);
+      expect(closeEvt.reason).toBe('agent_idle_timeout');
+      expect(room.getAgentBridge().getActiveSessionCount()).toBe(1);
+
+      const p2Status = await fetch(`${bound.baseUrl}/api/agent/rooms/${p1.roomCode}/status`, {
+        headers: { authorization: `Bearer ${p2.sessionToken}` },
+      });
+      expect(p2Status.status).toBe(401);
+
+      await (await p1Wait).json();
     } finally {
       nowSpy.mockRestore();
     }

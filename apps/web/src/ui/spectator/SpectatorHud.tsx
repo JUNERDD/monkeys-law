@@ -12,6 +12,7 @@ export interface SpectatorHudProps {
   readonly roomState: RoomStatePayload;
   readonly pveState: PackedPveState | null;
   readonly isHost: boolean;
+  readonly isBeltScrollCombat?: boolean;
   readonly onOpenByok?: () => void;
 }
 
@@ -19,6 +20,7 @@ function SpectatorHudInner({
   roomState,
   pveState,
   isHost,
+  isBeltScrollCombat = false,
   onOpenByok,
 }: SpectatorHudProps): JSX.Element {
   const { messages } = useI18n();
@@ -38,10 +40,12 @@ function SpectatorHudInner({
       aria-label={ag.hudAria}
       data-testid="spectator-hud"
       style={{
-        top: 'calc(env(safe-area-inset-top, 0px) + 52px)',
+        top: isBeltScrollCombat
+          ? 'calc(env(safe-area-inset-top, 0px) + 92px)'
+          : 'calc(env(safe-area-inset-top, 0px) + 52px)',
         left: 'calc(env(safe-area-inset-left, 0px) + 10px)',
       }}
-      className="va-hud-contain pointer-events-none fixed z-30 flex max-w-[min(360px,calc(100vw-20px))] flex-col items-start gap-2"
+      className="va-hud-contain pointer-events-none fixed z-30 flex max-w-[min(430px,calc(100vw-20px))] flex-col items-start gap-2"
     >
       {/* Warm-ink Spectating badge + room code + one-click copy controls */}
       <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-xl border-[2.5px] border-[#181412] bg-[#12222c]/94 px-2.5 py-1.5 text-[#e0f2fe] shadow-[0_3px_0_#12100e] ring-1 ring-inset ring-[#38bdf8]/40">

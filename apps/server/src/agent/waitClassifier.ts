@@ -53,7 +53,7 @@ export function classifyPhaseWakeReason(
   if (isTerminalMatchEnded(machine, duelSingleChapter)) {
     return 'match_ended';
   }
-  if (toPhase === 'WISH_PHASE' && role === 'combatant') {
+  if (toPhase === 'WISH_PHASE' && machine.getPhase() === 'WISH_PHASE' && role === 'combatant') {
     const canWish = machine
       .getWishSlotStatuses()
       .some((s) => s.playerId === playerId && !s.submitted && s.status === 'pending');

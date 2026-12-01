@@ -8,18 +8,15 @@ import {
   clamp,
   type AgentActRequest,
   type AgentActResponse,
-  type AgentControlMode,
   type AgentJoinRequest,
   type AgentObservation,
   type AgentPveActionRequest,
   type AgentPveActionResponse,
-  type AgentSlot,
   type AgentStatusResponse,
   type AgentWaitRequest,
   type AgentWaitResponse,
   type AgentWishRequest,
   type AgentWishResponse,
-  type ParticipantRole,
   type ServerSnapshot,
 } from '@monkeys-law/shared';
 import type { RoomScheduler } from '../rooms/instance/tickLoop.js';
@@ -41,10 +38,12 @@ import {
   enrollAgentInMachine,
   evictIdleAgentSessions,
   isRoomAutoStartReady,
+  type AgentJoinOutcome,
 } from './roomAgentJoin.js';
 import { WaitBroker } from './waitBroker.js';
 
 export { AgentGatewayError };
+export type { AgentJoinOutcome };
 
 const AUTO_START_DELAY_TICKS = 3 * TICK_RATE;
 const IDLE_SWEEP_INTERVAL_TICKS = TICK_RATE;
@@ -54,16 +53,6 @@ export interface RoomAgentBridgeHost extends AgentExecutionHost {
   readonly scheduler: RoomScheduler;
   readonly isDisposed: () => boolean;
   readonly checkZeroHumanIdleState: () => void;
-}
-
-export interface AgentJoinOutcome {
-  readonly sessionToken: string;
-  readonly playerId: string;
-  readonly slot: AgentSlot;
-  readonly role: ParticipantRole;
-  readonly controlMode: AgentControlMode;
-  readonly turnsRemaining: number;
-  readonly observation: AgentObservation;
 }
 
 /**
@@ -300,7 +289,8 @@ export class RoomAgentBridge {
   onSideEffects(sideEffects: readonly MatchSideEffect[]): void {
     if (this.disposed) return;
     for (const ef of sideEffects) {
-      if (ef.type === 'PHASE_CHANGED' && ef.to === 'LOBBY_WARMUP') {
+      if (ef.type === 'PLAYER_REMOVED') this.removeSession(ef.playerId, ef.reason);
+      else if (ef.type === 'PHASE_CHANGED' && ef.to === 'LOBBY_WARMUP') {
         this.sessions.resetAllForMatch(this.host.machine.getMatchId());
       }
     }

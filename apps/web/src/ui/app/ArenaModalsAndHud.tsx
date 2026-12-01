@@ -121,6 +121,7 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
           roomState={roomState}
           pveState={activePveState}
           isHost={isHost}
+          isBeltScrollCombat={isBeltScrollCombat}
           onOpenByok={handleOpenByok}
         />
       )}

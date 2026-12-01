@@ -8,7 +8,9 @@ import {
   AgentPveActionRequestSchema,
   AgentWaitRequestSchema,
   AgentWishRequestSchema,
+  DEFAULT_ROOM_CONFIG,
   MIN_COMBATANTS,
+  isPveMatchMode,
   type AgentActRequest,
   type AgentActResponse,
   type AgentCreateRoomRequest,
@@ -32,6 +34,7 @@ import {
   safeDecodePathSegment,
 } from '../net/ws/httpUtils.js';
 import { AgentGatewayError } from './roomAgentBridge.js';
+import { resolveRequestedAgentRole } from './roomAgentJoin.js';
 import { attachHttpAbortHook } from './waitBroker.js';
 
 const AGENT_JOIN_IP_LIMIT_PER_MIN = 60;
@@ -144,6 +147,22 @@ export function createAgentGatewayService(deps: HttpWsServerDeps): AgentGatewayS
         rawPayload,
         'Invalid agent room creation payload.',
       );
+      const shouldAutoJoin =
+        data.autoJoin === true ||
+        (data.autoJoin !== false &&
+          (data.side !== undefined ||
+            data.fighterId !== undefined ||
+            data.controlMode !== undefined ||
+            data.playerName !== undefined));
+      if (shouldAutoJoin && data.side !== undefined) {
+        resolveRequestedAgentRole(
+          data.side,
+          isPveMatchMode(data.matchMode ?? DEFAULT_ROOM_CONFIG.matchMode),
+          0,
+          false,
+        );
+      }
+
       const netCtx = extractClientNetworkContext(req, deps.config.trustProxyHops);
       const created = await deps.roomManager.createRoom({
         ...(data.deckId !== undefined ? { deckId: data.deckId } : {}),
@@ -169,63 +188,61 @@ export function createAgentGatewayService(deps: HttpWsServerDeps): AgentGatewayS
         throw new AgentGatewayError(status, created.code, created.message);
       }
 
-      created.room.machine.updateConfig({
-        autoFillBots: data.autoFillBots ?? false,
-        ...(data.totalRounds !== undefined ? { totalRounds: data.totalRounds } : {}),
-        ...(data.botFillCount !== undefined ? { botFillCount: data.botFillCount } : {}),
-      });
-      const bridge = created.room.getAgentBridge();
-      bridge.configureRoom({
-        targetCombatants: data.botFillCount ?? MIN_COMBATANTS,
-        ...(data.duelSingleChapter !== undefined
-          ? { duelSingleChapter: data.duelSingleChapter }
-          : {}),
-      });
+      try {
+        created.room.machine.updateConfig({
+          autoFillBots: data.autoFillBots ?? false,
+          ...(data.totalRounds !== undefined ? { totalRounds: data.totalRounds } : {}),
+          ...(data.botFillCount !== undefined ? { botFillCount: data.botFillCount } : {}),
+        });
+        const bridge = created.room.getAgentBridge();
+        bridge.configureRoom({
+          targetCombatants: data.botFillCount ?? MIN_COMBATANTS,
+          ...(data.duelSingleChapter !== undefined
+            ? { duelSingleChapter: data.duelSingleChapter }
+            : {}),
+        });
 
-      const spectatorUrl = buildSpectatorUrls(
-        req,
-        created.roomCode,
-        deps.config.trustProxyHops,
-        deps.config.port,
-      );
-      const shouldAutoJoin =
-        data.autoJoin === true ||
-        (data.autoJoin !== false &&
-          (data.side !== undefined ||
-            data.fighterId !== undefined ||
-            data.controlMode !== undefined ||
-            data.playerName !== undefined));
+        const spectatorUrl = buildSpectatorUrls(
+          req,
+          created.roomCode,
+          deps.config.trustProxyHops,
+          deps.config.port,
+        );
 
-      if (!shouldAutoJoin) {
+        if (!shouldAutoJoin) {
+          return AgentCreateRoomResponseSchema.parse({
+            roomCode: created.roomCode,
+            roomId: created.roomId,
+            spectatorUrl,
+          });
+        }
+
+        const joined = bridge.joinAgent(
+          {
+            ...(data.side !== undefined ? { side: data.side } : {}),
+            ...(data.fighterId !== undefined ? { fighterId: data.fighterId } : {}),
+            ...(data.controlMode !== undefined ? { controlMode: data.controlMode } : {}),
+            ...(data.playerName !== undefined ? { playerName: data.playerName } : {}),
+          },
+          netCtx.clientIp,
+        );
+
         return AgentCreateRoomResponseSchema.parse({
           roomCode: created.roomCode,
           roomId: created.roomId,
           spectatorUrl,
+          sessionToken: joined.sessionToken,
+          playerId: joined.playerId,
+          slot: joined.slot,
+          role: joined.role,
+          controlMode: joined.controlMode,
+          turnsRemaining: joined.turnsRemaining,
+          observation: joined.observation,
         });
+      } catch (err: unknown) {
+        deps.roomManager.evictRoom(created.roomId, 'auto_join_failed');
+        throw err;
       }
-
-      const joined = bridge.joinAgent(
-        {
-          ...(data.side !== undefined ? { side: data.side } : {}),
-          ...(data.fighterId !== undefined ? { fighterId: data.fighterId } : {}),
-          ...(data.controlMode !== undefined ? { controlMode: data.controlMode } : {}),
-          ...(data.playerName !== undefined ? { playerName: data.playerName } : {}),
-        },
-        netCtx.clientIp,
-      );
-
-      return AgentCreateRoomResponseSchema.parse({
-        roomCode: created.roomCode,
-        roomId: created.roomId,
-        spectatorUrl,
-        sessionToken: joined.sessionToken,
-        playerId: joined.playerId,
-        slot: joined.slot,
-        role: joined.role,
-        controlMode: joined.controlMode,
-        turnsRemaining: joined.turnsRemaining,
-        observation: joined.observation,
-      });
     },
 
     async joinRoom(req, rawRoomCode, rawPayload): Promise<AgentJoinResponse> {

@@ -159,7 +159,7 @@ export class RoomClientRegistry {
     });
     this.clients.set(playerId, record);
     this.tokenToPlayerId.set(sessionToken, playerId);
-    if (isHost || this.hostIp === null) {
+    if (isHost) {
       this.hostIp = clientIp;
     }
     return record;
@@ -221,16 +221,25 @@ export class RoomClientRegistry {
     return playerId;
   }
 
-  cleanupPlayerRecord(playerId: string): void {
+  cleanupPlayerRecord(playerId: string, closeSocketReason?: string): void {
     const existing = this.clients.get(playerId);
     if (!existing) {
       return;
     }
-    if (existing.socket) {
-      this.socketToPlayerId.delete(existing.socket);
+    const socket = existing.socket;
+    if (socket) {
+      this.socketToPlayerId.delete(socket);
+      existing.socket = null;
     }
     this.tokenToPlayerId.delete(existing.reconnectToken);
     this.clients.delete(playerId);
+    if (closeSocketReason !== undefined && socket && socket.readyState === WS_OPEN) {
+      try {
+        socket.close(1000, closeSocketReason);
+      } catch {
+        // Ignore close errors
+      }
+    }
   }
 
   consumeConfigUpdateToken(client: RoomClientRecord): boolean {

@@ -140,9 +140,17 @@ export class WaitBroker {
           );
         }
       } else if (effect.type === 'WISH_PHASE_STARTED') {
-        for (const t of this.trackers.values()) {
-          if (t.role === 'combatant')
-            this.recordCandidate(candidates, t.playerId, 'wish_phase_open');
+        if (machine.getPhase() === 'WISH_PHASE') {
+          const hasActiveRules = machine.getActiveRules().length > 0;
+          for (const t of this.trackers.values()) {
+            if (t.role !== 'combatant') continue;
+            const isWisher = effect.slots.some(
+              (s) => s.playerId === t.playerId && !s.submitted && s.status === 'pending',
+            );
+            if (isWisher || hasActiveRules) {
+              this.recordCandidate(candidates, t.playerId, 'wish_phase_open');
+            }
+          }
         }
       } else if (effect.type === 'PVE_DM_CURSE_WINDOW_OPENED') {
         for (const t of this.trackers.values()) {

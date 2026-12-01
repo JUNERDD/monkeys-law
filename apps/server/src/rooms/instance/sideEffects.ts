@@ -61,7 +61,8 @@ export function dispatchRoomSideEffects(
       }
 
       case 'PLAYER_REMOVED': {
-        ctx.clients.cleanupPlayerRecord(effect.playerId);
+        ctx.agentBridge?.removeSession(effect.playerId, effect.reason);
+        ctx.clients.cleanupPlayerRecord(effect.playerId, effect.reason);
         ctx.checkZeroHumanIdleState();
         break;
       }
