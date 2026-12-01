@@ -1,4 +1,4 @@
-import { isFiniteNumber } from '@monkeys-law/shared';
+import { MANUAL_OVERRIDE_BACKOFF_TICKS, isFiniteNumber } from '@monkeys-law/shared';
 import {
   clearPlayerTransientInputs,
   findPlayer,
@@ -8,6 +8,15 @@ import {
 } from '../world.js';
 import { bufferPlayerAction } from './inputBuffer.js';
 
+export interface IngestPlayerInputOptions {
+  /**
+   * True for engine-generated synthetic inputs (built-in bots, 30Hz autopilot, and
+   * `MACRO_BURST` playback) so they bypass and never advance the external `/ws`
+   * sequence watermark `player.lastAckSeq`.
+   */
+  readonly internalSynthetic?: boolean;
+}
+
 /**
  * Ingests a player input frame directly into an already-resolved `PlayerState`.
  */
@@ -15,8 +24,13 @@ export function ingestPlayerInputForPlayer(
   world: WorldState,
   player: PlayerState,
   raw: PlayerInput,
+  options?: IngestPlayerInputOptions,
 ): boolean {
-  if (!isFiniteNumber(raw.seq) || !Number.isInteger(raw.seq) || raw.seq <= player.lastAckSeq) {
+  const isSynthetic = options?.internalSynthetic === true;
+  if (
+    !isSynthetic &&
+    (!isFiniteNumber(raw.seq) || !Number.isInteger(raw.seq) || raw.seq <= player.lastAckSeq)
+  ) {
     return false;
   }
 
@@ -109,7 +123,9 @@ export function ingestPlayerInputForPlayer(
   player.prevUltimate = ultimate;
   player.prevThrowItem = throwItem;
 
-  player.lastAckSeq = raw.seq;
+  if (!isSynthetic) {
+    player.lastAckSeq = raw.seq;
+  }
   if (
     world.phase === 'PVE_TOWN' &&
     world.pve?.walkableTown &&
@@ -130,18 +146,49 @@ export function ingestPlayerInputForPlayer(
   return true;
 }
 
+function isIdleInputFrame(raw: PlayerInput): boolean {
+  const moveX = isFiniteNumber(raw.moveX) ? raw.moveX : 0;
+  const moveY = isFiniteNumber(raw.moveY) ? raw.moveY : 0;
+  return (
+    Math.abs(moveX) < 0.08 &&
+    Math.abs(moveY) < 0.08 &&
+    !raw.jump &&
+    !raw.attack &&
+    !raw.special &&
+    !raw.shield &&
+    !raw.downSkill &&
+    !raw.ultimate &&
+    !raw.throwItem
+  );
+}
+
 /**
  * Ingests a player input frame with strict `seq > lastAckSeq` monotonicity,
  * finite-number sanitization, move-vector clamping (`length <= 1`), multi-tick action
- * buffering with direction-at-press capture, and sub-tick directional latching across
- * multi-packet-per-tick arrivals.
+ * buffering with direction-at-press capture, sub-tick directional latching across
+ * multi-packet-per-tick arrivals, and deterministic 45-tick agent manual-override tracking.
  */
 export function ingestPlayerInput(world: WorldState, playerId: string, raw: PlayerInput): boolean {
   const player = findPlayer(world, playerId);
   if (!player) {
     return false;
   }
-  return ingestPlayerInputForPlayer(world, player, raw);
+  if (player.agent?.controlMode === 'autopilot') {
+    return false;
+  }
+  const accepted = ingestPlayerInputForPlayer(world, player, raw);
+  if (accepted && player.agent) {
+    const enteringOverride = world.matchTick > player.agent.manualOverrideUntilTick;
+    player.agent.manualOverrideUntilTick = world.matchTick + MANUAL_OVERRIDE_BACKOFF_TICKS;
+    player.agent.macroBurstQueue.length = 0;
+    if (!isIdleInputFrame(raw)) {
+      player.agent.idleInputTicks = 0;
+      player.agent.lastActiveInputTick = world.matchTick + 1;
+    } else if (enteringOverride) {
+      player.agent.idleInputTicks = 0;
+    }
+  }
+  return accepted;
 }
 
 /**

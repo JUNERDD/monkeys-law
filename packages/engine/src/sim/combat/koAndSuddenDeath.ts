@@ -8,6 +8,7 @@ import {
   clamp,
   isPveMatchMode,
   type KoType,
+  type PlayerActionState,
 } from '@monkeys-law/shared';
 import { clampToSafePlatform, findSafeSpawnPoint } from '../maps.js';
 import { finalizePveEnemyDefeat, handlePveBossRingOutBreak } from '../pve.js';
@@ -29,6 +30,26 @@ import {
 } from './combatTypes.js';
 import { finalizeStockLoss, respawnPlayerOnStage } from './stockLoss.js';
 
+const OFFENSIVE_ACTION_STATES: ReadonlySet<PlayerActionState> = new Set<PlayerActionState>([
+  'jab_1',
+  'jab_2',
+  'jab_3',
+  'forward_tilt',
+  'up_tilt',
+  'neutral_air',
+  'forward_air',
+  'up_air',
+  'down_air',
+  'smash_charge',
+  'side_smash',
+  'up_smash',
+  'special',
+  'up_special',
+  'down_special',
+  'ultimate',
+  'item_use',
+]);
+
 /**
  * Checks 4 arena blast zones (`left`, `right`, `top` Star-KO, `bottom`/`lava`),
  * manages Star-KO spin animations, decrements stocks, handles respawns with spawn i-frames,
@@ -48,15 +69,23 @@ export function stepBlastZonesAndStocks(world: WorldState, events: TickPhysicsEv
     }
 
     if (p.lifecycle === 'ALIVE') {
-      // Telemetry: edge/off-stage survival ticks
-      if (world.phase === 'ROUND_ACTIVE') {
+      // Telemetry: style & edge survival counters (strictly bounded to tracked room members)
+      if (world.phase === 'ROUND_ACTIVE' && isTelemetryTrackedActor(p)) {
+        const telemetry = getOrCreatePlayerTelemetry(world.telemetry, p.id);
+        telemetry.aliveTicks += 1;
+        if (!p.grounded) {
+          telemetry.aerialTicks += 1;
+        }
+        if (p.dashTimer > 0 || OFFENSIVE_ACTION_STATES.has(p.actionState)) {
+          telemetry.offensiveActionTicks += 1;
+        }
         const nearEdge =
           p.x <= bz.left * 0.55 ||
           p.x >= bz.right * 0.55 ||
           p.y >= edgeLowY ||
           p.actionState === 'ledge_hang';
-        if (nearEdge && isTelemetryTrackedActor(p)) {
-          getOrCreatePlayerTelemetry(world.telemetry, p.id).edgeTicks += 1;
+        if (nearEdge) {
+          telemetry.edgeTicks += 1;
         }
       }
 

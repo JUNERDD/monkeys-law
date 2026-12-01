@@ -9,7 +9,9 @@ import {
 import { createStageItemEntity } from '../maps.js';
 import {
   MAP_OWNER_MOD_ID,
+  getOrCreatePlayerTelemetry,
   isPveSquadHero,
+  isTelemetryTrackedActor,
   recomputePlayerModifiers,
   type EntityState,
   type PlayerState,
@@ -43,6 +45,9 @@ export function applyWeaponGrantToPlayer(
   explicitUses?: number,
 ): boolean {
   const def = getWeaponDef(kind);
+  if (isTelemetryTrackedActor(player)) {
+    getOrCreatePlayerTelemetry(world.telemetry, player.id).itemPickups += 1;
+  }
 
   // Instant-effect consumables
   if (kind === 'peach_heal') {

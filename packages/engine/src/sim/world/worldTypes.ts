@@ -221,6 +221,10 @@ export interface PlayerTelemetryStats {
   bossDamageDealt: number;
   teammateRevives: number;
   secretsDiscovered: number;
+  aliveTicks: number;
+  aerialTicks: number;
+  offensiveActionTicks: number;
+  itemPickups: number;
 }
 
 export interface MatchTelemetry {
