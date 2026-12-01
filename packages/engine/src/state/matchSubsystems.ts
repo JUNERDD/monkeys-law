@@ -103,6 +103,7 @@ export function createMatchSubsystems(opts: CreateMatchSubsystemsOptions): Match
     markRoomStateDirty: opts.markRoomStateDirty,
     onWishPlayerLeft: (id) => wishFlowRef?.skipUnsubmittedWishSlot(id),
     onPlayerRemovedEvictVote: (id) => rules.clearPlayerEvictVote(id),
+    onSeatLifecycle: (seat, event) => pveRef?.onDmSeatLifecycle(seat, event),
   });
 
   const wishFlow = new WishFlowManager({
@@ -137,6 +138,7 @@ export function createMatchSubsystems(opts: CreateMatchSubsystemsOptions): Match
   const agent = new AgentMatchController({
     world: opts.world,
     roster,
+    pve,
     pendingSensoryEvents: opts.pendingSensoryEvents,
     markRoomStateDirty: opts.markRoomStateDirty,
   });

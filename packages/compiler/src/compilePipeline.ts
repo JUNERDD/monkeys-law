@@ -109,6 +109,7 @@ export async function compileBossMutator(
         ...(input.round !== undefined ? { round: input.round } : {}),
         ...(input.chronicleSummary ? { chronicleSummary: input.chronicleSummary } : {}),
         ...(input.combatTelemetry ? { combatTelemetry: input.combatTelemetry } : {}),
+        ...(input.customCurseWish ? { customCurseWish: input.customCurseWish } : {}),
       }),
     dryRunOpts,
     selectFallback: () => {

@@ -19,6 +19,7 @@ import {
   filterCrossroadsChoicesForEpoch,
 } from './epochTransition.js';
 import { getSquadMeta } from './rosterQueries.js';
+import { initializeAgentIntermissionTimer } from './pveIntermissionAuto.js';
 import type { PveAsyncEpochState } from './pveRuntimeHooks.js';
 import { applyCrossroadsGearAndConsumables } from './pveStageActions.js';
 import type { PveTransitionContext } from './pveTransitions.js';
@@ -75,6 +76,7 @@ export function enterPveCrossroadsAction(
 
   world.phase = 'PVE_CROSSROADS';
   world.phaseTimeLeftSec = PVE_PHASE_DURATIONS.PVE_CROSSROADS;
+  initializeAgentIntermissionTimer(world, ctx.roster, 'PVE_CROSSROADS');
   ctx.pendingSideEffects.push({
     type: 'PHASE_CHANGED',
     from,

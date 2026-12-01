@@ -138,7 +138,13 @@ export function isAuthorizedPveActorOnWorld(
   playerId: string,
 ): boolean {
   const actor = findPlayer(world, playerId);
-  if (!actor || actor.isBot || !actor.connected || actor.team !== 'heroes') {
+  if (
+    !actor ||
+    !isRoomMember(actor) ||
+    actor.isBot ||
+    !actor.connected ||
+    actor.team !== 'heroes'
+  ) {
     return false;
   }
   if (hostPlayerId === playerId) {
@@ -163,7 +169,12 @@ export function isAuthorizedPveActorOnWorld(
     return false;
   }
   const currentHost = findPlayer(world, hostPlayerId);
-  if (currentHost && currentHost.connected) {
+  if (
+    currentHost &&
+    isRoomMember(currentHost) &&
+    currentHost.connected &&
+    currentHost.team === 'heroes'
+  ) {
     return false;
   }
   const activeHeroes = getCombatants(world).filter((p) => p.team === 'heroes');

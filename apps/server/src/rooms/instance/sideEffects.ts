@@ -188,6 +188,21 @@ export function dispatchRoomSideEffects(
         break;
       }
 
+      case 'PVE_DM_CURSE_WINDOW_OPENED': {
+        ctx.pveDirector.dm.onCurseWindowOpened(effect);
+        break;
+      }
+
+      case 'PVE_DM_THREAT_READY': {
+        ctx.pveDirector.dm.onThreatReady(effect);
+        break;
+      }
+
+      case 'PVE_DM_MATCH_CONCLUDED': {
+        ctx.pveDirector.dm.onMatchConcluded(effect);
+        break;
+      }
+
       default: {
         if (isCrossroadsBargainEffect(effect)) {
           ctx.pveDirector.startCrossroadsBargain(effect);

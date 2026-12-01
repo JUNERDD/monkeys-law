@@ -3,24 +3,71 @@ import type {
   AgentDirectivePatch,
   AgentManeuver,
   CalloutPresetId,
+  CampaignMissionId,
+  DifficultyLevel,
+  EnemyArchetypeId,
   MacroBurstMessage,
+  PackedAgentPveContext,
   ParticipantRole,
+  PveDmAction,
   RoomSeatSummary,
   SafeEmoji,
 } from '@monkeys-law/shared';
+import type {
+  ExecutePveDmActionResult,
+  PveDmActionRejectionReason,
+} from '../sim/pve/dmExecutor.js';
 
 export type {
   AgentControlMode,
   AgentDirectivePatch,
   AgentManeuver,
   CalloutPresetId,
+  ExecutePveDmActionResult,
   MacroBurstMessage,
+  PackedAgentPveContext,
   ParticipantRole,
+  PveDmAction,
+  PveDmActionRejectionReason,
   RoomSeatSummary,
   SafeEmoji,
 };
 
+export interface PveCombatTelemetry {
+  readonly bossHpPct: number;
+  readonly maxCombo: number;
+  readonly rangedHitRatio: number;
+  readonly heroesDownedCount: number;
+}
+
+export type PveDmSideEffect =
+  | {
+      readonly type: 'PVE_DM_CURSE_WINDOW_OPENED';
+      readonly missionId: CampaignMissionId;
+      readonly bossId: EnemyArchetypeId;
+      readonly bossName: string;
+      readonly difficulty: DifficultyLevel;
+      readonly round: number;
+      readonly remainingSec: number;
+      readonly combatTelemetry: PveCombatTelemetry;
+      readonly epoch: string;
+    }
+  | {
+      readonly type: 'PVE_DM_THREAT_READY';
+      readonly missionId: CampaignMissionId;
+      readonly waveIndex: number;
+      readonly threat: number;
+    }
+  | {
+      readonly type: 'PVE_DM_MATCH_CONCLUDED';
+      readonly missionId: CampaignMissionId;
+      readonly winnerSide: 'heroes' | 'pve_dm';
+      readonly reason: 'heroes_defeated' | 'chapter_cleared' | 'campaign_cleared';
+      readonly duelSingleChapter: boolean;
+    };
+
 export type NonCombatantRole = 'spectator' | 'pve_dm';
+export type SeatLifecycleEvent = 'added' | 'reconnected' | 'disconnected' | 'removed';
 
 export interface NonCombatantSeat {
   readonly id: string;

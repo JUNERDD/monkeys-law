@@ -47,6 +47,7 @@ import type {
 import type { BreakerTripEvent } from '../sim/circuitBreaker.js';
 import type { StepResult } from '../sim/step.js';
 import type { PlayerState } from '../sim/world.js';
+import type { PveCombatTelemetry, PveDmSideEffect } from './agentStateTypes.js';
 
 export * from './agentStateTypes.js';
 
@@ -170,13 +171,6 @@ export interface DynamicStoryBriefingInput {
   readonly lines: readonly StoryDialogueLine[];
 }
 
-export interface PveCombatTelemetry {
-  readonly bossHpPct: number;
-  readonly maxCombo: number;
-  readonly rangedHitRatio: number;
-  readonly heroesDownedCount: number;
-}
-
 export interface CrossroadsResolutionInput {
   readonly resolution: PackedCrossroadsResolution;
   readonly compiledMutator?: CompiledRuleInput;
@@ -285,6 +279,7 @@ export type MatchSideEffect =
       readonly round: number;
       readonly chronicleSummary?: string;
       readonly combatTelemetry?: PveCombatTelemetry;
+      readonly dmCurseWishText?: string;
       readonly epoch: string;
     }
   | {
@@ -316,7 +311,8 @@ export type MatchSideEffect =
       readonly sketch: SketchVectorDef;
       readonly peelX?: number;
       readonly peelY?: number;
-    };
+    }
+  | PveDmSideEffect;
 
 export interface MatchTickResult {
   readonly snapshot: ServerSnapshot;

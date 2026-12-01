@@ -1,8 +1,12 @@
-import type { MatchMachine } from '@monkeys-law/engine';
-import type { ClientMessage, ServerErrorCode } from '@monkeys-law/shared';
+import type { ClientMessage } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
-import { applyMachineEpochState } from './epochPersistenceBridge.js';
 import type { MessageRouterContext } from './messageRouter.js';
+import {
+  handlePveActionResult,
+  handleSyncCampaignProgressMessage,
+  isBlockedByConnectedHost,
+  mapPveReasonToErrorCode,
+} from './pveAuthAndSync.js';
 import {
   bridgeAllocateStatPoint,
   bridgeBuyShopItem,
@@ -10,10 +14,9 @@ import {
   bridgeEquipPveLoadout,
   bridgeSelectMapNode,
   bridgeSubmitCrossroadsBargain,
-  bridgeSyncCampaignProgress,
-  type ExtendedCampaignProgressSyncInput,
-  type ExtendedPveActionResult,
 } from './pveMachineBridge.js';
+
+export { handlePveActionResult, isBlockedByConnectedHost, mapPveReasonToErrorCode };
 
 type PveClientMessage = Extract<
   ClientMessage,
@@ -33,55 +36,6 @@ type PveClientMessage = Extract<
       | 'SYNC_CAMPAIGN_PROGRESS';
   }
 >;
-
-/**
- * Returns true when a connected room host exists and is NOT `playerId`.
- * When the host is temporarily disconnected (inside the 15s grace window), returns false
- * so `MatchMachine` can delegate PvE intermission/navigation controls to the lowest-join-order human.
- */
-export function isBlockedByConnectedHost(machine: MatchMachine, playerId: string): boolean {
-  const hostId = machine.getHostPlayerId();
-  if (hostId === null || hostId === playerId) {
-    return false;
-  }
-  const hostPlayer = machine.world.players.find((p) => p.id === hostId);
-  return hostPlayer?.connected === true;
-}
-
-function mapPveReasonToErrorCode(reason: string): ServerErrorCode {
-  if (reason === 'UNAUTHORIZED') {
-    return 'UNAUTHORIZED';
-  }
-  if (
-    reason === 'INVALID_PHASE' ||
-    reason === 'INVALID_MODE' ||
-    reason === 'ALREADY_PICKED' ||
-    reason === 'ALREADY_RESOLVED'
-  ) {
-    return 'INVALID_PHASE';
-  }
-  return 'INVALID_MESSAGE';
-}
-
-export function handlePveActionResult(
-  ctx: MessageRouterContext,
-  socket: WebSocket,
-  actionLabel: string,
-  result: ExtendedPveActionResult,
-): void {
-  if (!result.ok) {
-    const reason = result.reason ?? 'INVALID_PHASE';
-    ctx.clients.sendError(
-      socket,
-      mapPveReasonToErrorCode(reason),
-      `PvE action ${actionLabel} rejected (${reason}).`,
-    );
-    return;
-  }
-
-  ctx.dispatchSideEffects(ctx.machine.drainPendingSideEffects());
-  ctx.broadcastSnapshotAndRoomState();
-}
 
 export function routePveClientMessage(
   ctx: MessageRouterContext,
@@ -262,69 +216,7 @@ export function routePveClientMessage(
     }
 
     case 'SYNC_CAMPAIGN_PROGRESS': {
-      const isHost = ctx.machine.getHostPlayerId() === playerId;
-      const isPerPlayerV2HeroSync =
-        (msg.schemaVersion === 2 || msg.schemaVersion === 3 || msg.schemaVersion === 4) &&
-        msg.heroProgress !== undefined;
-      if (!isHost && !isPerPlayerV2HeroSync) {
-        ctx.clients.sendError(
-          socket,
-          'UNAUTHORIZED',
-          'Only the room host can sync campaign progress.',
-        );
-        return;
-      }
-
-      const syncPayload: ExtendedCampaignProgressSyncInput = isHost
-        ? {
-            completedChapters: msg.completedChapters,
-            completedSideQuests: msg.completedSideQuests,
-            discoveredSecrets: msg.discoveredSecrets,
-            ...(msg.schemaVersion !== undefined ? { schemaVersion: msg.schemaVersion } : {}),
-            ...(msg.partyGold !== undefined ? { partyGold: msg.partyGold } : {}),
-            ...(msg.unlockedNodeIds !== undefined ? { unlockedNodeIds: msg.unlockedNodeIds } : {}),
-            ...(msg.completedNodeIds !== undefined
-              ? { completedNodeIds: msg.completedNodeIds }
-              : {}),
-            ...(msg.heroProgress !== undefined ? { heroProgress: msg.heroProgress } : {}),
-            ...(msg.forgedGear !== undefined ? { forgedGear: msg.forgedGear } : {}),
-            ...(msg.talkedNpcIds !== undefined ? { talkedNpcIds: msg.talkedNpcIds } : {}),
-            ...(msg.activeTownBuff !== undefined ? { activeTownBuff: msg.activeTownBuff } : {}),
-            ...(msg.activeBounties !== undefined ? { activeBounties: msg.activeBounties } : {}),
-            ...(msg.completedBountyIds !== undefined
-              ? { completedBountyIds: msg.completedBountyIds }
-              : {}),
-            ...(msg.purchasedCurioIds !== undefined
-              ? { purchasedCurioIds: msg.purchasedCurioIds }
-              : {}),
-            ...(msg.epochState !== undefined ? { epochState: msg.epochState } : {}),
-          }
-        : {
-            completedChapters: [],
-            completedSideQuests: [],
-            discoveredSecrets: [],
-            schemaVersion: msg.schemaVersion ?? 2,
-            ...(msg.heroProgress !== undefined ? { heroProgress: msg.heroProgress } : {}),
-          };
-
-      if (isHost && msg.profileId) {
-        ctx.bindEpochProfileId?.(msg.profileId);
-        if (ctx.machine.getConfig().matchMode === 'sketch_brawl') {
-          if (msg.epochState !== undefined) {
-            applyMachineEpochState(ctx.machine, msg.epochState);
-          }
-          ctx.persistEpochState?.();
-          ctx.broadcastSnapshotAndRoomState();
-          return;
-        }
-      }
-
-      const res = bridgeSyncCampaignProgress(ctx.machine, playerId, syncPayload);
-      if (res.ok && isHost) {
-        // Persist the monotonically merged machine epochState (never overwrite with raw msg.epochState!)
-        ctx.persistEpochState?.();
-      }
-      handlePveActionResult(ctx, socket, 'SYNC_CAMPAIGN_PROGRESS', res);
+      handleSyncCampaignProgressMessage(ctx, socket, playerId, msg);
       return;
     }
   }

@@ -1,33 +1,19 @@
 import { isFighterId } from '@monkeys-law/shared';
-import type {
-  FighterId,
-  RoomConfig,
-  RoomPlayerSummary,
-  RoomSeatSummary,
-} from '@monkeys-law/shared';
+import type * as S from '@monkeys-law/shared';
 import {
   applyFighterIdentity,
   findPlayer,
   getOrCreatePlayerTelemetry,
   type WorldState,
 } from '../sim/world.js';
-import type { AddSeatOptions, AddSeatResult, NonCombatantSeat } from './agentStateTypes.js';
+import type * as A from './agentStateTypes.js';
 import {
   clampDisconnectGraceForCombat,
   getDisconnectGraceTicksForPhase,
   stepDisconnectGraceTicks,
 } from './disconnectGrace.js';
 import { buildJoinedCombatantPlayer, countRoomCombatants } from './rosterJoinBuilder.js';
-import {
-  buildRoomPlayerSummaries,
-  clearPlayerHeldInputs,
-  fillBotsUpTo,
-  findLowestJoinOrderConnectedHuman,
-  getRoomMembers,
-  isAuthorizedPveActorOnWorld,
-  promoteQueuedSpectatorsOnWorld,
-  syncPveAllyBotsOnWorld,
-} from './rosterQueries.js';
+import * as Q from './rosterQueries.js';
 import { SeatRegistry } from './seatRegistry.js';
 import type { AddPlayerOptions, AddPlayerResult, MatchSideEffect } from './types.js';
 
@@ -41,16 +27,17 @@ export {
 
 export interface RoomRosterBridge {
   readonly world: WorldState;
-  readonly getConfig: () => RoomConfig;
+  readonly getConfig: () => S.RoomConfig;
   readonly pendingSideEffects: MatchSideEffect[];
   readonly markRoomStateDirty: () => void;
   readonly onWishPlayerLeft: (playerId: string) => void;
   readonly onPlayerRemovedEvictVote: (playerId: string) => void;
+  readonly onSeatLifecycle?: (seat: A.NonCombatantSeat, event: A.SeatLifecycleEvent) => void;
 }
 
 export class RoomRosterManager {
   private readonly bridge: RoomRosterBridge;
-  private readonly seatRegistry = new SeatRegistry();
+  private readonly seatRegistry: SeatRegistry;
   private nextJoinedOrder = 1;
   private nextBotCounter = 1;
   private hostPlayerId: string | null = null;
@@ -58,6 +45,7 @@ export class RoomRosterManager {
 
   constructor(bridge: RoomRosterBridge) {
     this.bridge = bridge;
+    this.seatRegistry = new SeatRegistry(bridge.onSeatLifecycle);
   }
 
   getHostPlayerId(): string | null {
@@ -82,7 +70,7 @@ export class RoomRosterManager {
   }
 
   isAuthorizedPveActor(playerId: string): boolean {
-    return isAuthorizedPveActorOnWorld(this.bridge.world, this.hostPlayerId, playerId);
+    return Q.isAuthorizedPveActorOnWorld(this.bridge.world, this.hostPlayerId, playerId);
   }
 
   getConnectedCombatantHumanCount(): number {
@@ -125,23 +113,23 @@ export class RoomRosterManager {
     );
   }
 
-  buildRoomPlayerSummaries(): RoomPlayerSummary[] {
-    return buildRoomPlayerSummaries(this.bridge.world);
+  buildRoomPlayerSummaries(): S.RoomPlayerSummary[] {
+    return Q.buildRoomPlayerSummaries(this.bridge.world);
   }
 
-  buildSpectatorSummaries(): RoomSeatSummary[] {
+  buildSpectatorSummaries(): S.RoomSeatSummary[] {
     return this.seatRegistry.buildSpectatorSummaries();
   }
 
-  buildDmSeatSummary(): RoomSeatSummary | null {
+  buildDmSeatSummary(): S.RoomSeatSummary | null {
     return this.seatRegistry.buildDmSeatSummary();
   }
 
-  getSeat(seatId: string): NonCombatantSeat | undefined {
+  getSeat(seatId: string): A.NonCombatantSeat | undefined {
     return this.seatRegistry.get(seatId);
   }
 
-  setPlayerFighter(playerId: string, fighterId: FighterId): boolean {
+  setPlayerFighter(playerId: string, fighterId: S.FighterId): boolean {
     if (this.bridge.world.phase !== 'LOBBY_WARMUP' || !isFighterId(fighterId)) return false;
     const player = findPlayer(this.bridge.world, playerId);
     if (!player) return false;
@@ -151,7 +139,7 @@ export class RoomRosterManager {
     return true;
   }
 
-  addSeat(options: AddSeatOptions): AddSeatResult {
+  addSeat(options: A.AddSeatOptions): A.AddSeatResult {
     if (findPlayer(this.bridge.world, options.id)) {
       return { ok: false, reason: 'DUPLICATE_ID' };
     }
@@ -249,7 +237,7 @@ export class RoomRosterManager {
     player.disconnectGraceTicks = player.agent?.graceExempt
       ? 0
       : getDisconnectGraceTicksForPhase(this.bridge.world.phase);
-    clearPlayerHeldInputs(player);
+    Q.clearPlayerHeldInputs(player);
 
     if (this.bridge.world.phase === 'WISH_PHASE') {
       this.bridge.onWishPlayerLeft(playerId);
@@ -267,7 +255,7 @@ export class RoomRosterManager {
     player.connected = true;
     player.disconnectGraceTicks = 0;
     player.lastAckSeq = -1;
-    clearPlayerHeldInputs(player);
+    Q.clearPlayerHeldInputs(player);
     if (this.hostPlayerId === null) {
       this.hostPlayerId = player.id;
       player.isHost = true;
@@ -300,7 +288,7 @@ export class RoomRosterManager {
   }
 
   private migrateHost(previousHostId: string): void {
-    const nextCombatant = findLowestJoinOrderConnectedHuman(getRoomMembers(this.bridge.world));
+    const nextCombatant = Q.findLowestJoinOrderConnectedHuman(Q.getRoomMembers(this.bridge.world));
     const nextSpectator = nextCombatant
       ? null
       : this.seatRegistry.findLowestJoinOrderConnectedSpectator();
@@ -327,7 +315,7 @@ export class RoomRosterManager {
   }
 
   ensureBotsUpTo(targetCount: number): void {
-    fillBotsUpTo(
+    Q.fillBotsUpTo(
       this.bridge.world,
       targetCount,
       () => `bot_${this.nextBotCounter++}`,
@@ -336,12 +324,12 @@ export class RoomRosterManager {
   }
 
   syncPveAllyBots(): void {
-    syncPveAllyBotsOnWorld(this.bridge.world, this.bridge.getConfig(), (desired) =>
+    Q.syncPveAllyBotsOnWorld(this.bridge.world, this.bridge.getConfig(), (desired) =>
       this.ensureBotsUpTo(desired),
     );
   }
 
   promoteQueuedSpectators(): void {
-    promoteQueuedSpectatorsOnWorld(this.bridge.world);
+    Q.promoteQueuedSpectatorsOnWorld(this.bridge.world);
   }
 }

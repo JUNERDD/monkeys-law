@@ -6,7 +6,11 @@ import {
 import type { CompiledRuleInput, MatchSideEffect } from '@monkeys-law/engine';
 import { getCampaignMission } from '@monkeys-law/shared';
 import type { PveDirectorHost } from './pveDirectorCoordinator.js';
-import { readOptionalChronicleSummary, readOptionalCombatTelemetry } from './pveMachineBridge.js';
+import {
+  readOptionalChronicleSummary,
+  readOptionalCombatTelemetry,
+  readOptionalDmCurseWishText,
+} from './pveMachineBridge.js';
 import { compiledModToRuleMeta, linkAbortSignals } from './types.js';
 
 export interface BossMutatorCompileRuntime {
@@ -67,6 +71,7 @@ export function launchBossMutatorCompile(
 
   const chronicleSummary = readOptionalChronicleSummary(effect);
   const combatTelemetry = readOptionalCombatTelemetry(effect);
+  const dmCurseWishText = readOptionalDmCurseWishText(effect);
   const preferredCounterStyle = inferBossCounterStyle(combatTelemetry);
 
   const jobPromise = (async () => {
@@ -84,6 +89,7 @@ export function launchBossMutatorCompile(
         mapId: host.machine.world.arena.mapId,
         ...(chronicleSummary ? { chronicleSummary } : {}),
         ...(combatTelemetry ? { combatTelemetry } : {}),
+        ...(dmCurseWishText ? { customCurseWish: dmCurseWishText } : {}),
         existingRuleTitles,
         excludeFallbackIds: runtime.usedFallbackIds,
         fallbackOnly: authorizer.fallbackOnly,

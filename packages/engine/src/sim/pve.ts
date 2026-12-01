@@ -113,3 +113,21 @@ export {
 } from './pve/reviveSystem.js';
 export { preparePveWaveIntro, startPveWave } from './pve/waveInit.js';
 export { stepPveSimulation } from './pve/waveEncounters.js';
+export { setupBeaconHoldoutZone, spawnCorruptedCrystals } from './pve/objectiveSpawner.js';
+export { spawnPveActor } from './pve/spawner.js';
+export {
+  buildPackedAgentPveContext,
+  createPveDmRuntimeState,
+  packPveDmSummary,
+  resetDmWaveThreat,
+  stepPveDmState,
+  type CreatePveDmRuntimeOptions,
+} from './pve/dmState.js';
+export {
+  executePveDmActionOnWorld,
+  expireDmCurseWindowToFallback,
+  openDmCurseWindow,
+  type ExecutePveDmActionResult,
+  type OpenDmCurseWindowInput,
+  type PveDmActionRejectionReason,
+} from './pve/dmExecutor.js';

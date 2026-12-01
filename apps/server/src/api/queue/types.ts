@@ -75,6 +75,7 @@ export interface EnqueueBossMutatorCompileInput {
   readonly mapId: MapId;
   readonly chronicleSummary?: string;
   readonly combatTelemetry?: BossMutatorTelemetry;
+  readonly customCurseWish?: string;
   readonly existingRuleTitles?: readonly string[];
   readonly excludeFallbackIds?: ReadonlySet<string> | readonly string[];
   readonly fallbackOnly?: boolean;

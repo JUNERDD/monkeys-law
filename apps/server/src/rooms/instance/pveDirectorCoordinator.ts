@@ -11,6 +11,7 @@ import type { LlmQuotaManager, RoomLlmKeyVault } from '../../api/llmQuota.js';
 import { readMachineEpochState } from './epochPersistenceBridge.js';
 import { launchBossMutatorCompile } from './pveBossMutator.js';
 import { launchBossBanter, launchCrossroadsBargain } from './pveCrossroadsCoordinator.js';
+import { PveDmCoordinator } from './pveDmCoordinator.js';
 import {
   readOptionalChronicleSummary,
   type PveBossBanterRequestedEffect,
@@ -43,6 +44,7 @@ export interface PveDirectorHost {
  * provider resolution, Story Briefing, Oracle Prophecy, and Boss Mutator coordination.
  */
 export class PveDirectorCoordinator {
+  readonly dm: PveDmCoordinator;
   private readonly host: PveDirectorHost;
   private readonly pveAsyncControllers = new Set<AbortController>();
   private readonly pveBossTransitionControllers = new Set<AbortController>();
@@ -55,6 +57,7 @@ export class PveDirectorCoordinator {
 
   constructor(host: PveDirectorHost) {
     this.host = host;
+    this.dm = new PveDmCoordinator(host);
   }
 
   onHostMigrated(): void {
@@ -73,6 +76,9 @@ export class PveDirectorCoordinator {
     this.lastLaunchedOracleEpoch = null;
     this.lastLaunchedCrossroadsEpoch = null;
     this.lastLaunchedBanterEpoch = null;
+    if (options?.includeBossTransitions !== false) {
+      this.dm.reset();
+    }
     for (const controller of this.pveAsyncControllers) {
       if (!controller.signal.aborted) {
         controller.abort(new Error(reason));
@@ -96,6 +102,7 @@ export class PveDirectorCoordinator {
     this.lastLaunchedOracleEpoch = null;
     this.lastLaunchedCrossroadsEpoch = null;
     this.lastLaunchedBanterEpoch = null;
+    this.dm.reset();
   }
 
   dispose(reason: string): void {
@@ -288,6 +295,7 @@ export class PveDirectorCoordinator {
   startBossMutatorCompile(
     effect: Extract<MatchSideEffect, { type: 'PVE_BOSS_MUTATOR_REQUESTED' }>,
   ): void {
+    this.dm.onBossMutatorCompileStarted(effect.epoch);
     launchBossMutatorCompile(
       {
         host: this.host,

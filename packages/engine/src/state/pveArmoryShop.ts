@@ -17,10 +17,28 @@ import {
 import { findPlayer, type PveWorldRuntimeState, type WorldState } from '../sim/world.js';
 import type { PveTransitionContext } from './pveTransitions.js';
 import type { PersistentWorldMapStore } from './pveWorldMap.js';
+import { isRoomMember } from './rosterQueries.js';
 import type { PveActionResult } from './types.js';
 
 const VALID_STAT_KEYS: ReadonlySet<string> = new Set(['str', 'def', 'mag', 'agi']);
 const MAX_STAT_VALUE = 30;
+
+function findAuthorizedHeroForPersonalPveAction(
+  world: WorldState,
+  playerId: string,
+): ReturnType<typeof findPlayer> {
+  const player = findPlayer(world, playerId);
+  if (
+    !player ||
+    !isRoomMember(player) ||
+    player.isBot ||
+    !player.connected ||
+    player.team !== 'heroes'
+  ) {
+    return undefined;
+  }
+  return player;
+}
 
 function getOrCreateHeroProgress(
   world: WorldState,
@@ -72,7 +90,7 @@ export function allocateStatPointAction(
   if (!VALID_STAT_KEYS.has(stat)) {
     return { ok: false, reason: 'INVALID_ITEM' };
   }
-  const player = findPlayer(world, playerId);
+  const player = findAuthorizedHeroForPersonalPveAction(world, playerId);
   if (!player) {
     return { ok: false, reason: 'UNAUTHORIZED' };
   }
@@ -111,7 +129,7 @@ export function equipPveLoadoutAction(
   ) {
     return { ok: false, reason: 'INVALID_PHASE' };
   }
-  const player = findPlayer(world, playerId);
+  const player = findAuthorizedHeroForPersonalPveAction(world, playerId);
   if (!player) {
     return { ok: false, reason: 'UNAUTHORIZED' };
   }
@@ -169,7 +187,7 @@ export function buyShopItemAction(
   ) {
     return { ok: false, reason: 'INVALID_PHASE' };
   }
-  const player = findPlayer(world, playerId);
+  const player = findAuthorizedHeroForPersonalPveAction(world, playerId);
   if (
     !player ||
     (player.lifecycle === 'SPECTATOR_QUEUED' && playerId !== ctx.roster.getHostPlayerId())

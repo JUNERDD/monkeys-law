@@ -2,7 +2,7 @@ import type { ClientMessage } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
 import type { MessageRouterContext } from './messageRouter.js';
 import { bridgeTalkTownNpc } from './pveCutsceneAndTownRouter.js';
-import { handlePveActionResult, isBlockedByConnectedHost } from './pveMessageHandlers.js';
+import { handlePveActionResult, isBlockedByConnectedHost } from './pveAuthAndSync.js';
 
 export type PveTownClientMessage = Extract<
   ClientMessage,

@@ -22,6 +22,7 @@ import {
 import { createMatchTelemetry, type WorldState } from '../sim/world.js';
 import { resetRoomMembersForFreshMatch } from './configSync.js';
 import { isCycleSatisfied } from './epochTransition.js';
+import { initializeAgentIntermissionTimer } from './pveIntermissionAuto.js';
 import type { PveTransitionContext } from './pveTransitions.js';
 import { getCombatants, stripNonRoomActors } from './roomRoster.js';
 import type { PveActionResult, PveCombatTelemetry } from './types.js';
@@ -151,6 +152,7 @@ export function enterPveWorldMap(ctx: PveTransitionContext): void {
   const from = world.phase;
   world.phase = 'WORLD_MAP';
   world.phaseTimeLeftSec = 0;
+  initializeAgentIntermissionTimer(world, ctx.roster, 'WORLD_MAP');
   if (world.pve) {
     world.pve.crossroads = null;
   }

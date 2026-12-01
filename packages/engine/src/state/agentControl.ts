@@ -2,13 +2,9 @@ import {
   AGENT_CONTROL_MODES,
   AgentDirectivePatchSchema,
   AgentManeuverSchema,
-  CALLOUT_COOLDOWN_TICKS,
-  CalloutPresetIdSchema,
   FOCUS_TARGET_SLOT_REGEX,
   MANEUVER_TTL_TICKS,
   MANUAL_OVERRIDE_BACKOFF_TICKS,
-  SafeEmojiSchema,
-  getCalloutPreset,
 } from '@monkeys-law/shared';
 import type {
   AgentControlMode,
@@ -16,99 +12,43 @@ import type {
   AgentManeuver,
   CalloutPresetId,
   MacroBurstMessage,
+  PackedAgentPveContext,
+  ParticipantRole,
+  PveDmAction,
   RoomSeatSummary,
   SafeEmoji,
   SensoryEvent,
 } from '@monkeys-law/shared';
 import { expandMacroBurstFrames } from '../sim/bots/macroBurst.js';
+import { buildPackedAgentPveContext } from '../sim/pve/dmState.js';
 import { findPlayer, resetAgentTransientControlState, type WorldState } from '../sim/world.js';
+import { executePresetCallout } from './agentCallouts.js';
 import type {
   AddSeatOptions,
   AddSeatResult,
   AgentControlResult,
   EmitCalloutResult,
+  ExecutePveDmActionResult,
   NonCombatantSeat,
 } from './agentStateTypes.js';
-import { clearPlayerHeldInputs, getRoomMembers, isRoomMember } from './rosterQueries.js';
+import type { PveDirector } from './pveDirector.js';
+import { clearPlayerHeldInputs, getRoomMembers } from './rosterQueries.js';
 import type { RoomRosterManager } from './roomRoster.js';
+
+export { executePresetCallout } from './agentCallouts.js';
 
 export interface AgentMatchControllerBridge {
   readonly world: WorldState;
   readonly roster: RoomRosterManager;
+  readonly pve: PveDirector;
   readonly pendingSensoryEvents: SensoryEvent[];
   readonly markRoomStateDirty: () => void;
-}
-
-const CALLOUT_BUBBLE_DURATION_MS = 2800;
-
-/**
- * Validates participant identity, enforces deterministic per-actor callout cooldown
- * (`>= 60` ticks = `2.0s` @ 30Hz), and emits a standard bilingual `SpeechBubbleSensoryEvent`.
- */
-export function executePresetCallout(
-  world: WorldState,
-  roster: RoomRosterManager,
-  pendingSensoryEvents: SensoryEvent[],
-  lastCalloutTickByActor: Map<string, number>,
-  actorId: string,
-  presetId: CalloutPresetId,
-  emoji?: SafeEmoji,
-): EmitCalloutResult {
-  const player = findPlayer(world, actorId);
-  const seat = player === undefined ? roster.getSeat(actorId) : undefined;
-  if (player !== undefined) {
-    if (player.isBot || !isRoomMember(player)) {
-      return { ok: false, reason: 'INVALID_ROLE' };
-    }
-  } else if (seat !== undefined) {
-    if (seat.role !== 'pve_dm') {
-      return { ok: false, reason: 'INVALID_ROLE' };
-    }
-  } else {
-    return { ok: false, reason: 'UNKNOWN_PARTICIPANT' };
-  }
-
-  if (!CalloutPresetIdSchema.safeParse(presetId).success) {
-    return { ok: false, reason: 'INVALID_CALLOUT' };
-  }
-  if (emoji !== undefined && !SafeEmojiSchema.safeParse(emoji).success) {
-    return { ok: false, reason: 'INVALID_CALLOUT' };
-  }
-
-  const lastTick = lastCalloutTickByActor.get(actorId);
-  if (lastTick !== undefined && world.matchTick - lastTick < CALLOUT_COOLDOWN_TICKS) {
-    return { ok: false, reason: 'RATE_LIMITED' };
-  }
-  lastCalloutTickByActor.set(actorId, world.matchTick);
-
-  const preset = getCalloutPreset(presetId);
-  pendingSensoryEvents.push({
-    k: 'speech_bubble',
-    speakerId: actorId,
-    text: preset.en,
-    textZh: preset.zhCN,
-    tone: preset.tone,
-    durationMs: CALLOUT_BUBBLE_DURATION_MS,
-  });
-
-  if (emoji !== undefined && player !== undefined && player.lifecycle === 'ALIVE') {
-    pendingSensoryEvents.push({
-      k: 'fx',
-      preset: 'emoji',
-      x: player.x,
-      y: player.y - player.radius - 12,
-      count: 1,
-      emoji,
-    });
-  }
-
-  return { ok: true };
 }
 
 /**
  * Single authoritative facade mounted at `MatchMachine.agent` owning non-combatant
  * seats, transient `/ws` detach isolation, 30Hz tactical directives, one-shot
- * maneuvers, `MACRO_BURST` ingestion, and rate-limited bilingual preset callouts.
+ * maneuvers, `MACRO_BURST` ingestion, preset callouts, and PvE DM control/observation.
  */
 export class AgentMatchController {
   private readonly bridge: AgentMatchControllerBridge;
@@ -165,6 +105,28 @@ export class AgentMatchController {
 
   hasAutonomousPveParticipants(): boolean {
     return this.bridge.roster.hasAutonomousPveParticipants();
+  }
+
+  /**
+   * Executes one of the 4 authoritative PvE Dungeon Master actions
+   * (`spawn_pack`, `trigger_event`, `boss_directive`, `submit_curse_wish`).
+   */
+  executePveDmAction(participantId: string, action: PveDmAction): ExecutePveDmActionResult {
+    return this.bridge.pve.executeDmAction(participantId, action);
+  }
+
+  /**
+   * Returns a strictly zero-free-text `PackedAgentPveContext` for the given viewer role.
+   */
+  getPackedAgentPveContext(
+    viewerRole: ParticipantRole,
+    viewerId: string,
+  ): PackedAgentPveContext | undefined {
+    return buildPackedAgentPveContext(this.bridge.world, viewerRole, viewerId);
+  }
+
+  setPveDmDuelSingleChapter(enabled: boolean): void {
+    this.bridge.pve.setDmDuelSingleChapter(enabled);
   }
 
   /**

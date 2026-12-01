@@ -1,6 +1,7 @@
 import { sanitizeText } from '@monkeys-law/shared';
 import type { CampaignMissionId, OracleProphecySnapshot, SensoryEvent } from '@monkeys-law/shared';
 import type { WorldState } from '../sim/world.js';
+import { handleDmCurseWindowIntercept } from './pveDmDirector.js';
 import {
   enterPveCampaignDefeat,
   enterPveChapterCompleteOrVictory,
@@ -161,6 +162,11 @@ export function installBossMutatorAction(
     return false;
   }
 
+  if (pve.dmState?.curseWindow?.epoch === epoch) {
+    pve.dmState.curseWindow.status = 'resolved';
+    pve.dmState.curseWindow.remainingTicks = 0;
+  }
+
   ctx.pendingSensoryEvents.push(
     { k: 'sfx', id: 'card_flip' },
     {
@@ -242,9 +248,31 @@ export function drainPveRuntimeSideEffects(
         epoch: epochs.oracleEpoch,
       });
       ctx.markRoomStateDirty();
+    } else if (ef.type === 'PVE_DM_THREAT_READY') {
+      ctx.pendingSideEffects.push({
+        type: 'PVE_DM_THREAT_READY',
+        missionId: pve.missionId,
+        waveIndex: pve.waveIndex,
+        threat: ef.dmThreat ?? pve.dmState?.threat ?? 0,
+      });
     } else if (ef.type === 'PVE_BOSS_MUTATOR_REQUESTED' && ef.bossId) {
-      epochs.bossMutatorSeq += 1;
-      const mutEpoch = `${world.matchId}:bossmut:${pve.missionId}:w${pve.waveIndex}:${epochs.bossMutatorSeq}`;
+      let mutEpoch = ef.epoch;
+      if (mutEpoch === undefined) {
+        epochs.bossMutatorSeq += 1;
+        mutEpoch = `${world.matchId}:bossmut:${pve.missionId}:w${pve.waveIndex}:${epochs.bossMutatorSeq}`;
+        if (
+          handleDmCurseWindowIntercept(
+            ctx,
+            epochs,
+            ef.bossId,
+            ef.bossName ?? ef.bossId,
+            mutEpoch,
+            combatTelemetry,
+          )
+        ) {
+          continue;
+        }
+      }
       epochs.pendingBossMutatorEpochs.add(mutEpoch);
       ctx.pendingSideEffects.push({
         type: 'PVE_BOSS_MUTATOR_REQUESTED',
@@ -255,6 +283,7 @@ export function drainPveRuntimeSideEffects(
         round: Math.max(1, world.round),
         ...(chronicleSummary !== undefined ? { chronicleSummary } : {}),
         combatTelemetry,
+        ...(ef.dmCurseWishText !== undefined ? { dmCurseWishText: ef.dmCurseWishText } : {}),
         epoch: mutEpoch,
       });
       ctx.markRoomStateDirty();

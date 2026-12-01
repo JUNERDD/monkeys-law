@@ -11,6 +11,7 @@ import type {
   AddSeatResult,
   NonCombatantRole,
   NonCombatantSeat,
+  SeatLifecycleEvent,
 } from './agentStateTypes.js';
 import {
   COMBAT_RECONNECT_GRACE_TICKS,
@@ -41,6 +42,13 @@ function toRoomSeatSummary(seat: NonCombatantSeat): RoomSeatSummary {
  */
 export class SeatRegistry {
   private readonly seats = new Map<string, NonCombatantSeat>();
+  private readonly onSeatLifecycle:
+    | ((seat: NonCombatantSeat, event: SeatLifecycleEvent) => void)
+    | undefined;
+
+  constructor(onSeatLifecycle?: (seat: NonCombatantSeat, event: SeatLifecycleEvent) => void) {
+    this.onSeatLifecycle = onSeatLifecycle;
+  }
 
   has(seatId: string): boolean {
     return this.seats.has(seatId);
@@ -129,6 +137,7 @@ export class SeatRegistry {
       slotLabel: role === 'pve_dm' ? 'DM' : this.allocateSpectatorSlotLabel(),
     };
     this.seats.set(seat.id, seat);
+    this.onSeatLifecycle?.(seat, 'added');
     return { ok: true, seat };
   }
 
@@ -139,6 +148,7 @@ export class SeatRegistry {
     }
     seat.connected = false;
     seat.disconnectGraceTicks = seat.graceExempt ? 0 : getDisconnectGraceTicksForPhase(phase);
+    this.onSeatLifecycle?.(seat, 'disconnected');
     return true;
   }
 
@@ -152,6 +162,7 @@ export class SeatRegistry {
     }
     seat.connected = true;
     seat.disconnectGraceTicks = 0;
+    this.onSeatLifecycle?.(seat, 'reconnected');
     return seat;
   }
 
@@ -161,6 +172,7 @@ export class SeatRegistry {
       return null;
     }
     this.seats.delete(seatId);
+    this.onSeatLifecycle?.(seat, 'removed');
     return seat;
   }
 
@@ -170,6 +182,7 @@ export class SeatRegistry {
       return null;
     }
     this.seats.delete(dm.id);
+    this.onSeatLifecycle?.(dm, 'removed');
     return dm;
   }
 

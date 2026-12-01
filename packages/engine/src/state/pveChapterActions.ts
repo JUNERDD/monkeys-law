@@ -94,6 +94,9 @@ export function nextChapterAction(
 ): PveActionResult {
   const err = guardChapterPhase(ctx, playerId, 'CHAPTER_COMPLETE');
   if (err) return err;
+  if (ctx.world.pve?.dmState?.duelSingleChapter) {
+    return { ok: false, reason: 'INVALID_PHASE' };
+  }
   const resolved = resolveNextChapterMission(
     ctx.world.pve!,
     trackers.returnChapterAfterSideQuest,
@@ -143,6 +146,9 @@ export function retryChapterAction(
 ): PveActionResult {
   const err = guardChapterPhase(ctx, playerId, 'CAMPAIGN_DEFEAT');
   if (err) return err;
+  if (ctx.world.pve?.dmState?.duelSingleChapter) {
+    return { ok: false, reason: 'INVALID_PHASE' };
+  }
   ctx.syncPersistentFromWorld();
   enterStoryBriefing(ctx.world.pve!.missionId);
   return { ok: true };

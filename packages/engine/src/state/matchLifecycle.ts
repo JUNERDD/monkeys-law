@@ -253,8 +253,10 @@ export function advanceMatchPhase(
   const config = ctx.getConfig();
   switch (world.phase) {
     case 'LOBBY_WARMUP':
+      break;
     case 'WORLD_MAP':
     case 'PVE_TOWN':
+      ctx.pve.handleIntermissionTick();
       break;
     case 'PVE_CROSSROADS':
       ctx.pve.handleCrossroadsTick();
@@ -279,7 +281,11 @@ export function advanceMatchPhase(
       break;
     case 'CHAPTER_COMPLETE':
       if (world.phaseTimeLeftSec <= 0 && world.pve !== null) {
-        ctx.pve.handleChapterCompleteTimeout();
+        if (world.pve.dmState?.duelSingleChapter) {
+          onAutoReplay();
+        } else {
+          ctx.pve.handleChapterCompleteTimeout();
+        }
       }
       break;
     case 'CAMPAIGN_VICTORY':

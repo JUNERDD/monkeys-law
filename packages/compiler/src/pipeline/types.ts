@@ -93,6 +93,7 @@ export interface CompileBossMutatorInput extends CompilePipelineCommonInput {
   readonly mapId: MapId;
   readonly chronicleSummary?: string;
   readonly combatTelemetry?: BossMutatorTelemetry;
+  readonly customCurseWish?: string;
 }
 
 export interface CompileBossMutatorResult {
