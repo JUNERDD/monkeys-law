@@ -9,6 +9,7 @@ import {
   type ServerSnapshot,
 } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
+import type { RoomAgentBridge } from '../../agent/roomAgentBridge.js';
 import type { CompileQueue } from '../../api/compileQueue.js';
 import type { RoomClientRegistry } from './clientRegistry.js';
 import { routeRoomLifecycleMessage } from './matchLifecycleRouter.js';
@@ -27,6 +28,7 @@ export interface MessageRouterContext {
   readonly compileQueue: CompileQueue;
   readonly pveDirector: PveDirectorCoordinator;
   readonly wishCoordinator: WishCompileCoordinator;
+  readonly agentBridge?: RoomAgentBridge;
   readonly pendingExtraSensoryEvents: SensoryEvent[];
   readonly getLastSnapshot?: () => ServerSnapshot | null;
   readonly getLlmStatusSummary: () => LlmStatusSummary;
@@ -40,6 +42,18 @@ export interface MessageRouterContext {
   readonly persistEpochState?: () => void;
 }
 
+const ALLOWED_NON_COMBATANT_MESSAGE_TYPES = new Set<ClientMessage['type']>([
+  'JOIN_ROOM',
+  'PING',
+  'CLIENT_VISIBILITY',
+  'LEAVE_ROOM',
+  'UPDATE_ROOM_CONFIG',
+  'START_MATCH',
+  'PLAY_AGAIN',
+  'ABORT_MATCH',
+  'VIBE_REACT',
+]);
+
 export function routeRoomClientMessage(
   ctx: MessageRouterContext,
   socket: WebSocket,
@@ -48,6 +62,16 @@ export function routeRoomClientMessage(
   const playerId = ctx.clients.getPlayerIdBySocket(socket);
   if (!playerId) {
     ctx.clients.sendError(socket, 'UNAUTHORIZED', 'Join a room before sending room actions.');
+    return;
+  }
+
+  const nonCombatantSeat = ctx.machine.agent?.getSeat(playerId);
+  if (nonCombatantSeat && !ALLOWED_NON_COMBATANT_MESSAGE_TYPES.has(msg.type)) {
+    ctx.clients.sendError(
+      socket,
+      'SPECTATOR_ACTION_FORBIDDEN',
+      `Role "${nonCombatantSeat.role}" cannot perform combatant or hero action "${msg.type}".`,
+    );
     return;
   }
 
@@ -95,8 +119,27 @@ export function routeRoomClientMessage(
     }
 
     case 'INPUT':
+      ctx.agentBridge?.touchSession(playerId);
       ctx.machine.ingestInput(playerId, msg);
       return;
+
+    case 'MACRO_BURST': {
+      ctx.agentBridge?.touchSession(playerId);
+      const res = ctx.machine.agent.enqueueMacroBurst(playerId, msg);
+      if (!res.ok) {
+        if (res.reason === 'INVALID_MACRO') {
+          ctx.clients.sendError(socket, 'INVALID_MESSAGE', 'Invalid MACRO_BURST frame sequence.');
+        } else if (res.reason === 'NOT_AN_AGENT' || res.reason === 'CONTROL_MODE_LOCKED') {
+          ctx.clients.sendError(
+            socket,
+            'UNAUTHORIZED',
+            'MACRO_BURST requires an agent combatant with manual WS control enabled.',
+          );
+        }
+      }
+      return;
+    }
+
     case 'COMMIT_SKETCH':
       routeCommitSketchMessage(ctx, socket, playerId, msg);
       return;
@@ -223,7 +266,12 @@ export function routeRoomClientMessage(
     case 'LEAVE_ROOM': {
       ctx.clients.detachSocket(socket);
       ctx.clients.cleanupPlayerRecord(playerId);
-      ctx.machine.removePlayer(playerId, 'left');
+      ctx.agentBridge?.removeSession(playerId, 'left');
+      if (nonCombatantSeat) {
+        ctx.machine.agent.removeSeat(playerId, 'left');
+      } else {
+        ctx.machine.removePlayer(playerId, 'left');
+      }
       ctx.dispatchSideEffects(ctx.machine.drainPendingSideEffects());
       ctx.broadcastRoomState();
       ctx.checkZeroHumanIdleState();

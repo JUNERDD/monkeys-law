@@ -6,6 +6,7 @@ import {
   type ProviderSecurityConfig,
 } from '@monkeys-law/compiler';
 import {
+  isAnthropicOAuthToken,
   isLocalLoopbackUrl,
   resolveProviderDefaultModel,
   type LlmProvider,
@@ -96,6 +97,13 @@ export function createByokCompileAuthorizer(params: {
   const initialSnap = ctx.vault.getCredentialsSnapshot();
   if (!initialSnap) {
     return { tier: 'fallback_only', fallbackOnly: true, fallbackReason: 'byok_unavailable' };
+  }
+  if (initialSnap.provider === 'anthropic' && isAnthropicOAuthToken(initialSnap.apiKey)) {
+    return {
+      tier: 'fallback_only',
+      fallbackOnly: true,
+      fallbackReason: 'anthropic_oauth_token_forbidden',
+    };
   }
 
   const pinnedGeneration = initialSnap.generation;

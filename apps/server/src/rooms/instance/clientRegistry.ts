@@ -1,10 +1,5 @@
 import { redactSecrets } from '@monkeys-law/compiler';
-import {
-  BinarySnapshotEncoder,
-  type ServerErrorCode,
-  type ServerMessage,
-  type WireEncoding,
-} from '@monkeys-law/shared';
+import type { ServerErrorCode, ServerMessage, WireEncoding } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
 import {
   CLIENT_VISIBILITY_SUSTAINED_HIDDEN_MS,
@@ -18,10 +13,14 @@ import {
   sendSnapshotToClient,
 } from './clientStreamPacer.js';
 import {
+  createRoomClientRecord,
+  isConnectedHumanHostRecord,
+  verifyConnectedHumanHostBearer,
+} from './clientTokenAuth.js';
+import {
   CONFIG_UPDATE_BURST,
   CONFIG_UPDATE_REFILL_PER_SEC,
   WS_OPEN,
-  timingSafeTokenEqual,
   type RoomClientRecord,
 } from './types.js';
 
@@ -39,8 +38,8 @@ export interface RoomClientRegistryOptions {
 }
 
 /**
- * Owns connected WebSocket client records, reconnect tokens, per-client rate buckets,
- * host IP tracking, and serialized WS fan-out for one room.
+ * Owns connected WebSocket client records, headless Agent records, reconnect tokens,
+ * per-client rate buckets, host IP tracking, and serialized WS fan-out for one room.
  */
 export class RoomClientRegistry {
   private readonly clients = new Map<string, RoomClientRecord>();
@@ -104,15 +103,18 @@ export class RoomClientRegistry {
     return count;
   }
 
+  isConnectedHumanHost(hostId: string | null): boolean {
+    if (!hostId) {
+      return false;
+    }
+    return isConnectedHumanHostRecord(this.clients.get(hostId));
+  }
+
   verifyHostBearerToken(hostId: string | null, bearerToken: string): boolean {
     if (!hostId) {
       return false;
     }
-    const hostClient = this.clients.get(hostId);
-    if (!hostClient) {
-      return false;
-    }
-    return timingSafeTokenEqual(bearerToken, hostClient.reconnectToken);
+    return verifyConnectedHumanHostBearer(this.clients.get(hostId), bearerToken);
   }
 
   registerNewClient(
@@ -123,32 +125,41 @@ export class RoomClientRegistry {
     isHost: boolean,
     wireEncoding: WireEncoding = 'json',
   ): RoomClientRecord {
-    const record: RoomClientRecord = {
+    const record = createRoomClientRecord({
       playerId,
       reconnectToken,
-      ip: clientIp,
       socket,
+      clientIp,
       wireEncoding,
-      deltaEncoder: new BinarySnapshotEncoder(),
-      pacingCounter: 0,
-      pendingDroppedSnapshots: 0,
-      pendingSensoryEvents: [],
-      isHidden: false,
-      hiddenSinceMs: null,
-      lastVisibilityWakeMs: Number.NEGATIVE_INFINITY,
-      forceNextKeyframe: true,
-      lastVibeReactMs: 0,
-      lastVoteEvictMs: 0,
-      lastSketchCommitMs: 0,
-      lastSketchErrorMs: 0,
-      configUpdateTokens: CONFIG_UPDATE_BURST,
-      lastConfigUpdateRefillMs: Date.now(),
-    };
+      isAgent: false,
+    });
     this.clients.set(playerId, record);
     this.tokenToPlayerId.set(reconnectToken, playerId);
     this.socketToPlayerId.set(socket, playerId);
     this.hasEverHadHuman = true;
     if (isHost) {
+      this.hostIp = clientIp;
+    }
+    return record;
+  }
+
+  registerHeadlessAgentClient(
+    playerId: string,
+    sessionToken: string,
+    clientIp: string | null,
+    isHost: boolean,
+  ): RoomClientRecord {
+    const record = createRoomClientRecord({
+      playerId,
+      reconnectToken: sessionToken,
+      socket: null,
+      clientIp,
+      wireEncoding: 'json',
+      isAgent: true,
+    });
+    this.clients.set(playerId, record);
+    this.tokenToPlayerId.set(sessionToken, playerId);
+    if (isHost || this.hostIp === null) {
       this.hostIp = clientIp;
     }
     return record;
@@ -179,15 +190,12 @@ export class RoomClientRegistry {
     record.hiddenSinceMs = null;
     record.lastVisibilityWakeMs = Number.NEGATIVE_INFINITY;
     record.forceNextKeyframe = true;
-    this.hasEverHadHuman = true;
+    if (!record.isAgent) {
+      this.hasEverHadHuman = true;
+    }
     this.socketToPlayerId.set(socket, record.playerId);
   }
 
-  /**
-   * Updates client tab visibility state with wake cooldown and hard-backpressure
-   * safety. Returns `true` when the caller should flush an immediate recovery
-   * snapshot.
-   */
   setClientVisibility(playerId: string, hidden: boolean, nowMs = Date.now()): boolean {
     const client = this.clients.get(playerId);
     if (!client) {
