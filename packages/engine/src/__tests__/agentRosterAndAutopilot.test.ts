@@ -1094,4 +1094,78 @@ describe('Phase 1: Dual-Layer 30Hz Autopilot, MACRO_BURST, Stances, Maneuvers & 
     machine.tick();
     expect(machine.agent.emitPresetCallout('h1', 'ult_ready')).toEqual({ ok: true });
   });
+
+  it('evicts active pve_dm seat while keeping spectator seats on PvE -> PvP updateConfig and loadDeck', () => {
+    const machine = new MatchMachine({
+      roomId: 'dm_mode_switch',
+      roomCode: 'DMSW',
+      matchSeed: 707,
+      config: {
+        matchMode: 'pve_campaign',
+        campaignMissionId: 'ch1_crownhold_keep',
+        autoFillBots: false,
+      },
+    });
+
+    expect(
+      machine.agent.addSeat({ id: 'spec_host', name: 'HostViewer', role: 'spectator' }).ok,
+    ).toBe(true);
+    expect(
+      machine.agent.addSeat({ id: 'dm_1', name: 'Overlord', role: 'pve_dm', isAgent: true }).ok,
+    ).toBe(true);
+    expect(machine.getRoomStatePayload(TEST_LLM_STATUS).dmSeat?.id).toBe('dm_1');
+    machine.drainPendingSideEffects();
+
+    // 1. updateConfig leaving PvE -> standard PvP evicts dm_1 and keeps spec_host intact
+    machine.updateConfig({ matchMode: 'standard' });
+    expect(machine.agent.getDmSeat()).toBeNull();
+    expect(machine.agent.getSeat('dm_1')).toBeUndefined();
+    expect(machine.agent.getSpectators().map((s) => s.id)).toEqual(['spec_host']);
+    expect(machine.getHostPlayerId()).toBe('spec_host');
+    expect(machine.getRoomStatePayload(TEST_LLM_STATUS).dmSeat).toBeNull();
+    expect(machine.drainPendingSideEffects()).toEqual(
+      expect.arrayContaining([{ type: 'PLAYER_REMOVED', playerId: 'dm_1', reason: 'left' }]),
+    );
+
+    // 2. Switching back to PvE allows a new pve_dm seat; loading a PvP deck evicts it again
+    machine.updateConfig({ matchMode: 'pve_campaign', campaignMissionId: 'ch1_crownhold_keep' });
+    expect(
+      machine.agent.addSeat({ id: 'dm_2', name: 'Overlord2', role: 'pve_dm', isAgent: true }).ok,
+    ).toBe(true);
+    expect(machine.getRoomStatePayload(TEST_LLM_STATUS).dmSeat?.id).toBe('dm_2');
+    machine.drainPendingSideEffects();
+
+    machine.loadDeck({
+      schemaVersion: 1,
+      deckId: 'deck_pvp_switch',
+      title: 'PvP Deck',
+      createdAt: '2026-12-01T00:00:00Z',
+      rules: [
+        {
+          meta: {
+            id: 'rule_pvp_switch',
+            title: 'Low Gravity',
+            titleZh: '低重力场',
+            monkeyPawNote: 'Jumps float much higher across the arena.',
+            monkeyPawNoteZh: '所有战士的跳跃都会变得更轻盈飘浮。',
+            category: 'physics',
+            authorId: 'spec_host',
+            authorName: 'HostViewer',
+            wishText: 'Low gravity',
+            iconEmoji: '🌙',
+            fairnessMode: 'symmetric',
+          },
+          code: 'export const onTick = () => {};',
+        },
+      ],
+    });
+    expect(machine.getConfig().matchMode).toBe('deck');
+    expect(machine.agent.getDmSeat()).toBeNull();
+    expect(machine.agent.getSeat('dm_2')).toBeUndefined();
+    expect(machine.agent.getSpectators().map((s) => s.id)).toEqual(['spec_host']);
+    expect(machine.getRoomStatePayload(TEST_LLM_STATUS).dmSeat).toBeNull();
+    expect(machine.drainPendingSideEffects()).toEqual(
+      expect.arrayContaining([{ type: 'PLAYER_REMOVED', playerId: 'dm_2', reason: 'left' }]),
+    );
+  });
 });

@@ -1,3 +1,4 @@
+import { isPveMatchMode } from '@monkeys-law/shared';
 import type { PackedPveState, RoomStatePayload } from '@monkeys-law/shared';
 import { memo } from 'react';
 import type { JSX } from 'react';
@@ -28,7 +29,9 @@ function SpectatorHudInner({
   const combatants = roomState.players.filter(
     (player) => (player.participantRole ?? 'combatant') === 'combatant',
   );
-  const showDmBar = Boolean(pveState?.dmState?.active || roomState.dmSeat);
+  const showDmBar =
+    isPveMatchMode(roomState.config.matchMode) &&
+    Boolean(pveState?.dmState?.active || roomState.dmSeat);
 
   return (
     <aside

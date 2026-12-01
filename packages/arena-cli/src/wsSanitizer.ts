@@ -38,16 +38,19 @@ function sanitizeSnapshotMessage(snap: Record<string, unknown>): Record<string, 
         .map(sanitizeSnapshotPlayer)
         .filter((p): p is Record<string, unknown> => p !== null)
     : [];
+  // Strictly exclude free-text `kind`/`label`/`labelZh`/`tag` to block cross-player prompt injection.
   const entities = Array.isArray(snap['entities'])
     ? snap['entities'].filter(isPlainRecord).map((e) => ({
         id: e['id'],
-        kind: e['kind'],
+        visualKind: e['visualKind'] ?? null,
+        shape: e['shape'] ?? null,
         x: e['x'],
         y: e['y'],
         vx: e['vx'],
         vy: e['vy'],
         radius: e['radius'],
         pickupKind: e['pickupKind'] ?? null,
+        lootKind: e['lootKind'] ?? null,
         ttl: e['ttl'],
       }))
     : [];

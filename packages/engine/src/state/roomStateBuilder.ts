@@ -34,7 +34,7 @@ export function buildMatchRoomStatePayload(
     ? buildPackedPveState(world, subsystems.pve.getLobbyPveFallback(), { includeMapGraph: true })
     : undefined;
   const spectators = subsystems.roster.buildSpectatorSummaries();
-  const dmSeat = subsystems.roster.buildDmSeatSummary();
+  const dmSeat = isPveMatchMode(config.matchMode) ? subsystems.roster.buildDmSeatSummary() : null;
 
   return {
     roomCode,

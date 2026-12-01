@@ -1,6 +1,7 @@
 import {
   DEFAULT_DIFFICULTY,
   canonicalizePveRoomConfig,
+  isPveMatchMode,
   isSketchBrawlMode,
 } from '@monkeys-law/shared';
 import type {
@@ -252,10 +253,14 @@ export function applyMatchConfigSync(
   currentConfig: RoomConfig,
   nextConfig: RoomConfig,
   options: SyncWorldConfigOptions = {},
+  roster?: Pick<RoomRosterManager, 'evictDmSeat'>,
 ): RoomConfig {
   const prevMapId = options.prevMapId ?? currentConfig.mapId;
   const canonical = canonicalizePveRoomConfig(nextConfig, options.patch);
   syncWorldToConfig(world, canonical, { ...options, prevMapId });
+  if (!isPveMatchMode(canonical.matchMode)) {
+    roster?.evictDmSeat();
+  }
   return canonical;
 }
 
@@ -271,12 +276,18 @@ export function applyMatchLobbyConfigPatch(
   const wasSketchMode =
     isSketchBrawlMode(currentConfig.matchMode) || isSketchBrawlMode(ctx.world.matchMode);
   const next = buildUpdatedRoomConfig(currentConfig, patch, ctx.rules.getOriginalDeck() !== null);
-  const canonical = applyMatchConfigSync(ctx.world, currentConfig, next, {
-    patch,
-    prevMapId,
-    rebuildLobbyMap: true,
-    syncLobbyMembers: true,
-  });
+  const canonical = applyMatchConfigSync(
+    ctx.world,
+    currentConfig,
+    next,
+    {
+      patch,
+      prevMapId,
+      rebuildLobbyMap: true,
+      syncLobbyMembers: true,
+    },
+    ctx.roster,
+  );
   if (canonical.mapId !== prevMapId || (wasSketchMode && !isSketchBrawlMode(canonical.matchMode))) {
     ctx.pendingSensoryEvents.length = 0;
   }
@@ -301,5 +312,6 @@ export function applyMatchDeckSnapshot(
       patch: { matchMode: nextMode, deckId: snapshot.deckId, pureDeckReplay: pureReplay },
       syncLobbyMembers: ctx.world.phase === 'LOBBY_WARMUP',
     },
+    ctx.roster,
   );
 }

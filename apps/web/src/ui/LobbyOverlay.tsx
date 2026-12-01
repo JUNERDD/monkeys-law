@@ -40,6 +40,7 @@ export interface LobbyOverlayProps {
   readonly roomState: RoomStatePayload;
   readonly localPlayerId: string | null;
   readonly isHost: boolean;
+  readonly isLocalSpectator?: boolean;
   readonly isLocalSolo?: boolean;
   readonly selectedFighterId: FighterId;
   readonly completedChapters?: readonly MainChapterId[];
@@ -81,6 +82,7 @@ function LobbyOverlayInner({
   roomState,
   localPlayerId,
   isHost,
+  isLocalSpectator = false,
   isLocalSolo = false,
   selectedFighterId,
   completedChapters = [],
@@ -130,13 +132,15 @@ function LobbyOverlayInner({
     canStart,
   } = roomView;
 
+  const canUseHeroPveControls = isPve && !isLocalSpectator;
+
   const controller = useLobbyController({
     roomState,
     roomView,
     isHost,
     defaultSetupOpen,
     isLocalSolo,
-    externalDrawerOpen: worldMapDrawerOpen,
+    externalDrawerOpen: worldMapDrawerOpen && canUseHeroPveControls,
     onUpdateConfig,
     onDrawerOpenChange,
   });
@@ -168,7 +172,7 @@ function LobbyOverlayInner({
 
   return (
     <div ref={gameMenuScope} data-game-screen="lobby" className="contents">
-      {controller.effectiveDrawer === 'fighter' && (
+      {controller.effectiveDrawer === 'fighter' && !isLocalSpectator && (
         <LobbyFighterPickerTray
           activeFighterId={activeFighterId}
           {...(campaignProgress ? { campaignProgress } : {})}
@@ -191,13 +195,13 @@ function LobbyOverlayInner({
           discoveredSecretsCount={discoveredSecretsSet.size}
           onSelectModeGroup={controller.handleSelectModeGroup}
           onSelectMission={controller.handleSelectMission}
-          onOpenWorldMap={() => setWorldMapDrawerOpen(true)}
+          {...(canUseHeroPveControls ? { onOpenWorldMap: () => setWorldMapDrawerOpen(true) } : {})}
           onOpenCodex={onOpenCodex}
           onClose={controller.closeDrawer}
         />
       )}
 
-      {worldMapDrawerOpen && isPve && (
+      {worldMapDrawerOpen && canUseHeroPveControls && (
         <LobbyWorldMapDrawer
           roomState={roomState}
           localPlayerId={localPlayerId}
@@ -220,6 +224,7 @@ function LobbyOverlayInner({
       {!isCompactViewport ? (
         <LobbyDesktopBar
           isLocalSolo={isLocalSolo}
+          isLocalSpectator={isLocalSpectator}
           roomState={roomState}
           isHost={isHost}
           isPve={isPve}
@@ -248,6 +253,7 @@ function LobbyOverlayInner({
       ) : (
         <LobbyMobileBars
           isLocalSolo={isLocalSolo}
+          isLocalSpectator={isLocalSpectator}
           roomState={roomState}
           isHost={isHost}
           isPve={isPve}
@@ -262,7 +268,7 @@ function LobbyOverlayInner({
           }}
           onToggleDrawer={controller.toggleDrawer}
           onOpenWorldMap={
-            isPve
+            canUseHeroPveControls
               ? () => {
                   controller.closeDrawer();
                   setWorldMapDrawerOpen(true);

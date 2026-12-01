@@ -1,13 +1,24 @@
-import type { PackedPveDmSummary, RoomSeatSummary, RoomStatePayload } from '@monkeys-law/shared';
+import type {
+  ActiveRuleSlot,
+  PackedPveDmSummary,
+  RoomSeatSummary,
+  RoomStatePayload,
+} from '@monkeys-law/shared';
 import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { buildJoinRoomMessage, normalizeConnectParams } from '../transport/wsProtocol.js';
-import { canControlPveIntermission, parseRoute } from '../ui/app/pveSessionHelpers.js';
+import type { LocalCampaignProgress } from '../ui/app/campaignProgressStorage.js';
+import {
+  canControlPveIntermission,
+  parseRoute,
+  shouldSyncCampaignProgressInPhase,
+} from '../ui/app/pveSessionHelpers.js';
 import {
   hasPackedPveStateChanged,
   reconcileHudSnapshotWithRoomState,
 } from '../ui/app/roomSnapshotReconciler.js';
 import { deriveIsLocalSpectator } from '../ui/app/useArenaDerivedState.js';
+import { LobbyOverlay } from '../ui/LobbyOverlay.js';
 import { LobbyPlayersRosterCard } from '../ui/lobby/LobbyPlayersRosterCard.js';
 import { canStartLobbyMatch } from '../ui/lobby/lobbyRoomView.js';
 import { SpectatorDmBar } from '../ui/spectator/SpectatorDmBar.js';
@@ -16,6 +27,8 @@ import {
   StartOnlineHostControls,
   buildSpectatorShareUrl,
 } from '../ui/start/StartOnlineHostControls.js';
+import { WishEvictionPanel } from '../ui/WishEvictionPanel.js';
+import { WishModal } from '../ui/WishModal.js';
 import { makePveState, makeSnapshot } from './helpers/snapshotFixtures.js';
 import {
   captureElementTree,
@@ -386,5 +399,248 @@ describe('Spectator route parsing, transport wiring, lobby readiness, and HUD', 
       }),
     );
     expect(soloControlsHtml).not.toContain('host-as-spectator-toggle');
+  });
+
+  it('suppresses SpectatorDmBar and Lobby DM seat section in PvP modes even with stale dmSeat/dmState', () => {
+    const spectatorHost = makeSpectatorSeat();
+    const pvpRoomWithStaleDm = makeRoomState({
+      roomCode: 'PVP1',
+      hostPlayerId: spectatorHost.id,
+      config: { ...makeRoomState().config, matchMode: 'standard' },
+      spectators: [spectatorHost],
+      dmSeat: makeDmSeat(),
+    });
+    const stalePveState = makePveState({ dmState: makeDmSummary() });
+
+    const pvpHudHtml = renderWithLocale(
+      'en',
+      createElement(SpectatorHud, {
+        roomState: pvpRoomWithStaleDm,
+        pveState: stalePveState,
+        isHost: true,
+      }),
+    );
+    expect(pvpHudHtml).not.toContain('spectator-dm-bar');
+    expect(pvpHudHtml).not.toContain('DungeonArchitect');
+
+    const pvpRosterHtml = renderWithLocale(
+      'en',
+      createElement(LobbyPlayersRosterCard, {
+        roomState: pvpRoomWithStaleDm,
+        localPlayerId: spectatorHost.id,
+        humanCount: 1,
+      }),
+    );
+    expect(pvpRosterHtml).not.toContain('lobby-dm-seat-section');
+    expect(pvpRosterHtml).not.toContain('DungeonArchitect');
+  });
+
+  it('blocks spectator SYNC_CAMPAIGN_PROGRESS, WishModal VOTE_EVICT, and hero-only PvE lobby actions while keeping spectator-host controls', () => {
+    // 1. Spectators never emit SYNC_CAMPAIGN_PROGRESS (neither guest spectator with heroProgress nor spectator host)
+    const savedHeroProgress: LocalCampaignProgress = {
+      schemaVersion: 4,
+      completedChapters: ['ch1_crownhold_keep'],
+      completedSideQuests: [],
+      discoveredSecrets: [],
+      partyGold: 250,
+      heroProgress: {
+        level: 4,
+        xp: 40,
+        xpToNext: 200,
+        statPoints: 2,
+        stats: { str: 3, mag: 2, def: 2, agi: 2 },
+        equippedWeaponId: 'iron_sword',
+        equippedCompanionId: null,
+        unlockedWeaponIds: ['iron_sword'],
+        unlockedCompanionIds: [],
+        potions: 2,
+        tonics: 1,
+      },
+    };
+    expect(
+      shouldSyncCampaignProgressInPhase(
+        true,
+        false,
+        'LOBBY_WARMUP',
+        savedHeroProgress,
+        'prof_1',
+        false,
+      ),
+    ).toBe(true);
+    expect(
+      shouldSyncCampaignProgressInPhase(
+        true,
+        false,
+        'LOBBY_WARMUP',
+        savedHeroProgress,
+        'prof_1',
+        true,
+      ),
+    ).toBe(false);
+    expect(
+      shouldSyncCampaignProgressInPhase(
+        true,
+        true,
+        'LOBBY_WARMUP',
+        savedHeroProgress,
+        'prof_1',
+        true,
+      ),
+    ).toBe(false);
+
+    // 2. WishModal / WishEvictionPanel render active rules read-only for spectators with zero VOTE_EVICT buttons
+    const activeRules: ActiveRuleSlot[] = [
+      {
+        slotIndex: 0,
+        status: 'ACTIVE',
+        evictVotes: 1,
+        activatedAtRound: 1,
+        rule: {
+          id: 'rule_moon',
+          title: 'Moon Gravity',
+          titleZh: '月球重力',
+          monkeyPawNote: 'Jumps float high, landings bruise.',
+          monkeyPawNoteZh: '跳跃漂浮高空，落地更加沉重。',
+          category: 'physics',
+          authorId: 'agent_1',
+          authorName: 'AgentAlpha',
+          wishText: 'Low gravity',
+          iconEmoji: '🌙',
+          fairnessMode: 'symmetric',
+        },
+      },
+    ];
+    const onVoteEvict = vi.fn();
+    const onVibeReact = vi.fn();
+
+    const spectatorWishTree = captureElementTree('en', () =>
+      createElement(WishModal, {
+        round: 1,
+        matchId: 'm_1',
+        timeLeftSec: 18,
+        localPlayerId: 'spec_host',
+        isLocalSpectator: true,
+        wishSlots: [],
+        activeRules,
+        onSubmitWish: () => {},
+        onVoteEvict,
+        onVibeReact,
+      }),
+    );
+    const readonlyRuleCards = findElements(
+      spectatorWishTree,
+      (el) => el.type === 'div' && el.props['data-testid'] === 'wish-rule-readonly-rule_moon',
+    );
+    expect(readonlyRuleCards).toHaveLength(1);
+    const voteButtons = findElements(
+      spectatorWishTree,
+      (el) => el.type === 'button' && el.props['aria-pressed'] !== undefined,
+    );
+    expect(voteButtons).toHaveLength(0);
+    expect(onVoteEvict).not.toHaveBeenCalled();
+
+    // Direct WishEvictionPanel without onVoteEvict also renders read-only cards and keeps crowd reactions clickable
+    const readonlyPanelHtml = renderWithLocale(
+      'en',
+      createElement(WishEvictionPanel, {
+        showLockedNotice: false,
+        activeRules,
+        votedRuleId: null,
+        onVibeReact,
+      }),
+    );
+    expect(readonlyPanelHtml).toContain('Moon Gravity');
+    expect(readonlyPanelHtml).toContain('wish-rule-readonly-rule_moon');
+
+    // 3. Spectator Host in PvE LobbyOverlay keeps host config/start controls while hiding hero-only World Map / Fighter actions
+    const spectatorHost = makeSpectatorSeat();
+    const pveLobbyState = makeRoomState({
+      roomCode: 'SPEC',
+      hostPlayerId: spectatorHost.id,
+      config: { ...makeRoomState().config, matchMode: 'pve_campaign' },
+      players: [
+        {
+          id: 'agent_hero',
+          name: 'AgentHero',
+          color: '#FF595E',
+          fighterId: 'bramble',
+          isBot: false,
+          isHost: false,
+          connected: true,
+          score: 0,
+          lifecycle: 'ALIVE',
+          participantRole: 'combatant',
+          isAgent: true,
+          slotLabel: 'P1',
+        },
+      ],
+      spectators: [spectatorHost],
+    });
+
+    const onSelectNode = vi.fn();
+    const onEnterNode = vi.fn();
+    const onAllocateStat = vi.fn();
+    const onEquipLoadout = vi.fn();
+    const onBuyItem = vi.fn();
+    const onStartMatch = vi.fn();
+    const onUpdateConfig = vi.fn();
+
+    const lobbyTree = captureElementTree('en', () =>
+      createElement(LobbyOverlay, {
+        roomState: pveLobbyState,
+        localPlayerId: spectatorHost.id,
+        isHost: true,
+        isLocalSpectator: true,
+        selectedFighterId: 'bramble',
+        campaignProgress: savedHeroProgress,
+        onSelectFighter: () => {},
+        onUpdateConfig,
+        onStartMatch,
+        onOpenByok: () => {},
+        onSelectNode,
+        onEnterNode,
+        onAllocateStat,
+        onEquipLoadout,
+        onBuyItem,
+        onLeaveRoom: () => {},
+      }),
+    );
+
+    // No World Map drawer button or fighter selector exposed for spectator host
+    expect(
+      findElements(
+        lobbyTree,
+        (el) =>
+          el.props['data-testid'] === 'lobby-open-world-map-btn' ||
+          el.props['data-testid'] === 'lobby-mobile-worldmap-btn' ||
+          el.props['data-testid'] === 'pve-world-map-overlay' ||
+          el.props['data-testid'] === 'lobby-mobile-fighter-btn',
+      ),
+    ).toHaveLength(0);
+
+    // Spectator host CAN still toggle room mode config and start the match
+    const modeRadios = findElements(
+      lobbyTree,
+      (el) => el.type === 'button' && el.props['role'] === 'radio',
+    );
+    expect(modeRadios.length).toBeGreaterThan(0);
+    expect(modeRadios.every((radio) => radio.props['disabled'] === false)).toBe(true);
+
+    const startBtn = findElements(
+      lobbyTree,
+      (el) => el.type === 'button' && el.props['data-game-initial'] === true,
+    )[0];
+    expect(startBtn).toBeDefined();
+    expect(startBtn?.props['disabled']).toBe(false);
+    const onStartClick = startBtn?.props['onClick'] as
+      | ((ev: { currentTarget: { blur: () => void } }) => void)
+      | undefined;
+    onStartClick?.({ currentTarget: { blur: () => {} } });
+    expect(onStartMatch).toHaveBeenCalledTimes(1);
+    expect(onSelectNode).not.toHaveBeenCalled();
+    expect(onEnterNode).not.toHaveBeenCalled();
+    expect(onAllocateStat).not.toHaveBeenCalled();
+    expect(onEquipLoadout).not.toHaveBeenCalled();
+    expect(onBuyItem).not.toHaveBeenCalled();
   });
 });

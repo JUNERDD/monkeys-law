@@ -29,7 +29,11 @@ import type { CameraMode } from '../cameraMode.js';
 import { readStoredPlayNetworkMode, writeStoredPlayNetworkMode } from '../playNetworkMode.js';
 import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { useTimeoutRegistry } from '../shared/timeoutRegistry.js';
-import { parseCurrentRoute, pickDefaultNicknameIndices } from './pveSessionHelpers.js';
+import {
+  deriveIsLocalSpectator,
+  parseCurrentRoute,
+  pickDefaultNicknameIndices,
+} from './pveSessionHelpers.js';
 import { createTransportCallbacks, resetRoomSessionState } from './transportCallbacks.js';
 import type { ArenaSessionRefs, PendingDeckConfig, SensoryFrame } from './transportCallbacks.js';
 import { useCampaignProgress } from './useCampaignProgress.js';
@@ -144,6 +148,11 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
   const activePhase = hudSnapshot?.phase ?? roomState?.phase ?? 'LOBBY_WARMUP';
   const isInRoom = roomState !== null;
   const isHost = Boolean(roomState && localPlayerId && roomState.hostPlayerId === localPlayerId);
+  const isLocalSpectator = deriveIsLocalSpectator(
+    roomState,
+    localPlayerId,
+    transport.getParticipantRole?.(),
+  );
 
   const {
     campaignProgress,
@@ -151,7 +160,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
     recordSketchBrawlMatchCompleted,
     replaceCampaignProgress,
     mergeServerPveProgress,
-  } = useCampaignProgress(transport, isInRoom, isHost, activePhase);
+  } = useCampaignProgress(transport, isInRoom, isHost, activePhase, isLocalSpectator);
 
   const sessionRefs = useMemo<ArenaSessionRefs>(
     () => ({

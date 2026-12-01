@@ -1,44 +1,17 @@
-import type {
-  CampaignRelicId,
-  ParticipantRole,
-  RoomStatePayload,
-  WishSlotStatus,
-} from '@monkeys-law/shared';
+import type { CampaignRelicId, WishSlotStatus } from '@monkeys-law/shared';
 import { useMemo } from 'react';
 import { detectLiveBossFlags } from './lazyModals.js';
 import { isMatchActivePhase, isModalBlockingPhase } from './phaseFlags.js';
-import { canControlPveIntermission } from './pveSessionHelpers.js';
+import { canControlPveIntermission, deriveIsLocalSpectator } from './pveSessionHelpers.js';
 import { resolveActivePveState } from './roomSnapshotReconciler.js';
 import type { useArenaSessionState } from './useArenaSessionState.js';
+
+export { deriveIsLocalSpectator };
 
 const EMPTY_RELIC_IDS: readonly CampaignRelicId[] = [];
 const EMPTY_WISH_SLOTS: readonly WishSlotStatus[] = [];
 
 export type ArenaSessionState = ReturnType<typeof useArenaSessionState>;
-
-/**
- * Pure selector determining whether the local client occupies a permanent spectator seat
- * (either present in `roomState.spectators` or connected with `participantRole === 'spectator'`).
- */
-export function deriveIsLocalSpectator(
-  roomState: RoomStatePayload | null,
-  localPlayerId: string | null,
-  joinedParticipantRole?: ParticipantRole,
-): boolean {
-  if (!roomState) return false;
-  if (localPlayerId && roomState.spectators?.some((seat) => seat.id === localPlayerId)) {
-    return true;
-  }
-  if (
-    localPlayerId &&
-    roomState.players.some(
-      (player) => player.id === localPlayerId && player.participantRole === 'spectator',
-    )
-  ) {
-    return true;
-  }
-  return joinedParticipantRole === 'spectator';
-}
 
 /**
  * Pure memoized selectors derived from `useArenaSessionState` so `App.tsx` stays concise

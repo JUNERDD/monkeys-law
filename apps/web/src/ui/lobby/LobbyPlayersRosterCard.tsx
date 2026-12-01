@@ -1,4 +1,4 @@
-import { MAX_PLAYERS } from '@monkeys-law/shared';
+import { MAX_PLAYERS, isPveMatchMode } from '@monkeys-law/shared';
 import type { RoomSeatSummary, RoomStatePayload } from '@monkeys-law/shared';
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
@@ -101,7 +101,7 @@ export function LobbyPlayersRosterCard({
   const { messages } = useI18n();
   const ag = messages.agentSpectator;
   const spectators = roomState.spectators ?? [];
-  const dmSeat = roomState.dmSeat ?? null;
+  const dmSeat = isPveMatchMode(roomState.config.matchMode) ? (roomState.dmSeat ?? null) : null;
 
   return (
     <section className="border-t-2 border-[#181412] pt-5">

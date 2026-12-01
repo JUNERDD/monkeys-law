@@ -164,6 +164,15 @@ export class SeatRegistry {
     return seat;
   }
 
+  evictDmSeat(): NonCombatantSeat | null {
+    const dm = this.getDmSeat();
+    if (!dm) {
+      return null;
+    }
+    this.seats.delete(dm.id);
+    return dm;
+  }
+
   syncHostFlags(hostPlayerId: string | null): void {
     for (const seat of this.seats.values()) {
       seat.isHost = hostPlayerId !== null && seat.id === hostPlayerId;

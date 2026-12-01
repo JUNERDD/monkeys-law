@@ -9,7 +9,7 @@ export interface WishEvictionPanelProps {
   readonly showLockedNotice: boolean;
   readonly activeRules: readonly ActiveRuleSlot[];
   readonly votedRuleId: string | null;
-  readonly onVoteEvict: (ruleId: string) => void;
+  readonly onVoteEvict?: (ruleId: string) => void;
   readonly onVibeReact: (emoji: string) => void;
 }
 
@@ -21,6 +21,7 @@ export function WishEvictionPanel({
   onVibeReact,
 }: WishEvictionPanelProps): JSX.Element {
   const { locale, messages } = useI18n();
+  const canVote = typeof onVoteEvict === 'function';
 
   return (
     <div className="mt-4 space-y-5">
@@ -38,7 +39,9 @@ export function WishEvictionPanel({
           </h3>
           <span className="va-text-sm text-[var(--ink-muted)]">
             {activeRules.length > 0
-              ? messages.wishModal.evictionVoteHint
+              ? canVote
+                ? messages.wishModal.evictionVoteHint
+                : messages.agentSpectator.spectatingBadge
               : messages.wishModal.noActiveRules}
           </span>
         </div>
@@ -47,20 +50,10 @@ export function WishEvictionPanel({
           <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {activeRules.map((slot) => {
               const localizedRule = localizeRuleCard(slot.rule, locale);
-              const isVoted = votedRuleId === slot.rule.id;
+              const isVoted = canVote && votedRuleId === slot.rule.id;
               const meta = CATEGORY_META[localizedRule.category];
-              return (
-                <button
-                  key={slot.rule.id}
-                  type="button"
-                  aria-pressed={isVoted}
-                  onClick={() => onVoteEvict(slot.rule.id)}
-                  className={`relative flex cursor-pointer flex-col items-start overflow-hidden rounded-xl border-[2.5px] border-[#181412] text-left shadow-[0_3.5px_0_#0d0a08] transition-[transform,box-shadow,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0.5 ${
-                    isVoted
-                      ? 'bg-gradient-to-b from-[#3d1718] to-[#230e0f] ring-2 ring-inset ring-[#ff6e4a]/80'
-                      : 'bg-gradient-to-b from-[#251d16] to-[#16110d] ring-1 ring-inset ring-[#d4a44a]/35 hover:ring-[#f4c430]/65'
-                  }`}
-                >
+              const cardContent = (
+                <>
                   <div
                     className="flex w-full items-center justify-between gap-2 border-b-2 border-[#181412] px-3 py-1.5"
                     style={{
@@ -91,6 +84,32 @@ export function WishEvictionPanel({
                       {localizedRule.monkeyPawNote}
                     </p>
                   </div>
+                </>
+              );
+              if (!canVote) {
+                return (
+                  <div
+                    key={slot.rule.id}
+                    data-testid={`wish-rule-readonly-${slot.rule.id}`}
+                    className="relative flex flex-col items-start overflow-hidden rounded-xl border-[2.5px] border-[#181412] bg-gradient-to-b from-[#251d16] to-[#16110d] text-left shadow-[0_3.5px_0_#0d0a08] ring-1 ring-inset ring-[#d4a44a]/35"
+                  >
+                    {cardContent}
+                  </div>
+                );
+              }
+              return (
+                <button
+                  key={slot.rule.id}
+                  type="button"
+                  aria-pressed={isVoted}
+                  onClick={() => onVoteEvict(slot.rule.id)}
+                  className={`relative flex cursor-pointer flex-col items-start overflow-hidden rounded-xl border-[2.5px] border-[#181412] text-left shadow-[0_3.5px_0_#0d0a08] transition-[transform,box-shadow,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0.5 ${
+                    isVoted
+                      ? 'bg-gradient-to-b from-[#3d1718] to-[#230e0f] ring-2 ring-inset ring-[#ff6e4a]/80'
+                      : 'bg-gradient-to-b from-[#251d16] to-[#16110d] ring-1 ring-inset ring-[#d4a44a]/35 hover:ring-[#f4c430]/65'
+                  }`}
+                >
+                  {cardContent}
                 </button>
               );
             })}

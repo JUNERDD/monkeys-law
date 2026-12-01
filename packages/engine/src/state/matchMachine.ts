@@ -100,7 +100,13 @@ export class MatchMachine {
     nextConfig: T.RoomConfig,
     options: SyncWorldConfigOptions = {},
   ): void {
-    this.config = applyMatchConfigSync(this.world, this.config, nextConfig, options);
+    this.config = applyMatchConfigSync(
+      this.world,
+      this.config,
+      nextConfig,
+      options,
+      this.subsystems.roster,
+    );
   }
 
   getPhase(): T.GamePhase {

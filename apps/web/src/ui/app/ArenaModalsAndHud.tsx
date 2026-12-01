@@ -131,6 +131,7 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
           roomState={roomState}
           localPlayerId={localPlayerId}
           isHost={isHost}
+          isLocalSpectator={isLocalSpectator}
           selectedFighterId={selectedFighterId}
           completedChapters={campaignProgress.completedChapters}
           completedSideQuests={campaignProgress.completedSideQuests}
@@ -142,17 +143,21 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
           onStartMatch={handleStartMatch}
           onOpenByok={handleOpenByok}
           onOpenCodex={handleOpenCodex}
-          onSelectNode={(nodeId) => {
-            sfx.unlock();
-            transport.selectMapNode(nodeId);
-          }}
-          onEnterNode={(nodeId) => {
-            sfx.unlock();
-            transport.enterMapNode(nodeId);
-          }}
-          onAllocateStat={(stat) => transport.allocateStatPoint(stat)}
-          onEquipLoadout={(payload) => transport.equipPveLoadout(payload)}
-          onBuyItem={(itemKind, itemId) => transport.buyShopItem(itemKind, itemId)}
+          {...(!isLocalSpectator
+            ? {
+                onSelectNode: (nodeId) => {
+                  sfx.unlock();
+                  transport.selectMapNode(nodeId);
+                },
+                onEnterNode: (nodeId) => {
+                  sfx.unlock();
+                  transport.enterMapNode(nodeId);
+                },
+                onAllocateStat: (stat) => transport.allocateStatPoint(stat),
+                onEquipLoadout: (payload) => transport.equipPveLoadout(payload),
+                onBuyItem: (itemKind, itemId) => transport.buyShopItem(itemKind, itemId),
+              }
+            : {})}
           canManageServerProviders={canOpenServerProviders}
           onOpenServerProviders={handleOpenServerProviders}
           onDrawerOpenChange={onSetLobbyDrawerOpen}
@@ -205,10 +210,11 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
             matchId={roomState.matchId}
             timeLeftSec={effectiveTimeLeft}
             localPlayerId={localPlayerId}
+            isLocalSpectator={isLocalSpectator}
             wishSlots={effectiveWishSlots}
             activeRules={roomState.activeRules}
             onSubmitWish={(text, wishEpoch) => transport.submitWish(text, wishEpoch)}
-            onVoteEvict={(ruleId) => transport.voteEvict(ruleId)}
+            {...(!isLocalSpectator ? { onVoteEvict: (ruleId) => transport.voteEvict(ruleId) } : {})}
             onVibeReact={(emoji) => transport.sendVibeReact(emoji)}
           />
         </LazyModalErrorBoundary>

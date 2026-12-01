@@ -198,6 +198,18 @@ export class RoomRosterManager {
     return true;
   }
 
+  evictDmSeat(): boolean {
+    const removed = this.seatRegistry.evictDmSeat();
+    if (!removed) return false;
+    this.bridge.pendingSideEffects.push({
+      type: 'PLAYER_REMOVED',
+      playerId: removed.id,
+      reason: 'left',
+    });
+    this.bridge.markRoomStateDirty();
+    return true;
+  }
+
   addPlayer(options: AddPlayerOptions): AddPlayerResult {
     const world = this.bridge.world;
     if (findPlayer(world, options.id) || this.seatRegistry.has(options.id)) {
