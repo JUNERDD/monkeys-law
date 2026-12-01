@@ -1,5 +1,4 @@
 import {
-  DEFAULT_CAMPAIGN_MISSION_ID,
   LOCAL_TOWN_RESIDENT_BY_ID,
   PVE_NPC_BY_ID,
   PVE_PHASE_DURATIONS,
@@ -8,7 +7,6 @@ import {
   clamp,
   getWalkableTownStage,
   isPveMatchMode,
-  normalizeCampaignMissionId,
   sanitizeText,
   type AllTownNpcId,
   type LocalTownResidentId,
@@ -17,10 +15,10 @@ import {
   type PveTownId,
   type PveWorldMapNodeId,
 } from '@monkeys-law/shared';
-import { createPveRuntimeState } from '../sim/pve/campaignState.js';
 import { ensureHeroProgress, grantHeroXp, syncHeroCombatStats } from '../sim/pve/rpgStats.js';
 import { populateWalkableTownStage } from '../sim/pve/walkableTownEngine.js';
 import { findPlayer, isPveSquadHero, type PlayerState, type WorldState } from '../sim/world.js';
+import { ensurePveRuntimeStateWithDm } from './pveDmDirector.js';
 import { initializeAgentIntermissionTimer } from './pveIntermissionAuto.js';
 import type { PveTransitionContext } from './pveTransitions.js';
 import { recomputeUnlockedMapNodes, type PersistentWorldMapStore } from './pveWorldMap.js';
@@ -87,13 +85,7 @@ export function enterPveTownAction(
   const from = world.phase;
   ctx.clearPveAsyncEpochs();
 
-  if (!world.pve) {
-    const missionId = normalizeCampaignMissionId(
-      ctx.getConfig().campaignMissionId ?? DEFAULT_CAMPAIGN_MISSION_ID,
-    );
-    world.pve = createPveRuntimeState(missionId, ctx.getPersistentProgress());
-  }
-  const pve = world.pve;
+  const pve = ensurePveRuntimeStateWithDm(ctx);
   pve.currentNodeId = nodeId;
   pve.currentTownId = townId;
   pve.crossroads = null;

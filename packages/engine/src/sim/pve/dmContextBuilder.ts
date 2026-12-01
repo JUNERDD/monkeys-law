@@ -85,7 +85,9 @@ function buildDmContextBlock(
   }
 
   const canActCombat = dm.active && world.phase === 'ROUND_ACTIVE';
+  const canSpawnInZone = pve.stageStyle !== 'belt_scroll' || pve.scrollZoneActive;
   const hasSpawnHeadroom =
+    canSpawnInZone &&
     world.players.length < MAX_ACTIVE_COMBATANTS &&
     world.players.length + pve.pendingSpawns.length < MAX_ACTIVE_COMBATANTS;
   const affordablePackIds: DmSpawnPackId[] = [];

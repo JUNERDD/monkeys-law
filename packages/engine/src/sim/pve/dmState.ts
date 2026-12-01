@@ -100,8 +100,9 @@ function hasActionableDmMove(world: WorldState, dm: PveDmRuntimeState): boolean 
     return false;
   }
   const pve = world.pve;
+  const canSpawnInZone = pve !== null && (pve.stageStyle !== 'belt_scroll' || pve.scrollZoneActive);
   const hasSpawnHeadroom =
-    pve !== null &&
+    canSpawnInZone &&
     world.players.length < MAX_ACTIVE_COMBATANTS &&
     world.players.length + pve.pendingSpawns.length < MAX_ACTIVE_COMBATANTS;
   if (hasSpawnHeadroom) {

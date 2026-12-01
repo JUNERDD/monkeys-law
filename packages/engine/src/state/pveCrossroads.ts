@@ -1,23 +1,21 @@
 import {
-  DEFAULT_CAMPAIGN_MISSION_ID,
   PVE_CROSSROADS_ENCOUNTERS,
   PVE_PHASE_DURATIONS,
   clamp,
   getCrossroadsEncounter,
   hash32,
   isPveMatchMode,
-  normalizeCampaignMissionId,
   resolveWorldMapNavigationTarget,
   sanitizeText,
   type CrossroadsOutcomeDef,
   type PackedCrossroadsResolution,
   type PveWorldMapNodeId,
 } from '@monkeys-law/shared';
-import { createPveRuntimeState } from '../sim/pve/campaignState.js';
 import {
   applyCrossroadsChoiceToEpoch,
   filterCrossroadsChoicesForEpoch,
 } from './epochTransition.js';
+import { ensurePveRuntimeStateWithDm } from './pveDmDirector.js';
 import { getSquadMeta } from './rosterQueries.js';
 import { initializeAgentIntermissionTimer } from './pveIntermissionAuto.js';
 import type { PveAsyncEpochState } from './pveRuntimeHooks.js';
@@ -46,13 +44,7 @@ export function enterPveCrossroadsAction(
   const from = world.phase;
   ctx.clearPveAsyncEpochs();
 
-  if (!world.pve) {
-    const missionId = normalizeCampaignMissionId(
-      ctx.getConfig().campaignMissionId ?? DEFAULT_CAMPAIGN_MISSION_ID,
-    );
-    world.pve = createPveRuntimeState(missionId, ctx.getPersistentProgress());
-  }
-  const pve = world.pve;
+  const pve = ensurePveRuntimeStateWithDm(ctx);
   const idx = hash32(world.matchSeed, nodeId, world.matchTick) % PVE_CROSSROADS_ENCOUNTERS.length;
   const encounter = PVE_CROSSROADS_ENCOUNTERS[idx] ?? PVE_CROSSROADS_ENCOUNTERS[0]!;
 

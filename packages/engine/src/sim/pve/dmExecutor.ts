@@ -24,6 +24,7 @@ import { expireDmCurseWindowOnWorld } from './dmState.js';
 export type PveDmActionRejectionReason =
   | 'INVALID_MODE'
   | 'INVALID_PHASE'
+  | 'ZONE_NOT_ACTIVE'
   | 'UNAUTHORIZED'
   | 'DM_INACTIVE'
   | 'INVALID_ACTION'
@@ -123,6 +124,9 @@ export function executePveDmActionOnWorld(
 
   switch (action.kind) {
     case 'spawn_pack': {
+      if (pve.stageStyle === 'belt_scroll' && !pve.scrollZoneActive) {
+        return { ok: false, reason: 'ZONE_NOT_ACTIVE' };
+      }
       const pack = getDmSpawnPack(action.packId);
       if (dm.packCooldownTicks[pack.id] > 0) {
         return { ok: false, reason: 'ON_COOLDOWN' };

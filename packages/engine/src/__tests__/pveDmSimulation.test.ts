@@ -12,6 +12,7 @@ import {
   PackedPveStateSchema,
   TICK_RATE,
   getArenaEventDef,
+  getPveScrollStage,
   isFastValidSnapshotMessage,
   isValidFastPveDmSummary,
   type CampaignMissionId,
@@ -759,5 +760,269 @@ describe('Phase 2: PvE Hero vs Dungeon Master Simulation & Determinism', () => {
     ]) {
       expect(serializedAll).not.toContain(canary);
     }
+  });
+
+  it('delegates LOBBY_WARMUP PvE map navigation to lowest-join-order connected hero under spectator or disconnected host', () => {
+    // 1. Pure spectator host + pve_dm + 2 connected heroes during LOBBY_WARMUP
+    const mSpec = createPveDmMachine({
+      seed: 9201,
+      missionId: 'ch1_crownhold_keep',
+      addSpectatorHost: true,
+      heroCount: 2,
+    });
+    expect(mSpec.getPhase()).toBe('LOBBY_WARMUP');
+    expect(mSpec.getHostPlayerId()).toBe('spec_host');
+
+    // Spectator host, pve_dm, and non-lowest-order hero_2 remain unauthorized
+    for (const actorId of ['spec_host', 'dm_1', 'hero_2'] as const) {
+      expect(mSpec.selectMapNode(actorId, 'node_town_oakhaven')).toEqual({
+        ok: false,
+        reason: 'UNAUTHORIZED',
+      });
+      expect(mSpec.enterMapNode(actorId, 'node_town_oakhaven')).toEqual({
+        ok: false,
+        reason: 'UNAUTHORIZED',
+      });
+    }
+
+    // Lowest-join-order connected hero_1 can select & enter map nodes during LOBBY_WARMUP
+    expect(mSpec.selectMapNode('hero_1', 'node_town_oakhaven')).toEqual({ ok: true });
+    expect(mSpec.enterMapNode('hero_1', 'node_town_oakhaven')).toEqual({ ok: true });
+    expect(mSpec.getPhase()).toBe('PVE_TOWN');
+
+    // 2. Disconnected combatant host in grace during LOBBY_WARMUP delegates to hero_2
+    const mGrace = createPveDmMachine({
+      seed: 9202,
+      missionId: 'ch1_crownhold_keep',
+      addSpectatorHost: false,
+      heroCount: 2,
+    });
+    expect(mGrace.getHostPlayerId()).toBe('hero_1');
+    expect(mGrace.selectMapNode('hero_2', 'node_town_oakhaven')).toEqual({
+      ok: false,
+      reason: 'UNAUTHORIZED',
+    });
+
+    expect(mGrace.disconnectPlayer('hero_1')).toBe(true);
+    expect(mGrace.getHostPlayerId()).toBe('hero_1');
+    expect(mGrace.selectMapNode('hero_2', 'node_town_oakhaven')).toEqual({ ok: true });
+    expect(mGrace.enterMapNode('hero_2', 'node_town_oakhaven')).toEqual({ ok: true });
+    expect(mGrace.getPhase()).toBe('PVE_TOWN');
+  });
+
+  it('blocks belt-scroll spawn_pack, hides affordablePackIds, and suppresses pack PVE_DM_THREAT_READY during inactive road traversal', () => {
+    const m = createPveDmMachine({ seed: 9301, missionId: 'ch1_crownhold_keep' });
+    startIntoRoundActive(m);
+    const pve = m.world.pve!;
+    const dm = pve.dmState!;
+    expect(pve.stageStyle).toBe('belt_scroll');
+    expect(pve.scrollZoneActive).toBe(true);
+
+    // Clear Zone 0 enemies & mark Zone 0 reinforcements done so stepBeltScrollZones transitions into road traversal to Zone 1
+    m.world.players = m.world.players.filter((p) => p.team === 'heroes');
+    pve.pendingSpawns.length = 0;
+    pve.scrollZoneTriggeredReinforcements = pve.scrollZoneTriggeredReinforcements.map(() => true);
+    const hero = findPlayer(m.world, 'hero_1')!;
+    hero.invulnTicks = 1200;
+    m.tick();
+    expect(m.getPhase()).toBe('ROUND_ACTIVE');
+    expect(pve.scrollZoneIndex).toBe(1);
+    expect(pve.scrollZoneActive).toBe(false);
+    expect(pve.waveObjectiveTarget).toBe(1);
+
+    // During road traversal (!scrollZoneActive): packs omitted & spawn_pack rejected with zero state mutation
+    dm.threat = 80;
+    const dmCtxInactive = m.agent.getPackedAgentPveContext('pve_dm', 'dm_1');
+    expect(dmCtxInactive?.dm?.affordablePackIds).toEqual([]);
+    expect(
+      m.agent.executePveDmAction('dm_1', {
+        kind: 'spawn_pack',
+        packId: 'barrel_saboteurs',
+        side: 1,
+      }),
+    ).toEqual({ ok: false, reason: 'ZONE_NOT_ACTIVE' });
+    expect(dm.threat).toBe(80);
+    expect(dm.packCooldownTicks.barrel_saboteurs).toBe(0);
+    expect(pve.pendingSpawns).toHaveLength(0);
+    expect(pve.waveObjectiveTarget).toBe(1);
+
+    // Crossing pack threat threshold (22) during road traversal MUST NOT emit PVE_DM_THREAT_READY for packs
+    dm.threat = 21.8;
+    dm.eventCooldownTicks = 60;
+    const { sideEffects } = advanceTicks(m, 15);
+    expect(sideEffects.filter((ef) => ef.type === 'PVE_DM_THREAT_READY')).toHaveLength(0);
+    expect(pve.scrollZoneActive).toBe(false);
+
+    // Once hero crosses Zone 1 triggerX, activateScrollZone runs and spawn_pack becomes actionable again
+    const spec = getPveScrollStage('ch1_crownhold_keep')!;
+    hero.x = spec.zones[1]!.triggerX + 20;
+    m.tick();
+    expect(pve.scrollZoneActive).toBe(true);
+    dm.threat = 80;
+    const dmCtxActive = m.agent.getPackedAgentPveContext('pve_dm', 'dm_1');
+    expect(dmCtxActive?.dm?.affordablePackIds.length).toBeGreaterThan(0);
+    const targetBeforePack = pve.waveObjectiveTarget;
+    expect(
+      m.agent.executePveDmAction('dm_1', {
+        kind: 'spawn_pack',
+        packId: 'barrel_saboteurs',
+        side: 1,
+      }),
+    ).toEqual({ ok: true, kind: 'spawn_pack' });
+    expect(pve.waveObjectiveTarget).toBeGreaterThan(targetBeforePack);
+  });
+
+  it('blocks selectMapNode and enterMapNode in CHAPTER_COMPLETE after single-chapter duel conclusion while preserving multi-chapter navigation', () => {
+    // 1. Concluded single-chapter duel rejects selectMapNode & enterMapNode in CHAPTER_COMPLETE
+    const mWin = createPveDmMachine({
+      seed: 9401,
+      missionId: 'ch1_crownhold_keep',
+      addSpectatorHost: true,
+    });
+    startIntoRoundActive(mWin);
+    mWin.world.pve!.scrollZoneIndex = 99;
+    const winTick = mWin.tick();
+    expect(mWin.getPhase()).toBe('CHAPTER_COMPLETE');
+    expect(mWin.world.pve!.dmState!.matchOutcome).toBe('heroes_victory');
+    expect(mWin.world.pve!.unlockedNodeIds).toContain('node_ch1b_rapids');
+    expect(winTick.sideEffects.filter((ef) => ef.type === 'PVE_DM_MATCH_CONCLUDED')).toHaveLength(
+      1,
+    );
+
+    // Unauthorized seats still receive UNAUTHORIZED
+    expect(mWin.selectMapNode('dm_1', 'node_ch1b_rapids')).toEqual({
+      ok: false,
+      reason: 'UNAUTHORIZED',
+    });
+    expect(mWin.enterMapNode('spec_host', 'node_ch1b_rapids')).toEqual({
+      ok: false,
+      reason: 'UNAUTHORIZED',
+    });
+
+    // Authorized hero is blocked by duelSingleChapter conclusion guard (no jump to WORLD_MAP or Ch2)
+    expect(mWin.selectMapNode('hero_1', 'node_ch1b_rapids')).toEqual({
+      ok: false,
+      reason: 'INVALID_PHASE',
+    });
+    expect(mWin.getPhase()).toBe('CHAPTER_COMPLETE');
+    expect(mWin.enterMapNode('hero_1', 'node_ch1b_rapids')).toEqual({
+      ok: false,
+      reason: 'INVALID_PHASE',
+    });
+    expect(mWin.getPhase()).toBe('CHAPTER_COMPLETE');
+    expect(mWin.world.pve!.dmState!.matchOutcome).toBe('heroes_victory');
+    expect(mWin.drainPendingSideEffects().some((ef) => ef.type === 'PVE_DM_MATCH_CONCLUDED')).toBe(
+      false,
+    );
+
+    // Auto-replay still triggers cleanly on CHAPTER_COMPLETE timeout without re-emitting PVE_DM_MATCH_CONCLUDED
+    mWin.world.phaseTimeLeftSec = 0;
+    const replayTick = mWin.tick();
+    expect(mWin.getPhase()).toBe('LOBBY_WARMUP');
+    expect(replayTick.sideEffects.some((ef) => ef.type === 'PVE_DM_MATCH_CONCLUDED')).toBe(false);
+
+    // 2. Multi-chapter mode (duelSingleChapter: false) still allows selectMapNode & enterMapNode in CHAPTER_COMPLETE
+    const mMulti = createPveDmMachine({ seed: 9402, missionId: 'ch1_crownhold_keep' });
+    mMulti.agent.setPveDmDuelSingleChapter(false);
+    startIntoRoundActive(mMulti);
+    mMulti.world.pve!.scrollZoneIndex = 99;
+    mMulti.tick();
+    expect(mMulti.getPhase()).toBe('CHAPTER_COMPLETE');
+    expect(mMulti.world.pve!.dmState!.matchOutcome).toBe('ongoing');
+    expect(mMulti.selectMapNode('hero_1', 'node_ch1b_rapids')).toEqual({ ok: true });
+    expect(mMulti.getPhase()).toBe('WORLD_MAP');
+    expect(mMulti.enterMapNode('hero_1', 'node_ch1b_rapids')).toEqual({ ok: true });
+    expect(mMulti.getPhase()).toBe('STORY_BRIEFING');
+  });
+
+  it('binds world.pve.dmState immediately when entering pre-stage PVE_TOWN, PVE_CROSSROADS, or WORLD_MAP with a seated pve_dm', () => {
+    // 1. Pre-stage PVE_TOWN -> WORLD_MAP -> STORY_BRIEFING preserves bound dmState
+    const mTown = createPveDmMachine({ seed: 9501, missionId: 'ch1_crownhold_keep' });
+    mTown.agent.setPveDmDuelSingleChapter(false);
+    expect(mTown.world.pve).toBeNull();
+
+    expect(mTown.enterMapNode('hero_1', 'node_town_oakhaven')).toEqual({ ok: true });
+    expect(mTown.getPhase()).toBe('PVE_TOWN');
+    expect(mTown.world.pve?.dmState).toMatchObject({
+      active: true,
+      dmParticipantId: 'dm_1',
+      duelSingleChapter: false,
+      matchOutcome: 'ongoing',
+    });
+
+    const townSnap = mTown.tick().snapshot;
+    expect(townSnap.pveState?.dmState).toBeDefined();
+    expect(() => PackedPveStateSchema.parse(townSnap.pveState)).not.toThrow();
+    expect(isValidFastPveDmSummary(townSnap.pveState?.dmState)).toBe(true);
+    const townDmCtx = mTown.agent.getPackedAgentPveContext('pve_dm', 'dm_1');
+    expect(townDmCtx?.dm).toMatchObject({
+      active: true,
+      duelSingleChapter: false,
+      matchOutcome: 'ongoing',
+    });
+    expect(() => PackedAgentPveContextSchema.parse(townDmCtx)).not.toThrow();
+
+    // Leaving town to WORLD_MAP preserves dmState
+    expect(mTown.leaveTown('hero_1')).toEqual({ ok: true });
+    expect(mTown.getPhase()).toBe('WORLD_MAP');
+    expect(mTown.tick().snapshot.pveState?.dmState?.active).toBe(true);
+    expect(mTown.agent.getPackedAgentPveContext('pve_dm', 'dm_1')?.dm?.active).toBe(true);
+
+    // Entering combat stage preserves dmState configuration
+    expect(mTown.enterMapNode('hero_1', 'node_ch1_keep')).toEqual({ ok: true });
+    expect(mTown.getPhase()).toBe('STORY_BRIEFING');
+    expect(mTown.world.pve?.dmState).toMatchObject({
+      active: true,
+      dmParticipantId: 'dm_1',
+      duelSingleChapter: false,
+      matchOutcome: 'ongoing',
+    });
+
+    // 2. Pre-stage PVE_CROSSROADS directly from LOBBY_WARMUP (world.pve === null) binds dmState
+    const mCross = createPveDmMachine({ seed: 9502, missionId: 'ch1_crownhold_keep' });
+    expect(
+      mCross.syncCampaignProgress('hero_1', {
+        completedChapters: ['ch1_crownhold_keep'],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        unlockedNodeIds: ['node_crossroads_1'],
+      }),
+    ).toEqual({ ok: true });
+    expect(mCross.world.pve).toBeNull();
+
+    expect(mCross.enterMapNode('hero_1', 'node_crossroads_1')).toEqual({ ok: true });
+    expect(mCross.getPhase()).toBe('PVE_CROSSROADS');
+    expect(mCross.world.pve?.dmState).toMatchObject({
+      active: true,
+      dmParticipantId: 'dm_1',
+      duelSingleChapter: true,
+      matchOutcome: 'ongoing',
+    });
+    expect(mCross.tick().snapshot.pveState?.dmState?.active).toBe(true);
+    const crossDmCtx = mCross.agent.getPackedAgentPveContext('pve_dm', 'dm_1');
+    expect(crossDmCtx?.dm).toMatchObject({ active: true, duelSingleChapter: true });
+    expect(() => PackedAgentPveContextSchema.parse(crossDmCtx)).not.toThrow();
+
+    // 3. Pre-stage WORLD_MAP directly from LOBBY_WARMUP (world.pve === null, shop node) binds dmState
+    const mMap = createPveDmMachine({ seed: 9503, missionId: 'ch1_crownhold_keep' });
+    expect(
+      mMap.syncCampaignProgress('hero_1', {
+        completedChapters: [],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        unlockedNodeIds: ['node_shop_keep'],
+      }),
+    ).toEqual({ ok: true });
+    expect(mMap.world.pve).toBeNull();
+    expect(mMap.enterMapNode('hero_1', 'node_shop_keep')).toEqual({ ok: true });
+    expect(mMap.getPhase()).toBe('WORLD_MAP');
+    expect(mMap.world.pve?.dmState).toMatchObject({
+      active: true,
+      dmParticipantId: 'dm_1',
+      duelSingleChapter: true,
+      matchOutcome: 'ongoing',
+    });
+    expect(mMap.tick().snapshot.pveState?.dmState?.active).toBe(true);
+    expect(mMap.agent.getPackedAgentPveContext('pve_dm', 'dm_1')?.dm?.active).toBe(true);
   });
 });

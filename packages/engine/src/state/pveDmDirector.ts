@@ -1,9 +1,12 @@
 import {
+  DEFAULT_CAMPAIGN_MISSION_ID,
   DM_THREAT_CONSTANTS,
+  normalizeCampaignMissionId,
   type EnemyArchetypeId,
   type PveDmAction,
   type RoomSeatSummary,
 } from '@monkeys-law/shared';
+import { createPveRuntimeState } from '../sim/pve/campaignState.js';
 import {
   executePveDmActionOnWorld,
   expireDmCurseWindowToFallback,
@@ -11,7 +14,7 @@ import {
   type ExecutePveDmActionResult,
 } from '../sim/pve/dmExecutor.js';
 import { createPveDmRuntimeState, resetDmWaveThreat } from '../sim/pve/dmState.js';
-import type { WorldState } from '../sim/world.js';
+import type { PveWorldRuntimeState, WorldState } from '../sim/world.js';
 import type { NonCombatantSeat, PveCombatTelemetry } from './agentStateTypes.js';
 import type { PveAsyncEpochState, PveRuntimeHooksContext } from './pveRuntimeHooks.js';
 import type { PveTransitionContext } from './pveTransitions.js';
@@ -37,6 +40,24 @@ export function initializePveDmStateForMission(
     active: dmSeat.connected,
     duelSingleChapter,
   });
+}
+
+/**
+ * Ensures `world.pve` exists for pre-stage intermissions (`PVE_TOWN`, `PVE_CROSSROADS`,
+ * `WORLD_MAP`) and binds `world.pve.dmState` whenever a `pve_dm` seat is already present.
+ */
+export function ensurePveRuntimeStateWithDm(ctx: PveTransitionContext): PveWorldRuntimeState {
+  const world = ctx.world;
+  if (!world.pve) {
+    const missionId = normalizeCampaignMissionId(
+      ctx.getConfig().campaignMissionId ?? DEFAULT_CAMPAIGN_MISSION_ID,
+    );
+    world.pve = createPveRuntimeState(missionId, ctx.getPersistentProgress());
+    initializePveDmStateForMission(ctx, ctx.getDmDuelSingleChapter?.() ?? true);
+  } else if (!world.pve.dmState) {
+    initializePveDmStateForMission(ctx, ctx.getDmDuelSingleChapter?.() ?? true);
+  }
+  return world.pve;
 }
 
 /**

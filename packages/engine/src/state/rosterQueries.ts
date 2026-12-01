@@ -128,9 +128,9 @@ export function allocateNextCombatantSlotLabel(world: WorldState): string {
 /**
  * Authorizes hero-side PvE actions. Enforces hero-combatant membership FIRST
  * (before checking `hostPlayerId === playerId`), so non-combatant `pve_dm` and
- * pure `spectator` seats NEVER pass. During PvE intermissions, when the host is
- * a pure spectator or disconnected in grace, delegates to the lowest-join-order
- * connected non-bot hero (including online external Agent heroes).
+ * pure `spectator` seats NEVER pass. During `LOBBY_WARMUP` and PvE intermissions,
+ * when the host is a pure spectator, `pve_dm`, or disconnected in grace, delegates
+ * to the lowest-join-order connected non-bot hero (including online external Agent heroes).
  */
 export function isAuthorizedPveActorOnWorld(
   world: WorldState,
@@ -158,6 +158,7 @@ export function isAuthorizedPveActorOnWorld(
   }
   const phase = world.phase;
   const isIntermission =
+    phase === 'LOBBY_WARMUP' ||
     phase === 'WORLD_MAP' ||
     phase === 'PVE_TOWN' ||
     phase === 'PVE_CROSSROADS' ||
