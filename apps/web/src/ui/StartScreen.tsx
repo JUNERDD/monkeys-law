@@ -28,6 +28,7 @@ export interface StartScreenProps {
   readonly onLaunchArena: () => void;
   readonly onLaunchCoopStory: () => void;
   readonly onJoinByCode: (ev: FormEvent) => void;
+  readonly onSpectateByCode?: () => void;
   readonly onOpenCodex: () => void;
   readonly connectingAction: boolean;
   readonly errorBanner: string | null;
@@ -49,6 +50,8 @@ export interface StartScreenProps {
   readonly onOpaqueBackdropChange?: (opaque: boolean) => void;
   readonly playNetworkMode?: PlayNetworkMode;
   readonly onChangePlayNetworkMode?: (mode: PlayNetworkMode) => void;
+  readonly hostAsSpectator?: boolean;
+  readonly onToggleHostAsSpectator?: () => void;
   readonly campaignProgress?: LocalCampaignProgress;
   readonly sketchBrawlMatches?: number;
 }
@@ -64,6 +67,7 @@ export function StartScreen({
   onLaunchArena,
   onLaunchCoopStory,
   onJoinByCode,
+  onSpectateByCode,
   onOpenCodex,
   connectingAction,
   errorBanner,
@@ -85,6 +89,8 @@ export function StartScreen({
   onOpaqueBackdropChange,
   playNetworkMode = DEFAULT_PLAY_NETWORK_MODE,
   onChangePlayNetworkMode,
+  hostAsSpectator = false,
+  onToggleHostAsSpectator,
   campaignProgress,
   sketchBrawlMatches,
 }: StartScreenProps): JSX.Element {
@@ -204,6 +210,7 @@ export function StartScreen({
               onLaunchArena={onLaunchArena}
               onLaunchCoopStory={onLaunchCoopStory}
               onJoinByCode={onJoinByCode}
+              {...(onSpectateByCode ? { onSpectateByCode } : {})}
               onOpenCodex={onOpenCodex}
               onOpenControls={() => setControlsOpen(true)}
               connectingAction={connectingAction}
@@ -212,6 +219,8 @@ export function StartScreen({
               completedChaptersCount={completedChaptersCount}
               totalChaptersCount={totalChaptersCount}
               playNetworkMode={playNetworkMode}
+              hostAsSpectator={hostAsSpectator}
+              {...(onToggleHostAsSpectator ? { onToggleHostAsSpectator } : {})}
               compactLandscape={isShortLandscape}
               {...(onChangePlayNetworkMode
                 ? {

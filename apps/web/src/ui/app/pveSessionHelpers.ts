@@ -75,6 +75,12 @@ export function canControlPveIntermission(
   if (localPlayerId === null || roomState === null) {
     return false;
   }
+  if (
+    roomState.spectators?.some((seat) => seat.id === localPlayerId) ||
+    roomState.dmSeat?.id === localPlayerId
+  ) {
+    return false;
+  }
   if (roomState.hostPlayerId === localPlayerId) {
     return true;
   }
@@ -98,18 +104,28 @@ export function hasPveStateChanged(
 export interface ParsedRoute {
   readonly roomCode: string | null;
   readonly deckId: string | null;
+  readonly spectate: boolean;
+}
+
+export function parseRoute(href: string): ParsedRoute {
+  try {
+    const url = new URL(href, 'http://localhost');
+    const roomMatch = /^\/room\/([A-Za-z0-9_-]{1,16})\/?$/.exec(url.pathname);
+    const roomCode = roomMatch?.[1] ? roomMatch[1].toUpperCase() : null;
+    const rawDeck = url.searchParams.get('deck');
+    const deckId = rawDeck && rawDeck.trim().length > 0 ? rawDeck.trim() : null;
+    const spectate = url.searchParams.get('spectate') === '1';
+    return { roomCode, deckId, spectate };
+  } catch {
+    return { roomCode: null, deckId: null, spectate: false };
+  }
 }
 
 export function parseCurrentRoute(): ParsedRoute {
   if (typeof window === 'undefined') {
-    return { roomCode: null, deckId: null };
+    return { roomCode: null, deckId: null, spectate: false };
   }
-  const url = new URL(window.location.href);
-  const roomMatch = /^\/room\/([A-Za-z0-9_-]{1,16})\/?$/.exec(url.pathname);
-  const roomCode = roomMatch?.[1] ? roomMatch[1].toUpperCase() : null;
-  const rawDeck = url.searchParams.get('deck');
-  const deckId = rawDeck && rawDeck.trim().length > 0 ? rawDeck.trim() : null;
-  return { roomCode, deckId };
+  return parseRoute(window.location.href);
 }
 
 export function pickDefaultNicknameIndices(

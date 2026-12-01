@@ -135,7 +135,7 @@ describe('useRoomActions callback stability & standard React.memo boundaries (F1
     } as unknown as UseRoomActionsParams['sfx'];
     const interpolator = { reset: vi.fn() } as unknown as UseRoomActionsParams['interpolator'];
     const stableDeps = {
-      initialRoute: { roomCode: null, deckId: null },
+      initialRoute: { roomCode: null, deckId: null, spectate: false },
       messagesRef: { current: getMessages('en') },
       rendererRef: { current: null },
       transport,
@@ -343,7 +343,7 @@ describe('useRoomActions callback stability & standard React.memo boundaries (F1
       function SoloHarness() {
         effectHarness.beginRender();
         captured = useRoomActions({
-          initialRoute: { roomCode: null, deckId: null },
+          initialRoute: { roomCode: null, deckId: null, spectate: false },
           locale: 'en',
           messages: getMessages('en'),
           messagesRef: { current: getMessages('en') },
@@ -393,6 +393,89 @@ describe('useRoomActions callback stability & standard React.memo boundaries (F1
           matchMode: 'pve_campaign',
           campaignMissionId: DEFAULT_CAMPAIGN_MISSION_ID,
         },
+      });
+    } finally {
+      effectHarness.endSession();
+    }
+  });
+
+  it('auto-joins /room/:code?spectate=1 and hosts online rooms as pure spectator with participantRole=spectator', async () => {
+    const connect = vi.fn();
+    const createRoom = vi.fn(async () => ({ roomCode: 'SPEC7' }));
+    const transport = {
+      connect,
+      createRoom,
+      selectFighter: vi.fn(),
+      updateRoomConfig: vi.fn(),
+      leaveRoom: vi.fn(),
+      isJoined: () => false,
+      getParticipantRole: () => 'spectator' as const,
+      getSessionInfo: () => ({ roomCode: null, reconnectToken: null }),
+    } as unknown as UseRoomActionsParams['transport'];
+    const sfx = {
+      unlock: vi.fn(),
+      play: vi.fn(),
+      clearListenerPosition: vi.fn(),
+    } as unknown as UseRoomActionsParams['sfx'];
+    const interpolator = { reset: vi.fn() } as unknown as UseRoomActionsParams['interpolator'];
+
+    let captured: ReturnType<typeof useRoomActions> | null = null;
+    effectHarness.beginSession();
+    try {
+      function SpectatorAutoJoinHarness() {
+        effectHarness.beginRender();
+        captured = useRoomActions({
+          initialRoute: { roomCode: 'K9X2', deckId: null, spectate: true },
+          locale: 'en',
+          messages: getMessages('en'),
+          messagesRef: { current: getMessages('en') },
+          rendererRef: { current: null },
+          playerName: 'SpectatorHost',
+          selectedFighterId: 'bramble',
+          joinCodeInput: 'JOIN9',
+          playNetworkMode: 'online',
+          hostAsSpectator: true,
+          transport,
+          sfx,
+          interpolator,
+          setPendingDeckConfig: vi.fn(),
+          onResetSession: vi.fn(),
+          onSyncCameraMode: vi.fn(),
+          setCustomPlayerName: vi.fn(),
+          setDefaultNickIndices: vi.fn(),
+          setSelectedFighterId: vi.fn(),
+          setPreviewDeckId: vi.fn(),
+          setErrorBanner: vi.fn(),
+          setConnectingAction: vi.fn(),
+          setRoomState: vi.fn(),
+          pushToast: vi.fn(),
+        });
+        effectHarness.flushCommit();
+        return null;
+      }
+
+      renderToStaticMarkup(createElement(SpectatorAutoJoinHarness));
+      expect(connect).toHaveBeenCalledWith({
+        playerName: 'SpectatorHost',
+        roomCode: 'K9X2',
+        participantRole: 'spectator',
+      });
+
+      connect.mockClear();
+      await captured!.handleQuickPlayOrCreate(false);
+      expect(createRoom).toHaveBeenCalledWith({ playerName: 'SpectatorHost' });
+      expect(connect).toHaveBeenCalledWith({
+        playerName: 'SpectatorHost',
+        roomCode: 'SPEC7',
+        participantRole: 'spectator',
+      });
+
+      connect.mockClear();
+      captured!.handleSpectateByCode();
+      expect(connect).toHaveBeenCalledWith({
+        playerName: 'SpectatorHost',
+        roomCode: 'JOIN9',
+        participantRole: 'spectator',
       });
     } finally {
       effectHarness.endSession();

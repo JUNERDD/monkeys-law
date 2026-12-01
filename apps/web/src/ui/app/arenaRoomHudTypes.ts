@@ -30,6 +30,7 @@ export interface ArenaRoomHudProps {
   readonly localPlayerId: string | null;
   readonly localPackedPlayer: PackedPlayer | null;
   readonly isHost: boolean;
+  readonly isLocalSpectator?: boolean;
   readonly canControlPve: boolean;
   readonly selectedFighterId: FighterId;
   readonly campaignProgress: LocalCampaignProgress;

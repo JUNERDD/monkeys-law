@@ -6,6 +6,7 @@ import { CardReveal } from '../CardReveal.js';
 import { LobbyOverlay } from '../LobbyOverlay.js';
 import { PhaseBanners } from '../PhaseBanners.js';
 import { LazyModalErrorBoundary } from '../shared/LazyModalErrorBoundary.js';
+import { SpectatorHud } from '../spectator/SpectatorHud.js';
 import { TopRuleBar } from '../TopRuleBar.js';
 import type { ArenaRoomHudProps } from './arenaRoomHudTypes.js';
 import { LazyMatchAwardsModal, LazyWishModal, detectLiveBossFlags } from './lazyModals.js';
@@ -29,6 +30,7 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
   localPlayerId,
   localPackedPlayer,
   isHost,
+  isLocalSpectator = false,
   canControlPve,
   selectedFighterId,
   campaignProgress,
@@ -111,6 +113,15 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
           activeRules={roomState.activeRules}
           isPve={Boolean(activePveState) || isPveMatchMode(roomState.config.matchMode)}
           isBeltScrollCombat={isBeltScrollCombat}
+        />
+      )}
+
+      {isLocalSpectator && (
+        <SpectatorHud
+          roomState={roomState}
+          pveState={activePveState}
+          isHost={isHost}
+          onOpenByok={handleOpenByok}
         />
       )}
 

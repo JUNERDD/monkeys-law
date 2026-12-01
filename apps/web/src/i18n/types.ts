@@ -1,3 +1,4 @@
+import type { AgentSpectatorMessages } from './types/agentSpectator.js';
 import type { CatalogMessages, CoreMessages } from './types/core.js';
 import type { GameplayMessages } from './types/gameplay.js';
 import type { LoreExpansionMessages } from './types/loreExpansion.js';
@@ -7,6 +8,7 @@ import type { PveMessages } from './types/pve.js';
 import type { TownMessages } from './types/town.js';
 
 export { DEFAULT_LOCALE, LOCALE_CATALOG, SUPPORTED_LOCALES } from './types/core.js';
+export type { AgentSpectatorMessages } from './types/agentSpectator.js';
 export type {
   ArenaEventTranslation,
   AwardTranslation,
@@ -31,6 +33,7 @@ export type { TownMessages } from './types/town.js';
 
 export interface TranslationMessages
   extends
+    AgentSpectatorMessages,
     CoreMessages,
     CatalogMessages,
     GameplayMessages,

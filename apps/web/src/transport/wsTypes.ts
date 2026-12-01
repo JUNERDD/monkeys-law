@@ -1,6 +1,7 @@
 import type {
   FighterId,
   LlmStatusMessage,
+  ParticipantRole,
   PongMessage,
   RoomConfigPatch,
   RoomStateMessage,
@@ -64,6 +65,7 @@ export interface ConnectParams {
   deckId?: string;
   reconnectToken?: string;
   fighterId?: FighterId;
+  participantRole?: ParticipantRole;
 }
 
 export interface LocalSoloConnectParams {

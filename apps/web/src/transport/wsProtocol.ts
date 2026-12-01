@@ -122,6 +122,7 @@ export function normalizeConnectParams(
     ...(params.deckId ? { deckId: params.deckId } : {}),
     ...(resolvedToken ? { reconnectToken: resolvedToken } : {}),
     ...(params.fighterId ? { fighterId: params.fighterId } : {}),
+    ...(params.participantRole ? { participantRole: params.participantRole } : {}),
   };
 }
 
@@ -148,6 +149,7 @@ export function buildJoinRoomMessage(
     ...(activeToken ? { reconnectToken: activeToken } : {}),
     ...(!activeCode && params.deckId ? { deckId: params.deckId } : {}),
     ...(params.fighterId ? { fighterId: params.fighterId } : {}),
+    ...(params.participantRole ? { participantRole: params.participantRole } : {}),
     ...(wireEncoding === 'bin_v1' ? { wireEncoding: 'bin_v1' as const } : {}),
   };
 }

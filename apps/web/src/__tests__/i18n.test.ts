@@ -1,4 +1,7 @@
 import {
+  AGENT_CONTROL_MODES,
+  CALLOUT_PRESET_CATALOG,
+  CALLOUT_PRESET_IDS,
   COMPANION_CATALOG,
   ANTHROPIC_OAUTH_TOKEN_ERROR,
   ARENA_EVENT_CATALOG,
@@ -8,6 +11,8 @@ import {
   COMPILE_ORIGINS,
   CREDENTIAL_BACKEND_KINDS,
   DIFFICULTY_LEVELS,
+  DM_BOSS_AGGRESSIONS,
+  DM_MATCH_OUTCOMES,
   EASTER_EGG_CATALOG,
   ENEMY_ARCHETYPE_CATALOG,
   FAIRNESS_MODES,
@@ -22,6 +27,7 @@ import {
   MAP_SIZE_TIERS,
   MATCH_AWARD_IDS,
   MOD_CATEGORIES,
+  PARTICIPANT_ROLES,
   PROVIDER_SERVICES,
   PVE_ARMORY_WEAPONS,
   PVE_BOUNTY_CATALOG,
@@ -40,6 +46,7 @@ import {
   SERVER_ERROR_CODES,
   SIDE_QUEST_MISSIONS,
   SOVEREIGN_SEAL_DEFS,
+  TACTICAL_STANCES,
   WEAPON_CATALOG,
   WISH_SLOT_STATES,
 } from '@monkeys-law/shared';
@@ -1234,5 +1241,73 @@ describe('i18n server/engine dynamic text localization', () => {
     expect(ZH_CN_MESSAGES.loreExpansion.walkableTown.inkPracticeTip).toMatch(/[\u3400-\u9fff]/);
     expect(ZH_CN_MESSAGES.loreExpansion.riftGate.sketchBrawlTitle).toMatch(/[\u3400-\u9fff]/);
     expect(ZH_CN_MESSAGES.loreExpansion.codexLore.act5LockedHint).toMatch(/[\u3400-\u9fff]/);
+  });
+
+  it('guarantees complete en and zh-CN parity for agentSpectator dictionaries, enums, and CALLOUT_PRESET_CATALOG', () => {
+    expect(Object.keys(ZH_CN_MESSAGES.agentSpectator).sort()).toEqual(
+      Object.keys(EN_MESSAGES.agentSpectator).sort(),
+    );
+
+    for (const locale of SUPPORTED_LOCALES) {
+      const ag = getMessages(locale).agentSpectator;
+      for (const role of PARTICIPANT_ROLES) {
+        expect(ag.participantRoles[role].length).toBeGreaterThan(0);
+      }
+      for (const stance of TACTICAL_STANCES) {
+        expect(ag.tacticalStances[stance].length).toBeGreaterThan(0);
+      }
+      for (const mode of AGENT_CONTROL_MODES) {
+        expect(ag.controlModes[mode].length).toBeGreaterThan(0);
+        expect(ag.controlModeShort[mode].length).toBeGreaterThan(0);
+      }
+      for (const presetId of CALLOUT_PRESET_IDS) {
+        expect(ag.calloutPresets[presetId].length).toBeGreaterThan(0);
+      }
+      for (const aggression of DM_BOSS_AGGRESSIONS) {
+        expect(ag.dmBossAggressions[aggression].length).toBeGreaterThan(0);
+      }
+      for (const outcome of DM_MATCH_OUTCOMES) {
+        expect(ag.dmMatchOutcomes[outcome].length).toBeGreaterThan(0);
+      }
+      expect(ag.hostAsSpectatorTitle.length).toBeGreaterThan(0);
+      expect(ag.hostAsSpectatorDesc.length).toBeGreaterThan(0);
+      expect(ag.copyRoomCode.length).toBeGreaterThan(0);
+      expect(ag.copySpectatorLink.length).toBeGreaterThan(0);
+      expect(ag.spectatingBadge.length).toBeGreaterThan(0);
+      expect(ag.spectatorHostBadge.length).toBeGreaterThan(0);
+      expect(ag.dmTitle.length).toBeGreaterThan(0);
+      expect(ag.dmThreatLabel.length).toBeGreaterThan(0);
+      expect(ag.lobbySpectatorsHeading(3)).toContain('3');
+      expect(ag.dmEventCooldown(12)).toContain('12');
+      expect(ag.dmCurseWindow(8)).toContain('8');
+      expect(ag.dmBossFocus('P2')).toContain('P2');
+    }
+
+    const zhAg = ZH_CN_MESSAGES.agentSpectator;
+    for (const role of PARTICIPANT_ROLES) {
+      expect(zhAg.participantRoles[role]).toMatch(/[\u3400-\u9fff]/);
+    }
+    for (const stance of TACTICAL_STANCES) {
+      expect(zhAg.tacticalStances[stance]).toMatch(/[\u3400-\u9fff]/);
+    }
+    for (const mode of AGENT_CONTROL_MODES) {
+      expect(zhAg.controlModes[mode]).toMatch(/[\u3400-\u9fff]/);
+      expect(zhAg.controlModeShort[mode]).toMatch(/[\u3400-\u9fff]/);
+    }
+    for (const entry of CALLOUT_PRESET_CATALOG) {
+      expect(EN_MESSAGES.agentSpectator.calloutPresets[entry.id]).toBe(entry.en);
+      expect(zhAg.calloutPresets[entry.id]).toBe(entry.zhCN);
+      expect(entry.zhCN).toMatch(/[\u3400-\u9fff]/);
+    }
+    for (const aggression of DM_BOSS_AGGRESSIONS) {
+      expect(zhAg.dmBossAggressions[aggression]).toMatch(/[\u3400-\u9fff]/);
+    }
+    for (const outcome of DM_MATCH_OUTCOMES) {
+      expect(zhAg.dmMatchOutcomes[outcome]).toMatch(/[\u3400-\u9fff]/);
+    }
+    expect(zhAg.hostAsSpectatorTitle).toMatch(/[\u3400-\u9fff]/);
+    expect(zhAg.spectatingBadge).toMatch(/[\u3400-\u9fff]/);
+    expect(zhAg.dmTitle).toMatch(/[\u3400-\u9fff]/);
+    expect(zhAg.dmThreatLabel).toMatch(/[\u3400-\u9fff]/);
   });
 });

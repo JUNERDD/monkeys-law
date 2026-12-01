@@ -1,4 +1,9 @@
-import type { CampaignRelicId, WishSlotStatus } from '@monkeys-law/shared';
+import type {
+  CampaignRelicId,
+  ParticipantRole,
+  RoomStatePayload,
+  WishSlotStatus,
+} from '@monkeys-law/shared';
 import { useMemo } from 'react';
 import { detectLiveBossFlags } from './lazyModals.js';
 import { isMatchActivePhase, isModalBlockingPhase } from './phaseFlags.js';
@@ -12,11 +17,41 @@ const EMPTY_WISH_SLOTS: readonly WishSlotStatus[] = [];
 export type ArenaSessionState = ReturnType<typeof useArenaSessionState>;
 
 /**
+ * Pure selector determining whether the local client occupies a permanent spectator seat
+ * (either present in `roomState.spectators` or connected with `participantRole === 'spectator'`).
+ */
+export function deriveIsLocalSpectator(
+  roomState: RoomStatePayload | null,
+  localPlayerId: string | null,
+  joinedParticipantRole?: ParticipantRole,
+): boolean {
+  if (!roomState) return false;
+  if (localPlayerId && roomState.spectators?.some((seat) => seat.id === localPlayerId)) {
+    return true;
+  }
+  if (
+    localPlayerId &&
+    roomState.players.some(
+      (player) => player.id === localPlayerId && player.participantRole === 'spectator',
+    )
+  ) {
+    return true;
+  }
+  return joinedParticipantRole === 'spectator';
+}
+
+/**
  * Pure memoized selectors derived from `useArenaSessionState` so `App.tsx` stays concise
  * and below the 350-line file cap.
  */
 export function useArenaDerivedState(s: ArenaSessionState) {
-  const canControlPve = canControlPveIntermission(s.roomState, s.localPlayerId);
+  const isLocalSpectator = deriveIsLocalSpectator(
+    s.roomState,
+    s.localPlayerId,
+    s.transport.getParticipantRole?.(),
+  );
+  const canControlPve =
+    !isLocalSpectator && canControlPveIntermission(s.roomState, s.localPlayerId);
   const activePveState = useMemo(
     () => resolveActivePveState(s.hudSnapshot, s.roomState),
     [s.hudSnapshot, s.roomState],
@@ -65,6 +100,7 @@ export function useArenaDerivedState(s: ArenaSessionState) {
   const effectiveTimeLeft = s.hudSnapshot?.phaseTimeLeftSec ?? s.roomState?.phaseTimeLeftSec ?? 0;
 
   return {
+    isLocalSpectator,
     canControlPve,
     activePveState,
     stableActiveRelicIds,

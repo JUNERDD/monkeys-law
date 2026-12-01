@@ -4,6 +4,7 @@ import {
   type ClientMessage,
   type FighterId,
   type InputFrameMessage,
+  type ParticipantRole,
   type WireEncoding,
 } from '@monkeys-law/shared';
 import { createLocalSoloSocket } from './localWorker/localSoloSocket.js';
@@ -140,6 +141,8 @@ export class GameTransport extends RoomClientCommands {
   getProtocolErrorCount = (): number => this.packetLoss.getProtocolErrorCount();
   isLocalSolo = (): boolean => this.session.localSoloMode;
   isJoined = (): boolean => this.session.state === 'connected' && this.session.hasJoinedRoom;
+  getParticipantRole = (): ParticipantRole | undefined =>
+    this.session.lastConnectParams?.participantRole;
   getSessionInfo = () => ({
     playerId: this.session.playerId,
     roomCode: this.session.roomCode,
