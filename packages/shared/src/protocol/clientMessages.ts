@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { MacroBurstMessageSchema, type MacroBurstMessage } from '../agent/protocol.js';
+import { ParticipantRoleSchema } from '../agent/roles.js';
 import { WISH_WIRE_MAX_LEN } from '../constants/modLimits.js';
 import { FighterIdSchema } from '../fighters.js';
 import { SafeEmojiSchema } from '../rules.js';
@@ -45,6 +47,7 @@ export const JoinRoomMessageSchema = z
     deckId: z.string().min(1).max(64).optional(),
     fighterId: FighterIdSchema.optional(),
     wireEncoding: WireEncodingSchema.optional(),
+    participantRole: ParticipantRoleSchema.optional(),
   })
   .strict();
 
@@ -160,6 +163,7 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   JoinRoomMessageSchema,
   SelectFighterMessageSchema,
   InputFrameMessageSchema,
+  MacroBurstMessageSchema,
   UpdateRoomConfigMessageSchema,
   StartMatchMessageSchema,
   SubmitWishMessageSchema,
@@ -194,6 +198,7 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   SyncCampaignProgressMessageSchema,
 ]);
 
+export { MacroBurstMessageSchema, type MacroBurstMessage };
 export type JoinRoomMessage = z.infer<typeof JoinRoomMessageSchema>;
 export type SelectFighterMessage = z.infer<typeof SelectFighterMessageSchema>;
 export type InputFrameMessage = z.infer<typeof InputFrameMessageSchema>;

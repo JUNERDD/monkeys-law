@@ -1,3 +1,5 @@
+import { MACRO_BURST_MAX_HOLD_TICKS, MACRO_BURST_MAX_TICKS } from '../agent/directives.js';
+import type { MacroBurstMessage } from '../agent/protocol.js';
 import { MAX_ACTIVE_COMBATANTS } from '../constants/combat.js';
 import { MAX_STAGE_PLATFORMS, MAX_STAGE_PROPS } from '../constants/simulation.js';
 import { MAX_ACTIVE_ARENA_EVENTS } from '../events.js';
@@ -21,6 +23,7 @@ import {
   isFiniteInRange,
   isFiniteNum,
   isInSet,
+  isIntInRange,
   isNonNegInt,
   isNonNegNum,
   isPlainRecord,
@@ -39,6 +42,14 @@ const ARENA_OPT_KEYS = ['playableBounds', 'worldBounds', 'beltPlane'] as const;
 const BELT_PLANE_OPT_KEYS = ['biomeTheme'] as const;
 const SNAPSHOT_OPT_KEYS = ['arenaEvents', 'pveState'] as const;
 const INPUT_OPT_KEYS = ['downSkill', 'ultimate', 'throwItem', 'aimX', 'aimY'] as const;
+const MACRO_BURST_STEP_OPT_KEYS = [
+  'downSkill',
+  'ultimate',
+  'throwItem',
+  'aimX',
+  'aimY',
+  'holdTicks',
+] as const;
 
 function isValidFastBeltPlane(val: unknown): boolean {
   if (!isPlainRecord(val)) return false;
@@ -196,4 +207,56 @@ export function isFastValidClientVisibilityMessage(raw: unknown): raw is ClientV
     typeof raw.hidden === 'boolean' &&
     hasOnlyKnownKeys(raw, 2)
   );
+}
+
+function isValidFastMacroBurstStep(step: unknown): number {
+  if (!isPlainRecord(step)) return 0;
+  if (
+    !isFiniteInRange(step.moveX, -1, 1) ||
+    !isFiniteInRange(step.moveY, -1, 1) ||
+    typeof step.jump !== 'boolean' ||
+    typeof step.attack !== 'boolean' ||
+    typeof step.special !== 'boolean' ||
+    typeof step.shield !== 'boolean' ||
+    (step.downSkill !== undefined && typeof step.downSkill !== 'boolean') ||
+    (step.ultimate !== undefined && typeof step.ultimate !== 'boolean') ||
+    (step.throwItem !== undefined && typeof step.throwItem !== 'boolean') ||
+    (step.aimX !== undefined && !isFiniteInRange(step.aimX, -1, 1)) ||
+    (step.aimY !== undefined && !isFiniteInRange(step.aimY, -1, 1)) ||
+    (step.holdTicks !== undefined &&
+      !isIntInRange(step.holdTicks, 1, MACRO_BURST_MAX_HOLD_TICKS)) ||
+    !hasOnlyKnownKeys(step, 6, MACRO_BURST_STEP_OPT_KEYS)
+  ) {
+    return 0;
+  }
+  return step.holdTicks === undefined ? 1 : (step.holdTicks as number);
+}
+
+/**
+ * Fast structural validator for `MACRO_BURST` C2S scripted input frames.
+ * Enforces 100% parity with `MacroBurstMessageSchema.strict()`, including
+ * per-step unknown-key rejection, finite range checks, `holdTicks` bounds,
+ * and total expanded ticks `<= MACRO_BURST_MAX_TICKS` (30).
+ */
+export function isFastValidMacroBurstMessage(raw: unknown): raw is MacroBurstMessage {
+  if (
+    !isPlainRecord(raw) ||
+    raw.type !== 'MACRO_BURST' ||
+    !isNonNegInt(raw.seq) ||
+    !Array.isArray(raw.frames) ||
+    raw.frames.length < 1 ||
+    raw.frames.length > MACRO_BURST_MAX_TICKS ||
+    !hasOnlyKnownKeys(raw, 3)
+  ) {
+    return false;
+  }
+
+  let totalTicks = 0;
+  for (let i = 0; i < raw.frames.length; i++) {
+    const stepTicks = isValidFastMacroBurstStep(raw.frames[i]);
+    if (stepTicks === 0) return false;
+    totalTicks += stepTicks;
+    if (totalTicks > MACRO_BURST_MAX_TICKS) return false;
+  }
+  return true;
 }

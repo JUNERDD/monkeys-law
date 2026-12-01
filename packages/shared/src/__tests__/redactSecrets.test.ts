@@ -97,4 +97,42 @@ describe('redactSecrets (@monkeys-law/shared)', () => {
     expect(out).toContain('"monkey":"paw"');
     expect(out).toContain('"phase":"ROUND_ACTIVE"');
   });
+
+  it('redacts JSON-quoted authorization headers and agent/session token query params', () => {
+    const dirty = [
+      JSON.stringify({
+        headers: {
+          authorization: 'Bearer ag_live_bearer_secret_9876',
+          Authorization: 'raw_unprefixed_auth_secret_5432',
+        },
+        agentToken: 'ag_tok_11223344',
+        agent_token: 'ag_snake_55667788',
+      }),
+      "mcp error {'authorization': 'Basic dXNlcjpwYXNz'}",
+      'monkeyslaw://game/room/K9X2?spectate=1&sessionToken=sess_qs_1111&session_token=sess_qs_2222',
+      '/api/agent/rooms/AB12CD/wait?agentToken=ag_qs_3333&agent_token=ag_qs_4444',
+    ].join('\n');
+
+    const out = redactSecrets(dirty);
+    for (const secret of [
+      'ag_live_bearer_secret_9876',
+      'raw_unprefixed_auth_secret_5432',
+      'ag_tok_11223344',
+      'ag_snake_55667788',
+      'dXNlcjpwYXNz',
+      'K9X2',
+      'AB12CD',
+      'sess_qs_1111',
+      'sess_qs_2222',
+      'ag_qs_3333',
+      'ag_qs_4444',
+    ]) {
+      expect(out, `Expected ${secret} to be redacted`).not.toContain(secret);
+    }
+    expect(out).toContain('/room/[REDACTED_ROOM]');
+    expect(out).toContain('sessionToken=[REDACTED]');
+    expect(out).toContain('session_token=[REDACTED]');
+    expect(out).toContain('agentToken=[REDACTED]');
+    expect(out).toContain('agent_token=[REDACTED]');
+  });
 });

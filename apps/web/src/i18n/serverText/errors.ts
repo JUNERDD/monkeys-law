@@ -56,6 +56,11 @@ const EN_ERROR_BY_CODE: Readonly<Record<string, string>> = {
   INVALID_JSON: 'Request body must be valid JSON.',
   PAYLOAD_TOO_LARGE: 'Request body exceeded the maximum allowed size.',
   BODY_TOO_LARGE: 'Request body exceeded the maximum allowed size.',
+  DM_SEAT_TAKEN: 'The Dungeon Master seat in this PvE room is already occupied.',
+  INVALID_ROLE_FOR_MODE: 'That participant role is not available for the current match mode.',
+  AGENT_TURN_LIMIT_REACHED: 'This agent session has reached the maximum decision turn limit.',
+  WAIT_CONFLICT: 'Another wait request is already active for this agent session.',
+  SPECTATOR_ACTION_FORBIDDEN: 'Spectators cannot perform combat or hero gameplay actions.',
 };
 
 const ZH_ERROR_BY_CODE: Readonly<Record<string, string>> = {
@@ -101,6 +106,11 @@ const ZH_ERROR_BY_CODE: Readonly<Record<string, string>> = {
   INSECURE_TRANSPORT: '此操作需要 HTTPS 或本地回环连接。',
   INVALID_MESSAGE: ZH_CN_MESSAGES.transport.invalidMessage,
   INTERNAL_ERROR: '服务器内部错误，请稍后再试。',
+  DM_SEAT_TAKEN: '该 PvE 房间的地下城主席位已被占用。',
+  INVALID_ROLE_FOR_MODE: '当前对局模式不支持所选参与者角色。',
+  AGENT_TURN_LIMIT_REACHED: '该智能体会话已达到本局决策回合上限。',
+  WAIT_CONFLICT: '该智能体会话已有正在等待中的长轮询请求。',
+  SPECTATOR_ACTION_FORBIDDEN: '观战席位不能执行战斗或勇者玩法操作。',
 };
 
 function localizeInvalidRequestZh(message: string): string {

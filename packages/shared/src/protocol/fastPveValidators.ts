@@ -1,3 +1,4 @@
+import { isValidFastPveDmSummary } from '../agent/pveDm.js';
 import { PVE_ROAD_ACTIONS } from '../campaign/scrollStageTypes.js';
 import {
   CAMPAIGN_MISSION_IDS,
@@ -70,6 +71,7 @@ const PVE_STATE_OPT_KEYS = [
   'purchasedCurioIds',
   'epochState',
   'activeCutscene',
+  'dmState',
 ] as const;
 
 function isValidFastPveObjective(val: unknown): boolean {
@@ -243,6 +245,9 @@ export function isValidFastPveState(val: unknown): boolean {
   if (!isValidFastPveTownFields(val)) return false;
   if (val.epochState !== undefined && !isValidFastEpochState(val.epochState)) return false;
   if (val.activeCutscene !== undefined && !isValidFastCutsceneState(val.activeCutscene)) {
+    return false;
+  }
+  if (val.dmState !== undefined && !isValidFastPveDmSummary(val.dmState)) {
     return false;
   }
   return hasOnlyKnownKeys(val, 16, PVE_STATE_OPT_KEYS);
