@@ -12,12 +12,14 @@ import {
   sanitizeText,
 } from '@monkeys-law/shared';
 import type {
+  AgentControlMode,
   CombatantRole,
   CombatantTeam,
   EnemyArchetypeId,
   FighterId,
   PlayerLifecycle,
 } from '@monkeys-law/shared';
+import { createAgentCombatControlState } from './agentTypes.js';
 import { createDefaultEffectivePlayerMods } from './registry.js';
 import type { ActionInputBuffers, PlayerState } from './playerTypes.js';
 
@@ -38,6 +40,11 @@ export interface CreatePlayerOptions {
   readonly color?: string;
   readonly fighterId?: FighterId;
   readonly isBot?: boolean;
+  readonly isAgent?: boolean;
+  readonly agentControlMode?: AgentControlMode;
+  readonly graceExempt?: boolean;
+  readonly slotLabel?: string;
+  readonly updatedAtTick?: number;
   readonly isHost?: boolean;
   readonly connected?: boolean;
   readonly joinedOrder?: number;
@@ -73,12 +80,28 @@ export function createPlayerState(options: CreatePlayerOptions): PlayerState {
   const defaultMods = createDefaultEffectivePlayerMods();
   defaultMods.scale = baseScale;
 
+  const isBot = options.isBot ?? false;
+  const isAgent = !isBot && (options.isAgent ?? false);
+  const hasAgentControl = isAgent || (!isBot && options.agentControlMode !== undefined);
+  const fallbackSlotIndex = joinedOrder > 0 ? Math.min(6, joinedOrder) : 1;
+  const agentState = hasAgentControl
+    ? createAgentCombatControlState({
+        ...(options.agentControlMode !== undefined
+          ? { controlMode: options.agentControlMode }
+          : {}),
+        ...(options.graceExempt !== undefined ? { graceExempt: options.graceExempt } : {}),
+        slotLabel: options.slotLabel ?? `P${fallbackSlotIndex}`,
+        ...(options.updatedAtTick !== undefined ? { updatedAtTick: options.updatedAtTick } : {}),
+      })
+    : undefined;
+
   return {
     id: options.id,
     name: cleanName,
     color: options.color ?? fallbackColor,
     fighterId,
-    isBot: options.isBot ?? false,
+    isBot,
+    isAgent,
     isHost: options.isHost ?? false,
     connected: options.connected ?? true,
     joinedOrder,
@@ -235,6 +258,7 @@ export function createPlayerState(options: CreatePlayerOptions): PlayerState {
     awakenedTier: 0,
 
     mods: defaultMods,
+    ...(agentState !== undefined ? { agent: agentState } : {}),
   };
 }
 

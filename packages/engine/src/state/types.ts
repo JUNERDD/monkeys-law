@@ -1,5 +1,6 @@
 import type {
   ActiveRuleSlot,
+  AgentControlMode,
   AllTownNpcId,
   CampaignMissionId,
   CampaignRelicId,
@@ -47,6 +48,8 @@ import type { BreakerTripEvent } from '../sim/circuitBreaker.js';
 import type { StepResult } from '../sim/step.js';
 import type { PlayerState } from '../sim/world.js';
 
+export * from './agentStateTypes.js';
+
 export type {
   ActiveRuleSlot,
   AllTownNpcId,
@@ -87,6 +90,9 @@ export interface AddPlayerOptions {
   readonly id: string;
   readonly name: string;
   readonly isBot?: boolean;
+  readonly isAgent?: boolean;
+  readonly agentControlMode?: AgentControlMode;
+  readonly graceExempt?: boolean;
   readonly reconnectToken?: string;
   readonly color?: string;
   readonly fighterId?: FighterId;

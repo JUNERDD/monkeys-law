@@ -18,6 +18,12 @@ import {
   type PlayerState,
   type WorldState,
 } from '../world.js';
+import {
+  buildDirectiveHints,
+  modulateBotTuning,
+  resolveDirectiveHostileTarget,
+  type BotDirectiveHints,
+} from './directiveModulator.js';
 
 export type BotDifficultyTuning = ReturnType<typeof getDifficultyPreset>['bot'];
 export type BotFighterDef = ReturnType<typeof getFighterDef>;
@@ -39,14 +45,17 @@ export interface BotContext {
   readonly isBoss: boolean;
   readonly enrageMult: number;
   readonly isBeltPlane: boolean;
+  readonly directive: BotDirectiveHints | null;
 }
 
 export function createBotContext(world: WorldState, bot: PlayerState): BotContext {
   const pb = world.arena.playableBounds;
   const enemyDef = bot.enemyKind ? getEnemyArchetype(bot.enemyKind) : null;
+  const baseTuning = getBotTuning(world, bot);
+  const agentDirective = bot.agent?.directive;
   return {
     def: getFighterDef(bot.fighterId),
-    tuning: getBotTuning(world, bot),
+    tuning: agentDirective ? modulateBotTuning(baseTuning, agentDirective) : baseTuning,
     bz: world.arena.blastZone,
     pb,
     pbHalfW: (pb.right - pb.left) * 0.5,
@@ -55,6 +64,7 @@ export function createBotContext(world: WorldState, bot: PlayerState): BotContex
     isBoss: bot.role === 'boss' || bot.role === 'miniboss',
     enrageMult: bot.bossEnraged ? 1.25 : 1.0,
     isBeltPlane: world.arena.beltPlane !== undefined,
+    directive: agentDirective ? buildDirectiveHints(agentDirective) : null,
   };
 }
 
@@ -184,7 +194,12 @@ export function findNearestHostile(
   world: WorldState,
   bot: PlayerState,
   guide: PlayerState | null = null,
+  focusTargetSlot: string | null = null,
 ): { readonly nearest: PlayerState | null; readonly nearestDist: number } {
+  const directed = resolveDirectiveHostileTarget(world, bot, guide, focusTargetSlot);
+  if (directed) {
+    return directed;
+  }
   let nearest: PlayerState | null = null;
   let nearestDist = Number.POSITIVE_INFINITY;
   for (let i = 0; i < world.players.length; i++) {

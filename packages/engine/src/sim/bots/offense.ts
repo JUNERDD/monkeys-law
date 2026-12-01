@@ -23,9 +23,11 @@ export function applyOffensiveMixups(
   }
 
   // 10a. Unleash Ultimate when full meter and opponent in range / beam line-of-sight
+  const skipAutoUltimate = bot.agent?.directive.reserveUltimate === true;
   const beamInSight =
     ctx.def.ultimateKind === 'sovereign_beam' && Math.abs(dyOpp) < 75 && absDx < 820;
   if (
+    !skipAutoUltimate &&
     bot.ultimateCharge >= ULTIMATE_CHARGE_MAX - 1e-6 &&
     !bot.prevUltimate &&
     (nearestDist < 420 || beamInSight)
@@ -128,13 +130,14 @@ export function applyOffensiveMixups(
   }
 
   // Airborne Down-Air Meteor Spike when above opponent (boosted by edgeguardChance off-stage)
+  const spikeReachX = ctx.directive?.stance === 'edgeguard' && draft.targetOffStage ? 82 : 64;
   if (
     !draft.ultimate &&
     !draft.downSkill &&
     !draft.throwItem &&
     !draft.attack &&
     !bot.grounded &&
-    absDx < 64 &&
+    absDx < spikeReachX &&
     dyOpp > 22 &&
     dyOpp < 125 &&
     !bot.prevAttack &&
@@ -196,10 +199,11 @@ export function applyOffensiveMixups(
   }
 
   // Mid-range signature projectiles for Volt Bean, Zestlock & Zoning/Boss archetypes
-  const rangedProb =
+  const baseRangedProb =
     ctx.aiStyle === 'zoning' || ctx.aiStyle === 'boss_glitch' || ctx.aiStyle === 'boss_archon'
       ? clamp(0.24 * aggr, 0.08, 0.75)
       : clamp(0.14 * aggr, 0.04, 0.6);
+  const rangedProb = clamp(baseRangedProb * (ctx.directive?.rangedSpecialMult ?? 1), 0.04, 0.92);
   if (
     !draft.ultimate &&
     !draft.downSkill &&

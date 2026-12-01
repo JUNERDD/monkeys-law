@@ -10,7 +10,7 @@ import type {
   ModRuntimePort,
   ServerSnapshot,
 } from '@monkeys-law/shared';
-import { stepBots } from './bots.js';
+import { stepAgentMacroBursts, stepBots } from './bots.js';
 import type { BreakerTripEvent, CircuitBreaker } from './circuitBreaker.js';
 import {
   createEmptyTickPhysicsEvents,
@@ -267,6 +267,7 @@ export function stepSimulationCore(world: WorldState, options: StepOptions): Ste
   world.matchTick += 1;
 
   sanitizeAllStoredInputs(world);
+  stepAgentMacroBursts(world);
   stepBots(world);
   stepSketchBots(world);
 

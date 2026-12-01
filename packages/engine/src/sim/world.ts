@@ -1,3 +1,4 @@
+export * from './world/agentTypes.js';
 export * from './world/playerTypes.js';
 export * from './world/pveTypes.js';
 export * from './world/worldTypes.js';
