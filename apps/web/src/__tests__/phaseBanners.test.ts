@@ -718,7 +718,7 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
 describe('cameraMode storage persistence, spatial audio sync, and shared fighter stat bars', () => {
   it('normalizes, cycles, reads, and writes camera mode with safe fallbacks for missing or throwing storage', () => {
     expect(CAMERA_MODES).toEqual(['personal', 'global', 'auto']);
-    expect(DEFAULT_CAMERA_MODE).toBe('auto');
+    expect(DEFAULT_CAMERA_MODE).toBe('personal');
     expect(isCameraMode('personal')).toBe(true);
     expect(isCameraMode('invalid')).toBe(false);
 
@@ -734,7 +734,11 @@ describe('cameraMode storage persistence, spatial audio sync, and shared fighter
     expect(getNextCameraMode('auto')).toBe('personal');
 
     const memStorage = new MemoryStorage();
-    expect(readStoredCameraMode(null)).toBe('auto');
+    expect(readStoredCameraMode(null)).toBe('personal');
+    expect(readStoredCameraMode(memStorage)).toBe('personal');
+
+    writeStoredCameraMode('auto', memStorage);
+    expect(memStorage.getItem(CAMERA_MODE_STORAGE_KEY)).toBe('auto');
     expect(readStoredCameraMode(memStorage)).toBe('auto');
 
     writeStoredCameraMode('personal', memStorage);
@@ -745,7 +749,7 @@ describe('cameraMode storage persistence, spatial audio sync, and shared fighter
     expect(readStoredCameraMode(memStorage)).toBe('global');
 
     memStorage.setItem(CAMERA_MODE_STORAGE_KEY, 'corrupted_mode');
-    expect(readStoredCameraMode(memStorage)).toBe('auto');
+    expect(readStoredCameraMode(memStorage)).toBe('personal');
 
     const brokenStorage: Storage = {
       length: 0,
@@ -764,7 +768,7 @@ describe('cameraMode storage persistence, spatial audio sync, and shared fighter
       },
     };
     expect(() => writeStoredCameraMode('personal', brokenStorage)).not.toThrow();
-    expect(readStoredCameraMode(brokenStorage)).toBe('auto');
+    expect(readStoredCameraMode(brokenStorage)).toBe('personal');
   });
 
   it('clears spatial audio listener in global camera mode and tracks live player or camera center in personal/auto modes', () => {

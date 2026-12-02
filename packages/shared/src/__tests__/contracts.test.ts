@@ -191,7 +191,7 @@ describe('canonicalizePveRoomConfig & CreateRoomRequestSchema (B1 / F12)', () =>
 describe('Canonical CameraMode Contract (F32)', () => {
   it('exports CAMERA_MODES, DEFAULT_CAMERA_MODE, CameraModeSchema, and isCameraMode', () => {
     expect(CAMERA_MODES).toEqual(['personal', 'global', 'auto']);
-    expect(DEFAULT_CAMERA_MODE).toBe('auto');
+    expect(DEFAULT_CAMERA_MODE).toBe('personal');
 
     for (const mode of CAMERA_MODES) {
       expect(CameraModeSchema.safeParse(mode).success).toBe(true);

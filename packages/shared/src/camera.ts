@@ -7,7 +7,7 @@ import { z } from 'zod';
 export const CAMERA_MODES = ['personal', 'global', 'auto'] as const;
 export type CameraMode = (typeof CAMERA_MODES)[number];
 export const CameraModeSchema = z.enum(CAMERA_MODES);
-export const DEFAULT_CAMERA_MODE: CameraMode = 'auto';
+export const DEFAULT_CAMERA_MODE: CameraMode = 'personal';
 
 const CAMERA_MODE_SET: ReadonlySet<string> = new Set<string>(CAMERA_MODES);
 

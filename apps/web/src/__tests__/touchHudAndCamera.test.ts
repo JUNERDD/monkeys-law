@@ -317,6 +317,7 @@ describe('DOM-probe arenaSafeInsets & compact landscape / portrait escape readab
       { w: 375, h: 667, insets: portraitEscape },
     ]) {
       const cam = new ArenaCamera();
+      cam.cameraMode = 'auto';
       cam.resize(scenario.w, scenario.h);
       cam.setSafeInsets(scenario.insets);
       cam.update(arena, dispersed, false, false, 'p1', 0);

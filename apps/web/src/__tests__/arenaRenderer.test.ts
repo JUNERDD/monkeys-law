@@ -579,6 +579,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
   it('uses 4x Mega-Stage Dynamic Arena Camera zoom range (0.38..1.18), gap-free 21:9 panorama parallax, minimap radar, and off-screen magnifiers', () => {
     const { canvas, ctx, drawOps } = createMockCanvas();
     const renderer = new CanvasArenaRenderer(canvas);
+    renderer.setCameraMode('auto');
     renderer.resize(1280, 720, 1);
     renderer.setSafeInsets({ top: 62, bottom: 96, left: 16, right: 16 });
 
@@ -1428,6 +1429,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
   it('enforces per-map cameraMinZoom on colossal maps, squad-priority camera framing in PvE, and offscreen magnifier enemy filtering', () => {
     const { canvas, ctx, drawOps } = createMockCanvas();
     const renderer = new CanvasArenaRenderer(canvas);
+    renderer.setCameraMode('auto');
     renderer.resize(1280, 720, 1);
 
     const colossal = getMapCatalogEntry('astral_colosseum');
@@ -1770,11 +1772,9 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     const { canvas } = createMockCanvas();
     const renderer = new CanvasArenaRenderer(canvas);
     renderer.resize(1280, 720, 1);
-    expect(renderer.getCameraMode()).toBe('auto');
-
-    // 1) Personal mode follows local player smoothly (with velocity lookahead, never mouse aim)
-    renderer.setCameraMode('personal');
     expect(renderer.getCameraMode()).toBe('personal');
+
+    // 1) Default personal mode follows local PvP player smoothly out of the box (with velocity lookahead, never mouse aim)
     renderer.clearEffects();
 
     const personalSnapA = makeSnapshot({
@@ -1790,6 +1790,26 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(posAimRight.x).toBeGreaterThan(500);
     expect(posAimRight.x).toBeLessThan(560);
     expect(renderer.getCameraZoom()).toBeCloseTo(0.92, 2);
+
+    // When local PvP player is absent (spectator) or eliminated, personal mode falls back to multi-fighter auto framing
+    const spectatorFallbackSnap = makeSnapshot({
+      players: [
+        makePlayer({ id: 'p1', lifecycle: 'ELIMINATED', stocks: 0, x: 520, y: -110 }),
+        makePlayer({ id: 'p2', x: -1200, y: 200 }),
+        makePlayer({ id: 'p3', x: 1000, y: 200 }),
+      ],
+    });
+    renderer.clearEffects();
+    for (let i = 0; i < 30; i++) {
+      renderer.render(spectatorFallbackSnap, 1800 + i * 33, 1 / 30, 'p1');
+    }
+    expect(renderer.getCameraZoom()).toBeLessThan(0.8);
+
+    // Restore tracking on alive local fighter for mouse-aim invariance check
+    renderer.clearEffects();
+    for (let i = 0; i < 45; i++) {
+      renderer.render(personalSnapA, 2100 + i * 33, 1 / 30, 'p1');
+    }
 
     // Changing mouse aimX/aimY must NOT shift personal camera position
     const personalSnapAimLeft = makeSnapshot({
