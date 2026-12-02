@@ -272,6 +272,16 @@ export class RoomManager {
     return room ? room.getRuleDeckEntriesForMatch(matchId) : null;
   }
 
+  evictRoom(roomId: string, reason = 'room_evicted'): boolean {
+    const room = this.roomsById.get(roomId);
+    if (!room) {
+      return false;
+    }
+    this.removeRoomMaps(roomId);
+    room.dispose(reason);
+    return true;
+  }
+
   private removeRoomMaps(roomId: string): void {
     const room = this.roomsById.get(roomId);
     if (room) {

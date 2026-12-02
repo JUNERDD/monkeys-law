@@ -26,11 +26,16 @@ export function parseInvitation(value) {
   if (url.protocol !== 'monkeyslaw:' || url.host !== 'game' || url.username || url.password)
     return null;
   const id = url.searchParams.get('deck');
-  const route = roomPath.test(url.pathname)
-    ? url.pathname
-    : url.pathname === '/' && id && deckId.test(id)
-      ? '/?deck=' + id
-      : null;
+  let route = null;
+  if (roomPath.test(url.pathname)) {
+    const spectateValues = url.searchParams.getAll('spectate');
+    if (spectateValues.length > 1) return null;
+    const spectate = spectateValues[0] ?? null;
+    if (spectate !== null && spectate !== '1') return null;
+    route = spectate === '1' ? `${url.pathname}?spectate=1` : url.pathname;
+  } else if (url.pathname === '/' && id && deckId.test(id)) {
+    route = '/?deck=' + id;
+  }
   if (!route) return null;
   if (!url.searchParams.has('server')) return { route };
   try {

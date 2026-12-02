@@ -50,17 +50,23 @@ export function resolveLobbyModeGroup(matchMode: MatchMode): LobbyModeGroup {
 
 /**
  * Computes whether the current lobby configuration satisfies start requirements.
- * PvE modes (`pve_campaign`, `pve_side_quest`) allow starting with `>= 1` human (1P solo or co-op).
- * PvP modes require `>= MIN_COMBATANTS` (2) effective combatants.
+ * Mirrors Phase 1 engine rules so a pure spectator host can start with 0 human combatants:
+ * - PvE modes require `>= 1` connected hero combatant (human or external AI agent).
+ * - PvP modes require `>= MIN_COMBATANTS` (2) effective combatants (or `autoFillBots`).
  */
 export function canStartLobbyMatch(roomState: RoomStatePayload): boolean {
-  const humanCount = roomState.players.filter((p) => !p.isBot && p.connected).length;
+  const combatants = roomState.players.filter(
+    (p) => (p.participantRole ?? 'combatant') === 'combatant',
+  );
   if (isPveMatchMode(roomState.config.matchMode)) {
-    return humanCount >= 1;
+    const heroCombatantCount = combatants.filter(
+      (p) => p.connected && (!p.isBot || p.isAgent === true),
+    ).length;
+    return heroCombatantCount >= 1;
   }
   const effectiveCombatants = roomState.config.autoFillBots
-    ? Math.max(roomState.players.length, roomState.config.botFillCount)
-    : roomState.players.length;
+    ? Math.max(combatants.length, roomState.config.botFillCount)
+    : combatants.length;
   return effectiveCombatants >= MIN_COMBATANTS;
 }
 
@@ -70,7 +76,7 @@ export function deriveLobbyRoomView(
 ): LobbyRoomView {
   const isPve = isPveMatchMode(roomState.config.matchMode);
   const hasDeck = Boolean(roomState.loadedDeck || roomState.config.deckId);
-  const humanCount = roomState.players.filter((p) => !p.isBot && p.connected).length;
+  const humanCount = roomState.players.filter((p) => !p.isBot && !p.isAgent && p.connected).length;
   const modeGroup = resolveLobbyModeGroup(roomState.config.matchMode);
   const activeMissionId = normalizeCampaignMissionId(
     roomState.config.campaignMissionId ?? DEFAULT_CAMPAIGN_MISSION_ID,

@@ -1,5 +1,6 @@
 import type {
   ActiveRuleSlot,
+  AgentControlMode,
   AllTownNpcId,
   CampaignMissionId,
   CampaignRelicId,
@@ -46,6 +47,9 @@ import type {
 import type { BreakerTripEvent } from '../sim/circuitBreaker.js';
 import type { StepResult } from '../sim/step.js';
 import type { PlayerState } from '../sim/world.js';
+import type { PveCombatTelemetry, PveDmSideEffect } from './agentStateTypes.js';
+
+export * from './agentStateTypes.js';
 
 export type {
   ActiveRuleSlot,
@@ -87,6 +91,9 @@ export interface AddPlayerOptions {
   readonly id: string;
   readonly name: string;
   readonly isBot?: boolean;
+  readonly isAgent?: boolean;
+  readonly agentControlMode?: AgentControlMode;
+  readonly graceExempt?: boolean;
   readonly reconnectToken?: string;
   readonly color?: string;
   readonly fighterId?: FighterId;
@@ -162,13 +169,6 @@ export interface CampaignProgressSyncInput {
 export interface DynamicStoryBriefingInput {
   readonly source: 'gemini' | 'fallback';
   readonly lines: readonly StoryDialogueLine[];
-}
-
-export interface PveCombatTelemetry {
-  readonly bossHpPct: number;
-  readonly maxCombo: number;
-  readonly rangedHitRatio: number;
-  readonly heroesDownedCount: number;
 }
 
 export interface CrossroadsResolutionInput {
@@ -279,6 +279,7 @@ export type MatchSideEffect =
       readonly round: number;
       readonly chronicleSummary?: string;
       readonly combatTelemetry?: PveCombatTelemetry;
+      readonly dmCurseWishText?: string;
       readonly epoch: string;
     }
   | {
@@ -310,7 +311,8 @@ export type MatchSideEffect =
       readonly sketch: SketchVectorDef;
       readonly peelX?: number;
       readonly peelY?: number;
-    };
+    }
+  | PveDmSideEffect;
 
 export interface MatchTickResult {
   readonly snapshot: ServerSnapshot;

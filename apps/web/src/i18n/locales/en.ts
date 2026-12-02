@@ -1,4 +1,5 @@
 import type { TranslationMessages } from '../types.js';
+import { EN_AGENT_SPECTATOR_MESSAGES } from './en/agentSpectator.js';
 import { EN_CATALOG_MESSAGES } from './en/catalogs.js';
 import { EN_CORE_MESSAGES } from './en/core.js';
 import { EN_GAMEPLAY_MESSAGES } from './en/gameplay.js';
@@ -9,6 +10,7 @@ import { EN_PVE_MESSAGES } from './en/pve.js';
 import { EN_TOWN_MESSAGES } from './en/town.js';
 
 export const EN_MESSAGES: TranslationMessages = {
+  ...EN_AGENT_SPECTATOR_MESSAGES,
   ...EN_CORE_MESSAGES,
   ...EN_CATALOG_MESSAGES,
   ...EN_GAMEPLAY_MESSAGES,

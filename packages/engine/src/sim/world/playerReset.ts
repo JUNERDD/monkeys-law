@@ -1,4 +1,5 @@
 import { SHIELD_MAX_HP, SKETCH_CHALK_INITIAL, getFighterDef } from '@monkeys-law/shared';
+import { resetAgentTransientControlState } from './agentTypes.js';
 import type { ActionInputBuffers, BufferedActionKind, PlayerState } from './playerTypes.js';
 
 export const BUFFERED_ACTION_KINDS: readonly BufferedActionKind[] = [
@@ -172,4 +173,7 @@ export function resetPlayerTransientCombatState(
   player.necroSummonCooldownSec = 0;
   delete player.cutscenePose;
   delete player.veilGlitchPct;
+  if (player.agent) {
+    resetAgentTransientControlState(player.agent);
+  }
 }

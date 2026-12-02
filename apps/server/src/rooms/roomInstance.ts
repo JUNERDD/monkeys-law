@@ -14,6 +14,7 @@ import {
   type ServerSnapshot,
 } from '@monkeys-law/shared';
 import type { WebSocket } from 'ws';
+import type { RoomAgentBridge } from '../agent/roomAgentBridge.js';
 import type { CompileQueue } from '../api/compileQueue.js';
 import { RoomLlmKeyVault, type LlmQuotaManager } from '../api/llmQuota.js';
 import { executeRoomJoin, type RoomJoinParams } from './instance/joinHandler.js';
@@ -34,10 +35,6 @@ import {
 
 export { isFullRateSnapshotPhase } from './instance/clientStreamPacer.js';
 export type { RoomInstanceOptions } from './instance/types.js';
-
-// ---------------------------------------------------------------------------
-// RoomInstance — Authoritative 30Hz Room Runtime + BYOK Vault + WS Fan-Out
-// ---------------------------------------------------------------------------
 
 export class RoomInstance {
   readonly roomId: string;
@@ -145,14 +142,24 @@ export class RoomInstance {
   }
   isPendingUnjoined(): boolean {
     return (
-      !this.disposed && !this.subsystems.clients.hasHadHuman() && this.machine.getHumanCount() === 0
+      !this.disposed &&
+      !this.subsystems.clients.hasHadHuman() &&
+      !this.subsystems.agentBridge.hasEverHadAgent() &&
+      this.machine.getHumanCount() === 0 &&
+      this.subsystems.agentBridge.getActiveSessionCount() === 0
     );
+  }
+  getAgentBridge(): RoomAgentBridge {
+    return this.subsystems.agentBridge;
   }
   getHostIp(): string | null {
     return this.subsystems.clients.getHostIp();
   }
   isHostConnected(): boolean {
-    return this.machine.isHostConnected();
+    return (
+      this.machine.isHostConnected() &&
+      this.subsystems.clients.isConnectedHumanHost(this.machine.getHostPlayerId())
+    );
   }
   getConnectedClientCount(): number {
     return this.subsystems.clients.getConnectedClientCount();
@@ -232,6 +239,7 @@ export class RoomInstance {
     }
     this.disposed = true;
     this.subsystems.scheduler.stopAll();
+    this.subsystems.agentBridge.dispose(reason);
     this.compileQueue.abortRoomJobs(this.roomId, reason);
     this.subsystems.pveDirector.dispose(reason);
     this.llmKeyVault.wipe(reason);
@@ -305,7 +313,10 @@ export class RoomInstance {
 
   private scheduleIdleEviction(delayMs: number): void {
     this.subsystems.scheduler.scheduleIdleEviction(delayMs, () => {
-      if (this.machine.getConnectedHumanCount() === 0) {
+      if (
+        this.machine.getConnectedHumanCount() === 0 &&
+        this.subsystems.agentBridge.getActiveSessionCount() === 0
+      ) {
         this.dispose('idle_evicted');
         this.onIdleEvict?.(this.roomId);
       }

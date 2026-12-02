@@ -10,6 +10,9 @@ export function desktopInvitation(
   const invitation = new URL('monkeyslaw://game/');
   if (/^\/room\/[A-Za-z0-9_-]{1,16}\/?$/.test(url.pathname)) {
     invitation.pathname = url.pathname;
+    if (url.searchParams.get('spectate') === '1') {
+      invitation.searchParams.set('spectate', '1');
+    }
   } else {
     const deck = url.searchParams.get('deck');
     if (url.pathname !== '/' || !deck || !DECK_ID_RE.test(deck)) return null;

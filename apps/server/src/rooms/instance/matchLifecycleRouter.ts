@@ -66,6 +66,10 @@ export function routeRoomLifecycleMessage(
       };
       const prevConfig = ctx.machine.getConfig();
       const nextConfig = ctx.machine.updateConfig(normalizedPatch);
+      const pendingEffects = ctx.machine.drainPendingSideEffects();
+      if (pendingEffects.length > 0) {
+        ctx.dispatchSideEffects(pendingEffects);
+      }
       if (
         normalizedPatch.mapId !== undefined ||
         normalizedPatch.stocks !== undefined ||

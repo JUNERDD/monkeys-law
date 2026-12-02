@@ -50,7 +50,9 @@ function ArenaApp(): JSX.Element {
   const { locale, messages } = useI18n();
   const s = useArenaSessionState(locale, messages);
   const [startBackdropOpaque, setStartBackdropOpaque] = useState(true);
+  const [hostAsSpectator, setHostAsSpectator] = useState(false);
   const d = useArenaDerivedState(s);
+  const handleToggleHostAsSpectator = useCallback(() => setHostAsSpectator((prev) => !prev), []);
 
   usePreloadArenaHud(s.connectionState);
   const audio = useArenaAudioSync({
@@ -98,11 +100,11 @@ function ArenaApp(): JSX.Element {
     activePhase: s.activePhase,
     hasBossBar: d.hasBossBar,
     isBeltScrollCombat: d.isBeltScrollCombat,
-    modalBlocking: d.modalBlocking,
+    modalBlocking: d.modalBlocking || d.isLocalSpectator,
     pauseCanvasRender: d.isStartScreenVisible && startBackdropOpaque,
   });
 
-  useSketchInputBridge(s, d.modalBlocking);
+  useSketchInputBridge(s, d.modalBlocking || d.isLocalSpectator);
 
   const mobileShell = useMobileShellEffects({
     inputRef: s.inputRef,
@@ -120,6 +122,7 @@ function ArenaApp(): JSX.Element {
 
   const actions = useRoomActions({
     ...s,
+    hostAsSpectator,
     locale,
     messages,
     onResetSession: s.resetSession,
@@ -160,6 +163,7 @@ function ArenaApp(): JSX.Element {
             onLaunchArena={actions.handleLaunchArena}
             onLaunchCoopStory={actions.handleLaunchCoopStory}
             onJoinByCode={actions.handleJoinByCode}
+            onSpectateByCode={actions.handleSpectateByCode}
             onOpenCodex={handleOpenCodexFromStart}
             connectingAction={s.connectingAction}
             errorBanner={s.errorBanner}
@@ -181,6 +185,8 @@ function ArenaApp(): JSX.Element {
             onOpaqueBackdropChange={setStartBackdropOpaque}
             playNetworkMode={s.playNetworkMode}
             onChangePlayNetworkMode={s.setPlayNetworkMode}
+            hostAsSpectator={hostAsSpectator}
+            onToggleHostAsSpectator={handleToggleHostAsSpectator}
             campaignProgress={s.campaignProgress}
             sketchBrawlMatches={s.sketchBrawlMatches}
           />
@@ -203,6 +209,7 @@ function ArenaApp(): JSX.Element {
               localPlayerId={s.localPlayerId}
               localPackedPlayer={d.localPackedPlayer}
               isHost={s.isHost}
+              isLocalSpectator={d.isLocalSpectator}
               canControlPve={d.canControlPve}
               selectedFighterId={s.selectedFighterId}
               campaignProgress={s.campaignProgress}
@@ -249,7 +256,7 @@ function ArenaApp(): JSX.Element {
           </LazyModalErrorBoundary>
         )}
 
-        {s.roomState && (
+        {s.roomState && !d.isLocalSpectator && (
           <ArenaTouchOverlayBridge
             localPlayer={d.localPackedPlayer}
             pveState={d.activePveState}

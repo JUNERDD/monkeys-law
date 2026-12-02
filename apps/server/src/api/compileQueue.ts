@@ -215,6 +215,7 @@ export class CompileQueue {
           mapId: input.mapId,
           ...(input.chronicleSummary ? { chronicleSummary: input.chronicleSummary } : {}),
           ...(input.combatTelemetry ? { combatTelemetry: input.combatTelemetry } : {}),
+          ...(input.customCurseWish ? { customCurseWish: input.customCurseWish } : {}),
           fallbackSeedKey: `${input.roomId}:${input.epoch}`,
           ...(input.existingRuleTitles ? { existingRuleTitles: input.existingRuleTitles } : {}),
           ...(input.excludeFallbackIds ? { excludeFallbackIds: input.excludeFallbackIds } : {}),

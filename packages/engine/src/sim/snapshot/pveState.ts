@@ -26,6 +26,7 @@ import type {
   SideQuestId,
 } from '@monkeys-law/shared';
 import { isTrueEndingEligible } from '../pve.js';
+import { packPveDmSummary } from '../pve/dmState.js';
 import type { WorldState } from '../world.js';
 
 export interface LobbyPveStateFallback {
@@ -235,6 +236,7 @@ export function buildPackedPveState(
   const includeCrossroads = world.phase === 'PVE_CROSSROADS' && pve.crossroads !== null;
   const isHotCombatTick =
     !options?.includeMapGraph && (world.phase === 'ROUND_ACTIVE' || world.phase === 'ROUND_INTRO');
+  const dmSummary = packPveDmSummary(pve.dmState);
 
   return {
     missionId: pve.missionId,
@@ -311,5 +313,6 @@ export function buildPackedPveState(
           },
         }
       : {}),
+    ...(dmSummary !== undefined ? { dmState: dmSummary } : {}),
   };
 }

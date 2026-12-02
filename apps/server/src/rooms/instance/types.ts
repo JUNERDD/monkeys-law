@@ -55,6 +55,7 @@ export interface RoomClientRecord {
   readonly reconnectToken: string;
   ip: string | null;
   socket: WebSocket | null;
+  isAgent?: boolean;
   wireEncoding: WireEncoding;
   readonly deltaEncoder: BinarySnapshotEncoder;
   pacingCounter: number;

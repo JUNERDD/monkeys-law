@@ -72,6 +72,7 @@
                 "group": [
                   "@monkeys-law/sandbox",
                   "@monkeys-law/compiler",
+                  "@monkeys-law/arena-cli",
                   "@monkeys-law/server",
                   "@monkeys-law/web",
                   "quickjs-emscripten",
@@ -98,6 +99,7 @@
                 "group": [
                   "@monkeys-law/engine",
                   "@monkeys-law/compiler",
+                  "@monkeys-law/arena-cli",
                   "@monkeys-law/server",
                   "@monkeys-law/web",
                   "ws",
@@ -113,6 +115,70 @@
       }
     },
     {
+      "files": ["packages/compiler/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@monkeys-law/arena-cli", "@monkeys-law/server", "@monkeys-law/web"],
+                "message": "@monkeys-law/compiler may only depend on @monkeys-law/shared, @monkeys-law/engine, and @monkeys-law/sandbox."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/arena-cli/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@monkeys-law/engine",
+                  "@monkeys-law/sandbox",
+                  "@monkeys-law/compiler",
+                  "@monkeys-law/server",
+                  "@monkeys-law/web",
+                  "quickjs-emscripten",
+                  "acorn",
+                  "react",
+                  "react-dom"
+                ],
+                "message": "@monkeys-law/arena-cli may only depend on @monkeys-law/shared, ws, and Node 24 built-in modules."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/server/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@monkeys-law/arena-cli"],
+                "message": "@monkeys-law/server production source must not import @monkeys-law/arena-cli (permitted in E2E tests only)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/server/src/__tests__/**", "apps/server/src/**/*.test.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
       "files": ["apps/web/src/**"],
       "rules": {
         "no-restricted-imports": [
@@ -124,6 +190,7 @@
                   "@monkeys-law/engine",
                   "@monkeys-law/sandbox",
                   "@monkeys-law/compiler",
+                  "@monkeys-law/arena-cli",
                   "@monkeys-law/server",
                   "quickjs-emscripten",
                   "ws",
@@ -149,6 +216,7 @@
                 "group": [
                   "@monkeys-law/sandbox",
                   "@monkeys-law/compiler",
+                  "@monkeys-law/arena-cli",
                   "@monkeys-law/server",
                   "quickjs-emscripten",
                   "ws",

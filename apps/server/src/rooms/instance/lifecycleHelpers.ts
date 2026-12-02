@@ -26,7 +26,7 @@ export interface RoomTickLifecycleHost {
 
 /**
  * Executes one authoritative 30Hz simulation tick, merges extra sensory events,
- * dispatches side effects, and fans out adaptive snapshots.
+ * dispatches side effects, fans out adaptive snapshots, and wakes Agent waiters.
  */
 export function executeRoomTick(host: RoomTickLifecycleHost): ServerSnapshot | null {
   if (host.isDisposed()) {
@@ -61,13 +61,17 @@ export function executeRoomTick(host: RoomTickLifecycleHost): ServerSnapshot | n
   ) {
     host.broadcast({ type: 'SNAPSHOT', snapshot });
   }
+  host.subsystems?.agentBridge.onRoomTick(snapshot, tickResult);
   return snapshot;
 }
 
 /**
- * Handles a WebSocket close: enters phase-aware disconnect grace (preserving the volatile
- * host BYOK vault in RAM until grace expiry/migration while blocking disconnected-host billing),
- * and schedules idle eviction when zero connected humans remain.
+ * Handles a WebSocket close:
+ * - If the `playerId` holds an active HTTP/MCP `AgentSession` (transient `ws-stream` EOF),
+ *   detaches the `/ws` stream via `machine.agent.detachWsStream(playerId)` ONLY without
+ *   marking `player.connected = false` or revoking `WISH_PHASE`/PvE hero eligibility;
+ * - Otherwise runs normal human disconnect grace and schedules idle eviction only when
+ *   both connected humans and active Agent sessions reach zero.
  */
 export function handleRoomSocketDisconnect(
   host: RoomTickLifecycleHost,
@@ -78,10 +82,17 @@ export function handleRoomSocketDisconnect(
   if (!playerId || host.isDisposed()) {
     return;
   }
+  if (host.subsystems.agentBridge.hasActiveSession(playerId)) {
+    host.machine.agent.detachWsStream(playerId);
+    return;
+  }
   host.machine.disconnectPlayer(playerId);
   host.handleSideEffects(host.machine.drainPendingSideEffects());
   host.broadcastRoomState();
-  if (host.machine.getConnectedHumanCount() === 0) {
+  if (
+    host.machine.getConnectedHumanCount() === 0 &&
+    host.subsystems.agentBridge.getActiveSessionCount() === 0
+  ) {
     host.scheduleIdleEviction(host.idleGcMs);
   }
   checkZeroHumanIdleState();
@@ -89,10 +100,17 @@ export function handleRoomSocketDisconnect(
 
 /**
  * Tears down active compiles, rotates host session, wipes volatile BYOK keys, and arms
- * idle room GC once zero human players remain in the roster.
+ * idle room GC once BOTH human participants (including pure spectator hosts) AND active
+ * HTTP/MCP Agent sessions reach zero.
  */
 export function runZeroHumanIdleCheck(host: RoomTickLifecycleHost): void {
-  if (host.isDisposed() || host.machine.getHumanCount() !== 0) {
+  if (host.isDisposed() || host.subsystems.agentBridge.getActiveSessionCount() > 0) {
+    return;
+  }
+  if (host.machine.getHumanCount() > 0) {
+    if (host.machine.getConnectedHumanCount() === 0) {
+      host.scheduleIdleEviction(host.idleGcMs);
+    }
     return;
   }
   host.compileQueue.abortRoomJobs(host.roomId, 'zero_humans');
@@ -101,7 +119,7 @@ export function runZeroHumanIdleCheck(host: RoomTickLifecycleHost): void {
   host.llmKeyVault.wipe('zero_humans');
   host.subsystems.clients.setHostIp(null);
   host.stopLoop();
-  host.scheduleIdleEviction(
-    host.subsystems.clients.hasHadHuman() ? host.idleGcMs : host.unjoinedGcMs,
-  );
+  const hadAnyParticipant =
+    host.subsystems.clients.hasHadHuman() || host.subsystems.agentBridge.hasEverHadAgent();
+  host.scheduleIdleEviction(hadAnyParticipant ? host.idleGcMs : host.unjoinedGcMs);
 }

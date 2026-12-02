@@ -3,25 +3,21 @@ import {
   canonicalizePveRoomConfig,
   isPveMatchMode,
   isSketchBrawlMode,
-  quantize,
-  toDeckPreview,
 } from '@monkeys-law/shared';
 import type {
-  LlmStatusSummary,
   MatchAward,
   ModRuntimePort,
   RoomConfig,
   RoomConfigPatch,
-  RoomStatePayload,
   RuleDeckSnapshot,
   SensoryEvent,
 } from '@monkeys-law/shared';
 import type { CircuitBreaker } from '../sim/circuitBreaker.js';
 import { populateMapLayout } from '../sim/maps.js';
 import type { ResourceQuotaTracker } from '../sim/quotaTracker.js';
-import { buildPackedPveState } from '../sim/snapshot.js';
 import { stepSimulationCore } from '../sim/step.js';
 import { createWorld, type WorldState } from '../sim/world.js';
+import { AgentMatchController } from './agentControl.js';
 import {
   buildUpdatedRoomConfig,
   syncWorldToConfig,
@@ -38,11 +34,14 @@ import { RuleSlotManager } from './ruleSlotManager.js';
 import type { MatchMachineOptions, MatchSideEffect, MatchTickResult } from './types.js';
 import { WishFlowManager } from './wishFlowManager.js';
 
+export { buildMatchRoomStatePayload } from './roomStateBuilder.js';
+
 export interface MatchSubsystems {
   readonly rules: RuleSlotManager;
   readonly roster: RoomRosterManager;
   readonly wishFlow: WishFlowManager;
   readonly pve: PveDirector;
+  readonly agent: AgentMatchController;
 }
 
 export interface CreateMatchSubsystemsOptions {
@@ -104,6 +103,7 @@ export function createMatchSubsystems(opts: CreateMatchSubsystemsOptions): Match
     markRoomStateDirty: opts.markRoomStateDirty,
     onWishPlayerLeft: (id) => wishFlowRef?.skipUnsubmittedWishSlot(id),
     onPlayerRemovedEvictVote: (id) => rules.clearPlayerEvictVote(id),
+    onSeatLifecycle: (seat, event) => pveRef?.onDmSeatLifecycle(seat, event),
   });
 
   const wishFlow = new WishFlowManager({
@@ -135,7 +135,15 @@ export function createMatchSubsystems(opts: CreateMatchSubsystemsOptions): Match
   });
   pveRef = pve;
 
-  return { rules, roster, wishFlow, pve };
+  const agent = new AgentMatchController({
+    world: opts.world,
+    roster,
+    pve,
+    pendingSensoryEvents: opts.pendingSensoryEvents,
+    markRoomStateDirty: opts.markRoomStateDirty,
+  });
+
+  return { rules, roster, wishFlow, pve, agent };
 }
 
 export interface CreateMatchLifecycleOptions extends CreateMatchSubsystemsOptions {
@@ -161,43 +169,6 @@ export function createMatchWiring(opts: CreateMatchLifecycleOptions): {
     setAwards: opts.setAwards,
   };
   return { subsystems, lifecycleCtx };
-}
-
-export function buildMatchRoomStatePayload(
-  roomId: string,
-  roomCode: string,
-  world: WorldState,
-  config: RoomConfig,
-  subsystems: MatchSubsystems,
-  awards: readonly MatchAward[] | undefined,
-  llmStatus: LlmStatusSummary,
-): RoomStatePayload {
-  const originalDeck = subsystems.rules.getOriginalDeck();
-  const lastSummary = subsystems.wishFlow.getLastRoundSummary();
-  const pveState = isPveMatchMode(config.matchMode)
-    ? buildPackedPveState(world, subsystems.pve.getLobbyPveFallback(), { includeMapGraph: true })
-    : undefined;
-
-  return {
-    roomCode,
-    roomId,
-    matchId: world.matchId,
-    phase: world.phase,
-    phaseTimeLeftSec: Math.max(0, quantize(world.phaseTimeLeftSec, 10)),
-    round: world.round,
-    totalRounds: world.totalRounds,
-    hostPlayerId: subsystems.roster.getHostPlayerId(),
-    config: { ...config },
-    players: subsystems.roster.buildRoomPlayerSummaries(),
-    activeRules: subsystems.rules.getActiveRules(),
-    wishSlots: subsystems.wishFlow.getWishSlotStatuses(),
-    llmStatus,
-    ...(lastSummary !== undefined ? { lastRoundSummary: lastSummary } : {}),
-    ...(awards !== undefined ? { awards: [...awards] } : {}),
-    loadedDeck: originalDeck ? toDeckPreview(originalDeck) : null,
-    ...(pveState !== undefined ? { pveState } : {}),
-    ...(isSketchBrawlMode(world.matchMode) ? { sketches: [...world.sketches] } : {}),
-  };
 }
 
 export interface RunMatchTickContext {
@@ -284,10 +255,14 @@ export function applyMatchConfigSync(
   currentConfig: RoomConfig,
   nextConfig: RoomConfig,
   options: SyncWorldConfigOptions = {},
+  roster?: Pick<RoomRosterManager, 'evictDmSeat'>,
 ): RoomConfig {
   const prevMapId = options.prevMapId ?? currentConfig.mapId;
   const canonical = canonicalizePveRoomConfig(nextConfig, options.patch);
   syncWorldToConfig(world, canonical, { ...options, prevMapId });
+  if (!isPveMatchMode(canonical.matchMode)) {
+    roster?.evictDmSeat();
+  }
   return canonical;
 }
 
@@ -303,12 +278,18 @@ export function applyMatchLobbyConfigPatch(
   const wasSketchMode =
     isSketchBrawlMode(currentConfig.matchMode) || isSketchBrawlMode(ctx.world.matchMode);
   const next = buildUpdatedRoomConfig(currentConfig, patch, ctx.rules.getOriginalDeck() !== null);
-  const canonical = applyMatchConfigSync(ctx.world, currentConfig, next, {
-    patch,
-    prevMapId,
-    rebuildLobbyMap: true,
-    syncLobbyMembers: true,
-  });
+  const canonical = applyMatchConfigSync(
+    ctx.world,
+    currentConfig,
+    next,
+    {
+      patch,
+      prevMapId,
+      rebuildLobbyMap: true,
+      syncLobbyMembers: true,
+    },
+    ctx.roster,
+  );
   if (canonical.mapId !== prevMapId || (wasSketchMode && !isSketchBrawlMode(canonical.matchMode))) {
     ctx.pendingSensoryEvents.length = 0;
   }
@@ -333,5 +314,6 @@ export function applyMatchDeckSnapshot(
       patch: { matchMode: nextMode, deckId: snapshot.deckId, pureDeckReplay: pureReplay },
       syncLobbyMembers: ctx.world.phase === 'LOBBY_WARMUP',
     },
+    ctx.roster,
   );
 }

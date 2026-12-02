@@ -1,5 +1,4 @@
 import {
-  DEFAULT_CAMPAIGN_MISSION_ID,
   LOCAL_TOWN_RESIDENT_BY_ID,
   PVE_NPC_BY_ID,
   PVE_PHASE_DURATIONS,
@@ -8,7 +7,6 @@ import {
   clamp,
   getWalkableTownStage,
   isPveMatchMode,
-  normalizeCampaignMissionId,
   sanitizeText,
   type AllTownNpcId,
   type LocalTownResidentId,
@@ -17,12 +15,14 @@ import {
   type PveTownId,
   type PveWorldMapNodeId,
 } from '@monkeys-law/shared';
-import { createPveRuntimeState } from '../sim/pve/campaignState.js';
 import { ensureHeroProgress, grantHeroXp, syncHeroCombatStats } from '../sim/pve/rpgStats.js';
 import { populateWalkableTownStage } from '../sim/pve/walkableTownEngine.js';
 import { findPlayer, isPveSquadHero, type PlayerState, type WorldState } from '../sim/world.js';
+import { ensurePveRuntimeStateWithDm } from './pveDmDirector.js';
+import { initializeAgentIntermissionTimer } from './pveIntermissionAuto.js';
 import type { PveTransitionContext } from './pveTransitions.js';
 import { recomputeUnlockedMapNodes, type PersistentWorldMapStore } from './pveWorldMap.js';
+import { isRoomMember } from './rosterQueries.js';
 import type { PveActionResult } from './types.js';
 
 export {
@@ -42,6 +42,10 @@ function findAuthorizedTownActor(ctx: PveTransitionContext, playerId: string): P
   const player = findPlayer(ctx.world, playerId);
   if (
     !player ||
+    !isRoomMember(player) ||
+    player.isBot ||
+    !player.connected ||
+    player.team !== 'heroes' ||
     (player.lifecycle === 'SPECTATOR_QUEUED' && playerId !== ctx.roster.getHostPlayerId()) ||
     !ctx.roster.isAuthorizedPveActor(playerId)
   ) {
@@ -81,13 +85,7 @@ export function enterPveTownAction(
   const from = world.phase;
   ctx.clearPveAsyncEpochs();
 
-  if (!world.pve) {
-    const missionId = normalizeCampaignMissionId(
-      ctx.getConfig().campaignMissionId ?? DEFAULT_CAMPAIGN_MISSION_ID,
-    );
-    world.pve = createPveRuntimeState(missionId, ctx.getPersistentProgress());
-  }
-  const pve = world.pve;
+  const pve = ensurePveRuntimeStateWithDm(ctx);
   pve.currentNodeId = nodeId;
   pve.currentTownId = townId;
   pve.crossroads = null;
@@ -109,6 +107,7 @@ export function enterPveTownAction(
 
   world.phase = 'PVE_TOWN';
   world.phaseTimeLeftSec = PVE_PHASE_DURATIONS.PVE_TOWN;
+  initializeAgentIntermissionTimer(world, ctx.roster, 'PVE_TOWN');
   populateWalkableTownStage(world, townId, pve.epochState.cycle);
   ctx.syncPersistentFromWorld();
   ctx.pendingSensoryEvents.push({ k: 'sfx', id: 'fanfare' });
@@ -274,6 +273,7 @@ export function leaveTownAction(
   store.currentTownId = null;
   world.phase = 'WORLD_MAP';
   world.phaseTimeLeftSec = 0;
+  initializeAgentIntermissionTimer(world, ctx.roster, 'WORLD_MAP');
   ctx.syncPersistentFromWorld();
   ctx.pendingSideEffects.push({
     type: 'PHASE_CHANGED',

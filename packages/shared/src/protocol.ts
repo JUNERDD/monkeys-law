@@ -8,6 +8,7 @@ export * from './protocol/binary/index.js';
 export {
   isFastValidClientVisibilityMessage,
   isFastValidInputMessage,
+  isFastValidMacroBurstMessage,
   isFastValidSnapshotMessage,
   isPlainRecord,
 } from './protocol/fastValidators.js';

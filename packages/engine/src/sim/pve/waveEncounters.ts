@@ -5,6 +5,7 @@ import { createStageItemEntity, getLandablePlatforms, getPlatformSurfaceYAtX } f
 import { MAP_OWNER_MOD_ID, type WorldState } from '../world.js';
 import { stepSpiritCompanions } from './spiritCompanions.js';
 import { stepBossChoreography } from './bossBehaviors.js';
+import { stepPveDmState } from './dmState.js';
 import { stepEasterEggsPerTick } from './easterEggs.js';
 import { stepHeroManaAndTitan } from './magicSystem.js';
 import { stepHeroRevivesAndWipeCheck } from './reviveSystem.js';
@@ -239,6 +240,9 @@ export function stepPveSimulation(world: WorldState, events?: TickPhysicsEvents)
   if (stepHeroRevivesAndWipeCheck(world, combatEvents)) {
     return;
   }
+
+  // 3b. Deterministic PvE Dungeon Master threat economy & curse window countdown
+  stepPveDmState(world);
 
   // 4. Easter Eggs per-tick evaluation
   stepEasterEggsPerTick(world);

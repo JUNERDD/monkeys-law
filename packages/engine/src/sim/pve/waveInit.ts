@@ -12,6 +12,7 @@ import { clearPlayerTransientInputs, type WorldState } from '../world.js';
 import { emitBossBanterIfEligible } from './bossBehaviors.js';
 import { cleanupPveEnemyHazards, getActiveHeroPlayers } from './campaignState.js';
 import { emitStoryDialogueBubbles, startMissionCutsceneTrigger } from './cutsceneRunner.js';
+import { resetDmWaveThreat } from './dmState.js';
 import { prepareBeltScrollWaveIntro, startBeltScrollWave } from './scrollZoneHazards.js';
 import { activateScrollZone } from './scrollZones.js';
 import {
@@ -112,6 +113,7 @@ export function startPveWave(world: WorldState, waveIndex: number): void {
   }
 
   pve.waveIndex = waveIndex;
+  resetDmWaveThreat(world, waveIndex);
   pve.waveElapsedSec = 0;
   pve.waveKind = waveDef.kind;
   pve.waveObjectiveLabel = waveDef.label;

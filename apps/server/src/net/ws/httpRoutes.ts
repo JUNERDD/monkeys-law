@@ -7,6 +7,8 @@ import {
   GetDeckResponseSchema,
 } from '@monkeys-law/shared';
 import { isValidEpochProfileId } from '../../api/epochStore.js';
+import { createAgentGatewayService, createAgentHttpRouteHandler } from '../../agent/agentRoutes.js';
+import { createMcpHttpHandler } from '../../agent/mcpHttpHandler.js';
 import { extractClientNetworkContext } from '../../config.js';
 import { createProviderRouteHandler } from '../../providers/providerRoutes.js';
 import type { HttpWsServerDeps } from '../wsHandler.js';
@@ -69,6 +71,10 @@ export function createHttpRequestHandler(
         ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
       })
     : null;
+
+  const agentService = createAgentGatewayService(deps);
+  const handleAgentRoute = createAgentHttpRouteHandler(agentService);
+  const handleMcpRoute = createMcpHttpHandler(agentService, deps);
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const method = (req.method ?? 'GET').toUpperCase();
@@ -243,6 +249,10 @@ export function createHttpRequestHandler(
       );
       return;
     }
+
+    // 7. Authoritative Agent Gateway (`/api/agent/*`) & Streamable HTTP `POST /mcp`
+    if (await handleAgentRoute(req, res, method, pathname)) return;
+    if (await handleMcpRoute(req, res, method, pathname)) return;
 
     // Keep unknown API paths separate from desktop invitations.
     if (pathname === '/api' || pathname.startsWith('/api/')) {

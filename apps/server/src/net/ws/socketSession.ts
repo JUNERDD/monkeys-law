@@ -1,19 +1,18 @@
-import { redactSecrets } from '@monkeys-law/compiler';
-import {
-  ClientMessageSchema,
-  decodeBinaryClientFrame,
-  encodeBinaryPong,
-  isFastValidClientVisibilityMessage,
-  isFastValidInputMessage,
-  type ClientMessage,
-  type ServerErrorCode,
-  type ServerMessage,
-} from '@monkeys-law/shared';
+import { decodeBinaryClientFrame, encodeBinaryPong } from '@monkeys-law/shared';
 import type { RawData, WebSocket } from 'ws';
 import type { RoomInstance } from '../../rooms/roomInstance.js';
 import type { HttpWsServerDeps } from '../wsHandler.js';
+import {
+  WS_MAX_PAYLOAD_BYTES,
+  parseIncomingJsonFrame,
+  rawDataToUint8Array,
+  sendWsBinary,
+  sendWsError,
+  sendWsMessage,
+} from './wsFrameCodec.js';
+import { dispatchWsJoinRoom } from './wsJoinDispatcher.js';
 
-export const WS_MAX_PAYLOAD_BYTES = 16 * 1024;
+export { WS_MAX_PAYLOAD_BYTES };
 
 // Per-socket WS frame throttle (supports 30Hz INPUT heartbeat + immediate event-driven flushes while defeating floods)
 const WS_FRAME_BURST = 120;
@@ -24,54 +23,6 @@ const WS_CLOSE_FORCE_TERMINATE_MS = 2_000;
 
 export interface AttachWsConnectionHooks {
   readonly onActivity?: () => void;
-}
-
-function sendWsMessage(socket: WebSocket, msg: ServerMessage): void {
-  if (socket.readyState !== 1) return;
-  try {
-    socket.send(JSON.stringify(msg));
-  } catch {
-    // Ignore closed socket send errors
-  }
-}
-
-function sendWsError(socket: WebSocket, code: ServerErrorCode, message: string): void {
-  sendWsMessage(socket, { type: 'ERROR', code, message });
-}
-
-function sendWsBinary(socket: WebSocket, bytes: Uint8Array): void {
-  if (socket.readyState !== 1) return;
-  try {
-    socket.send(bytes);
-  } catch {
-    // Ignore closed socket send errors
-  }
-}
-
-function rawDataToUint8Array(data: RawData): Uint8Array | null {
-  if (Buffer.isBuffer(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
-  if (data instanceof ArrayBuffer) return new Uint8Array(data);
-  if (Array.isArray(data)) {
-    const b = Buffer.concat(data);
-    return new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
-  }
-  const raw: unknown = data;
-  return ArrayBuffer.isView(raw)
-    ? new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)
-    : null;
-}
-
-function decodeWsPayload(data: RawData): string {
-  if (typeof data === 'string') {
-    return data;
-  }
-  if (Buffer.isBuffer(data)) {
-    return data.toString('utf8');
-  }
-  if (Array.isArray(data)) {
-    return Buffer.concat(data).toString('utf8');
-  }
-  return Buffer.from(data).toString('utf8');
 }
 
 export function attachWsConnection(
@@ -138,7 +89,6 @@ export function attachWsConnection(
       }
       unjoinedTimedOut = true;
       if (joining) {
-        // Wait for the in-flight JOIN_ROOM to settle; if it fails, `finally` closes the socket.
         return;
       }
       closeWithTerminateFallback(1008, 'join_timeout');
@@ -146,7 +96,6 @@ export function attachWsConnection(
     unjoinedTimer.unref();
   }
 
-  // Per-socket token bucket WS frame throttle (90 frames/s, burst 120)
   let frameTokens = WS_FRAME_BURST;
   let lastRefillMs = Date.now();
   let lastRateErrorMs = 0;
@@ -212,25 +161,12 @@ export function attachWsConnection(
       return;
     }
 
-    let parsedJson: unknown;
-    try {
-      parsedJson = JSON.parse(decodeWsPayload(data)) as unknown;
-    } catch {
-      sendWsError(ws, 'INVALID_MESSAGE', 'Malformed JSON payload.');
+    const parsed = parseIncomingJsonFrame(data);
+    if (!parsed.ok) {
+      sendWsError(ws, 'INVALID_MESSAGE', parsed.message);
       return;
     }
-
-    let msg: ClientMessage;
-    if (isFastValidInputMessage(parsedJson) || isFastValidClientVisibilityMessage(parsedJson)) {
-      msg = parsedJson;
-    } else {
-      const parsedMsg = ClientMessageSchema.safeParse(parsedJson);
-      if (!parsedMsg.success) {
-        sendWsError(ws, 'INVALID_MESSAGE', 'Client message failed protocol validation.');
-        return;
-      }
-      msg = parsedMsg.data;
-    }
+    const msg = parsed.msg;
 
     if (msg.type === 'PING' && !activeRoom) {
       sendWsMessage(ws, {
@@ -248,64 +184,12 @@ export function attachWsConnection(
       joining = true;
       void (async () => {
         try {
-          let targetRoom: RoomInstance | undefined;
-          if (msg.roomCode) {
-            targetRoom = deps.roomManager.getRoomByCode(msg.roomCode);
-            if (!targetRoom) {
-              sendWsMessage(ws, {
-                type: 'ERROR',
-                code: 'ROOM_NOT_FOUND',
-                message: `Room "${msg.roomCode.toUpperCase()}" was not found.`,
-              });
-              return;
-            }
-          } else {
-            const created = await deps.roomManager.createRoom({
-              ...(msg.deckId ? { deckId: msg.deckId } : {}),
-              clientIp,
-            });
-            if (!created.ok) {
-              sendWsMessage(ws, {
-                type: 'ERROR',
-                code:
-                  created.code === 'DECK_NOT_FOUND'
-                    ? 'DECK_NOT_FOUND'
-                    : created.code === 'ROOM_LIMIT_REACHED'
-                      ? 'ROOM_LIMIT_REACHED'
-                      : created.code === 'RATE_LIMITED'
-                        ? 'RATE_LIMITED'
-                        : 'INVALID_MESSAGE',
-                message: created.message,
-              });
-              return;
-            }
-            targetRoom = created.room;
-          }
-
-          if (ws.readyState !== 1) {
-            return;
-          }
-
-          const joined = targetRoom.handleJoin(ws, {
-            playerName: msg.playerName,
-            ...(msg.reconnectToken ? { reconnectToken: msg.reconnectToken } : {}),
-            ...(msg.fighterId ? { fighterId: msg.fighterId } : {}),
-            ...(msg.wireEncoding ? { wireEncoding: msg.wireEncoding } : {}),
-            clientIp,
-          });
-          if (joined.ok) {
-            activeRoom = targetRoom;
+          const joinedRoom = await dispatchWsJoinRoom({ ws, msg, clientIp, deps });
+          if (joinedRoom) {
+            activeRoom = joinedRoom;
             unjoinedTimedOut = false;
             clearUnjoinedTimer();
           }
-        } catch (err: unknown) {
-          const cleanMsg = redactSecrets(err instanceof Error ? err.message : String(err));
-          deps.logger?.(`[ws] join error: ${cleanMsg}`);
-          sendWsMessage(ws, {
-            type: 'ERROR',
-            code: 'INTERNAL_ERROR',
-            message: 'Failed to join room.',
-          });
         } finally {
           joining = false;
           if (!closed && activeRoom === null && unjoinedTimedOut) {

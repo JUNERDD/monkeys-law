@@ -10,6 +10,7 @@ export interface StartJoinRoomPanelProps {
   readonly onSetJoinExpanded: (expanded: boolean) => void;
   readonly joinInputRef: RefObject<HTMLInputElement | null>;
   readonly onJoinByCode: (ev: FormEvent) => void;
+  readonly onSpectateByCode?: () => void;
   readonly connectingAction: boolean;
   readonly compactLandscape?: boolean;
 }
@@ -21,6 +22,7 @@ export function StartJoinRoomPanel({
   onSetJoinExpanded,
   joinInputRef,
   onJoinByCode,
+  onSpectateByCode,
   connectingAction,
   compactLandscape = false,
 }: StartJoinRoomPanelProps): JSX.Element {
@@ -113,6 +115,21 @@ export function StartJoinRoomPanel({
         >
           {messages.app.join}
         </button>
+        {onSpectateByCode && (
+          <button
+            type="button"
+            data-testid="join-room-spectate-btn"
+            disabled={connectingAction || joinCodeInput.trim().length === 0}
+            onClick={(ev) => {
+              onSpectateByCode();
+              ev.currentTarget.blur();
+            }}
+            className="va-text-sm inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1 rounded-lg border-2 border-[#181412] bg-[#122634] px-3 py-2 font-extrabold text-[#7dd3fc] shadow-[0_3px_0_#12100e] transition-[transform,background-color] duration-150 hover:bg-[#193447] active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <ArenaIcon name="eye" size={14} />
+            <span>{messages.agentSpectator.spectateByCodeButton}</span>
+          </button>
+        )}
       </div>
     </form>
   );

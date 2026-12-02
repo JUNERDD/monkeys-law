@@ -25,6 +25,7 @@ import {
   resetArenaAndWorldTransientState,
   type WorldState,
 } from '../sim/world.js';
+import type { AgentMatchController } from './agentControl.js';
 import { resetRoomMembersForFreshMatch, type SyncWorldConfigOptions } from './configSync.js';
 import type { PveDirector } from './pveDirector.js';
 import { getCombatants, stripNonRoomActors, type RoomRosterManager } from './roomRoster.js';
@@ -49,6 +50,7 @@ export interface MatchLifecycleContext {
   readonly rules: RuleSlotManager;
   readonly wishFlow: WishFlowManager;
   readonly pve: PveDirector;
+  readonly agent: AgentMatchController;
   readonly pendingSideEffects: MatchSideEffect[];
   readonly pendingSensoryEvents: SensoryEvent[];
   readonly markRoomStateDirty: () => void;
@@ -96,6 +98,7 @@ export function executeStartMatch(ctx: MatchLifecycleContext): {
     world.telemetry = createMatchTelemetry();
     ctx.applyConfigAndSyncWorld(config, { syncTotalRounds: false });
     resetRoomMembersForFreshMatch(world, true);
+    ctx.agent.resetForFreshMatch();
 
     const missionId = normalizeCampaignMissionId(
       ctx.getConfig().campaignMissionId ?? DEFAULT_CAMPAIGN_MISSION_ID,
@@ -118,6 +121,7 @@ export function executeStartMatch(ctx: MatchLifecycleContext): {
   world.round = 0;
   world.telemetry = createMatchTelemetry();
   resetRoomMembersForFreshMatch(world, false);
+  ctx.agent.resetForFreshMatch();
 
   ctx.pendingSensoryEvents.length = 0;
   ctx.wishFlow.enterRoundIntro();
@@ -143,6 +147,7 @@ export function executePlayAgain(
   world.roundTick = 0;
   world.koBeatTimer = null;
   ctx.wishFlow.resetForNewMatch(true);
+  ctx.agent.resetForFreshMatch();
   ctx.rules.clearEvictVotes();
   ctx.setAwards(undefined);
   world.telemetry = createMatchTelemetry();
@@ -248,8 +253,10 @@ export function advanceMatchPhase(
   const config = ctx.getConfig();
   switch (world.phase) {
     case 'LOBBY_WARMUP':
+      break;
     case 'WORLD_MAP':
     case 'PVE_TOWN':
+      ctx.pve.handleIntermissionTick();
       break;
     case 'PVE_CROSSROADS':
       ctx.pve.handleCrossroadsTick();
@@ -274,7 +281,11 @@ export function advanceMatchPhase(
       break;
     case 'CHAPTER_COMPLETE':
       if (world.phaseTimeLeftSec <= 0 && world.pve !== null) {
-        ctx.pve.handleChapterCompleteTimeout();
+        if (world.pve.dmState?.duelSingleChapter) {
+          onAutoReplay();
+        } else {
+          ctx.pve.handleChapterCompleteTimeout();
+        }
       }
       break;
     case 'CAMPAIGN_VICTORY':

@@ -118,6 +118,7 @@ export function resetRoomSessionState(
 export interface TransportCallbackDeps extends RoomSessionResetDeps {
   readonly transport: Pick<GameTransport, 'updateRoomConfig'> & {
     readonly isLocalSolo?: () => boolean;
+    readonly getParticipantRole?: () => 'combatant' | 'spectator' | 'pve_dm' | undefined;
   };
   readonly sfx: Pick<
     SfxEngine,
@@ -171,7 +172,12 @@ export function createTransportCallbacks(deps: TransportCallbackDeps): GameTrans
       deps.setErrorBanner(null);
       deps.setConnectingAction(false);
       if (typeof window !== 'undefined' && !transport.isLocalSolo?.()) {
-        window.history.replaceState(null, '', `/room/${encodeURIComponent(msg.roomCode)}`);
+        const spectateQuery = transport.getParticipantRole?.() === 'spectator' ? '?spectate=1' : '';
+        window.history.replaceState(
+          null,
+          '',
+          `/room/${encodeURIComponent(msg.roomCode)}${spectateQuery}`,
+        );
       }
       if (refs.pendingDeckConfigRef.current) {
         const cfg = refs.pendingDeckConfigRef.current;

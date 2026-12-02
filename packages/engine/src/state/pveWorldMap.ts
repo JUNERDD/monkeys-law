@@ -22,6 +22,8 @@ import {
 import { createMatchTelemetry, type WorldState } from '../sim/world.js';
 import { resetRoomMembersForFreshMatch } from './configSync.js';
 import { isCycleSatisfied } from './epochTransition.js';
+import { ensurePveRuntimeStateWithDm } from './pveDmDirector.js';
+import { initializeAgentIntermissionTimer } from './pveIntermissionAuto.js';
 import type { PveTransitionContext } from './pveTransitions.js';
 import { getCombatants, stripNonRoomActors } from './roomRoster.js';
 import type { PveActionResult, PveCombatTelemetry } from './types.js';
@@ -146,14 +148,19 @@ export function setPveWorldMapSelection(
   }
 }
 
+function isConcludedSingleChapterDuel(world: WorldState): boolean {
+  const dm = world.pve?.dmState;
+  return Boolean(dm?.duelSingleChapter && dm.matchOutcome !== 'ongoing');
+}
+
 export function enterPveWorldMap(ctx: PveTransitionContext): void {
   const { world } = ctx;
   const from = world.phase;
+  const pve = ensurePveRuntimeStateWithDm(ctx);
   world.phase = 'WORLD_MAP';
   world.phaseTimeLeftSec = 0;
-  if (world.pve) {
-    world.pve.crossroads = null;
-  }
+  initializeAgentIntermissionTimer(world, ctx.roster, 'WORLD_MAP');
+  pve.crossroads = null;
   ctx.pendingSideEffects.push({
     type: 'PHASE_CHANGED',
     from,
@@ -187,6 +194,9 @@ export function selectMapNodeAction(
   }
   if (!ctx.roster.isAuthorizedPveActor(playerId)) {
     return { ok: false, reason: 'UNAUTHORIZED' };
+  }
+  if (phase === 'CHAPTER_COMPLETE' && isConcludedSingleChapterDuel(world)) {
+    return { ok: false, reason: 'INVALID_PHASE' };
   }
   if (!isValidWorldMapNodeId(nodeId)) {
     return { ok: false, reason: 'INVALID_NODE' };
@@ -232,6 +242,9 @@ export function enterMapNodeAction(
   }
   if (!ctx.roster.isAuthorizedPveActor(playerId)) {
     return { ok: false, reason: 'UNAUTHORIZED' };
+  }
+  if (phase === 'CHAPTER_COMPLETE' && isConcludedSingleChapterDuel(world)) {
+    return { ok: false, reason: 'INVALID_PHASE' };
   }
   if (!isValidWorldMapNodeId(nodeId)) {
     return { ok: false, reason: 'INVALID_NODE' };

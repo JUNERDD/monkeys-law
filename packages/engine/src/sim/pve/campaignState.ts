@@ -261,6 +261,7 @@ export function createPveRuntimeState(
     ch20ClashLockTriggered: false,
     ch20ClashLockCompleted: false,
     walkableTown: null,
+    dmState: null,
     pendingEffects: [],
   };
 }

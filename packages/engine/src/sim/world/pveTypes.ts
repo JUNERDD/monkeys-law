@@ -5,6 +5,10 @@ import type {
   CombatantRole,
   ConservedEpochState,
   CrossroadsWaveTwist,
+  DifficultyLevel,
+  DmBossAggression,
+  DmMatchOutcome,
+  DmSpawnPackId,
   EasterEggId,
   EnemyArchetypeId,
   FighterId,
@@ -114,16 +118,54 @@ export interface PveSideObjectiveRuntime {
 
 export type PveBossBanterTrigger = 'intro' | 'enrage' | 'high_combo' | 'hero_down';
 
+export interface PveDmCurseWindowRuntime {
+  readonly epoch: string;
+  readonly bossId: EnemyArchetypeId;
+  readonly bossName: string;
+  readonly difficulty: DifficultyLevel;
+  readonly round: number;
+  remainingTicks: number;
+  status: 'open' | 'compiling' | 'resolved' | 'timed_out';
+}
+
+export interface PveDmBossDirectiveRuntime {
+  readonly focusHeroId: string | null;
+  readonly focusHeroSlot: string | null;
+  readonly aggression: DmBossAggression;
+  readonly appliedAtTick: number;
+}
+
+export interface PveDmRuntimeState {
+  active: boolean;
+  dmParticipantId: string | null;
+  duelSingleChapter: boolean;
+  threat: number;
+  readonly maxThreat: number;
+  packCooldownTicks: Record<DmSpawnPackId, number>;
+  eventCooldownTicks: number;
+  bossDirectiveCooldownTicks: number;
+  bossDirective: PveDmBossDirectiveRuntime | null;
+  curseUsedThisChapter: boolean;
+  curseWindow: PveDmCurseWindowRuntime | null;
+  packsSpawnedCount: number;
+  eventsTriggeredCount: number;
+  matchOutcome: DmMatchOutcome;
+}
+
 export interface PveRuntimeSideEffect {
   readonly type:
     | 'PVE_ORACLE_TRIGGERED'
     | 'PVE_BOSS_MUTATOR_REQUESTED'
-    | 'PVE_BOSS_BANTER_REQUESTED';
+    | 'PVE_BOSS_BANTER_REQUESTED'
+    | 'PVE_DM_THREAT_READY';
   readonly bossId?: EnemyArchetypeId;
   readonly bossActorId?: string;
   readonly bossName?: string;
   readonly trigger?: PveBossBanterTrigger;
   readonly bossHpPct?: number;
+  readonly dmCurseWishText?: string;
+  readonly epoch?: string;
+  readonly dmThreat?: number;
 }
 
 export interface PveWorldRuntimeState {
@@ -222,6 +264,7 @@ export interface PveWorldRuntimeState {
   ch20ClashLockTriggered: boolean;
   ch20ClashLockCompleted: boolean;
   walkableTown: WalkableTownRuntimeState | null;
+  dmState: PveDmRuntimeState | null;
   bossBanterSentKeys: string[];
   rangedHitsLanded: number;
   totalHitsLanded: number;

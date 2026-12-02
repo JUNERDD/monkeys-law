@@ -31,6 +31,8 @@ import { resetArenaAndWorldTransientState, type WorldState } from '../sim/world.
 import { computePveAwards } from './awardsCalculator.js';
 import type { SyncWorldConfigOptions } from './configSync.js';
 import { applyMissionCompletionToEpoch } from './epochTransition.js';
+import { concludePveDmMatchIfEligible, initializePveDmStateForMission } from './pveDmDirector.js';
+import { initializeAgentIntermissionTimer } from './pveIntermissionAuto.js';
 import {
   buildChronicleSummary,
   buildPveCombatTelemetry,
@@ -65,6 +67,7 @@ export interface PveTransitionContext {
   readonly syncPersistentFromWorld: () => void;
   readonly getDiscoveredSecretsCount: () => number;
   readonly getSketchBrawlMatches: () => number;
+  readonly getDmDuelSingleChapter?: () => boolean;
 }
 
 export function enterPveStoryBriefing(
@@ -110,11 +113,13 @@ export function enterPveStoryBriefing(
     populateMapLayout(world, mission.mapId);
   }
   world.pve = createPveRuntimeState(mission.id, ctx.getPersistentProgress());
+  initializePveDmStateForMission(ctx, ctx.getDmDuelSingleChapter?.() ?? true);
   world.totalRounds = world.pve.totalWaves;
   setupPveHeroesForMission(world, { resetUlt: true });
 
   world.phase = 'STORY_BRIEFING';
   world.phaseTimeLeftSec = PVE_PHASE_DURATIONS.STORY_BRIEFING;
+  initializeAgentIntermissionTimer(world, ctx.roster, 'STORY_BRIEFING');
   const storyEpoch = `${world.matchId}:story:${mission.id}:${world.matchTick}`;
   ctx.setStoryEpoch(storyEpoch);
 
@@ -206,6 +211,7 @@ export function enterPveCampaignVictory(ctx: PveTransitionContext): void {
     to: 'CAMPAIGN_VICTORY',
     round: world.round,
   });
+  concludePveDmMatchIfEligible(ctx, 'campaign_cleared');
   ctx.markRoomStateDirty();
 }
 
@@ -248,6 +254,7 @@ export function enterPveChapterCompleteOrVictory(ctx: PveTransitionContext): voi
   const from = world.phase;
   world.phase = 'CHAPTER_COMPLETE';
   world.phaseTimeLeftSec = PVE_PHASE_DURATIONS.CHAPTER_COMPLETE;
+  initializeAgentIntermissionTimer(world, ctx.roster, 'CHAPTER_COMPLETE');
   world.koBeatTimer = null;
 
   if (epochOutcome.triggeredAct5Fork) {
@@ -266,6 +273,7 @@ export function enterPveChapterCompleteOrVictory(ctx: PveTransitionContext): voi
     to: 'CHAPTER_COMPLETE',
     round: world.round,
   });
+  concludePveDmMatchIfEligible(ctx, 'chapter_cleared');
   ctx.markRoomStateDirty();
 }
 
@@ -291,5 +299,6 @@ export function enterPveCampaignDefeat(ctx: PveTransitionContext): void {
     to: 'CAMPAIGN_DEFEAT',
     round: world.round,
   });
+  concludePveDmMatchIfEligible(ctx, 'heroes_defeated');
   ctx.markRoomStateDirty();
 }

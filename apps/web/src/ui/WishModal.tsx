@@ -15,10 +15,11 @@ export interface WishModalProps {
   readonly matchId: string;
   readonly timeLeftSec: number;
   readonly localPlayerId: string | null;
+  readonly isLocalSpectator?: boolean;
   readonly wishSlots: readonly WishSlotStatus[];
   readonly activeRules: readonly ActiveRuleSlot[];
   readonly onSubmitWish: (text: string, wishEpoch: string) => void;
-  readonly onVoteEvict: (ruleId: string) => void;
+  readonly onVoteEvict?: (ruleId: string) => void;
   readonly onVibeReact: (emoji: string) => void;
 }
 
@@ -33,6 +34,7 @@ export function WishModal({
   matchId,
   timeLeftSec,
   localPlayerId,
+  isLocalSpectator = false,
   wishSlots,
   activeRules,
   onSubmitWish,
@@ -57,7 +59,8 @@ export function WishModal({
 
   const mySlot =
     localPlayerId !== null ? (wishSlots.find((s) => s.playerId === localPlayerId) ?? null) : null;
-  const isWisher = mySlot !== null;
+  const isWisher = !isLocalSpectator && mySlot !== null;
+  const canVoteEvict = !isLocalSpectator && typeof onVoteEvict === 'function';
   const alreadySubmitted = localSubmitted || Boolean(mySlot?.submitted);
 
   const clampedTime = Math.max(0, Math.ceil(timeLeftSec));
@@ -105,6 +108,7 @@ export function WishModal({
   };
 
   const handleVote = (ruleId: string) => {
+    if (!canVoteEvict) return;
     setVotedRuleId(ruleId);
     onVoteEvict(ruleId);
   };
@@ -195,7 +199,7 @@ export function WishModal({
             showLockedNotice={isWisher && alreadySubmitted}
             activeRules={activeRules}
             votedRuleId={votedRuleId}
-            onVoteEvict={handleVote}
+            {...(canVoteEvict ? { onVoteEvict: handleVote } : {})}
             onVibeReact={handleVibeClick}
           />
         )}

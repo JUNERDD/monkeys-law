@@ -1,5 +1,6 @@
 import type { MatchSideEffect } from '@monkeys-law/engine';
 import type { LlmStatusSummary, ServerMessage } from '@monkeys-law/shared';
+import type { RoomAgentBridge } from '../../agent/roomAgentBridge.js';
 import type { CompileQueue } from '../../api/compileQueue.js';
 import type { RoomLlmKeyVault } from '../../api/llmQuota.js';
 import type { RoomClientRegistry } from './clientRegistry.js';
@@ -14,6 +15,7 @@ export interface SideEffectDispatchContext {
   readonly clients: RoomClientRegistry;
   readonly pveDirector: PveDirectorCoordinator;
   readonly wishCoordinator: WishCompileCoordinator;
+  readonly agentBridge?: RoomAgentBridge;
   readonly getLlmStatusSummary: () => LlmStatusSummary;
   readonly setLastBroadcastLlmMode: (mode: LlmStatusSummary['llmMode']) => void;
   readonly broadcast: (message: ServerMessage) => void;
@@ -59,7 +61,8 @@ export function dispatchRoomSideEffects(
       }
 
       case 'PLAYER_REMOVED': {
-        ctx.clients.cleanupPlayerRecord(effect.playerId);
+        ctx.agentBridge?.removeSession(effect.playerId, effect.reason);
+        ctx.clients.cleanupPlayerRecord(effect.playerId, effect.reason);
         ctx.checkZeroHumanIdleState();
         break;
       }
@@ -188,6 +191,21 @@ export function dispatchRoomSideEffects(
         break;
       }
 
+      case 'PVE_DM_CURSE_WINDOW_OPENED': {
+        ctx.pveDirector.dm.onCurseWindowOpened(effect);
+        break;
+      }
+
+      case 'PVE_DM_THREAT_READY': {
+        ctx.pveDirector.dm.onThreatReady(effect);
+        break;
+      }
+
+      case 'PVE_DM_MATCH_CONCLUDED': {
+        ctx.pveDirector.dm.onMatchConcluded(effect);
+        break;
+      }
+
       default: {
         if (isCrossroadsBargainEffect(effect)) {
           ctx.pveDirector.startCrossroadsBargain(effect);
@@ -198,4 +216,5 @@ export function dispatchRoomSideEffects(
       }
     }
   }
+  ctx.agentBridge?.onSideEffects(sideEffects);
 }

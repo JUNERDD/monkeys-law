@@ -57,16 +57,29 @@ export function emitBossBanterIfEligible(
 }
 
 function findPrimaryHeroTarget(world: WorldState, boss: PlayerState): PlayerState | null {
+  const directive = world.pve?.dmState?.active ? world.pve.dmState.bossDirective : null;
+  if (directive?.focusHeroId) {
+    const focused = world.players.find(
+      (p) =>
+        p.id === directive.focusHeroId && p.lifecycle === 'ALIVE' && areHostileCombatants(boss, p),
+    );
+    if (focused) {
+      return focused;
+    }
+  }
+  const executeLowHp = directive?.aggression === 'execute_low_hp';
   let best: PlayerState | null = null;
-  let bestDist = Number.POSITIVE_INFINITY;
+  let bestScore = Number.POSITIVE_INFINITY;
   for (let i = 0; i < world.players.length; i++) {
     const p = world.players[i];
     if (!p || p.lifecycle !== 'ALIVE' || !areHostileCombatants(boss, p)) {
       continue;
     }
     const d = stageDistance(world, p, boss);
-    if (d < bestDist) {
-      bestDist = d;
+    const hpRatio = p.maxHp > 0 ? p.hp / p.maxHp : 1;
+    const score = executeLowHp ? hpRatio * 10000 - p.damagePct * 10 + d * 0.01 : d;
+    if (score < bestScore) {
+      bestScore = score;
       best = p;
     }
   }
@@ -216,8 +229,27 @@ export function stepBossChoreography(world: WorldState, events: TickPhysicsEvent
     const arch = getEnemyArchetype(boss.enemyKind);
     const phase = boss.bossPhase;
     const baseCd = phase >= 3 ? 2.4 : phase === 2 ? 3.0 : 4.2;
-    boss.bossActionCooldownSec = baseCd * boss.pveCooldownMult;
-    const pattern = boss.bossPatternIdx % 3;
+    const directive = pve.dmState?.active ? pve.dmState.bossDirective : null;
+    const rawAggMult =
+      directive?.aggression === 'relentless'
+        ? 0.85
+        : directive?.aggression === 'execute_low_hp'
+          ? 0.88
+          : directive?.aggression === 'zoning'
+            ? 1.08
+            : 1.0;
+    boss.bossActionCooldownSec = baseCd * boss.pveCooldownMult * clamp(rawAggMult, 0.8, 1.15);
+    const cycleSlot = boss.bossPatternIdx % 3;
+    const pattern =
+      directive?.aggression === 'relentless'
+        ? cycleSlot === 2
+          ? 0
+          : cycleSlot
+        : directive?.aggression === 'zoning'
+          ? cycleSlot === 0
+            ? 1
+            : cycleSlot
+          : cycleSlot;
     boss.bossPatternIdx += 1;
 
     if (

@@ -1,3 +1,4 @@
+export * from './agent.js';
 export * from './camera.js';
 export * from './campaign.js';
 export * from './constants.js';

@@ -17,6 +17,7 @@ import type {
   WeaponMeleeSpec,
 } from '@monkeys-law/shared';
 import type { InstantiatedPlatform, InstantiatedProp } from '../stageLayouts.js';
+import type { AgentCombatControlState } from './agentTypes.js';
 
 export const MAP_OWNER_MOD_ID = '__map__';
 export const ENGINE_OWNER_MOD_ID = '__engine__';
@@ -133,6 +134,7 @@ export interface PlayerState {
   color: string;
   fighterId: FighterId;
   isBot: boolean;
+  isAgent: boolean;
   isHost: boolean;
   connected: boolean;
   readonly joinedOrder: number;
@@ -302,4 +304,5 @@ export interface PlayerState {
   sealAuraMask?: number;
 
   mods: EffectivePlayerMods;
+  agent?: AgentCombatControlState;
 }

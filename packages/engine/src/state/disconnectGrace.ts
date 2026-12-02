@@ -41,7 +41,12 @@ export function clampDisconnectGraceForCombat(world: WorldState): void {
     return;
   }
   for (const p of world.players) {
-    if (!p.isBot && !p.connected && p.disconnectGraceTicks > COMBAT_RECONNECT_GRACE_TICKS) {
+    if (
+      !p.isBot &&
+      !p.connected &&
+      !p.agent?.graceExempt &&
+      p.disconnectGraceTicks > COMBAT_RECONNECT_GRACE_TICKS
+    ) {
       p.disconnectGraceTicks = COMBAT_RECONNECT_GRACE_TICKS;
     }
   }
@@ -55,7 +60,7 @@ export function stepDisconnectGraceTicks(world: WorldState): string[] {
   clampDisconnectGraceForCombat(world);
   const expiredIds: string[] = [];
   for (const p of world.players) {
-    if (p.isBot || p.connected) {
+    if (p.isBot || p.connected || p.agent?.graceExempt) {
       continue;
     }
     p.disconnectGraceTicks -= 1;

@@ -3,6 +3,7 @@ import type {
   GamePhase,
   PackedPlayer,
   PackedPveState,
+  ParticipantRole,
   RoomStatePayload,
   SensoryEvent,
   ServerSnapshot,
@@ -37,9 +38,34 @@ export function shouldClearRevealCards(phase: GamePhase): boolean {
 }
 
 /**
+ * Pure selector determining whether the local client occupies a permanent spectator seat
+ * (either present in `roomState.spectators` or connected with `participantRole === 'spectator'`).
+ */
+export function deriveIsLocalSpectator(
+  roomState: RoomStatePayload | null,
+  localPlayerId: string | null,
+  joinedParticipantRole?: ParticipantRole,
+): boolean {
+  if (!roomState) return false;
+  if (localPlayerId && roomState.spectators?.some((seat) => seat.id === localPlayerId)) {
+    return true;
+  }
+  if (
+    localPlayerId &&
+    roomState.players.some(
+      (player) => player.id === localPlayerId && player.participantRole === 'spectator',
+    )
+  ) {
+    return true;
+  }
+  return joinedParticipantRole === 'spectator';
+}
+
+/**
  * Hosts in `LOBBY_WARMUP` with non-empty saved progress sync full campaign state;
  * non-hosts with v2 `heroProgress` sync only their personal hero RPG progression.
- * Prevents mid-match reconnects from triggering `INVALID_PHASE` server errors.
+ * Spectators never sync hero/campaign progress because they are not combatants in `world.players`.
+ * Prevents mid-match reconnects and spectator joins from triggering server errors.
  */
 export function shouldSyncCampaignProgressInPhase(
   isInRoom: boolean,
@@ -47,8 +73,9 @@ export function shouldSyncCampaignProgressInPhase(
   phase: GamePhase,
   progress: LocalCampaignProgress,
   profileId?: string,
+  isLocalSpectator = false,
 ): boolean {
-  if (!isInRoom || phase !== 'LOBBY_WARMUP') return false;
+  if (!isInRoom || isLocalSpectator || phase !== 'LOBBY_WARMUP') return false;
   if (isHost) {
     return (
       hasAnyCampaignProgress(progress) || (typeof profileId === 'string' && profileId.length > 0)
@@ -75,6 +102,12 @@ export function canControlPveIntermission(
   if (localPlayerId === null || roomState === null) {
     return false;
   }
+  if (
+    roomState.spectators?.some((seat) => seat.id === localPlayerId) ||
+    roomState.dmSeat?.id === localPlayerId
+  ) {
+    return false;
+  }
   if (roomState.hostPlayerId === localPlayerId) {
     return true;
   }
@@ -98,18 +131,28 @@ export function hasPveStateChanged(
 export interface ParsedRoute {
   readonly roomCode: string | null;
   readonly deckId: string | null;
+  readonly spectate: boolean;
+}
+
+export function parseRoute(href: string): ParsedRoute {
+  try {
+    const url = new URL(href, 'http://localhost');
+    const roomMatch = /^\/room\/([A-Za-z0-9_-]{1,16})\/?$/.exec(url.pathname);
+    const roomCode = roomMatch?.[1] ? roomMatch[1].toUpperCase() : null;
+    const rawDeck = url.searchParams.get('deck');
+    const deckId = rawDeck && rawDeck.trim().length > 0 ? rawDeck.trim() : null;
+    const spectate = url.searchParams.get('spectate') === '1';
+    return { roomCode, deckId, spectate };
+  } catch {
+    return { roomCode: null, deckId: null, spectate: false };
+  }
 }
 
 export function parseCurrentRoute(): ParsedRoute {
   if (typeof window === 'undefined') {
-    return { roomCode: null, deckId: null };
+    return { roomCode: null, deckId: null, spectate: false };
   }
-  const url = new URL(window.location.href);
-  const roomMatch = /^\/room\/([A-Za-z0-9_-]{1,16})\/?$/.exec(url.pathname);
-  const roomCode = roomMatch?.[1] ? roomMatch[1].toUpperCase() : null;
-  const rawDeck = url.searchParams.get('deck');
-  const deckId = rawDeck && rawDeck.trim().length > 0 ? rawDeck.trim() : null;
-  return { roomCode, deckId };
+  return parseRoute(window.location.href);
 }
 
 export function pickDefaultNicknameIndices(

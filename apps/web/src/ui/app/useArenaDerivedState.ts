@@ -2,9 +2,11 @@ import type { CampaignRelicId, WishSlotStatus } from '@monkeys-law/shared';
 import { useMemo } from 'react';
 import { detectLiveBossFlags } from './lazyModals.js';
 import { isMatchActivePhase, isModalBlockingPhase } from './phaseFlags.js';
-import { canControlPveIntermission } from './pveSessionHelpers.js';
+import { canControlPveIntermission, deriveIsLocalSpectator } from './pveSessionHelpers.js';
 import { resolveActivePveState } from './roomSnapshotReconciler.js';
 import type { useArenaSessionState } from './useArenaSessionState.js';
+
+export { deriveIsLocalSpectator };
 
 const EMPTY_RELIC_IDS: readonly CampaignRelicId[] = [];
 const EMPTY_WISH_SLOTS: readonly WishSlotStatus[] = [];
@@ -16,7 +18,13 @@ export type ArenaSessionState = ReturnType<typeof useArenaSessionState>;
  * and below the 350-line file cap.
  */
 export function useArenaDerivedState(s: ArenaSessionState) {
-  const canControlPve = canControlPveIntermission(s.roomState, s.localPlayerId);
+  const isLocalSpectator = deriveIsLocalSpectator(
+    s.roomState,
+    s.localPlayerId,
+    s.transport.getParticipantRole?.(),
+  );
+  const canControlPve =
+    !isLocalSpectator && canControlPveIntermission(s.roomState, s.localPlayerId);
   const activePveState = useMemo(
     () => resolveActivePveState(s.hudSnapshot, s.roomState),
     [s.hudSnapshot, s.roomState],
@@ -65,6 +73,7 @@ export function useArenaDerivedState(s: ArenaSessionState) {
   const effectiveTimeLeft = s.hudSnapshot?.phaseTimeLeftSec ?? s.roomState?.phaseTimeLeftSec ?? 0;
 
   return {
+    isLocalSpectator,
     canControlPve,
     activePveState,
     stableActiveRelicIds,

@@ -9,6 +9,7 @@ import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
 export interface LobbyMobileBarsProps {
   readonly roomState: RoomStatePayload;
   readonly isHost: boolean;
+  readonly isLocalSpectator?: boolean;
   readonly isLocalSolo?: boolean;
   readonly isPve?: boolean;
   readonly canStart: boolean;
@@ -27,6 +28,7 @@ export interface LobbyMobileBarsProps {
 export function LobbyMobileBars({
   roomState,
   isHost,
+  isLocalSpectator = false,
   isLocalSolo = false,
   isPve = false,
   canStart,
@@ -103,29 +105,33 @@ export function LobbyMobileBars({
               <ArenaIcon name="map" size={15} className="shrink-0 text-[#F4C430]" />
             </button>
           )}
-          <button
-            type="button"
-            data-testid="lobby-mobile-fighter-btn"
-            aria-expanded={fighterOpen}
-            aria-label={openFightersLabel}
-            title={openFightersLabel}
-            onClick={(ev) => {
-              ev.currentTarget.blur();
-              onToggleDrawer('fighter');
-            }}
-            className={`inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 text-[12px] font-bold ${
-              fighterOpen ? 'va-hardware-switch-active' : 'va-hardware-switch'
-            }`}
-          >
-            <FighterAvatar
-              color={activeFighterDef.color}
-              name={activeFighterText.name}
-              fighterId={activeFighterId}
-              size="sm"
-              className="!h-6 !w-6"
-            />
-            <span className="hidden max-w-[84px] truncate sm:inline">{activeFighterText.name}</span>
-          </button>
+          {!isLocalSpectator && (
+            <button
+              type="button"
+              data-testid="lobby-mobile-fighter-btn"
+              aria-expanded={fighterOpen}
+              aria-label={openFightersLabel}
+              title={openFightersLabel}
+              onClick={(ev) => {
+                ev.currentTarget.blur();
+                onToggleDrawer('fighter');
+              }}
+              className={`inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 text-[12px] font-bold ${
+                fighterOpen ? 'va-hardware-switch-active' : 'va-hardware-switch'
+              }`}
+            >
+              <FighterAvatar
+                color={activeFighterDef.color}
+                name={activeFighterText.name}
+                fighterId={activeFighterId}
+                size="sm"
+                className="!h-6 !w-6"
+              />
+              <span className="hidden max-w-[84px] truncate sm:inline">
+                {activeFighterText.name}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             data-testid="lobby-mobile-setup-btn"

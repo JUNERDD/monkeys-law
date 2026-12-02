@@ -7,7 +7,7 @@ import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { ArtImage } from '../primitives.js';
 import { DesktopUpdateControls } from './DesktopUpdateControls.js';
 import { StartJoinRoomPanel } from './StartJoinRoomPanel.js';
-import { StartNetworkModeSwitch } from './StartNetworkModeSwitch.js';
+import { StartOnlineHostControls } from './StartOnlineHostControls.js';
 import type { DesktopUpdates } from './useDesktopUpdates.js';
 
 export interface StartMenuColumnProps {
@@ -20,6 +20,7 @@ export interface StartMenuColumnProps {
   readonly onLaunchArena: () => void;
   readonly onLaunchCoopStory: () => void;
   readonly onJoinByCode: (ev: FormEvent) => void;
+  readonly onSpectateByCode?: () => void;
   readonly onOpenCodex: () => void;
   readonly onOpenControls: () => void;
   readonly connectingAction: boolean;
@@ -28,6 +29,8 @@ export interface StartMenuColumnProps {
   readonly completedChaptersCount: number;
   readonly totalChaptersCount: number;
   readonly playNetworkMode?: PlayNetworkMode;
+  readonly hostAsSpectator?: boolean;
+  readonly onToggleHostAsSpectator?: () => void;
   readonly compactLandscape?: boolean;
   readonly onChangePlayNetworkMode?: (mode: PlayNetworkMode) => void;
 }
@@ -42,6 +45,7 @@ export function StartMenuColumn({
   onLaunchArena,
   onLaunchCoopStory,
   onJoinByCode,
+  onSpectateByCode,
   onOpenCodex,
   onOpenControls,
   connectingAction,
@@ -50,6 +54,8 @@ export function StartMenuColumn({
   completedChaptersCount,
   totalChaptersCount,
   playNetworkMode = DEFAULT_PLAY_NETWORK_MODE,
+  hostAsSpectator = false,
+  onToggleHostAsSpectator,
   compactLandscape = false,
   onChangePlayNetworkMode,
 }: StartMenuColumnProps): JSX.Element {
@@ -133,9 +139,12 @@ export function StartMenuColumn({
           </div>
         )}
 
-        <StartNetworkModeSwitch
-          mode={playNetworkMode}
-          onChangeMode={(next) => onChangePlayNetworkMode?.(next)}
+        <StartOnlineHostControls
+          playNetworkMode={playNetworkMode}
+          onChangePlayNetworkMode={(next) => onChangePlayNetworkMode?.(next)}
+          hostAsSpectator={hostAsSpectator}
+          onToggleHostAsSpectator={() => onToggleHostAsSpectator?.()}
+          roomCodePreview={joinCodeInput}
           disabled={connectingAction}
           compactLandscape={compactLandscape}
         />
@@ -262,6 +271,7 @@ export function StartMenuColumn({
             onSetJoinExpanded={onSetJoinExpanded}
             joinInputRef={joinInputRef}
             onJoinByCode={onJoinByCode}
+            {...(onSpectateByCode ? { onSpectateByCode } : {})}
             connectingAction={connectingAction}
             compactLandscape={compactLandscape}
           />

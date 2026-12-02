@@ -13,6 +13,7 @@ import type { WorldState } from '../world.js';
 import { emitBossBanterIfEligible } from './bossBehaviors.js';
 import { cleanupPveEnemyHazards } from './campaignState.js';
 import { emitStoryDialogueBubbles, startMissionCutsceneTrigger } from './cutsceneRunner.js';
+import { resetDmWaveThreat } from './dmState.js';
 import { reviveDownedHeroesOnWaveClear } from './reviveSystem.js';
 import {
   applyCrossroadsWaveTwistIfPending,
@@ -53,6 +54,7 @@ export function activateScrollZone(world: WorldState, zoneIndex: number): void {
   pve.scrollZoneCampCompleted = false;
   pve.scrollZoneHazardTimer = 3.5;
   pve.waveIndex = zoneIndex + 1;
+  resetDmWaveThreat(world, pve.waveIndex);
   world.round = pve.waveIndex;
   pve.enemiesDefeatedInWave = 0;
   pve.waveElapsedSec = 0;

@@ -9,7 +9,12 @@ import {
 } from '@monkeys-law/shared';
 import type { FighterId, RoomConfig, RoomPlayerSummary } from '@monkeys-law/shared';
 import { getActiveHeroPlayers } from '../sim/pve.js';
-import { clearPlayerInputState, type PlayerState, type WorldState } from '../sim/world.js';
+import {
+  clearPlayerInputState,
+  findPlayer,
+  type PlayerState,
+  type WorldState,
+} from '../sim/world.js';
 import type { AddPlayerOptions, AddPlayerResult } from './types.js';
 
 const BOT_NAME_BY_FIGHTER: Readonly<Record<FighterId, string>> = {
@@ -102,10 +107,86 @@ export function allocateBotNameForFighter(world: WorldState, fighterId: FighterI
   return sanitizeText(`${base} ${suffix}`, PLAYER_NAME_MAX_LEN);
 }
 
+export function allocateNextCombatantSlotLabel(world: WorldState): string {
+  const members = getRoomMembers(world);
+  const used = new Set<string>();
+  for (let i = 0; i < members.length; i++) {
+    const m = members[i];
+    if (m) {
+      used.add(m.agent?.slotLabel ?? `P${i + 1}`);
+    }
+  }
+  for (let slot = 1; slot <= MAX_PLAYERS; slot++) {
+    const label = `P${slot}`;
+    if (!used.has(label)) {
+      return label;
+    }
+  }
+  return `P${MAX_PLAYERS}`;
+}
+
+/**
+ * Authorizes hero-side PvE actions. Enforces hero-combatant membership FIRST
+ * (before checking `hostPlayerId === playerId`), so non-combatant `pve_dm` and
+ * pure `spectator` seats NEVER pass. During `LOBBY_WARMUP` and PvE intermissions,
+ * when the host is a pure spectator, `pve_dm`, or disconnected in grace, delegates
+ * to the lowest-join-order connected non-bot hero (including online external Agent heroes).
+ */
+export function isAuthorizedPveActorOnWorld(
+  world: WorldState,
+  hostPlayerId: string | null,
+  playerId: string,
+): boolean {
+  const actor = findPlayer(world, playerId);
+  if (
+    !actor ||
+    !isRoomMember(actor) ||
+    actor.isBot ||
+    !actor.connected ||
+    actor.team !== 'heroes'
+  ) {
+    return false;
+  }
+  if (hostPlayerId === playerId) {
+    return true;
+  }
+  if (actor.lifecycle === 'SPECTATOR_QUEUED') {
+    return false;
+  }
+  if (hostPlayerId === null) {
+    return true;
+  }
+  const phase = world.phase;
+  const isIntermission =
+    phase === 'LOBBY_WARMUP' ||
+    phase === 'WORLD_MAP' ||
+    phase === 'PVE_TOWN' ||
+    phase === 'PVE_CROSSROADS' ||
+    phase === 'STORY_BRIEFING' ||
+    phase === 'CHAPTER_COMPLETE' ||
+    phase === 'CAMPAIGN_DEFEAT' ||
+    phase === 'CAMPAIGN_VICTORY';
+  if (!isIntermission) {
+    return false;
+  }
+  const currentHost = findPlayer(world, hostPlayerId);
+  if (
+    currentHost &&
+    isRoomMember(currentHost) &&
+    currentHost.connected &&
+    currentHost.team === 'heroes'
+  ) {
+    return false;
+  }
+  const activeHeroes = getCombatants(world).filter((p) => p.team === 'heroes');
+  const fallback = findLowestJoinOrderConnectedHuman(activeHeroes);
+  return fallback !== null && fallback.id === playerId;
+}
+
 export function buildRoomPlayerSummaries(world: WorldState): RoomPlayerSummary[] {
   return getRoomMembers(world)
     .slice(0, MAX_PLAYERS)
-    .map((p) => ({
+    .map((p, idx) => ({
       id: p.id,
       name: p.name,
       color: p.color,
@@ -115,6 +196,15 @@ export function buildRoomPlayerSummaries(world: WorldState): RoomPlayerSummary[]
       connected: p.connected,
       score: Math.max(0, Math.trunc(p.score)),
       lifecycle: p.lifecycle,
+      participantRole: 'combatant' as const,
+      isAgent: p.isAgent,
+      slotLabel: p.agent?.slotLabel ?? `P${idx + 1}`,
+      ...(p.agent
+        ? {
+            controlMode: p.agent.controlMode,
+            currentStance: p.agent.directive.stance,
+          }
+        : {}),
     }));
 }
 

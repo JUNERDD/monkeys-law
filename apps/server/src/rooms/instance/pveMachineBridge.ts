@@ -6,6 +6,7 @@ import type {
 import type {
   CampaignProgressSyncInput,
   CompiledRuleInput,
+  ExecutePveDmActionResult,
   MatchMachine,
   MatchSideEffect,
 } from '@monkeys-law/engine';
@@ -19,10 +20,13 @@ import type {
   FighterId,
   ForgedPveGear,
   HeroPveProgress,
+  PackedAgentPveContext,
   PackedCrossroadsResolution,
   PackedPveBountyProgress,
+  ParticipantRole,
   PveBountyId,
   PveCurioOfferId,
+  PveDmAction,
   PveShopItemKind,
   PveStatKey,
   PveTownBuffId,
@@ -288,4 +292,30 @@ export function readOptionalCombatTelemetry(effect: object): BossMutatorTelemetr
     }
   }
   return undefined;
+}
+
+export function readOptionalDmCurseWishText(effect: object): string | undefined {
+  if ('dmCurseWishText' in effect) {
+    const val = (effect as { dmCurseWishText?: unknown }).dmCurseWishText;
+    if (typeof val === 'string' && val.trim().length > 0) {
+      return val;
+    }
+  }
+  return undefined;
+}
+
+export function bridgeExecutePveDmAction(
+  machine: MatchMachine,
+  participantId: string,
+  action: PveDmAction,
+): ExecutePveDmActionResult {
+  return machine.agent.executePveDmAction(participantId, action);
+}
+
+export function bridgeGetPackedAgentPveContext(
+  machine: MatchMachine,
+  viewerRole: ParticipantRole,
+  viewerId: string,
+): PackedAgentPveContext | undefined {
+  return machine.agent.getPackedAgentPveContext(viewerRole, viewerId);
 }

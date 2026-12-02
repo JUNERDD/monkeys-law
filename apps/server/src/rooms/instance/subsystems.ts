@@ -5,6 +5,7 @@ import type {
   ServerMessage,
   ServerSnapshot,
 } from '@monkeys-law/shared';
+import { RoomAgentBridge } from '../../agent/roomAgentBridge.js';
 import type { CompileQueue } from '../../api/compileQueue.js';
 import { isValidEpochProfileId, type EpochStore } from '../../api/epochStore.js';
 import type { LlmQuotaManager, RoomLlmKeyVault } from '../../api/llmQuota.js';
@@ -50,6 +51,7 @@ export interface RoomSubsystems {
   readonly llmStatus: RoomLlmStatusTracker;
   readonly wishCoordinator: WishCompileCoordinator;
   readonly pveDirector: PveDirectorCoordinator;
+  readonly agentBridge: RoomAgentBridge;
   readonly joinCtx: RoomJoinContext;
   readonly messageCtx: MessageRouterContext;
   readonly sideEffectCtx: SideEffectDispatchContext;
@@ -81,7 +83,9 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     llmKeyVault: input.llmKeyVault,
     isDisposed: input.isDisposed,
     getHostIp: () => clients.getHostIp(),
-    isHostConnected: () => input.machine.isHostConnected(),
+    isHostConnected: () =>
+      input.machine.isHostConnected() &&
+      clients.isConnectedHumanHost(input.machine.getHostPlayerId()),
     nextModId: input.nextModId,
     trackInFlight: input.trackInFlight,
     broadcastUpdatedLlmStatusAfterCompile: () => llmStatus.broadcastAfterCompile(),
@@ -98,6 +102,22 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     broadcastSnapshotAndRoomState: input.broadcastSnapshotAndRoomState,
   });
 
+  const agentBridge = new RoomAgentBridge({
+    roomId: input.roomId,
+    roomCode: input.roomCode,
+    machine: input.machine,
+    clients,
+    scheduler,
+    compileQueue: input.compileQueue,
+    pveDirector,
+    isDisposed: input.isDisposed,
+    dispatchSideEffects: input.dispatchSideEffects,
+    broadcastRoomState: input.broadcastRoomState,
+    broadcastSnapshotAndRoomState: input.broadcastSnapshotAndRoomState,
+    checkZeroHumanIdleState: input.checkZeroHumanIdleState,
+    nowMs: () => Date.now(),
+  });
+
   const getLlmStatusSummary = (): LlmStatusSummary => llmStatus.getSummary();
   const setLastBroadcastLlmMode = (mode: LlmStatusSummary['llmMode']): void =>
     llmStatus.setLastBroadcastMode(mode);
@@ -108,6 +128,7 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     machine: input.machine,
     clients,
     scheduler,
+    agentBridge,
     isDisposed: input.isDisposed,
     getLastSnapshot: input.getLastSnapshot,
     getLlmStatusSummary,
@@ -146,6 +167,7 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     compileQueue: input.compileQueue,
     pveDirector,
     wishCoordinator,
+    agentBridge,
     pendingExtraSensoryEvents: input.pendingExtraSensoryEvents,
     getLastSnapshot: input.getLastSnapshot,
     getLlmStatusSummary,
@@ -167,6 +189,7 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     clients,
     pveDirector,
     wishCoordinator,
+    agentBridge,
     getLlmStatusSummary,
     setLastBroadcastLlmMode,
     broadcast: input.broadcast,
@@ -182,6 +205,7 @@ export function createRoomSubsystems(input: RoomSubsystemsInput): RoomSubsystems
     llmStatus,
     wishCoordinator,
     pveDirector,
+    agentBridge,
     joinCtx,
     messageCtx,
     sideEffectCtx,

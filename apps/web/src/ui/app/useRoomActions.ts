@@ -3,14 +3,7 @@ import {
   PLAYER_NAME_MAX_LEN,
   sanitizeText,
 } from '@monkeys-law/shared';
-import type {
-  FighterId,
-  HostByokRefreshRequest,
-  HostByokVerifyRequest,
-  HostLlmConfigRequest,
-  RoomConfigPatch,
-  RoomStatePayload,
-} from '@monkeys-law/shared';
+import type { FighterId, RoomConfigPatch, RoomStatePayload } from '@monkeys-law/shared';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { Dispatch, FormEvent, MutableRefObject, SetStateAction } from 'react';
 import type { SfxEngine } from '../../audio/sfxEngine.js';
@@ -28,6 +21,7 @@ import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { pickDefaultNicknameIndices } from './pveSessionHelpers.js';
 import type { ParsedRoute } from './pveSessionHelpers.js';
 import type { PendingDeckConfig } from './transportCallbacks.js';
+import { useRoomByokActions } from './useRoomByokActions.js';
 
 export interface UseRoomActionsParams {
   readonly initialRoute: ParsedRoute;
@@ -38,6 +32,7 @@ export interface UseRoomActionsParams {
   readonly playerName: string;
   readonly selectedFighterId: FighterId;
   readonly joinCodeInput: string;
+  readonly hostAsSpectator?: boolean;
   readonly cameraMode?: CameraMode;
   readonly playNetworkMode?: PlayNetworkMode;
   readonly transport: GameTransport;
@@ -86,31 +81,33 @@ export function useRoomActions(params: UseRoomActionsParams) {
       transport.connect({
         playerName: safeName,
         roomCode: initialRoute.roomCode,
-        fighterId: initialFighterIdRef.current,
+        ...(initialRoute.spectate
+          ? { participantRole: 'spectator' as const }
+          : { fighterId: initialFighterIdRef.current }),
       });
       return () => {
         if (!manualJoinRef.current) autoJoinedRef.current = false;
       };
     }
     return undefined;
-  }, [initialRoute.roomCode, initialRoute.deckId, messagesRef, setPendingDeckConfig, transport]);
+  }, [
+    initialRoute.roomCode,
+    initialRoute.deckId,
+    initialRoute.spectate,
+    messagesRef,
+    setPendingDeckConfig,
+    transport,
+  ]);
 
   const cleanPlayerName = useCallback(() => {
     const p = paramsRef.current;
     return sanitizeText(p.playerName, PLAYER_NAME_MAX_LEN) || p.messages.app.defaultPlayerName;
   }, []);
 
-  const requireHostSession = useCallback(() => {
-    const p = paramsRef.current;
-    const session = p.transport.getSessionInfo();
-    if (!session.roomCode || !session.reconnectToken) {
-      throw new Error(p.messages.app.missingHostSession);
-    }
-    return { roomCode: session.roomCode, reconnectToken: session.reconnectToken };
-  }, []);
+  const byokActions = useRoomByokActions(paramsRef);
 
   const handleQuickPlayOrCreate = useCallback(
-    async (launchPveCampaign = false) => {
+    async (launchPveCampaign = false, options?: { readonly hostAsSpectator?: boolean }) => {
       const p = paramsRef.current;
       p.sfx.unlock();
       p.sfx.play('ui_confirm');
@@ -121,7 +118,8 @@ export function useRoomActions(params: UseRoomActionsParams) {
       p.setConnectingAction(true);
       try {
         const name = cleanPlayerName();
-        if ((p.playNetworkMode ?? DEFAULT_PLAY_NETWORK_MODE) === 'local_solo') {
+        const networkMode = p.playNetworkMode ?? DEFAULT_PLAY_NETWORK_MODE;
+        if (networkMode === 'local_solo') {
           p.interpolator.reset();
           p.transport.connectLocalSolo({
             playerName: name,
@@ -135,6 +133,7 @@ export function useRoomActions(params: UseRoomActionsParams) {
           });
           return;
         }
+        const spectateHost = Boolean(options?.hostAsSpectator ?? p.hostAsSpectator);
         const created = await p.transport.createRoom(
           launchPveCampaign
             ? {
@@ -148,7 +147,9 @@ export function useRoomActions(params: UseRoomActionsParams) {
         p.transport.connect({
           playerName: name,
           roomCode: created.roomCode,
-          fighterId: paramsRef.current.selectedFighterId,
+          ...(spectateHost
+            ? { participantRole: 'spectator' as const }
+            : { fighterId: paramsRef.current.selectedFighterId }),
         });
       } catch (err: unknown) {
         const cur = paramsRef.current;
@@ -165,9 +166,8 @@ export function useRoomActions(params: UseRoomActionsParams) {
     [cleanPlayerName],
   );
 
-  const handleJoinByCode = useCallback(
-    (ev: FormEvent) => {
-      ev.preventDefault();
+  const connectToCode = useCallback(
+    (spectate: boolean) => {
       const p = paramsRef.current;
       p.sfx.unlock();
       const code = p.joinCodeInput.trim().toUpperCase();
@@ -182,11 +182,25 @@ export function useRoomActions(params: UseRoomActionsParams) {
       p.transport.connect({
         playerName: cleanPlayerName(),
         roomCode: code,
-        fighterId: p.selectedFighterId,
+        ...(spectate
+          ? { participantRole: 'spectator' as const }
+          : { fighterId: p.selectedFighterId }),
       });
     },
     [cleanPlayerName],
   );
+
+  const handleJoinByCode = useCallback(
+    (ev: FormEvent) => {
+      ev.preventDefault();
+      connectToCode(false);
+    },
+    [connectToCode],
+  );
+
+  const handleSpectateByCode = useCallback(() => {
+    connectToCode(true);
+  }, [connectToCode]);
 
   const handleLaunchDeck = useCallback(
     async (deckId: string, pureDeckReplay: boolean, soloMode: boolean) => {
@@ -225,13 +239,17 @@ export function useRoomActions(params: UseRoomActionsParams) {
     p.onResetSession();
     if (typeof window !== 'undefined') window.history.replaceState(null, '', '/');
   }, []);
+
   const handleSelectFighter = useCallback((fighterId: FighterId) => {
     const p = paramsRef.current;
     p.sfx.unlock();
     p.setSelectedFighterId(fighterId);
-    if (p.transport.isJoined()) p.transport.selectFighter(fighterId);
+    if (p.transport.isJoined() && p.transport.getParticipantRole?.() !== 'spectator') {
+      p.transport.selectFighter(fighterId);
+    }
     p.sfx.play('ui_select');
   }, []);
+
   const handleRandomizePlayerName = useCallback(() => {
     const p = paramsRef.current;
     p.sfx.unlock();
@@ -248,41 +266,6 @@ export function useRoomActions(params: UseRoomActionsParams) {
     });
     p.sfx.play('ui_select');
   }, []);
-
-  const handleByokSubmit = useCallback(
-    async (payload: HostLlmConfigRequest) => {
-      const p = paramsRef.current;
-      const { roomCode, reconnectToken } = requireHostSession();
-      const res = await p.transport.setHostLlmConfig(roomCode, reconnectToken, payload);
-      p.setRoomState((prev) => (prev ? { ...prev, llmStatus: res.llmStatus } : prev));
-      p.pushToast(paramsRef.current.messages.app.byokActivatedToast, 'hype', undefined, 3200);
-    },
-    [requireHostSession],
-  );
-
-  const handleByokRevoke = useCallback(async () => {
-    const p = paramsRef.current;
-    const { roomCode, reconnectToken } = requireHostSession();
-    const res = await p.transport.deleteHostLlmConfig(roomCode, reconnectToken);
-    p.setRoomState((prev) => (prev ? { ...prev, llmStatus: res.llmStatus } : prev));
-    p.pushToast(paramsRef.current.messages.app.byokRevokedToast, 'referee', undefined, 3200);
-  }, [requireHostSession]);
-
-  const handleByokVerify = useCallback(
-    async (payload: HostByokVerifyRequest) => {
-      const { roomCode, reconnectToken } = requireHostSession();
-      return paramsRef.current.transport.verifyHostLlmConfig(roomCode, reconnectToken, payload);
-    },
-    [requireHostSession],
-  );
-
-  const handleByokRefresh = useCallback(
-    async (payload: HostByokRefreshRequest) => {
-      const { roomCode, reconnectToken } = requireHostSession();
-      return paramsRef.current.transport.refreshHostLlmModels(roomCode, reconnectToken, payload);
-    },
-    [requireHostSession],
-  );
 
   const handleChangeCameraMode = useCallback((nextMode: CameraMode) => {
     const p = paramsRef.current;
@@ -313,14 +296,12 @@ export function useRoomActions(params: UseRoomActionsParams) {
     () => ({
       handleQuickPlayOrCreate,
       handleJoinByCode,
+      handleSpectateByCode,
       handleLaunchDeck,
       handleLeaveRoom,
       handleSelectFighter,
       handleRandomizePlayerName,
-      handleByokSubmit,
-      handleByokRevoke,
-      handleByokVerify,
-      handleByokRefresh,
+      ...byokActions,
       handleChangeCameraMode,
       handleUpdateConfig,
       handleDismissError,
@@ -331,14 +312,12 @@ export function useRoomActions(params: UseRoomActionsParams) {
     [
       handleQuickPlayOrCreate,
       handleJoinByCode,
+      handleSpectateByCode,
       handleLaunchDeck,
       handleLeaveRoom,
       handleSelectFighter,
       handleRandomizePlayerName,
-      handleByokSubmit,
-      handleByokRevoke,
-      handleByokVerify,
-      handleByokRefresh,
+      byokActions,
       handleChangeCameraMode,
       handleUpdateConfig,
       handleDismissError,

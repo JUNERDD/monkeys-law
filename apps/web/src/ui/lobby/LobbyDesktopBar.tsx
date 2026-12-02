@@ -17,6 +17,7 @@ import { LobbyDesktopMapStrip } from './LobbyDesktopMapStrip.js';
 export interface LobbyDesktopBarProps {
   readonly roomState: RoomStatePayload;
   readonly isHost: boolean;
+  readonly isLocalSpectator?: boolean;
   readonly isLocalSolo?: boolean;
   readonly isPve: boolean;
   readonly canStart: boolean;
@@ -43,6 +44,7 @@ export interface LobbyDesktopBarProps {
 export function LobbyDesktopBar({
   roomState,
   isHost,
+  isLocalSpectator = false,
   isLocalSolo = false,
   isPve,
   canStart,
@@ -151,28 +153,32 @@ export function LobbyDesktopBar({
       />
 
       {/* Fighter Medallion Picker Trigger */}
-      <button
-        type="button"
-        aria-expanded={fighterPickerOpen}
-        onClick={(ev) => {
-          ev.currentTarget.blur();
-          onToggleDrawer('fighter');
-        }}
-        className={`relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-[11px] px-1.5 2xl:px-2 ${
-          fighterPickerOpen ? 'va-hardware-switch-active' : 'va-hardware-switch'
-        }`}
-      >
-        <FighterAvatar
-          color={activeFighterDef.color}
-          name={activeFighterText.name}
-          fighterId={activeFighterId}
-          size="sm"
-        />
-        <div className="hidden text-left leading-tight 2xl:block">
-          <div className="text-[12px] font-black text-[#FFFDF5]">{activeFighterText.name}</div>
-          <div className="text-[10px] font-bold text-[#D4A44A]">{messages.lobby.chooseFighter}</div>
-        </div>
-      </button>
+      {!isLocalSpectator && (
+        <button
+          type="button"
+          aria-expanded={fighterPickerOpen}
+          onClick={(ev) => {
+            ev.currentTarget.blur();
+            onToggleDrawer('fighter');
+          }}
+          className={`relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-[11px] px-1.5 2xl:px-2 ${
+            fighterPickerOpen ? 'va-hardware-switch-active' : 'va-hardware-switch'
+          }`}
+        >
+          <FighterAvatar
+            color={activeFighterDef.color}
+            name={activeFighterText.name}
+            fighterId={activeFighterId}
+            size="sm"
+          />
+          <div className="hidden text-left leading-tight 2xl:block">
+            <div className="text-[12px] font-black text-[#FFFDF5]">{activeFighterText.name}</div>
+            <div className="text-[10px] font-bold text-[#D4A44A]">
+              {messages.lobby.chooseFighter}
+            </div>
+          </div>
+        </button>
+      )}
 
       {/* Forged Mode Toggle Track */}
       <div

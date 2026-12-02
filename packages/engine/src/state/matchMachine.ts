@@ -4,6 +4,7 @@ import { ingestPlayerInput } from '../sim/physics.js';
 import { ResourceQuotaTracker } from '../sim/quotaTracker.js';
 import type { CommitSketchResult } from '../sim/sketch.js';
 import type { PlayerInput, WorldState } from '../sim/world.js';
+import type { AgentMatchController } from './agentControl.js';
 import { buildInitialRoomConfig, type SyncWorldConfigOptions } from './configSync.js';
 import {
   executeAbortMatch,
@@ -25,6 +26,7 @@ import {
 import type * as T from './types.js';
 
 export * from './types.js';
+export type { AgentMatchController } from './agentControl.js';
 
 /**
  * Authoritative platform-fighter match state machine coordinating lobby, PvP wish/deck rounds,
@@ -36,6 +38,7 @@ export class MatchMachine {
   readonly world: WorldState;
   readonly quotaTracker: ResourceQuotaTracker;
   readonly circuitBreaker: CircuitBreaker;
+  readonly agent: AgentMatchController;
 
   private readonly modRuntime: T.ModRuntimePort | undefined;
   private readonly roomCpuBudgetMs: number | undefined;
@@ -88,6 +91,7 @@ export class MatchMachine {
       }),
     });
     this.subsystems = wiring.subsystems;
+    this.agent = wiring.subsystems.agent;
     this.lifecycleCtx = wiring.lifecycleCtx;
     this.applyConfigAndSyncWorld(this.config, { syncArenaMapId: true });
   }
@@ -96,7 +100,13 @@ export class MatchMachine {
     nextConfig: T.RoomConfig,
     options: SyncWorldConfigOptions = {},
   ): void {
-    this.config = applyMatchConfigSync(this.world, this.config, nextConfig, options);
+    this.config = applyMatchConfigSync(
+      this.world,
+      this.config,
+      nextConfig,
+      options,
+      this.subsystems.roster,
+    );
   }
 
   getPhase(): T.GamePhase {

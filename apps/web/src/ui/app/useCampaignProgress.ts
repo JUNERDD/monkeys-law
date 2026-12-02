@@ -46,6 +46,7 @@ export function useCampaignProgress(
   isInRoom: boolean,
   isHost: boolean,
   activePhase: GamePhase,
+  isLocalSpectator = false,
 ): UseCampaignProgressResult {
   const [campaignProgress, setCampaignProgress] = useState<LocalCampaignProgress>(() =>
     loadLocalCampaignProgress(),
@@ -137,7 +138,14 @@ export function useCampaignProgress(
 
   useEffect(() => {
     const isSolo = typeof transport.isLocalSolo === 'function' && transport.isLocalSolo();
-    if (!isInRoom || !isHost || isSolo || !epochProfileId || typeof fetch !== 'function') {
+    if (
+      !isInRoom ||
+      !isHost ||
+      isLocalSpectator ||
+      isSolo ||
+      !epochProfileId ||
+      typeof fetch !== 'function'
+    ) {
       return undefined;
     }
     const controller = new AbortController();
@@ -179,9 +187,10 @@ export function useCampaignProgress(
         // Best-effort profile hydration; local storage & live room sync remain authoritative.
       });
     return () => controller.abort();
-  }, [isInRoom, isHost, epochProfileId, transport]);
+  }, [isInRoom, isHost, isLocalSpectator, epochProfileId, transport]);
 
   useEffect(() => {
+    if (isLocalSpectator) return;
     const merged = mergeCampaignProgress(campaignProgress, loadLocalCampaignProgress()).progress;
     const syncedEpoch = withSketchBrawlVesperUnlock(merged.epochState, sketchBrawlMatches);
     const withSketchUnlock: LocalCampaignProgress = syncedEpoch
@@ -198,6 +207,7 @@ export function useCampaignProgress(
         activePhase,
         withSketchUnlock,
         epochProfileId,
+        isLocalSpectator,
       )
     ) {
       return;
@@ -230,6 +240,7 @@ export function useCampaignProgress(
   }, [
     isInRoom,
     isHost,
+    isLocalSpectator,
     activePhase,
     campaignProgress,
     sketchBrawlMatches,
