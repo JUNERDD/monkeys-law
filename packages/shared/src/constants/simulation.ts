@@ -23,6 +23,13 @@ export const R_MIN = 480;
 export const MOD_RADIUS_FLOOR = 360;
 export const ENDGAME_SHRINK_SEC = 10;
 
+// PvP Stage Collapse & Endgame Miasma Constants
+export const COLLAPSE_PLATFORM_CRACK_LEAD_SEC = 3.5;
+export const COLLAPSE_OVERTIME_CLOSEOUT_SEC = 16;
+export const COLLAPSE_MIASMA_DPS_MIN = 4.5;
+export const COLLAPSE_MIASMA_DPS_MAX = 16.0;
+export const COLLAPSE_OVERTIME_DPS = 24.0;
+
 export const BLAST_ZONE_LEFT = -2100;
 export const BLAST_ZONE_RIGHT = 2100;
 export const BLAST_ZONE_TOP = -1250;

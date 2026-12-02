@@ -40,6 +40,33 @@ export const MAP_THEME_STYLES = [
 export type MapThemeStyle = (typeof MAP_THEME_STYLES)[number];
 export const MapThemeStyleSchema = z.enum(MAP_THEME_STYLES);
 
+export const MAP_COLLAPSE_PATTERNS = [
+  'wings_inward',
+  'archipelago_drift',
+  'rising_inferno',
+  'skyline_blackout',
+  'mist_canopy_sweep',
+  'root_to_crown',
+  'sandstorm_encroach',
+  'avalanche_crest',
+  'abyssal_crush',
+  'tidal_lockdown',
+  'orbital_decay',
+  'decree_annihilation',
+] as const;
+export type MapCollapsePattern = (typeof MAP_COLLAPSE_PATTERNS)[number];
+export const MapCollapsePatternSchema = z.enum(MAP_COLLAPSE_PATTERNS);
+
+export interface MapCollapseProfile {
+  readonly pattern: MapCollapsePattern;
+  readonly startSec: number;
+  readonly durationSec: number;
+  readonly finalHalfWidth: number;
+  readonly finalTopY: number;
+  readonly finalBottomY: number;
+  readonly hazardHex: string;
+}
+
 /**
  * Legacy top-down map ID aliases mapped to their canonical arena side-view stage IDs
  * so old share URLs, saved decks, and configs never crash.
@@ -263,6 +290,7 @@ export interface MapCatalogEntry {
   readonly deckHex: string;
   readonly hasLavaHazard: boolean;
   readonly defaultGravityY: number;
+  readonly collapseProfile: MapCollapseProfile;
   readonly summaryKey: string;
   readonly featureSummary: string;
   readonly featureSummaryZh: string;

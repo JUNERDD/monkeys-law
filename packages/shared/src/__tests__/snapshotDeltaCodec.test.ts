@@ -938,6 +938,10 @@ describe('Stateful Binary Snapshot Delta Codec (0x93)', () => {
         withReservedOptExt[i + 7] = 0x80; // reserved bit 15
         expect(decodeBinarySnapshot(withReservedOptExt)).toBeNull();
 
+        const withReservedOptExtBit9 = badOptExtReserved.slice();
+        withReservedOptExtBit9[i + 7] = 0x02; // reserved bit 9 (first reserved bit after armorBroken bit 8)
+        expect(decodeBinarySnapshot(withReservedOptExtBit9)).toBeNull();
+
         const withZeroOptExt = badOptExtReserved.slice();
         withZeroOptExt[i + 6] = 0x00; // dangling HAS_EXT_OPT_MASK with optExt=0
         expect(decodeBinarySnapshot(withZeroOptExt)).toBeNull();
@@ -951,5 +955,74 @@ describe('Stateful Binary Snapshot Delta Codec (0x93)', () => {
       }
     }
     expect(foundBad).toBe(true);
+  });
+
+  it('round-trips PvP armor optExt bits (6..8) and arena collapse header fields across 0x93 keyframe and delta frames', () => {
+    const enc = new BinarySnapshotEncoder();
+    const dec = new BinarySnapshotDecoder();
+
+    const p1Base = makePlayer({
+      id: 'pvp_a',
+      name: 'Alpha',
+      armorHp: 80,
+      maxArmorHp: 80,
+      armorBroken: false,
+    });
+    const p2Base = makePlayer({
+      id: 'pvp_b',
+      name: 'Bravo',
+      color: '#00BBF9',
+      isHost: false,
+      armorHp: 104,
+      maxArmorHp: 104,
+      armorBroken: false,
+    });
+
+    const kfSnap = makeSnapshot(100, {
+      platforms: makePlatforms(4),
+      props: makeProps(2),
+      players: [p1Base, p2Base],
+      pveState: undefined,
+    });
+    kfSnap.snapshot.arena.collapseBounds = { left: -900, right: 900, top: -600, bottom: 600 };
+    kfSnap.snapshot.arena.collapseProgress = 0.25;
+
+    const kfDecoded = dec.decode(enc.encode(kfSnap));
+    expect(kfDecoded?.message).toEqual(kfSnap);
+    expect(isFastValidSnapshotMessage(kfDecoded?.message)).toBe(true);
+    expect(SnapshotMessageSchema.safeParse(kfDecoded?.message).success).toBe(true);
+
+    // Tick 2: armor depletes & breaks on p1, collapseBounds shrinks, collapseProgress reaches 1
+    const deltaSnap = makeSnapshot(101, {
+      platforms: kfSnap.snapshot.arena.platforms,
+      props: kfSnap.snapshot.arena.props,
+      players: [
+        { ...p1Base, armorHp: 0, maxArmorHp: 80, armorBroken: true },
+        { ...p2Base, armorHp: 52.5, maxArmorHp: 104, armorBroken: false },
+      ],
+      pveState: undefined,
+    });
+    deltaSnap.snapshot.arena.collapseBounds = { left: -420, right: 420, top: -220, bottom: 340 };
+    deltaSnap.snapshot.arena.collapseProgress = 1;
+
+    const deltaDecoded = dec.decode(enc.encode(deltaSnap));
+    expect(deltaDecoded?.message).toEqual(deltaSnap);
+    expect(isFastValidSnapshotMessage(deltaDecoded?.message)).toBe(true);
+    expect(SnapshotMessageSchema.safeParse(deltaDecoded?.message).success).toBe(true);
+
+    // Tick 3: optional collapse & armor fields cleared back to undefined
+    const clearedSnap = makeSnapshot(102, {
+      platforms: kfSnap.snapshot.arena.platforms,
+      props: kfSnap.snapshot.arena.props,
+      players: [
+        makePlayer({ id: 'pvp_a', name: 'Alpha' }),
+        makePlayer({ id: 'pvp_b', name: 'Bravo', color: '#00BBF9', isHost: false }),
+      ],
+      pveState: undefined,
+    });
+    const clearedDecoded = dec.decode(enc.encode(clearedSnap));
+    expect(clearedDecoded?.message).toEqual(clearedSnap);
+    expect(isFastValidSnapshotMessage(clearedDecoded?.message)).toBe(true);
+    expect(SnapshotMessageSchema.safeParse(clearedDecoded?.message).success).toBe(true);
   });
 });

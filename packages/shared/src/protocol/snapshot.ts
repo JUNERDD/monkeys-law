@@ -7,6 +7,7 @@ import {
   EnemyArchetypeIdSchema,
 } from '../campaign/types.js';
 import {
+  ARMOR_MAX_CAP_HP,
   DAMAGE_PCT_MAX,
   DAMAGE_PCT_MIN,
   MAX_ACTIVE_COMBATANTS,
@@ -136,6 +137,10 @@ export const PackedPlayerSchema = z
     cutscenePose: z.number().int().min(0).max(255).optional(),
     veilGlitchPct: z.number().finite().min(0).max(1).optional(),
     sealAuraMask: z.number().int().min(0).max(0x3f).optional(),
+    // PvP Combat Armor Telemetry (Conditional optExt u16 bits 6..8)
+    armorHp: z.number().finite().min(0).max(ARMOR_MAX_CAP_HP).optional(),
+    maxArmorHp: z.number().finite().positive().max(ARMOR_MAX_CAP_HP).optional(),
+    armorBroken: z.boolean().optional(),
   })
   .strict();
 
@@ -243,6 +248,8 @@ export const PackedArenaSchema = z
     gravityY: z.number().finite(),
     frictionMult: z.number().finite().positive(),
     themeTint: z.string().min(4).max(16).nullable(),
+    collapseBounds: BlastZoneSchema.optional(),
+    collapseProgress: z.number().finite().min(0).max(1).optional(),
   })
   .strict();
 

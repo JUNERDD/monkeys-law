@@ -104,6 +104,8 @@ export const ANNOUNCER_VOICE_IDS = [
   'announce_star_ko',
   'announce_monkeys_paw',
   'announce_sudden_death',
+  'announce_stage_collapse',
+  'announce_armor_break',
   'announce_victory',
   // Combo, Ultimate, Arena Event
   'announce_combo',

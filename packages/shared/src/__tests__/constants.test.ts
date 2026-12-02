@@ -33,6 +33,16 @@ import {
   ARENA_GRAVITY_MAX_MAGNITUDE,
   ARENA_RULE_CLAMPS,
   ARENA_RULE_COMBINATION_RULES,
+  ARMOR_BASE_MAX_HP,
+  ARMOR_BROKEN_BASE_KB_MULT,
+  ARMOR_BROKEN_HEAVY_LETHAL_CHANCE,
+  ARMOR_BROKEN_LETHAL_CHANCE,
+  ARMOR_BROKEN_LETHAL_KB_FLOOR,
+  ARMOR_BROKEN_LETHAL_KB_MULT,
+  ARMOR_HEAVY_DEPLETION_MULT,
+  ARMOR_INTACT_KB_MULT,
+  ARMOR_MAX_CAP_HP,
+  ARMOR_MIN_MAX_HP,
   ATTACK_KIT,
   BLAST_ZONE_DEFAULT,
   BREAKER_CONSECUTIVE_ERRORS,
@@ -44,6 +54,11 @@ import {
   CAMERA_DEFAULT_ZOOM,
   CAMERA_ZOOM_MAX,
   CAMERA_ZOOM_MIN,
+  COLLAPSE_MIASMA_DPS_MAX,
+  COLLAPSE_MIASMA_DPS_MIN,
+  COLLAPSE_OVERTIME_CLOSEOUT_SEC,
+  COLLAPSE_OVERTIME_DPS,
+  COLLAPSE_PLATFORM_CRACK_LEAD_SEC,
   COMBO_DECAY_TICKS,
   COMBO_HITSTUN_DECAY_PER_HIT,
   COMBO_KB_ESCALATION_MAX,
@@ -212,7 +227,9 @@ import {
   ZONE_RADIUS_MIN,
   ZONE_STRENGTH_MAX,
   ZONE_STRENGTH_MIN,
+  computeFighterMaxArmorHp,
   getAnnouncerAudioPath,
+  hasAnnouncerAudio,
 } from '../index.js';
 
 describe('Arena 2D side-view platform fighter constants & contracts', () => {
@@ -298,6 +315,30 @@ describe('Arena 2D side-view platform fighter constants & contracts', () => {
 
     expect(SOLID_OVERLAP_MAX_SEPARATION_PER_TICK).toBe(12);
     expect(KO_ATTRIBUTION_TICKS).toBe(120);
+
+    // PvP Armor & Stage Collapse constants
+    expect(ARMOR_BASE_MAX_HP).toBe(80);
+    expect(ARMOR_MIN_MAX_HP).toBe(60);
+    expect(ARMOR_MAX_CAP_HP).toBe(110);
+    expect(ARMOR_INTACT_KB_MULT).toBe(0.72);
+    expect(ARMOR_BROKEN_BASE_KB_MULT).toBe(1.22);
+    expect(ARMOR_HEAVY_DEPLETION_MULT).toBe(1.25);
+    expect(ARMOR_BROKEN_LETHAL_CHANCE).toBe(0.65);
+    expect(ARMOR_BROKEN_HEAVY_LETHAL_CHANCE).toBe(0.82);
+    expect(ARMOR_BROKEN_LETHAL_KB_MULT).toBe(2.35);
+    expect(ARMOR_BROKEN_LETHAL_KB_FLOOR).toBe(1380);
+    expect(computeFighterMaxArmorHp(1.0)).toBe(80);
+    expect(computeFighterMaxArmorHp(0.8)).toBe(64);
+    expect(computeFighterMaxArmorHp(1.3)).toBe(104);
+    expect(computeFighterMaxArmorHp(0.2)).toBe(64);
+    expect(computeFighterMaxArmorHp(2.5)).toBe(104);
+    expect(computeFighterMaxArmorHp(Number.NaN)).toBe(64);
+
+    expect(COLLAPSE_PLATFORM_CRACK_LEAD_SEC).toBe(3.5);
+    expect(COLLAPSE_OVERTIME_CLOSEOUT_SEC).toBe(16);
+    expect(COLLAPSE_MIASMA_DPS_MIN).toBe(4.5);
+    expect(COLLAPSE_MIASMA_DPS_MAX).toBe(16.0);
+    expect(COLLAPSE_OVERTIME_DPS).toBe(24.0);
   });
 
   it('defines dynamic stage items, destructible interactive prop stats, and wall-slam thresholds', () => {
@@ -650,9 +691,12 @@ describe('Arena 2D side-view platform fighter constants & contracts', () => {
         'chalk_erase',
       ]),
     );
-    expect(ANNOUNCER_VOICE_IDS).toHaveLength(23);
+    expect(ANNOUNCER_VOICE_IDS).toHaveLength(25);
     expect(ANNOUNCER_VOICE_IDS).toEqual(
       expect.arrayContaining([
+        'announce_sudden_death',
+        'announce_stage_collapse',
+        'announce_armor_break',
         'announce_combo',
         'announce_ultimate',
         'announce_event',
@@ -670,6 +714,10 @@ describe('Arena 2D side-view platform fighter constants & contracts', () => {
         'level_up',
       ]),
     );
+    expect(PLAYABLE_ANNOUNCER_VOICE_IDS).toContain('announce_sudden_death');
+    expect(hasAnnouncerAudio('announce_sudden_death')).toBe(true);
+    expect(hasAnnouncerAudio('announce_stage_collapse')).toBe(false);
+    expect(hasAnnouncerAudio('announce_armor_break')).toBe(false);
     for (const voiceId of PLAYABLE_ANNOUNCER_VOICE_IDS) {
       expect(ANNOUNCER_AUDIO_PATHS[voiceId]).toMatch(/^\/audio\/announcer\/[a-z-]+\.mp3$/);
       expect(ANNOUNCER_AUDIO_PATHS_ZH[voiceId]).toMatch(/^\/audio\/announcer\/zh\/[a-z-]+\.mp3$/);

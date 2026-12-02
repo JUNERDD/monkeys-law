@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARMOR_MAX_CAP_HP,
   BLAST_ZONE_DEFAULT,
   InputFrameMessageSchema,
   MAX_ACTIVE_ARENA_EVENTS,
@@ -1305,6 +1306,148 @@ describe('Fast wire validators vs Zod .strict() contract parity', () => {
     ];
 
     for (const [label, payload] of parityInvalidCases) {
+      assertSnapshotParity(payload, false, label);
+    }
+  });
+
+  it('maintains exact Zod parity for PvP armor fields and arena collapse telemetry', () => {
+    const baseSnap = makeSnapshot();
+    const baseArena = baseSnap.arena as Record<string, unknown>;
+
+    // Valid full PvP armor + arena collapse fields
+    assertSnapshotParity(
+      {
+        type: 'SNAPSHOT',
+        snapshot: {
+          ...baseSnap,
+          arena: {
+            ...baseArena,
+            collapseBounds: { left: -520, right: 520, top: -240, bottom: 350 },
+            collapseProgress: 0.65,
+          },
+          players: [
+            makePlayer({ armorHp: 45.5, maxArmorHp: 80, armorBroken: false }),
+            makePlayer({ id: 'p2', armorHp: 0, maxArmorHp: ARMOR_MAX_CAP_HP, armorBroken: true }),
+          ],
+          events: [
+            { k: 'voice', id: 'announce_stage_collapse', vol: 0.9 },
+            { k: 'voice', id: 'announce_armor_break' },
+          ],
+        },
+      },
+      true,
+      'valid PvP armor + collapseBounds + collapseProgress + new announcer voices',
+    );
+
+    // Explicit undefined optional keys still pass parity
+    assertSnapshotParity(
+      {
+        type: 'SNAPSHOT',
+        snapshot: {
+          ...baseSnap,
+          arena: { ...baseArena, collapseBounds: undefined, collapseProgress: undefined },
+          players: [
+            makePlayer({ armorHp: undefined, maxArmorHp: undefined, armorBroken: undefined }),
+          ],
+        },
+      },
+      true,
+      'explicit undefined PvP armor and collapse optional fields',
+    );
+
+    const invalidCases: ReadonlyArray<[string, unknown]> = [
+      [
+        'armorHp < 0',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, players: [makePlayer({ armorHp: -0.1 })] },
+        },
+      ],
+      [
+        'armorHp > ARMOR_MAX_CAP_HP',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, players: [makePlayer({ armorHp: ARMOR_MAX_CAP_HP + 1 })] },
+        },
+      ],
+      [
+        'armorHp NaN',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, players: [makePlayer({ armorHp: Number.NaN })] },
+        },
+      ],
+      [
+        'maxArmorHp === 0',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, players: [makePlayer({ maxArmorHp: 0 })] },
+        },
+      ],
+      [
+        'maxArmorHp > ARMOR_MAX_CAP_HP',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, players: [makePlayer({ maxArmorHp: ARMOR_MAX_CAP_HP + 0.5 })] },
+        },
+      ],
+      [
+        'armorBroken non-boolean',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, players: [makePlayer({ armorBroken: 1 })] },
+        },
+      ],
+      [
+        'inverted collapseBounds',
+        {
+          type: 'SNAPSHOT',
+          snapshot: {
+            ...baseSnap,
+            arena: {
+              ...baseArena,
+              collapseBounds: { left: 200, right: -200, top: -100, bottom: 100 },
+            },
+          },
+        },
+      ],
+      [
+        'collapseBounds extra unknown key',
+        {
+          type: 'SNAPSHOT',
+          snapshot: {
+            ...baseSnap,
+            arena: {
+              ...baseArena,
+              collapseBounds: { left: -200, right: 200, top: -100, bottom: 100, extra: 1 },
+            },
+          },
+        },
+      ],
+      [
+        'collapseProgress < 0',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, arena: { ...baseArena, collapseProgress: -0.01 } },
+        },
+      ],
+      [
+        'collapseProgress > 1',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, arena: { ...baseArena, collapseProgress: 1.01 } },
+        },
+      ],
+      [
+        'collapseProgress NaN',
+        {
+          type: 'SNAPSHOT',
+          snapshot: { ...baseSnap, arena: { ...baseArena, collapseProgress: Number.NaN } },
+        },
+      ],
+    ];
+
+    for (const [label, payload] of invalidCases) {
       assertSnapshotParity(payload, false, label);
     }
   });

@@ -181,6 +181,8 @@ export const AgentCombatantViewSchema = z
     heldItem: MapPickupKindSchema.nullable(),
     currentStance: TacticalStanceSchema.optional(),
     styleTelemetry: CombatantStyleTelemetrySchema.optional(),
+    armorRatio: z.number().finite().min(0).max(1).optional(),
+    armorBroken: z.boolean().optional(),
   })
   .strict();
 
@@ -194,6 +196,7 @@ export const AgentArenaMechanicsSchema = z
     frictionMult: z.number().finite().positive(),
     bumpBorder: z.boolean(),
     suddenDeath: z.boolean(),
+    collapseProgress: z.number().finite().min(0).max(1).optional(),
     activeEvents: z.array(ArenaEventKindSchema).max(MAX_ACTIVE_ARENA_EVENTS),
     activeZoneKinds: z.array(ZoneVisualKindSchema).max(MAX_ZONES_PER_ROOM),
   })

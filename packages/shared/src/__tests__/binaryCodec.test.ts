@@ -113,6 +113,8 @@ function makeFullSnapshot(withPve = true): SnapshotMessage {
     { k: 'sfx', id: 'boing' },
     { k: 'voice', id: 'announce_combo', vol: 0.9 },
     { k: 'voice', id: 'announce_ko' },
+    { k: 'voice', id: 'announce_stage_collapse', vol: 0.95 },
+    { k: 'voice', id: 'announce_armor_break' },
     { k: 'fx', preset: 'slash', x: 40.1, y: -12.3, color: '#FFCA3A', count: 12, emoji: '⚔️' },
     { k: 'fx', preset: 'smoke', x: 0, y: 0 },
     { k: 'shake', intensity: 0.75, ms: 180 },
@@ -811,5 +813,89 @@ describe('bin_v1 Zero-Dependency Binary Wire Codec', () => {
         shield: false,
       }),
     ).toBe(false);
+  });
+
+  it('round-trips PvP armor optExt bits (6..8) and arena collapse header bits (8..9) in 0x91 and rejects reserved arena bits', () => {
+    const base = makeFullSnapshot(false);
+    const withCollapseAndArmor: SnapshotMessage = {
+      type: 'SNAPSHOT',
+      snapshot: {
+        ...base.snapshot,
+        arena: {
+          ...base.snapshot.arena,
+          collapseBounds: { left: -460.5, right: 460.5, top: -220, bottom: 340 },
+          collapseProgress: 0.3333333333,
+        },
+        players: [
+          makeBasePlayer({
+            id: 'p_armored',
+            armorHp: 64.5,
+            maxArmorHp: 80,
+            armorBroken: false,
+          }),
+          makeBasePlayer({
+            id: 'p_broken',
+            armorHp: 0,
+            maxArmorHp: 110,
+            armorBroken: true,
+          }),
+        ],
+      },
+    };
+    const encoded = encodeBinarySnapshot(withCollapseAndArmor);
+    const decoded = decodeBinarySnapshot(encoded);
+    expect(decoded).toEqual(withCollapseAndArmor);
+    expect(SnapshotMessageSchema.safeParse(decoded).success).toBe(true);
+    expect(isFastValidSnapshotMessage(decoded)).toBe(true);
+
+    // Arena header u16 flags live immediately after snapshot header (1 + 6 fields + 1 optMask + 1 mapId).
+    // Verify reserved arena header bits (10..15, mask 0xfc00) are rejected cleanly.
+    const smallMsg: SnapshotMessage = {
+      type: 'SNAPSHOT',
+      snapshot: {
+        tick: 1,
+        roundTick: 1,
+        phase: 'ROUND_ACTIVE',
+        phaseTimeLeftSec: 10,
+        round: 1,
+        totalRounds: 3,
+        arena: {
+          mapId: 'crownhold_keep',
+          blastZone: { ...BLAST_ZONE_DEFAULT },
+          platforms: [],
+          props: [],
+          lavaY: null,
+          suddenDeath: false,
+          radius: R_BASE,
+          baseRadius: R_BASE,
+          minRadius: 480,
+          shrinkWarning: false,
+          bumpBorder: false,
+          gravityX: 0,
+          gravityY: GRAVITY_Y,
+          frictionMult: 1,
+          themeTint: null,
+          collapseBounds: { left: -420, right: 420, top: -220, bottom: 340 },
+          collapseProgress: 0.5,
+        },
+        players: [],
+        entities: [],
+        zones: [],
+        events: [],
+      },
+    };
+    const smallBytes = encodeBinarySnapshot(smallMsg);
+    expect(decodeBinarySnapshot(smallBytes)).toEqual(smallMsg);
+    // Offset breakdown for smallMsg:
+    // [0]=0x91, [1]=tick(1), [2]=roundTick(1), [3]=phase, [4..5]=phaseTimeLeftSec(10->200*4=800->2B vu),
+    // [6]=round(1), [7]=totalRounds(3), [8]=opt(0), [9]=mapId(0), [10..11]=arenaFlags(0x0300 -> [0x00, 0x03])
+    expect(smallBytes[10]).toBe(0x00);
+    expect(smallBytes[11]).toBe(0x03);
+    const badArenaReservedBit10 = smallBytes.slice();
+    badArenaReservedBit10[11] = badArenaReservedBit10[11]! | 0x04; // bit 10
+    expect(decodeBinarySnapshot(badArenaReservedBit10)).toBeNull();
+    const badArenaReservedBit15 = smallBytes.slice();
+    badArenaReservedBit15[11] = badArenaReservedBit15[11]! | 0x80; // bit 15
+    expect(decodeBinarySnapshot(badArenaReservedBit15)).toBeNull();
   });
 });

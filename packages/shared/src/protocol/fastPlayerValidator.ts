@@ -2,6 +2,7 @@ import { ENEMY_VISUAL_TIERS } from '../campaign/enemyVisualRigTypes.js';
 import { PVE_MOUNT_KINDS } from '../campaign/lootDrops.js';
 import { COMBATANT_ROLES, COMBATANT_TEAMS, ENEMY_ARCHETYPE_IDS } from '../campaign/types.js';
 import {
+  ARMOR_MAX_CAP_HP,
   DAMAGE_PCT_MAX,
   DAMAGE_PCT_MIN,
   MAX_PVE_HERO_STOCKS,
@@ -77,6 +78,9 @@ const PLAYER_OPT_KEYS = [
   'cutscenePose',
   'veilGlitchPct',
   'sealAuraMask',
+  'armorHp',
+  'maxArmorHp',
+  'armorBroken',
 ] as const;
 
 function isNullableEmoji(val: unknown): boolean {
@@ -173,6 +177,10 @@ export function isValidFastPlayer(val: unknown): boolean {
     (val.cutscenePose === undefined || isIntInRange(val.cutscenePose, 0, 255)) &&
     (val.veilGlitchPct === undefined || isFiniteInRange(val.veilGlitchPct, 0, 1)) &&
     (val.sealAuraMask === undefined || isIntInRange(val.sealAuraMask, 0, 0x3f)) &&
+    (val.armorHp === undefined || isFiniteInRange(val.armorHp, 0, ARMOR_MAX_CAP_HP)) &&
+    (val.maxArmorHp === undefined ||
+      (isPosNum(val.maxArmorHp) && val.maxArmorHp <= ARMOR_MAX_CAP_HP)) &&
+    (val.armorBroken === undefined || typeof val.armorBroken === 'boolean') &&
     hasOnlyKnownKeys(val, 40, PLAYER_OPT_KEYS)
   );
 }
