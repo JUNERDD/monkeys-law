@@ -59,6 +59,41 @@ function roundFinite(val: number): number {
   return Number.isFinite(val) ? quantize(val, SNAPSHOT_QUANT_SCALE) : 0;
 }
 
+type PlayerWithOptionalArmor = PlayerState & {
+  readonly armorHp?: number;
+  readonly maxArmorHp?: number;
+  readonly armorBroken?: boolean;
+};
+
+type ArenaWithOptionalCollapse = MatchMachine['world']['arena'] & {
+  readonly collapseProgress?: number;
+};
+
+function readOptionalArmorState(player: PlayerState): {
+  readonly armorRatio?: number;
+  readonly armorBroken?: boolean;
+} {
+  const p = player as PlayerWithOptionalArmor;
+  const maxArmorHp =
+    typeof p.maxArmorHp === 'number' && Number.isFinite(p.maxArmorHp) ? p.maxArmorHp : 0;
+  const armorHp = typeof p.armorHp === 'number' && Number.isFinite(p.armorHp) ? p.armorHp : 0;
+  const armorBroken = typeof p.armorBroken === 'boolean' ? p.armorBroken : undefined;
+
+  if (maxArmorHp > 0) {
+    return {
+      armorRatio: clamp(Math.round((armorHp / maxArmorHp) * 1000) / 1000, 0, 1),
+      armorBroken: armorBroken ?? armorHp <= 0,
+    };
+  }
+  return armorBroken === true ? { armorBroken: true } : {};
+}
+
+function readOptionalCollapseProgress(arena: MatchMachine['world']['arena']): number | undefined {
+  const raw = (arena as ArenaWithOptionalCollapse).collapseProgress;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return undefined;
+  return clamp(Math.round(raw * 1000) / 1000, 0, 1);
+}
+
 function buildMemberSlotMap(players: readonly PlayerState[]): Map<string, string> {
   const map = new Map<string, string>();
   const used = new Set<string>();
@@ -166,6 +201,7 @@ function buildCombatantViews(
                   ? `MINION_${++minionSeq}`
                   : `ENEMY_${++enemySeq}`;
 
+    const armorState = readOptionalArmorState(p);
     views.push({
       slot,
       team: p.team,
@@ -182,6 +218,7 @@ function buildCombatantViews(
       ...(isTelemetryTrackedActor(p)
         ? { styleTelemetry: computeCombatantStyleTelemetry(world.telemetry.byPlayer.get(p.id)) }
         : {}),
+      ...armorState,
     });
   }
   return views;
@@ -211,6 +248,8 @@ export function buildAgentObservation(input: BuildAgentObservationInput): AgentO
     .filter((k): k is ZoneVisualKind => k !== undefined)
     .slice(0, MAX_ZONES_PER_ROOM);
 
+  const collapseProgress = readOptionalCollapseProgress(world.arena);
+
   return AgentObservationSchema.parse({
     roomCode: machine.roomCode,
     matchMode: config.matchMode,
@@ -231,6 +270,7 @@ export function buildAgentObservation(input: BuildAgentObservationInput): AgentO
       frictionMult: Math.max(0.001, roundFinite(world.arena.frictionMult)),
       bumpBorder: Boolean(world.arena.bumpBorder),
       suddenDeath: Boolean(world.arena.suddenDeath),
+      ...(collapseProgress !== undefined ? { collapseProgress } : {}),
       activeEvents: world.activeArenaEvents.slice(0, MAX_ACTIVE_ARENA_EVENTS).map((e) => e.kind),
       activeZoneKinds,
     },

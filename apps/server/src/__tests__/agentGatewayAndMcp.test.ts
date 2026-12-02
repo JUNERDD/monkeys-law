@@ -1554,4 +1554,58 @@ describe('Phase 3 Server: Authoritative Agent Gateway, /mcp, WaitBroker, BYOK & 
       nowSpy.mockRestore();
     }
   });
+
+  it('projects PvP armorRatio, armorBroken, and arenaMechanics.collapseProgress cleanly into strict AgentObservation payloads', async () => {
+    const server = createMonkeysLawServer({
+      config: { port: 0, decksDbPath: ':memory:' },
+    });
+    activeServers.push(server);
+    const bound = await server.listen(0);
+
+    const p1 = (await (
+      await fetch(`${bound.baseUrl}/api/agent/rooms`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ autoJoin: true, fighterId: 'bramble', matchMode: 'standard' }),
+      })
+    ).json()) as AgentCreateRoomResponse;
+    await fetch(`${bound.baseUrl}/api/agent/rooms/${p1.roomCode}/join`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ fighterId: 'peachy', autoStart: false }),
+    });
+
+    const room = server.roomManager.getRoomByCode(p1.roomCode)!;
+    room.stopLoop();
+
+    // Populate optional v0.10.0 armor & collapse fields directly on world state
+    const p1State = room.machine.world.players[0]! as unknown as Record<string, unknown>;
+    const p2State = room.machine.world.players[1]! as unknown as Record<string, unknown>;
+    p1State['armorHp'] = 52;
+    p1State['maxArmorHp'] = 80;
+    p1State['armorBroken'] = false;
+    p2State['armorHp'] = 0;
+    p2State['maxArmorHp'] = 80;
+    p2State['armorBroken'] = true;
+    (room.machine.world.arena as unknown as Record<string, unknown>)['collapseProgress'] = 0.6345;
+
+    const statusRes = await fetch(`${bound.baseUrl}/api/agent/rooms/${p1.roomCode}/status`, {
+      headers: { authorization: `Bearer ${p1.sessionToken!}` },
+    });
+    expect(statusRes.status).toBe(200);
+    const statusJson = (await statusRes.json()) as AgentStatusResponse;
+
+    expect(() => AgentObservationSchema.strict().parse(statusJson.observation)).not.toThrow();
+    expect(statusJson.observation.arenaMechanics.collapseProgress).toBe(0.635);
+    expect(statusJson.observation.combatants[0]).toMatchObject({
+      slot: 'P1',
+      armorRatio: 0.65,
+      armorBroken: false,
+    });
+    expect(statusJson.observation.combatants[1]).toMatchObject({
+      slot: 'P2',
+      armorRatio: 0,
+      armorBroken: true,
+    });
+  });
 });

@@ -20,7 +20,7 @@ export const BOSS_FALLBACK_MUTATORS_LATE: readonly BossFallbackMutator[] = [
     fairnessMode: 'monkey_paw_twist',
     code: [
       'exports.onRoundStart = function (world, api) {',
-      "  api.setArenaRule({ bumpBorder: true, themeTint: '#4C1D95' });",
+      "  api.setArenaRule({ themeTint: '#4C1D95' });",
       "  api.setGlobalPlayerMod('bounciness', 1.65);",
       "  api.setGlobalPlayerMod('badgeEmoji', '👾');",
       '  var coords = [[-460, 70], [460, 70], [0, -130]];',
