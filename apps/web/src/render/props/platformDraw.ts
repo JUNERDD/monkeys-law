@@ -185,8 +185,14 @@ export function drawPlatformsLayer(
       ctx.rotate(plat.tilt);
     }
 
+    const isDestructible =
+      plat.destructible === true ||
+      plat.kind === 'breakable_floor' ||
+      plat.kind === 'breakable_wall' ||
+      plat.kind === 'crumbling';
+
     if (plat.state === 'broken') {
-      if (!isPlatformSwallowedByCollapse(plat, collapseBounds)) {
+      if (isDestructible && !isPlatformSwallowedByCollapse(plat, collapseBounds)) {
         drawBrokenPlatformGhost(ctx, plat, theme, time);
       }
       ctx.restore();
@@ -195,11 +201,6 @@ export function drawPlatformsLayer(
 
     const material = resolvePlatformMaterial(plat, theme);
     const damageRatio = computeDamageRatio(plat.state, plat.hp, plat.maxHp);
-    const isDestructible =
-      plat.destructible === true ||
-      plat.kind === 'breakable_floor' ||
-      plat.kind === 'breakable_wall' ||
-      plat.kind === 'crumbling';
     const isCracked = plat.state === 'cracked';
 
     if (isCracked || (isDestructible && damageRatio > 0.35)) {

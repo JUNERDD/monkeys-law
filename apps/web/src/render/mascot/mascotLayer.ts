@@ -270,7 +270,13 @@ export function drawPlayersLayer(
           drawCartoonHand(ctx, handRig.back, visualR, handPalette, 'back');
         }
         drawFighterMascotBody(ctx, p, visualR, edgePanic, time, false, scratchRigCtx);
-        if (!isEnemyRig && p.lifecycle === 'ALIVE' && (p.maxArmorHp ?? 0) > 0) {
+        if (
+          !isEnemyRig &&
+          !pveActor &&
+          !campaign &&
+          p.lifecycle === 'ALIVE' &&
+          (p.maxArmorHp ?? 0) > 0
+        ) {
           drawFighterWearableArmor(ctx, p, visualR, powerTime, reducedMotion);
         }
 

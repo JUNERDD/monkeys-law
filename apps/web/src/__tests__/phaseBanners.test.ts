@@ -15,10 +15,13 @@ import {
   CAMERA_MODES,
   CAMERA_MODE_STORAGE_KEY,
   DEFAULT_CAMERA_MODE,
+  DEFAULT_PVE_CAMERA_MODE,
   getNextCameraMode,
   isCameraMode,
   normalizeCameraMode,
   readStoredCameraMode,
+  readStoredCameraModePreference,
+  resolveDefaultCameraMode,
   syncSfxListenerForCameraMode,
   writeStoredCameraMode,
 } from '../ui/cameraMode.js';
@@ -719,6 +722,9 @@ describe('cameraMode storage persistence, spatial audio sync, and shared fighter
   it('normalizes, cycles, reads, and writes camera mode with safe fallbacks for missing or throwing storage', () => {
     expect(CAMERA_MODES).toEqual(['personal', 'global', 'auto']);
     expect(DEFAULT_CAMERA_MODE).toBe('personal');
+    expect(DEFAULT_PVE_CAMERA_MODE).toBe('auto');
+    expect(resolveDefaultCameraMode(false)).toBe('personal');
+    expect(resolveDefaultCameraMode(true)).toBe('auto');
     expect(isCameraMode('personal')).toBe(true);
     expect(isCameraMode('invalid')).toBe(false);
 
@@ -734,21 +740,32 @@ describe('cameraMode storage persistence, spatial audio sync, and shared fighter
     expect(getNextCameraMode('auto')).toBe('personal');
 
     const memStorage = new MemoryStorage();
+    expect(readStoredCameraModePreference(null)).toBeNull();
+    expect(readStoredCameraModePreference(memStorage)).toBeNull();
     expect(readStoredCameraMode(null)).toBe('personal');
     expect(readStoredCameraMode(memStorage)).toBe('personal');
 
+    const legacyStorage = new MemoryStorage();
+    legacyStorage.setItem('vibe-arena:camera-mode', 'global');
+    expect(readStoredCameraModePreference(legacyStorage)).toBe('global');
+    expect(readStoredCameraMode(legacyStorage)).toBe('global');
+
     writeStoredCameraMode('auto', memStorage);
     expect(memStorage.getItem(CAMERA_MODE_STORAGE_KEY)).toBe('auto');
+    expect(readStoredCameraModePreference(memStorage)).toBe('auto');
     expect(readStoredCameraMode(memStorage)).toBe('auto');
 
     writeStoredCameraMode('personal', memStorage);
     expect(memStorage.getItem(CAMERA_MODE_STORAGE_KEY)).toBe('personal');
+    expect(readStoredCameraModePreference(memStorage)).toBe('personal');
     expect(readStoredCameraMode(memStorage)).toBe('personal');
 
     writeStoredCameraMode('global', memStorage);
+    expect(readStoredCameraModePreference(memStorage)).toBe('global');
     expect(readStoredCameraMode(memStorage)).toBe('global');
 
     memStorage.setItem(CAMERA_MODE_STORAGE_KEY, 'corrupted_mode');
+    expect(readStoredCameraModePreference(memStorage)).toBeNull();
     expect(readStoredCameraMode(memStorage)).toBe('personal');
 
     const brokenStorage: Storage = {
@@ -768,6 +785,7 @@ describe('cameraMode storage persistence, spatial audio sync, and shared fighter
       },
     };
     expect(() => writeStoredCameraMode('personal', brokenStorage)).not.toThrow();
+    expect(readStoredCameraModePreference(brokenStorage)).toBeNull();
     expect(readStoredCameraMode(brokenStorage)).toBe('personal');
   });
 

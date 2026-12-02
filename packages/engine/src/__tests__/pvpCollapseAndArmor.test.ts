@@ -7,6 +7,7 @@ import {
   ARMOR_HEAVY_DEPLETION_MULT,
   ARMOR_INTACT_KB_MULT,
   COLLAPSE_PLATFORM_CRACK_LEAD_SEC,
+  HITSTOP_ULTIMATE_MS,
   HITSTUN_MAX_TICKS,
   MAP_IDS,
   PHASE_DURATIONS,
@@ -32,6 +33,7 @@ import {
   buildServerSnapshot,
   buildWorldView,
   clampToSafePlatform,
+  computeArenaKnockback,
   computeBotInput,
   computeCollapseBoundsForProfile,
   createEmptyTickPhysicsEvents,
@@ -39,6 +41,7 @@ import {
   createWorld,
   findSafeSpawnPoint,
   populateMapLayout,
+  resolvePvpArmorHit,
   runHeadlessSoak,
   stepSimulation,
   stepStageCollapse,
@@ -786,5 +789,212 @@ describe('PvP Untimed Combat, Bounce-Wall Removal, Stage Collapse & Armor Shatte
     expect(viewLow.armorBroken).toBe(false);
     expect(viewBroken.armorHp).toBe(0);
     expect(viewBroken.armorBroken).toBe(true);
+  });
+
+  it('suppresses broken-armor lethal launch while Super-Armor (starArmorTimer or titanTicks) is active and restores it once expired', () => {
+    const scenarios = [
+      {
+        label: 'mid-ultimate starArmorTimer',
+        actionState: 'ultimate' as const,
+        starArmorTimer: 4.0,
+        titanTicks: 0,
+        ultimateActiveTicks: 18,
+      },
+      {
+        label: 'iron_bulwark / star_orb starArmorTimer',
+        actionState: 'down_special' as const,
+        starArmorTimer: 2.5,
+        titanTicks: 0,
+        ultimateActiveTicks: 0,
+      },
+      {
+        label: 'titanTicks Super-Armor',
+        actionState: 'side_smash' as const,
+        starArmorTimer: 0,
+        titanTicks: 90,
+        ultimateActiveTicks: 0,
+      },
+    ];
+
+    for (const scenario of scenarios) {
+      const { world } = makePvpWorld('sky_citadel', 101);
+      let combatRngCalls = 0;
+      world.combatRng = () => {
+        combatRngCalls += 1;
+        return 0; // Always < lethal chance if ungated
+      };
+
+      const attacker = createPlayerState({
+        id: 'att',
+        name: 'Att',
+        fighterId: 'bramble',
+        x: -100,
+        y: 200,
+      });
+      const victim = createPlayerState({
+        id: 'vic',
+        name: 'Vic',
+        fighterId: 'voltbean',
+        x: -60,
+        y: 200,
+      });
+      victim.armorHp = 0;
+      victim.armorBroken = true;
+      victim.damagePct = 20;
+      victim.actionState = scenario.actionState;
+      victim.starArmorTimer = scenario.starArmorTimer;
+      victim.titanTicks = scenario.titanTicks;
+      victim.ultimateActiveTicks = scenario.ultimateActiveTicks;
+      world.players.push(attacker, victim);
+
+      // Direct resolvePvpArmorHit check: zero RNG calls, zero lethal/burst events, base broken kbMult
+      const directRes = resolvePvpArmorHit(
+        world,
+        victim,
+        {
+          attacker,
+          victim,
+          damage: 14,
+          baseKb: 380,
+          kbScaling: 260,
+          dirX: 1,
+          dirY: -0.2,
+          attackKind: 'side_smash',
+        },
+        14,
+      );
+      expect(directRes, scenario.label).toEqual({
+        kbMult: ARMOR_BROKEN_BASE_KB_MULT,
+        kbFloor: 0,
+        lethalLaunch: false,
+        armorJustBroke: false,
+      });
+      expect(combatRngCalls, `${scenario.label} direct RNG calls`).toBe(0);
+      expect(world.events.length, `${scenario.label} direct events`).toBe(0);
+
+      // Full applyCombatHit across standard poke and heavy smash: no lethal floor, 0 hitstun,
+      // preserved actionState, halved Super-Armor knockback (~0.5 * ARMOR_BROKEN_BASE_KB_MULT)
+      for (const hit of [
+        { attackKind: 'jab_1' as const, damage: 5, baseKb: 140, kbScaling: 180 },
+        { attackKind: 'side_smash' as const, damage: 14, baseKb: 380, kbScaling: 260 },
+      ]) {
+        world.events.length = 0;
+        victim.damagePct = 20;
+        victim.vx = 0;
+        victim.vy = 0;
+        victim.hitstunTicks = 0;
+        victim.victimComboResetTicks = 0;
+        victim.victimComboHitsTaken = 0;
+        victim.actionState = scenario.actionState;
+        victim.ultimateActiveTicks = scenario.ultimateActiveTicks;
+
+        const outcome = applyCombatHit(world, createEmptyTickPhysicsEvents(), {
+          attacker,
+          victim,
+          damage: hit.damage,
+          baseKb: hit.baseKb,
+          kbScaling: hit.kbScaling,
+          dirX: 1,
+          dirY: -0.2,
+          attackKind: hit.attackKind,
+        });
+        expect(outcome, `${scenario.label} ${hit.attackKind}`).toBe('hit');
+        expect(combatRngCalls, `${scenario.label} ${hit.attackKind} RNG calls`).toBe(0);
+
+        const speed = Math.hypot(victim.vx, victim.vy);
+        const unarmoredKb = computeArenaKnockback({
+          damagePct: victim.damagePct,
+          baseKb: hit.baseKb,
+          kbScaling: hit.kbScaling,
+          victimWeight: getFighterDef(victim.fighterId).weight * victim.weightMult,
+          knockbackTakenMult: victim.mods.knockbackTakenMult,
+          attackerDamageDealtMult: attacker.mods.damageDealtMult,
+          hasStarArmor: false,
+        });
+        expect(speed, `${scenario.label} ${hit.attackKind} speed`).toBeCloseTo(
+          unarmoredKb * 0.5 * ARMOR_BROKEN_BASE_KB_MULT,
+          2,
+        );
+        expect(speed, `${scenario.label} ${hit.attackKind} below lethal floor`).toBeLessThan(
+          ARMOR_BROKEN_LETHAL_KB_FLOOR,
+        );
+        expect(victim.actionState, `${scenario.label} ${hit.attackKind} actionState`).toBe(
+          scenario.actionState,
+        );
+        expect(victim.hitstunTicks, `${scenario.label} ${hit.attackKind} hitstunTicks`).toBe(0);
+        expect(
+          victim.ultimateActiveTicks,
+          `${scenario.label} ${hit.attackKind} ultimateActiveTicks`,
+        ).toBe(scenario.ultimateActiveTicks);
+        expect(
+          world.events.some((e) => e.k === 'float' && e.text === 'FATAL LAUNCH!'),
+          `${scenario.label} ${hit.attackKind} no FATAL LAUNCH`,
+        ).toBe(false);
+        expect(
+          world.events.some((e) => e.k === 'sfx' && e.id === 'ko_cannon_blast'),
+          `${scenario.label} ${hit.attackKind} no ko_cannon_blast`,
+        ).toBe(false);
+        expect(
+          world.events.some((e) => e.k === 'hitstop' && e.ms === HITSTOP_ULTIMATE_MS),
+          `${scenario.label} ${hit.attackKind} no ultimate hitstop`,
+        ).toBe(false);
+        expect(
+          world.events.some((e) => e.k === 'fx' && e.preset === 'shockwave'),
+          `${scenario.label} ${hit.attackKind} no shockwave`,
+        ).toBe(false);
+        if (hit.attackKind === 'jab_1') {
+          expect(
+            world.events.some((e) => e.k === 'fx' && e.preset === 'star_burst'),
+            `${scenario.label} ${hit.attackKind} no star_burst`,
+          ).toBe(false);
+        }
+      }
+
+      // Once Super-Armor expires (starArmorTimer === 0 && titanTicks === 0), broken-armor
+      // lethalLaunch resumes normally on the same fighter.
+      world.events.length = 0;
+      victim.starArmorTimer = 0;
+      victim.titanTicks = 0;
+      victim.damagePct = 20;
+      victim.vx = 0;
+      victim.vy = 0;
+      victim.hitstunTicks = 0;
+      victim.victimComboResetTicks = 0;
+      victim.victimComboHitsTaken = 0;
+      victim.actionState = 'idle';
+
+      const expiredOutcome = applyCombatHit(world, createEmptyTickPhysicsEvents(), {
+        attacker,
+        victim,
+        damage: 5,
+        baseKb: 140,
+        kbScaling: 180,
+        dirX: 1,
+        dirY: -0.2,
+        attackKind: 'jab_1',
+      });
+      expect(expiredOutcome, `${scenario.label} post-expiry`).toBe('hit');
+      expect(combatRngCalls, `${scenario.label} post-expiry RNG calls`).toBe(1);
+      expect(
+        Math.hypot(victim.vx, victim.vy),
+        `${scenario.label} post-expiry lethal floor`,
+      ).toBeGreaterThanOrEqual(ARMOR_BROKEN_LETHAL_KB_FLOOR - 1);
+      expect(victim.actionState, `${scenario.label} post-expiry hitstun state`).toBe('hitstun');
+      expect(victim.hitstunTicks, `${scenario.label} post-expiry hitstun ticks`).toBe(
+        HITSTUN_MAX_TICKS,
+      );
+      expect(
+        world.events.some((e) => e.k === 'float' && e.text === 'FATAL LAUNCH!'),
+        `${scenario.label} post-expiry FATAL LAUNCH`,
+      ).toBe(true);
+      expect(
+        world.events.some((e) => e.k === 'sfx' && e.id === 'ko_cannon_blast'),
+        `${scenario.label} post-expiry ko_cannon_blast`,
+      ).toBe(true);
+      expect(
+        world.events.some((e) => e.k === 'hitstop' && e.ms === HITSTOP_ULTIMATE_MS),
+        `${scenario.label} post-expiry ultimate hitstop`,
+      ).toBe(true);
+    }
   });
 });

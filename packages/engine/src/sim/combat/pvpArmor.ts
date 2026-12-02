@@ -132,46 +132,49 @@ export function resolvePvpArmorHit(
   }
 
   if (victim.armorBroken) {
-    const chance = isHeavy ? ARMOR_BROKEN_HEAVY_LETHAL_CHANCE : ARMOR_BROKEN_LETHAL_CHANCE;
-    const roll = world.combatRng();
-    if (roll < chance) {
-      world.events.push(
-        {
-          k: 'fx',
-          preset: 'shockwave',
-          x: victim.x,
-          y: victimY,
-          color: '#EF4444',
-          count: 3,
-        },
-        {
-          k: 'fx',
-          preset: 'star_burst',
-          x: victim.x,
-          y: victimY,
-          color: '#FACC15',
-          count: 8,
-        },
-        { k: 'sfx', id: 'hit_smash', x: victim.x, y: victimY, pitch: 0.85 },
-        { k: 'sfx', id: 'ko_cannon_blast', x: victim.x, y: victimY, vol: 0.8, pitch: 1.15 },
-        { k: 'hitstop', ms: HITSTOP_ULTIMATE_MS },
-        {
-          k: 'float',
-          text: 'FATAL LAUNCH!',
-          textZh: '破甲一击击飞！',
-          x: victim.x,
-          y: victimY - victim.radius - 24,
-          color: '#EF4444',
-        },
-      );
-      emitCharacterVocalSfx(world, victim, 'char_hurt', { y: victimY });
-      pushCoalescedShake(world, 0.52, 220);
-      return {
-        kbMult: ARMOR_BROKEN_LETHAL_KB_MULT,
-        kbFloor: ARMOR_BROKEN_LETHAL_KB_FLOOR,
-        lethalLaunch: true,
-        armorJustBroke: false,
-      };
+    const hasSuperArmor = victim.starArmorTimer > 0 || victim.titanTicks > 0;
+    if (!hasSuperArmor) {
+      const chance = isHeavy ? ARMOR_BROKEN_HEAVY_LETHAL_CHANCE : ARMOR_BROKEN_LETHAL_CHANCE;
+      const roll = world.combatRng();
+      if (roll < chance) {
+        world.events.push(
+          {
+            k: 'fx',
+            preset: 'shockwave',
+            x: victim.x,
+            y: victimY,
+            color: '#EF4444',
+            count: 3,
+          },
+          {
+            k: 'fx',
+            preset: 'star_burst',
+            x: victim.x,
+            y: victimY,
+            color: '#FACC15',
+            count: 8,
+          },
+          { k: 'sfx', id: 'hit_smash', x: victim.x, y: victimY, pitch: 0.85 },
+          { k: 'sfx', id: 'ko_cannon_blast', x: victim.x, y: victimY, vol: 0.8, pitch: 1.15 },
+          { k: 'hitstop', ms: HITSTOP_ULTIMATE_MS },
+          {
+            k: 'float',
+            text: 'FATAL LAUNCH!',
+            textZh: '破甲一击击飞！',
+            x: victim.x,
+            y: victimY - victim.radius - 24,
+            color: '#EF4444',
+          },
+        );
+        emitCharacterVocalSfx(world, victim, 'char_hurt', { y: victimY });
+        pushCoalescedShake(world, 0.52, 220);
+        return {
+          kbMult: ARMOR_BROKEN_LETHAL_KB_MULT,
+          kbFloor: ARMOR_BROKEN_LETHAL_KB_FLOOR,
+          lethalLaunch: true,
+          armorJustBroke: false,
+        };
+      }
     }
 
     return {

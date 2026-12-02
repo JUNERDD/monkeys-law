@@ -53,6 +53,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { resolveBgmTrackForPhase } from '../audio/types.js';
 import { computeBlastZoneInwardNormal } from '../render/arena/particlePresetsKo.js';
 import { ArenaCamera } from '../render/arena/arenaCamera.js';
+import { LocalFeedbackController } from '../render/arena/localFeedbackFx.js';
 import { drawBeltObjectiveMarker } from '../render/arena/beltObjectiveMarker.js';
 import { resolveArenaRenderFrame } from '../render/arena/arenaCanvasLifecycle.js';
 import { ArenaSensoryState } from '../render/arena/arenaSensoryState.js';
@@ -1826,6 +1827,7 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     expect(posAimLeft.y).toBeCloseTo(posAimRight.y, 1);
 
     // Personal mode PvE fallback: when local hero is eliminated, follows nearest alive ally
+    renderer.setCameraMode('personal');
     const pveFallbackSnap = makeSnapshot({
       pveState: {
         missionId: 'ch1_crownhold_keep',
@@ -4921,5 +4923,364 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
     );
     expect(ps.particles.some((p) => p.preset === 'armor_shatter')).toBe(true);
     expect(ps.particles.some((p) => p.preset === 'sparks')).toBe(true);
+  });
+
+  it('clears stale PvP armor fields on LocalFeedbackController and suppresses wearable armor in PvE across mode switches (B3)', () => {
+    const pveState: PackedPveState = {
+      missionId: 'ch1_crownhold_keep',
+      isSideQuest: false,
+      chapterNumber: 1,
+      chapterTitle: 'Crownhold Siege',
+      chapterTitleZh: '王冠堡围城',
+      difficulty: 'normal',
+      waveIndex: 1,
+      totalWaves: 3,
+      enemiesRemaining: 2,
+      enemiesDefeatedTotal: 0,
+      objective: {
+        kind: 'elimination',
+        label: 'Clear the courtyard',
+        labelZh: '肃清庭院',
+        progress: 0,
+        target: 2,
+      },
+      activeRelicIds: [],
+      completedChapters: [],
+      completedSideQuests: [],
+      discoveredSecrets: [],
+      trueEndingUnlocked: false,
+      campaignElapsedSec: 12,
+    };
+
+    const pvpIntact = makePlayer({
+      id: 'p1',
+      fighterId: 'bramble',
+      x: 0,
+      y: 80,
+      vx: 0,
+      vy: 0,
+      actionState: 'idle',
+      armorHp: 80,
+      maxArmorHp: 80,
+      armorBroken: false,
+    });
+    const pvpBroken = makePlayer({
+      id: 'p1',
+      fighterId: 'bramble',
+      x: 0,
+      y: 80,
+      vx: 0,
+      vy: 0,
+      actionState: 'idle',
+      armorHp: 0,
+      maxArmorHp: 80,
+      armorBroken: true,
+    });
+    const pveHero = makePlayer({
+      id: 'p1',
+      fighterId: 'bramble',
+      x: 0,
+      y: 80,
+      vx: 0,
+      vy: 0,
+      actionState: 'idle',
+      team: 'heroes',
+      role: 'hero',
+      hp: 100,
+      maxHp: 100,
+    });
+    const pveHeroWithoutActorTags = makePlayer({
+      id: 'p1',
+      fighterId: 'bramble',
+      x: 0,
+      y: 80,
+      vx: 0,
+      vy: 0,
+      actionState: 'idle',
+    });
+
+    // 1) Direct LocalFeedbackController.step verification: intact & broken PvP armor never leaks into PvE
+    const kinds = ['attack', 'special', 'ultimate'] as const;
+    for (const pvpSource of [pvpIntact, pvpBroken]) {
+      for (const withClear of [false, true]) {
+        const controller = new LocalFeedbackController();
+        const springs = new MascotSpringStore();
+        for (const kind of kinds) {
+          controller.trigger(kind, 1, '#FF595E');
+          const pvpOverride = controller.step(1 / 60, pvpSource, springs);
+          expect(pvpOverride).not.toBeNull();
+          expect(pvpOverride!.maxArmorHp).toBe(80);
+          expect(pvpOverride!.armorHp).toBe(pvpSource.armorHp);
+          expect(pvpOverride!.armorBroken).toBe(pvpSource.armorBroken);
+
+          if (withClear) {
+            controller.clear();
+          }
+
+          controller.trigger(kind, 1, '#FF595E');
+          const pveOverride = controller.step(1 / 60, pveHero, springs);
+          expect(pveOverride).not.toBeNull();
+          expect(pveOverride!.armorHp).toBeUndefined();
+          expect(pveOverride!.maxArmorHp).toBeUndefined();
+          expect(pveOverride!.armorBroken).toBeUndefined();
+        }
+      }
+    }
+
+    // 2) End-to-end CanvasArenaRenderer.render verification across PvP -> PvE (with and without clearEffects)
+    const triggerRendererFeedback = (
+      renderer: CanvasArenaRenderer,
+      kind: (typeof kinds)[number],
+    ): void => {
+      if (kind === 'attack') renderer.triggerLocalAttackFeedback(1, '#FF595E');
+      else if (kind === 'special') renderer.triggerLocalSpecialFeedback(1, '#38BDF8');
+      else renderer.triggerLocalUltimateFeedback(1, '#F4C430');
+    };
+
+    const makeStyleRecordingCanvas = () => {
+      const mock = createMockCanvas();
+      const fillStyles: string[] = [];
+      const strokeStyles: string[] = [];
+      const origFill = mock.ctx.fill;
+      const origStroke = mock.ctx.stroke;
+      mock.ctx.fill = vi.fn(() => {
+        fillStyles.push(String(mock.ctx.fillStyle));
+        origFill();
+      });
+      mock.ctx.stroke = vi.fn(() => {
+        strokeStyles.push(String(mock.ctx.strokeStyle));
+        origStroke();
+      });
+      return { ...mock, fillStyles, strokeStyles };
+    };
+
+    const baseArena = makeSnapshot().arena;
+    const makePvpSnap = (hero: PackedPlayer) =>
+      makeSnapshot({
+        phase: 'ROUND_ACTIVE',
+        arena: baseArena,
+        players: [hero],
+        entities: [],
+        zones: [],
+      });
+    const makePveSnap = (hero: PackedPlayer) =>
+      makeSnapshot({
+        phase: 'ROUND_ACTIVE',
+        pveState,
+        arena: baseArena,
+        players: [hero],
+        entities: [],
+        zones: [],
+      });
+
+    for (const [label, pvpHero, expectedColor] of [
+      ['intact', pvpIntact, '#DCE6F2'],
+      ['broken', pvpBroken, '#3B2314'],
+    ] as const) {
+      for (const withClear of [false, true]) {
+        const { canvas, fillStyles, strokeStyles } = makeStyleRecordingCanvas();
+        const renderer = new CanvasArenaRenderer(canvas);
+        renderer.resize(1280, 720, 1);
+
+        // Confirm PvP local feedback actively draws wearable armor (proves non-vacuous signal)
+        fillStyles.length = 0;
+        strokeStyles.length = 0;
+        triggerRendererFeedback(renderer, 'attack');
+        renderer.render(makePvpSnap(pvpHero), 1000, 1 / 60, 'p1');
+        expect(fillStyles, `PvP ${label} armor should render`).toContain(expectedColor);
+        if (label === 'broken') {
+          expect(strokeStyles).toContain('#5C3A21');
+        }
+
+        if (withClear) {
+          renderer.clearEffects();
+        }
+
+        // Switch to PvE and trigger attack, special, and ultimate local feedback
+        for (let i = 0; i < kinds.length; i++) {
+          const kind = kinds[i]!;
+          fillStyles.length = 0;
+          strokeStyles.length = 0;
+          triggerRendererFeedback(renderer, kind);
+          renderer.render(makePveSnap(pveHero), 1200 + i * 250, 1 / 60, 'p1');
+          expect(fillStyles).not.toContain('#DCE6F2');
+          expect(fillStyles).not.toContain('#3B2314');
+          expect(strokeStyles).not.toContain('#5C3A21');
+        }
+      }
+    }
+
+    // 3) Defense-in-depth mascotLayer guard: even if a PvE player carries armor fields, PvE/campaign never renders armor
+    const { ctx, drawOps, fillStyles, strokeStyles } = makeStyleRecordingCanvas();
+    const springs = new MascotSpringStore();
+    const theme = resolveMapTheme('crownhold_keep');
+    const taintedPveActor = { ...pveHero, armorHp: 80, maxArmorHp: 80, armorBroken: false };
+    const taintedCampaignHero = {
+      ...pveHeroWithoutActorTags,
+      armorHp: 0,
+      maxArmorHp: 80,
+      armorBroken: true,
+    };
+
+    drawOps.length = 0;
+    fillStyles.length = 0;
+    strokeStyles.length = 0;
+    drawPlayersLayer(
+      ctx as unknown as CanvasRenderingContext2D,
+      [pveHero],
+      baseArena,
+      springs,
+      2000,
+      null,
+      undefined,
+      theme,
+    );
+    const cleanPveActorOps = drawOps.length;
+
+    drawOps.length = 0;
+    fillStyles.length = 0;
+    strokeStyles.length = 0;
+    drawPlayersLayer(
+      ctx as unknown as CanvasRenderingContext2D,
+      [taintedPveActor],
+      baseArena,
+      springs,
+      2000,
+      null,
+      undefined,
+      theme,
+    );
+    expect(drawOps.length).toBe(cleanPveActorOps);
+    expect(fillStyles).not.toContain('#DCE6F2');
+
+    const cleanCampaignCtx = makeStyleRecordingCanvas();
+    drawPlayersLayer(
+      cleanCampaignCtx.ctx as unknown as CanvasRenderingContext2D,
+      [pveHeroWithoutActorTags],
+      baseArena,
+      springs,
+      2000,
+      null,
+      undefined,
+      theme,
+      undefined,
+      false,
+      false,
+      pveState,
+    );
+    const cleanCampaignOps = cleanCampaignCtx.drawOps.length;
+
+    const taintedCampaignCtx = makeStyleRecordingCanvas();
+    drawPlayersLayer(
+      taintedCampaignCtx.ctx as unknown as CanvasRenderingContext2D,
+      [taintedCampaignHero],
+      baseArena,
+      springs,
+      2000,
+      null,
+      undefined,
+      theme,
+      undefined,
+      false,
+      false,
+      pveState,
+    );
+    expect(taintedCampaignCtx.drawOps.length).toBe(cleanCampaignOps);
+    expect(taintedCampaignCtx.fillStyles).not.toContain('#3B2314');
+    expect(taintedCampaignCtx.strokeStyles).not.toContain('#5C3A21');
+  });
+
+  it('suppresses broken ghosts for permanently collapsed non-destructible platforms inside collapseBounds while preserving destructible ghosts inside safe zone (B4)', () => {
+    const { ctx, drawOps } = createMockCanvas();
+    const theme = resolveMapTheme('astral_colosseum');
+    const collapseBounds = { left: -480, right: 480, top: -280, bottom: 280 };
+
+    const makeBrokenPlatform = (overrides: Partial<PackedPlatform>): PackedPlatform => ({
+      id: 'plat_test',
+      x: -120,
+      y: 80,
+      w: 160,
+      h: 24,
+      vx: 0,
+      vy: 0,
+      passThrough: false,
+      kind: 'moving',
+      state: 'broken',
+      ...overrides,
+    });
+
+    // (a) Non-destructible collapsed platforms inside collapseBounds emit ZERO ghost draw operations
+    for (const kind of [
+      'moving',
+      'solid',
+      'passthrough',
+      'conveyor',
+      'spring',
+      'bumper',
+    ] as const) {
+      drawOps.length = 0;
+      drawPlatformsLayer(
+        ctx as unknown as CanvasRenderingContext2D,
+        [makeBrokenPlatform({ id: `collapsed_${kind}`, kind })],
+        theme,
+        3000,
+        undefined,
+        1,
+        2,
+        true,
+        null,
+        false,
+        collapseBounds,
+      );
+      expect(drawOps.length, `broken non-destructible ${kind} inside collapseBounds`).toBe(0);
+    }
+
+    // (b) Broken destructible/crumbling platforms inside collapseBounds still draw broken ghosts
+    const destructibleInside: PackedPlatform[] = [
+      makeBrokenPlatform({ id: 'dest_floor', kind: 'breakable_floor', destructible: true }),
+      makeBrokenPlatform({ id: 'dest_wall', kind: 'breakable_wall', w: 28, h: 110 }),
+      makeBrokenPlatform({ id: 'dest_crumble', kind: 'crumbling' }),
+      makeBrokenPlatform({ id: 'dest_solid_flag', kind: 'solid', destructible: true }),
+      makeBrokenPlatform({ id: 'dest_moving_flag', kind: 'moving', destructible: true }),
+    ];
+    for (const plat of destructibleInside) {
+      drawOps.length = 0;
+      drawPlatformsLayer(
+        ctx as unknown as CanvasRenderingContext2D,
+        [plat],
+        theme,
+        3000,
+        undefined,
+        1,
+        2,
+        true,
+        null,
+        false,
+        collapseBounds,
+      );
+      expect(
+        drawOps.length,
+        `broken destructible ${plat.id} inside collapseBounds`,
+      ).toBeGreaterThan(0);
+    }
+
+    // (c) Broken destructible/crumbling platforms swallowed outside collapseBounds are suppressed
+    for (const plat of destructibleInside) {
+      drawOps.length = 0;
+      drawPlatformsLayer(
+        ctx as unknown as CanvasRenderingContext2D,
+        [{ ...plat, id: `${plat.id}_out`, x: -720 }],
+        theme,
+        3000,
+        undefined,
+        1,
+        2,
+        true,
+        null,
+        false,
+        collapseBounds,
+      );
+      expect(drawOps.length, `broken destructible ${plat.id} outside collapseBounds`).toBe(0);
+    }
   });
 });
