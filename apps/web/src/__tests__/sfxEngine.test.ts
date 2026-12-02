@@ -469,7 +469,9 @@ describe('SfxEngine (Arena SFX + Gemini BGM + Bilingual Referee Announcer)', () 
     });
 
     it('switches between EN and ZH announcer audio paths for playable callouts via setLocale()', () => {
-      expect(ANNOUNCER_VOICE_IDS).toHaveLength(23);
+      expect(ANNOUNCER_VOICE_IDS).toHaveLength(25);
+      expect(ANNOUNCER_VOICE_IDS).toContain('announce_stage_collapse');
+      expect(ANNOUNCER_VOICE_IDS).toContain('announce_armor_break');
       expect(ANNOUNCER_VOICE_IDS).toContain('announce_combo');
       expect(ANNOUNCER_VOICE_IDS).toContain('announce_ultimate');
       expect(ANNOUNCER_VOICE_IDS).toContain('announce_event');

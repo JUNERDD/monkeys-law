@@ -122,3 +122,93 @@ export function drawRisingSoulWisp(
   ctx.lineWidth = 2.0;
   ctx.stroke();
 }
+
+/**
+ * Buckled, cel-inked forged metallic breastplate & pauldron shards burst outward on `armor_shatter`.
+ */
+export function drawArmorShatterPiece(
+  ctx: CanvasRenderingContext2D,
+  p: Particle,
+  _progress: number,
+  alpha: number,
+): void {
+  const r = p.size * 0.72;
+  ctx.globalAlpha = clamp(alpha, 0, 1);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 2.2;
+
+  if (p.variant % 2 === 0) {
+    // Curved buckled shoulder pauldron shell
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.moveTo(-r, r * 0.25);
+    ctx.quadraticCurveTo(-r * 0.45, -r * 0.92, r * 0.55, -r * 0.55);
+    ctx.lineTo(r * 0.92, r * 0.18);
+    ctx.lineTo(r * 0.32, r * 0.42);
+    ctx.lineTo(r * 0.05, r * 0.08);
+    ctx.quadraticCurveTo(-r * 0.48, r * 0.52, -r, r * 0.25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner specular highlight & gold rivet
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.45, -r * 0.35);
+    ctx.quadraticCurveTo(r * 0.1, -r * 0.52, r * 0.46, -r * 0.22);
+    ctx.stroke();
+
+    ctx.fillStyle = '#F4C430';
+    ctx.strokeStyle = CEL_INK;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(-r * 0.42, r * 0.08, Math.max(1.5, r * 0.16), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    return;
+  }
+
+  // Jagged fractured metallic breastplate shard with 2-tone bevel
+  ctx.fillStyle = p.color;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.96, -r * 0.38);
+  ctx.lineTo(-r * 0.12, -r * 0.94);
+  ctx.lineTo(r * 0.88, -r * 0.42);
+  ctx.lineTo(r * 0.62, r * 0.74);
+  ctx.lineTo(-r * 0.14, r * 0.44);
+  ctx.lineTo(-r * 0.72, r * 0.68);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#475569';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.86, r * 0.08);
+  ctx.lineTo(r * 0.74, r * 0.12);
+  ctx.lineTo(r * 0.62, r * 0.74);
+  ctx.lineTo(-r * 0.14, r * 0.44);
+  ctx.lineTo(-r * 0.72, r * 0.68);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.96, -r * 0.38);
+  ctx.lineTo(-r * 0.12, -r * 0.94);
+  ctx.lineTo(r * 0.88, -r * 0.42);
+  ctx.lineTo(r * 0.62, r * 0.74);
+  ctx.lineTo(-r * 0.14, r * 0.44);
+  ctx.lineTo(-r * 0.72, r * 0.68);
+  ctx.closePath();
+  ctx.stroke();
+
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.42, -r * 0.38);
+  ctx.lineTo(r * 0.36, -r * 0.24);
+  ctx.stroke();
+}

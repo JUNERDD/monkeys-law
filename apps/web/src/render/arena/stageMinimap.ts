@@ -2,6 +2,7 @@ import { clamp } from '@monkeys-law/shared';
 import type { GamePhase, PackedArena, PackedPlayer, PackedPveState } from '@monkeys-law/shared';
 import { CANVAS_GOLD, CANVAS_INK } from '../arenaTheme.js';
 import type { ArenaCamera } from './arenaCamera.js';
+import { drawMinimapCollapseSafeZone } from './collapseZoneDraw.js';
 import { canRenderStageMinimap, resolveStageMinimapLayout } from './minimapLayout.js';
 
 export { canRenderStageMinimap };
@@ -259,6 +260,8 @@ export function drawStageMinimap(
   ctx.strokeStyle = 'rgba(244, 196, 48, 0.58)';
   ctx.lineWidth = 1.25;
   ctx.strokeRect(camLeft, camTop, Math.max(4, camRight - camLeft), Math.max(4, camBottom - camTop));
+
+  drawMinimapCollapseSafeZone(ctx, arena, x0, y0, mapW, mapH, pad, invBzW, invBzH);
 
   for (const p of players) {
     if (p.lifecycle !== 'ALIVE') continue;

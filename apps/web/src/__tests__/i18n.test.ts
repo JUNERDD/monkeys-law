@@ -272,6 +272,14 @@ describe('i18n locale detection, persistence, and catalog completeness', () => {
       expect(msg.phaseBanners.skill2Short.length).toBeGreaterThan(0);
       expect(msg.phaseBanners.skill3Short.length).toBeGreaterThan(0);
       expect(msg.phaseBanners.ultShort.length).toBeGreaterThan(0);
+      expect(msg.phaseBanners.stageCollapse(42)).toContain('42%');
+      expect(msg.phaseBanners.stageCollapseSub.length).toBeGreaterThan(0);
+      expect(msg.phaseBanners.armorLabel(64, 80)).toContain('64/80');
+      expect(msg.phaseBanners.armorShort(64, 80)).toContain('64/80');
+      expect(msg.phaseBanners.armorBroken.length).toBeGreaterThan(0);
+      expect(msg.phaseBanners.armorBrokenShort.length).toBeGreaterThan(0);
+      expect(msg.phaseBanners.armorAria(64, 80, false).length).toBeGreaterThan(0);
+      expect(msg.phaseBanners.armorAria(0, 80, true).length).toBeGreaterThan(0);
 
       expect(msg.transport.invalidMessage.length).toBeGreaterThan(0);
       expect(msg.transport.connectionClosed.length).toBeGreaterThan(0);

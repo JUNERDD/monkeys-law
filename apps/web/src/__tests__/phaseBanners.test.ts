@@ -107,6 +107,7 @@ function renderPhaseBanners(
   options: {
     readonly phase?: GamePhase;
     readonly phaseTimeLeftSec?: number;
+    readonly collapseProgress?: number;
     readonly packedPlayers: readonly PackedPlayer[];
     readonly arenaEvents?: readonly PackedArenaEvent[];
     readonly pveState?: PackedPveState | null;
@@ -127,6 +128,9 @@ function renderPhaseBanners(
       totalRounds: 5,
       shrinkWarning: false,
       suddenDeath: false,
+      ...(options.collapseProgress !== undefined
+        ? { collapseProgress: options.collapseProgress }
+        : {}),
       maxStocks: 3,
       activeMapId: 'astral_colosseum',
       localPlayer,
@@ -599,6 +603,8 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
       packedPlayers: [hero],
     });
     expect(pvpIntro).toContain('va-text-countdown');
+    expect(pvpIntro).toContain('data-testid="pvp-timer-shield"');
+    expect(pvpIntro).toContain('>2s<');
     expect(pvpIntro).toContain('Round 2/5');
 
     const pvpActiveEn = renderPhaseBanners('en', {
@@ -609,7 +615,18 @@ describe('PhaseBanners HUD SSR verification (en & zh-CN)', () => {
       pveState: null,
     });
     expect(pvpActiveEn).toContain('Round 2/5');
-    expect(pvpActiveEn).toContain('>42s<');
+    expect(pvpActiveEn).not.toContain('data-testid="pvp-timer-shield"');
+    expect(pvpActiveEn).not.toContain('>42s<');
+
+    const pvpRoundEndEn = renderPhaseBanners('en', {
+      phase: 'ROUND_END',
+      phaseTimeLeftSec: 5,
+      packedPlayers: [hero],
+      localPlayerId: 'h1',
+      pveState: null,
+    });
+    expect(pvpRoundEndEn).toContain('data-testid="pvp-timer-shield"');
+    expect(pvpRoundEndEn).toContain('>5s<');
   });
 
   it('renders compact single-button camera cycle pills in combat HUD and lobby rail and cycles personal -> global -> auto -> personal', () => {
@@ -1203,8 +1220,16 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
 
     expect(pvpHtml).toContain('data-testid="pvp-standings-crest"');
     expect(pvpHtml).toContain('data-testid="pvp-match-banner"');
-    expect(pvpHtml).toContain('data-testid="pvp-timer-shield"');
-    expect(pvpHtml).toContain('>73s<');
+    expect(pvpHtml).not.toContain('data-testid="pvp-timer-shield"');
+    expect(pvpHtml).not.toContain('>73s<');
+    const pvpIntroTimerHtml = renderPhaseBanners('en', {
+      phase: 'ROUND_INTRO',
+      packedPlayers: [local, rival],
+      localPlayerId: 'p1',
+      phaseTimeLeftSec: 73,
+    });
+    expect(pvpIntroTimerHtml).toContain('data-testid="pvp-timer-shield"');
+    expect(pvpIntroTimerHtml).toContain('>73s<');
     expect(pvpHtml).toContain('data-testid="pvp-fighter-dock"');
     expect(pvpHtml).toContain('pt-7');
     expect(pvpHtml).toContain('overflow-x-auto');
@@ -1315,5 +1340,112 @@ describe('Unified Belt-Scroll PvE HUD, Single Toast Cap, Arcade Combo & Collapsi
       }),
     );
     expect(mapStripZh).toContain('向右滚动舞台');
+  });
+
+  it('renders bilingual Stage Collapse hazard pill & danger plaque during PvP collapse and updates HeroDockArmorBar + heroHudSignature on armor changes', () => {
+    const intact = makePackedPlayer({
+      id: 'p1',
+      name: 'Bramble',
+      armorHp: 64,
+      maxArmorHp: 80,
+      armorBroken: false,
+    });
+    const broken = makePackedPlayer({
+      id: 'p2',
+      name: 'Volt',
+      armorHp: 0,
+      maxArmorHp: 80,
+      armorBroken: true,
+    });
+    const eliminated = makePackedPlayer({
+      id: 'p3',
+      name: 'Fallen',
+      lifecycle: 'ELIMINATED',
+      armorHp: 40,
+      maxArmorHp: 80,
+      armorBroken: false,
+    });
+
+    const collapseEn = renderPhaseBanners('en', {
+      phase: 'ROUND_ACTIVE',
+      collapseProgress: 0.42,
+      packedPlayers: [intact, broken, eliminated],
+      localPlayerId: 'p1',
+      pveState: null,
+    });
+    expect(collapseEn).toContain('data-testid="pvp-collapse-banner"');
+    expect(collapseEn).toContain('STAGE COLLAPSE · 42%');
+    expect(collapseEn).toContain('ABYSSAL MIASMA CLOSING IN');
+    expect(collapseEn).toContain('va-crest-plaque-danger');
+    expect(collapseEn).not.toContain('data-testid="pvp-timer-shield"');
+    expect(collapseEn).toContain('data-testid="pvp-armor-bar-p1"');
+    expect(collapseEn).toContain('data-armor-state="intact"');
+    expect(collapseEn).toContain('ARMOR 64/80');
+    expect(collapseEn).toContain('data-testid="pvp-armor-bar-p2"');
+    expect(collapseEn).toContain('data-armor-state="broken"');
+    expect(collapseEn).toContain('ARMOR BROKEN · KO DANGER');
+    expect(collapseEn).not.toContain('data-testid="pvp-armor-bar-p3"');
+
+    const collapseZh = renderPhaseBanners('zh-CN', {
+      phase: 'ROUND_ACTIVE',
+      collapseProgress: 0.42,
+      packedPlayers: [intact, broken],
+      localPlayerId: 'p1',
+      pveState: null,
+    });
+    expect(collapseZh).toContain('地图塌陷 · 42%');
+    expect(collapseZh).toContain('护甲 64/80');
+    expect(collapseZh).toContain('破甲危局！一击击飞');
+
+    // PvE never renders PvP collapse banner or PvP armor bar
+    const pveHtml = renderPhaseBanners('en', {
+      phase: 'ROUND_ACTIVE',
+      collapseProgress: 0.65,
+      packedPlayers: [intact],
+      localPlayerId: 'p1',
+      pveState: {
+        missionId: 'ch1_crownhold_keep',
+        isSideQuest: false,
+        chapterNumber: 1,
+        chapterTitle: 'Siege',
+        chapterTitleZh: '围攻',
+        difficulty: 'normal',
+        waveIndex: 1,
+        totalWaves: 3,
+        enemiesRemaining: 2,
+        enemiesDefeatedTotal: 0,
+        partyGold: 0,
+        activeRelicIds: [],
+        completedChapters: [],
+        completedSideQuests: [],
+        discoveredSecrets: [],
+        trueEndingUnlocked: false,
+        campaignElapsedSec: 10,
+      },
+    });
+    expect(pveHtml).not.toContain('data-testid="pvp-collapse-banner"');
+    expect(pveHtml).not.toContain('data-testid="pvp-armor-bar-p1"');
+
+    // heroHudSignature memo invalidation on armorHp, maxArmorHp, and armorBroken changes
+    const cardBase = {
+      player: intact,
+      resolvedLocalId: 'p1',
+      isPveActive: false,
+      topScore: 1,
+      maxStocks: 3,
+    };
+    expect(areHeroDockCardPropsEqual(cardBase, { ...cardBase, player: { ...intact } })).toBe(true);
+    expect(
+      areHeroDockCardPropsEqual(cardBase, { ...cardBase, player: { ...intact, armorHp: 50 } }),
+    ).toBe(false);
+    expect(
+      areHeroDockCardPropsEqual(cardBase, { ...cardBase, player: { ...intact, maxArmorHp: 100 } }),
+    ).toBe(false);
+    expect(
+      areHeroDockCardPropsEqual(cardBase, {
+        ...cardBase,
+        player: { ...intact, armorBroken: true },
+      }),
+    ).toBe(false);
   });
 });

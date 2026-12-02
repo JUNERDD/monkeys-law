@@ -146,4 +146,27 @@ describe('non-scrolling combat hero dock', () => {
     expect(html).toContain('4 HIT');
     expect(html).not.toContain('va-hero-dock-plaque');
   });
+
+  it('renders sculpted cel-inked armor plate segments in PvP dock (intact vs shattered) and omits them in PvE', () => {
+    const intactPvp = renderWithLocale(
+      'en',
+      dock({ armorHp: 48, maxArmorHp: 80, armorBroken: false }, false),
+    );
+    expect(intactPvp).toContain('data-testid="pvp-armor-bar-p1"');
+    expect(intactPvp).toContain('data-armor-state="intact"');
+    expect(intactPvp).toContain('ARMOR 48/80');
+
+    const brokenPvp = renderWithLocale(
+      'zh-CN',
+      dock({ armorHp: 0, maxArmorHp: 80, armorBroken: true }, false),
+    );
+    expect(brokenPvp).toContain('data-armor-state="broken"');
+    expect(brokenPvp).toContain('破甲危局！一击击飞');
+
+    const pve = renderWithLocale(
+      'en',
+      dock({ armorHp: 48, maxArmorHp: 80, armorBroken: false }, true),
+    );
+    expect(pve).not.toContain('data-testid="pvp-armor-bar-p1"');
+  });
 });

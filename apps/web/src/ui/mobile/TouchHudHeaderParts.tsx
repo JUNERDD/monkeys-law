@@ -82,6 +82,10 @@ export function TouchPvpCombatStrip({
   const displayStocks = Math.min(Math.max(maxStocks, localStocks), 5);
   const ultPct = Math.min(100, Math.max(0, Math.round(local.ultimateCharge ?? 0)));
   const ultReady = ultPct >= 100 && !localEliminated;
+  const hasLocalArmor = !localEliminated && local.maxArmorHp !== undefined && local.maxArmorHp > 0;
+  const localArmorMax = hasLocalArmor ? local.maxArmorHp! : 0;
+  const localArmorHp = hasLocalArmor ? Math.max(0, Math.min(localArmorMax, local.armorHp ?? 0)) : 0;
+  const localArmorBroken = hasLocalArmor && (local.armorBroken === true || localArmorHp <= 0);
 
   const heldWeapon = local.heldItem ? WEAPON_BY_ID[local.heldItem] : null;
   const weaponName = local.heldItem ? messages.items[local.heldItem] : '';
@@ -134,6 +138,35 @@ export function TouchPvpCombatStrip({
             );
           })}
         </div>
+
+        {/* Compact PvP Armor Status Pill */}
+        {hasLocalArmor && (
+          <span
+            data-testid="touch-hud-armor-badge"
+            data-armor-state={localArmorBroken ? 'broken' : 'intact'}
+            aria-label={messages.phaseBanners.armorAria(
+              localArmorHp,
+              localArmorMax,
+              localArmorBroken,
+            )}
+            className={`inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[5px] border-[1.5px] border-[#181412] px-1 py-[1px] text-[8.5px] font-black leading-none tabular-nums min-[480px]:text-[9px] ${
+              localArmorBroken
+                ? 'animate-pulse bg-[#7F1D1D] text-[#FFE4E6]'
+                : 'bg-[#0e222b] text-[#7DD3FC]'
+            }`}
+          >
+            <ArenaIcon
+              name={localArmorBroken ? 'alert' : 'shield'}
+              size={9}
+              className={localArmorBroken ? 'shrink-0 text-[#FDE047]' : 'shrink-0 text-[#F4C430]'}
+            />
+            <span>
+              {localArmorBroken
+                ? messages.phaseBanners.armorBrokenShort
+                : messages.phaseBanners.armorShort(localArmorHp, localArmorMax)}
+            </span>
+          </span>
+        )}
 
         {/* 0-99% / 100% Ultimate Charge Badge */}
         <span
@@ -210,6 +243,16 @@ export function TouchPvpCombatStrip({
               {opp.name}
             </span>
             <span className={`shrink-0 tabular-nums ${getDamageToneClass(oppDmg)}`}>{oppDmg}%</span>
+            {!oppElim && opp.armorBroken === true && (
+              <span
+                data-testid={`touch-hud-opponent-armor-broken-${opp.id}`}
+                title={messages.phaseBanners.armorBroken}
+                aria-label={messages.phaseBanners.armorBroken}
+                className="inline-flex h-3.5 w-3.5 shrink-0 animate-pulse items-center justify-center rounded-full border border-[#181412] bg-[#DC2626] text-[8.5px] font-black leading-none text-[#FEF08A]"
+              >
+                !
+              </span>
+            )}
             <span
               aria-label={messages.phaseBanners.stocksAria(opp.stocks)}
               className="shrink-0 tabular-nums text-[9px] text-[#94A3B8]"

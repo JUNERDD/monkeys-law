@@ -38,6 +38,7 @@ export interface PhaseBannersProps {
   readonly totalRounds: number;
   readonly shrinkWarning: boolean;
   readonly suddenDeath?: boolean;
+  readonly collapseProgress?: number;
   readonly maxStocks?: number;
   readonly activeMapId?: MapId;
   readonly localPlayer: PackedPlayer | null;
@@ -80,6 +81,7 @@ function PhaseBannersInner({
   totalRounds,
   shrinkWarning,
   suddenDeath = false,
+  collapseProgress,
   maxStocks = 3,
   activeMapId,
   localPlayer,
@@ -187,6 +189,7 @@ function PhaseBannersInner({
           totalRounds={totalRounds}
           shrinkWarning={shrinkWarning}
           suddenDeath={suddenDeath}
+          {...(collapseProgress !== undefined ? { collapseProgress } : {})}
           maxStocks={maxStocks}
           isPveActive={isPveActive}
           isBeltScrollHud={isBeltScrollHud}
@@ -223,6 +226,7 @@ function PhaseBannersInner({
         totalRounds={totalRounds}
         shrinkWarning={shrinkWarning}
         suddenDeath={suddenDeath}
+        {...(collapseProgress !== undefined ? { collapseProgress } : {})}
         isPveActive={isPveActive}
         isBeltScrollHud={isBeltScrollHud}
         isMatchActivePhase={isMatchActivePhase}
@@ -251,6 +255,7 @@ function PhaseBannersInner({
         isMatchActivePhase={isMatchActivePhase}
         hasActiveBoss={Boolean(activeBoss)}
         suddenDeath={suddenDeath}
+        {...(collapseProgress !== undefined ? { collapseProgress } : {})}
         pveState={pveState}
         localPlayer={localPlayer}
         heroDockPlayers={heroDockPlayers}

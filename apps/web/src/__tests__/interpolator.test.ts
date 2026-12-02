@@ -917,4 +917,53 @@ describe('SnapshotInterpolator (Arena Side-View)', () => {
       expect(est.getJitterMs()).toBe(4);
     });
   });
+
+  it('smoothly interpolates collapseBounds and collapseProgress on sameMap and snaps across mapId changes', () => {
+    const interp = new SnapshotInterpolator(16, 75);
+    const s1 = makeSnapshot(1, [makePlayer()], {
+      arena: {
+        ...makeSnapshot(1, [makePlayer()]).arena,
+        mapId: 'crownhold_keep',
+        collapseBounds: { left: -1200, right: 1200, top: -600, bottom: 600 },
+        collapseProgress: 0.2,
+      },
+    });
+    const s2 = makeSnapshot(2, [makePlayer()], {
+      arena: {
+        ...s1.arena,
+        collapseBounds: { left: -800, right: 800, top: -400, bottom: 400 },
+        collapseProgress: 0.6,
+      },
+    });
+    interp.push(s1, 1000);
+    interp.push(s2, 1100);
+
+    const mid = interp.sample(1125);
+    expect(mid?.alpha).toBeCloseTo(0.5, 5);
+    expect(mid?.snapshot.arena.collapseBounds).toEqual({
+      left: -1000,
+      right: 1000,
+      top: -500,
+      bottom: 500,
+    });
+    expect(mid?.snapshot.arena.collapseProgress).toBeCloseTo(0.4, 5);
+
+    const s3 = makeSnapshot(3, [makePlayer()], {
+      arena: {
+        ...s2.arena,
+        mapId: 'magma_foundry',
+        collapseBounds: { left: -500, right: 500, top: -250, bottom: 350 },
+        collapseProgress: 0.9,
+      },
+    });
+    interp.push(s3, 1200);
+    const mapSwitch = interp.sample(1225);
+    expect(mapSwitch?.snapshot.arena.collapseBounds).toEqual({
+      left: -500,
+      right: 500,
+      top: -250,
+      bottom: 350,
+    });
+    expect(mapSwitch?.snapshot.arena.collapseProgress).toBeCloseTo(0.9, 5);
+  });
 });

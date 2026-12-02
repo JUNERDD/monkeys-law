@@ -938,4 +938,93 @@ describe('Mode-Aware TouchHudHeader, Activation Gate, TopRuleBar Coordination & 
       cleanup();
     }
   });
+
+  it('hides touch timer seconds in PvP ROUND_ACTIVE, shows compact collapse chip, and displays local/opponent armor status pills', () => {
+    const cleanup = stubViewport({ width: 667, height: 375, coarse: true });
+    try {
+      const localIntact = makePlayer({
+        id: 'p1',
+        name: 'Alice',
+        armorHp: 64,
+        maxArmorHp: 80,
+        armorBroken: false,
+      });
+      const oppBroken = makePlayer({
+        id: 'p2',
+        name: 'Bob',
+        armorHp: 0,
+        maxArmorHp: 80,
+        armorBroken: true,
+      });
+
+      const activeHtml = renderWithLocale(
+        'en',
+        createElement(PhaseBanners, {
+          phase: 'ROUND_ACTIVE',
+          phaseTimeLeftSec: 55,
+          round: 2,
+          totalRounds: 5,
+          shrinkWarning: false,
+          suddenDeath: false,
+          collapseProgress: 0.65,
+          localPlayer: localIntact,
+          localPlayerId: 'p1',
+          players: [localIntact, oppBroken],
+          packedPlayers: [localIntact, oppBroken],
+          arenaEvents: [],
+          toasts: [],
+          wishSlots: [],
+          connectionState: 'connected',
+          errorBanner: null,
+          muted: false,
+          musicMuted: false,
+          inputMode: 'touch',
+          onToggleMute: () => {},
+          onToggleMusic: () => {},
+          onDismissError: () => {},
+        }),
+      );
+      expect(activeHtml).toContain('data-testid="touch-hud-timer"');
+      expect(activeHtml).not.toContain('>55s<');
+      expect(activeHtml).toContain('data-testid="compact-collapse-chip"');
+      expect(activeHtml).toContain('STAGE COLLAPSE · 65%');
+      expect(activeHtml).toContain('data-testid="touch-hud-armor-badge"');
+      expect(activeHtml).toContain('data-armor-state="intact"');
+      expect(activeHtml).toContain('ARM 64/80');
+      expect(activeHtml).toContain('data-testid="touch-hud-opponent-armor-broken-p2"');
+
+      const brokenLocal = { ...localIntact, armorHp: 0, armorBroken: true };
+      const introBrokenHtml = renderWithLocale(
+        'zh-CN',
+        createElement(PhaseBanners, {
+          phase: 'ROUND_INTRO',
+          phaseTimeLeftSec: 3,
+          round: 2,
+          totalRounds: 5,
+          shrinkWarning: false,
+          suddenDeath: false,
+          localPlayer: brokenLocal,
+          localPlayerId: 'p1',
+          players: [brokenLocal],
+          packedPlayers: [brokenLocal],
+          arenaEvents: [],
+          toasts: [],
+          wishSlots: [],
+          connectionState: 'connected',
+          errorBanner: null,
+          muted: false,
+          musicMuted: false,
+          inputMode: 'touch',
+          onToggleMute: () => {},
+          onToggleMusic: () => {},
+          onDismissError: () => {},
+        }),
+      );
+      expect(introBrokenHtml).toContain('3秒');
+      expect(introBrokenHtml).toContain('data-armor-state="broken"');
+      expect(introBrokenHtml).toContain('破甲!');
+    } finally {
+      cleanup();
+    }
+  });
 });

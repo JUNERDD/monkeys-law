@@ -1,5 +1,6 @@
 import { getWalkableTownStage } from '@monkeys-law/shared';
 import type { PackedPlayer, ServerSnapshot } from '@monkeys-law/shared';
+import { resolveMapTheme } from '../arenaTheme.js';
 import { StageCutsceneCameraController } from '../cutscene/stageCutsceneCamera.js';
 import { drawActiveCutsceneTransforms } from '../cutscene/stageGlitchOverlay.js';
 import { drawCutsceneSpeechBalloons } from '../cutscene/stageSpeechBubbles.js';
@@ -13,20 +14,23 @@ import {
 import { drawWalkableTownNpcBarks, drawWalkableTownNpcs } from '../town/townNpcLayer.js';
 import { drawWalkableTownProps } from '../town/townPropsLayer.js';
 import type { ArenaCamera } from './arenaCamera.js';
+import { CollapseRuinPool } from './collapseRuinPool.js';
 import type { WorldBounds } from './types.js';
 
 /**
- * Coordinates M1 live 60fps Canvas cutscenes (camera cues, speech balloons, stage transforms)
- * and M3 walkable 2.5D sanctuary town layers (cached backdrops, props, NPCs, cutaway facades)
+ * Coordinates M1 live 60fps Canvas cutscenes (camera cues, speech balloons, stage transforms),
+ * M3 walkable 2.5D sanctuary town layers, and tumbling stage-collapse ruin chunks
  * while keeping `arenaRenderer.ts` strictly below the 350-line cap.
  */
 export class ArenaLoreLayers {
   readonly cutsceneCamera = new StageCutsceneCameraController();
   readonly townCutaways = new TownCutawayState();
+  readonly collapseRuins = new CollapseRuinPool();
 
   reset(): void {
     this.cutsceneCamera.reset();
     this.townCutaways.reset();
+    this.collapseRuins.clear();
     clearSecondarySpringPool();
   }
 
@@ -38,6 +42,13 @@ export class ArenaLoreLayers {
     isAttractMode: boolean,
     reducedMotion = false,
   ): void {
+    this.collapseRuins.observeAndStep(
+      frame.arena,
+      frame.round,
+      dtSec,
+      resolveMapTheme(frame.arena.mapId),
+      reducedMotion,
+    );
     if (isAttractMode) return;
     this.cutsceneCamera.stepAndApply(camera, frame, dtSec, reducedMotion);
     const pve = frame.pveState;

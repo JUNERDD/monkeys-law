@@ -4,7 +4,6 @@ import type {
   PackedArenaEvent,
   PackedPlayer,
   PackedPveState,
-  PveObjectiveSnapshot,
 } from '@monkeys-law/shared';
 import { memo } from 'react';
 import type { JSX } from 'react';
@@ -22,24 +21,18 @@ import { ArcadeComboBadge } from './ArcadeComboBadge.js';
 import { CombatAlertCompactTicker } from './CombatAlertCompactTicker.js';
 import { ArenaEventProgress } from './ArenaEventProgress.js';
 import { GoArrowBanner } from './GoArrowBanner.js';
-import type { RoadObjectiveDirection } from './GoArrowBanner.js';
 import { PveEventNotice } from './PveEventNotice.js';
-import { TONE_META, computeTopAlertOffsetClass, pickVisibleToast } from './combatAlertHelpers.js';
+import { StageCollapseBanner } from './StageCollapseBanner.js';
+import {
+  TONE_META,
+  computeTopAlertOffsetClass,
+  formatCollapsePct,
+  getRoadObjectiveDirection,
+  pickVisibleToast,
+} from './combatAlertHelpers.js';
 import type { AnnouncementToast } from './combatAlertHelpers.js';
 
 export type { AnnouncementToast };
-
-function getRoadObjectiveDirection(
-  objective: PveObjectiveSnapshot,
-  localPlayer: PackedPlayer | null,
-): RoadObjectiveDirection | undefined {
-  if (!localPlayer || objective.focusX === undefined) return undefined;
-  const dx = objective.focusX - localPlayer.x;
-  const dz = objective.focusZ === undefined ? 0 : objective.focusZ - (localPlayer.z ?? 0);
-  if (Math.abs(dx) < 120 && Math.abs(dz) > 32) return dz < 0 ? 'up' : 'down';
-  if (Math.abs(dx) > 65) return dx < 0 ? 'left' : 'right';
-  return undefined;
-}
 
 export interface CombatAlertOverlaysProps {
   readonly phase: GamePhase;
@@ -47,7 +40,8 @@ export interface CombatAlertOverlaysProps {
   readonly isBeltScrollHud?: boolean;
   readonly isMatchActivePhase: boolean;
   readonly hasActiveBoss: boolean;
-  readonly suddenDeath: boolean;
+  readonly suddenDeath?: boolean;
+  readonly collapseProgress?: number;
   readonly pveState: PackedPveState | null;
   readonly localPlayer?: PackedPlayer | null;
   readonly heroDockPlayers?: readonly PackedPlayer[];
@@ -65,7 +59,8 @@ function CombatAlertOverlaysInner({
   isBeltScrollHud = false,
   isMatchActivePhase,
   hasActiveBoss,
-  suddenDeath,
+  suddenDeath = false,
+  collapseProgress,
   pveState,
   localPlayer = null,
   heroDockPlayers,
@@ -78,6 +73,13 @@ function CombatAlertOverlaysInner({
 }: CombatAlertOverlaysProps): JSX.Element {
   const { locale, messages } = useI18n();
   const { viewportHeight, isCompactViewport } = useDeviceCapabilities();
+  const collapseActive =
+    !isPveActive &&
+    phase === 'ROUND_ACTIVE' &&
+    collapseProgress !== undefined &&
+    collapseProgress > 0;
+  const collapsePct = collapseActive ? formatCollapsePct(collapseProgress) : 0;
+  const hasDangerBanner = collapseActive || (suddenDeath && phase === 'ROUND_ACTIVE');
 
   const isGoArrowVisible = Boolean(
     isPveActive && isMatchActivePhase && pveState?.scrollBounds?.goArrow,
@@ -124,9 +126,11 @@ function CombatAlertOverlaysInner({
         />
         <CombatAlertCompactTicker
           isBeltScrollHud={isBeltScrollHud}
+          isPveActive={isPveActive}
           phase={phase}
           hasActiveBoss={hasActiveBoss}
           suddenDeath={suddenDeath}
+          {...(collapseProgress !== undefined ? { collapseProgress } : {})}
           hasOracleProphecy={hasOracleProphecy}
           pveState={pveState}
           arenaEvents={arenaEvents}
@@ -144,28 +148,20 @@ function CombatAlertOverlaysInner({
     isPveActive,
     hasTopBossBar,
     suddenDeath,
+    collapseActive,
     hasArenaEvents: arenaEvents.length > 0,
   });
 
   return (
     <>
       <div className={isBeltScrollHud ? 'va-belt-notices' : 'contents'}>
-        {suddenDeath && phase === 'ROUND_ACTIVE' && (
-          <div
-            className={`va-combat-sudden pointer-events-none fixed inset-x-0 z-35 flex justify-center px-4 ${
-              isBeltScrollHud ? 'top-[96px]' : hasTopBossBar ? 'top-[130px]' : 'top-[62px]'
-            }`}
-          >
-            <div className="va-crest-plaque-danger flex items-center gap-2.5 rounded-xl px-4 py-1.5">
-              <ArenaIcon name="bolt" size={16} className="animate-pulse text-[#ffd15c]" />
-              <span className="va-text-sm va-cel-ink-text-sm font-extrabold tracking-wide text-[#ffd15c]">
-                {messages.phaseBanners.suddenDeath}
-              </span>
-              <span className="hidden text-[12px] font-bold text-[#ffcccc] sm:inline">
-                {messages.phaseBanners.suddenDeathSub}
-              </span>
-            </div>
-          </div>
+        {hasDangerBanner && (
+          <StageCollapseBanner
+            collapseActive={collapseActive}
+            collapsePct={collapsePct}
+            isBeltScrollHud={isBeltScrollHud}
+            hasTopBossBar={hasTopBossBar}
+          />
         )}
 
         {phase === 'ROUND_ACTIVE' && arenaEvents.length > 0 && (
@@ -174,7 +170,7 @@ function CombatAlertOverlaysInner({
               isBeltScrollHud
                 ? 'va-belt-events'
                 : `pointer-events-none fixed inset-x-0 z-35 flex flex-col items-center gap-1.5 px-4 ${
-                    hasTopBossBar ? 'top-[132px]' : suddenDeath ? 'top-[108px]' : 'top-[62px]'
+                    hasTopBossBar ? 'top-[132px]' : hasDangerBanner ? 'top-[108px]' : 'top-[62px]'
                   }`
             }
           >

@@ -1,4 +1,17 @@
-import { drawShieldBubble } from '../render/mascot/mascotStatusOverlays.js';
+import { drawShieldBubble, drawStatusRings } from '../render/mascot/mascotStatusOverlays.js';
+import { drawFighterWearableArmor } from '../render/mascot/mascotArmorDraw.js';
+import {
+  drawLayer1StageBoundaries,
+  drawLayer8EdgeVignette,
+} from '../render/arena/arenaBackdropLayers.js';
+import {
+  drawCollapseMiasmaCurtain,
+  drawFighterCataclysmCorrosion,
+} from '../render/arena/collapseZoneDraw.js';
+import { CollapseRuinPool } from '../render/arena/collapseRuinPool.js';
+import { drawStageMinimap } from '../render/arena/stageMinimap.js';
+import { ParticleSystem } from '../render/arena/particleSystem.js';
+import { drawPlatformsLayer } from '../render/props/platformDraw.js';
 import {
   ARENA_EVENT_KINDS,
   BLAST_ZONE_DEFAULT,
@@ -4638,5 +4651,224 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       expect(worldPt.y).toBeCloseTo(110, 4);
       renderer.dispose();
     }
+  });
+
+  it('renders diegetic cataclysm fronts, platform crumble ruins, organic minimap shroud, wearable armor states, and armor_shatter bursts with zero circle/ring/dashed-box UI', () => {
+    const { ctx, drawOps } = createMockCanvas();
+    const baseSnap = makeSnapshot();
+
+    // 1) drawLayer1StageBoundaries draws ZERO strokeRect borders even when bumpBorder/shrinkWarning/collapseProgress are set
+    ctx.strokeRect.mockClear();
+    drawLayer1StageBoundaries(
+      ctx as unknown as CanvasRenderingContext2D,
+      {
+        ...baseSnap.arena,
+        bumpBorder: true,
+        shrinkWarning: true,
+        suddenDeath: true,
+        collapseProgress: 0.65,
+      },
+      [makePlayer({ x: baseSnap.arena.blastZone.left + 10 })],
+      2000,
+    );
+    expect(ctx.strokeRect).not.toHaveBeenCalled();
+
+    // 2) Diegetic theme-matched cataclysm fronts across biomes: zero createLinearGradient, zero strokeRect/arc
+    const collapseBounds = { left: -600, right: 600, top: -300, bottom: 420 };
+    for (const mapId of [
+      'sky_citadel',
+      'magma_foundry',
+      'frostpeak_glacier',
+      'crownhold_keep',
+      'neon_arcade',
+    ] as const) {
+      ctx.createLinearGradient.mockClear();
+      ctx.strokeRect.mockClear();
+      ctx.arc.mockClear();
+      drawOps.length = 0;
+      drawCollapseMiasmaCurtain(
+        ctx as unknown as CanvasRenderingContext2D,
+        {
+          ...baseSnap.arena,
+          mapId,
+          collapseBounds,
+          collapseProgress: 0.55,
+        },
+        resolveMapTheme(mapId),
+        4000,
+      );
+      expect(drawOps.length).toBeGreaterThan(0);
+      expect(ctx.createLinearGradient).not.toHaveBeenCalled();
+      expect(ctx.strokeRect).not.toHaveBeenCalled();
+      expect(ctx.arc).not.toHaveBeenCalled();
+    }
+
+    // Clinging corrosion fumes draw ONLY for ALIVE fighters caught outside collapseBounds
+    const outsidePlayer = makePlayer({ id: 'out', x: -820, y: 0 });
+    const insidePlayer = makePlayer({ id: 'in', x: 0, y: 0 });
+    drawOps.length = 0;
+    drawFighterCataclysmCorrosion(
+      ctx as unknown as CanvasRenderingContext2D,
+      { ...baseSnap.arena, collapseBounds, collapseProgress: 0.5 },
+      [insidePlayer],
+      resolveMapTheme('magma_foundry'),
+      4000,
+    );
+    expect(drawOps.length).toBe(0);
+    drawFighterCataclysmCorrosion(
+      ctx as unknown as CanvasRenderingContext2D,
+      { ...baseSnap.arena, collapseBounds, collapseProgress: 0.5 },
+      [outsidePlayer],
+      resolveMapTheme('magma_foundry'),
+      4000,
+    );
+    expect(drawOps.length).toBeGreaterThan(0);
+
+    // 3) Every cracked platform trembles + fissures, broken platforms swallowed by collapse suppress ghosts, and CollapseRuinPool spawns tumbling chunks
+    const crackedSolid: PackedPlatform = {
+      id: 'plat_outer',
+      x: -850,
+      y: 120,
+      w: 220,
+      h: 28,
+      vx: 0,
+      vy: 0,
+      passThrough: false,
+      kind: 'solid',
+      state: 'cracked',
+    };
+    ctx.rotate.mockClear();
+    drawOps.length = 0;
+    drawPlatformsLayer(
+      ctx as unknown as CanvasRenderingContext2D,
+      [crackedSolid],
+      resolveMapTheme('crownhold_keep'),
+      2500,
+      undefined,
+      1,
+      2,
+      true,
+      null,
+      false,
+      collapseBounds,
+    );
+    expect(ctx.rotate).toHaveBeenCalled();
+    expect(drawOps.length).toBeGreaterThan(0);
+
+    drawOps.length = 0;
+    drawPlatformsLayer(
+      ctx as unknown as CanvasRenderingContext2D,
+      [{ ...crackedSolid, state: 'broken' }],
+      resolveMapTheme('crownhold_keep'),
+      2600,
+      undefined,
+      1,
+      2,
+      true,
+      null,
+      false,
+      collapseBounds,
+    );
+    expect(drawOps.length).toBe(0);
+
+    const ruinPool = new CollapseRuinPool();
+    const theme = resolveMapTheme('crownhold_keep');
+    ruinPool.observeAndStep(
+      { ...baseSnap.arena, platforms: [crackedSolid], collapseBounds, collapseProgress: 0.4 },
+      1,
+      1 / 60,
+      theme,
+    );
+    expect(ruinPool.getActiveCount()).toBe(0);
+    ruinPool.observeAndStep(
+      {
+        ...baseSnap.arena,
+        platforms: [{ ...crackedSolid, state: 'broken' }],
+        collapseBounds,
+        collapseProgress: 0.45,
+      },
+      1,
+      1 / 60,
+      theme,
+    );
+    expect(ruinPool.getActiveCount()).toBeGreaterThanOrEqual(4);
+    expect(ruinPool.getActiveCount()).toBeLessThanOrEqual(7);
+    drawOps.length = 0;
+    ruinPool.draw(ctx as unknown as CanvasRenderingContext2D);
+    expect(drawOps.length).toBeGreaterThan(0);
+    ruinPool.observeAndStep(
+      { ...baseSnap.arena, platforms: [crackedSolid], collapseBounds, collapseProgress: 0 },
+      2,
+      1 / 60,
+      theme,
+    );
+    expect(ruinPool.getActiveCount()).toBe(0);
+
+    // 4) Minimap depicts collapsed regions with organic scalloped miasma bands (quadraticCurveTo), not dashed wireframe
+    const cam = new ArenaCamera();
+    cam.resize(1280, 720);
+    ctx.quadraticCurveTo.mockClear();
+    drawStageMinimap(
+      ctx as unknown as CanvasRenderingContext2D,
+      cam,
+      { ...baseSnap.arena, collapseBounds, collapseProgress: 0.5 },
+      [insidePlayer],
+      'ROUND_ACTIVE',
+      'in',
+      3000,
+    );
+    expect(ctx.quadraticCurveTo).toHaveBeenCalled();
+
+    // 5) Edge vignette activates on collapseProgress > 0 and on localPlayer.armorBroken
+    drawOps.length = 0;
+    drawLayer8EdgeVignette(
+      ctx as unknown as CanvasRenderingContext2D,
+      1280,
+      720,
+      { ...baseSnap.arena, collapseProgress: 0.3 },
+      insidePlayer,
+      3000,
+      false,
+    );
+    expect(drawOps.length).toBeGreaterThan(0);
+    drawOps.length = 0;
+    drawLayer8EdgeVignette(
+      ctx as unknown as CanvasRenderingContext2D,
+      1280,
+      720,
+      baseSnap.arena,
+      makePlayer({ armorBroken: true, damagePct: 10 }),
+      3000,
+      false,
+    );
+    expect(drawOps.length).toBeGreaterThan(0);
+
+    // 6) Diegetic wearable fighter armor (intact, damaged, shattered) & zero circle/ring in drawStatusRings
+    const intactFighter = makePlayer({ armorHp: 75, maxArmorHp: 80, armorBroken: false });
+    const damagedFighter = makePlayer({ armorHp: 30, maxArmorHp: 80, armorBroken: false });
+    const brokenFighter = makePlayer({ armorHp: 0, maxArmorHp: 80, armorBroken: true });
+    for (const fighter of [intactFighter, damagedFighter, brokenFighter]) {
+      drawOps.length = 0;
+      drawFighterWearableArmor(ctx as unknown as CanvasRenderingContext2D, fighter, 22, 1.5);
+      expect(drawOps.length).toBeGreaterThan(0);
+    }
+    ctx.arc.mockClear();
+    drawOps.length = 0;
+    drawStatusRings(ctx as unknown as CanvasRenderingContext2D, brokenFighter, 22, 1.5);
+    expect(ctx.arc).not.toHaveBeenCalled();
+    expect(drawOps.length).toBe(0);
+
+    // 7) armor_shatter sensory event bursts buckled armor plates + metallic sparks
+    const sensory = new ArenaSensoryState();
+    const ps = new ParticleSystem();
+    sensory.ingest(
+      [{ k: 'fx', preset: 'armor_shatter', x: 0, y: 0, count: 10 } as unknown as SensoryEvent],
+      ps,
+      0,
+      0,
+      'en',
+    );
+    expect(ps.particles.some((p) => p.preset === 'armor_shatter')).toBe(true);
+    expect(ps.particles.some((p) => p.preset === 'sparks')).toBe(true);
   });
 });

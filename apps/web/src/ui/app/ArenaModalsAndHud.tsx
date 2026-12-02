@@ -259,6 +259,9 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
         totalRounds={hudSnapshot?.totalRounds ?? roomState.totalRounds}
         shrinkWarning={hudSnapshot?.arena.shrinkWarning ?? false}
         suddenDeath={hudSnapshot?.arena.suddenDeath ?? false}
+        {...(hudSnapshot?.arena.collapseProgress !== undefined
+          ? { collapseProgress: hudSnapshot.arena.collapseProgress }
+          : {})}
         maxStocks={roomState.config.stocks}
         activeMapId={hudSnapshot?.arena.mapId ?? roomState.config.mapId}
         localPlayer={localPackedPlayer}
