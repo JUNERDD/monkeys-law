@@ -526,6 +526,7 @@ describe('Phase 3 Server: Authoritative Agent Gateway, /mcp, WaitBroker, BYOK & 
     room.machine.world.activeArenaEvents.length = 0;
     while (lastTurnResp.turnsRemaining > 0 && !lastTurnResp.matchEnded) {
       room.machine.world.phaseTimeLeftSec = 9999;
+      room.machine.world.arena.collapseElapsedSec = 0;
       room.stepTicks(160);
       lastTurnResp = (await (
         await postWait(token1, { afterTick: 0, timeoutMs: 2000 })

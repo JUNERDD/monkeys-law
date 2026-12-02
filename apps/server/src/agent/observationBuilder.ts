@@ -59,38 +59,24 @@ function roundFinite(val: number): number {
   return Number.isFinite(val) ? quantize(val, SNAPSHOT_QUANT_SCALE) : 0;
 }
 
-type PlayerWithOptionalArmor = PlayerState & {
-  readonly armorHp?: number;
-  readonly maxArmorHp?: number;
-  readonly armorBroken?: boolean;
-};
-
-type ArenaWithOptionalCollapse = MatchMachine['world']['arena'] & {
-  readonly collapseProgress?: number;
-};
-
-function readOptionalArmorState(player: PlayerState): {
+function readArmorState(player: PlayerState): {
   readonly armorRatio?: number;
   readonly armorBroken?: boolean;
 } {
-  const p = player as PlayerWithOptionalArmor;
-  const maxArmorHp =
-    typeof p.maxArmorHp === 'number' && Number.isFinite(p.maxArmorHp) ? p.maxArmorHp : 0;
-  const armorHp = typeof p.armorHp === 'number' && Number.isFinite(p.armorHp) ? p.armorHp : 0;
-  const armorBroken = typeof p.armorBroken === 'boolean' ? p.armorBroken : undefined;
-
+  const maxArmorHp = Number.isFinite(player.maxArmorHp) ? player.maxArmorHp : 0;
+  const armorHp = Number.isFinite(player.armorHp) ? player.armorHp : 0;
   if (maxArmorHp > 0) {
     return {
       armorRatio: clamp(Math.round((armorHp / maxArmorHp) * 1000) / 1000, 0, 1),
-      armorBroken: armorBroken ?? armorHp <= 0,
+      armorBroken: player.armorBroken || armorHp <= 0,
     };
   }
-  return armorBroken === true ? { armorBroken: true } : {};
+  return player.armorBroken ? { armorBroken: true } : {};
 }
 
-function readOptionalCollapseProgress(arena: MatchMachine['world']['arena']): number | undefined {
-  const raw = (arena as ArenaWithOptionalCollapse).collapseProgress;
-  if (typeof raw !== 'number' || !Number.isFinite(raw)) return undefined;
+function readCollapseProgress(arena: MatchMachine['world']['arena']): number | undefined {
+  const raw = arena.collapseProgress;
+  if (!Number.isFinite(raw)) return undefined;
   return clamp(Math.round(raw * 1000) / 1000, 0, 1);
 }
 
@@ -201,7 +187,7 @@ function buildCombatantViews(
                   ? `MINION_${++minionSeq}`
                   : `ENEMY_${++enemySeq}`;
 
-    const armorState = readOptionalArmorState(p);
+    const armorState = readArmorState(p);
     views.push({
       slot,
       team: p.team,
@@ -248,7 +234,7 @@ export function buildAgentObservation(input: BuildAgentObservationInput): AgentO
     .filter((k): k is ZoneVisualKind => k !== undefined)
     .slice(0, MAX_ZONES_PER_ROOM);
 
-  const collapseProgress = readOptionalCollapseProgress(world.arena);
+  const collapseProgress = readCollapseProgress(world.arena);
 
   return AgentObservationSchema.parse({
     roomCode: machine.roomCode,
