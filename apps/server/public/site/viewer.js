@@ -41,6 +41,13 @@ export function initViewer() {
   const rail = dialog.querySelector('.viewer-rail');
   const kind = dialog.querySelector('.viewer-kind');
   const facts = dialog.querySelector('.viewer-facts');
+  const surface = dialog.querySelector('.viewer-screen');
+  const info = dialog.querySelector('.viewer-info');
+  new ResizeObserver(([{ contentRect }]) => {
+    if (!contentRect.width || document.fullscreenElement === surface) return;
+    // The caption can wrap and resize the stage. Apply its width in the next frame.
+    requestAnimationFrame(() => info.style.setProperty('--screen-width', `${contentRect.width}px`));
+  }).observe(surface);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const refreshControls = initPlayerControls(video);
   const frames = [...document.querySelectorAll('.reel-frame')];
@@ -174,7 +181,6 @@ export function initViewer() {
     event.preventDefault();
     show(moves[event.key]);
   });
-  const surface = dialog.querySelector('.viewer-screen');
   surface.addEventListener('pointerdown', (event) => {
     touch = event.pointerType === 'touch' && event.isPrimary ? event : null;
   });
