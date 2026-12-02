@@ -72,9 +72,11 @@ function readArmorState(
   const maxArmorHp = Number.isFinite(player.maxArmorHp) ? player.maxArmorHp : 0;
   const armorHp = Number.isFinite(player.armorHp) ? player.armorHp : 0;
   if (maxArmorHp > 0) {
+    const broken = player.armorBroken || !(armorHp > 0);
+    const rawRatio = clamp(Math.round((armorHp / maxArmorHp) * 1000) / 1000, 0, 1);
     return {
-      armorRatio: clamp(Math.round((armorHp / maxArmorHp) * 1000) / 1000, 0, 1),
-      armorBroken: player.armorBroken || armorHp <= 0,
+      armorRatio: broken ? 0 : Math.max(0.001, rawRatio),
+      armorBroken: broken,
     };
   }
   return player.armorBroken ? { armorBroken: true } : {};

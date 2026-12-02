@@ -150,10 +150,15 @@ export function drawCollapseMiasmaCurtain(
   const safeT = clamp(cb.top, bz.top, bz.bottom);
   const safeB = clamp(cb.bottom, safeT, bz.bottom);
 
-  const hasL = safeL > bz.left + 1;
-  const hasR = bz.right > safeR + 1;
-  const hasT = safeT > bz.top + 1;
-  const hasB = bz.bottom > safeB + 1;
+  const outerL = viewport ? Math.min(bz.left, viewport.left - 96) : bz.left;
+  const outerR = viewport ? Math.max(bz.right, viewport.right + 96) : bz.right;
+  const outerT = viewport ? Math.min(bz.top, viewport.top - 96) : bz.top;
+  const outerB = viewport ? Math.max(bz.bottom, viewport.bottom + 96) : bz.bottom;
+
+  const hasL = safeL > outerL + 1;
+  const hasR = outerR > safeR + 1;
+  const hasT = safeT > outerT + 1;
+  const hasB = outerB > safeB + 1;
   const progress = clamp(arena.collapseProgress ?? 0, 0, 1);
   if (!hasL && !hasR && !hasT && !hasB && progress <= 0) return;
 
@@ -161,10 +166,10 @@ export function drawCollapseMiasmaCurtain(
   const hazardHex = resolveHazardHex(arena);
   const time = reducedMotion ? 0 : nowMs * 0.001;
 
-  const visT = viewport ? clamp(viewport.top - 96, bz.top, bz.bottom) : bz.top;
-  const visB = viewport ? clamp(viewport.bottom + 96, visT, bz.bottom) : bz.bottom;
-  const visL = viewport ? clamp(viewport.left - 96, bz.left, bz.right) : bz.left;
-  const visR = viewport ? clamp(viewport.right + 96, visL, bz.right) : bz.right;
+  const visT = viewport ? clamp(viewport.top - 96, outerT, outerB) : outerT;
+  const visB = viewport ? clamp(viewport.bottom + 96, visT, outerB) : outerB;
+  const visL = viewport ? clamp(viewport.left - 96, outerL, outerR) : outerL;
+  const visR = viewport ? clamp(viewport.right + 96, visL, outerR) : outerR;
 
   ctx.save();
   ctx.lineJoin = 'round';
@@ -173,7 +178,7 @@ export function drawCollapseMiasmaCurtain(
     drawCataclysmFrontSide(
       ctx,
       true,
-      bz.left,
+      outerL,
       safeL,
       visT,
       visB,
@@ -187,7 +192,7 @@ export function drawCollapseMiasmaCurtain(
     drawCataclysmFrontSide(
       ctx,
       true,
-      bz.right,
+      outerR,
       safeR,
       visT,
       visB,
@@ -201,7 +206,7 @@ export function drawCollapseMiasmaCurtain(
     drawCataclysmFrontSide(
       ctx,
       false,
-      bz.top,
+      outerT,
       safeT,
       visL,
       visR,
@@ -215,7 +220,7 @@ export function drawCollapseMiasmaCurtain(
     drawCataclysmFrontSide(
       ctx,
       false,
-      bz.bottom,
+      outerB,
       safeB,
       visL,
       visR,

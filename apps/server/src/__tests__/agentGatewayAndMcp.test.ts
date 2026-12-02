@@ -1610,6 +1610,21 @@ describe('Phase 3 Server: Authoritative Agent Gateway, /mcp, WaitBroker, BYOK & 
       armorBroken: true,
     });
 
+    // Intact sub-0.05 armor must preserve a positive armorRatio floor rather than collapsing to 0
+    p1State.armorHp = 0.03;
+    p1State.armorBroken = false;
+    const lowArmorRes = await fetch(`${bound.baseUrl}/api/agent/rooms/${p1.roomCode}/status`, {
+      headers: { authorization: `Bearer ${p1.sessionToken!}` },
+    });
+    expect(lowArmorRes.status).toBe(200);
+    const lowArmorJson = (await lowArmorRes.json()) as AgentStatusResponse;
+    expect(() => AgentObservationSchema.strict().parse(lowArmorJson.observation)).not.toThrow();
+    expect(lowArmorJson.observation.combatants[0]).toMatchObject({
+      slot: 'P1',
+      armorRatio: 0.001,
+      armorBroken: false,
+    });
+
     // PvE modes omit PvP-only armorRatio, armorBroken, and collapseProgress
     const pveRoom = (await (
       await fetch(`${bound.baseUrl}/api/agent/rooms`, {

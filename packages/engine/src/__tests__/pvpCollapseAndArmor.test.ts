@@ -625,4 +625,166 @@ describe('PvP Untimed Combat, Bounce-Wall Removal, Stage Collapse & Armor Shatte
     const decision = computeBotInput(botWorld, botActor, mulberry32(7));
     expect(decision.moveX).toBeGreaterThan(0); // Steers right toward armorBroken rival!
   });
+
+  it('keeps broken collapsed moving platforms and seesaws frozen at zero velocity without drifting back inside collapseBounds', () => {
+    const { world, quotaTracker, circuitBreaker } = makePvpWorld('astral_colosseum', 707);
+    const p1 = createPlayerState({ id: 'p1', name: 'P1', stocks: 3, x: 0, y: 180 });
+    const p2 = createPlayerState({ id: 'p2', name: 'P2', stocks: 3, x: 40, y: 180 });
+    world.players.push(p1, p2);
+
+    const profile = getMapCatalogEntry('astral_colosseum').collapseProfile;
+    world.arena.collapseElapsedSec = profile.startSec + profile.durationSec * 0.75;
+    const crackTicks = Math.ceil((COLLAPSE_PLATFORM_CRACK_LEAD_SEC + 1.0) * TICK_RATE);
+    for (let t = 0; t < crackTicks; t++) {
+      p1.x = 0;
+      p1.y = 180;
+      p2.x = 40;
+      p2.y = 180;
+      stepSimulation(world, { quotaTracker, circuitBreaker });
+    }
+
+    const brokenMoving = world.arena.platforms.filter(
+      (pl) => pl.kind === 'moving' && pl.collapsedByZone === true && pl.state === 'broken',
+    );
+    expect(brokenMoving.length).toBeGreaterThan(0);
+    const frozenSnapshot = brokenMoving.map((pl) => ({ id: pl.id, x: pl.x, y: pl.y }));
+
+    for (let t = 0; t < 6 * TICK_RATE; t++) {
+      p1.x = 0;
+      p1.y = 180;
+      p2.x = 40;
+      p2.y = 180;
+      stepSimulation(world, { quotaTracker, circuitBreaker });
+      for (const expected of frozenSnapshot) {
+        const plat = world.arena.platforms.find((pl) => pl.id === expected.id)!;
+        expect(plat.state).toBe('broken');
+        expect(plat.vx).toBe(0);
+        expect(plat.vy).toBe(0);
+        expect(plat.x).toBe(expected.x);
+        expect(plat.y).toBe(expected.y);
+      }
+    }
+
+    // Broken seesaw also freezes its tilt and coordinates
+    const arcade = makePvpWorld('neon_arcade', 808);
+    const a1 = createPlayerState({ id: 'a1', name: 'A1', stocks: 3, x: 0, y: 180 });
+    const a2 = createPlayerState({ id: 'a2', name: 'A2', stocks: 3, x: 40, y: 180 });
+    arcade.world.players.push(a1, a2);
+    const seesaw = arcade.world.arena.platforms.find((pl) => pl.isSeesaw === true)!;
+    expect(seesaw).toBeDefined();
+    seesaw.collapsedByZone = true;
+    seesaw.state = 'broken';
+    seesaw.tilt = 0.2;
+    const seesawPos = { x: seesaw.x, y: seesaw.y, tilt: seesaw.tilt };
+    for (let t = 0; t < TICK_RATE; t++) {
+      stepSimulation(arcade.world, {
+        quotaTracker: arcade.quotaTracker,
+        circuitBreaker: arcade.circuitBreaker,
+      });
+      expect(seesaw.vx).toBe(0);
+      expect(seesaw.vy).toBe(0);
+      expect(seesaw.x).toBe(seesawPos.x);
+      expect(seesaw.y).toBe(seesawPos.y);
+      expect(seesaw.tilt).toBe(seesawPos.tilt);
+    }
+  });
+
+  it('transitions overtime tremor victims cleanly into hitstun and clears transient combat state', () => {
+    const { world } = makePvpWorld('crownhold_keep', 909);
+    const attacker = createPlayerState({ id: 'att', name: 'Att', x: 1120, y: 180, stocks: 2 });
+    const victim = createPlayerState({ id: 'vic', name: 'Vic', x: 1150, y: 180, stocks: 2 });
+    victim.actionState = 'smash_charge';
+    victim.actionTick = 12;
+    victim.chargeTicks = 18;
+    victim.chargeRatio = 0.8;
+    victim.pendingSmashChargeRatio = 0.8;
+    victim.counterStanceTicks = 15;
+    victim.activeWeaponKind = 'katana';
+    victim.ultimateActiveTicks = 20;
+    victim.ledgeHangTicks = 24;
+    victim.ledgeGrabRefreshed = false;
+    world.players.push(attacker, victim);
+
+    const profile = getMapCatalogEntry('crownhold_keep').collapseProfile;
+    world.arena.collapseElapsedSec = profile.startSec + profile.durationSec + 4;
+    world.roundTick = 30;
+    stepStageCollapse(world);
+
+    expect(victim.actionState).toBe('hitstun');
+    expect(victim.actionTick).toBe(0);
+    expect(victim.hitstunTicks).toBeGreaterThanOrEqual(12);
+    expect(victim.actionDurationTicks).toBe(victim.hitstunTicks);
+    expect(victim.ledgeHangTicks).toBe(0);
+    expect(victim.ledgeGrabRefreshed).toBe(true);
+    expect(victim.counterStanceTicks).toBe(0);
+    expect(victim.chargeTicks).toBe(0);
+    expect(victim.chargeRatio).toBe(0);
+    expect(victim.pendingSmashChargeRatio).toBe(0);
+    expect(victim.activeWeaponKind).toBeNull();
+    expect(victim.ultimateActiveTicks).toBe(0);
+
+    // Cleared counter stance must not parry an incoming hit while in tremor hitstun
+    const hitOutcome = applyCombatHit(world, createEmptyTickPhysicsEvents(), {
+      attacker,
+      victim,
+      damage: 8,
+      baseKb: 220,
+      kbScaling: 140,
+      dirX: 1,
+      dirY: 0,
+      attackKind: 'jab',
+    });
+    expect(hitOutcome).toBe('hit');
+  });
+
+  it('preserves non-zero quantized wire armorHp (0.1 floor) for intact sub-0.05 armor across snapshots, binary codec, and WorldView', () => {
+    const { world } = makePvpWorld('crownhold_keep', 1010);
+    const intactLow = createPlayerState({
+      id: 'p1',
+      name: 'Low',
+      fighterId: 'bramble',
+      x: -80,
+      y: 180,
+    });
+    const broken = createPlayerState({
+      id: 'p2',
+      name: 'Broken',
+      fighterId: 'voltbean',
+      x: 80,
+      y: 180,
+    });
+    intactLow.armorHp = 0.03;
+    intactLow.maxArmorHp = 80;
+    intactLow.armorBroken = false;
+    broken.armorHp = 0;
+    broken.maxArmorHp = 75;
+    broken.armorBroken = true;
+    world.players.push(intactLow, broken);
+
+    const snap = buildServerSnapshot(world);
+    const snapLow = snap.players.find((p) => p.id === 'p1')!;
+    const snapBroken = snap.players.find((p) => p.id === 'p2')!;
+    expect(snapLow.armorHp).toBe(0.1);
+    expect(snapLow.armorBroken).toBe(false);
+    expect(snapBroken.armorHp).toBe(0);
+    expect(snapBroken.armorBroken).toBe(true);
+
+    const decoded = decodeBinarySnapshot(
+      encodeBinarySnapshot({ type: 'SNAPSHOT', snapshot: snap }),
+    );
+    const binLow = decoded?.snapshot.players.find((p) => p.id === 'p1');
+    const binBroken = decoded?.snapshot.players.find((p) => p.id === 'p2');
+    expect(binLow?.armorHp).toBe(0.1);
+    expect(binLow?.armorBroken).toBe(false);
+    expect(binBroken?.armorHp).toBe(0);
+    expect(binBroken?.armorBroken).toBe(true);
+
+    const view = buildWorldView(world);
+    const viewLow = view.players.find((p) => p.id === 'p1')!;
+    const viewBroken = view.players.find((p) => p.id === 'p2')!;
+    expect(viewLow.armorHp).toBe(0.1);
+    expect(viewLow.armorBroken).toBe(false);
+    expect(viewBroken.armorHp).toBe(0);
+    expect(viewBroken.armorBroken).toBe(true);
+  });
 });

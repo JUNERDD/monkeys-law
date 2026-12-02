@@ -4703,6 +4703,37 @@ describe('CanvasArenaRenderer (Crownhold 4x Mega-Stage Side-View)', () => {
       expect(ctx.arc).not.toHaveBeenCalled();
     }
 
+    // 2b) Curtain outer edges extend to cover wide viewports beyond a shrunken blastZone (global/portrait/ultrawide cameras)
+    ctx.moveTo.mockClear();
+    ctx.lineTo.mockClear();
+    const shrunkenBz = { left: -700, right: 700, top: -540, bottom: 580 };
+    const wideViewport = { left: -1020, right: 1020, top: -660, bottom: 700 };
+    drawCollapseMiasmaCurtain(
+      ctx as unknown as CanvasRenderingContext2D,
+      {
+        ...baseSnap.arena,
+        mapId: 'crownhold_keep',
+        blastZone: shrunkenBz,
+        collapseBounds: { left: -380, right: 380, top: -180, bottom: 260 },
+        collapseProgress: 0.9,
+      },
+      resolveMapTheme('crownhold_keep'),
+      4000,
+      wideViewport,
+    );
+    const curtainCoords = [
+      ...ctx.moveTo.mock.calls.map(([x, y]) => [Number(x), Number(y)] as const),
+      ...ctx.lineTo.mock.calls.map(([x, y]) => [Number(x), Number(y)] as const),
+    ];
+    expect(Math.min(...curtainCoords.map(([x]) => x))).toBeLessThanOrEqual(wideViewport.left - 96);
+    expect(Math.max(...curtainCoords.map(([x]) => x))).toBeGreaterThanOrEqual(
+      wideViewport.right + 96,
+    );
+    expect(Math.min(...curtainCoords.map(([, y]) => y))).toBeLessThanOrEqual(wideViewport.top - 96);
+    expect(Math.max(...curtainCoords.map(([, y]) => y))).toBeGreaterThanOrEqual(
+      wideViewport.bottom + 96,
+    );
+
     // Clinging corrosion fumes draw ONLY for ALIVE fighters caught outside collapseBounds
     const outsidePlayer = makePlayer({ id: 'out', x: -820, y: 0 });
     const insidePlayer = makePlayer({ id: 'in', x: 0, y: 0 });

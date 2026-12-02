@@ -139,7 +139,7 @@ export function stepDynamicStageMechanics(world: WorldState): void {
     }
 
     // Sinusoidal moving platforms (Sky Citadel elevators, Foundry lifts, Neon Arcade seesaw drift)
-    if (movingPlatformPositionAt(plat, elapsedSec, movingPosition)) {
+    if (plat.state !== 'broken' && movingPlatformPositionAt(plat, elapsedSec, movingPosition)) {
       plat.vx = (movingPosition.x - plat.x) / DT;
       plat.vy = (movingPosition.y - plat.y) / DT;
       plat.x = movingPosition.x;
@@ -150,7 +150,7 @@ export function stepDynamicStageMechanics(world: WorldState): void {
     }
 
     // Neon Arcade tilting seesaw torque based on standing fighters
-    if (plat.isSeesaw) {
+    if (plat.isSeesaw && plat.state !== 'broken') {
       let torque = 0;
       for (let pi = 0; pi < world.players.length; pi++) {
         const p = world.players[pi];

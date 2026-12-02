@@ -993,6 +993,37 @@ describe('Mode-Aware TouchHudHeader, Activation Gate, TopRuleBar Coordination & 
       expect(activeHtml).toContain('ARM 64/80');
       expect(activeHtml).toContain('data-testid="touch-hud-opponent-armor-broken-p2"');
 
+      const sliverIntactLocal = { ...localIntact, armorHp: 0.1, armorBroken: false };
+      const sliverHtml = renderWithLocale(
+        'en',
+        createElement(PhaseBanners, {
+          phase: 'ROUND_ACTIVE',
+          phaseTimeLeftSec: 0,
+          round: 1,
+          totalRounds: 5,
+          shrinkWarning: false,
+          suddenDeath: false,
+          localPlayer: sliverIntactLocal,
+          localPlayerId: 'p1',
+          players: [sliverIntactLocal],
+          packedPlayers: [sliverIntactLocal],
+          arenaEvents: [],
+          toasts: [],
+          wishSlots: [],
+          connectionState: 'connected',
+          errorBanner: null,
+          muted: false,
+          musicMuted: false,
+          inputMode: 'touch',
+          onToggleMute: () => {},
+          onToggleMusic: () => {},
+          onDismissError: () => {},
+        }),
+      );
+      expect(sliverHtml).toContain('data-armor-state="intact"');
+      expect(sliverHtml).toContain('ARM 1/80');
+      expect(sliverHtml).not.toContain('ARM 0/80');
+
       const brokenLocal = { ...localIntact, armorHp: 0, armorBroken: true };
       const introBrokenHtml = renderWithLocale(
         'zh-CN',

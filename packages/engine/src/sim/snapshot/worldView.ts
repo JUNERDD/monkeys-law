@@ -18,6 +18,7 @@ import {
   packWorldEntities,
   packWorldPlatforms,
   packWorldZones,
+  quantizeArmorHp,
   quantizeBlastZone,
 } from './packers.js';
 
@@ -103,7 +104,7 @@ export function buildWorldView(world: WorldState): WorldView {
       ...(world.arena.beltPlane !== undefined ? { z: quantize(p.z, SNAPSHOT_QUANT_SCALE) } : {}),
       ...(isPvpMode
         ? {
-            armorHp: clamp(quantize(p.armorHp, SNAPSHOT_QUANT_SCALE), 0, ARMOR_MAX_CAP_HP),
+            armorHp: quantizeArmorHp(p.armorHp, p.armorBroken),
             maxArmorHp: clamp(quantize(p.maxArmorHp, SNAPSHOT_QUANT_SCALE), 1, ARMOR_MAX_CAP_HP),
             armorBroken: p.armorBroken,
           }

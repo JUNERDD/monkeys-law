@@ -156,6 +156,16 @@ describe('non-scrolling combat hero dock', () => {
     expect(intactPvp).toContain('data-armor-state="intact"');
     expect(intactPvp).toContain('ARMOR 48/80');
 
+    const sliverIntactPvp = renderWithLocale(
+      'en',
+      dock({ armorHp: 0.1, maxArmorHp: 80, armorBroken: false }, false),
+    );
+    expect(sliverIntactPvp).toContain('data-armor-state="intact"');
+    expect(sliverIntactPvp).toContain('aria-valuenow="1"');
+    expect(sliverIntactPvp).toContain('ARMOR 1/80');
+    expect(sliverIntactPvp).toContain('>1%<');
+    expect(sliverIntactPvp).not.toContain('ARMOR 0/80');
+
     const brokenPvp = renderWithLocale(
       'zh-CN',
       dock({ armorHp: 0, maxArmorHp: 80, armorBroken: true }, false),

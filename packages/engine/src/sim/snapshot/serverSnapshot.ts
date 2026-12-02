@@ -33,6 +33,7 @@ import {
   packSnapshotEntities,
   packSnapshotPlatforms,
   packSnapshotZones,
+  quantizeArmorHp,
   quantizeBlastZone,
 } from './packers.js';
 import { buildPackedPveState } from './pveState.js';
@@ -205,7 +206,7 @@ function packSnapshotPlayer(world: WorldState, p: PlayerState): PackedPlayer {
     if (p.sealAuraMask !== undefined && p.sealAuraMask > 0)
       packed.sealAuraMask = p.sealAuraMask & 0x3f;
   } else if (!isPveMatchMode(world.matchMode)) {
-    packed.armorHp = clamp(quantize(p.armorHp, SNAPSHOT_QUANT_SCALE), 0, ARMOR_MAX_CAP_HP);
+    packed.armorHp = quantizeArmorHp(p.armorHp, p.armorBroken);
     packed.maxArmorHp = clamp(quantize(p.maxArmorHp, SNAPSHOT_QUANT_SCALE), 1, ARMOR_MAX_CAP_HP);
     packed.armorBroken = p.armorBroken;
   }

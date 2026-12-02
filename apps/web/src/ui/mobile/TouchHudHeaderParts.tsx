@@ -86,6 +86,7 @@ export function TouchPvpCombatStrip({
   const localArmorMax = hasLocalArmor ? local.maxArmorHp! : 0;
   const localArmorHp = hasLocalArmor ? Math.max(0, Math.min(localArmorMax, local.armorHp ?? 0)) : 0;
   const localArmorBroken = hasLocalArmor && (local.armorBroken === true || localArmorHp <= 0);
+  const localArmorDisplayHp = localArmorBroken ? 0 : Math.max(1, Math.round(localArmorHp));
 
   const heldWeapon = local.heldItem ? WEAPON_BY_ID[local.heldItem] : null;
   const weaponName = local.heldItem ? messages.items[local.heldItem] : '';
@@ -145,7 +146,7 @@ export function TouchPvpCombatStrip({
             data-testid="touch-hud-armor-badge"
             data-armor-state={localArmorBroken ? 'broken' : 'intact'}
             aria-label={messages.phaseBanners.armorAria(
-              localArmorHp,
+              localArmorDisplayHp,
               localArmorMax,
               localArmorBroken,
             )}
@@ -163,7 +164,7 @@ export function TouchPvpCombatStrip({
             <span>
               {localArmorBroken
                 ? messages.phaseBanners.armorBrokenShort
-                : messages.phaseBanners.armorShort(localArmorHp, localArmorMax)}
+                : messages.phaseBanners.armorShort(localArmorDisplayHp, localArmorMax)}
             </span>
           </span>
         )}

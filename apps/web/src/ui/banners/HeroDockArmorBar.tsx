@@ -26,7 +26,9 @@ function HeroDockArmorBarInner({
   const clampedHp = Number.isFinite(armorHp) ? Math.min(safeMax, Math.max(0, armorHp)) : 0;
   const isBroken = armorBroken || clampedHp <= 0;
   const ratio = isBroken ? 0 : Math.min(1, Math.max(0, clampedHp / safeMax));
-  const ariaLabel = messages.phaseBanners.armorAria(clampedHp, safeMax, isBroken);
+  const displayHp = isBroken ? 0 : Math.max(1, Math.round(clampedHp));
+  const displayPct = isBroken ? 0 : Math.max(1, Math.round(ratio * 100));
+  const ariaLabel = messages.phaseBanners.armorAria(displayHp, safeMax, isBroken);
 
   if (isBroken) {
     return (
@@ -63,7 +65,7 @@ function HeroDockArmorBarInner({
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={Math.round(safeMax)}
-      aria-valuenow={Math.round(clampedHp)}
+      aria-valuenow={displayHp}
       aria-label={ariaLabel}
       className="relative z-10 h-[16px] w-full overflow-hidden rounded-[5px] border-[2px] border-[#181412] bg-[#0e161b] shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]"
     >
@@ -92,12 +94,10 @@ function HeroDockArmorBarInner({
         <span className="inline-flex items-center gap-1">
           <ArenaIcon name="shield" size={9} className="shrink-0 text-[#FEF08A]" />
           <span className="va-cel-ink-text-sm tabular-nums">
-            {messages.phaseBanners.armorLabel(clampedHp, safeMax)}
+            {messages.phaseBanners.armorLabel(displayHp, safeMax)}
           </span>
         </span>
-        <span className="va-cel-ink-text-sm tabular-nums text-[#E0F2FE]">
-          {Math.round(ratio * 100)}%
-        </span>
+        <span className="va-cel-ink-text-sm tabular-nums text-[#E0F2FE]">{displayPct}%</span>
       </div>
     </div>
   );

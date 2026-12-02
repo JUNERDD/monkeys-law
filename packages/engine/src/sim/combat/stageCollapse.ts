@@ -15,7 +15,7 @@ import {
   type MapCollapseProfile,
 } from '@monkeys-law/shared';
 import { detachRidersFromPlatform } from '../maps/dynamicPlatforms.js';
-import type { PlatformState, WorldState } from '../world.js';
+import { clearTransientCombatState, type PlatformState, type WorldState } from '../world.js';
 import { pushCoalescedShake } from './combatTypes.js';
 import { applyPassiveCorrosionDamage } from './knockbackAndShield.js';
 import {
@@ -181,7 +181,13 @@ function stepMiasmaAndOvertimeTremor(
     p.standingPlatformId = null;
     p.ledgePlatformId = null;
     p.ledgeSide = null;
+    p.ledgeHangTicks = 0;
+    p.ledgeGrabRefreshed = true;
     p.hitstunTicks = Math.max(p.hitstunTicks, 12);
+    p.actionState = 'hitstun';
+    p.actionTick = 0;
+    p.actionDurationTicks = p.hitstunTicks;
+    clearTransientCombatState(p);
     world.events.push({
       k: 'fx',
       preset: 'shockwave',
