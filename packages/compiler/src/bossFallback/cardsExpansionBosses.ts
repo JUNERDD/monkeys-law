@@ -60,7 +60,7 @@ export const BOSS_FALLBACK_MUTATORS_EXPANSION_BOSSES: readonly BossFallbackMutat
     code: [
       'exports.onRoundStart = function (world, api, store) {',
       '  store.lastAbilityTick = -99;',
-      "  api.setArenaRule({ gravityY: -220, bumpBorder: true, themeTint: '#064E3B' });",
+      "  api.setArenaRule({ gravityY: -220, themeTint: '#064E3B' });",
       "  api.setTeamMod('heroes', 'bounciness', 1.5, 22);",
       "  api.setTeamMod('enemies', 'speedMult', 1.16, 22);",
       "  api.spawnLoot('potion_heal', 0, 155);",
@@ -202,7 +202,7 @@ export const BOSS_FALLBACK_MUTATORS_EXPANSION_BOSSES: readonly BossFallbackMutat
       'exports.onRoundStart = function (world, api, store) {',
       '  store.drops = 1;',
       '  store.lastHitTick = -99;',
-      "  api.setArenaRule({ gravityY: -280, bumpBorder: true, themeTint: '#09090B' });",
+      "  api.setArenaRule({ gravityY: -280, themeTint: '#09090B' });",
       "  api.setGlobalPlayerMod('speedMult', 1.22);",
       "  api.setGlobalPlayerMod('damageDealtMult', 1.18);",
       "  api.setGlobalPlayerMod('badgeEmoji', '🪶');",
