@@ -16,6 +16,7 @@ import { applyOffensiveMixups } from './offense.js';
 import { commitEnemyAttack, pressedAttack, waitForEnemyAttack } from './pveAttackPacing.js';
 import { computePveEnemySpecialistInput } from './pveEnemyBrain.js';
 import {
+  tryCollapseZoneEscape,
   tryLedgeRecovery,
   tryOffStageRecovery,
   trySmashChargeHold,
@@ -53,6 +54,9 @@ function decideBotInput(world: WorldState, bot: PlayerState, rng: () => number):
   const recoveryTopY = recoveryPlat ? recoveryPlat.y - recoveryPlat.h * 0.5 : 230;
   const offStageRecovery = tryOffStageRecovery(world, bot, ctx, recoveryPlat, recoveryTopY, rng);
   if (offStageRecovery) return offStageRecovery;
+
+  const collapseEscape = tryCollapseZoneEscape(world, bot, ctx, recoveryPlat, rng);
+  if (collapseEscape) return collapseEscape;
 
   const guide = findBeltSquadGuide(world, bot);
   const { nearest, nearestDist } = findNearestHostile(

@@ -182,6 +182,11 @@ export interface ArenaState {
   lavaWarnedThisCycle: boolean;
   suddenDeath: boolean;
   suddenDeathElapsedSec: number;
+  collapseElapsedSec: number;
+  collapseBounds: BlastZone | null;
+  collapseProgress: number;
+  collapseAnnounced: boolean;
+  collapseOvertimeAnnounced: boolean;
   radius: number;
   baseRadius: number;
   minRadius: number;
@@ -264,6 +269,7 @@ export interface WorldState {
   mapRng: () => number;
   eventRng: () => number;
   pveRng: () => number;
+  combatRng: () => number;
   nextMapEntitySeq: number;
   nextEngineEntitySeq: number;
   sketches: SketchVectorDef[];

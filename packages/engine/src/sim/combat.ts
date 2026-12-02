@@ -43,4 +43,11 @@ export { stepPlayerUltimate } from './combat/ultimateSteps.js';
 export { detonateBombEntity } from './combat/explosivesAndBeams.js';
 export { stepCombatProjectiles } from './combat/projectiles.js';
 export { stepLavaHazard } from './combat/lavaHazard.js';
-export { stepBlastZonesAndStocks, stepSuddenDeath } from './combat/koAndSuddenDeath.js';
+export { stepBlastZonesAndStocks } from './combat/koAndSuddenDeath.js';
+export {
+  isHeavyArmorHit,
+  isPvpArmorActive,
+  resolvePvpArmorHit,
+  type PvpArmorHitResult,
+} from './combat/pvpArmor.js';
+export { computeCollapseBoundsForProfile, stepStageCollapse } from './combat/stageCollapse.js';

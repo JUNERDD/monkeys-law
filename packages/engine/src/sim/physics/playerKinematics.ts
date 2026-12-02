@@ -4,12 +4,9 @@ import {
   RESPAWN_INVULN_TICKS,
   SMASH_CHARGE_COMMIT_TICKS,
   STAGE_ITEM_STATS,
-  TERMINAL_SPEED,
   ULTIMATE_PASSIVE_CHARGE_PER_SEC,
   applyStandingPlatformCarry,
-  clamp,
   clampBeltGateX,
-  clampVector2D,
   findBeltPillarSupport,
   getFighterDef,
   isWithinBeltPlatformDepth,
@@ -19,65 +16,12 @@ import {
 } from '@monkeys-law/shared';
 import { addPlayerUltimateCharge, type TickPhysicsEvents } from '../combat.js';
 import { triggerCrumblingPlatform } from '../maps.js';
-import {
-  findPlatform,
-  getWorldClampBounds,
-  isPveSquadHero,
-  type PlayerState,
-  type WorldState,
-} from '../world.js';
+import { findPlatform, getWorldClampBounds, isPveSquadHero, type WorldState } from '../world.js';
 import { finalizePlayerInputTick } from './inputBuffer.js';
 import { stepLedgeHang, tryLedgeGrab } from './ledgeGrab.js';
 import { resolvePlayerPlatforms } from './platformCollision.js';
 import { isActionBusy, stepPlayerActionState } from './playerActions.js';
 import { computeZoneInfluenceForPlayer } from './zoneStepping.js';
-
-function applyBumpBorderBounce(world: WorldState, p: PlayerState, zoneBounceMult: number): void {
-  const bz = world.arena.blastZone;
-  const bounce = clamp(0.85 * p.mods.bounciness * zoneBounceMult, 0.5, 1.8);
-  let bouncedSpeed = 0;
-
-  if (p.x - p.radius < bz.left) {
-    p.x = bz.left + p.radius;
-    if (p.vx < 0) {
-      bouncedSpeed = Math.max(bouncedSpeed, -p.vx);
-      p.vx = -p.vx * bounce;
-    }
-  } else if (p.x + p.radius > bz.right) {
-    p.x = bz.right - p.radius;
-    if (p.vx > 0) {
-      bouncedSpeed = Math.max(bouncedSpeed, p.vx);
-      p.vx = -p.vx * bounce;
-    }
-  }
-
-  if (p.y - p.radius < bz.top) {
-    p.y = bz.top + p.radius;
-    if (p.vy < 0) {
-      bouncedSpeed = Math.max(bouncedSpeed, -p.vy);
-      p.vy = -p.vy * bounce;
-    }
-  } else if (p.y + p.radius > bz.bottom) {
-    p.y = bz.bottom - p.radius;
-    if (p.vy > 0) {
-      bouncedSpeed = Math.max(bouncedSpeed, p.vy);
-      p.vy = -Math.max(480, p.vy * bounce);
-    }
-  }
-
-  if (bouncedSpeed > 0) {
-    const postVel = clampVector2D(p.vx, p.vy, TERMINAL_SPEED);
-    p.vx = postVel.x;
-    p.vy = postVel.y;
-    if (bouncedSpeed > 60) {
-      const zOff = world.arena.beltPlane ? p.z : 0;
-      world.events.push(
-        { k: 'sfx', id: 'boing', x: p.x, y: p.y + zOff },
-        { k: 'fx', preset: 'ring', x: p.x, y: p.y + zOff, color: '#38BDF8', count: 1 },
-      );
-    }
-  }
-}
 
 export function stepAlivePlayers(
   world: WorldState,
@@ -255,11 +199,6 @@ export function stepAlivePlayers(
         }
       }
       p.actionTick += 1;
-    }
-
-    // Cage-match bumpBorder: bounce fighters off blast-zone walls back into the arena!
-    if (world.arena.bumpBorder) {
-      applyBumpBorderBounce(world, p, zoneInf.bounceMult);
     }
   }
 

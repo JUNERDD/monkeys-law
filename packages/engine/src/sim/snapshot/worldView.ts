@@ -1,4 +1,5 @@
 import {
+  ARMOR_MAX_CAP_HP,
   DAMAGE_PCT_MAX,
   DAMAGE_PCT_MIN,
   DT,
@@ -6,6 +7,7 @@ import {
   SNAPSHOT_QUANT_SCALE,
   ULTIMATE_CHARGE_MAX,
   clamp,
+  isPveMatchMode,
   quantize,
 } from '@monkeys-law/shared';
 import type { WorldArenaView, WorldPlayerView, WorldView } from '@monkeys-law/shared';
@@ -42,8 +44,15 @@ export function buildWorldView(world: WorldState): WorldView {
     props: packProps(world.arena.props, hasBeltPlane),
     lavaY: world.arena.lavaY !== null ? quantize(world.arena.lavaY, SNAPSHOT_QUANT_SCALE) : null,
     suddenDeath: world.arena.suddenDeath,
+    ...(world.arena.collapseBounds !== null
+      ? {
+          collapseBounds: quantizeBlastZone(world.arena.collapseBounds),
+          collapseProgress: clamp(quantize(world.arena.collapseProgress, RATIO_QUANT_SCALE), 0, 1),
+        }
+      : {}),
   };
 
+  const isPvpMode = !isPveMatchMode(world.matchMode) && world.pve === null;
   const players: WorldPlayerView[] = [];
   for (let i = 0; i < world.players.length; i++) {
     const p = world.players[i];
@@ -92,6 +101,13 @@ export function buildWorldView(world: WorldState): WorldView {
           }
         : {}),
       ...(world.arena.beltPlane !== undefined ? { z: quantize(p.z, SNAPSHOT_QUANT_SCALE) } : {}),
+      ...(isPvpMode
+        ? {
+            armorHp: clamp(quantize(p.armorHp, SNAPSHOT_QUANT_SCALE), 0, ARMOR_MAX_CAP_HP),
+            maxArmorHp: clamp(quantize(p.maxArmorHp, SNAPSHOT_QUANT_SCALE), 1, ARMOR_MAX_CAP_HP),
+            armorBroken: p.armorBroken,
+          }
+        : {}),
     });
   }
 

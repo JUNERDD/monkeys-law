@@ -110,6 +110,7 @@ export function enterPvpRoundIntro(bridge: PvpRoundFlowBridge, state: PvpRoundFl
   world.koBeatTimer = null;
   world.botRng = mulberry32(hash32(world.matchSeed, world.round, 'bots'));
   world.mapRng = mulberry32(hash32(world.matchSeed, world.round, 'map'));
+  world.combatRng = mulberry32(hash32(world.matchSeed, world.round, 'combat'));
   state.lastCountdownSecond = PHASE_DURATIONS.ROUND_INTRO;
 
   resetArenaAndWorldTransientState(world);
@@ -147,12 +148,9 @@ export function enterRoundActivePhase(bridge: PvpRoundFlowBridge): void {
   }
   bridge.rules.startRound();
 
+  world.phaseTimeLeftSec = 0;
   if (world.pve !== null) {
-    world.phaseTimeLeftSec = 0;
     bridge.onPveRoundActive();
-  } else {
-    world.phaseTimeLeftSec =
-      world.round === 1 ? PHASE_DURATIONS.ROUND_ACTIVE_R1 : PHASE_DURATIONS.ROUND_ACTIVE_DEFAULT;
   }
 
   bridge.pendingSensoryEvents.push(

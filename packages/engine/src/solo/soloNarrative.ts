@@ -12,7 +12,7 @@ import { toCompiledSoloRule } from './types.js';
 
 const SOLO_BOT_WISHES: readonly string[] = [
   'Launch Moon-Jump Meteors with low gravity across the whole arena!',
-  'Lock the stage into Pinball Cage Riot with giant bouncing bumpers!',
+  'Fill the stage with Pinball Bumper Riot and giant mid-stage bouncing bumpers!',
   'Rain heavy Falling Anvil storms straight through the bridges!',
   'Freeze the floor into a Glacial Turbo Rink with slippery dashes!',
   'Blast Hurricane Crosswind gusts that flip direction mid-fight!',

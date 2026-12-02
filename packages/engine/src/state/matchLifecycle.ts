@@ -155,6 +155,7 @@ export function executePlayAgain(
   world.mapRng = mulberry32(hash32(world.matchSeed, 0, 'map'));
   world.eventRng = mulberry32(hash32(world.matchSeed, 0, 'events'));
   world.pveRng = mulberry32(hash32(world.matchSeed, 0, 'pve'));
+  world.combatRng = mulberry32(hash32(world.matchSeed, 0, 'combat'));
 
   const wasPve = isPveMatchMode(ctx.getConfig().matchMode);
   if (wasPve && mode === 'remix') {

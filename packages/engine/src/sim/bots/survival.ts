@@ -1,4 +1,10 @@
-import type { PlatformState, PlayerInput, PlayerState, WorldState } from '../world.js';
+import {
+  findPlatform,
+  type PlatformState,
+  type PlayerInput,
+  type PlayerState,
+  type WorldState,
+} from '../world.js';
 import { findNearestSpring, findPlatformBelow, makeBotInput, type BotContext } from './helpers.js';
 
 /** 0. Hitstun Survival Directional Influence (parameterized by difficulty.bot.diQuality) */
@@ -128,5 +134,98 @@ export function tryOffStageRecovery(
     shield,
     aimX: toStageX >= 0 ? 1 : -1,
     aimY: -0.5,
+  });
+}
+
+/** 3b. PvP Stage Collapse Escape: flee miasma and cracking platforms inward toward sanctuary */
+export function tryCollapseZoneEscape(
+  world: WorldState,
+  bot: PlayerState,
+  ctx: BotContext,
+  recoveryPlat: PlatformState | null,
+  rng: () => number,
+): PlayerInput | null {
+  const cb = world.arena.collapseBounds;
+  if (!cb || ctx.isBeltPlane) {
+    return null;
+  }
+
+  const standingPlat =
+    bot.grounded && bot.standingPlatformId ? findPlatform(world, bot.standingPlatformId) : null;
+  const onCollapsingPlat = standingPlat?.collapsedByZone === true;
+  const cbCenterX = (cb.left + cb.right) * 0.5;
+  const cbCenterY = (cb.top + cb.bottom) * 0.5;
+  const sanctuaryWidth = cb.right - cb.left;
+
+  const outsideMiasma =
+    bot.x < cb.left + 16 || bot.x > cb.right - 16 || bot.y < cb.top + 16 || bot.y > cb.bottom - 12;
+
+  if (!onCollapsingPlat) {
+    if (!outsideMiasma) return null;
+    // In final overtime core, allow close-quarters combat near center instead of passive pacing
+    if (sanctuaryWidth < 180 && Math.abs(bot.x - cbCenterX) <= 135 && bot.y <= cb.bottom + 70) {
+      return null;
+    }
+  }
+
+  const targetX =
+    recoveryPlat &&
+    !recoveryPlat.collapsedByZone &&
+    recoveryPlat.x >= cb.left &&
+    recoveryPlat.x <= cb.right
+      ? recoveryPlat.x
+      : cbCenterX;
+  const targetY =
+    recoveryPlat && !recoveryPlat.collapsedByZone
+      ? recoveryPlat.y - recoveryPlat.h * 0.5
+      : cbCenterY;
+  const dx = targetX - bot.x;
+  const dy = targetY - bot.y;
+
+  let moveX = Math.abs(dx) > 16 ? (dx > 0 ? 1 : -1) : 0;
+  let moveY = 0;
+  let jump = false;
+  let special = false;
+
+  if (bot.y > cb.bottom - 12) {
+    const vaultSpring = findNearestSpring(world, bot.x, bot.y, 420);
+    if (vaultSpring && !vaultSpring.collapsedByZone) {
+      const ds = vaultSpring.x - bot.x;
+      moveX = Math.abs(ds) > 14 ? (ds > 0 ? 1 : -1) : 0;
+    }
+    if (!bot.prevJump && (bot.grounded || bot.jumpsLeft > 0)) {
+      jump = true;
+    } else if (
+      !bot.grounded &&
+      !bot.upSpecialUsed &&
+      bot.upSpecialCooldown <= 0 &&
+      !bot.prevSpecial
+    ) {
+      moveY = -1;
+      special = true;
+    }
+  } else if (bot.y < cb.top + 16 && bot.grounded && standingPlat?.passThrough) {
+    moveY = 1;
+  } else if (
+    (onCollapsingPlat || dy < -52) &&
+    !bot.prevJump &&
+    (bot.grounded || (bot.jumpsLeft > 0 && bot.vy > -30)) &&
+    rng() < 0.7
+  ) {
+    jump = true;
+  }
+
+  if (bot.mods.invertControls) {
+    moveX = -moveX;
+    moveY = -moveY;
+  }
+
+  return makeBotInput(bot, {
+    moveX,
+    moveY,
+    jump,
+    special,
+    aimX: dx >= 0 ? 1 : -1,
+    aimY: dy < -40 ? -0.5 : 0,
   });
 }

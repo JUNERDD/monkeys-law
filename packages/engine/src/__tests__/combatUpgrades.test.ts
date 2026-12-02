@@ -939,12 +939,13 @@ describe('Shape/Telegraph-Aware Physics & Built-In Dynamic Arena Event Director'
       expect(() => assertWorldFinite(world)).not.toThrow();
     }
 
-    // Sudden Death & arenaEventsEnabled=false both pause new event director spawns
+    // Active stage collapse pauses new arena event director spawns cleanly
     {
       const { world, qt, cb } = makeArenaDuel('bramble', 'voltbean', { arenaEventsEnabled: true });
-      world.arena.suddenDeath = true;
+      world.arena.collapseElapsedSec = 50;
       world.nextArenaEventTimer = 0.05;
       stepMany(world, qt, cb, 15);
+      expect(world.arena.collapseBounds).not.toBeNull();
       expect(world.activeArenaEvents).toHaveLength(0);
     }
 

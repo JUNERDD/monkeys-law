@@ -332,14 +332,14 @@ describe('30Hz Side-View Physics, Combat Kit, Specials, Shields, Ledges & Blast 
       id: 's',
       name: 'Spiker',
       fighterId: 'aubergoliath',
-      x: 420,
+      x: 640,
       y: -40,
     });
     const target = createPlayerState({
       id: 't',
       name: 'Target',
       fighterId: 'bramble',
-      x: 426,
+      x: 646,
       y: 10,
     });
     target.damagePct = 60;
@@ -564,7 +564,7 @@ describe('30Hz Side-View Physics, Combat Kit, Specials, Shields, Ledges & Blast 
     expect(p.x).toBeGreaterThan(-570);
   });
 
-  it('handles all 7 ZoneEffects, solid entity separation <= 12 u/tick, and cage-match bumpBorder', () => {
+  it('handles all 7 ZoneEffects, solid entity separation <= 12 u/tick, and disabled bumpBorder ring-out', () => {
     const testZone = (
       effect: 'ice' | 'sticky' | 'bouncy' | 'gravity' | 'repel' | 'speed' | 'custom',
       setup: (p: ReturnType<typeof createPlayerState>) => void,
@@ -661,24 +661,25 @@ describe('30Hz Side-View Physics, Combat Kit, Specials, Shields, Ledges & Blast 
     expect(Math.abs(p1.x - startX)).toBeLessThanOrEqual(SOLID_OVERLAP_MAX_SEPARATION_PER_TICK + 1);
     expect(eRes.physicsEvents.entityHitEvents).toHaveLength(1);
 
-    // Cage-match bumpBorder reflects players off blast-zone walls with boing SFX
+    // Legacy setArenaRule({ bumpBorder: true }) is a benign no-op; fighters ring out cleanly past blast zones
     const bCtx = makeActiveWorld();
     const pinball = createPlayerState({ id: 'pin', name: 'Pin', x: 2085, y: 0 });
     pinball.vx = 600;
     bCtx.world.players.push(pinball);
-    applyModCommands(
+    const ruleRes = applyModCommands(
       bCtx.world,
       'mod_cage',
       [{ type: 'setArenaRule', patch: { bumpBorder: true } }],
       bCtx.quotaTracker,
     );
-    const bRes = stepSimulation(bCtx.world, {
+    expect(ruleRes.applied).toBe(1);
+    expect(ruleRes.invalidViolations).toBe(0);
+    expect(bCtx.world.arena.bumpBorder).toBe(false);
+    stepSimulation(bCtx.world, {
       quotaTracker: bCtx.quotaTracker,
       circuitBreaker: bCtx.circuitBreaker,
     });
-    expect(pinball.lifecycle).toBe('ALIVE');
-    expect(pinball.vx).toBeLessThan(0);
-    expect(bRes.snapshot.events.some((e) => e.k === 'sfx' && e.id === 'boing')).toBe(true);
+    expect(pinball.lifecycle).toBe('ELIMINATED');
   });
 
   it('handles Star-KO, Double-KO voice, Stocks & Respawns, 120-tick KO attribution, and Lobby auto-respawn', () => {

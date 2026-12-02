@@ -50,6 +50,7 @@ import {
   computeArenaKnockback,
   markMercyCourierDamagedIfApplicable,
 } from './knockbackAndShield.js';
+import { resolvePvpArmorHit } from './pvpArmor.js';
 import { handleShieldOrParry } from './shieldAndParry.js';
 
 function triggerThornCounter(
@@ -189,7 +190,10 @@ export function applyCombatHit(
   // Accumulate Damage % BEFORE launch calculation
   victim.damagePct = clamp(victim.damagePct + rawDamage, DAMAGE_PCT_MIN, DAMAGE_PCT_MAX);
 
-  // 3. Super-linear arena knockback + Anti-Infinite KB escalation + DI
+  // 2.5. PvP Armor poise, depletion, shatter burst & broken-armor lethal launch roll
+  const armorRes = resolvePvpArmorHit(world, victim, params, rawDamage);
+
+  // 3. Super-linear arena knockback + Anti-Infinite KB escalation + Armor scaling + DI
   const victimDef = getFighterDef(victim.fighterId);
   const hasStarArmor = victim.starArmorTimer > 0 || victim.titanTicks > 0;
   let kb = computeArenaKnockback({
@@ -224,9 +228,26 @@ export function applyCombatHit(
     kb = clamp(kb * kbEsc, 0, TERMINAL_SPEED);
   }
 
+  let effectiveDirX = baseDirX;
+  let effectiveDirY = baseDirY;
+  if (armorRes.lethalLaunch) {
+    kb = clamp(Math.max(kb * armorRes.kbMult, armorRes.kbFloor), 0, TERMINAL_SPEED);
+    if (params.isMeteor) {
+      const spikeNorm = normalize2D(effectiveDirX * 0.45, Math.max(effectiveDirY, 0.88));
+      effectiveDirX = spikeNorm.length > 1e-4 ? spikeNorm.x : 0;
+      effectiveDirY = spikeNorm.length > 1e-4 ? spikeNorm.y : 1;
+    } else {
+      const liftNorm = normalize2D(effectiveDirX, Math.min(effectiveDirY, -0.32));
+      effectiveDirX = liftNorm.length > 1e-4 ? liftNorm.x : effectiveDirX;
+      effectiveDirY = liftNorm.length > 1e-4 ? liftNorm.y : -0.32;
+    }
+  } else if (armorRes.kbMult !== 1) {
+    kb = clamp(kb * armorRes.kbMult, 0, TERMINAL_SPEED);
+  }
+
   const launchDir = applyDirectionalInfluence(
-    baseDirX,
-    baseDirY,
+    effectiveDirX,
+    effectiveDirY,
     victim.input.moveX,
     victim.input.moveY,
     victim.mods.invertControls,
@@ -267,6 +288,9 @@ export function applyCombatHit(
         stunTicks - (victimHitIdx - 3) * COMBO_HITSTUN_DECAY_PER_HIT,
       );
     }
+    if (armorRes.lethalLaunch) {
+      stunTicks = HITSTUN_MAX_TICKS;
+    }
     victim.hitstunTicks = Math.max(victim.hitstunTicks, stunTicks);
     victim.actionState = 'hitstun';
     victim.actionTick = 0;
@@ -287,7 +311,9 @@ export function applyCombatHit(
   recordHitAttributionAndCombo(world, events, params, rawDamage, kb);
 
   // 6. Tiered sensory juice (SFX, FX, hitstop, shake)
-  emitHitSensoryJuice(world, victim, attacker, params, kb, rawDamage);
+  if (!armorRes.lethalLaunch || params.isUltimateHit || params.isMeteor) {
+    emitHitSensoryJuice(world, victim, attacker, params, kb, rawDamage);
+  }
 
   // 7. PvE HP Decrement, Boss Damage Telemetry & Dual Kill / Phase Enrage Path
   applyPveHpDamageAndTransitions(world, victim, attacker, rawDamage);

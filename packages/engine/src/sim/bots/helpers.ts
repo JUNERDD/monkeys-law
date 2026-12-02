@@ -161,9 +161,29 @@ export function findRecoveryPlatform(
   x: number,
   y: number,
 ): PlatformState | null {
-  const landable = getLandablePlatforms(world);
-  if (landable.length === 0) {
+  const allLandable = getLandablePlatforms(world);
+  if (allLandable.length === 0) {
     return null;
+  }
+  const cb = world.arena.collapseBounds;
+  let landable = allLandable;
+  if (cb) {
+    const inside = allLandable.filter(
+      (p) =>
+        !p.collapsedByZone &&
+        p.x + p.w * 0.5 >= cb.left &&
+        p.x - p.w * 0.5 <= cb.right &&
+        p.y >= cb.top &&
+        p.y <= cb.bottom,
+    );
+    if (inside.length > 0) {
+      landable = inside;
+    } else {
+      const stable = allLandable.filter((p) => !p.collapsedByZone);
+      if (stable.length > 0) {
+        landable = stable;
+      }
+    }
   }
   const pb = world.arena.playableBounds;
   const minDeckY = Math.min(40, pb.top * 0.2);
@@ -202,6 +222,8 @@ export function findNearestHostile(
   }
   let nearest: PlayerState | null = null;
   let nearestDist = Number.POSITIVE_INFINITY;
+  let bestScore = Number.POSITIVE_INFINITY;
+  const prioritizeBrokenArmor = world.pve === null;
   for (let i = 0; i < world.players.length; i++) {
     const other = world.players[i];
     if (!other || other.lifecycle !== 'ALIVE' || !areHostileCombatants(bot, other)) {
@@ -213,7 +235,9 @@ export function findNearestHostile(
     }
     if (guide && stageDistance(world, guide, other) > 500) continue;
     const d = stageDistance(world, other, bot);
-    if (d < nearestDist) {
+    const score = prioritizeBrokenArmor && other.armorBroken ? Math.max(0, d - 160) : d;
+    if (score < bestScore) {
+      bestScore = score;
       nearestDist = d;
       nearest = other;
     }

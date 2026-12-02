@@ -45,7 +45,7 @@ const NUMERIC_ARENA_RULE_FIELDS = [
  * (keeping `left < right && top < bottom` and preserving main-deck playability).
  */
 export function syncBlastZoneFromRadius(world: WorldState): void {
-  if (world.arena.suddenDeath) {
+  if (world.arena.suddenDeath || world.arena.collapseBounds !== null) {
     return;
   }
   const base = world.arena.baseBlastZone;

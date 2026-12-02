@@ -187,6 +187,9 @@ export interface PlayerState {
   pendingSmashChargeRatio: number;
   shieldHp: number;
   shieldRaiseTicks: number;
+  armorHp: number;
+  maxArmorHp: number;
+  armorBroken: boolean;
   hitstunTicks: number;
   invulnTicks: number;
   dizzyTicks: number;

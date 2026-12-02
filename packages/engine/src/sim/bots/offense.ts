@@ -157,7 +157,7 @@ export function applyOffensiveMixups(
     dyOpp < -26 &&
     dyOpp > -105 &&
     !bot.prevAttack &&
-    rng() < clamp(0.55 * aggr, 0.2, 0.92)
+    rng() < clamp((nearest.armorBroken ? 0.8 : 0.55) * aggr, 0.2, 0.96)
   ) {
     draft.moveY = -1;
     draft.attack = true;
@@ -176,7 +176,14 @@ export function applyOffensiveMixups(
     const roll = rng();
     const specialProb = clamp(0.24 * aggr, 0.08, 0.72);
     const keepZSteer = ctx.isBeltPlane && zGap > 16;
-    if (roll < specialProb && bot.abilityCooldown <= 0 && !bot.prevSpecial) {
+    const smashChance = nearest.armorBroken
+      ? Math.max(ctx.tuning.smashFinishChance, 0.75)
+      : ctx.tuning.smashFinishChance;
+    if (bot.grounded && nearest.armorBroken && !bot.prevAttack && roll < smashChance) {
+      draft.moveX = faceSign;
+      if (!keepZSteer) draft.moveY = 0;
+      draft.attack = true;
+    } else if (roll < specialProb && bot.abilityCooldown <= 0 && !bot.prevSpecial) {
       draft.moveX = faceSign;
       if (!keepZSteer) draft.moveY = 0;
       draft.special = true;
@@ -184,7 +191,7 @@ export function applyOffensiveMixups(
       if (
         bot.grounded &&
         (nearest.damagePct >= 65 || ctx.aiStyle === 'boss_guardian') &&
-        roll < ctx.tuning.smashFinishChance
+        roll < smashChance
       ) {
         draft.moveX = faceSign;
         if (!keepZSteer) draft.moveY = 0;

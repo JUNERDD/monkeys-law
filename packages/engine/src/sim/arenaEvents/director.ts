@@ -211,11 +211,12 @@ export function stepArenaEvents(world: WorldState): void {
     handler.stepActive?.(world, ev, activeElapsed);
   }
 
-  // 2. Schedule next deterministic event during ROUND_ACTIVE (paused during Sudden Death or active DM)
+  // 2. Schedule next deterministic event during ROUND_ACTIVE (paused during collapse or active DM)
   if (
     world.phase !== 'ROUND_ACTIVE' ||
     !world.arenaEventsEnabled ||
     world.arena.suddenDeath ||
+    world.arena.collapseBounds !== null ||
     world.pve?.dmState?.active === true
   ) {
     return;

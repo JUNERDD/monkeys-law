@@ -463,7 +463,7 @@ describe('Engine Security & Fair-Play Invariants (All 22 ModCommands & 12 Player
     expect(world.arena.shrinkRateMult).toBeCloseTo(3.0, 6);
     expect(world.arena.gravityY).toBeLessThanOrEqual(EFFECTIVE_GRAVITY_Y_MAX);
     expect(world.arena.gravityY).toBeGreaterThan(world.arena.baseGravityY);
-    expect(world.arena.bumpBorder).toBe(true);
+    expect(world.arena.bumpBorder).toBe(false);
     expect(world.arena.themeTint).toBe('#666666');
 
     // Low stacking
