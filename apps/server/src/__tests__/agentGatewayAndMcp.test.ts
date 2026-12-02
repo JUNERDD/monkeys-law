@@ -527,6 +527,19 @@ describe('Phase 3 Server: Authoritative Agent Gateway, /mcp, WaitBroker, BYOK & 
     while (lastTurnResp.turnsRemaining > 0 && !lastTurnResp.matchEnded) {
       room.machine.world.phaseTimeLeftSec = 9999;
       room.machine.world.arena.collapseElapsedSec = 0;
+      for (const fighter of room.machine.world.players) {
+        fighter.stocks = Math.max(fighter.stocks, 3);
+        if (fighter.lifecycle === 'ALIVE') {
+          fighter.damagePct = 0;
+          fighter.armorHp = fighter.maxArmorHp;
+          fighter.armorBroken = false;
+          fighter.invulnTicks = 200;
+          fighter.x = fighter.id === p1.playerId ? -365 : 365;
+          fighter.y = 200;
+          fighter.vx = 0;
+          fighter.vy = 0;
+        }
+      }
       room.stepTicks(160);
       lastTurnResp = (await (
         await postWait(token1, { afterTick: 0, timeoutMs: 2000 })
