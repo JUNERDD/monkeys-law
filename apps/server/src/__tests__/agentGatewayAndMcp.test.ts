@@ -1579,16 +1579,17 @@ describe('Phase 3 Server: Authoritative Agent Gateway, /mcp, WaitBroker, BYOK & 
     const room = server.roomManager.getRoomByCode(p1.roomCode)!;
     room.stopLoop();
 
-    // Populate optional v0.10.0 armor & collapse fields directly on world state
-    const p1State = room.machine.world.players[0]! as unknown as Record<string, unknown>;
-    const p2State = room.machine.world.players[1]! as unknown as Record<string, unknown>;
-    p1State['armorHp'] = 52;
-    p1State['maxArmorHp'] = 80;
-    p1State['armorBroken'] = false;
-    p2State['armorHp'] = 0;
-    p2State['maxArmorHp'] = 80;
-    p2State['armorBroken'] = true;
-    (room.machine.world.arena as unknown as Record<string, unknown>)['collapseProgress'] = 0.6345;
+    // Populate v0.10.0 PvP armor & collapse fields directly on world state
+    const p1State = room.machine.world.players[0]!;
+    const p2State = room.machine.world.players[1]!;
+    p1State.armorHp = 52;
+    p1State.maxArmorHp = 80;
+    p1State.armorBroken = false;
+    p2State.armorHp = 0;
+    p2State.maxArmorHp = 80;
+    p2State.armorBroken = true;
+    room.machine.world.arena.collapseBounds = { left: -600, right: 600, top: -300, bottom: 350 };
+    room.machine.world.arena.collapseProgress = 0.6345;
 
     const statusRes = await fetch(`${bound.baseUrl}/api/agent/rooms/${p1.roomCode}/status`, {
       headers: { authorization: `Bearer ${p1.sessionToken!}` },
@@ -1608,5 +1609,28 @@ describe('Phase 3 Server: Authoritative Agent Gateway, /mcp, WaitBroker, BYOK & 
       armorRatio: 0,
       armorBroken: true,
     });
+
+    // PvE modes omit PvP-only armorRatio, armorBroken, and collapseProgress
+    const pveRoom = (await (
+      await fetch(`${bound.baseUrl}/api/agent/rooms`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ autoJoin: true, fighterId: 'bramble', matchMode: 'pve_campaign' }),
+      })
+    ).json()) as AgentCreateRoomResponse;
+    const pveStatusRes = await fetch(
+      `${bound.baseUrl}/api/agent/rooms/${pveRoom.roomCode}/status`,
+      {
+        headers: { authorization: `Bearer ${pveRoom.sessionToken!}` },
+      },
+    );
+    expect(pveStatusRes.status).toBe(200);
+    const pveStatusJson = (await pveStatusRes.json()) as AgentStatusResponse;
+    expect(() => AgentObservationSchema.strict().parse(pveStatusJson.observation)).not.toThrow();
+    expect(pveStatusJson.observation.arenaMechanics.collapseProgress).toBeUndefined();
+    for (const c of pveStatusJson.observation.combatants) {
+      expect(c.armorRatio).toBeUndefined();
+      expect(c.armorBroken).toBeUndefined();
+    }
   });
 });

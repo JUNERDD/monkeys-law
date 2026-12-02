@@ -59,10 +59,16 @@ function roundFinite(val: number): number {
   return Number.isFinite(val) ? quantize(val, SNAPSHOT_QUANT_SCALE) : 0;
 }
 
-function readArmorState(player: PlayerState): {
+function readArmorState(
+  player: PlayerState,
+  isPvpArmorActive: boolean,
+): {
   readonly armorRatio?: number;
   readonly armorBroken?: boolean;
 } {
+  if (!isPvpArmorActive || player.team === 'enemies' || player.team === 'neutral') {
+    return {};
+  }
   const maxArmorHp = Number.isFinite(player.maxArmorHp) ? player.maxArmorHp : 0;
   const armorHp = Number.isFinite(player.armorHp) ? player.armorHp : 0;
   if (maxArmorHp > 0) {
@@ -74,7 +80,11 @@ function readArmorState(player: PlayerState): {
   return player.armorBroken ? { armorBroken: true } : {};
 }
 
-function readCollapseProgress(arena: MatchMachine['world']['arena']): number | undefined {
+function readCollapseProgress(
+  arena: MatchMachine['world']['arena'],
+  isPvpMode: boolean,
+): number | undefined {
+  if (!isPvpMode || arena.collapseBounds === null) return undefined;
   const raw = arena.collapseProgress;
   if (!Number.isFinite(raw)) return undefined;
   return clamp(Math.round(raw * 1000) / 1000, 0, 1);
@@ -187,7 +197,8 @@ function buildCombatantViews(
                   ? `MINION_${++minionSeq}`
                   : `ENEMY_${++enemySeq}`;
 
-    const armorState = readArmorState(p);
+    const isPvpArmorActive = !isPveMatchMode(machine.getConfig().matchMode) && world.pve === null;
+    const armorState = readArmorState(p, isPvpArmorActive);
     views.push({
       slot,
       team: p.team,
@@ -234,7 +245,8 @@ export function buildAgentObservation(input: BuildAgentObservationInput): AgentO
     .filter((k): k is ZoneVisualKind => k !== undefined)
     .slice(0, MAX_ZONES_PER_ROOM);
 
-  const collapseProgress = readCollapseProgress(world.arena);
+  const isPvpMode = !isPveMatchMode(config.matchMode) && world.pve === null;
+  const collapseProgress = readCollapseProgress(world.arena, isPvpMode);
 
   return AgentObservationSchema.parse({
     roomCode: machine.roomCode,

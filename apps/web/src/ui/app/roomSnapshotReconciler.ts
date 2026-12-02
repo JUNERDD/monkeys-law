@@ -1,10 +1,13 @@
-import type {
-  GamePhase,
-  PackedPlayer,
-  PackedPveState,
-  RoomPlayerSummary,
-  RoomStatePayload,
-  ServerSnapshot,
+import {
+  computeFighterMaxArmorHp,
+  getFighterDef,
+  isPveMatchMode,
+  type GamePhase,
+  type PackedPlayer,
+  type PackedPveState,
+  type RoomPlayerSummary,
+  type RoomStatePayload,
+  type ServerSnapshot,
 } from '@monkeys-law/shared';
 import { hasPackedPveStateChanged, sameFields, sameStringArray } from './pveSnapshotDiff.js';
 import { reconcileSketchHudArena, reconcileSketchHudPlayers } from './sketchHudReconcile.js';
@@ -38,6 +41,7 @@ function synthesizePackedPlayer(
   defaultStocks: number,
   isPve: boolean,
 ): PackedPlayer {
+  const pvpMaxArmor = isPve ? 0 : computeFighterMaxArmorHp(getFighterDef(summary.fighterId).weight);
   return {
     ...pickPackedSummary(summary),
     x: 0,
@@ -71,7 +75,9 @@ function synthesizePackedPlayer(
     heldItem: null,
     heldItemUses: 0,
     koType: null,
-    ...(isPve ? { team: 'heroes' as const, role: 'hero' as const } : {}),
+    ...(isPve
+      ? { team: 'heroes' as const, role: 'hero' as const }
+      : { armorHp: pvpMaxArmor, maxArmorHp: pvpMaxArmor, armorBroken: false }),
   };
 }
 
@@ -80,6 +86,7 @@ function reconcilePlayersWithRoomState(
   state: RoomStatePayload,
 ): PackedPlayer[] {
   const prevPlayers = prev.players;
+  const isPve = state.pveState !== undefined || isPveMatchMode(state.config.matchMode);
   const sameWave =
     state.pveState &&
     prev.pveState?.missionId === state.pveState.missionId &&
@@ -95,10 +102,16 @@ function reconcilePlayersWithRoomState(
   }
   const nextPlayers: PackedPlayer[] = state.players.map((s) => {
     const e = prevHeroById.get(s.id);
-    if (!e) return synthesizePackedPlayer(s, state.config.stocks, state.pveState !== undefined);
-    return sameFields(e, s, PLAYER_K1) && sameFields(e, s, PLAYER_K2)
-      ? e
-      : { ...e, ...pickPackedSummary(s) };
+    if (!e) return synthesizePackedPlayer(s, state.config.stocks, isPve);
+    if (sameFields(e, s, PLAYER_K1) && sameFields(e, s, PLAYER_K2)) return e;
+    const armorReset =
+      !isPve && e.fighterId !== s.fighterId
+        ? (() => {
+            const maxArmorHp = computeFighterMaxArmorHp(getFighterDef(s.fighterId).weight);
+            return { armorHp: maxArmorHp, maxArmorHp, armorBroken: false };
+          })()
+        : undefined;
+    return { ...e, ...pickPackedSummary(s), ...armorReset };
   });
   if (preservedNonHeroes.length > 0) nextPlayers.push(...preservedNonHeroes);
   return nextPlayers.length === prevPlayers.length &&
@@ -113,7 +126,12 @@ export function reconcileHudSnapshotWithRoomState(
   state: RoomStatePayload,
 ): ServerSnapshot | null {
   if (!prev) return null;
-  const arena = reconcileSketchHudArena(prev.arena, state.config.mapId, state.config.matchMode);
+  const arena = reconcileSketchHudArena(
+    prev.arena,
+    state.config.mapId,
+    state.config.matchMode,
+    state.phase,
+  );
   const basePlayers = reconcilePlayersWithRoomState(prev, state);
   const players = reconcileSketchHudPlayers(basePlayers, state.config.matchMode);
   const changed =

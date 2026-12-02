@@ -766,7 +766,7 @@ describe('Stateful Binary Snapshot Delta Codec (0x93)', () => {
   });
 
   it('encodes conditional optExt u16 with 0 extra PvP bytes, round-trips all 6 optExt fields + epoch/cutscene pveState, and rejects reserved bits', () => {
-    expect(SNAPSHOT_BINARY_VERSION).toBe(2);
+    expect(SNAPSHOT_BINARY_VERSION).toBe(3);
 
     // 1. Standard PvP player without optExt uses 0 extra bytes and clears bit 10 / bit 27
     const pvpPlayer = makePlayer({ id: 'pvp_1', name: 'A', color: '#112233' });

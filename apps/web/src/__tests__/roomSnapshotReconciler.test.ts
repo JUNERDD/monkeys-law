@@ -637,4 +637,68 @@ describe('roomSnapshotReconciler & reliable ROOM_STATE HUD reconciliation', () =
       false,
     );
   });
+
+  it('reconciles PvP armor & collapse HUD state across lobby fighter switches, 999% warmup hits, PvE mode swaps, and post-round transitions', async () => {
+    const { hasLobbyWarmupCombatHudChanged } = await import('../ui/app/snapshotEventHandler.js');
+    const p1 = makePlayer({
+      id: 'p1',
+      name: 'Volt',
+      fighterId: 'voltbean',
+      damagePct: 999,
+      armorHp: 69,
+      maxArmorHp: 69,
+      armorBroken: false,
+    });
+    const p1Hit = { ...p1, armorHp: 0, armorBroken: true };
+    expect(hasLobbyWarmupCombatHudChanged([p1], [p1Hit], false)).toBe(true);
+
+    const activeCollapseSnap = makeSnapshot({
+      phase: 'ROUND_ACTIVE',
+      arena: {
+        ...makeSnapshot().arena,
+        shrinkWarning: true,
+        collapseBounds: { left: -500, right: 500, top: -240, bottom: 340 },
+        collapseProgress: 0.72,
+      },
+      players: [p1Hit],
+    });
+
+    // Fighter switch in LOBBY_WARMUP recomputes weight-scaled armor & clears collapse overlay
+    const lobbySwitch = makeRoomState({
+      phase: 'LOBBY_WARMUP',
+      config: { ...makeRoomState().config, matchMode: 'standard' },
+      players: [
+        {
+          id: 'p1',
+          name: 'Volt',
+          color: '#FF595E',
+          fighterId: 'aubergoliath',
+          isBot: false,
+          isHost: true,
+          connected: true,
+          score: 0,
+          lifecycle: 'ALIVE',
+        },
+      ],
+    });
+    const afterSwitch = reconcileHudSnapshotWithRoomState(activeCollapseSnap, lobbySwitch);
+    expect(afterSwitch?.players[0]?.fighterId).toBe('aubergoliath');
+    expect(afterSwitch?.players[0]?.maxArmorHp).toBeGreaterThan(69);
+    expect(afterSwitch?.players[0]?.armorHp).toBe(afterSwitch?.players[0]?.maxArmorHp);
+    expect(afterSwitch?.players[0]?.armorBroken).toBe(false);
+    expect(afterSwitch?.arena.collapseBounds).toBeUndefined();
+    expect(afterSwitch?.arena.collapseProgress).toBeUndefined();
+    expect(afterSwitch?.arena.shrinkWarning).toBe(false);
+
+    // Switching lobby mode from PvP to PvE strips PvP-only armor fields
+    const pveSwitch = makeRoomState({
+      phase: 'LOBBY_WARMUP',
+      config: { ...makeRoomState().config, matchMode: 'pve_campaign' },
+      players: lobbySwitch.players,
+    });
+    const afterPve = reconcileHudSnapshotWithRoomState(afterSwitch, pveSwitch);
+    expect(afterPve?.players[0]?.armorHp).toBeUndefined();
+    expect(afterPve?.players[0]?.maxArmorHp).toBeUndefined();
+    expect(afterPve?.players[0]?.armorBroken).toBeUndefined();
+  });
 });

@@ -25,7 +25,7 @@ export const ENDGAME_SHRINK_SEC = 10;
 
 // PvP Stage Collapse & Endgame Miasma Constants
 export const COLLAPSE_PLATFORM_CRACK_LEAD_SEC = 3.5;
-export const COLLAPSE_OVERTIME_CLOSEOUT_SEC = 16;
+export const COLLAPSE_OVERTIME_CLOSEOUT_SEC = 14;
 export const COLLAPSE_MIASMA_DPS_MIN = 4.5;
 export const COLLAPSE_MIASMA_DPS_MAX = 16.0;
 export const COLLAPSE_OVERTIME_DPS = 24.0;

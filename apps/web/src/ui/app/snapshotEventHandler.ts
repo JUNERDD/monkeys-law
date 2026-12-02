@@ -16,6 +16,7 @@ import {
   shouldClearRevealCards,
 } from './pveSessionHelpers.js';
 import { hasPackedPveStateChanged } from './roomSnapshotReconciler.js';
+import { hasPlayerArmorHudChanged } from './sketchHudReconcile.js';
 import { isThunderDischarge } from './thunderAudio.js';
 import type { TransportCallbackDeps } from './transportCallbacks.js';
 
@@ -91,6 +92,7 @@ function hasCriticalPlayerHudStateChanged(
       prev.lifecycle !== next.lifecycle ||
       prev.stocks !== next.stocks ||
       prev.score !== next.score ||
+      (prev.armorBroken ?? false) !== (next.armorBroken ?? false) ||
       (prev.ultimateCharge ?? 0) >= 100 !== (next.ultimateCharge ?? 0) >= 100
     ) {
       return true;
@@ -159,6 +161,7 @@ export function hasLobbyWarmupCombatHudChanged(
       prev.heldItemMaxUses !== next.heldItemMaxUses ||
       Math.round(prev.ultimateCharge ?? 0) !== Math.round(next.ultimateCharge ?? 0) ||
       prevChalk !== nextChalk ||
+      hasPlayerArmorHudChanged(prev, next) ||
       (prev.heldSketchId ?? '') !== (next.heldSketchId ?? '')
     ) {
       return true;

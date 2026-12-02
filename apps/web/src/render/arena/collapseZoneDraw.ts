@@ -275,6 +275,22 @@ export function drawFighterCataclysmCorrosion(
   }
 }
 
+function drawMinimapCollapseBand(
+  ctx: CanvasRenderingContext2D,
+  vertical: boolean,
+  outer: number,
+  edge: number,
+  start: number,
+  end: number,
+  sign: 1 | -1,
+): void {
+  traceBillowPath(ctx, vertical, outer, edge, start, end, sign, 0, 3.2, 11, false, 0);
+  ctx.globalAlpha = 0.38;
+  ctx.fill();
+  ctx.globalAlpha = 0.72;
+  ctx.stroke();
+}
+
 /**
  * Renders organic cel-tinted miasma shroud bands for collapsed regions on the minimap plaque
  * (no wireframe dashed rectangle).
@@ -310,16 +326,9 @@ export function drawMinimapCollapseSafeZone(
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 1.4;
   ctx.lineJoin = 'round';
-  const drawBand = (v: boolean, o: number, ed: number, s: number, e: number, sign: 1 | -1) => {
-    traceBillowPath(ctx, v, o, ed, s, e, sign, 0, 3.2, 11, false, 0);
-    ctx.globalAlpha = 0.38;
-    ctx.fill();
-    ctx.globalAlpha = 0.72;
-    ctx.stroke();
-  };
-  if (sx1 > clipL + 1) drawBand(true, clipL, sx1, clipT, clipB, 1);
-  if (clipR > sx2 + 1) drawBand(true, clipR, sx2, clipT, clipB, -1);
-  if (sy1 > clipT + 1) drawBand(false, clipT, sy1, clipL, clipR, 1);
-  if (clipB > sy2 + 1) drawBand(false, clipB, sy2, clipL, clipR, -1);
+  if (sx1 > clipL + 1) drawMinimapCollapseBand(ctx, true, clipL, sx1, clipT, clipB, 1);
+  if (clipR > sx2 + 1) drawMinimapCollapseBand(ctx, true, clipR, sx2, clipT, clipB, -1);
+  if (sy1 > clipT + 1) drawMinimapCollapseBand(ctx, false, clipT, sy1, clipL, clipR, 1);
+  if (clipB > sy2 + 1) drawMinimapCollapseBand(ctx, false, clipB, sy2, clipL, clipR, -1);
   ctx.restore();
 }

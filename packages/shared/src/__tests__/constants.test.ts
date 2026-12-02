@@ -335,7 +335,7 @@ describe('Arena 2D side-view platform fighter constants & contracts', () => {
     expect(computeFighterMaxArmorHp(Number.NaN)).toBe(64);
 
     expect(COLLAPSE_PLATFORM_CRACK_LEAD_SEC).toBe(3.5);
-    expect(COLLAPSE_OVERTIME_CLOSEOUT_SEC).toBe(16);
+    expect(COLLAPSE_OVERTIME_CLOSEOUT_SEC).toBe(14);
     expect(COLLAPSE_MIASMA_DPS_MIN).toBe(4.5);
     expect(COLLAPSE_MIASMA_DPS_MAX).toBe(16.0);
     expect(COLLAPSE_OVERTIME_DPS).toBe(24.0);

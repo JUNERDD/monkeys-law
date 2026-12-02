@@ -91,7 +91,8 @@ function stepCollapsedPlatforms(
       }
     }
 
-    if (plat.collapsedByZone && plat.state === 'cracked') {
+    if (plat.collapsedByZone && plat.state !== 'broken') {
+      if (plat.state !== 'cracked') plat.state = 'cracked';
       plat.crumbleTimer = Math.max(0, plat.crumbleTimer - DT);
       if (plat.crumbleTimer <= 1e-6) {
         plat.crumbleTimer = 0;
@@ -273,13 +274,24 @@ export function stepStageCollapse(world: WorldState): void {
 
   const bzProgress = clamp(progress * 0.85 + overtimeProgress * 0.15, 0, 1);
   const base = world.arena.baseBlastZone;
-  const xRatio = 1 - bzProgress * 0.42;
-  const yRatio = 1 - bzProgress * 0.32;
+  const targetLeft = -profile.finalHalfWidth - 460 + overtimeProgress * 180;
+  const targetRight = profile.finalHalfWidth + 460 - overtimeProgress * 180;
+  const targetTop = profile.finalTopY - 480 + overtimeProgress * 180;
+  const targetBottom = profile.finalBottomY + 380 - overtimeProgress * 120;
   world.arena.blastZone = {
-    left: Math.min(-profile.finalHalfWidth - 260, base.left * xRatio),
-    right: Math.max(profile.finalHalfWidth + 260, base.right * xRatio),
-    top: Math.min(profile.finalTopY - 260, base.top * yRatio),
-    bottom: Math.max(profile.finalBottomY + 240, base.bottom * yRatio),
+    left: Math.min(
+      -profile.finalHalfWidth - 260,
+      base.left + (targetLeft - base.left) * bzProgress,
+    ),
+    right: Math.max(
+      profile.finalHalfWidth + 260,
+      base.right + (targetRight - base.right) * bzProgress,
+    ),
+    top: Math.min(profile.finalTopY - 260, base.top + (targetTop - base.top) * bzProgress),
+    bottom: Math.max(
+      profile.finalBottomY + 240,
+      base.bottom + (targetBottom - base.bottom) * bzProgress,
+    ),
   };
 
   const radiusFloor = Math.max(MOD_RADIUS_FLOOR, world.arena.minRadius);

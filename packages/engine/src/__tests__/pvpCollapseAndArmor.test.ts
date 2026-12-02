@@ -367,19 +367,46 @@ describe('PvP Untimed Combat, Bounce-Wall Removal, Stage Collapse & Armor Shatte
     expect(sawOvertimeAnnounce).toBe(true);
     expect(stalled.getPhase()).toBe('ROUND_END');
 
-    // 5-round headless soak finishes comfortably inside 22,000 ticks with zero invariant violations
-    const soak = runHeadlessSoak({
-      matchSeed: 101010,
-      totalRounds: 5,
-      stocks: 2,
-      botCount: 4,
-      mapId: 'crownhold_keep',
-      maxTicks: 22000,
-    });
-    expect(soak.completed).toBe(true);
-    expect(soak.roundsCompleted).toBe(5);
-    expect(soak.totalTicks).toBeLessThan(22000);
-  }, 25_000);
+    // Repeatedly activated spring/bumper fixtures outside collapseBounds still break on schedule
+    const fixtureCtx = makePvpWorld('neon_arcade', 3030);
+    const bumperPlat = fixtureCtx.world.arena.platforms.find(
+      (p) => (p.kind === 'bumper' || p.kind === 'spring') && Math.abs(p.x) > 450,
+    );
+    expect(bumperPlat).toBeDefined();
+    const fixtureProfile = getMapCatalogEntry('neon_arcade').collapseProfile;
+    fixtureCtx.world.arena.collapseElapsedSec =
+      fixtureProfile.startSec + fixtureProfile.durationSec * 0.9;
+    stepStageCollapse(fixtureCtx.world);
+    expect(bumperPlat!.collapsedByZone).toBe(true);
+    expect(bumperPlat!.state).toBe('cracked');
+    const crackTicks = Math.ceil(COLLAPSE_PLATFORM_CRACK_LEAD_SEC * TICK_RATE) + 4;
+    for (let t = 0; t < crackTicks; t++) {
+      if (bumperPlat!.state !== 'broken') bumperPlat!.state = 'active';
+      stepStageCollapse(fixtureCtx.world);
+    }
+    expect(bumperPlat!.state).toBe('broken');
+
+    // 5-round default 3-stock headless soak finishes comfortably inside 22,000 ticks across standard, grand & colossal maps
+    for (const soakMap of [
+      'crownhold_keep',
+      'sunken_abyss',
+      'clockwork_harbor',
+      'astral_colosseum',
+      'obsidian_throne',
+    ] as const) {
+      const soak = runHeadlessSoak({
+        matchSeed: 2026,
+        totalRounds: 5,
+        stocks: 3,
+        botCount: 4,
+        mapId: soakMap,
+        maxTicks: 22000,
+      });
+      expect(soak.completed).toBe(true);
+      expect(soak.roundsCompleted).toBe(5);
+      expect(soak.totalTicks).toBeLessThan(20500);
+    }
+  }, 60_000);
 
   it('enforces PvP armor poise, shatter burst, deterministic high-probability lethal launch (~65% std / ~82% heavy), respawn reset, and PvE isolation', () => {
     // 1. Weight-scaled armor initialization & lobby fighter switch recomputation

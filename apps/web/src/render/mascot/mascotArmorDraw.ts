@@ -185,7 +185,8 @@ function drawBreastplateCuirass(
   ctx.fillStyle = '#FEF08A';
   ctx.strokeStyle = CEL_INK;
   ctx.lineWidth = 1.1;
-  for (const rx of [-tw * 0.58, tw * 0.58]) {
+  for (let side = -1; side <= 1; side += 2) {
+    const rx = side * tw * 0.58;
     ctx.beginPath();
     ctx.arc(rx, topY + r * 0.16, Math.max(1.4, r * 0.065), 0, Math.PI * 2);
     ctx.fill();

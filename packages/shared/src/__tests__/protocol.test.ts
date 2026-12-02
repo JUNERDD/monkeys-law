@@ -691,8 +691,8 @@ describe('Arena Stages, Platforms, BlastZones & ModApi contract', () => {
     expect([...seenCollapsePatterns].sort()).toEqual([...MAP_COLLAPSE_PATTERNS].sort());
     expect(getMapCatalogEntry('crownhold_keep').collapseProfile).toEqual({
       pattern: 'wings_inward',
-      startSec: 48,
-      durationSec: 52,
+      startSec: 43,
+      durationSec: 46,
       finalHalfWidth: 420,
       finalTopY: -220,
       finalBottomY: 340,
@@ -700,8 +700,8 @@ describe('Arena Stages, Platforms, BlastZones & ModApi contract', () => {
     });
     expect(getMapCatalogEntry('obsidian_throne').collapseProfile).toEqual({
       pattern: 'decree_annihilation',
-      startSec: 64,
-      durationSec: 64,
+      startSec: 56,
+      durationSec: 56,
       finalHalfWidth: 560,
       finalTopY: -300,
       finalBottomY: 390,

@@ -28,8 +28,8 @@ export const EXPANSION_MAP_CATALOG: readonly MapCatalogEntry[] = [
     defaultGravityY: 1460,
     collapseProfile: {
       pattern: 'sandstorm_encroach',
-      startSec: 53,
-      durationSec: 55,
+      startSec: 47,
+      durationSec: 49,
       finalHalfWidth: 470,
       finalTopY: -250,
       finalBottomY: 350,
@@ -62,8 +62,8 @@ export const EXPANSION_MAP_CATALOG: readonly MapCatalogEntry[] = [
     defaultGravityY: 1480,
     collapseProfile: {
       pattern: 'tidal_lockdown',
-      startSec: 60,
-      durationSec: 60,
+      startSec: 53,
+      durationSec: 54,
       finalHalfWidth: 520,
       finalTopY: -270,
       finalBottomY: 370,
@@ -96,8 +96,8 @@ export const EXPANSION_MAP_CATALOG: readonly MapCatalogEntry[] = [
     defaultGravityY: 1400,
     collapseProfile: {
       pattern: 'mist_canopy_sweep',
-      startSec: 52,
-      durationSec: 54,
+      startSec: 45,
+      durationSec: 48,
       finalHalfWidth: 430,
       finalTopY: -220,
       finalBottomY: 340,
@@ -130,8 +130,8 @@ export const EXPANSION_MAP_CATALOG: readonly MapCatalogEntry[] = [
     defaultGravityY: 1420,
     collapseProfile: {
       pattern: 'decree_annihilation',
-      startSec: 64,
-      durationSec: 64,
+      startSec: 56,
+      durationSec: 56,
       finalHalfWidth: 560,
       finalTopY: -300,
       finalBottomY: 390,
