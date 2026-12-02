@@ -5,6 +5,7 @@ import {
   DEFAULT_CAMERA_MODE,
   clamp,
   getMapCatalogEntry,
+  resolveDefaultCameraMode,
 } from '@monkeys-law/shared';
 import type { CameraMode, PackedArena, PackedPlayer } from '@monkeys-law/shared';
 import {
@@ -34,7 +35,8 @@ export class ArenaCamera {
   camWorldY = -20;
   camZoom = CAMERA_DEFAULT_ZOOM;
   camInitialized = false;
-  cameraMode: CameraMode = DEFAULT_CAMERA_MODE;
+  private _cameraMode: CameraMode = DEFAULT_CAMERA_MODE;
+  private hasExplicitMode = false;
   safeInsets: ViewportSafeInsets = { top: 0, bottom: 0, left: 0, right: 0 };
   lastArena: PackedArena | null = null;
   lastLocalPlayerId: string | null = null;
@@ -49,6 +51,15 @@ export class ArenaCamera {
   };
   private readonly visibleViewport = { left: 0, right: 0, top: 0, bottom: 0 };
   private readonly cachedImpulseOffset = { x: 0, y: 0 };
+
+  get cameraMode(): CameraMode {
+    return this._cameraMode;
+  }
+
+  set cameraMode(mode: CameraMode) {
+    this._cameraMode = mode;
+    this.hasExplicitMode = true;
+  }
 
   getWorldViewportBounds(padding = DEFAULT_VIEWPORT_PADDING): WorldBounds {
     const bounds = padding === 0 ? this.visibleViewport : this.cachedViewport;
@@ -175,6 +186,10 @@ export class ArenaCamera {
       return;
     }
 
+    const mode: CameraMode = this.hasExplicitMode
+      ? this._cameraMode
+      : resolveDefaultCameraMode(isPve);
+
     let targetX = 0;
     let targetY = -14;
     let targetZoom = clamp(CAMERA_DEFAULT_ZOOM, minZoom, maxZoom);
@@ -186,12 +201,12 @@ export class ArenaCamera {
     const useGroundedBeltCamera = hasBeltPlane && isPve;
 
     if (useGroundedBeltCamera) {
-      const beltMinZoom = this.cameraMode === 'auto' ? autoMinZoom : minZoom;
-      const beltMaxZoom = this.cameraMode === 'auto' ? autoMaxZoom : maxZoom;
+      const beltMinZoom = mode === 'global' ? minZoom : autoMinZoom;
+      const beltMaxZoom = mode === 'global' ? maxZoom : autoMaxZoom;
       const beltFrame = computePveBeltCameraFrame(
         arena,
         players,
-        this.cameraMode,
+        mode,
         localPlayerId,
         this.camWorldX,
         this.camWorldY,
@@ -209,8 +224,8 @@ export class ArenaCamera {
       posRate = beltFrame.posRate;
       zoomRate = beltFrame.zoomRate;
     } else {
-      let useAutoFrame = this.cameraMode === 'auto';
-      if (this.cameraMode === 'global') {
+      let useAutoFrame = mode === 'auto';
+      if (mode === 'global') {
         const gf = computeGlobalCameraFrame(
           arena,
           mapEntry,
@@ -225,7 +240,7 @@ export class ArenaCamera {
         targetZoom = gf.zoom;
         posRate = 10.0;
         zoomRate = 8.0;
-      } else if (this.cameraMode === 'personal') {
+      } else if (mode === 'personal') {
         const focusTarget = resolvePersonalFocusTarget(
           players,
           localPlayerId,
@@ -241,7 +256,7 @@ export class ArenaCamera {
             bz.top + 100,
             bz.bottom - 80,
           );
-          targetZoom = clamp(PERSONAL_CAMERA_ZOOM, minZoom, maxZoom);
+          targetZoom = clamp(PERSONAL_CAMERA_ZOOM, autoMinZoom, autoMaxZoom);
           posRate = 9.5;
           zoomRate = 6.5;
         } else {
@@ -317,7 +332,7 @@ export class ArenaCamera {
         Math.abs(this.impulseKickY * decay) < 0.15 ? 0 : this.impulseKickY * decay;
     }
     const effectiveZoom =
-      this.cameraMode === 'global' || useGroundedBeltCamera || !enableImpulse
+      mode === 'global' || useGroundedBeltCamera || !enableImpulse
         ? this.camZoom
         : this.camZoom + this.impulseZoom;
     this.activeScale = baseScale * Math.max(0.001, effectiveZoom);

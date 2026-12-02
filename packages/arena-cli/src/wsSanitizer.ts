@@ -2,6 +2,13 @@ import { isPlainRecord, redactSecrets } from '@monkeys-law/shared';
 
 function sanitizeSnapshotPlayer(raw: unknown): Record<string, unknown> | null {
   if (!isPlainRecord(raw)) return null;
+  const armorHp =
+    typeof raw['armorHp'] === 'number' && Number.isFinite(raw['armorHp']) ? raw['armorHp'] : null;
+  const maxArmorHp =
+    typeof raw['maxArmorHp'] === 'number' && Number.isFinite(raw['maxArmorHp'])
+      ? raw['maxArmorHp']
+      : null;
+  const armorBroken = typeof raw['armorBroken'] === 'boolean' ? raw['armorBroken'] : false;
   // Strictly exclude free-text `name` to block cross-player prompt injection.
   return {
     id: raw['id'],
@@ -21,6 +28,9 @@ function sanitizeSnapshotPlayer(raw: unknown): Record<string, unknown> | null {
     damagePct: raw['damagePct'],
     hp: raw['hp'] ?? null,
     maxHp: raw['maxHp'] ?? null,
+    armorHp,
+    maxArmorHp,
+    armorBroken,
     actionState: raw['actionState'],
     shieldHp: raw['shieldHp'],
     hitstunTicks: raw['hitstunTicks'],
@@ -85,6 +95,11 @@ function sanitizeSnapshotMessage(snap: Record<string, unknown>): Record<string, 
           frictionMult: arena['frictionMult'],
           bumpBorder: arena['bumpBorder'],
           suddenDeath: arena['suddenDeath'],
+          collapseProgress:
+            typeof arena['collapseProgress'] === 'number' &&
+            Number.isFinite(arena['collapseProgress'])
+              ? arena['collapseProgress']
+              : 0,
           lavaY: arena['lavaY'],
           radius: arena['radius'],
         }

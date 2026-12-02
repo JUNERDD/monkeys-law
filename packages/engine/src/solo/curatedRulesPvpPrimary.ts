@@ -83,25 +83,25 @@ export const CURATED_SOLO_PVP_RULES_PRIMARY: readonly CuratedSoloRuleDefinition[
   {
     id: 'pinball_cage_chaos',
     kind: 'pvp',
-    title: 'Pinball Cage Riot',
-    titleZh: '弹球牢笼狂欢',
+    title: 'Pinball Bumper Riot',
+    titleZh: '弹球碰碰狂欢',
     monkeyPawNote:
-      'Bouncy cage borders and four jumbo bumpers turn every clash into a high-speed pinball machine!',
-    monkeyPawNoteZh: '高弹力牢笼边界搭配四座巨型弹球柱，让每次交锋都像在弹球机里疯狂反弹！',
+      'Four jumbo mid-stage bumpers and supercharged bounce turn every clash into a high-speed pinball riot!',
+    monkeyPawNoteZh: '四座巨型中场弹球柱搭配高弹力效果，让每次交锋都化作高速弹球大乱斗！',
     category: 'chaos',
     iconEmoji: '🎰',
     fairnessMode: 'symmetric',
-    keywords: ['pinball', 'bounce', 'bumper', 'cage', 'wall', '弹球', '反弹', '牢笼'],
+    keywords: ['pinball', 'bounce', 'bumper', 'ricochet', 'riot', '弹球', '反弹', '碰碰'],
     hooks: {
       onRoundStart: (_world, ctx) => {
         const coords: readonly (readonly [number, number])[] = [
-          [-500, 50],
-          [500, 50],
-          [-230, -140],
-          [230, -140],
+          [-460, 50],
+          [460, 50],
+          [-210, -130],
+          [210, -130],
         ];
         const cmds: ModCommand[] = [
-          { type: 'setArenaRule', patch: { bumpBorder: true, themeTint: '#312E81' } },
+          { type: 'setArenaRule', patch: { themeTint: '#312E81' } },
           { type: 'setGlobalPlayerMod', key: 'bounciness', value: 1.85 },
         ];
         for (const [x, y] of coords) {
@@ -128,8 +128,8 @@ export const CURATED_SOLO_PVP_RULES_PRIMARY: readonly CuratedSoloRuleDefinition[
         cmds.push(
           {
             type: 'announce',
-            text: 'Pinball Cage Riot! Ricochet chaos engaged!',
-            textZh: '弹球牢笼狂欢！全场反弹大乱斗开启！',
+            text: 'Pinball Bumper Riot! Mid-stage ricochet chaos engaged!',
+            textZh: '弹球碰碰狂欢！中场反弹大乱斗开启！',
             tone: 'hype',
           },
           { type: 'playSfx', sfxId: 'boing' },

@@ -59,6 +59,39 @@ function roundFinite(val: number): number {
   return Number.isFinite(val) ? quantize(val, SNAPSHOT_QUANT_SCALE) : 0;
 }
 
+function readArmorState(
+  player: PlayerState,
+  isPvpArmorActive: boolean,
+): {
+  readonly armorRatio?: number;
+  readonly armorBroken?: boolean;
+} {
+  if (!isPvpArmorActive || player.team === 'enemies' || player.team === 'neutral') {
+    return {};
+  }
+  const maxArmorHp = Number.isFinite(player.maxArmorHp) ? player.maxArmorHp : 0;
+  const armorHp = Number.isFinite(player.armorHp) ? player.armorHp : 0;
+  if (maxArmorHp > 0) {
+    const broken = player.armorBroken || !(armorHp > 0);
+    const rawRatio = clamp(Math.round((armorHp / maxArmorHp) * 1000) / 1000, 0, 1);
+    return {
+      armorRatio: broken ? 0 : Math.max(0.001, rawRatio),
+      armorBroken: broken,
+    };
+  }
+  return player.armorBroken ? { armorBroken: true } : {};
+}
+
+function readCollapseProgress(
+  arena: MatchMachine['world']['arena'],
+  isPvpMode: boolean,
+): number | undefined {
+  if (!isPvpMode || arena.collapseBounds === null) return undefined;
+  const raw = arena.collapseProgress;
+  if (!Number.isFinite(raw)) return undefined;
+  return clamp(Math.round(raw * 1000) / 1000, 0, 1);
+}
+
 function buildMemberSlotMap(players: readonly PlayerState[]): Map<string, string> {
   const map = new Map<string, string>();
   const used = new Set<string>();
@@ -166,6 +199,8 @@ function buildCombatantViews(
                   ? `MINION_${++minionSeq}`
                   : `ENEMY_${++enemySeq}`;
 
+    const isPvpArmorActive = !isPveMatchMode(machine.getConfig().matchMode) && world.pve === null;
+    const armorState = readArmorState(p, isPvpArmorActive);
     views.push({
       slot,
       team: p.team,
@@ -182,6 +217,7 @@ function buildCombatantViews(
       ...(isTelemetryTrackedActor(p)
         ? { styleTelemetry: computeCombatantStyleTelemetry(world.telemetry.byPlayer.get(p.id)) }
         : {}),
+      ...armorState,
     });
   }
   return views;
@@ -211,6 +247,9 @@ export function buildAgentObservation(input: BuildAgentObservationInput): AgentO
     .filter((k): k is ZoneVisualKind => k !== undefined)
     .slice(0, MAX_ZONES_PER_ROOM);
 
+  const isPvpMode = !isPveMatchMode(config.matchMode) && world.pve === null;
+  const collapseProgress = readCollapseProgress(world.arena, isPvpMode);
+
   return AgentObservationSchema.parse({
     roomCode: machine.roomCode,
     matchMode: config.matchMode,
@@ -231,6 +270,7 @@ export function buildAgentObservation(input: BuildAgentObservationInput): AgentO
       frictionMult: Math.max(0.001, roundFinite(world.arena.frictionMult)),
       bumpBorder: Boolean(world.arena.bumpBorder),
       suddenDeath: Boolean(world.arena.suddenDeath),
+      ...(collapseProgress !== undefined ? { collapseProgress } : {}),
       activeEvents: world.activeArenaEvents.slice(0, MAX_ACTIVE_ARENA_EVENTS).map((e) => e.kind),
       activeZoneKinds,
     },

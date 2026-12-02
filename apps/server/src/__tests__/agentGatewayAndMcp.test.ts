@@ -526,6 +526,20 @@ describe('Phase 3 Server: Authoritative Agent Gateway, /mcp, WaitBroker, BYOK & 
     room.machine.world.activeArenaEvents.length = 0;
     while (lastTurnResp.turnsRemaining > 0 && !lastTurnResp.matchEnded) {
       room.machine.world.phaseTimeLeftSec = 9999;
+      room.machine.world.arena.collapseElapsedSec = 0;
+      for (const fighter of room.machine.world.players) {
+        fighter.stocks = Math.max(fighter.stocks, 3);
+        if (fighter.lifecycle === 'ALIVE') {
+          fighter.damagePct = 0;
+          fighter.armorHp = fighter.maxArmorHp;
+          fighter.armorBroken = false;
+          fighter.invulnTicks = 200;
+          fighter.x = fighter.id === p1.playerId ? -365 : 365;
+          fighter.y = 200;
+          fighter.vx = 0;
+          fighter.vy = 0;
+        }
+      }
       room.stepTicks(160);
       lastTurnResp = (await (
         await postWait(token1, { afterTick: 0, timeoutMs: 2000 })
@@ -1552,6 +1566,99 @@ describe('Phase 3 Server: Authoritative Agent Gateway, /mcp, WaitBroker, BYOK & 
       await (await p1Wait).json();
     } finally {
       nowSpy.mockRestore();
+    }
+  });
+
+  it('projects PvP armorRatio, armorBroken, and arenaMechanics.collapseProgress cleanly into strict AgentObservation payloads', async () => {
+    const server = createMonkeysLawServer({
+      config: { port: 0, decksDbPath: ':memory:' },
+    });
+    activeServers.push(server);
+    const bound = await server.listen(0);
+
+    const p1 = (await (
+      await fetch(`${bound.baseUrl}/api/agent/rooms`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ autoJoin: true, fighterId: 'bramble', matchMode: 'standard' }),
+      })
+    ).json()) as AgentCreateRoomResponse;
+    await fetch(`${bound.baseUrl}/api/agent/rooms/${p1.roomCode}/join`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ fighterId: 'peachy', autoStart: false }),
+    });
+
+    const room = server.roomManager.getRoomByCode(p1.roomCode)!;
+    room.stopLoop();
+
+    // Populate v0.10.0 PvP armor & collapse fields directly on world state
+    const p1State = room.machine.world.players[0]!;
+    const p2State = room.machine.world.players[1]!;
+    p1State.armorHp = 52;
+    p1State.maxArmorHp = 80;
+    p1State.armorBroken = false;
+    p2State.armorHp = 0;
+    p2State.maxArmorHp = 80;
+    p2State.armorBroken = true;
+    room.machine.world.arena.collapseBounds = { left: -600, right: 600, top: -300, bottom: 350 };
+    room.machine.world.arena.collapseProgress = 0.6345;
+
+    const statusRes = await fetch(`${bound.baseUrl}/api/agent/rooms/${p1.roomCode}/status`, {
+      headers: { authorization: `Bearer ${p1.sessionToken!}` },
+    });
+    expect(statusRes.status).toBe(200);
+    const statusJson = (await statusRes.json()) as AgentStatusResponse;
+
+    expect(() => AgentObservationSchema.strict().parse(statusJson.observation)).not.toThrow();
+    expect(statusJson.observation.arenaMechanics.collapseProgress).toBe(0.635);
+    expect(statusJson.observation.combatants[0]).toMatchObject({
+      slot: 'P1',
+      armorRatio: 0.65,
+      armorBroken: false,
+    });
+    expect(statusJson.observation.combatants[1]).toMatchObject({
+      slot: 'P2',
+      armorRatio: 0,
+      armorBroken: true,
+    });
+
+    // Intact sub-0.05 armor must preserve a positive armorRatio floor rather than collapsing to 0
+    p1State.armorHp = 0.03;
+    p1State.armorBroken = false;
+    const lowArmorRes = await fetch(`${bound.baseUrl}/api/agent/rooms/${p1.roomCode}/status`, {
+      headers: { authorization: `Bearer ${p1.sessionToken!}` },
+    });
+    expect(lowArmorRes.status).toBe(200);
+    const lowArmorJson = (await lowArmorRes.json()) as AgentStatusResponse;
+    expect(() => AgentObservationSchema.strict().parse(lowArmorJson.observation)).not.toThrow();
+    expect(lowArmorJson.observation.combatants[0]).toMatchObject({
+      slot: 'P1',
+      armorRatio: 0.001,
+      armorBroken: false,
+    });
+
+    // PvE modes omit PvP-only armorRatio, armorBroken, and collapseProgress
+    const pveRoom = (await (
+      await fetch(`${bound.baseUrl}/api/agent/rooms`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ autoJoin: true, fighterId: 'bramble', matchMode: 'pve_campaign' }),
+      })
+    ).json()) as AgentCreateRoomResponse;
+    const pveStatusRes = await fetch(
+      `${bound.baseUrl}/api/agent/rooms/${pveRoom.roomCode}/status`,
+      {
+        headers: { authorization: `Bearer ${pveRoom.sessionToken!}` },
+      },
+    );
+    expect(pveStatusRes.status).toBe(200);
+    const pveStatusJson = (await pveStatusRes.json()) as AgentStatusResponse;
+    expect(() => AgentObservationSchema.strict().parse(pveStatusJson.observation)).not.toThrow();
+    expect(pveStatusJson.observation.arenaMechanics.collapseProgress).toBeUndefined();
+    for (const c of pveStatusJson.observation.combatants) {
+      expect(c.armorRatio).toBeUndefined();
+      expect(c.armorBroken).toBeUndefined();
     }
   });
 });

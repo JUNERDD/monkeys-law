@@ -1,4 +1,9 @@
-import { SHIELD_MAX_HP, SKETCH_CHALK_INITIAL, getFighterDef } from '@monkeys-law/shared';
+import {
+  SHIELD_MAX_HP,
+  SKETCH_CHALK_INITIAL,
+  computeFighterMaxArmorHp,
+  getFighterDef,
+} from '@monkeys-law/shared';
 import { resetAgentTransientControlState } from './agentTypes.js';
 import type { ActionInputBuffers, BufferedActionKind, PlayerState } from './playerTypes.js';
 
@@ -119,6 +124,10 @@ export function resetPlayerTransientCombatState(
   player.chargeDir = 'forward';
   player.shieldHp = SHIELD_MAX_HP;
   player.shieldRaiseTicks = 0;
+  const maxArmorHp = computeFighterMaxArmorHp(fighterDef.weight);
+  player.maxArmorHp = maxArmorHp;
+  player.armorHp = maxArmorHp;
+  player.armorBroken = false;
   player.hitstunTicks = 0;
   player.invulnTicks = options.invulnTicks ?? 0;
   player.dizzyTicks = 0;

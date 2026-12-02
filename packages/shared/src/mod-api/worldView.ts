@@ -169,6 +169,9 @@ export interface WorldPlayerView {
   readonly hp?: number;
   readonly maxHp?: number;
   readonly z?: number;
+  readonly armorHp?: number;
+  readonly maxArmorHp?: number;
+  readonly armorBroken?: boolean;
 }
 
 export interface WorldEntityView {
@@ -245,6 +248,8 @@ export interface WorldArenaView {
   readonly props: readonly WorldPropView[];
   readonly lavaY: number | null;
   readonly suddenDeath: boolean;
+  readonly collapseBounds?: BlastZone;
+  readonly collapseProgress?: number;
 }
 
 export interface WorldPveView {

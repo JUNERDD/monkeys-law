@@ -225,7 +225,7 @@ function runTickModHooks(
   return { modExecutions, breakerTrips, totalModCpuMs, roomBudgetExceeded };
 }
 
-function evaluatePvpRoundEnd(world: WorldState, wasSuddenDeath: boolean): boolean {
+function evaluatePvpRoundEnd(world: WorldState): boolean {
   if (world.phase !== 'ROUND_ACTIVE' || isPveMatchMode(world.matchMode) || world.pve !== null) {
     return false;
   }
@@ -238,12 +238,6 @@ function evaluatePvpRoundEnd(world: WorldState, wasSuddenDeath: boolean): boolea
     }
   }
 
-  if (wasSuddenDeath && world.phaseTimeLeftSec <= 0) {
-    return true;
-  }
-  if (!world.arena.suddenDeath && world.phaseTimeLeftSec <= 0 && contendersCount <= 1) {
-    return true;
-  }
   if (contendersCount <= 1) {
     if (world.koBeatTimer === null) {
       world.koBeatTimer = ROUND_END_KO_BEAT_SEC;
@@ -271,9 +265,8 @@ export function stepSimulationCore(world: WorldState, options: StepOptions): Ste
   stepBots(world);
   stepSketchBots(world);
 
-  const wasSuddenDeath = world.arena.suddenDeath;
   const preStepEvents = createEmptyTickPhysicsEvents();
-  if (world.phase !== 'LOBBY_WARMUP') {
+  if (world.phase !== 'LOBBY_WARMUP' && world.phase !== 'ROUND_ACTIVE') {
     const nextPhaseTime = world.phaseTimeLeftSec - DT;
     world.phaseTimeLeftSec = nextPhaseTime <= 1e-6 ? 0 : nextPhaseTime;
   }
@@ -292,7 +285,7 @@ export function stepSimulationCore(world: WorldState, options: StepOptions): Ste
 
   assertWorldFinite(world);
 
-  const roundShouldEnd = evaluatePvpRoundEnd(world, wasSuddenDeath);
+  const roundShouldEnd = evaluatePvpRoundEnd(world);
   const snapshotRoundTick = world.roundTick;
 
   if (world.phase === 'ROUND_ACTIVE') {

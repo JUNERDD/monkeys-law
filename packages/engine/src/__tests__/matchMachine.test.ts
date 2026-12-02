@@ -8,12 +8,11 @@ import {
   RECONNECT_GRACE_COMBAT_SEC,
   RECONNECT_GRACE_LOBBY_SEC,
   RECONNECT_GRACE_SEC,
+  ROUND_END_KO_BEAT_SEC,
   RoomStatePayloadSchema,
-  SUDDEN_DEATH_DAMAGE_PCT,
-  SUDDEN_DEATH_DURATION_SEC,
   ServerSnapshotSchema,
   TICK_RATE,
-  ULTIMATE_CHARGE_MAX,
+  getMapCatalogEntry,
 } from '@monkeys-law/shared';
 import type { LlmStatusSummary, RuleCardMeta, RuleDeckSnapshot } from '@monkeys-law/shared';
 import {
@@ -51,9 +50,21 @@ function advanceTicks(machine: MatchMachine, count: number) {
 }
 
 function finishActiveRoundNow(machine: MatchMachine) {
-  machine.world.arena.suddenDeath = true;
-  machine.world.phaseTimeLeftSec = 0;
-  advanceTicks(machine, 1 + PHASE_DURATIONS.ROUND_END * TICK_RATE + 1);
+  let keptOne = false;
+  for (const p of machine.world.players) {
+    if (p.lifecycle === 'SPECTATOR_QUEUED') continue;
+    if (!keptOne) {
+      keptOne = true;
+      continue;
+    }
+    p.stocks = 0;
+    p.lifecycle = 'ELIMINATED';
+    p.respawnTimer = 0;
+  }
+  advanceTicks(
+    machine,
+    Math.ceil((ROUND_END_KO_BEAT_SEC + PHASE_DURATIONS.ROUND_END) * TICK_RATE) + 4,
+  );
 }
 
 const SAMPLE_LLM_STATUS: LlmStatusSummary = {
@@ -148,8 +159,8 @@ describe('MatchMachine 8-Phase Lifecycle, Fighter Selection, Stocks, Sudden Deat
     expect(machine.world.arena.gravityX).toBe(120);
   });
 
-  it('triggers Sudden Death symmetrically (150% dmg, 0 invuln), never rescues dying FALLING final-stock fighters, and handles 0-survivor double KO', () => {
-    // 1. P1 #2: FALLING final-stock fighter is finalized on timer=0 instead of rescued into Sudden Death
+  it('keeps PvP ROUND_ACTIVE untimed with stage collapse (never Sudden Death), resolves FALLING final-stock KO cleanly, and handles 0-survivor double KO', () => {
+    // 1. FALLING final-stock fighter finishes Star-KO and transitions to ROUND_END after KO beat
     const rescueMachine = new MatchMachine({
       config: { totalRounds: 2, stocks: 2, autoFillBots: false, pureDeckReplay: true },
     });
@@ -157,22 +168,22 @@ describe('MatchMachine 8-Phase Lifecycle, Fighter Selection, Stocks, Sudden Deat
     rescueMachine.addPlayer({ id: 'p2', name: 'StarKoVictim' });
     rescueMachine.startMatch();
     advanceTicks(rescueMachine, PHASE_DURATIONS.ROUND_INTRO * TICK_RATE);
+    expect(rescueMachine.world.phaseTimeLeftSec).toBe(0);
     const p2Victim = rescueMachine.world.players[1]!;
     p2Victim.stocks = 1;
     p2Victim.lifecycle = 'FALLING';
     p2Victim.koType = 'star';
     p2Victim.fallTicks = 17;
     p2Victim.damagePct = 240;
-    rescueMachine.world.phaseTimeLeftSec = 0;
 
-    const noRescueTick = rescueMachine.tick();
+    advanceTicks(rescueMachine, Math.ceil(ROUND_END_KO_BEAT_SEC * TICK_RATE) + 3);
     expect(rescueMachine.world.arena.suddenDeath).toBe(false);
     expect(p2Victim.stocks).toBe(0);
     expect(p2Victim.lifecycle).toBe('ELIMINATED');
-    expect(noRescueTick.currentPhase).toBe('ROUND_END');
+    expect(rescueMachine.getPhase()).toBe('ROUND_END');
     expect(rescueMachine.getLastRoundSummary()?.winnerIds).toEqual(['p1']);
 
-    // 2. P1 #2: Legitimate Sudden Death resets ALL surviving contenders symmetrically (150% dmg, 1 stock, 0 invuln)
+    // 2. Untimed PvP ROUND_ACTIVE stays at phaseTimeLeftSec = 0, never enters Sudden Death, and activates Stage Collapse
     const machine = new MatchMachine({
       config: { totalRounds: 2, stocks: 3, autoFillBots: false, pureDeckReplay: true },
     });
@@ -181,45 +192,27 @@ describe('MatchMachine 8-Phase Lifecycle, Fighter Selection, Stocks, Sudden Deat
     machine.startMatch();
     advanceTicks(machine, PHASE_DURATIONS.ROUND_INTRO * TICK_RATE);
     expect(machine.getPhase()).toBe('ROUND_ACTIVE');
+    expect(machine.world.phaseTimeLeftSec).toBe(0);
 
-    // Give p1 190% alive and p2 respawning with 2 stocks -> both must enter Sudden Death identically (with 100% Ultimate charge)!
-    machine.world.players[0]!.damagePct = 190;
-    machine.world.players[0]!.ultimateCharge = 12;
-    machine.world.players[1]!.lifecycle = 'ELIMINATED';
-    machine.world.players[1]!.stocks = 2;
-    machine.world.players[1]!.respawnTimer = 0.5;
-    machine.world.players[1]!.ultimateCharge = 0;
-
+    const profile = getMapCatalogEntry(machine.world.arena.mapId).collapseProfile;
     const initialRightBz = machine.world.arena.blastZone.right;
-    machine.world.phaseTimeLeftSec = 0;
-    const sdTick = machine.tick();
+    machine.world.arena.collapseElapsedSec = profile.startSec - 0.01;
+    const collapseTick = machine.tick();
     expect(machine.getPhase()).toBe('ROUND_ACTIVE');
-    expect(machine.world.arena.suddenDeath).toBe(true);
-    expect(machine.world.phaseTimeLeftSec).toBeCloseTo(SUDDEN_DEATH_DURATION_SEC, 1);
+    expect(machine.world.phaseTimeLeftSec).toBe(0);
+    expect(machine.world.arena.suddenDeath).toBe(false);
+    expect(machine.world.arena.collapseBounds).not.toBeNull();
     expect(
-      sdTick.snapshot.events.some((e) => e.k === 'voice' && e.id === 'announce_sudden_death'),
+      collapseTick.snapshot.events.some(
+        (e) => e.k === 'voice' && e.id === 'announce_stage_collapse',
+      ),
     ).toBe(true);
-    for (const p of machine.world.players) {
-      expect(p.lifecycle).toBe('ALIVE');
-      expect(p.stocks).toBe(1);
-      expect(p.damagePct).toBe(SUDDEN_DEATH_DAMAGE_PCT);
-      expect(p.invulnTicks).toBe(0);
-      expect(p.ultimateCharge).toBe(ULTIMATE_CHARGE_MAX);
-    }
 
-    // Blast zones tighten progressively during Sudden Death
+    // Blast zones tighten progressively during Stage Collapse
     advanceTicks(machine, 60);
     expect(machine.world.arena.blastZone.right).toBeLessThan(initialRightBz - 20);
 
-    // Expiring the 20s Sudden Death cap resolves round tie-breaker cleanly
-    machine.world.players[0]!.damagePct = 150;
-    machine.world.players[1]!.damagePct = 210;
-    machine.world.phaseTimeLeftSec = 0;
-    const endTick = machine.tick();
-    expect(endTick.currentPhase).toBe('ROUND_END');
-    expect(machine.getLastRoundSummary()?.winnerIds).toEqual(['p1']);
-
-    // 3. P2 #3: Simultaneous final-stock Double-KO leaving 0 contenders -> winnerIds: []
+    // 3. Simultaneous final-stock Double-KO leaving 0 contenders -> winnerIds: []
     const dblMachine = new MatchMachine({
       config: { totalRounds: 2, stocks: 1, autoFillBots: false, pureDeckReplay: true },
     });
@@ -709,10 +702,10 @@ describe('MatchMachine 8-Phase Lifecycle, Fighter Selection, Stocks, Sudden Deat
     expect(koMachine.getPhase()).toBe('ROUND_END');
     expect(koMachine.getLastRoundSummary()?.winnerIds).toEqual(['p1']);
 
-    // 2. PvE lobby updateConfig -> loadDeck (pure_deck_replay) -> clock expiry triggers Sudden Death & terminates
+    // 2. PvE lobby updateConfig -> loadDeck (pure_deck_replay) -> untimed PvP activates Stage Collapse and ends on KO
     const clockMachine = new MatchMachine({
       modRuntime: runtime,
-      config: { totalRounds: 2, stocks: 2, autoFillBots: false },
+      config: { totalRounds: 2, stocks: 1, autoFillBots: false },
     });
     clockMachine.addPlayer({ id: 'p1', name: 'Alice' });
     clockMachine.addPlayer({ id: 'p2', name: 'Bob' });
@@ -729,19 +722,21 @@ describe('MatchMachine 8-Phase Lifecycle, Fighter Selection, Stocks, Sudden Deat
     expect(clockMachine.startMatch().ok).toBe(true);
     advanceTicks(clockMachine, PHASE_DURATIONS.ROUND_INTRO * TICK_RATE);
     expect(clockMachine.getPhase()).toBe('ROUND_ACTIVE');
+    expect(clockMachine.world.phaseTimeLeftSec).toBe(0);
 
-    // Clock expiry enters Sudden Death cleanly
-    clockMachine.world.phaseTimeLeftSec = 0;
+    // Stage Collapse activates cleanly without Sudden Death
+    clockMachine.world.arena.collapseElapsedSec = getMapCatalogEntry(
+      clockMachine.world.arena.mapId,
+    ).collapseProfile.startSec;
     clockMachine.tick();
-    expect(clockMachine.world.arena.suddenDeath).toBe(true);
+    expect(clockMachine.world.arena.suddenDeath).toBe(false);
+    expect(clockMachine.world.arena.collapseBounds).not.toBeNull();
     expect(clockMachine.getPhase()).toBe('ROUND_ACTIVE');
 
-    // Sudden Death timer expiry terminates ROUND_ACTIVE into ROUND_END
-    clockMachine.world.players[0]!.damagePct = 150;
-    clockMachine.world.players[1]!.damagePct = 200;
-    clockMachine.world.phaseTimeLeftSec = 0;
-    const endTick = clockMachine.tick();
-    expect(endTick.currentPhase).toBe('ROUND_END');
+    // Final contender elimination terminates ROUND_ACTIVE into ROUND_END cleanly
+    clockMachine.world.players[1]!.x = 3000;
+    advanceTicks(clockMachine, Math.ceil(ROUND_END_KO_BEAT_SEC * TICK_RATE) + 4);
+    expect(clockMachine.getPhase()).toBe('ROUND_END');
     expect(clockMachine.getLastRoundSummary()?.winnerIds).toEqual(['p1']);
   });
 

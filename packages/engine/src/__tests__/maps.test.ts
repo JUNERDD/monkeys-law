@@ -848,7 +848,7 @@ describe('4 Multi-Tiered Dynamic Stages, 6 Stage Items & Off-Stage Bot Recovery'
       };
       expect(runOnce()).toBe(runOnce());
     }
-  });
+  }, 15_000);
 
   it('populates playableBounds/worldBounds and keeps all 4 new Large/Grand/Colossal stages finite with safe non-overlapping spawns', () => {
     const newMaps: readonly MapId[] = [

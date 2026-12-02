@@ -812,7 +812,7 @@ describe('Match exit menu, Escape coordination, graphics settings UI, and HUD me
     expect(dmg42El).toBeDefined();
     expect(findElements(dmg42Tree, (el) => el.key === 'p1:42')).toHaveLength(0);
 
-    // 4. PhaseBanners passes integer ceil seconds to TopBroadcastRails
+    // 4. PhaseBanners hides timer shield during untimed PvP ROUND_ACTIVE and passes integer ceil seconds during intermissions
     const banners = createElement(PhaseBanners, {
       phase: 'ROUND_ACTIVE',
       phaseTimeLeftSec: 41.2,
@@ -835,8 +835,14 @@ describe('Match exit menu, Escape coordination, graphics settings UI, and HUD me
       onOpenMatchMenu: () => {},
     });
     const bannersHtml = renderWithLocale('en', banners);
-    expect(bannersHtml).toContain('42s');
+    expect(bannersHtml).not.toContain('data-testid="pvp-timer-shield"');
     expect(bannersHtml).toContain('data-testid="hud-match-menu-btn"');
+    const introBannersHtml = renderWithLocale(
+      'en',
+      cloneElement(banners, { phase: 'ROUND_INTRO' }),
+    );
+    expect(introBannersHtml).toContain('data-testid="pvp-timer-shield"');
+    expect(introBannersHtml).toContain('42s');
     for (const phase of ['STORY_BRIEFING', 'CAMPAIGN_DEFEAT'] as const) {
       expect(renderWithLocale('en', cloneElement(banners, { phase }))).not.toContain(
         'hud-match-menu-btn',

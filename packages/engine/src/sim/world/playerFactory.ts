@@ -6,6 +6,7 @@ import {
   SHIELD_MAX_HP,
   SKETCH_CHALK_INITIAL,
   clamp,
+  computeFighterMaxArmorHp,
   getDefaultFighterForSlot,
   getFighterDef,
   isFighterId,
@@ -72,6 +73,7 @@ export function createPlayerState(options: CreatePlayerOptions): PlayerState {
       ? options.fighterId
       : getDefaultFighterForSlot(joinedOrder > 0 ? joinedOrder - 1 : 0);
   const fighterDef = getFighterDef(fighterId);
+  const maxArmorHp = computeFighterMaxArmorHp(fighterDef.weight);
   const baseScale = clamp(
     options.scale ?? 1,
     PLAYER_MOD_NUMERIC_CLAMPS.scale.global.min,
@@ -150,6 +152,9 @@ export function createPlayerState(options: CreatePlayerOptions): PlayerState {
     pendingSmashChargeRatio: 0,
     shieldHp: SHIELD_MAX_HP,
     shieldRaiseTicks: 0,
+    armorHp: maxArmorHp,
+    maxArmorHp,
+    armorBroken: false,
     hitstunTicks: 0,
     invulnTicks: 0,
     dizzyTicks: 0,
@@ -265,8 +270,12 @@ export function createPlayerState(options: CreatePlayerOptions): PlayerState {
 export function applyFighterIdentity(player: PlayerState, fighterId: FighterId): void {
   const safeId = isFighterId(fighterId) ? fighterId : DEFAULT_FIGHTER_ID;
   const def = getFighterDef(safeId);
+  const maxArmorHp = computeFighterMaxArmorHp(def.weight);
   player.fighterId = safeId;
   player.baseRadius = def.radius;
   player.radius = def.radius * player.mods.scale;
   player.jumpsLeft = def.airJumps;
+  player.maxArmorHp = maxArmorHp;
+  player.armorHp = maxArmorHp;
+  player.armorBroken = false;
 }

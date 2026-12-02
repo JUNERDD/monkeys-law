@@ -493,7 +493,7 @@ describe('Ink Forge Sketch Brawl 30Hz Simulation', () => {
     expect(advanceUntil(machine, () => p1.lifecycle === 'ALIVE', 120)).toBe(true);
     expect(p1.mods.speedMult).toBe(1);
 
-    // 2) Sudden Death clears forged weapon & restores speedMult = 1
+    // 2) Untimed PvP ROUND_ACTIVE never enters Sudden Death or wipes forged weapons when phaseTimeLeftSec is 0
     p1.chalk = 100;
     p1.sketchCooldownTicks = 0;
     const forge2 = machine.commitSketch('p1', {
@@ -501,11 +501,11 @@ describe('Ink Forge Sketch Brawl 30Hz Simulation', () => {
     });
     expect(forge2.ok).toBe(true);
     expect(p1.mods.speedMult).toBeLessThan(0.95);
-    machine.world.phaseTimeLeftSec = 0;
+    expect(machine.world.phaseTimeLeftSec).toBe(0);
     machine.tick();
-    expect(machine.world.arena.suddenDeath).toBe(true);
-    expect(p1.heldSketchSpec).toBeNull();
-    expect(p1.mods.speedMult).toBe(1);
+    expect(machine.world.arena.suddenDeath).toBe(false);
+    expect(p1.heldSketchSpec).not.toBeNull();
+    expect(p1.mods.speedMult).toBeLessThan(0.95);
 
     // 3) Round reset clears forged weapon, restores speedMult = 1, keeps nextSketchSeq monotonic, and emits sketches: []
     p1.chalk = 100;

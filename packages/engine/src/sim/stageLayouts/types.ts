@@ -61,6 +61,7 @@ export interface InstantiatedPlatform {
   respawnTimer: number;
   rebuildTicks: number;
   activeFlashTimer: number;
+  collapsedByZone?: boolean;
   sketchOwnerId?: string;
   sketchId?: string;
   sketchTtlTicks?: number;

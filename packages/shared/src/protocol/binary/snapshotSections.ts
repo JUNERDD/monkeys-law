@@ -17,10 +17,12 @@ const readBZ = (r: IO.BinaryReader): BlastZone => {
   return b;
 };
 
+const ARENA_HEADER_RESERVED_MASK = 0xfc00;
+
 /** Writes all `PackedArena` fields except `platforms` and `props`. */
 export function writeArenaHeader(w: IO.BinaryWriter, a: PackedArena): void {
   w.en(a.mapId, MAP_IDS);
-  w.u8(
+  w.u16(
     IO.bitMask(
       a.suddenDeath,
       a.shrinkWarning,
@@ -30,6 +32,8 @@ export function writeArenaHeader(w: IO.BinaryWriter, a: PackedArena): void {
       Boolean(a.playableBounds),
       Boolean(a.worldBounds),
       Boolean(a.beltPlane),
+      Boolean(a.collapseBounds),
+      a.collapseProgress !== undefined,
     ),
   );
   writeBZ(w, a.blastZone);
@@ -43,12 +47,15 @@ export function writeArenaHeader(w: IO.BinaryWriter, a: PackedArena): void {
   if (a.lavaY !== null) w.num(a.lavaY);
   w.nums(a.radius, a.baseRadius, a.minRadius, a.gravityX, a.gravityY, a.frictionMult);
   if (a.themeTint !== null) w.str(a.themeTint);
+  if (a.collapseBounds) writeBZ(w, a.collapseBounds);
+  if (a.collapseProgress !== undefined) w.ratio(a.collapseProgress);
 }
 
 /** Reads all `PackedArena` header fields with empty `platforms` and `props`. */
 export function readArenaHeader(r: IO.BinaryReader): PackedArena | null {
   const mapId = r.en(MAP_IDS);
-  const f = r.u8();
+  const f = r.u16();
+  if (!r.check((f & ARENA_HEADER_RESERVED_MASK) === 0)) return null;
   const blastZone = readBZ(r);
   const playableBounds = f & 32 ? readBZ(r) : undefined;
   const worldBounds = f & 64 ? readBZ(r) : undefined;
@@ -80,6 +87,8 @@ export function readArenaHeader(r: IO.BinaryReader): PackedArena | null {
   if (playableBounds) arena.playableBounds = playableBounds;
   if (worldBounds) arena.worldBounds = worldBounds;
   if (beltPlane) arena.beltPlane = beltPlane;
+  if (f & 256) arena.collapseBounds = readBZ(r);
+  if (f & 512) arena.collapseProgress = r.ratio();
   return r.failed ? null : arena;
 }
 

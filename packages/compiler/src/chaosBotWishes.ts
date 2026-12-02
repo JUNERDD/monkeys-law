@@ -7,7 +7,7 @@ import { hash32 } from '@monkeys-law/shared';
 export const CHAOS_BOT_WISHES: readonly string[] = [
   'Turn on Moon-Jump Chaos with super low gravity and bouncy balconies!',
   'Rain heavy cartoon anvils from the sky to smash straight through the Royal Bridge!',
-  'Lock the blast zones into Pinball Cage Walls with jumbo mid-air bumpers!',
+  'Fill the mid-stage with jumbo pinball bumpers and super-bouncy ricochet chaos!',
   'Crank up Meteor Spike Mania so every Down-Air slams foes straight into the vault!',
   'Blast a howling Hurricane Crosswind across every tower that flips every few seconds!',
   'Freeze the entire courtyard into a super slippery glacial ice rink with turbo speed!',
@@ -42,7 +42,7 @@ export const CHAOS_BOT_WISHES: readonly string[] = [
 export const CHAOS_BOT_WISHES_ZH: readonly string[] = [
   '开启月球弹跳狂潮，超低重力配弹力阳台，全员起飞！',
   '天空狂下重型卡通铁砧雨，直接砸穿皇家石桥！',
-  '把出界边界锁成弹球牢笼护墙，再加满空中巨型弹球碰碰柱！',
+  '在中场摆满空中巨型弹球碰碰柱，把整座舞台变成超弹力反弹弹球台！',
   '拉满陨星扣杀狂潮，每次空中下砸都把对手直接轰进地下密室！',
   '让狂暴飓风侧向横扫每座高塔，每隔几秒还突然反转风向！',
   '把整个中庭冻成零摩擦极地滑冰场，再给全员穿上涡轮加速靴！',

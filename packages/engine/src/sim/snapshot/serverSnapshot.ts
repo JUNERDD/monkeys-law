@@ -1,5 +1,6 @@
 import {
   AIR_DODGE_COOLDOWN_SEC,
+  ARMOR_MAX_CAP_HP,
   DAMAGE_PCT_MAX,
   DAMAGE_PCT_MIN,
   DOWN_SPECIAL_COOLDOWN_SEC,
@@ -14,6 +15,7 @@ import {
   ULTIMATE_CHARGE_MAX,
   UP_SPECIAL_COOLDOWN_SEC,
   clamp,
+  isPveMatchMode,
   isSketchBrawlMode,
   quantize,
 } from '@monkeys-law/shared';
@@ -31,6 +33,7 @@ import {
   packSnapshotEntities,
   packSnapshotPlatforms,
   packSnapshotZones,
+  quantizeArmorHp,
   quantizeBlastZone,
 } from './packers.js';
 import { buildPackedPveState } from './pveState.js';
@@ -202,6 +205,10 @@ function packSnapshotPlayer(world: WorldState, p: PlayerState): PackedPlayer {
     }
     if (p.sealAuraMask !== undefined && p.sealAuraMask > 0)
       packed.sealAuraMask = p.sealAuraMask & 0x3f;
+  } else if (!isPveMatchMode(world.matchMode)) {
+    packed.armorHp = quantizeArmorHp(p.armorHp, p.armorBroken);
+    packed.maxArmorHp = clamp(quantize(p.maxArmorHp, SNAPSHOT_QUANT_SCALE), 1, ARMOR_MAX_CAP_HP);
+    packed.armorBroken = p.armorBroken;
   }
   if (!p.isBot && p.lastAckSeq >= 0) packed.lastAckSeq = Math.trunc(p.lastAckSeq);
   if (Math.abs(qSpeedMult - 1) > 1e-3) packed.speedMult = qSpeedMult;
@@ -289,6 +296,12 @@ export function buildServerSnapshot(
     gravityY: quantize(world.arena.gravityY, SNAPSHOT_QUANT_SCALE),
     frictionMult: Math.max(0.01, quantize(world.arena.frictionMult, RATIO_QUANT_SCALE)),
     themeTint: world.arena.themeTint,
+    ...(world.arena.collapseBounds !== null
+      ? {
+          collapseBounds: quantizeBlastZone(world.arena.collapseBounds),
+          collapseProgress: clamp(quantize(world.arena.collapseProgress, RATIO_QUANT_SCALE), 0, 1),
+        }
+      : {}),
   };
 
   const selectedPlayers = selectSnapshotPlayers(world.players);

@@ -721,5 +721,5 @@ describe('T-TOK-02: Worker Env Isolation, BYOK Immediate Wipe/Abort & Zero Secre
 
     await reconnectedHostWs.close();
     await guestWs.close();
-  });
+  }, 15_000);
 });

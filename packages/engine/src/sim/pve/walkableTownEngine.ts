@@ -16,6 +16,7 @@ import {
   isPveSquadHero,
   recomputeAllModifiers,
   removeModFromRegistry,
+  resetArenaCollapseState,
   type PlatformState,
   type WalkableTownDummyTracker,
   type WalkableTownNpcRuntime,
@@ -136,8 +137,7 @@ export function populateWalkableTownStage(
   world.arena.radius = world.arena.baseRadius;
   world.arena.baseGravityY = Math.round(baseGravity * def.gravityMult);
   world.arena.lavaY = null;
-  world.arena.suddenDeath = false;
-  world.arena.suddenDeathElapsedSec = 0;
+  resetArenaCollapseState(world.arena);
 
   const platforms: PlatformState[] = [
     makeTownPlatform('town_road_floor', stageW * 0.5, def.groundY + 32, stageW, 64, false),

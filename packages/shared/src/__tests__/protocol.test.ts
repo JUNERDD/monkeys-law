@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   ANNOUNCER_VOICE_IDS,
+  ARMOR_MAX_CAP_HP,
   AbortMatchMessageSchema,
   AddUltimateChargeCommandSchema,
   AnnounceCommandSchema,
   BLAST_ZONE_DEFAULT,
   BlastZoneSchema,
+  COLLAPSE_OVERTIME_CLOSEOUT_SEC,
   ClientMessageSchema,
   CreateDeckRequestSchema,
   CreateDeckResponseSchema,
@@ -20,9 +22,11 @@ import {
   LlmStatusSummarySchema,
   LobbyPlayerSchema,
   MAP_CATALOG,
+  MAP_COLLAPSE_PATTERNS,
   MAP_IDS,
   MAP_PICKUP_KINDS,
   MAP_PROP_KINDS,
+  MapCollapsePatternSchema,
   PLAYER_ACTION_STATES,
   PLATFORM_KINDS,
   PLATFORM_MATERIALS,
@@ -647,6 +651,8 @@ describe('Arena Stages, Platforms, BlastZones & ModApi contract', () => {
     ]);
 
     const prevBlastZoneArea = 1840 * 1020;
+    const seenCollapsePatterns = new Set<string>();
+    expect(MAP_COLLAPSE_PATTERNS).toHaveLength(12);
     for (const entry of MAP_CATALOG) {
       expect(isMapId(entry.id)).toBe(true);
       expect(getMapCatalogEntry(entry.id)).toEqual(entry);
@@ -664,7 +670,43 @@ describe('Arena Stages, Platforms, BlastZones & ModApi contract', () => {
       expect(bzW * bzH).toBeGreaterThanOrEqual(prevBlastZoneArea * 4);
       expect(entry.defaultGravityY).toBeGreaterThan(1000);
       expect(entry.summaryKey).toBe(`map.${entry.id}.summary`);
+
+      // Unique per-map collapse profile invariants
+      const cp = entry.collapseProfile;
+      expect(MapCollapsePatternSchema.safeParse(cp.pattern).success).toBe(true);
+      seenCollapsePatterns.add(cp.pattern);
+      expect(cp.startSec).toBeGreaterThan(0);
+      expect(cp.durationSec).toBeGreaterThan(0);
+      expect(cp.startSec + cp.durationSec + COLLAPSE_OVERTIME_CLOSEOUT_SEC).toBeLessThanOrEqual(
+        144,
+      );
+      expect(cp.finalHalfWidth).toBeGreaterThan(0);
+      expect(cp.finalHalfWidth).toBeLessThan(entry.playableBounds.right);
+      expect(cp.finalTopY).toBeLessThan(cp.finalBottomY);
+      expect(cp.finalTopY).toBeGreaterThan(entry.blastZone.top);
+      expect(cp.finalBottomY).toBeLessThan(entry.blastZone.bottom);
+      expect(cp.hazardHex).toMatch(/^#[0-9A-F]{6}$/);
     }
+    expect(seenCollapsePatterns.size).toBe(12);
+    expect([...seenCollapsePatterns].sort()).toEqual([...MAP_COLLAPSE_PATTERNS].sort());
+    expect(getMapCatalogEntry('crownhold_keep').collapseProfile).toEqual({
+      pattern: 'wings_inward',
+      startSec: 43,
+      durationSec: 46,
+      finalHalfWidth: 420,
+      finalTopY: -220,
+      finalBottomY: 340,
+      hazardHex: '#9333EA',
+    });
+    expect(getMapCatalogEntry('obsidian_throne').collapseProfile).toEqual({
+      pattern: 'decree_annihilation',
+      startSec: 56,
+      durationSec: 56,
+      finalHalfWidth: 560,
+      finalTopY: -300,
+      finalBottomY: 390,
+      hazardHex: '#EF4444',
+    });
     expect(getMapCatalogEntry('magma_foundry').hasLavaHazard).toBe(true);
     expect(getMapCatalogEntry('crownhold_keep').hasLavaHazard).toBe(false);
 
@@ -920,6 +962,8 @@ describe('Arena Stages, Platforms, BlastZones & ModApi contract', () => {
         props: [sampleProp],
         lavaY: null,
         suddenDeath: false,
+        collapseBounds: { left: -600, right: 600, top: -300, bottom: 400 },
+        collapseProgress: 0.4,
       },
       players: [
         {
@@ -948,6 +992,9 @@ describe('Arena Stages, Platforms, BlastZones & ModApi contract', () => {
           shielding: false,
           fighterId: 'bramble',
           heldItem: 'bomb',
+          armorHp: 42,
+          maxArmorHp: 80,
+          armorBroken: false,
         },
       ],
       entities: [],
@@ -1049,6 +1096,18 @@ describe('Arena Stages, Platforms, BlastZones & ModApi contract', () => {
       heldItemMaxUses: 6,
     };
     expect(PackedPlayerSchema.safeParse(upgradedPlayer).success).toBe(true);
+    expect(
+      PackedPlayerSchema.safeParse({
+        ...upgradedPlayer,
+        armorHp: 0,
+        maxArmorHp: ARMOR_MAX_CAP_HP,
+        armorBroken: true,
+      }).success,
+    ).toBe(true);
+    expect(
+      PackedPlayerSchema.safeParse({ ...upgradedPlayer, armorHp: ARMOR_MAX_CAP_HP + 1 }).success,
+    ).toBe(false);
+    expect(PackedPlayerSchema.safeParse({ ...upgradedPlayer, maxArmorHp: 0 }).success).toBe(false);
     expect(PackedPlayerSchema.safeParse({ ...upgradedPlayer, ultimateCharge: 105 }).success).toBe(
       false,
     );

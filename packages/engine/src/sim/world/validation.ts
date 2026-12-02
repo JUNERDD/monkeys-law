@@ -30,7 +30,13 @@ function assertArenaFinite(arena: ArenaState): void {
         !Number.isFinite(arena.beltPlane.maxZ) ||
         arena.beltPlane.minZ >= arena.beltPlane.maxZ ||
         !Number.isFinite(arena.beltPlane.groundY))) ||
-    (arena.lavaY !== null && !Number.isFinite(arena.lavaY))
+    (arena.lavaY !== null && !Number.isFinite(arena.lavaY)) ||
+    !Number.isFinite(arena.collapseElapsedSec) ||
+    arena.collapseElapsedSec < 0 ||
+    !Number.isFinite(arena.collapseProgress) ||
+    arena.collapseProgress < 0 ||
+    arena.collapseProgress > 1 ||
+    (arena.collapseBounds !== null && !isValidBounds(arena.collapseBounds))
   ) {
     throw new Error('Non-finite value detected in ArenaState');
   }
@@ -95,6 +101,10 @@ export function assertWorldFinite(world: WorldState): void {
       !Number.isFinite(p.radius) ||
       !Number.isFinite(p.damagePct) ||
       !Number.isFinite(p.shieldHp) ||
+      !Number.isFinite(p.armorHp) ||
+      p.armorHp < 0 ||
+      !Number.isFinite(p.maxArmorHp) ||
+      p.maxArmorHp <= 0 ||
       !Number.isFinite(p.chargeRatio) ||
       !Number.isFinite(p.downSpecialCooldown) ||
       !Number.isFinite(p.ultimateCharge) ||

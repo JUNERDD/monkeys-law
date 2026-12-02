@@ -1,7 +1,9 @@
 import {
+  ARMOR_MAX_CAP_HP,
   MAX_STAGE_PLATFORMS,
   MAX_STAGE_PROPS,
   SNAPSHOT_QUANT_SCALE,
+  clamp,
   quantize,
 } from '@monkeys-law/shared';
 import type {
@@ -34,6 +36,11 @@ export function quantizeBlastZone(zone: BlastZone): BlastZone {
   const top = quantize(zone.top, SNAPSHOT_QUANT_SCALE);
   const bottom = Math.max(top + 1, quantize(zone.bottom, SNAPSHOT_QUANT_SCALE));
   return { left, right, top, bottom };
+}
+
+export function quantizeArmorHp(armorHp: number, armorBroken: boolean): number {
+  if (armorBroken || !(armorHp > 0)) return 0;
+  return Math.max(0.1, clamp(quantize(armorHp, SNAPSHOT_QUANT_SCALE), 0, ARMOR_MAX_CAP_HP));
 }
 
 export function packWorldPlatforms(platforms: readonly PlatformState[]): WorldPlatformView[] {

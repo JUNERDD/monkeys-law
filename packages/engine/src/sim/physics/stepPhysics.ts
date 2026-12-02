@@ -12,7 +12,7 @@ import {
   stepBlastZonesAndStocks,
   stepCombatProjectiles,
   stepLavaHazard,
-  stepSuddenDeath,
+  stepStageCollapse,
   type TickPhysicsEvents,
 } from '../combat.js';
 import {
@@ -124,10 +124,11 @@ export function stepPhysics(world: WorldState): TickPhysicsEvents {
 }
 
 /**
- * Delegates to Sudden Death & blast-zone tightening.
+ * Delegates to per-map poison-zone and progressive stage collapse.
  */
-export function stepEndgameShrink(world: WorldState, events?: TickPhysicsEvents): void {
-  stepSuddenDeath(world, events);
+export function stepEndgameShrink(world: WorldState, _events?: TickPhysicsEvents): void {
+  void _events;
+  stepStageCollapse(world);
 }
 
 /**

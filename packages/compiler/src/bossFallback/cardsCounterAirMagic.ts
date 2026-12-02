@@ -107,7 +107,7 @@ export const BOSS_FALLBACK_MUTATORS_AIR_MAGIC: readonly BossFallbackMutator[] = 
     code: [
       'exports.onRoundStart = function (world, api, store) {',
       '  store.lastAbilityTick = -99;',
-      "  api.setArenaRule({ bumpBorder: true, themeTint: '#312E81' });",
+      "  api.setArenaRule({ themeTint: '#312E81' });",
       "  api.setTeamMod('enemies', 'knockbackTakenMult', 0.75, 22);",
       "  api.setTeamMod('heroes', 'bounciness', 1.45, 22);",
       "  api.spawnLoot('potion_heal', 0, 150);",

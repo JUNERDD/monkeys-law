@@ -1,4 +1,5 @@
 import type {
+  BlastZone,
   PackedArenaEvent,
   PackedEntity,
   PackedPlatform,
@@ -270,6 +271,29 @@ export function interpolateZone(
   t: number,
 ): PackedZone {
   return interpolateSpatial(prev, next, t);
+}
+
+export function interpolateCollapseBounds(
+  prev: BlastZone | undefined,
+  next: BlastZone | undefined,
+  t: number,
+): BlastZone | undefined {
+  if (
+    !prev ||
+    !next ||
+    (prev.left === next.left &&
+      prev.right === next.right &&
+      prev.top === next.top &&
+      prev.bottom === next.bottom)
+  ) {
+    return next;
+  }
+  return {
+    left: lerp(prev.left, next.left, t),
+    right: lerp(prev.right, next.right, t),
+    top: lerp(prev.top, next.top, t),
+    bottom: lerp(prev.bottom, next.bottom, t),
+  };
 }
 
 export function interpolateArenaEvent(

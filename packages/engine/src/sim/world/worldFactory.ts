@@ -53,6 +53,11 @@ export function createArenaState(mapId: MapId | string = DEFAULT_MAP_ID): ArenaS
     lavaWarnedThisCycle: false,
     suddenDeath: false,
     suddenDeathElapsedSec: 0,
+    collapseElapsedSec: 0,
+    collapseBounds: null,
+    collapseProgress: 0,
+    collapseAnnounced: false,
+    collapseOvertimeAnnounced: false,
     radius: baseRadius,
     baseRadius,
     minRadius: R_MIN,
@@ -108,6 +113,7 @@ export function createWorld(options: CreateWorldOptions = {}): WorldState {
     mapRng: mulberry32(hash32(matchSeed, round, 'map')),
     eventRng,
     pveRng: mulberry32(hash32(matchSeed, round, 'pve')),
+    combatRng: mulberry32(hash32(matchSeed, round, 'combat')),
     nextMapEntitySeq: 1,
     nextEngineEntitySeq: 1,
     sketches: [],
@@ -115,6 +121,20 @@ export function createWorld(options: CreateWorldOptions = {}): WorldState {
     pendingDefinedSketches: [],
     pve: null,
   };
+}
+
+/**
+ * Resets transient endgame/collapse flags on an existing `ArenaState` in place.
+ */
+export function resetArenaCollapseState(arena: ArenaState): void {
+  arena.suddenDeath = false;
+  arena.suddenDeathElapsedSec = 0;
+  arena.collapseElapsedSec = 0;
+  arena.collapseBounds = null;
+  arena.collapseProgress = 0;
+  arena.collapseAnnounced = false;
+  arena.collapseOvertimeAnnounced = false;
+  arena.shrinkWarning = false;
 }
 
 /**

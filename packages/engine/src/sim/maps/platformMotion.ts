@@ -5,7 +5,12 @@ export function movingPlatformPositionAt(
   elapsedSec: number,
   out: { x: number; y: number },
 ): boolean {
-  if (platform.kind !== 'moving' || platform.moveFreq === undefined || platform.moveFreq <= 0)
+  if (
+    platform.state === 'broken' ||
+    platform.kind !== 'moving' ||
+    platform.moveFreq === undefined ||
+    platform.moveFreq <= 0
+  )
     return false;
   const phase = (platform.movePhase ?? 0) + elapsedSec * platform.moveFreq;
   const displacement = Math.sin(phase);

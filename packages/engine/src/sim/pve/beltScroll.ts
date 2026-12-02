@@ -19,6 +19,7 @@ import {
   MAP_OWNER_MOD_ID,
   recomputeAllModifiers,
   removeModFromRegistry,
+  resetArenaCollapseState,
   type PlatformState,
   type PropState,
   type WorldState,
@@ -183,8 +184,7 @@ export function populateBeltScrollStage(
   world.arena.radius = world.arena.baseRadius;
   world.arena.baseGravityY = catalogEntry.defaultGravityY;
   world.arena.lavaY = null;
-  world.arena.suddenDeath = false;
-  world.arena.suddenDeathElapsedSec = 0;
+  resetArenaCollapseState(world.arena);
 
   // Clear map-owned entities, zones & modifiers
   for (let i = world.entities.length - 1; i >= 0; i--) {

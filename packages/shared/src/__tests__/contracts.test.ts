@@ -15,6 +15,7 @@ import {
   CrossroadsChoiceDefSchema,
   DEFAULT_CAMERA_MODE,
   DEFAULT_CAMPAIGN_MISSION_ID,
+  DEFAULT_PVE_CAMERA_MODE,
   DEFAULT_ROOM_CONFIG,
   DEFAULT_SIDE_QUEST_ID,
   ENEMY_ARCHETYPE_CATALOG,
@@ -47,6 +48,7 @@ import {
   getLocalTownResidentDef,
   getSovereignSealDef,
   isCameraMode,
+  resolveDefaultCameraMode,
   type RoomConfig,
 } from '../index.js';
 
@@ -189,9 +191,12 @@ describe('canonicalizePveRoomConfig & CreateRoomRequestSchema (B1 / F12)', () =>
 });
 
 describe('Canonical CameraMode Contract (F32)', () => {
-  it('exports CAMERA_MODES, DEFAULT_CAMERA_MODE, CameraModeSchema, and isCameraMode', () => {
+  it('exports CAMERA_MODES, DEFAULT_CAMERA_MODE, DEFAULT_PVE_CAMERA_MODE, resolveDefaultCameraMode, CameraModeSchema, and isCameraMode', () => {
     expect(CAMERA_MODES).toEqual(['personal', 'global', 'auto']);
-    expect(DEFAULT_CAMERA_MODE).toBe('auto');
+    expect(DEFAULT_CAMERA_MODE).toBe('personal');
+    expect(DEFAULT_PVE_CAMERA_MODE).toBe('auto');
+    expect(resolveDefaultCameraMode(false)).toBe('personal');
+    expect(resolveDefaultCameraMode(true)).toBe('auto');
 
     for (const mode of CAMERA_MODES) {
       expect(CameraModeSchema.safeParse(mode).success).toBe(true);

@@ -417,6 +417,36 @@ describe('Zero-free-text AgentObservation & Gateway HTTP/MCP schemas', () => {
     const obs = makeValidObservation();
     expect(AgentObservationSchema.safeParse(obs).success).toBe(true);
 
+    // Optional PvP armor & collapse telemetry fields on AgentCombatantView & AgentArenaMechanics
+    expect(
+      AgentObservationSchema.safeParse({
+        ...obs,
+        arenaMechanics: { ...obs.arenaMechanics, collapseProgress: 0.72 },
+        combatants: [
+          { ...obs.combatants[0], armorRatio: 0.65, armorBroken: false },
+          { ...obs.combatants[1], armorRatio: 0, armorBroken: true },
+        ],
+      }).success,
+    ).toBe(true);
+    expect(
+      AgentObservationSchema.safeParse({
+        ...obs,
+        arenaMechanics: { ...obs.arenaMechanics, collapseProgress: 1.2 },
+      }).success,
+    ).toBe(false);
+    expect(
+      AgentObservationSchema.safeParse({
+        ...obs,
+        combatants: [{ ...obs.combatants[0], armorRatio: -0.1 }],
+      }).success,
+    ).toBe(false);
+    expect(
+      AgentObservationSchema.safeParse({
+        ...obs,
+        combatants: [{ ...obs.combatants[0], armorBroken: 'yes' }],
+      }).success,
+    ).toBe(false);
+
     // Reject extra free-text fields on activeRules and combatants
     expect(
       AgentRuleMechanicSummarySchema.safeParse({

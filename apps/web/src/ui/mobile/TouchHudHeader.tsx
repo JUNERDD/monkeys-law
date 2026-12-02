@@ -16,7 +16,8 @@ export interface TouchHudHeaderProps {
   readonly round: number;
   readonly totalRounds: number;
   readonly shrinkWarning: boolean;
-  readonly suddenDeath: boolean;
+  readonly suddenDeath?: boolean;
+  readonly collapseProgress?: number;
   readonly maxStocks: number;
   readonly isPveActive: boolean;
   readonly isBeltScrollHud: boolean;
@@ -47,7 +48,8 @@ function TouchHudHeaderInner({
   round,
   totalRounds,
   shrinkWarning,
-  suddenDeath,
+  suddenDeath = false,
+  collapseProgress,
   maxStocks,
   isPveActive,
   isBeltScrollHud,
@@ -69,8 +71,13 @@ function TouchHudHeaderInner({
 
   useEffect(() => retainTouchHudHeaderMount(), []);
 
-  const isDangerClock = suddenDeath || shrinkWarning;
-  const showMatchTimer = !(isPveActive && phase === 'ROUND_ACTIVE');
+  const collapseActive =
+    !isPveActive &&
+    phase === 'ROUND_ACTIVE' &&
+    collapseProgress !== undefined &&
+    collapseProgress > 0;
+  const isDangerClock = suddenDeath || shrinkWarning || collapseActive;
+  const showMatchTimer = phase !== 'ROUND_ACTIVE' && phase !== 'LOBBY_WARMUP';
   const isSpectatorQueued = localPlayer?.lifecycle === 'SPECTATOR_QUEUED';
   const isEliminated = localPlayer?.lifecycle === 'ELIMINATED';
   const showSpectatorControls = isSpectatorQueued || isEliminated;

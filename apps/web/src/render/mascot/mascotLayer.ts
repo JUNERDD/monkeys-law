@@ -12,6 +12,7 @@ import {
   drawAliveActorFrontOverlays,
 } from './mascotActorOverlays.js';
 import { drawFighterMascotBody } from './mascotBodiesSpecial.js';
+import { drawFighterWearableArmor } from './mascotArmorDraw.js';
 import { applyAttackPose, drawActorContact } from './mascotCombatPose.js';
 import { computeHandRig } from './mascotHandRigUnarmed.js';
 import {
@@ -269,6 +270,15 @@ export function drawPlayersLayer(
           drawCartoonHand(ctx, handRig.back, visualR, handPalette, 'back');
         }
         drawFighterMascotBody(ctx, p, visualR, edgePanic, time, false, scratchRigCtx);
+        if (
+          !isEnemyRig &&
+          !pveActor &&
+          !campaign &&
+          p.lifecycle === 'ALIVE' &&
+          (p.maxArmorHp ?? 0) > 0
+        ) {
+          drawFighterWearableArmor(ctx, p, visualR, powerTime, reducedMotion);
+        }
 
         if (p.lifecycle === 'ALIVE' && visibleWeapon && handRig) {
           if (

@@ -1,3 +1,4 @@
+import { clamp } from '../prng.js';
 import { TICK_RATE } from './simulation.js';
 
 // ---------------------------------------------------------------------------
@@ -120,3 +121,21 @@ export const AIR_DODGE_IFRAME_TICKS = 7;
 export const AIR_DODGE_DURATION_TICKS = 10;
 export const AIR_DODGE_ENDLAG_TICKS = 6;
 export const AIR_DODGE_COOLDOWN_SEC = 1.05;
+
+// PvP Armor & Lethal-Break Knockback Constants
+export const ARMOR_BASE_MAX_HP = 80;
+export const ARMOR_MIN_MAX_HP = 60;
+export const ARMOR_MAX_CAP_HP = 110;
+export const ARMOR_INTACT_KB_MULT = 0.72;
+export const ARMOR_BROKEN_BASE_KB_MULT = 1.22;
+export const ARMOR_HEAVY_DEPLETION_MULT = 1.25;
+export const ARMOR_BROKEN_LETHAL_CHANCE = 0.65;
+export const ARMOR_BROKEN_HEAVY_LETHAL_CHANCE = 0.82;
+export const ARMOR_BROKEN_LETHAL_KB_MULT = 2.35;
+export const ARMOR_BROKEN_LETHAL_KB_FLOOR = 1380;
+
+export function computeFighterMaxArmorHp(weight: number): number {
+  return Math.round(
+    clamp(ARMOR_BASE_MAX_HP * clamp(weight, 0.8, 1.3), ARMOR_MIN_MAX_HP, ARMOR_MAX_CAP_HP),
+  );
+}

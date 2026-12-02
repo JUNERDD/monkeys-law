@@ -129,16 +129,17 @@ export function stepDynamicStageMechanics(world: WorldState): void {
       plat.activeFlashTimer = Math.max(0, plat.activeFlashTimer - DT);
       if (plat.activeFlashTimer <= 0 && plat.state === 'active') {
         const isCracked =
-          plat.destructible === true &&
-          plat.hp !== undefined &&
-          plat.maxHp !== undefined &&
-          plat.hp <= plat.maxHp * 0.55;
+          plat.collapsedByZone === true ||
+          (plat.destructible === true &&
+            plat.hp !== undefined &&
+            plat.maxHp !== undefined &&
+            plat.hp <= plat.maxHp * 0.55);
         plat.state = isCracked ? 'cracked' : 'intact';
       }
     }
 
     // Sinusoidal moving platforms (Sky Citadel elevators, Foundry lifts, Neon Arcade seesaw drift)
-    if (movingPlatformPositionAt(plat, elapsedSec, movingPosition)) {
+    if (plat.state !== 'broken' && movingPlatformPositionAt(plat, elapsedSec, movingPosition)) {
       plat.vx = (movingPosition.x - plat.x) / DT;
       plat.vy = (movingPosition.y - plat.y) / DT;
       plat.x = movingPosition.x;
@@ -149,7 +150,7 @@ export function stepDynamicStageMechanics(world: WorldState): void {
     }
 
     // Neon Arcade tilting seesaw torque based on standing fighters
-    if (plat.isSeesaw) {
+    if (plat.isSeesaw && plat.state !== 'broken') {
       let torque = 0;
       for (let pi = 0; pi < world.players.length; pi++) {
         const p = world.players[pi];
@@ -170,6 +171,11 @@ export function stepDynamicStageMechanics(world: WorldState): void {
 
     // Sketch constructs are managed exclusively by sketchLifecycle (never rebuilt or crumbled here)
     if (plat.sketchId !== undefined) {
+      continue;
+    }
+
+    // Zone-collapsed platforms are stepped exclusively by stageCollapse and never rebuild/respawn
+    if (plat.collapsedByZone) {
       continue;
     }
 
@@ -218,14 +224,20 @@ export function stepDynamicStageMechanics(world: WorldState): void {
     }
   }
 
-  // Magma Foundry oscillating rising/falling molten lava tide (760 -> 440)
+  // Magma Foundry oscillating rising/falling molten lava tide (lifted during Rising Inferno collapse)
   if (world.arena.lavaY !== null) {
     world.arena.lavaPhaseSec += DT;
     const cyclePhase = (world.arena.lavaPhaseSec % LAVA_CYCLE_SEC) / LAVA_CYCLE_SEC;
     const wave = 0.5 - 0.5 * Math.cos(cyclePhase * Math.PI * 2);
     const surge = Math.pow(wave, 1.45);
     const prevLavaY = world.arena.lavaY;
-    world.arena.lavaY = LAVA_LOW_Y - surge * (LAVA_LOW_Y - LAVA_HIGH_Y);
+    const collapseLift =
+      world.arena.mapId === 'magma_foundry' && world.arena.collapseBounds !== null
+        ? clamp(world.arena.collapseProgress, 0, 1)
+        : 0;
+    const effectiveLowY = LAVA_LOW_Y - (LAVA_LOW_Y - 470) * collapseLift;
+    const effectiveHighY = LAVA_HIGH_Y - (LAVA_HIGH_Y - 315) * collapseLift;
+    world.arena.lavaY = effectiveLowY - surge * (effectiveLowY - effectiveHighY);
 
     if (cyclePhase < 0.15) {
       world.arena.lavaWarnedThisCycle = false;

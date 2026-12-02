@@ -3,7 +3,7 @@ import type { BlastZone } from '@monkeys-law/shared';
 import { CANVAS_GOLD } from '../arenaTheme.js';
 import type { ExtendedParticlePreset, Particle } from './types.js';
 
-const ARMOR_COLORS = ['#CBD5E1', '#F59E0B', '#64748B', '#F8FAFC'];
+const ARMOR_COLORS = ['#DCE6F2', '#94A3B8', '#F4C430', '#64748B'];
 const MAGIC_COLORS = ['#38BDF8', '#A855F7', '#FDE047', '#22D3EE'];
 
 /**

@@ -23,10 +23,10 @@ export function isCompactCameraViewport(
 }
 
 /**
- * Resolves the effective `'auto'` camera `minZoom` floor.
+ * Resolves the effective readability `minZoom` floor for `'auto'` and `'personal'` framing.
  * On compact/touch/portrait viewports, enforces `minZoom >= 0.58` and keeps a canonical
  * fighter (`2 * PLAYER_BASE_RADIUS = 44` world units) at `>= 28 CSS px` without ever
- * clamping manual `'global'` or `'personal'` camera modes.
+ * clamping manual `'global'` full-stage camera mode.
  */
 export function resolveEffectiveAutoMinZoom(
   mapMinZoom: number,
@@ -58,16 +58,16 @@ export function resolvePersonalFocusTarget(
   localPlayerId: string | null,
   isPve: boolean,
   hasBeltPlane: boolean,
-  camWorldX: number,
-  camWorldY: number,
+  _camWorldX: number,
+  _camWorldY: number,
 ): PackedPlayer | null {
   const localRecord =
     localPlayerId !== null ? (players.find((p) => p.id === localPlayerId) ?? null) : null;
   if (localRecord !== null && localRecord.lifecycle === 'ALIVE') return localRecord;
-  if (!isPve) return null;
+  if (!isPve || localRecord === null || localRecord.lifecycle === 'SPECTATOR_QUEUED') return null;
 
-  const refX = localRecord ? localRecord.x : camWorldX;
-  const refY = localRecord ? playerRenderY(localRecord, hasBeltPlane) : camWorldY;
+  const refX = localRecord.x;
+  const refY = playerRenderY(localRecord, hasBeltPlane);
   let focusTarget: PackedPlayer | null = null;
   let bestDistSq = Infinity;
   for (const p of players) {

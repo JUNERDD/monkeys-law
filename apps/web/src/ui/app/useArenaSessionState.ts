@@ -2,6 +2,7 @@ import {
   CLIENT_INTERP_DELAY_MS,
   CLIENT_SNAPSHOT_BUFFER_SIZE,
   DEFAULT_FIGHTER_ID,
+  isPveMatchMode,
 } from '@monkeys-law/shared';
 import type {
   ActiveRuleSlot,
@@ -24,7 +25,7 @@ import { GameTransport } from '../../transport/GameTransport.js';
 import type { ConnectionState } from '../../transport/GameTransport.js';
 import { fetchProviderAccess } from '../../transport/providerApi.js';
 import type { AnnouncementToast } from '../banners/CombatAlertOverlays.js';
-import { readStoredCameraMode } from '../cameraMode.js';
+import { readStoredCameraModePreference, resolveDefaultCameraMode } from '../cameraMode.js';
 import type { CameraMode } from '../cameraMode.js';
 import { readStoredPlayNetworkMode, writeStoredPlayNetworkMode } from '../playNetworkMode.js';
 import type { PlayNetworkMode } from '../playNetworkMode.js';
@@ -101,7 +102,13 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
   const [matchMenuOpen, setMatchMenuOpen] = useState(false);
   const [providerAccess, setProviderAccess] = useState<ProviderAccessResponse | null>(null);
   const [providerAdminToken, setProviderAdminToken] = useState('');
-  const [cameraMode, setCameraMode] = useState<CameraMode>(() => readStoredCameraMode());
+  const [cameraModeOverride, setCameraModeOverride] = useState<CameraMode | null>(() =>
+    readStoredCameraModePreference(),
+  );
+  const isPveRoom =
+    Boolean(hudSnapshot?.pveState) ||
+    Boolean(roomState && isPveMatchMode(roomState.config.matchMode));
+  const cameraMode: CameraMode = cameraModeOverride ?? resolveDefaultCameraMode(isPveRoom);
   const cameraModeRef = useRef<CameraMode>(cameraMode);
   const [playNetworkMode, setPlayNetworkModeState] = useState<PlayNetworkMode>(() =>
     initialRoute.roomCode || initialRoute.deckId ? 'online' : readStoredPlayNetworkMode(),
@@ -117,7 +124,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
 
   const syncCameraMode = useCallback((nextMode: CameraMode) => {
     cameraModeRef.current = nextMode;
-    setCameraMode(nextMode);
+    setCameraModeOverride(nextMode);
   }, []);
 
   useEffect(() => {

@@ -67,6 +67,29 @@ function createScratchPlayerOverride(): PackedPlayer {
   };
 }
 
+function resetScratchOptionalFields(dst: PackedPlayer): void {
+  dst.activeWeaponKind = undefined;
+  dst.heldSketchId = undefined;
+  dst.chalk = undefined;
+  dst.enemyKind = undefined;
+  dst.role = undefined;
+  dst.team = undefined;
+  dst.hp = undefined;
+  dst.maxHp = undefined;
+  dst.z = undefined;
+  dst.companionId = undefined;
+  dst.mountKind = undefined;
+  dst.titanTicks = undefined;
+  dst.ultimateCharge = undefined;
+  dst.ultimateActiveTicks = undefined;
+  dst.bossPhase = undefined;
+  dst.bossEnraged = undefined;
+  dst.downedReviveProgress = undefined;
+  dst.armorHp = undefined;
+  dst.maxArmorHp = undefined;
+  dst.armorBroken = undefined;
+}
+
 /**
  * Manages immediate 0ms local action visual feedback (anticipation hand/weapon swing,
  * tapered slash, directional wind, light on the raised casting hand, and micro-lunge
@@ -104,6 +127,7 @@ export class LocalFeedbackController {
 
   clear(): void {
     this.pulse = null;
+    resetScratchOptionalFields(this.scratchOverride);
   }
 
   step(
@@ -148,23 +172,7 @@ export class LocalFeedbackController {
           : 'ultimate';
 
     const dst = this.scratchOverride;
-    dst.activeWeaponKind = undefined;
-    dst.heldSketchId = undefined;
-    dst.chalk = undefined;
-    dst.enemyKind = undefined;
-    dst.role = undefined;
-    dst.team = undefined;
-    dst.hp = undefined;
-    dst.maxHp = undefined;
-    dst.z = undefined;
-    dst.companionId = undefined;
-    dst.mountKind = undefined;
-    dst.titanTicks = undefined;
-    dst.ultimateCharge = undefined;
-    dst.ultimateActiveTicks = undefined;
-    dst.bossPhase = undefined;
-    dst.bossEnraged = undefined;
-    dst.downedReviveProgress = undefined;
+    resetScratchOptionalFields(dst);
     Object.assign(dst, localPlayer);
     dst.facing = pulse.facing;
     dst.actionState = previewAction;

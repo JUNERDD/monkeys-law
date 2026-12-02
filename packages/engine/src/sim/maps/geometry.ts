@@ -3,10 +3,33 @@ import {
   TELEPORT_SAFE_RADIUS_RATIO,
   clamp,
   getPlatformSurfaceYAtX,
+  type BlastZone,
 } from '@monkeys-law/shared';
 import { getWorldClampBounds, type PlatformState, type WorldState } from '../world.js';
 
 export { getPlatformSurfaceYAtX };
+
+function filterPlatformsForCollapse(
+  landable: PlatformState[],
+  collapseBounds: BlastZone | null,
+): PlatformState[] {
+  if (!collapseBounds || landable.length === 0) {
+    return landable;
+  }
+  const inside = landable.filter(
+    (p) =>
+      !p.collapsedByZone &&
+      p.x + p.w * 0.5 >= collapseBounds.left &&
+      p.x - p.w * 0.5 <= collapseBounds.right &&
+      p.y >= collapseBounds.top &&
+      p.y <= collapseBounds.bottom,
+  );
+  if (inside.length > 0) {
+    return inside;
+  }
+  const uncollapsed = landable.filter((p) => !p.collapsedByZone);
+  return uncollapsed.length > 0 ? uncollapsed : landable;
+}
 
 /**
  * Fast zero-allocation check for whether at least one intact horizontal landable platform exists.
@@ -64,7 +87,10 @@ export function findSafeSpawnPoint(
   elevatedOffset = 0,
   opts?: SafeSpawnOptions,
 ): { readonly x: number; readonly y: number; readonly platformId: string | null } {
-  const landable = getLandablePlatforms(world);
+  const landable = filterPlatformsForCollapse(
+    getLandablePlatforms(world),
+    world.arena.collapseBounds,
+  );
   const pb = world.arena.playableBounds;
   const corridorHalf = opts?.corridorHalfWidth ?? world.arena.spawnCorridorHalfWidth;
   const minDeckY = opts?.preferHigh ? pb.top + 80 : Math.max(40, pb.top * 0.2);
@@ -149,6 +175,15 @@ export function findSafeSpawnPoint(
     }
   }
 
+  if (world.arena.collapseBounds) {
+    const cbMin = Math.max(minX, world.arena.collapseBounds.left + playerRadius + 16);
+    const cbMax = Math.min(maxX, world.arena.collapseBounds.right - playerRadius - 16);
+    if (cbMin <= cbMax) {
+      minX = cbMin;
+      maxX = cbMax;
+    }
+  }
+
   // Keep spawn range strictly clear of any flanking stone pillars standing on the same deck
   const platTopApprox = plat.y - plat.h * 0.5;
   for (let pi = 0; pi < world.arena.props.length; pi++) {
@@ -223,7 +258,10 @@ export function clampToSafePlatform(
   playerRadius = PLAYER_BASE_RADIUS,
 ): { readonly x: number; readonly y: number } {
   const bz = world.arena.blastZone;
-  const landable = getLandablePlatforms(world);
+  const landable = filterPlatformsForCollapse(
+    getLandablePlatforms(world),
+    world.arena.collapseBounds,
+  );
 
   if (landable.length === 0) {
     const safeHalfX = Math.max(

@@ -22,7 +22,8 @@ export interface TopBroadcastRailsProps {
   readonly round: number;
   readonly totalRounds: number;
   readonly shrinkWarning: boolean;
-  readonly suddenDeath: boolean;
+  readonly suddenDeath?: boolean;
+  readonly collapseProgress?: number;
   readonly isPveActive: boolean;
   readonly isBeltScrollHud?: boolean;
   readonly isMatchActivePhase: boolean;
@@ -50,7 +51,8 @@ function TopBroadcastRailsInner({
   round,
   totalRounds,
   shrinkWarning,
-  suddenDeath,
+  suddenDeath = false,
+  collapseProgress,
   isPveActive,
   isBeltScrollHud = false,
   isMatchActivePhase,
@@ -73,8 +75,13 @@ function TopBroadcastRailsInner({
 }: TopBroadcastRailsProps): JSX.Element {
   const { messages } = useI18n();
   const { isCompactViewport, viewportHeight } = useDeviceCapabilities();
-  const isDangerClock = suddenDeath || shrinkWarning;
-  const showMatchTimer = !(isPveActive && phase === 'ROUND_ACTIVE');
+  const collapseActive =
+    !isPveActive &&
+    phase === 'ROUND_ACTIVE' &&
+    collapseProgress !== undefined &&
+    collapseProgress > 0;
+  const isDangerClock = suddenDeath || shrinkWarning || collapseActive;
+  const showMatchTimer = phase !== 'ROUND_ACTIVE' && phase !== 'LOBBY_WARMUP';
   const isShortViewport = viewportHeight < SHORT_LANDSCAPE_MAX_HEIGHT_PX;
 
   return (

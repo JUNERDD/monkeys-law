@@ -2,32 +2,21 @@ import {
   DT,
   FALL_DURATION_TICKS,
   KO_ATTRIBUTION_TICKS,
-  SUDDEN_DEATH_DAMAGE_PCT,
-  SUDDEN_DEATH_DURATION_SEC,
-  ULTIMATE_CHARGE_MAX,
   clamp,
-  isPveMatchMode,
   type KoType,
   type PlayerActionState,
 } from '@monkeys-law/shared';
-import { clampToSafePlatform, findSafeSpawnPoint } from '../maps.js';
+import { clampToSafePlatform } from '../maps.js';
 import { finalizePveEnemyDefeat, handlePveBossRingOutBreak } from '../pve.js';
 import {
   findPlayer,
   getOrCreatePlayerTelemetry,
   getWorldClampBounds,
-  isRoundContender,
   isTelemetryTrackedActor,
-  recomputePlayerModifiers,
-  resetPlayerTransientCombatState,
   type WorldState,
 } from '../world.js';
 import { emitCharacterVocalSfx } from './characterAudio.js';
-import {
-  createEmptyTickPhysicsEvents,
-  pushCoalescedShake,
-  type TickPhysicsEvents,
-} from './combatTypes.js';
+import { pushCoalescedShake, type TickPhysicsEvents } from './combatTypes.js';
 import { finalizeStockLoss, respawnPlayerOnStage } from './stockLoss.js';
 
 const OFFENSIVE_ACTION_STATES: ReadonlySet<PlayerActionState> = new Set<PlayerActionState>([
@@ -87,10 +76,6 @@ export function stepBlastZonesAndStocks(world: WorldState, events: TickPhysicsEv
         if (nearEdge) {
           telemetry.edgeTicks += 1;
         }
-      }
-
-      if (world.arena.bumpBorder) {
-        continue;
       }
 
       const outTop = p.y < bz.top;
@@ -219,102 +204,5 @@ export function stepBlastZonesAndStocks(world: WorldState, events: TickPhysicsEv
         }
       }
     }
-  }
-}
-
-/**
- * Handles Sudden Death activation on round timer expiry (when `>= 2` contenders survive)
- * and progressive blast-zone tightening during Sudden Death / endgame warning.
- *
- * Finalizes any already-doomed `FALLING` (mid-Star-KO) fighters BEFORE evaluating Sudden Death,
- * and places ALL surviving Sudden Death contenders symmetrically on stage with identical
- * `SUDDEN_DEATH_DAMAGE_PCT` (150%), `stocks = 1`, and `invulnTicks = 0`.
- */
-export function stepSuddenDeath(world: WorldState, events?: TickPhysicsEvents): void {
-  if (world.phase !== 'ROUND_ACTIVE' || isPveMatchMode(world.matchMode) || world.pve !== null) {
-    world.arena.shrinkWarning = false;
-    return;
-  }
-
-  // Trigger Sudden Death if normal round timer hits 0 with >= 2 contenders still alive
-  if (!world.arena.suddenDeath && world.phaseTimeLeftSec <= 0) {
-    const koEvents = events ?? createEmptyTickPhysicsEvents();
-    // Finalize any mid-Star-KO FALLING fighters first so doomed final-stock victims are never rescued
-    for (let i = 0; i < world.players.length; i++) {
-      const p = world.players[i];
-      if (p && p.lifecycle === 'FALLING') {
-        finalizeStockLoss(world, p, p.koType ?? 'star', koEvents);
-      }
-    }
-
-    const contenders = world.players.filter((p) => isRoundContender(p));
-    if (contenders.length >= 2) {
-      world.arena.suddenDeath = true;
-      world.arena.suddenDeathElapsedSec = 0;
-      world.arena.shrinkWarning = true;
-      world.phaseTimeLeftSec = SUDDEN_DEATH_DURATION_SEC;
-
-      for (let i = 0; i < contenders.length; i++) {
-        const p = contenders[i]!;
-        const spawn = findSafeSpawnPoint(world, i, contenders.length, p.radius, 0);
-        resetPlayerTransientCombatState(p, { resetStocksTo: 1, invulnTicks: 0 });
-        recomputePlayerModifiers(world, p);
-        p.lifecycle = 'ALIVE';
-        p.x = spawn.x;
-        p.y = spawn.y;
-        p.grounded = spawn.platformId !== null;
-        p.standingPlatformId = spawn.platformId;
-        p.facing = spawn.x > 0 ? -1 : 1;
-        p.aimX = p.facing;
-        p.aimY = 0;
-        p.damagePct = SUDDEN_DEATH_DAMAGE_PCT;
-        p.ultimateCharge = ULTIMATE_CHARGE_MAX;
-        p.koType = null;
-      }
-
-      world.events.push(
-        { k: 'voice', id: 'announce_sudden_death' },
-        { k: 'sfx', id: 'gong' },
-        {
-          k: 'announce',
-          text: 'SUDDEN DEATH! 150% DAMAGE!',
-          textZh: '猝死加时！150% 伤害 + 满额终极大招！',
-          tone: 'warning',
-          icon: '⚡',
-          voiceId: 'announce_sudden_death',
-        },
-      );
-      pushCoalescedShake(world, 0.45, 220);
-    }
-  }
-
-  if (world.arena.suddenDeath) {
-    world.arena.shrinkWarning = true;
-    world.arena.suddenDeathElapsedSec += DT;
-    const progress = clamp(
-      (world.arena.suddenDeathElapsedSec / SUDDEN_DEATH_DURATION_SEC) * world.arena.shrinkRateMult,
-      0,
-      1,
-    );
-    const base = world.arena.baseBlastZone;
-    const pb = world.arena.playableBounds;
-    const minLeft = Math.min(-900, pb.left * 0.72);
-    const minRight = Math.max(900, pb.right * 0.72);
-    const minTop = Math.min(-620, pb.top * 0.78);
-    const minBottom = Math.max(580, pb.bottom * 0.82);
-    // Tighten blast zones smoothly inward by up to 38% X and 28% Y
-    const xRatio = 1 - progress * 0.38;
-    const yRatio = 1 - progress * 0.28;
-    world.arena.blastZone = {
-      left: Math.min(minLeft, base.left * xRatio),
-      right: Math.max(minRight, base.right * xRatio),
-      top: Math.min(minTop, base.top * yRatio),
-      bottom: Math.max(minBottom, base.bottom * yRatio),
-    };
-    const nextRadius =
-      world.arena.baseRadius - (world.arena.baseRadius - world.arena.minRadius) * progress;
-    world.arena.radius = Math.max(world.arena.minRadius, nextRadius);
-  } else {
-    world.arena.shrinkWarning = world.phaseTimeLeftSec <= 10;
   }
 }

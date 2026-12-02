@@ -95,7 +95,12 @@ export function computePveBeltCameraFrame(
 
   const personal = cameraMode === 'personal';
   const autoScale = Math.min(safeW / BELT_CORRIDOR_VIEW_W, safeH / BELT_VIEW_H);
-  const zoom = clamp(personal ? BELT_PERSONAL_ZOOM : autoScale / baseScale, minZoom, maxZoom);
+  const autoZoom = autoScale / Math.max(0.001, baseScale);
+  const zoom = clamp(
+    personal ? Math.max(BELT_PERSONAL_ZOOM, autoZoom) : autoZoom,
+    minZoom,
+    maxZoom,
+  );
   const halfView = (safeW * 0.5) / (baseScale * zoom);
   const focus = personal
     ? resolvePersonalFocusTarget(players, localPlayerId, true, true, camWorldX, camWorldY)

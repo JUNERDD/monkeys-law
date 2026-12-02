@@ -1105,7 +1105,7 @@ describe('Online Co-op PvE Multiplayer & Gemini Story/Boss Director Integration'
       room.machine.world.arena.themeTint !== null ||
       room.machine.world.zones.length > 0 ||
       room.machine.world.entities.length > 0 ||
-      room.machine.world.arena.bumpBorder === true ||
+      room.machine.world.arena.gravityY !== 0 ||
       room.machine.world.arena.frictionMult !== 1;
     expect(hasObservableEffect).toBe(true);
   }, 15_000);

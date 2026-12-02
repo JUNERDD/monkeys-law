@@ -99,6 +99,18 @@ export function computeNavigationDraft(
     }
   }
 
+  // Keep PvP navigation anchored inside active collapse sanctuary (unless finishing a close broken-armor rival)
+  const cb = world.arena.collapseBounds;
+  if (cb && !beltPlane && !downedAlly) {
+    const chaseBroken = nearest !== null && nearest.armorBroken && nearestDist < 190;
+    if (!chaseBroken) {
+      const marginX = Math.min(32, (cb.right - cb.left) * 0.15);
+      const marginY = Math.min(28, (cb.bottom - cb.top) * 0.15);
+      navX = clamp(navX, cb.left + marginX, cb.right - marginX);
+      navY = clamp(navY, cb.top + marginY, cb.bottom - marginY);
+    }
+  }
+
   const dxNav = navX - bot.x;
   const dyNav = navY - bot.y;
 

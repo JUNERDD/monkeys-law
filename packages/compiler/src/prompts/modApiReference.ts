@@ -58,8 +58,8 @@ export const MOD_API_PROMPT_REFERENCE = `## 3. CODE RULES & RUNTIME HOOKS (EXACT
 - WorldView fields:
   world.tick, world.dt (1/30), world.round, world.timeLeftSec, world.wisherId,
   world.pve?.{missionId,zoneIndex,waveIndex,bossId,bossHpPct,bossPhase}, // present in PvE stages (read-only)
-  world.arena.{radius,baseRadius,minRadius,frictionMult,shrinkRateMult,gravityX,gravityY,bumpBorder,themeTint,mapId,blastZone:{left,right,top,bottom},platforms:[{id,x,y,w,h,kind,passThrough,moving,state,destructible?,hp?,maxHp?,material?}],props:[{id,kind,x,y,vx,vy,w,h,hp,maxHp,state,fuseTicks?,z?}],lavaY,suddenDeath},
-  world.players[].{id,name,x,y,vx,vy,aimX,aimY,radius,alive,falling,dashing,score,isBot,badgeEmoji,damagePct,stocks,grounded,facing,jumpsLeft,shielding,fighterId,heldItem,heldItemUses,ultimateCharge,comboCount,team?,role?,hp?,maxHp?,z?},
+  world.arena.{radius,baseRadius,minRadius,frictionMult,shrinkRateMult,gravityX,gravityY,themeTint,mapId,blastZone:{left,right,top,bottom},collapseBounds?:{left,right,top,bottom},collapseProgress?,platforms:[{id,x,y,w,h,kind,passThrough,moving,state,destructible?,hp?,maxHp?,material?}],props:[{id,kind,x,y,vx,vy,w,h,hp,maxHp,state,fuseTicks?,z?}],lavaY,suddenDeath},
+  world.players[].{id,name,x,y,vx,vy,aimX,aimY,radius,alive,falling,dashing,score,isBot,badgeEmoji,damagePct,stocks,grounded,facing,jumpsLeft,shielding,fighterId,heldItem,heldItemUses,ultimateCharge,comboCount,armorHp?,maxArmorHp?,armorBroken?,team?,role?,hp?,maxHp?,z?},
   world.entities[].{id,ownerModId,kind,x,y,vx,vy,radius,solid,tag,pickupKind,visualKind,shape,w,h,phase,dirX,dirY,label,labelZh,z?},
   world.zones[].{id,ownerModId,x,y,radius,effect,strength,tag,visualKind,shape,w,h,phase,dirX,dirY,label,labelZh}.
 - store is a plain JSON object reset each round (<=64 KB). Never store functions in store.
@@ -90,7 +90,9 @@ Player & Team Modifiers (12 keys: ${PLAYER_MOD_KEYS.join(', ')}):
 - api.setTeamMod(team(${MOD_TEAM_TARGETS.join('|')}), key, value, durationSec?) // PvE team-scoped buff/curse!
   Numeric ranges: scale(0.5..2.5), speedMult(0.35..2.5), dashPowerMult(0.3..2.5), dashCooldownMult(0.4..3), knockbackTakenMult(0.35..3), bounciness(0.2..2.5), jumpMult(0.45..2.2), gravityMult(0.25..2.5), damageDealtMult(0.35..2.5); Booleans: invertControls, slippery; badgeEmoji(1-2 emoji|null)
 Arena Rules (gravityY is an ADDITIVE offset on top of stage gravity ~1500, e.g. -850 = Moon Gravity, +650 = Jupiter Heavy!):
-- api.setArenaRule({ frictionMult?(0.05..2.5), shrinkRateMult?(0..3), gravityX?(-450..450), gravityY?(-1000..1000), bumpBorder?(bool), themeTint?('#HEX'|null) })
+- api.setArenaRule({ frictionMult?(0.05..2.5), shrinkRateMult?(0..3), gravityX?(-450..450), gravityY?(-1000..1000), themeTint?('#HEX'|null) })
+  // NEVER set edge bounce walls (do NOT pass bumpBorder); for ricochet chaos, spawn interior 'pinball_bumper' entities instead.
+  // In untimed PvP rounds, shrinkRateMult scales per-map encroaching poison-zone & platform collapse tempo (world.arena.collapseBounds / world.arena.collapseProgress).
 - api.pulseArenaShrink(deltaRadius(-60..60)) // 1/3s, <=300/round, floor 360
 Sensory Feedback:
 - api.playSfx(sfxId, opts?) // ${MOD_SFX_IDS.join('|')} (4/s)

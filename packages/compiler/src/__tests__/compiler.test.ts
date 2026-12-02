@@ -20,6 +20,7 @@ import {
 } from '@monkeys-law/shared';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  BOSS_FALLBACK_MUTATORS,
   BOSS_MUTATOR_SYSTEM_PROMPT,
   CHAOS_BOT_WISHES,
   CHAOS_BOT_WISHES_ZH,
@@ -698,9 +699,32 @@ describe('T-CMP-03: Fallback Safety, Budget Guard, beforeAttempt(2) & 10 Pre-Ver
           expect(spawnedKinds).toContain('katana');
           expect(spawnedKinds).toContain('railgun');
         }
+
+        const arenaRuleCmds = exec.commands.filter((c) => c.type === 'setArenaRule');
+        for (const cmd of arenaRuleCmds) {
+          if (cmd.type === 'setArenaRule') {
+            expect(cmd.patch.bumpBorder).not.toBe(true);
+          }
+        }
       }
     } finally {
       runtime.disposeAll();
+    }
+
+    // No PvP fallback card, Boss fallback mutator, or Chaos Bot wish should use bumpBorder edge walls
+    for (const card of FALLBACK_DECK) {
+      expect(card.code).not.toContain('bumpBorder');
+      expect(card.title).not.toContain('Cage Walls');
+      expect(card.titleZh).not.toContain('牢笼护墙');
+    }
+    for (const card of BOSS_FALLBACK_MUTATORS) {
+      expect(card.code).not.toContain('bumpBorder');
+    }
+    for (const wish of CHAOS_BOT_WISHES) {
+      expect(wish).not.toContain('Pinball Cage Walls');
+    }
+    for (const wishZh of CHAOS_BOT_WISHES_ZH) {
+      expect(wishZh).not.toContain('弹球牢笼护墙');
     }
 
     // Exclusion & deterministic selection check
@@ -759,6 +783,16 @@ describe('T-CMP-03: Fallback Safety, Budget Guard, beforeAttempt(2) & 10 Pre-Ver
     expect(MONKEY_PAW_SYSTEM_PROMPT).toContain('frost');
     expect(MONKEY_PAW_SYSTEM_PROMPT).toContain('petals');
     expect(MONKEY_PAW_SYSTEM_PROMPT).toContain('ultimate_aura');
+    expect(MONKEY_PAW_SYSTEM_PROMPT).not.toContain('bumpBorder?');
+    expect(MONKEY_PAW_SYSTEM_PROMPT).toContain('NEVER set edge bounce walls');
+    expect(MONKEY_PAW_SYSTEM_PROMPT).toContain('collapseBounds');
+    expect(MONKEY_PAW_SYSTEM_PROMPT).toContain('collapseProgress');
+    expect(MONKEY_PAW_SYSTEM_PROMPT).toContain('shrinkRateMult');
+    expect(MONKEY_PAW_SYSTEM_PROMPT).toContain('armorHp');
+    expect(MONKEY_PAW_SYSTEM_PROMPT).toContain('maxArmorHp');
+    expect(MONKEY_PAW_SYSTEM_PROMPT).toContain('armorBroken');
+    expect(BOSS_MUTATOR_SYSTEM_PROMPT).not.toContain('bumpBorder?');
+    expect(BOSS_MUTATOR_SYSTEM_PROMPT).toContain('NEVER set edge bounce walls');
   });
 
   it('verifies 6-player symmetry for fb_spicy_damage_roulette (0 rate-limits), 4x mega-stage deck reachability for fb_falling_anvils (y >= 220), and down_air trigger for fb_meteor_spike_mania', async () => {

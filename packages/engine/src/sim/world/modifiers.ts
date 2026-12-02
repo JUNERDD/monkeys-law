@@ -237,7 +237,6 @@ export function recomputeArenaRules(world: WorldState): void {
   let shrinkRateMult = 1;
   let modGravityX = 0;
   let modGravityY = 0;
-  let bumpBorder = false;
   let themeTint: string | null = null;
 
   for (const modId of orderedModIds) {
@@ -272,9 +271,6 @@ export function recomputeArenaRules(world: WorldState): void {
         ARENA_RULE_CLAMPS.gravityY.perMod.min,
         ARENA_RULE_CLAMPS.gravityY.perMod.max,
       );
-    }
-    if (entry.bumpBorder !== undefined) {
-      bumpBorder = bumpBorder || entry.bumpBorder;
     }
     if (entry.themeTint !== undefined) {
       themeTint = entry.themeTint;
@@ -317,7 +313,7 @@ export function recomputeArenaRules(world: WorldState): void {
     EFFECTIVE_GRAVITY_Y_MIN,
     EFFECTIVE_GRAVITY_Y_MAX,
   );
-  world.arena.bumpBorder = bumpBorder && !world.arena.beltPlane;
+  world.arena.bumpBorder = false;
   world.arena.themeTint = themeTint;
 }
 

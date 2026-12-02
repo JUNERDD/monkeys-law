@@ -14,7 +14,7 @@ import type { SnapshotInterpolator } from '../../render/interpolator.js';
 import { ApiClientError } from '../../transport/GameTransport.js';
 import type { GameTransport } from '../../transport/GameTransport.js';
 import type { AnnouncementToast } from '../banners/CombatAlertOverlays.js';
-import { getNextCameraMode, writeStoredCameraMode } from '../cameraMode.js';
+import { DEFAULT_CAMERA_MODE, getNextCameraMode, writeStoredCameraMode } from '../cameraMode.js';
 import type { CameraMode } from '../cameraMode.js';
 import { DEFAULT_PLAY_NETWORK_MODE } from '../playNetworkMode.js';
 import type { PlayNetworkMode } from '../playNetworkMode.js';
@@ -288,7 +288,10 @@ export function useRoomActions(params: UseRoomActionsParams) {
     [handleQuickPlayOrCreate],
   );
   const handleCycleCameraMode = useCallback(
-    () => handleChangeCameraMode(getNextCameraMode(paramsRef.current.cameraMode ?? 'auto')),
+    () =>
+      handleChangeCameraMode(
+        getNextCameraMode(paramsRef.current.cameraMode ?? DEFAULT_CAMERA_MODE),
+      ),
     [handleChangeCameraMode],
   );
 

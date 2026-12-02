@@ -5,6 +5,7 @@ import type { LocalFeedbackState } from './arena/localInputFeedbackTracker.js';
 import { BracketIndexCache } from './interpolator/bracketIndexCache.js';
 import {
   interpolateArenaEvent,
+  interpolateCollapseBounds,
   interpolateEntity,
   interpolatePlatform,
   interpolatePlayer,
@@ -241,6 +242,16 @@ export class SnapshotInterpolator {
       Math.abs(nextArena.lavaY - prevArena.lavaY) <= TELEPORT_SNAP_THRESHOLD
         ? lerp(prevArena.lavaY, nextArena.lavaY, t)
         : nextArena.lavaY;
+    const interpolatedCollapseBounds = sameMap
+      ? interpolateCollapseBounds(prevArena.collapseBounds, nextArena.collapseBounds, t)
+      : nextArena.collapseBounds;
+    const interpolatedCollapseProgress =
+      sameMap &&
+      prevArena.collapseProgress !== undefined &&
+      nextArena.collapseProgress !== undefined &&
+      prevArena.collapseProgress !== nextArena.collapseProgress
+        ? lerp(prevArena.collapseProgress, nextArena.collapseProgress, t)
+        : nextArena.collapseProgress;
     const platforms = sameMap
       ? mapIfChanged(nextArena.platforms, this.bracketCache.platforms, t, interpolatePlatform)
       : nextArena.platforms;
@@ -270,6 +281,8 @@ export class SnapshotInterpolator {
     const arenaChanged =
       interpolatedRadius !== nextArena.radius ||
       interpolatedLavaY !== nextArena.lavaY ||
+      interpolatedCollapseBounds !== nextArena.collapseBounds ||
+      interpolatedCollapseProgress !== nextArena.collapseProgress ||
       platforms !== nextArena.platforms ||
       props !== nextArena.props;
 
@@ -277,7 +290,19 @@ export class SnapshotInterpolator {
       snapshot: {
         ...next.snapshot,
         arena: arenaChanged
-          ? { ...nextArena, radius: interpolatedRadius, lavaY: interpolatedLavaY, platforms, props }
+          ? {
+              ...nextArena,
+              radius: interpolatedRadius,
+              lavaY: interpolatedLavaY,
+              ...(interpolatedCollapseBounds !== undefined
+                ? { collapseBounds: interpolatedCollapseBounds }
+                : {}),
+              ...(interpolatedCollapseProgress !== undefined
+                ? { collapseProgress: interpolatedCollapseProgress }
+                : {}),
+              platforms,
+              props,
+            }
           : nextArena,
         players,
         entities,

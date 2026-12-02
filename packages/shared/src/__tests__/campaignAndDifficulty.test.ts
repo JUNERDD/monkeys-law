@@ -633,7 +633,7 @@ describe('Co-op PvE Campaign Catalog: 20 Chapters, 10 Side Quests, 14 Relics, 6 
 
 describe('Audio Paths, Protocol Extensions & Zod .default() Trap Invariant', () => {
   it('validates playable announcer audio paths, 7 BGM tracks, and 8 story intro narrator clips', () => {
-    expect(ANNOUNCER_VOICE_IDS).toHaveLength(23);
+    expect(ANNOUNCER_VOICE_IDS).toHaveLength(25);
     for (const id of PLAYABLE_ANNOUNCER_VOICE_IDS) {
       expect(ANNOUNCER_AUDIO_PATHS[id]).toMatch(/^\/audio\/announcer\/[a-z-]+\.mp3$/);
       expect(ANNOUNCER_AUDIO_PATHS_ZH[id]).toMatch(/^\/audio\/announcer\/zh\/[a-z-]+\.mp3$/);

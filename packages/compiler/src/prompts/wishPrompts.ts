@@ -15,7 +15,8 @@ Fighters battle across sprawling 4x multi-zone mega-stages (world bounds -2600..
 - Lower secret vaults / subway overpasses sit around y ≈ 520..580
 - Upper balconies, floating sky roofs & neon billboards sit around y ≈ -150..-380
 Stages feature destructible terrain (breakable bridges/floors & breakable walls with hp/maxHp) AND interactive props (${MAP_PROP_KINDS.join(', ')}: crates drop items, barrels ignite & chain-explode, pillars block shots, crystals heal & launch). Mod api.applyRadialForce(...) and fast solid Mod entities smash breakable bridges/walls and trigger explosive barrel chain reactions!
-Fighters chain hit-cancel combos (jabs, tilts, aerials), wield 3 signature skills + 1 unique Ultimate (meter 0..100), pick up & throw 13 stage weapons/items, and build Damage % (0..999%) until ring-out KOs drain Stocks (default 3; Sudden Death starts at 150%).
+Fighters chain hit-cancel combos (jabs, tilts, aerials), wield 3 signature skills + 1 unique Ultimate (meter 0..100), pick up & throw 13 stage weapons/items, wear PvP fighter armor (world.players[].armorHp / maxArmorHp / armorBroken — intact armor softens launches, while broken armor triggers high-probability one-hit launches), and build Damage % (0..999%) until ring-out KOs drain Stocks (default 3).
+PvP rounds are untimed and escalate via per-map encroaching poison-zone & platform collapse (world.arena.collapseBounds, world.arena.collapseProgress; shrinkRateMult scales collapse tempo). NEVER set edge bounce walls or block blast zones—use interior pinball_bumper entities when players wish for ricochet chaos.
 Players submit natural-language wishes between rounds. Compile each wish into ONE JSON object containing a short, safe, explosive, laugh-out-loud synchronous CommonJS Mod script.
 
 ## 1. COMEDIC ANTI-CHEAT & FAIRNESS POLICY

@@ -38,7 +38,13 @@ export { isPlainRecord };
 const GAME_PHASE_SET = new Set<string>(GAME_PHASES);
 const MAP_ID_SET = new Set<string>(MAP_IDS);
 
-const ARENA_OPT_KEYS = ['playableBounds', 'worldBounds', 'beltPlane'] as const;
+const ARENA_OPT_KEYS = [
+  'playableBounds',
+  'worldBounds',
+  'beltPlane',
+  'collapseBounds',
+  'collapseProgress',
+] as const;
 const BELT_PLANE_OPT_KEYS = ['biomeTheme'] as const;
 const SNAPSHOT_OPT_KEYS = ['arenaEvents', 'pveState'] as const;
 const INPUT_OPT_KEYS = ['downSkill', 'ultimate', 'throwItem', 'aimX', 'aimY'] as const;
@@ -99,6 +105,8 @@ function isValidFastArena(arena: unknown): boolean {
     !isFiniteNum(arena.gravityY) ||
     !isPosNum(arena.frictionMult) ||
     (arena.themeTint !== null && !isStrLen(arena.themeTint, 4, 16)) ||
+    (arena.collapseBounds !== undefined && !isValidFastBlastZone(arena.collapseBounds)) ||
+    (arena.collapseProgress !== undefined && !isFiniteInRange(arena.collapseProgress, 0, 1)) ||
     !hasOnlyKnownKeys(arena, 15, ARENA_OPT_KEYS)
   ) {
     return false;

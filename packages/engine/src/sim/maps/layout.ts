@@ -14,6 +14,7 @@ import {
   recomputeAllModifiers,
   recomputePlayerModifiers,
   removeModFromRegistry,
+  resetArenaCollapseState,
   resetPlayerTransientCombatState,
   type WorldState,
 } from '../world.js';
@@ -46,8 +47,7 @@ export function populateMapLayout(world: WorldState, mapId?: MapId | string): vo
   world.arena.lavaY = catalogEntry.hasLavaHazard ? LAVA_LOW_Y : null;
   world.arena.lavaPhaseSec = 0;
   world.arena.lavaWarnedThisCycle = false;
-  world.arena.suddenDeath = false;
-  world.arena.suddenDeathElapsedSec = 0;
+  resetArenaCollapseState(world.arena);
   world.arena.itemSpawnTimer =
     STAGE_ITEM_SPAWN_MIN_SEC +
     world.mapRng() * (STAGE_ITEM_SPAWN_MAX_SEC - STAGE_ITEM_SPAWN_MIN_SEC);

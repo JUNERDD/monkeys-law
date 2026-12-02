@@ -9,14 +9,16 @@ import { ArenaIcon } from '../icons.js';
 import { ToastGlyph } from '../icons/hudEmblems.js';
 import { PveEventEmblem } from './PveEventNotice.js';
 import { ArenaEventProgress } from './ArenaEventProgress.js';
-import { TONE_META } from './combatAlertHelpers.js';
+import { TONE_META, formatCollapsePct } from './combatAlertHelpers.js';
 import type { AnnouncementToast } from './combatAlertHelpers.js';
 
 export interface CombatAlertCompactTickerProps {
   readonly phase: GamePhase;
+  readonly isPveActive?: boolean;
   readonly isBeltScrollHud?: boolean;
   readonly hasActiveBoss: boolean;
-  readonly suddenDeath: boolean;
+  readonly suddenDeath?: boolean;
+  readonly collapseProgress?: number;
   readonly hasOracleProphecy: boolean;
   readonly pveState: PackedPveState | null;
   readonly arenaEvents: readonly PackedArenaEvent[];
@@ -30,14 +32,16 @@ const NO_EVENTS: readonly PackedArenaEvent[] = [];
 
 /**
  * Single-line compressed combat alert ticker for short viewports (`viewportHeight < 500`
- * or `TouchHudHeader` active). Collapses `suddenDeath`, active stage events, `api.announce`
+ * or `TouchHudHeader` active). Collapses stage collapse hazard, active stage events, `api.announce`
  * toasts, and oracle prophecy into one slim cel-vector bar (`<= 30px` tall) below the header.
  */
 export const CombatAlertCompactTicker = memo(function CombatAlertCompactTicker({
   phase,
+  isPveActive = false,
   isBeltScrollHud = false,
   hasActiveBoss,
-  suddenDeath,
+  suddenDeath = false,
+  collapseProgress,
   hasOracleProphecy,
   pveState,
   arenaEvents,
@@ -47,7 +51,13 @@ export const CombatAlertCompactTicker = memo(function CombatAlertCompactTicker({
   onDismissError,
 }: CombatAlertCompactTickerProps): JSX.Element | null {
   const { locale, messages } = useI18n();
-  const showSuddenDeath = suddenDeath && phase === 'ROUND_ACTIVE';
+  const collapseActive =
+    !isPveActive &&
+    phase === 'ROUND_ACTIVE' &&
+    collapseProgress !== undefined &&
+    collapseProgress > 0;
+  const collapsePct = collapseActive ? formatCollapsePct(collapseProgress) : 0;
+  const showSuddenDeath = !collapseActive && suddenDeath && phase === 'ROUND_ACTIVE';
   const events = phase === 'ROUND_ACTIVE' ? arenaEvents : NO_EVENTS;
   const warnings =
     events.length > 0
@@ -64,6 +74,7 @@ export const CombatAlertCompactTicker = memo(function CombatAlertCompactTicker({
   const prophecy = hasOracleProphecy ? (pveState?.oracleProphecy ?? null) : null;
 
   const hasTickerContent =
+    collapseActive ||
     showSuddenDeath ||
     primaryEvent !== null ||
     latestToast !== null ||
@@ -96,6 +107,16 @@ export const CombatAlertCompactTicker = memo(function CombatAlertCompactTicker({
           className="va-combat-compact-ticker relative flex h-7 max-w-[min(94vw,680px)] items-center whitespace-nowrap rounded-full border-[2px] border-[#181412] bg-[#131d17]/95 px-2.5 text-[10.5px] font-extrabold text-[#F5F7F0] shadow-[0_2px_0_#12100e]"
         >
           <div className="va-compact-ticker-line">
+            {collapseActive && (
+              <span
+                data-testid="compact-collapse-chip"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border-[1.5px] border-[#181412] bg-[#581C87] px-1.5 py-0.5 text-[9.5px] font-black leading-none tabular-nums text-[#FDE047]"
+              >
+                <ArenaIcon name="alert" size={10} className="animate-pulse text-[#FDE047]" />
+                <span>{messages.phaseBanners.stageCollapse(collapsePct)}</span>
+              </span>
+            )}
+
             {showSuddenDeath && (
               <span
                 data-testid="compact-sudden-death-chip"

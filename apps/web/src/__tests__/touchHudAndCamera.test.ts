@@ -304,7 +304,29 @@ describe('DOM-probe arenaSafeInsets & compact landscape / portrait escape readab
     });
     expect(portraitEscape).toEqual({ top: 66, bottom: 12, left: 8, right: 8 });
 
-    // 3) Verify rendered fighter height >= 28 CSS px in BOTH 844x390 landscape & 375x667 portrait escape
+    // 3) Verify default new ArenaCamera() rendered fighter height >= 28 CSS px across compact
+    //    landscape & portrait viewports in BOTH PvP (personal default) and PvE (auto default)
+    const landscapeSmall = computeArenaSafeInsets({
+      isInRoom: true,
+      activePhase: 'ROUND_ACTIVE',
+      hasBossBar: false,
+      isBeltScrollCombat: false,
+      viewportWidth: 667,
+      viewportHeight: 375,
+      isTouchHud: true,
+      safeAreaInsets: { top: 0, bottom: 0, left: 0, right: 0 },
+    });
+    const portraitSmall = computeArenaSafeInsets({
+      isInRoom: true,
+      activePhase: 'ROUND_ACTIVE',
+      hasBossBar: false,
+      isBeltScrollCombat: false,
+      viewportWidth: 360,
+      viewportHeight: 640,
+      isTouchHud: true,
+      safeAreaInsets: { top: 0, bottom: 0, left: 0, right: 0 },
+    });
+
     const arena = makeWideArena();
     const dispersed = [
       makePlayer({ id: 'p1', x: -2100, y: 120, facing: 1 }),
@@ -314,22 +336,26 @@ describe('DOM-probe arenaSafeInsets & compact landscape / portrait escape readab
     for (const scenario of [
       { w: 844, h: 390, insets: landscapeNoBoss },
       { w: 844, h: 390, insets: landscapeWithBoss },
+      { w: 667, h: 375, insets: landscapeSmall },
       { w: 375, h: 667, insets: portraitEscape },
+      { w: 360, h: 640, insets: portraitSmall },
     ]) {
-      const cam = new ArenaCamera();
-      cam.resize(scenario.w, scenario.h);
-      cam.setSafeInsets(scenario.insets);
-      cam.update(arena, dispersed, false, false, 'p1', 0);
+      for (const isPve of [false, true] as const) {
+        const cam = new ArenaCamera();
+        cam.resize(scenario.w, scenario.h);
+        cam.setSafeInsets(scenario.insets);
+        cam.update(arena, dispersed, false, isPve, 'p1', 0);
 
-      const fighterHeightPx = cam.activeScale * CANONICAL_FIGHTER_WORLD_HEIGHT;
-      expect(cam.camZoom).toBeGreaterThanOrEqual(COMPACT_AUTO_MIN_ZOOM);
-      expect(fighterHeightPx).toBeGreaterThanOrEqual(MIN_COMPACT_FIGHTER_CSS_PX - 0.01);
+        const fighterHeightPx = cam.activeScale * CANONICAL_FIGHTER_WORLD_HEIGHT;
+        expect(cam.camZoom).toBeGreaterThanOrEqual(COMPACT_AUTO_MIN_ZOOM);
+        expect(fighterHeightPx).toBeGreaterThanOrEqual(MIN_COMPACT_FIGHTER_CSS_PX - 0.01);
+      }
     }
   });
 });
 
 describe('Camera minZoom >= 0.58, Local-Player Viewport Tethering, Belt-Scroll Stages & Offscreen Magnifiers', () => {
-  it('tethers local player inside safe viewport on 5000w dispersed PvP while keeping manual global & personal modes unclamped', () => {
+  it('tethers local player inside safe viewport on 5000w dispersed PvP while keeping manual global unclamped and enforcing compact readability in personal mode', () => {
     const arena = makeWideArena();
     const localLeft = makePlayer({ id: 'p1', x: -2200, y: 140, facing: -1 });
     const farRight = makePlayer({ id: 'p2', x: 2200, y: -420, facing: -1 });
@@ -363,11 +389,192 @@ describe('Camera minZoom >= 0.58, Local-Player Viewport Tethering, Belt-Scroll S
     cam.update(arena, [localLeft, farRight], false, false, 'p1', 0);
     expect(cam.camZoom).toBeLessThan(COMPACT_AUTO_MIN_ZOOM);
 
-    // Manual 'personal' mode stays at 0.92 (unclamped by auto minZoom)
+    // Manual 'personal' mode on compact 844x390 lifts zoom to guarantee >= 28 CSS px readability
     cam.reset();
     cam.cameraMode = 'personal';
     cam.update(arena, [localLeft, farRight], false, false, 'p1', 0);
-    expect(cam.camZoom).toBeCloseTo(0.92, 2);
+    expect(cam.camZoom).toBeGreaterThanOrEqual(COMPACT_AUTO_MIN_ZOOM);
+    expect(cam.activeScale * CANONICAL_FIGHTER_WORLD_HEIGHT).toBeGreaterThanOrEqual(
+      MIN_COMPACT_FIGHTER_CSS_PX - 0.01,
+    );
+
+    // Manual 'personal' mode on desktop 1280x720 stays at 0.92
+    const desktopCam = new ArenaCamera();
+    desktopCam.resize(1280, 720);
+    desktopCam.cameraMode = 'personal';
+    desktopCam.update(arena, [localLeft, farRight], false, false, 'p1', 0);
+    expect(desktopCam.camZoom).toBeCloseTo(0.92, 2);
+  });
+
+  it('never zooms PvE belt-scroll personal mode wider than auto on desktop or compact viewports', () => {
+    const beltArena = makeWideArena({
+      mapId: 'crownhold_keep',
+      beltPlane: { minZ: -140, maxZ: 140, groundY: 220 },
+      blastZone: { left: 0, right: 5400, top: -900, bottom: 900 },
+      playableBounds: { left: 200, right: 5200, top: -300, bottom: 500 },
+    });
+    const hero = makePlayer({ id: 'h1', team: 'heroes', x: 960, y: 198, z: 0 });
+    const boss = makePlayer({
+      id: 'e_boss',
+      team: 'enemies',
+      role: 'boss',
+      x: 1620,
+      y: 198,
+      z: 0,
+    });
+
+    const viewports = [
+      { w: 1280, h: 720, hasBossBar: false, isTouchHud: false },
+      { w: 1280, h: 720, hasBossBar: true, isTouchHud: false },
+      { w: 844, h: 390, hasBossBar: false, isTouchHud: true },
+      { w: 844, h: 390, hasBossBar: true, isTouchHud: true },
+    ];
+
+    for (const vp of viewports) {
+      const insets = computeArenaSafeInsets({
+        isInRoom: true,
+        activePhase: 'ROUND_ACTIVE',
+        hasBossBar: vp.hasBossBar,
+        isBeltScrollCombat: true,
+        viewportWidth: vp.w,
+        viewportHeight: vp.h,
+        isTouchHud: vp.isTouchHud,
+        safeAreaInsets:
+          vp.w === 844
+            ? { top: 0, bottom: vp.hasBossBar ? 34 : 21, left: 47, right: 47 }
+            : { top: 0, bottom: 0, left: 0, right: 0 },
+      });
+
+      const camAuto = new ArenaCamera();
+      camAuto.resize(vp.w, vp.h);
+      camAuto.setSafeInsets(insets);
+      camAuto.cameraMode = 'auto';
+      camAuto.update(beltArena, [hero, boss], false, true, 'h1', 0);
+
+      const camPersonal = new ArenaCamera();
+      camPersonal.resize(vp.w, vp.h);
+      camPersonal.setSafeInsets(insets);
+      camPersonal.cameraMode = 'personal';
+      camPersonal.update(beltArena, [hero, boss], false, true, 'h1', 0);
+
+      expect(camPersonal.camZoom).toBeGreaterThanOrEqual(camAuto.camZoom - 1e-6);
+      if (vp.w === 844) {
+        expect(camAuto.activeScale * CANONICAL_FIGHTER_WORLD_HEIGHT).toBeGreaterThanOrEqual(
+          MIN_COMPACT_FIGHTER_CSS_PX - 0.01,
+        );
+        expect(camPersonal.activeScale * CANONICAL_FIGHTER_WORLD_HEIGHT).toBeGreaterThanOrEqual(
+          MIN_COMPACT_FIGHTER_CSS_PX - 0.01,
+        );
+      }
+    }
+  });
+
+  it('defaults un-overridden ArenaCamera to auto squad+boss framing in non-belt PvE and falls back PvE spectators from personal to auto while downed co-op heroes follow nearest teammate', () => {
+    const arena = makeWideArena({ mapId: 'neon_arcade' });
+    const heroLeft = makePlayer({ id: 'h1', team: 'heroes', role: 'hero', x: -640, y: 120 });
+    const heroRight = makePlayer({ id: 'h2', team: 'heroes', role: 'hero', x: 180, y: 120 });
+    const boss = makePlayer({
+      id: 'e_boss',
+      team: 'enemies',
+      role: 'boss',
+      x: 740,
+      y: 80,
+    });
+    const farMinion = makePlayer({
+      id: 'e_minion',
+      team: 'enemies',
+      role: 'minion',
+      x: 2350,
+      y: 120,
+    });
+    const actors = [heroLeft, heroRight, boss, farMinion];
+
+    // 1) Un-overridden new ArenaCamera() uses 'auto' squad+boss framing when isPve = true
+    const defaultPveCam = new ArenaCamera();
+    defaultPveCam.resize(1280, 720);
+    defaultPveCam.update(arena, actors, false, true, 'h1', 0);
+
+    const explicitAutoCam = new ArenaCamera();
+    explicitAutoCam.resize(1280, 720);
+    explicitAutoCam.cameraMode = 'auto';
+    explicitAutoCam.update(arena, actors, false, true, 'h1', 0);
+
+    const explicitPersonalCam = new ArenaCamera();
+    explicitPersonalCam.resize(1280, 720);
+    explicitPersonalCam.cameraMode = 'personal';
+    explicitPersonalCam.update(arena, actors, false, true, 'h1', 0);
+
+    expect(defaultPveCam.camWorldX).toBeCloseTo(explicitAutoCam.camWorldX, 6);
+    expect(defaultPveCam.camWorldY).toBeCloseTo(explicitAutoCam.camWorldY, 6);
+    expect(defaultPveCam.camZoom).toBeCloseTo(explicitAutoCam.camZoom, 6);
+    expect(Math.abs(defaultPveCam.camWorldX - explicitPersonalCam.camWorldX)).toBeGreaterThan(200);
+    expect(explicitPersonalCam.camZoom).toBeCloseTo(0.92, 2);
+
+    // 2) PvE spectators (localPlayerId = null or SPECTATOR_QUEUED) fall back to 'auto' squad+boss framing even in 'personal' mode
+    const nullSpecCam = new ArenaCamera();
+    nullSpecCam.resize(1280, 720);
+    nullSpecCam.cameraMode = 'personal';
+    nullSpecCam.update(arena, actors, false, true, null, 0);
+    expect(nullSpecCam.camWorldX).toBeCloseTo(explicitAutoCam.camWorldX, 6);
+    expect(nullSpecCam.camWorldY).toBeCloseTo(explicitAutoCam.camWorldY, 6);
+    expect(nullSpecCam.camZoom).toBeCloseTo(explicitAutoCam.camZoom, 6);
+
+    const queuedSpec = makePlayer({
+      id: 'spec_q',
+      team: 'heroes',
+      lifecycle: 'SPECTATOR_QUEUED',
+      stocks: 0,
+      x: -640,
+      y: 120,
+    });
+    const queuedSpecCam = new ArenaCamera();
+    queuedSpecCam.resize(1280, 720);
+    queuedSpecCam.cameraMode = 'personal';
+    queuedSpecCam.update(arena, [...actors, queuedSpec], false, true, 'spec_q', 0);
+    expect(queuedSpecCam.camWorldX).toBeCloseTo(explicitAutoCam.camWorldX, 6);
+    expect(queuedSpecCam.camWorldY).toBeCloseTo(explicitAutoCam.camWorldY, 6);
+    expect(queuedSpecCam.camZoom).toBeCloseTo(explicitAutoCam.camZoom, 6);
+
+    // 3) Downed/eliminated co-op hero (localRecord !== null) who explicitly chose 'personal' still follows nearest living teammate
+    const downedHero = makePlayer({
+      id: 'h_down',
+      team: 'heroes',
+      role: 'hero',
+      lifecycle: 'ELIMINATED',
+      stocks: 0,
+      x: -600,
+      y: 120,
+    });
+    const downedCam = new ArenaCamera();
+    downedCam.resize(1280, 720);
+    downedCam.cameraMode = 'personal';
+    downedCam.update(arena, [...actors, downedHero], false, true, 'h_down', 0);
+    expect(downedCam.camWorldX).toBeCloseTo(heroLeft.x, 1);
+    expect(downedCam.camZoom).toBeCloseTo(0.92, 2);
+
+    // 4) Belt-scroll PvE spectator in 'personal' mode falls back to living squad centroid
+    const beltArena = makeWideArena({
+      mapId: 'crownhold_keep',
+      beltPlane: { minZ: -140, maxZ: 140, groundY: 220 },
+      blastZone: { left: 0, right: 5400, top: -900, bottom: 900 },
+      playableBounds: { left: 200, right: 5200, top: -300, bottom: 500 },
+    });
+    const beltH1 = makePlayer({ id: 'bh1', team: 'heroes', x: 1400, y: 198, z: 0 });
+    const beltH2 = makePlayer({ id: 'bh2', team: 'heroes', x: 2200, y: 198, z: 0 });
+    const beltSpec = makePlayer({
+      id: 'bspec',
+      team: 'heroes',
+      lifecycle: 'SPECTATOR_QUEUED',
+      stocks: 0,
+      x: 1400,
+      y: 198,
+      z: 0,
+    });
+    const beltSpecCam = new ArenaCamera();
+    beltSpecCam.resize(1280, 720);
+    beltSpecCam.cameraMode = 'personal';
+    beltSpecCam.update(beltArena, [beltH1, beltH2, beltSpec], false, true, 'bspec', 0);
+    expect(beltSpecCam.camWorldX).toBeCloseTo(1800, 1);
   });
 
   it.each(['auto', 'personal'] as const)(
@@ -934,6 +1141,126 @@ describe('Mode-Aware TouchHudHeader, Activation Gate, TopRuleBar Coordination & 
       expect(pveHtml).toContain('data-testid="pve-objective-compact"');
       expect(pveHtml).toContain('Defeat Raiders');
       expect(pveHtml).toContain('4/10');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('hides touch timer seconds in PvP ROUND_ACTIVE, shows compact collapse chip, and displays local/opponent armor status pills', () => {
+    const cleanup = stubViewport({ width: 667, height: 375, coarse: true });
+    try {
+      const localIntact = makePlayer({
+        id: 'p1',
+        name: 'Alice',
+        armorHp: 64,
+        maxArmorHp: 80,
+        armorBroken: false,
+      });
+      const oppBroken = makePlayer({
+        id: 'p2',
+        name: 'Bob',
+        armorHp: 0,
+        maxArmorHp: 80,
+        armorBroken: true,
+      });
+
+      const activeHtml = renderWithLocale(
+        'en',
+        createElement(PhaseBanners, {
+          phase: 'ROUND_ACTIVE',
+          phaseTimeLeftSec: 55,
+          round: 2,
+          totalRounds: 5,
+          shrinkWarning: false,
+          suddenDeath: false,
+          collapseProgress: 0.65,
+          localPlayer: localIntact,
+          localPlayerId: 'p1',
+          players: [localIntact, oppBroken],
+          packedPlayers: [localIntact, oppBroken],
+          arenaEvents: [],
+          toasts: [],
+          wishSlots: [],
+          connectionState: 'connected',
+          errorBanner: null,
+          muted: false,
+          musicMuted: false,
+          inputMode: 'touch',
+          onToggleMute: () => {},
+          onToggleMusic: () => {},
+          onDismissError: () => {},
+        }),
+      );
+      expect(activeHtml).toContain('data-testid="touch-hud-timer"');
+      expect(activeHtml).not.toContain('>55s<');
+      expect(activeHtml).toContain('data-testid="compact-collapse-chip"');
+      expect(activeHtml).toContain('STAGE COLLAPSE · 65%');
+      expect(activeHtml).toContain('data-testid="touch-hud-armor-badge"');
+      expect(activeHtml).toContain('data-armor-state="intact"');
+      expect(activeHtml).toContain('ARM 64/80');
+      expect(activeHtml).toContain('data-testid="touch-hud-opponent-armor-broken-p2"');
+
+      const sliverIntactLocal = { ...localIntact, armorHp: 0.1, armorBroken: false };
+      const sliverHtml = renderWithLocale(
+        'en',
+        createElement(PhaseBanners, {
+          phase: 'ROUND_ACTIVE',
+          phaseTimeLeftSec: 0,
+          round: 1,
+          totalRounds: 5,
+          shrinkWarning: false,
+          suddenDeath: false,
+          localPlayer: sliverIntactLocal,
+          localPlayerId: 'p1',
+          players: [sliverIntactLocal],
+          packedPlayers: [sliverIntactLocal],
+          arenaEvents: [],
+          toasts: [],
+          wishSlots: [],
+          connectionState: 'connected',
+          errorBanner: null,
+          muted: false,
+          musicMuted: false,
+          inputMode: 'touch',
+          onToggleMute: () => {},
+          onToggleMusic: () => {},
+          onDismissError: () => {},
+        }),
+      );
+      expect(sliverHtml).toContain('data-armor-state="intact"');
+      expect(sliverHtml).toContain('ARM 1/80');
+      expect(sliverHtml).not.toContain('ARM 0/80');
+
+      const brokenLocal = { ...localIntact, armorHp: 0, armorBroken: true };
+      const introBrokenHtml = renderWithLocale(
+        'zh-CN',
+        createElement(PhaseBanners, {
+          phase: 'ROUND_INTRO',
+          phaseTimeLeftSec: 3,
+          round: 2,
+          totalRounds: 5,
+          shrinkWarning: false,
+          suddenDeath: false,
+          localPlayer: brokenLocal,
+          localPlayerId: 'p1',
+          players: [brokenLocal],
+          packedPlayers: [brokenLocal],
+          arenaEvents: [],
+          toasts: [],
+          wishSlots: [],
+          connectionState: 'connected',
+          errorBanner: null,
+          muted: false,
+          musicMuted: false,
+          inputMode: 'touch',
+          onToggleMute: () => {},
+          onToggleMusic: () => {},
+          onDismissError: () => {},
+        }),
+      );
+      expect(introBrokenHtml).toContain('3秒');
+      expect(introBrokenHtml).toContain('data-armor-state="broken"');
+      expect(introBrokenHtml).toContain('破甲!');
     } finally {
       cleanup();
     }
