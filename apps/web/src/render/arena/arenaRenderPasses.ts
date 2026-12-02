@@ -26,6 +26,7 @@ import { drawBeltObjectiveMarker } from './beltObjectiveMarker.js';
 import { drawActiveCourtyardWeld } from '../cutscene/stageGlitchOverlay.js';
 import { drawBeltWorldMidWall } from './beltBiomePanorama.js';
 import { drawBeltScrollRoad, readArenaBeltPlane } from './beltScrollBackdrop.js';
+import { drawCollapseMiasmaCurtain, drawFighterCataclysmCorrosion } from './collapseZoneDraw.js';
 import { drawCanvasFpsBadge } from './fpsBadgeDraw.js';
 import type { GroundDecalPool } from './groundDecalPool.js';
 import type { KoEffectsDirector } from './koEffectsDirector.js';
@@ -165,8 +166,11 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     profile.tier !== 'low',
     beltPlane,
     hasBeltPlane,
+    arena.collapseBounds,
   );
+  loreLayers?.collapseRuins.draw(ctx, viewport);
   groundDecals.draw(ctx, viewport);
+  drawCollapseMiasmaCurtain(ctx, arena, theme, nowMs, viewport, reducedMotion);
   for (let i = 0; i < zones.length; i++) {
     drawEventOrModZone(
       ctx,
@@ -248,6 +252,7 @@ export function renderArenaPasses(input: ArenaRenderPassInput): void {
     sceneryPass,
   );
   sceneryPass?.(Infinity);
+  drawFighterCataclysmCorrosion(ctx, arena, players, theme, nowMs, reducedMotion);
   if (!isAttractMode) loreLayers?.drawWorldTownFront(ctx, frame, viewport, maxSpriteScale);
   const visible = camera.getWorldViewportBounds(0);
   koDirector.draw(ctx, nowMs, viewport, visible);

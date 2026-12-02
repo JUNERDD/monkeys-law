@@ -162,6 +162,9 @@ export class ArenaSensoryState {
             ev.color,
             ev.emoji,
           );
+          if ((ev.preset as string) === 'armor_shatter') {
+            particleSystem.spawn('sparks', ev.x, ev.y, 10, '#FEF08A');
+          }
           break;
         case 'shake': {
           let dirX = 0;

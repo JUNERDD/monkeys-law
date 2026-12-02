@@ -8,6 +8,7 @@ import { FighterAvatar } from '../icons.js';
 import { useInputMode } from '../mobile/useMobileShellEffects.js';
 import { resolveHeroDockPromptLabels } from '../shared/ControlsLegend.js';
 import { HeroChalkMeter } from './HeroChalkMeter.js';
+import { HeroDockArmorBar } from './HeroDockArmorBar.js';
 import {
   ComboStarburstTag,
   HeroDockPortrait,
@@ -265,6 +266,16 @@ function HeroDockCardInner({
         </div>
       )}
 
+      {/* PvP Fighter Armor Gauge (intact segmented steel bar vs crimson broken alert) */}
+      {!isPveActive && p.maxArmorHp !== undefined && p.maxArmorHp > 0 && !isEliminated && (
+        <HeroDockArmorBar
+          playerId={p.id}
+          armorHp={p.armorHp ?? 0}
+          maxArmorHp={p.maxArmorHp}
+          armorBroken={p.armorBroken === true}
+        />
+      )}
+
       {/* Ink Forge Arcane Chalk Meter (Sketch Brawl only) */}
       {chalkPct !== null && !isEliminated && (
         <HeroChalkMeter
@@ -304,7 +315,10 @@ function heroHudSignature(p: PackedPlayer): string {
   const cd2 = Math.round((p.upSpecialCooldownRatio ?? 0) * 100);
   const cd3 = Math.round((p.downSpecialCooldownRatio ?? 0) * 100);
   const rev = Math.round((p.downedReviveProgress ?? 0) * 100);
-  return `${p.id}|${p.name}|${p.color}|${p.fighterId}|${p.isBot ? 1 : 0}|${p.lifecycle}|${p.team ?? ''}|${p.role ?? ''}|${p.score}|${p.stocks}|${Math.round(p.damagePct)}|${p.heldItem ?? ''}|${p.heldItemUses}|${p.heldItemMaxUses ?? 0}|${Math.round(p.ultimateCharge ?? 0)}|${Math.round(p.chalk ?? -1)}|${p.heldSketchId ?? ''}|${p.comboCount ?? 0}|${cd1}|${cd2}|${cd3}|${rev}`;
+  const armorHp = Math.round(p.armorHp ?? -1);
+  const maxArmorHp = Math.round(p.maxArmorHp ?? -1);
+  const armorBroken = p.armorBroken ? 1 : 0;
+  return `${p.id}|${p.name}|${p.color}|${p.fighterId}|${p.isBot ? 1 : 0}|${p.lifecycle}|${p.team ?? ''}|${p.role ?? ''}|${p.score}|${p.stocks}|${Math.round(p.damagePct)}|${p.heldItem ?? ''}|${p.heldItemUses}|${p.heldItemMaxUses ?? 0}|${Math.round(p.ultimateCharge ?? 0)}|${Math.round(p.chalk ?? -1)}|${p.heldSketchId ?? ''}|${p.comboCount ?? 0}|${cd1}|${cd2}|${cd3}|${rev}|${armorHp}|${maxArmorHp}|${armorBroken}`;
 }
 
 export function areHeroDockCardPropsEqual(

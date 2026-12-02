@@ -1,5 +1,5 @@
 import { clamp, getBeltPlatformHalfDepth } from '@monkeys-law/shared';
-import type { PackedPlatform } from '@monkeys-law/shared';
+import type { BlastZone, PackedPlatform } from '@monkeys-law/shared';
 import type { BeltPlaneSpec, WorldBounds } from '../arena/types.js';
 import { CEL_INK } from '../arenaTheme.js';
 import type { MapVisualTheme } from '../arenaTheme.js';
@@ -101,6 +101,52 @@ function drawBeltPlatformGrounding(
   ctx.restore();
 }
 
+function isPlatformSwallowedByCollapse(
+  plat: PackedPlatform,
+  collapseBounds: BlastZone | undefined,
+): boolean {
+  if (!collapseBounds) return false;
+  return (
+    plat.x < collapseBounds.left ||
+    plat.x > collapseBounds.right ||
+    plat.y < collapseBounds.top ||
+    plat.y > collapseBounds.bottom
+  );
+}
+
+function drawCrackedPlatformSpalls(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  time: number,
+  seed: number,
+  color: string,
+): void {
+  const hw = w * 0.42;
+  const baseY = h * 0.5;
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = CEL_INK;
+  ctx.lineWidth = 1.4;
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < 3; i++) {
+    const phase = (((time * 1.9 + i * 0.37 + Math.abs(seed) * 0.013) % 1) + 1) % 1;
+    const sx = (i - 1) * hw * 0.68 + Math.sin(seed + i * 4.1) * 10;
+    const sy = baseY + phase * phase * 38;
+    const sz = 3.2 + (i % 2) * 1.4;
+    ctx.globalAlpha = 1 - phase * 0.85;
+    ctx.beginPath();
+    ctx.moveTo(sx - sz, sy - sz * 0.5);
+    ctx.lineTo(sx + sz * 0.8, sy - sz * 0.7);
+    ctx.lineTo(sx + sz, sy + sz * 0.6);
+    ctx.lineTo(sx - sz * 0.6, sy + sz * 0.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /**
  * Draws all multi-tiered arena side-view platforms with stylized cel-vector architecture
  * keyed by `kind`, `material`, `styleTag`, and destructible damage state.
@@ -117,6 +163,7 @@ export function drawPlatformsLayer(
   enableLiveOverlays = true,
   beltPlane?: BeltPlaneSpec | null,
   deferBeltCatwalks = false,
+  collapseBounds?: BlastZone,
 ): void {
   const time = nowMs * 0.001;
 
@@ -139,7 +186,9 @@ export function drawPlatformsLayer(
     }
 
     if (plat.state === 'broken') {
-      drawBrokenPlatformGhost(ctx, plat, theme, time);
+      if (!isPlatformSwallowedByCollapse(plat, collapseBounds)) {
+        drawBrokenPlatformGhost(ctx, plat, theme, time);
+      }
       ctx.restore();
       continue;
     }
@@ -151,10 +200,14 @@ export function drawPlatformsLayer(
       plat.kind === 'breakable_floor' ||
       plat.kind === 'breakable_wall' ||
       plat.kind === 'crumbling';
+    const isCracked = plat.state === 'cracked';
 
-    if (isDestructible && (plat.state === 'cracked' || damageRatio > 0.35)) {
-      const amp = plat.state === 'cracked' ? 2.2 : 1.1 * damageRatio;
-      ctx.translate(Math.sin(time * 58 + plat.x) * amp, Math.cos(time * 67 + plat.y) * amp * 0.6);
+    if (isCracked || (isDestructible && damageRatio > 0.35)) {
+      const amp = isCracked ? 2.6 : 1.1 * damageRatio;
+      ctx.translate(Math.sin(time * 62 + plat.x) * amp, Math.cos(time * 71 + plat.y) * amp * 0.65);
+      if (isCracked) {
+        ctx.rotate(Math.sin(time * 43 + plat.x * 0.1) * 0.018);
+      }
     }
 
     if (
@@ -250,20 +303,31 @@ export function drawPlatformsLayer(
 
     if (laneDeck) drawBeltCatwalkSurface(ctx, plat, halfDepth, pixelScale, maxSpriteScale);
 
-    // Overlay fracture cracks & compact HP crack bar on any damaged destructible platform
-    if (
-      isDestructible &&
-      plat.kind !== 'crumbling' &&
-      (plat.state === 'cracked' || damageRatio > 0.02)
-    ) {
+    // Overlay deep fracture cracks & tumbling spalls on any cracked platform (and damaged destructibles)
+    if (plat.kind !== 'crumbling' && (isCracked || (isDestructible && damageRatio > 0.02))) {
       drawFractureCracks(
         ctx,
         plat.w,
         plat.h,
-        Math.max(damageRatio, plat.state === 'cracked' ? 0.5 : 0.25),
+        isCracked ? Math.max(damageRatio, 0.78) : Math.max(damageRatio, 0.25),
         material === 'glass' || material === 'crystal',
       );
-      if (plat.hp !== undefined && plat.maxHp !== undefined && plat.hp < plat.maxHp) {
+      if (isCracked) {
+        drawCrackedPlatformSpalls(
+          ctx,
+          plat.w,
+          plat.h,
+          time,
+          plat.x,
+          material === 'wood' ? theme.passthroughDeck : theme.solidBodyStops[0],
+        );
+      }
+      if (
+        isDestructible &&
+        plat.hp !== undefined &&
+        plat.maxHp !== undefined &&
+        plat.hp < plat.maxHp
+      ) {
         drawCompactHpBar(ctx, plat.w, plat.h, plat.hp / plat.maxHp);
       }
     }

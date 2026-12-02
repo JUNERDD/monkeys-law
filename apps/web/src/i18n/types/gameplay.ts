@@ -95,6 +95,13 @@ export interface GameplayMessages {
     readonly shrinking: string;
     readonly suddenDeath: string;
     readonly suddenDeathSub: string;
+    readonly stageCollapse: (pct: number) => string;
+    readonly stageCollapseSub: string;
+    readonly armorLabel: (hp: number, maxHp: number) => string;
+    readonly armorShort: (hp: number, maxHp: number) => string;
+    readonly armorBroken: string;
+    readonly armorBrokenShort: string;
+    readonly armorAria: (hp: number, maxHp: number, broken: boolean) => string;
     readonly reconnecting: string;
     readonly roundOf: (round: number, total: number) => string;
     readonly countdownGo: string;

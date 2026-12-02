@@ -1,6 +1,7 @@
 import { clamp } from '@monkeys-law/shared';
 import { CEL_INK } from '../mascot/celArtStyle.js';
 import {
+  drawArmorShatterPiece,
   drawComicExplosionBurst,
   drawKoBlastCannon,
   drawRisingSoulWisp,
@@ -78,23 +79,9 @@ export function drawTransformedParticle(
       ctx.stroke();
       break;
     }
-    case 'armor_shatter': {
-      const r = p.size * 0.62;
-      ctx.fillStyle = p.color;
-      ctx.strokeStyle = CEL_INK;
-      ctx.lineWidth = 2.2;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-r, -r * 0.35);
-      ctx.lineTo(-r * 0.2, -r * (0.9 + (p.variant % 2) * 0.18));
-      ctx.lineTo(r * 0.88, -r * 0.45);
-      ctx.lineTo(r * 0.72, r * 0.78);
-      ctx.lineTo(-r * 0.68, r * 0.65);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+    case 'armor_shatter':
+      drawArmorShatterPiece(ctx, p, progress, alpha);
       break;
-    }
     case 'debris_stone': {
       const r = p.size * 0.65;
       const ridge = r * (0.76 + (p.variant % 3) * 0.17);

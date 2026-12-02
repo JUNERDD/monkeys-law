@@ -122,7 +122,7 @@ export function drawLayer0StageBackdrop(
 export function drawLayer1StageBoundaries(
   ctx: CanvasRenderingContext2D,
   arena: PackedArena,
-  players: readonly PackedPlayer[],
+  _players: readonly PackedPlayer[],
   nowMs: number,
 ): void {
   const bz = arena.blastZone;
@@ -143,38 +143,6 @@ export function drawLayer1StageBoundaries(
       ctx.stroke();
       idx += 1;
     }
-    ctx.restore();
-  }
-
-  if (arena.bumpBorder) {
-    const pulse = 0.65 + Math.sin(time * 14) * 0.3;
-    ctx.save();
-    ctx.strokeStyle = `rgba(239, 68, 68, ${pulse.toFixed(3)})`;
-    ctx.lineWidth = 12;
-    ctx.strokeRect(bz.left + 20, bz.top + 20, bz.right - bz.left - 40, bz.bottom - bz.top - 40);
-    ctx.strokeStyle = '#FEF08A';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([22, 14]);
-    ctx.lineDashOffset = -time * 160;
-    ctx.strokeRect(bz.left + 20, bz.top + 20, bz.right - bz.left - 40, bz.bottom - bz.top - 40);
-    ctx.restore();
-    return;
-  }
-
-  let closest = Infinity;
-  for (const p of players) {
-    if (p.lifecycle !== 'ALIVE') continue;
-    closest = Math.min(closest, p.x - bz.left, bz.right - p.x, p.y - bz.top, bz.bottom - p.y);
-  }
-  if (closest < 280 || arena.shrinkWarning || arena.suddenDeath) {
-    const urgency = arena.suddenDeath
-      ? 0.55 + Math.sin(time * 8) * 0.2
-      : clamp(1 - closest / 280, 0.12, 0.6);
-    ctx.save();
-    ctx.strokeStyle = `rgba(239, 68, 68, ${urgency.toFixed(3)})`;
-    ctx.lineWidth = 6;
-    ctx.setLineDash([24, 16]);
-    ctx.strokeRect(bz.left, bz.top, bz.right - bz.left, bz.bottom - bz.top);
     ctx.restore();
   }
 }
@@ -293,15 +261,22 @@ export function drawLayer8EdgeVignette(
   nowMs: number,
   enableVignette = true,
 ): void {
+  const collapseActive = arena.collapseProgress !== undefined && arena.collapseProgress > 0;
+  const localBroken =
+    localPlayer !== null && localPlayer.lifecycle === 'ALIVE' && localPlayer.armorBroken === true;
   const isDanger =
     arena.suddenDeath ||
     arena.shrinkWarning ||
+    collapseActive ||
+    localBroken ||
     (localPlayer !== null && localPlayer.lifecycle === 'ALIVE' && localPlayer.damagePct >= 120);
   if (!isDanger) return;
 
   const pulse = 0.5 + Math.sin(nowMs * 0.008) * 0.5;
+  const highUrgency =
+    arena.suddenDeath || localBroken || (collapseActive && (arena.collapseProgress ?? 0) >= 0.5);
   ctx.save();
-  ctx.globalAlpha = arena.suddenDeath ? 0.24 + pulse * 0.14 : 0.12 + pulse * 0.08;
+  ctx.globalAlpha = highUrgency ? 0.24 + pulse * 0.14 : 0.12 + pulse * 0.08;
   if (enableVignette) {
     drawCachedVignette(ctx, width, height);
   } else {
