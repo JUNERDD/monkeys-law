@@ -2,12 +2,21 @@ import { DEFAULT_CAMPAIGN_MISSION_ID } from '@monkeys-law/shared';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EN_MESSAGES, SUPPORTED_LOCALES, ZH_CN_MESSAGES, getMessages } from '../i18n/index.js';
-import type {
-  GameTransportCallbacks,
-  GameTransportP2pPathMode,
+import {
+  EN_MESSAGES,
+  SUPPORTED_LOCALES,
+  ZH_CN_MESSAGES,
+  getMessages,
+  localizeTerminalDisconnect,
+} from '../i18n/index.js';
+import {
+  GameTransport,
+  type GameTransportCallbacks,
+  type GameTransportP2pPathMode,
+  type WebSocketLike,
 } from '../transport/GameTransport.js';
 import { attachArenaTransportCallbacks } from '../transport/createArenaTransport.js';
+import { buildTerminalDisconnectInfo } from '../transport/wsProtocol.js';
 import type {
   DesktopHostBridge,
   DesktopHostSessionInfo,
@@ -16,7 +25,8 @@ import type {
 import { LobbyOverlay } from '../ui/LobbyOverlay.js';
 import { StartScreen } from '../ui/StartScreen.js';
 import type { StartScreenProps } from '../ui/StartScreen.js';
-import { localizeP2pHostError } from '../ui/app/useP2pRoomActions.js';
+import { localizeP2pHostError, useP2pRoomActions } from '../ui/app/useP2pRoomActions.js';
+import type { UseP2pRoomActionsParams } from '../ui/app/useP2pRoomActions.js';
 import { useRoomActions } from '../ui/app/useRoomActions.js';
 import type { UseRoomActionsParams } from '../ui/app/useRoomActions.js';
 import { LobbyP2pStatusBadge } from '../ui/lobby/LobbyP2pStatusBadge.js';
@@ -518,5 +528,171 @@ describe('P2P Listen Server UI, network mode normalization, and bilingual i18n',
     expect(ZH_CN_MESSAGES.p2pHost.modeTitle).toMatch(/[\u3400-\u9fff]/);
     expect(ZH_CN_MESSAGES.p2pHost.statusGuestDirect).toMatch(/[\u3400-\u9fff]/);
     expect(ZH_CN_MESSAGES.p2pHost.statusGuestRelay).toMatch(/[\u3400-\u9fff]/);
+  });
+
+  it('localizes P2P terminal disconnect codes in EN and zh-CN with zero raw enum codes', () => {
+    const p2pTerminalCodes = [
+      'P2P_ROOM_OFFLINE',
+      'P2P_ICE_FAILED',
+      'P2P_SIGNALING_FAILED',
+      'HOST_CLOSED',
+      'ROOM_FULL',
+      'ROOM_NOT_FOUND',
+    ] as const;
+
+    for (const code of p2pTerminalCodes) {
+      const info = buildTerminalDisconnectInfo(4004, code);
+      expect(info).not.toBeNull();
+
+      const enText = localizeTerminalDisconnect(info!, 'en');
+      const zhText = localizeTerminalDisconnect(info!, 'zh-CN');
+
+      expect(enText).not.toContain(code);
+      expect(enText).not.toContain('Disconnected (');
+      expect(enText.length).toBeGreaterThan(10);
+
+      expect(zhText).not.toContain(code);
+      expect(zhText).not.toContain('已断开连接（');
+      expect(zhText).toMatch(/[\u3400-\u9fff]/);
+    }
+  });
+
+  it('prevents stale prior-socket disconnects from aborting startHostSession or wedging connectingAction', async () => {
+    let resolveStart!: (session: DesktopHostSessionInfo) => void;
+    const startSessionPromise = new Promise<DesktopHostSessionInfo>((resolve) => {
+      resolveStart = resolve;
+    });
+    const session: DesktopHostSessionInfo = {
+      roomCode: 'P2P-9K2M4Q',
+      roomId: 'room_stale_1',
+      signalingWsUrl: 'wss://signal.monkeyslaw.cc/ws/p2p/P2P-9K2M4Q?role=host',
+      hostToken: 'host_secret_token_stale',
+      iceServers: [],
+    };
+    const bridge = makeMockDesktopHostBridge(session);
+    bridge.startHostSession = vi.fn(() => startSessionPromise);
+
+    const controller = {
+      start: vi.fn(),
+      stop: vi.fn(),
+      getStats: vi.fn<() => HostP2pBridgeStats>(() => ({
+        connectedGuests: 0,
+        directCount: 0,
+        relayCount: 0,
+        signalingConnected: true,
+      })),
+      onStatsChange: vi.fn(() => vi.fn()),
+    };
+
+    const createdSockets: WebSocketLike[] = [];
+    const transport = new GameTransport(
+      {},
+      {
+        wsUrl: 'wss://central.example/ws',
+        storage: null,
+        createWebSocket: () => {
+          const sock: WebSocketLike = {
+            readyState: 0,
+            binaryType: 'arraybuffer',
+            send: vi.fn(),
+            close: vi.fn(),
+            onopen: null,
+            onmessage: null,
+            onclose: null,
+            onerror: null,
+          };
+          createdSockets.push(sock);
+          return sock;
+        },
+      },
+    );
+    const connectHostP2pSpy = vi.spyOn(transport, 'connectHostP2p').mockImplementation(() => {});
+
+    let connectingAction = false;
+    const setConnectingAction = vi.fn((next: boolean | ((prev: boolean) => boolean)) => {
+      connectingAction = typeof next === 'function' ? next(connectingAction) : next;
+    });
+    const setErrorBanner = vi.fn();
+
+    let p2pActions: ReturnType<typeof useP2pRoomActions> | null = null;
+    function Harness() {
+      const paramsRef = {
+        current: {
+          locale: 'en' as const,
+          messages: getMessages('en'),
+          selectedFighterId: 'bramble' as const,
+          transport,
+          interpolator: { reset: vi.fn() } as unknown as UseP2pRoomActionsParams['interpolator'],
+          setErrorBanner,
+          setConnectingAction,
+          getHostBridge: () => bridge,
+          createBridgeController: () => controller,
+        },
+      };
+      p2pActions = useP2pRoomActions(paramsRef);
+      return null;
+    }
+
+    renderToStaticMarkup(createElement(Harness));
+    expect(p2pActions).not.toBeNull();
+
+    // Wire the exact transport disconnect hook used by useArenaTransportBinding
+    attachArenaTransportCallbacks(
+      transport,
+      {
+        onConnectionState: (state) => {
+          if (state === 'connected' || state === 'disconnected') setConnectingAction(false);
+        },
+      },
+      {
+        onSessionDisconnected: () => {
+          p2pActions!.stopP2pHostSession({ fromTransportDisconnect: true });
+        },
+      },
+    );
+
+    // 1. Start a prior non-P2P join attempt so transport is currently 'connecting'
+    transport.connect({ playerName: 'OldAttempt', roomCode: 'OLD123' });
+    expect(transport.getConnectionState()).toBe('connecting');
+
+    // 2. Launch P2P host while prior socket is in flight; simulate an additional stale disconnect mid-await
+    setConnectingAction(true);
+    const launchPromise = p2pActions!.launchP2pHostRoom('HostHero', false, false);
+    // Transport disconnected prior socket synchronously and kept connectingAction = true
+    expect(connectingAction).toBe(true);
+    // Simulate a late stale onSessionDisconnected firing while startHostSession is still pending
+    expect(p2pActions!.stopP2pHostSession({ fromTransportDisconnect: true })).toBe(false);
+
+    resolveStart(session);
+    await launchPromise;
+
+    expect(bridge.stopHostSession).not.toHaveBeenCalled();
+    expect(controller.start).toHaveBeenCalledTimes(1);
+    expect(connectHostP2pSpy).toHaveBeenCalledWith({
+      playerName: 'HostHero',
+      roomCode: 'P2P-9K2M4Q',
+      bridge,
+      fighterId: 'bramble',
+    });
+
+    // 3. Explicit cancellation while startHostSession is pending must stop host and clear connectingAction
+    let resolveAborted!: (s: DesktopHostSessionInfo) => void;
+    bridge.startHostSession = vi.fn(
+      () =>
+        new Promise<DesktopHostSessionInfo>((resolve) => {
+          resolveAborted = resolve;
+        }),
+    );
+    setConnectingAction(true);
+    const abortedLaunch = p2pActions!.launchP2pHostRoom('HostHero', false, false);
+    p2pActions!.stopP2pHostSession(); // explicit user cancel
+    resolveAborted(session);
+    await abortedLaunch;
+
+    expect(connectingAction).toBe(false);
+    expect(bridge.stopHostSession).toHaveBeenCalled();
+    expect(connectHostP2pSpy).toHaveBeenCalledTimes(1);
+
+    transport.disconnect();
   });
 });

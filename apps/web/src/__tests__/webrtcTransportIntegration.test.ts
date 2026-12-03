@@ -22,8 +22,12 @@ import type {
   RtcPeerConnectionLike,
 } from '../transport/wsTypes.js';
 import {
+  HOST_ICE_DISCONNECTED_GRACE_MS,
   HOST_P2P_MAX_BUFFERED_BYTES,
   HostP2pBridgeController,
+  createWebRtcGuestSocket,
+  encodeP2pJsonWsFrame,
+  resolveSignalingUrls,
   type DesktopHostBridge,
   type DesktopHostPeerEvent,
   type DesktopHostRestRequest,
@@ -178,12 +182,16 @@ class MockRtcPeerConnection implements RtcPeerConnectionLike {
     this.connectionState = remote.connectionState = 'connected';
     this.oniceconnectionstatechange?.();
     remote.oniceconnectionstatechange?.();
-    this.channels.get(0)?.open();
-    remote.channels.get(0)?.open();
-    if (this.autoOpenUnreliable && remote.autoOpenUnreliable) {
-      this.channels.get(1)?.open();
-      remote.channels.get(1)?.open();
-    }
+    const openPair = (id: number): void => {
+      const a = this.channels.get(id);
+      const b = remote.channels.get(id);
+      if (a) a.readyState = 'open';
+      if (b) b.readyState = 'open';
+      a?.onopen?.({});
+      b?.onopen?.({});
+    };
+    openPair(0);
+    if (this.autoOpenUnreliable && remote.autoOpenUnreliable) openPair(1);
   }
 
   close(): void {
@@ -998,5 +1006,312 @@ describe('WebRTC Dual-Channel P2P Transport End-to-End Integration', () => {
     expect(p2pFetchSpy).not.toHaveBeenCalled();
     expect(transport.getP2pPathMode()).toBeNull();
     transport.disconnect();
+  });
+
+  it('blocks remote guest JOIN_ROOM with omitted or mismatched roomCode in HostP2pBridgeController', async () => {
+    const roomCode = 'P2P-LCK92A';
+    const env = createMockSignalingEnv(roomCode);
+    const localHost = createFakeDesktopBridge();
+    const hostBridge = new HostP2pBridgeController({
+      bridge: localHost.bridge,
+      session: {
+        roomCode,
+        roomId: 'room_locked',
+        signalingWsUrl: `wss://signal.monkeyslaw.cc/ws/p2p/${roomCode}?role=host`,
+        hostToken: 'host_token_secret_lock_123456',
+        iceServers: [],
+      },
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createHostPc,
+    });
+    hostBridge.start();
+
+    // Attacker 1 omits roomCode to attempt shadow RoomInstance creation
+    const attacker1 = createWebRtcGuestSocket({
+      roomCode,
+      signalingUrls: ['https://signal.monkeyslaw.cc'],
+      fetchImpl: env.fetchIce,
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createGuestPc,
+    });
+    await flushAsync();
+    expect(hostBridge.getStats().connectedGuests).toBe(1);
+
+    attacker1.send(JSON.stringify({ type: 'JOIN_ROOM', playerName: 'ShadowAttacker' }));
+    await flushAsync();
+    expect(localHost.framesFromSlots.get('guest-1') ?? []).toHaveLength(0);
+    expect(
+      localHost.closedSlots.some(
+        (c) => c.slot === 'guest-1' && c.code === 1008 && c.reason === 'invalid_join_room_code',
+      ),
+    ).toBe(true);
+    expect(hostBridge.getStats().connectedGuests).toBe(0);
+
+    // Attacker 2 sends a different roomCode
+    const attacker2 = createWebRtcGuestSocket({
+      roomCode,
+      signalingUrls: ['https://signal.monkeyslaw.cc'],
+      fetchImpl: env.fetchIce,
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createGuestPc,
+    });
+    await flushAsync();
+    expect(hostBridge.getStats().connectedGuests).toBe(1);
+
+    const attacker2Ch = env.guestPcs.at(-1)!.channels.get(0)!;
+    attacker2Ch.send(
+      new Uint8Array(
+        encodeP2pJsonWsFrame(
+          JSON.stringify({ type: 'JOIN_ROOM', playerName: 'WrongRoom', roomCode: 'P2P-OTHER1' }),
+        ),
+      ),
+    );
+    await flushAsync();
+    expect(localHost.framesFromSlots.get('guest-1') ?? []).toHaveLength(0);
+    expect(hostBridge.getStats().connectedGuests).toBe(0);
+
+    // Legitimate guest with matching roomCode (case-insensitive) is forwarded normally
+    const legit = createWebRtcGuestSocket({
+      roomCode,
+      signalingUrls: ['https://signal.monkeyslaw.cc'],
+      fetchImpl: env.fetchIce,
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createGuestPc,
+    });
+    await flushAsync();
+    legit.send(JSON.stringify({ type: 'JOIN_ROOM', playerName: 'Legit', roomCode: 'p2p-lck92a' }));
+    await flushAsync();
+    const forwarded = localHost.framesFromSlots.get('guest-1') ?? [];
+    expect(forwarded).toHaveLength(1);
+    expect(JSON.parse(forwarded[0] as string)).toMatchObject({
+      type: 'JOIN_ROOM',
+      playerName: 'Legit',
+    });
+
+    attacker1.close();
+    attacker2.close();
+    legit.close();
+    hostBridge.stop();
+  });
+
+  it('closes initial P2P join with terminal 4004 on P2P_SIGNALING_FAILED and P2P_ICE_FAILED without 45s reconnect loops', async () => {
+    const roomCode = 'P2P-FAL42A';
+
+    // 1. P2P_SIGNALING_FAILED during ICE fetch -> immediate terminal 4004
+    const terminalEvents1: Array<{ code?: number; reason?: string }> = [];
+    const states1: string[] = [];
+    const sigFailTransport = new GameTransport(
+      {
+        onConnectionState: (s) => states1.push(s),
+        onTerminalDisconnect: (info) =>
+          terminalEvents1.push({
+            ...(info.code !== undefined ? { code: info.code } : {}),
+            ...(info.reason !== undefined ? { reason: info.reason } : {}),
+          }),
+      },
+      {
+        storage: null,
+        p2pSignalingUrls: ['https://signal.monkeyslaw.cc'],
+        p2pFetchImpl: async () =>
+          new Response(JSON.stringify({ error: { code: 'INTERNAL_ERROR', message: 'down' } }), {
+            status: 503,
+          }),
+      },
+    );
+    sigFailTransport.connect({ playerName: 'SigFailGuest', roomCode });
+    await flushAsync();
+    expect(terminalEvents1).toEqual([{ code: 4004, reason: 'P2P_SIGNALING_FAILED' }]);
+    expect(states1).not.toContain('reconnecting');
+    expect(sigFailTransport.getConnectionState()).toBe('disconnected');
+
+    // 2. P2P_ICE_FAILED before DataChannel opens -> immediate terminal 4004
+    const env = createMockSignalingEnv(roomCode);
+    const terminalEvents2: Array<{ code?: number; reason?: string }> = [];
+    const states2: string[] = [];
+    const iceFailTransport = new GameTransport(
+      {
+        onConnectionState: (s) => states2.push(s),
+        onTerminalDisconnect: (info) =>
+          terminalEvents2.push({
+            ...(info.code !== undefined ? { code: info.code } : {}),
+            ...(info.reason !== undefined ? { reason: info.reason } : {}),
+          }),
+      },
+      {
+        storage: null,
+        p2pSignalingUrls: ['https://signal.monkeyslaw.cc'],
+        p2pFetchImpl: env.fetchIce,
+        p2pCreateSignalingWebSocket: env.createWebSocket,
+        p2pCreatePeerConnection: env.createGuestPc,
+      },
+    );
+    iceFailTransport.connect({ playerName: 'IceFailGuest', roomCode });
+    await flushAsync();
+    // No host online so reliableCh never opened; ICE fails before opened
+    expect(env.guestPcs).toHaveLength(1);
+    env.guestPcs[0]!.setIceState('failed');
+    await flushAsync();
+    expect(terminalEvents2).toEqual([{ code: 4004, reason: 'P2P_ICE_FAILED' }]);
+    expect(states2).not.toContain('reconnecting');
+    expect(iceFailTransport.getConnectionState()).toBe('disconnected');
+  });
+
+  it('closes with 1006 on signaling peerId rotation during ICE failure for clean fresh-PC reconnect and enforces Host 6s disconnected grace timer', async () => {
+    vi.useFakeTimers();
+    const roomCode = 'P2P-RAM72B';
+    const env = createMockSignalingEnv(roomCode);
+    const localHost = createFakeDesktopBridge();
+    const hostBridge = new HostP2pBridgeController({
+      bridge: localHost.bridge,
+      session: {
+        roomCode,
+        roomId: 'room_roam',
+        signalingWsUrl: `wss://signal.monkeyslaw.cc/ws/p2p/${roomCode}?role=host`,
+        hostToken: 'host_token_secret_roam_123456',
+        iceServers: [],
+      },
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createHostPc,
+    });
+    hostBridge.start();
+
+    const guestTransport = new GameTransport(
+      {},
+      {
+        storage: null,
+        baseBackoffMs: 100,
+        maxBackoffMs: 200,
+        heartbeatIntervalMs: 60_000,
+        heartbeatTimeoutMs: 60_000,
+        p2pSignalingUrls: ['https://signal.monkeyslaw.cc'],
+        p2pFetchImpl: env.fetchIce,
+        p2pCreateSignalingWebSocket: env.createWebSocket,
+        p2pCreatePeerConnection: env.createGuestPc,
+      },
+    );
+    guestTransport.connect({ playerName: 'RoamGuest', roomCode });
+    await flushAsync(32);
+    expect(guestTransport.getConnectionState()).toBe('connected');
+    expect(env.guestPcs).toHaveLength(1);
+
+    // Deliver WELCOME so GameTransport stores reconnectToken
+    localHost.emit({
+      peerSlot: 'guest-1',
+      kind: 'message',
+      data: JSON.stringify({
+        type: 'WELCOME',
+        playerId: 'p_roam',
+        reconnectToken: 'tok_roam_keep',
+        roomCode,
+        roomId: 'room_roam',
+        isHost: false,
+        serverTimeMs: 1000,
+        wireEncoding: 'bin_v1',
+      }),
+    });
+    await flushAsync(32);
+    expect(guestTransport.getSessionInfo().reconnectToken).toBe('tok_roam_keep');
+
+    // 1. Host 6_000ms grace timer on 'disconnected': recovers cleanly if ICE returns before 6s
+    const hostPc1 = env.hostPcs[0]!;
+    hostPc1.setIceState('disconnected');
+    await vi.advanceTimersByTimeAsync(HOST_ICE_DISCONNECTED_GRACE_MS - 1_000);
+    expect(hostBridge.getStats().connectedGuests).toBe(1);
+    hostPc1.setIceState('connected');
+    await vi.advanceTimersByTimeAsync(HOST_ICE_DISCONNECTED_GRACE_MS + 1_000);
+    expect(hostBridge.getStats().connectedGuests).toBe(1);
+
+    // 2. Guest signaling WS drops and reconnects with a ROTATED peerId, then ICE fails
+    const guestPc1 = env.guestPcs[0]!;
+    const offersBeforeRoam = guestPc1.offerCount;
+    for (const gWs of env.getGuestSockets().values()) gWs.close(1006, 'roam');
+    await vi.advanceTimersByTimeAsync(600);
+    await flushAsync();
+    // Active DataChannel remained alive across signaling peerId rotation
+    expect(guestTransport.getConnectionState()).toBe('connected');
+
+    // Now ICE fails on the old PC whose bound peerId no longer matches current signaling peerId
+    guestPc1.setIceState('failed');
+    await flushAsync();
+    // Must NOT attempt in-place ICE restart on stale DTLS PC
+    expect(guestPc1.restartIceCalls).toBe(0);
+    expect(guestPc1.offerCount).toBe(offersBeforeRoam);
+    // GameTransport enters 'reconnecting' (non-terminal 1006)
+    expect(guestTransport.getConnectionState()).toBe('reconnecting');
+
+    // Advance past reconnect backoff -> GameTransport creates a brand-new WebRtcGuestSocket + fresh PC and rejoins with reconnectToken!
+    await vi.advanceTimersByTimeAsync(200);
+    await flushAsync(32);
+    expect(env.guestPcs.length).toBeGreaterThanOrEqual(2);
+    expect(guestTransport.getConnectionState()).toBe('connected');
+    const allForwarded = Array.from(localHost.framesFromSlots.values()).flat();
+    expect(
+      allForwarded.some(
+        (f) =>
+          typeof f === 'string' &&
+          JSON.parse(f).type === 'JOIN_ROOM' &&
+          JSON.parse(f).reconnectToken === 'tok_roam_keep' &&
+          JSON.parse(f).roomCode === roomCode,
+      ),
+    ).toBe(true);
+
+    // 3. Host 6_000ms 'disconnected' grace timer expiration tears down stalled peer with 'ice_disconnected'
+    const hostPc2 = env.hostPcs.at(-1)!;
+    hostPc2.setIceState('disconnected');
+    await vi.advanceTimersByTimeAsync(HOST_ICE_DISCONNECTED_GRACE_MS - 1);
+    expect(hostBridge.getStats().connectedGuests).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await flushAsync();
+    expect(
+      localHost.closedSlots.some((c) => c.code === 1006 && c.reason === 'ice_disconnected'),
+    ).toBe(true);
+
+    // 4. Direct WebRtcGuestSocket check: rotated peerId + ICE failure emits exact 1006 'ice_reconnect_required'
+    const directCloses: Array<{ code?: number; reason?: string }> = [];
+    const directSock = createWebRtcGuestSocket({
+      roomCode,
+      signalingUrls: ['https://signal.monkeyslaw.cc'],
+      fetchImpl: env.fetchIce,
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createGuestPc,
+    });
+    directSock.onclose = (ev) => directCloses.push(ev);
+    await flushAsync();
+    const directPc = env.guestPcs.at(-1)!;
+    const directOffersBefore = directPc.offerCount;
+    for (const gWs of env.getGuestSockets().values()) gWs.close(1006, 'rotate');
+    await vi.advanceTimersByTimeAsync(600);
+    await flushAsync();
+    directPc.setIceState('failed');
+    await flushAsync();
+    expect(directPc.restartIceCalls).toBe(0);
+    expect(directPc.offerCount).toBe(directOffersBefore);
+    expect(directCloses).toEqual([{ code: 1006, reason: 'ice_reconnect_required' }]);
+
+    guestTransport.disconnect();
+    hostBridge.stop();
+  });
+
+  it('resolves runtime window.desktopHost.signalingUrls ahead of default in Desktop Guest renderer', () => {
+    const localHost = createFakeDesktopBridge();
+    vi.stubGlobal('window', {
+      location: { hostname: 'monkeyslaw.cc', origin: 'https://monkeyslaw.cc' },
+      desktopHost: {
+        ...localHost.bridge,
+        signalingUrls: [
+          'https://custom-signal.monkeyslaw.test/',
+          'http://127.0.0.1:8787',
+          'javascript:alert(1)',
+        ],
+      },
+    });
+    expect(resolveSignalingUrls()).toEqual([
+      'https://custom-signal.monkeyslaw.test',
+      'http://127.0.0.1:8787',
+    ]);
+    // Explicit configured argument still overrides desktop preload
+    expect(resolveSignalingUrls(['https://explicit.example.com'])).toEqual([
+      'https://explicit.example.com',
+    ]);
   });
 });

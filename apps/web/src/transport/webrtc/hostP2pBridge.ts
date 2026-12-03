@@ -1,24 +1,17 @@
-import {
-  P2P_SIGNALING_MAX_GUESTS,
-  type P2pIceCandidatePayload,
-  type SignalingServerMessage,
-} from '@monkeys-law/shared';
+import { P2P_SIGNALING_MAX_GUESTS } from '@monkeys-law/shared';
+import type { P2pIceCandidatePayload, SignalingServerMessage } from '@monkeys-law/shared';
 import * as Ws from '../wsTypes.js';
 import * as Bridge from './desktopHostBridge.js';
-import {
-  HostDualChannelTracker,
-  createDualDataChannels,
-  type P2pRestRpcRequest,
-} from './dualChannelCodec.js';
+import { HostDualChannelTracker, createDualDataChannels } from './dualChannelCodec.js';
+import type { P2pRestRpcRequest } from './dualChannelCodec.js';
 import { SignalingWsClient } from './signalingClient.js';
 import { encodeHostRpcError, executeHostGuestRestRpc } from './webrtcGuestFetch.js';
 
-// ---------------------------------------------------------------------------
 // Host Renderer WebRTC P2P Bridge Controller (<= 16 Guests + 512KB Backpressure)
-// ---------------------------------------------------------------------------
 
 export const HOST_P2P_MAX_PEERS = P2P_SIGNALING_MAX_GUESTS;
 export const HOST_P2P_MAX_BUFFERED_BYTES = 512 * 1024;
+export const HOST_ICE_DISCONNECTED_GRACE_MS = 6_000;
 const MAX_PENDING = 64;
 const MAX_INFLIGHT_RPCS = 8;
 
@@ -46,6 +39,7 @@ interface HostGuestPeer {
   pathType: Ws.P2pPathType;
   lastInputSeq: number;
   inflightRpcs: number;
+  iceGraceTimer: ReturnType<typeof setTimeout> | null;
   readonly pendingIce: P2pIceCandidatePayload[];
   readonly pendingLocal: Array<string | Uint8Array>;
 }
@@ -70,24 +64,15 @@ export class HostP2pBridgeController {
   private signalingConnected = false;
   private started = false;
   private stopped = false;
-  private lastStats: Bridge.HostP2pBridgeStats = {
-    connectedGuests: 0,
-    directCount: 0,
-    relayCount: 0,
-    signalingConnected: false,
-  };
+  private lastStats = Bridge.computeHostBridgeStats([], false);
 
   constructor(options: HostP2pBridgeOptions) {
     this.opts = options;
     this.createPc = options.createPeerConnection ?? Ws.createDefaultPeerConnection;
-    this.maxPeers = Math.max(
-      1,
-      Math.min(HOST_P2P_MAX_PEERS, Math.trunc(options.maxPeers ?? HOST_P2P_MAX_PEERS)),
-    );
-    this.maxBufferedBytes = Math.max(
-      1024,
-      Math.trunc(options.maxBufferedBytes ?? HOST_P2P_MAX_BUFFERED_BYTES),
-    );
+    const rawMax = Math.trunc(options.maxPeers ?? HOST_P2P_MAX_PEERS);
+    this.maxPeers = Math.max(1, Math.min(HOST_P2P_MAX_PEERS, rawMax));
+    const rawBuf = Math.trunc(options.maxBufferedBytes ?? HOST_P2P_MAX_BUFFERED_BYTES);
+    this.maxBufferedBytes = Math.max(1024, rawBuf);
   }
 
   start(): void {
@@ -170,10 +155,7 @@ export class HostP2pBridgeController {
     if (this.stopped) return;
     let peer = this.peersById.get(peerId);
     if (!peer) {
-      const slot =
-        this.peersById.size < this.maxPeers
-          ? Bridge.allocateGuestSlot(this.peersBySlot, this.maxPeers)
-          : null;
+      const slot = Bridge.allocateGuestSlot(this.peersBySlot, this.maxPeers);
       if (!slot) {
         this.signaling?.send({ type: 'PEER_LEAVE', peerId });
         return;
@@ -186,9 +168,7 @@ export class HostP2pBridgeController {
         sdp,
         peer.pendingIce,
         () => this.isLive(peer),
-        () => {
-          peer.remoteDescSet = true;
-        },
+        () => (peer.remoteDescSet = true),
       );
       if (answerSdp) this.signaling?.send({ type: 'HOST_ANSWER', peerId, sdp: answerSdp });
     } catch {
@@ -215,6 +195,7 @@ export class HostP2pBridgeController {
       pathType: 'unknown',
       lastInputSeq: 0,
       inflightRpcs: 0,
+      iceGraceTimer: null,
       pendingIce: [...earlyIce],
       pendingLocal: [],
     };
@@ -235,8 +216,21 @@ export class HostP2pBridgeController {
     };
     pc.oniceconnectionstatechange = () => {
       const st = pc.iceConnectionState;
-      if (st === 'connected' || st === 'completed') refreshPath();
-      else if (st === 'failed' || st === 'closed') this.removePeer(peerId, 1006, 'ice_failed');
+      if (st === 'connected' || st === 'completed') {
+        this.clearIceGrace(peer);
+        refreshPath();
+      } else if (st === 'disconnected') {
+        if (peer.iceGraceTimer === null && this.isLive(peer)) {
+          peer.iceGraceTimer = setTimeout(() => {
+            peer.iceGraceTimer = null;
+            if (this.isLive(peer) && peer.pc.iceConnectionState === 'disconnected') {
+              this.removePeer(peerId, 1006, 'ice_disconnected');
+            }
+          }, HOST_ICE_DISCONNECTED_GRACE_MS);
+        }
+      } else if (st === 'failed' || st === 'closed') {
+        this.removePeer(peerId, 1006, 'ice_failed');
+      }
     };
     reliableCh.onopen = () => {
       if (!this.isLive(peer) || peer.connected) return;
@@ -261,11 +255,12 @@ export class HostP2pBridgeController {
 
   private onChannelData(peer: HostGuestPeer, data: unknown, reliable: boolean): void {
     if (!this.isLive(peer)) return;
-    const action = Bridge.classifyGuestInboundFrame(data, reliable, peer);
-    if (!action) return;
-    if (action.kind === 'rest_rpc') void this.onRestRpc(peer, action.request);
-    else if (peer.localOpen) this.opts.bridge.sendPeerFrame(peer.slot, action.data);
-    else if (peer.pendingLocal.length < MAX_PENDING) peer.pendingLocal.push(action.data);
+    const act = Bridge.classifyGuestInboundFrame(data, reliable, peer, this.opts.session.roomCode);
+    if (!act) return;
+    if (act.kind === 'reject') this.removePeer(peer.peerId, 1008, act.reason);
+    else if (act.kind === 'rest_rpc') void this.onRestRpc(peer, act.request);
+    else if (peer.localOpen) this.opts.bridge.sendPeerFrame(peer.slot, act.data);
+    else if (peer.pendingLocal.length < MAX_PENDING) peer.pendingLocal.push(act.data);
   }
 
   private handleSendResult(peer: HostGuestPeer, res: Bridge.HostChannelSendResult): void {
@@ -273,24 +268,23 @@ export class HostP2pBridgeController {
     else if (res === 'error') this.removePeer(peer.peerId, 1011, 'channel_send_failed');
   }
 
+  private sendReliableBytes(peer: HostGuestPeer, bytes: Uint8Array): void {
+    const res = Bridge.sendChannelBytesGuarded(peer, peer.reliableCh, this.maxBufferedBytes, bytes);
+    this.handleSendResult(peer, res);
+  }
+
   private async onRestRpc(peer: HostGuestPeer, req: P2pRestRpcRequest): Promise<void> {
     if (peer.inflightRpcs >= MAX_INFLIGHT_RPCS) {
-      const err = encodeHostRpcError(req.id, 429, 'RATE_LIMITED', 'Too many requests.');
-      this.handleSendResult(
+      this.sendReliableBytes(
         peer,
-        Bridge.sendChannelBytesGuarded(peer, peer.reliableCh, this.maxBufferedBytes, err),
+        encodeHostRpcError(req.id, 429, 'RATE_LIMITED', 'Too many requests.'),
       );
       return;
     }
     peer.inflightRpcs += 1;
     try {
       const encoded = await executeHostGuestRestRpc(this.opts.bridge, peer.slot, req);
-      if (this.isLive(peer)) {
-        this.handleSendResult(
-          peer,
-          Bridge.sendChannelBytesGuarded(peer, peer.reliableCh, this.maxBufferedBytes, encoded),
-        );
-      }
+      if (this.isLive(peer)) this.sendReliableBytes(peer, encoded);
     } finally {
       peer.inflightRpcs = Math.max(0, peer.inflightRpcs - 1);
     }
@@ -306,16 +300,25 @@ export class HostP2pBridgeController {
     } else if (ev.kind === 'close') {
       this.removePeer(peer.peerId, ev.code ?? 1000, ev.reason ?? 'local_closed');
     } else if (ev.kind === 'message') {
-      this.handleSendResult(
+      const res = Bridge.sendHostOutboundToGuest(
         peer,
-        Bridge.sendHostOutboundToGuest(peer, peer.tracker, this.maxBufferedBytes, ev.data),
+        peer.tracker,
+        this.maxBufferedBytes,
+        ev.data,
       );
+      this.handleSendResult(peer, res);
     }
+  }
+
+  private clearIceGrace(peer: HostGuestPeer): void {
+    if (peer.iceGraceTimer !== null) clearTimeout(peer.iceGraceTimer);
+    peer.iceGraceTimer = null;
   }
 
   private removePeer(peerId: string, code: number, reason: string): void {
     const peer = this.peersById.get(peerId);
     if (!peer) return;
+    this.clearIceGrace(peer);
     this.peersById.delete(peerId);
     this.peersBySlot.delete(peer.slot);
     peer.connected = peer.localOpen = false;

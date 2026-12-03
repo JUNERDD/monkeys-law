@@ -1,26 +1,12 @@
-import {
-  BIN_V1_OP_INPUT,
-  BIN_V1_OP_PING,
-  type CreateRoomRequest,
-  type IceServerConfig,
-} from '@monkeys-law/shared';
+import { BIN_V1_OP_INPUT, BIN_V1_OP_PING } from '@monkeys-law/shared';
+import type { CreateRoomRequest, IceServerConfig } from '@monkeys-law/shared';
 import type { FetchLike } from '../httpJson.js';
-import {
-  sendDataChannelBytes,
-  type RtcDataChannelLike,
-  type WebSocketCloseEventLike,
-  type WebSocketLike,
-} from '../wsTypes.js';
-import {
-  decodeP2pFrame,
-  encodeP2pJsonWsFrame,
-  type HostDualChannelTracker,
-  type P2pRestRpcRequest,
-} from './dualChannelCodec.js';
+import { sendDataChannelBytes } from '../wsTypes.js';
+import type { RtcDataChannelLike, WebSocketLike } from '../wsTypes.js';
+import { decodeP2pFrame, encodeP2pJsonWsFrame } from './dualChannelCodec.js';
+import type { HostDualChannelTracker, P2pRestRpcRequest } from './dualChannelCodec.js';
 
-// ---------------------------------------------------------------------------
 // Typed Preload Bridge Wrapper for Electron Embedded Host (`window.desktopHost`)
-// ---------------------------------------------------------------------------
 
 export type DesktopHostPeerSlot = 'host' | `guest-${number}`;
 
@@ -58,6 +44,7 @@ export interface DesktopHostRestResponse {
 
 export interface DesktopHostBridge {
   readonly isAvailable: boolean;
+  readonly signalingUrls?: readonly string[];
   startHostSession(init?: CreateRoomRequest): Promise<DesktopHostSessionInfo>;
   stopHostSession(): Promise<void>;
   setActiveGuestCount(count: number): void;
@@ -80,20 +67,28 @@ declare global {
 const WS_CONNECTING = 0;
 const WS_OPEN = 1;
 const WS_CLOSED = 3;
+const BRIDGE_METHODS = [
+  'startHostSession',
+  'stopHostSession',
+  'setActiveGuestCount',
+  'openPeerSocket',
+  'sendPeerFrame',
+  'closePeerSocket',
+  'onPeerEvent',
+  'requestLocalRest',
+] as const;
 
 export function getDesktopHostBridge(): DesktopHostBridge | null {
   const c = globalThis.window?.desktopHost;
-  const fns = [
-    c?.startHostSession,
-    c?.stopHostSession,
-    c?.setActiveGuestCount,
-    c?.openPeerSocket,
-    c?.sendPeerFrame,
-    c?.closePeerSocket,
-    c?.onPeerEvent,
-    c?.requestLocalRest,
-  ];
-  return c?.isAvailable === true && fns.every((fn) => typeof fn === 'function') ? c : null;
+  return c?.isAvailable === true && BRIDGE_METHODS.every((k) => typeof c[k] === 'function')
+    ? c
+    : null;
+}
+
+export function getDesktopHostSignalingUrls(): readonly string[] {
+  const raw = globalThis.window?.desktopHost;
+  if (!raw || raw.isAvailable === false || !Array.isArray(raw.signalingUrls)) return [];
+  return raw.signalingUrls.filter((u): u is string => typeof u === 'string' && u.trim().length > 0);
 }
 
 export const isDesktopHostAvailable = (): boolean => getDesktopHostBridge() !== null;
@@ -125,11 +120,10 @@ export function createDesktopHostLocalSocket(
     closed = true;
     readyState = WS_CLOSED;
     stopListener();
-    const closeEv: WebSocketCloseEventLike = {
+    socket.onclose?.({
       ...(code !== undefined ? { code } : {}),
       ...(reason !== undefined ? { reason } : {}),
-    };
-    socket.onclose?.(closeEv);
+    });
   };
 
   const socket: WebSocketLike = {
@@ -153,15 +147,12 @@ export function createDesktopHostLocalSocket(
       if (closed) return;
       const closeCode = code ?? 1000;
       const closeReason = reason ?? 'client_close';
-      closed = true;
-      readyState = WS_CLOSED;
-      stopListener();
       try {
         bridge.closePeerSocket(peerSlot, closeCode, closeReason);
       } catch {
         // Ignore IPC close errors during shutdown.
       }
-      socket.onclose?.({ code: closeCode, reason: closeReason });
+      markClosed(closeCode, closeReason);
     },
   };
 
@@ -192,8 +183,8 @@ export function createDesktopHostLocalSocket(
 
 function extractRestPath(input: string): string {
   if (/^https?:\/\//i.test(input)) {
-    const parsed = new URL(input);
-    return `${parsed.pathname}${parsed.search}`;
+    const u = new URL(input);
+    return `${u.pathname}${u.search}`;
   }
   return input.startsWith('/') ? input : `/${input}`;
 }
@@ -201,16 +192,11 @@ function extractRestPath(input: string): string {
 function normalizeRequestHeaders(headersInit?: HeadersInit): Record<string, string> {
   const out: Record<string, string> = {};
   if (!headersInit) return out;
-  if (headersInit instanceof Headers) {
-    headersInit.forEach((v, k) => {
-      out[k.toLowerCase()] = v;
-    });
-  } else if (Array.isArray(headersInit)) {
-    for (const [k, v] of headersInit) out[k.toLowerCase()] = v;
-  } else {
-    for (const [k, v] of Object.entries(headersInit)) {
+  if (headersInit instanceof Headers) headersInit.forEach((v, k) => (out[k.toLowerCase()] = v));
+  else if (Array.isArray(headersInit)) for (const [k, v] of headersInit) out[k.toLowerCase()] = v;
+  else {
+    for (const [k, v] of Object.entries(headersInit))
       if (typeof v === 'string') out[k.toLowerCase()] = v;
-    }
   }
   return out;
 }
@@ -222,10 +208,9 @@ export function createDesktopHostLocalFetch(
 ): FetchLike {
   return async (input: string, init?: RequestInit): Promise<Response> => {
     if (init?.signal?.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
-    const method = (init?.method ?? 'GET').toUpperCase();
     const body = typeof init?.body === 'string' ? init.body : undefined;
     const res = await bridge.requestLocalRest(peerSlot, {
-      method,
+      method: (init?.method ?? 'GET').toUpperCase(),
       path: extractRestPath(input),
       headers: normalizeRequestHeaders(init?.headers),
       ...(body !== undefined ? { body } : {}),
@@ -295,18 +280,38 @@ export function sendChannelBytesGuarded(
 export type GuestInboundAction =
   | { readonly kind: 'local_frame'; readonly data: string | Uint8Array }
   | { readonly kind: 'rest_rpc'; readonly request: P2pRestRpcRequest }
+  | { readonly kind: 'reject'; readonly reason: string }
   | null;
 
-/** Decodes an inbound guest DataChannel frame and filters out-of-order binary inputs. */
+function validateGuestJsonWsFrame(json: string, expectedRoomCode?: string): GuestInboundAction {
+  if (expectedRoomCode === undefined) return { kind: 'local_frame', data: json };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const rec = parsed as Record<string, unknown>;
+  if (rec.type === 'JOIN_ROOM') {
+    const expected = expectedRoomCode.trim().toUpperCase();
+    const actual = typeof rec.roomCode === 'string' ? rec.roomCode.trim().toUpperCase() : '';
+    if (!expected || actual !== expected)
+      return { kind: 'reject', reason: 'invalid_join_room_code' };
+  }
+  return { kind: 'local_frame', data: json };
+}
+
+/** Decodes an inbound guest DataChannel frame, enforcing `JOIN_ROOM.roomCode` and input ordering. */
 export function classifyGuestInboundFrame(
   data: unknown,
   reliableChannel: boolean,
   inputTracker: { lastInputSeq: number },
+  expectedRoomCode?: string,
 ): GuestInboundAction {
   const frame = decodeP2pFrame(data);
-  if (!frame) return null;
-  if (!reliableChannel && frame.kind !== 'unreliable_bin') return null;
-  if (frame.kind === 'json_ws') return { kind: 'local_frame', data: frame.json };
+  if (!frame || (!reliableChannel && frame.kind !== 'unreliable_bin')) return null;
+  if (frame.kind === 'json_ws') return validateGuestJsonWsFrame(frame.json, expectedRoomCode);
   if (frame.kind === 'reliable_bin') return { kind: 'local_frame', data: frame.payload };
   if (frame.kind === 'rest_rpc_req') return { kind: 'rest_rpc', request: frame.request };
   if (frame.kind === 'unreliable_bin') {
@@ -321,10 +326,7 @@ export function classifyGuestInboundFrame(
   return null;
 }
 
-/**
- * Classifies an outbound host-server frame (JSON or `bin_v1`) and sends it on the
- * appropriate guest DataChannel while enforcing the `maxBufferedBytes` safeguard.
- */
+/** Routes outbound host-server frames across guest DataChannels with backpressure protection. */
 export function sendHostOutboundToGuest(
   channels: { readonly reliableCh: RtcDataChannelLike; readonly unreliableCh: RtcDataChannelLike },
   tracker: HostDualChannelTracker,

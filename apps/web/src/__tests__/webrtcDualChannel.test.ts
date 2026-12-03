@@ -24,6 +24,7 @@ import {
   P2P_TAG_REST_RPC_RES,
   P2P_TAG_UNRELIABLE_BIN,
   SignalingWsClient,
+  classifyGuestInboundFrame,
   createDesktopHostLocalFetch,
   createDesktopHostLocalSocket,
   createWebRtcGuestFetch,
@@ -35,6 +36,7 @@ import {
   encodeP2pUnreliableBinFrame,
   fetchGuestIceConfig,
   getDesktopHostBridge,
+  getDesktopHostSignalingUrls,
   isDesktopHostAvailable,
   nextBaselineEpoch,
   normalizeAllowedGuestRestRequest,
@@ -582,5 +584,53 @@ describe('WebRTC Dual-Channel Codec, Trackers, Signaling & Bridges', () => {
       echoedPath: '/api/rooms/P2P-8F3K9A/llm-config',
       method: 'POST',
     });
+
+    // Desktop preload signalingUrls safe extraction + JOIN_ROOM roomCode enforcement
+    vi.stubGlobal('window', {
+      desktopHost: {
+        ...fakeBridge,
+        signalingUrls: ['https://custom-signal.example.com/', '  ', 'http://127.0.0.1:8787'],
+      },
+    });
+    expect(getDesktopHostSignalingUrls()).toEqual([
+      'https://custom-signal.example.com/',
+      'http://127.0.0.1:8787',
+    ]);
+
+    const tracker = { lastInputSeq: 0 };
+    expect(
+      classifyGuestInboundFrame(
+        encodeP2pJsonWsFrame(JSON.stringify({ type: 'JOIN_ROOM', playerName: 'Attacker' })),
+        true,
+        tracker,
+        'P2P-8F3K9A',
+      ),
+    ).toEqual({ kind: 'reject', reason: 'invalid_join_room_code' });
+    expect(
+      classifyGuestInboundFrame(
+        encodeP2pJsonWsFrame(
+          JSON.stringify({ type: 'JOIN_ROOM', playerName: 'Attacker', roomCode: 'P2P-WRONG1' }),
+        ),
+        true,
+        tracker,
+        'P2P-8F3K9A',
+      ),
+    ).toEqual({ kind: 'reject', reason: 'invalid_join_room_code' });
+    expect(
+      classifyGuestInboundFrame(
+        encodeP2pJsonWsFrame(
+          JSON.stringify({ type: 'JOIN_ROOM', playerName: 'Guest', roomCode: ' p2p-8f3k9a ' }),
+        ),
+        true,
+        tracker,
+        'P2P-8F3K9A',
+      ),
+    ).toEqual({
+      kind: 'local_frame',
+      data: JSON.stringify({ type: 'JOIN_ROOM', playerName: 'Guest', roomCode: ' p2p-8f3k9a ' }),
+    });
+    expect(
+      classifyGuestInboundFrame(encodeP2pJsonWsFrame('{broken-json'), true, tracker, 'P2P-8F3K9A'),
+    ).toBeNull();
   });
 });
