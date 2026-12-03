@@ -30,6 +30,7 @@ export interface CreateMonkeysLawServerOptions {
   readonly maxRoomCreatesPerIpPerMinute?: number;
   readonly maxPendingUnjoinedRoomsPerIp?: number;
   readonly orphanWatchdogMs?: number;
+  readonly compileWorkerUrl?: URL;
   readonly deckMaxEntries?: number;
   readonly deckMaxCreatesPerIpPerHour?: number;
   readonly deckMaxCreatesPerRoomPerHour?: number;
@@ -102,6 +103,7 @@ export function createMonkeysLawServer(
 
   const compileQueue = new CompileQueue({
     workerCount: config.compileWorkerCount,
+    ...(options.compileWorkerUrl ? { compileWorkerUrl: options.compileWorkerUrl } : {}),
     ...(options.orphanWatchdogMs !== undefined
       ? { orphanWatchdogMs: options.orphanWatchdogMs }
       : {}),

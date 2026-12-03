@@ -4,7 +4,9 @@ const roomPath = /^\/room\/[A-Za-z0-9_-]{1,16}\/?$/;
 const deckId = /^[A-Za-z0-9_-]{3,64}$/;
 const assetPath = /^\/(?:assets|art|audio)\//;
 
-export function serverOrigin(value = 'https://monkeyslaw.cc') {
+export const DEFAULT_SIGNALING_ORIGIN = 'https://signal.monkeyslaw.cc';
+
+function validateOrigin(value, envName) {
   const url = new URL(value);
   const local = ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname);
   if (
@@ -15,9 +17,28 @@ export function serverOrigin(value = 'https://monkeyslaw.cc') {
     url.search ||
     url.hash
   ) {
-    throw new Error('MONKEYS_LAW_SERVER_URL must be an HTTPS origin or a loopback HTTP origin.');
+    throw new Error(`${envName} must be an HTTPS origin or a loopback HTTP origin.`);
   }
   return url.origin;
+}
+
+export function serverOrigin(value = 'https://monkeyslaw.cc') {
+  return validateOrigin(value, 'MONKEYS_LAW_SERVER_URL');
+}
+
+export function signalingOrigins(value = DEFAULT_SIGNALING_ORIGIN) {
+  const raw = typeof value === 'string' && value.trim() ? value : DEFAULT_SIGNALING_ORIGIN;
+  const entries = raw
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  if (entries.length === 0) return [DEFAULT_SIGNALING_ORIGIN];
+  const unique = [];
+  for (const entry of entries) {
+    const origin = validateOrigin(entry, 'MONKEYS_LAW_SIGNALING_URLS');
+    if (!unique.includes(origin)) unique.push(origin);
+  }
+  return unique;
 }
 
 export function parseInvitation(value) {
@@ -51,8 +72,22 @@ export function isGameDocument(url, origin) {
 
 // The renderer sees one origin for sharing, REST and WebSocket. All game files
 // at that origin are resolved from the installed bundle, without a listener.
-export function createClientHandler({ origin, assetRoot, readFile, requestApi }) {
-  const wsOrigin = origin.replace(/^http/, 'ws');
+export function createClientHandler({
+  origin,
+  assetRoot,
+  readFile,
+  requestApi,
+  signalingOrigins: extraSignalingOrigins = [DEFAULT_SIGNALING_ORIGIN],
+}) {
+  const validatedSignaling = Array.isArray(extraSignalingOrigins)
+    ? extraSignalingOrigins.map((entry) => validateOrigin(entry, 'MONKEYS_LAW_SIGNALING_URLS'))
+    : signalingOrigins(extraSignalingOrigins);
+  const connectSources = ["'self'", origin.replace(/^http/, 'ws')];
+  for (const sigOrigin of validatedSignaling) {
+    for (const candidate of [sigOrigin, sigOrigin.replace(/^http/, 'ws')]) {
+      if (!connectSources.includes(candidate)) connectSources.push(candidate);
+    }
+  }
   const csp = [
     "default-src 'none'",
     "script-src 'self'",
@@ -62,7 +97,7 @@ export function createClientHandler({ origin, assetRoot, readFile, requestApi })
     "media-src 'self' blob:",
     "worker-src 'self'",
     "manifest-src 'self'",
-    "connect-src 'self' " + wsOrigin,
+    'connect-src ' + connectSources.join(' '),
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",

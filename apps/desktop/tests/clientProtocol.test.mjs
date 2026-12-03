@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createClientHandler, parseInvitation, serverOrigin } from '../clientProtocol.mjs';
+import {
+  DEFAULT_SIGNALING_ORIGIN,
+  createClientHandler,
+  parseInvitation,
+  serverOrigin,
+  signalingOrigins,
+} from '../clientProtocol.mjs';
 
 const origin = serverOrigin();
 test('installed documents, workers, art and audio stay on disk in both modes', async () => {
@@ -107,4 +113,33 @@ test('audio can seek within the installed file', async () => {
   assert.equal(res.status, 206);
   assert.match(res.headers.get('content-range'), /^bytes 0-3\/\d+$/);
   assert.equal((await res.arrayBuffer()).byteLength, 4);
+});
+
+test('signalingOrigins validates comma-separated origins and includes them in CSP connect-src', async () => {
+  assert.deepEqual(signalingOrigins(), [DEFAULT_SIGNALING_ORIGIN]);
+  assert.deepEqual(signalingOrigins('   '), [DEFAULT_SIGNALING_ORIGIN]);
+  assert.deepEqual(
+    signalingOrigins(
+      'https://signal.monkeyslaw.cc/, http://127.0.0.1:8787, https://backup.monkeyslaw.com, https://signal.monkeyslaw.cc',
+    ),
+    ['https://signal.monkeyslaw.cc', 'http://127.0.0.1:8787', 'https://backup.monkeyslaw.com'],
+  );
+  assert.throws(() => signalingOrigins('http://signal.evil.invalid'));
+  assert.throws(() => signalingOrigins('https://signal.monkeyslaw.cc/path'));
+  assert.throws(() => signalingOrigins('https://user:pass@signal.monkeyslaw.cc'));
+
+  const respond = createClientHandler({
+    origin,
+    assetRoot: '/bundle/game',
+    readFile: () => new Response('<html></html>'),
+    requestApi: () => new Response('{}'),
+    signalingOrigins: ['https://signal.monkeyslaw.cc', 'http://127.0.0.1:8787'],
+  });
+  const res = await respond(new Request(origin + '/room/P2P-8F3K9A'));
+  const csp = res.headers.get('content-security-policy') ?? '';
+  assert.ok(csp.includes("connect-src 'self' wss://monkeyslaw.cc"));
+  assert.ok(csp.includes('https://signal.monkeyslaw.cc'));
+  assert.ok(csp.includes('wss://signal.monkeyslaw.cc'));
+  assert.ok(csp.includes('http://127.0.0.1:8787'));
+  assert.ok(csp.includes('ws://127.0.0.1:8787'));
 });

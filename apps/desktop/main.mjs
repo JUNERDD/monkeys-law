@@ -1,18 +1,26 @@
 import { app, BrowserWindow, dialog, Menu, screen } from 'electron';
 import { fileURLToPath } from 'node:url';
-import { isGameDocument, parseInvitation, serverOrigin } from './clientProtocol.mjs';
+import {
+  isGameDocument,
+  parseInvitation,
+  serverOrigin,
+  signalingOrigins,
+} from './clientProtocol.mjs';
 import { gameSession } from './gameSession.mjs';
+import { enableDesktopHost } from './hostServerIpc.mjs';
 import { RELEASE_TARGETS } from './releaseTargets.mjs';
 import { enableDesktopUpdates } from './updateIpc.mjs';
 
 app.setName("Monkey's Law");
 const defaultOrigin = serverOrigin(process.env.MONKEYS_LAW_SERVER_URL);
+const configuredSignalingOrigins = signalingOrigins(process.env.MONKEYS_LAW_SIGNALING_URLS);
 const updateTarget =
   app.isPackaged &&
   RELEASE_TARGETS.find(
     (target) => target.platform === process.platform && target.arch === process.arch,
   );
 const gameOrigins = new WeakMap();
+let desktopHost = null;
 let pendingInvite = process.argv.map(parseInvitation).find(Boolean);
 
 function openGame(route = '/', origin = defaultOrigin) {
@@ -27,17 +35,17 @@ function openGame(route = '/', origin = defaultOrigin) {
     autoHideMenuBar: true,
     title: app.name,
     webPreferences: {
-      session: gameSession(origin, defaultOrigin),
+      session: gameSession(origin, defaultOrigin, configuredSignalingOrigins),
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
       webSecurity: true,
-      preload: updateTarget
-        ? fileURLToPath(new URL('./updatesPreload.cjs', import.meta.url))
-        : undefined,
+      preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)),
+      additionalArguments: updateTarget ? ['--monkeys-law-desktop-updates'] : [],
     },
   });
   gameOrigins.set(win.webContents, origin);
+  desktopHost?.attachWindowCloseGuard(win);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event) => {
     if (!isGameDocument(new URL(event.url), origin)) event.preventDefault();
@@ -100,6 +108,9 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
   app.whenReady().then(() => {
+    desktopHost = enableDesktopHost(gameOrigins, {
+      signalingOrigins: configuredSignalingOrigins,
+    });
     if (updateTarget) enableDesktopUpdates(updateTarget, gameOrigins);
     // Keep native editing shortcuts for room codes, names and wish text.
     Menu.setApplicationMenu(

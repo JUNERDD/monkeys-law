@@ -7,7 +7,7 @@ import { readInstalledFile } from './installedFile.mjs';
 
 const initialized = new WeakSet();
 
-export function gameSession(origin, defaultOrigin) {
+export function gameSession(origin, defaultOrigin, configuredSignalingOrigins) {
   const ses =
     origin === defaultOrigin
       ? session.defaultSession
@@ -26,6 +26,7 @@ export function gameSession(origin, defaultOrigin) {
       readFile: readInstalledFile,
       requestApi: (request) =>
         ses.fetch(request, { bypassCustomProtocolHandlers: true, redirect: 'error' }),
+      ...(configuredSignalingOrigins ? { signalingOrigins: configuredSignalingOrigins } : {}),
     }),
   );
   ses.setPermissionRequestHandler((contents, permission, callback) => {
