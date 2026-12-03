@@ -1845,4 +1845,146 @@ describe('GameTransport & REST BYOK/Deck helpers', () => {
     expect(timeoutMsgs[0]?.type).toBe('WELCOME');
     timeoutFallbackSock.close();
   });
+
+  it('tracks WebRTC UDP wireSeq gaps and foreground TCP stall-burst expired frames without false positives on smooth pacing or hidden tabs', () => {
+    // 1. WebRTC UDP wireSeq gaps (serverDropped=0, wireSeq jumps 1 -> 2 -> 5 => lost=2, expected=5 => 40.0%)
+    const udpMonitor = new PacketLossMonitor(20);
+    udpMonitor.markConnected();
+    udpMonitor.recordSnapshotTick(1, { wireSeq: 1, serverDropped: 0 }, 'ROUND_ACTIVE', 1000);
+    udpMonitor.recordSnapshotTick(2, { wireSeq: 2, serverDropped: 0 }, 'ROUND_ACTIVE', 1033);
+    udpMonitor.recordSnapshotTick(5, { wireSeq: 5, serverDropped: 0 }, 'ROUND_ACTIVE', 1133);
+    expect(udpMonitor.getLossPct()).toBe(40);
+
+    // Combined serverDropped=1 + wireSeqGap=2 -> directLost=3 with zero double-counting (prev: 5/2, now +4/+3 => 5/9 = 55.6%)
+    udpMonitor.recordSnapshotTick(9, { wireSeq: 8, serverDropped: 1 }, 'ROUND_ACTIVE', 1266);
+    expect(udpMonitor.getLossPct()).toBe(55.6);
+
+    // 2. Foreground TCP stall (>= 140ms) + coalesced burst (<= 8ms) in ROUND_ACTIVE & PVE_TOWN
+    const tcpMonitor = new PacketLossMonitor(20);
+    tcpMonitor.markConnected();
+    tcpMonitor.recordSnapshotTick(1, { wireSeq: 1, serverDropped: 0 }, 'ROUND_ACTIVE', 1000);
+    tcpMonitor.recordSnapshotTick(2, { wireSeq: 2, serverDropped: 0 }, 'ROUND_ACTIVE', 1033);
+    // 300ms stall -> budget = floor(300 / 33.333) - 1 = 8
+    tcpMonitor.recordSnapshotTick(3, { wireSeq: 3, serverDropped: 0 }, 'ROUND_ACTIVE', 1333);
+    // 4 coalesced frames arrive 1ms apart (<= 8ms) -> each records (expected: 1, lost: 1)
+    tcpMonitor.recordSnapshotTick(4, { wireSeq: 4, serverDropped: 0 }, 'ROUND_ACTIVE', 1334);
+    tcpMonitor.recordSnapshotTick(5, { wireSeq: 5, serverDropped: 0 }, 'ROUND_ACTIVE', 1335);
+    tcpMonitor.recordSnapshotTick(6, { wireSeq: 6, serverDropped: 0 }, 'ROUND_ACTIVE', 1336);
+    tcpMonitor.recordSnapshotTick(7, { wireSeq: 7, serverDropped: 0 }, 'ROUND_ACTIVE', 1337);
+    // Normal 33ms gap (> 8ms) clears remaining budget -> (1, 0)
+    tcpMonitor.recordSnapshotTick(8, { wireSeq: 8, serverDropped: 0 }, 'ROUND_ACTIVE', 1370);
+    // Immediate 2ms burst AFTER budget cleared must NOT count as lost
+    tcpMonitor.recordSnapshotTick(9, { wireSeq: 9, serverDropped: 0 }, 'ROUND_ACTIVE', 1372);
+    // 4 lost out of 9 expected = 44.4%
+    expect(tcpMonitor.getLossPct()).toBe(44.4);
+
+    // PVE_TOWN is also a full-rate phase for stall detection
+    const townMonitor = new PacketLossMonitor(20);
+    townMonitor.markConnected();
+    townMonitor.recordSnapshotTick(1, { wireSeq: 1, serverDropped: 0 }, 'PVE_TOWN', 2000);
+    townMonitor.recordSnapshotTick(2, { wireSeq: 2, serverDropped: 0 }, 'PVE_TOWN', 2200); // 200ms stall -> budget 5
+    townMonitor.recordSnapshotTick(3, { wireSeq: 3, serverDropped: 0 }, 'PVE_TOWN', 2201); // coalesced -> lost 1
+    expect(townMonitor.getLossPct()).toBe(33.3);
+
+    // 3. Smooth 15Hz (66.7ms), 10Hz (100ms), 5Hz modal phases, and hidden/undefined timestamps stay 0.0%
+    const smoothMonitor = new PacketLossMonitor(30);
+    smoothMonitor.markConnected();
+    let t = 5000;
+    for (let seq = 1; seq <= 6; seq++) {
+      t += 67;
+      smoothMonitor.recordSnapshotTick(
+        seq * 2,
+        { wireSeq: seq, serverDropped: 0 },
+        'ROUND_ACTIVE',
+        t,
+      );
+    }
+    for (let seq = 7; seq <= 12; seq++) {
+      t += 100;
+      smoothMonitor.recordSnapshotTick(
+        seq * 3,
+        { wireSeq: seq, serverDropped: 0 },
+        'ROUND_ACTIVE',
+        t,
+      );
+    }
+    // 5Hz modal phase (200ms gaps) + immediate burst on return -> 0.0%
+    t += 200;
+    smoothMonitor.recordSnapshotTick(40, { wireSeq: 13, serverDropped: 0 }, 'WISH_PHASE', t);
+    t += 200;
+    smoothMonitor.recordSnapshotTick(46, { wireSeq: 14, serverDropped: 0 }, 'ROUND_ACTIVE', t);
+    t += 1;
+    smoothMonitor.recordSnapshotTick(47, { wireSeq: 15, serverDropped: 0 }, 'ROUND_ACTIVE', t);
+    expect(smoothMonitor.getLossPct()).toBe(0);
+
+    // 4. End-to-end GameTransport integration passes nowMs() when visible and skips stall tracking when hidden
+    const fakeDoc = {
+      hidden: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal('document', fakeDoc);
+
+    let now = 10_000;
+    const sockets: FakeWebSocket[] = [];
+    const transport = new GameTransport(
+      {},
+      {
+        wsUrl: 'ws://localhost:3001/ws',
+        storage: null,
+        nowMs: () => now,
+        createWebSocket: () => {
+          const ws = new FakeWebSocket('arraybuffer');
+          sockets.push(ws);
+          return ws;
+        },
+      },
+    );
+    transport.connect({ playerName: 'StallWatcher', roomCode: 'STL1' });
+    const sock = sockets[0]!;
+    sock.open();
+    sock.receive({
+      type: 'WELCOME',
+      playerId: 'p1',
+      reconnectToken: 'tok_stl',
+      roomCode: 'STL1',
+      roomId: 'r_stl',
+      isHost: true,
+      serverTimeMs: now,
+      wireEncoding: 'bin_v1',
+    });
+
+    const enc = new BinarySnapshotEncoder();
+    const emitTick = (tick: number) =>
+      sock.receiveRaw(
+        enc.encode(
+          {
+            type: 'SNAPSHOT',
+            snapshot: makeSnapshot({ tick, roundTick: tick, phase: 'ROUND_ACTIVE' }),
+          },
+          { serverDropped: 0 },
+        ),
+      );
+
+    emitTick(1);
+    now += 33;
+    emitTick(2);
+    now += 280; // visible TCP stall (>= 140ms)
+    emitTick(3);
+    now += 1;
+    emitTick(4);
+    now += 1;
+    emitTick(5);
+    expect(transport.getPacketLossPct()).toBe(40); // 2 expired out of 5
+
+    // Hidden tab skips stall tracking completely
+    fakeDoc.hidden = true;
+    now += 400;
+    emitTick(6);
+    now += 1;
+    emitTick(7);
+    // 2 lost out of 7 = 28.6% (neither hidden frame counted as lost!)
+    expect(transport.getPacketLossPct()).toBe(28.6);
+    transport.disconnect();
+  });
 });

@@ -1,0 +1,1002 @@
+import {
+  BIN_V1_OP_INPUT,
+  BIN_V1_OP_PING,
+  BinarySnapshotEncoder,
+  DECK_SCHEMA_VERSION,
+  encodeBinaryPong,
+  type DeckPreview,
+  type PongMessage,
+  type SnapshotMessage,
+} from '@monkeys-law/shared';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  ApiClientError,
+  GameTransport,
+  type GameTransportP2pPathMode,
+  type WebSocketCloseEventLike,
+  type WebSocketLike,
+} from '../transport/GameTransport.js';
+import type {
+  PeerConnectionFactory,
+  RtcDataChannelLike,
+  RtcPeerConnectionLike,
+} from '../transport/wsTypes.js';
+import {
+  HOST_P2P_MAX_BUFFERED_BYTES,
+  HostP2pBridgeController,
+  type DesktopHostBridge,
+  type DesktopHostPeerEvent,
+  type DesktopHostRestRequest,
+  type DesktopHostRestResponse,
+  type HostP2pBridgeStats,
+} from '../transport/webrtc/index.js';
+import { makePlayer, makeSnapshot } from './helpers/snapshotFixtures.js';
+
+// ---------------------------------------------------------------------------
+// Deterministic In-Memory Signaling + Paired Mock RTCPeerConnection Harness
+// ---------------------------------------------------------------------------
+
+class MockRtcDataChannel implements RtcDataChannelLike {
+  readonly label: string;
+  readonly id: number;
+  readyState: RTCDataChannelState = 'connecting';
+  binaryType: BinaryType = 'arraybuffer';
+  bufferedAmount = 0;
+  onopen: ((ev: unknown) => void) | null = null;
+  onmessage: ((ev: { readonly data: unknown }) => void) | null = null;
+  onclose: ((ev: unknown) => void) | null = null;
+  onerror: ((ev: unknown) => void) | null = null;
+
+  peer: MockRtcDataChannel | null = null;
+  sentCount = 0;
+  onTransmit: ((bytes: Uint8Array, peer: MockRtcDataChannel) => void) | null = null;
+
+  constructor(label: string, id: number) {
+    this.label = label;
+    this.id = id;
+  }
+
+  open(): void {
+    if (this.readyState === 'open') return;
+    this.readyState = 'open';
+    this.onopen?.({});
+  }
+
+  send(data: ArrayBuffer | ArrayBufferView<ArrayBuffer>): void {
+    if (this.readyState !== 'open') throw new Error('DataChannel is not open');
+    const copy =
+      data instanceof ArrayBuffer
+        ? new Uint8Array(data.slice(0))
+        : new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
+    this.sentCount += 1;
+    const remote = this.peer;
+    if (!remote || remote.readyState !== 'open') return;
+    if (this.onTransmit) {
+      this.onTransmit(copy, remote);
+      return;
+    }
+    queueMicrotask(() => {
+      if (remote.readyState === 'open') remote.onmessage?.({ data: copy.buffer });
+    });
+  }
+
+  close(): void {
+    if (this.readyState === 'closed') return;
+    this.readyState = 'closed';
+    this.onclose?.({});
+    const remote = this.peer;
+    if (remote && remote.readyState !== 'closed') {
+      remote.readyState = 'closed';
+      queueMicrotask(() => remote.onclose?.({}));
+    }
+  }
+}
+
+class MockRtcPeerConnection implements RtcPeerConnectionLike {
+  connectionState: RTCPeerConnectionState = 'new';
+  iceConnectionState: RTCIceConnectionState = 'new';
+  onicecandidate:
+    | ((ev: { readonly candidate: RTCIceCandidate | RTCIceCandidateInit | null }) => void)
+    | null = null;
+  oniceconnectionstatechange: (() => void) | null = null;
+  onconnectionstatechange: (() => void) | null = null;
+
+  readonly channels = new Map<number, MockRtcDataChannel>();
+  readonly addedIceCandidates: RTCIceCandidateInit[] = [];
+  restartIceCalls = 0;
+  offerCount = 0;
+  answerCount = 0;
+  candidateType: 'host' | 'relay' = 'host';
+  autoOpenUnreliable = true;
+  remotePeer: MockRtcPeerConnection | null = null;
+
+  createDataChannel(label: string, init?: RTCDataChannelInit): MockRtcDataChannel {
+    const id = init?.id ?? this.channels.size;
+    const ch = new MockRtcDataChannel(label, id);
+    this.channels.set(id, ch);
+    return ch;
+  }
+
+  async createOffer(options?: RTCOfferOptions): Promise<RTCSessionDescriptionInit> {
+    this.offerCount += 1;
+    return {
+      type: 'offer',
+      sdp: `v=0\r\no=guest ${this.offerCount} ${options?.iceRestart ? 'restart' : 'init'}`,
+    };
+  }
+
+  async createAnswer(): Promise<RTCSessionDescriptionInit> {
+    this.answerCount += 1;
+    return { type: 'answer', sdp: `v=0\r\no=host ${this.answerCount}` };
+  }
+
+  async setLocalDescription(): Promise<void> {}
+  async setRemoteDescription(): Promise<void> {}
+  async addIceCandidate(candidate?: RTCIceCandidateInit | null): Promise<void> {
+    if (candidate) this.addedIceCandidates.push(candidate);
+  }
+
+  restartIce(): void {
+    this.restartIceCalls += 1;
+  }
+
+  async getStats(): Promise<ReadonlyMap<string, unknown>> {
+    return new Map<string, unknown>([
+      ['t1', { type: 'transport', selectedCandidatePairId: 'cp1' }],
+      [
+        'cp1',
+        {
+          type: 'candidate-pair',
+          selected: true,
+          nominated: true,
+          state: 'succeeded',
+          localCandidateId: 'lc1',
+          remoteCandidateId: 'rc1',
+        },
+      ],
+      ['lc1', { type: 'local-candidate', candidateType: this.candidateType }],
+      ['rc1', { type: 'remote-candidate', candidateType: this.candidateType }],
+    ]);
+  }
+
+  setIceState(state: RTCIceConnectionState): void {
+    this.iceConnectionState = state;
+    this.oniceconnectionstatechange?.();
+  }
+
+  linkTo(remote: MockRtcPeerConnection): void {
+    this.remotePeer = remote;
+    remote.remotePeer = this;
+    for (const [id, ch] of this.channels) {
+      const other = remote.channels.get(id);
+      if (other) {
+        ch.peer = other;
+        other.peer = ch;
+      }
+    }
+    this.iceConnectionState = remote.iceConnectionState = 'connected';
+    this.connectionState = remote.connectionState = 'connected';
+    this.oniceconnectionstatechange?.();
+    remote.oniceconnectionstatechange?.();
+    this.channels.get(0)?.open();
+    remote.channels.get(0)?.open();
+    if (this.autoOpenUnreliable && remote.autoOpenUnreliable) {
+      this.channels.get(1)?.open();
+      remote.channels.get(1)?.open();
+    }
+  }
+
+  close(): void {
+    this.connectionState = 'closed';
+    this.iceConnectionState = 'closed';
+    for (const ch of this.channels.values()) ch.close();
+  }
+}
+
+class HubSignalingWs implements WebSocketLike {
+  readyState = 0;
+  binaryType: string | undefined = 'arraybuffer';
+  onopen: ((ev: unknown) => void) | null = null;
+  onmessage: ((ev: { data: unknown }) => void) | null = null;
+  onclose: ((ev: WebSocketCloseEventLike) => void) | null = null;
+  onerror: ((ev: unknown) => void) | null = null;
+  private readonly onSendCb: (raw: string) => void;
+  private readonly onCloseCb: () => void;
+
+  constructor(onSendCb: (raw: string) => void, onCloseCb: () => void) {
+    this.onSendCb = onSendCb;
+    this.onCloseCb = onCloseCb;
+  }
+
+  deliver(payload: unknown): void {
+    if (this.readyState !== 1) return;
+    queueMicrotask(() => {
+      if (this.readyState === 1) this.onmessage?.({ data: JSON.stringify(payload) });
+    });
+  }
+
+  open(): void {
+    this.readyState = 1;
+    this.onopen?.({});
+  }
+
+  send(data: string | Uint8Array | ArrayBuffer): void {
+    if (this.readyState === 1 && typeof data === 'string') this.onSendCb(data);
+  }
+
+  close(code = 1000, reason = ''): void {
+    if (this.readyState === 3) return;
+    this.readyState = 3;
+    this.onCloseCb();
+    this.onclose?.({ code, reason });
+  }
+}
+
+function createMockSignalingEnv(roomCode = 'P2P-8F3K9A') {
+  let hostWs: HubSignalingWs | null = null;
+  const guestSockets = new Map<string, HubSignalingWs>();
+  const hostPcs: MockRtcPeerConnection[] = [];
+  const guestPcs: MockRtcPeerConnection[] = [];
+  let guestSeq = 0;
+  let candidateType: 'host' | 'relay' = 'host';
+  let autoOpenUnreliable = true;
+  const hostSentPeerLeaves: string[] = [];
+
+  const createWebSocket = (url: string): WebSocketLike => {
+    const isHost = url.includes('role=host');
+    if (isHost) {
+      const sock = new HubSignalingWs(
+        (raw) => {
+          const msg = JSON.parse(raw) as Record<string, unknown>;
+          if (msg.type === 'HOST_AUTH') {
+            sock.deliver({ type: 'HOST_READY', roomCode, expiresAt: Date.now() + 60_000 });
+          } else if (msg.type === 'HOST_ANSWER' || msg.type === 'ICE_CANDIDATE') {
+            const g = guestSockets.get(msg.peerId as string);
+            g?.deliver(msg);
+            if (msg.type === 'HOST_ANSWER') {
+              const gPc = guestPcs.at(-1);
+              const hPc = hostPcs.at(-1);
+              if (gPc && hPc && !gPc.remotePeer) {
+                queueMicrotask(() => gPc.linkTo(hPc));
+              } else if (gPc && hPc && gPc.remotePeer === hPc) {
+                // ICE restart answer completed!
+                queueMicrotask(() => {
+                  gPc.setIceState('connected');
+                  hPc.setIceState('connected');
+                });
+              }
+            }
+          } else if (msg.type === 'PEER_LEAVE' && typeof msg.peerId === 'string') {
+            hostSentPeerLeaves.push(msg.peerId);
+            const g = guestSockets.get(msg.peerId);
+            g?.deliver({ type: 'PEER_LEFT', peerId: msg.peerId, reason: 'host_disconnected_peer' });
+          } else if (msg.type === 'HOST_CLOSE') {
+            for (const g of guestSockets.values()) {
+              g.deliver({ type: 'ROOM_CLOSED', roomCode, code: 'HOST_CLOSED' });
+            }
+          }
+        },
+        () => {
+          if (hostWs === sock) hostWs = null;
+        },
+      );
+      hostWs = sock;
+      queueMicrotask(() => sock.open());
+      return sock;
+    }
+
+    guestSeq += 1;
+    const peerId = `guest_sig_${guestSeq}`;
+    const sock = new HubSignalingWs(
+      (raw) => {
+        const msg = JSON.parse(raw) as Record<string, unknown>;
+        if (msg.type === 'GUEST_JOIN') {
+          sock.deliver({ type: 'GUEST_JOINED', roomCode, peerId });
+        } else if (msg.type === 'GUEST_OFFER') {
+          hostWs?.deliver({ type: 'GUEST_OFFER', peerId, sdp: msg.sdp });
+        } else if (msg.type === 'ICE_CANDIDATE') {
+          hostWs?.deliver({ type: 'ICE_CANDIDATE', peerId, candidate: msg.candidate });
+        } else if (msg.type === 'PEER_LEAVE') {
+          hostWs?.deliver({ type: 'PEER_LEFT', peerId, reason: 'peer_leave' });
+        }
+      },
+      () => {
+        guestSockets.delete(peerId);
+        hostWs?.deliver({ type: 'PEER_LEFT', peerId, reason: 'disconnected' });
+      },
+    );
+    guestSockets.set(peerId, sock);
+    queueMicrotask(() => sock.open());
+    return sock;
+  };
+
+  const createHostPc: PeerConnectionFactory = () => {
+    const pc = new MockRtcPeerConnection();
+    pc.candidateType = candidateType;
+    pc.autoOpenUnreliable = autoOpenUnreliable;
+    hostPcs.push(pc);
+    return pc;
+  };
+
+  const createGuestPc: PeerConnectionFactory = () => {
+    const pc = new MockRtcPeerConnection();
+    pc.candidateType = candidateType;
+    pc.autoOpenUnreliable = autoOpenUnreliable;
+    guestPcs.push(pc);
+    return pc;
+  };
+
+  const fetchIce = async (): Promise<Response> =>
+    new Response(
+      JSON.stringify({
+        roomCode,
+        online: true,
+        iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }],
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+
+  return {
+    createWebSocket,
+    createHostPc,
+    createGuestPc,
+    fetchIce,
+    hostPcs,
+    guestPcs,
+    hostSentPeerLeaves,
+    getHostWs: () => hostWs,
+    getGuestSockets: () => guestSockets,
+    setCandidateType: (t: 'host' | 'relay') => {
+      candidateType = t;
+    },
+    setAutoOpenUnreliable: (v: boolean) => {
+      autoOpenUnreliable = v;
+    },
+  };
+}
+
+function createFakeDesktopBridge(
+  onRest?: (slot: string, req: DesktopHostRestRequest) => DesktopHostRestResponse,
+) {
+  const listeners = new Set<(ev: DesktopHostPeerEvent) => void>();
+  const framesFromSlots = new Map<string, Array<string | Uint8Array | ArrayBuffer>>();
+  const restCalls: Array<{ slot: string; req: DesktopHostRestRequest }> = [];
+  const guestCounts: number[] = [];
+  const closedSlots: Array<{ slot: string; code?: number; reason?: string }> = [];
+  const openedSlots: string[] = [];
+
+  const emit = (ev: DesktopHostPeerEvent): void => {
+    for (const fn of listeners) fn(ev);
+  };
+
+  const bridge: DesktopHostBridge = {
+    isAvailable: true,
+    startHostSession: vi.fn(),
+    stopHostSession: vi.fn(async () => {}),
+    setActiveGuestCount: vi.fn((count) => guestCounts.push(count)),
+    openPeerSocket: vi.fn(async (slot) => {
+      openedSlots.push(slot);
+      emit({ peerSlot: slot, kind: 'open' });
+    }),
+    sendPeerFrame: vi.fn((slot, frame) => {
+      const list = framesFromSlots.get(slot) ?? [];
+      list.push(frame);
+      framesFromSlots.set(slot, list);
+    }),
+    closePeerSocket: vi.fn((slot, code, reason) => {
+      closedSlots.push({
+        slot,
+        ...(code !== undefined ? { code } : {}),
+        ...(reason !== undefined ? { reason } : {}),
+      });
+    }),
+    onPeerEvent: (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    requestLocalRest: vi.fn(async (slot, req) => {
+      restCalls.push({ slot, req });
+      if (onRest) return onRest(slot, req);
+      return { status: 200, headers: { 'content-type': 'application/json' }, body: '{}' };
+    }),
+  };
+
+  return { bridge, emit, framesFromSlots, restCalls, guestCounts, closedSlots, openedSlots };
+}
+
+async function flushAsync(rounds = 16): Promise<void> {
+  for (let i = 0; i < rounds; i++) {
+    await Promise.resolve();
+  }
+  if (!vi.isFakeTimers()) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    for (let i = 0; i < rounds; i++) {
+      await Promise.resolve();
+    }
+  }
+}
+
+describe('WebRTC Dual-Channel P2P Transport End-to-End Integration', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('auto-routes P2P guest via WebRTC dual channels, connects Host on 0ms loopback, and reports direct/relay path modes', async () => {
+    const roomCode = 'P2P-8F3K9A';
+    const env = createMockSignalingEnv(roomCode);
+    const localHost = createFakeDesktopBridge((_slot, req) => {
+      if (req.path.endsWith('/llm-config')) {
+        return {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            ok: true,
+            llmStatus: {
+              llmMode: 'byok',
+              hasHostKey: true,
+              provider: 'openai_compat',
+              model: 'gpt-4o-mini',
+            },
+          }),
+        };
+      }
+      return { status: 200, headers: { 'content-type': 'application/json' }, body: '{}' };
+    });
+
+    // 1. Start HostP2pBridgeController + connect Host GameTransport via 0ms loopback
+    const hostStatsHistory: HostP2pBridgeStats[] = [];
+    const hostBridge = new HostP2pBridgeController({
+      bridge: localHost.bridge,
+      session: {
+        roomCode,
+        roomId: 'room_p2p_1',
+        signalingWsUrl: `wss://signal.monkeyslaw.cc/ws/p2p/${roomCode}?role=host`,
+        hostToken: 'host_token_secret_1234567890',
+        iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }],
+      },
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createHostPc,
+    });
+    hostBridge.onStatsChange((s) => hostStatsHistory.push(s));
+    hostBridge.start();
+
+    const hostTransport = new GameTransport({}, { storage: null });
+    hostTransport.connectHostP2p({
+      playerName: 'HostHero',
+      roomCode,
+      bridge: localHost.bridge,
+    });
+    await flushAsync();
+    expect(hostTransport.getP2pPathMode()).toBe('host_local');
+    expect(localHost.openedSlots).toContain('host');
+
+    // Host BYOK REST calls go through desktopHostBridge ('host' slot) directly
+    const byokRes = await hostTransport.setHostLlmConfig(roomCode, 'tok_host', {
+      provider: 'openai_compat',
+      model: 'gpt-4o-mini',
+      apiKey: 'sk-test-1234567890',
+    });
+    expect(byokRes.ok).toBe(true);
+    expect(byokRes.llmStatus.llmMode).toBe('byok');
+    expect(localHost.restCalls[0]?.slot).toBe('host');
+    expect(localHost.restCalls[0]?.req.path).toBe(`/api/rooms/${roomCode}/llm-config`);
+
+    // 2. Guest connects with P2P-8F3K9A -> auto-routes to WebRTC!
+    const guestSnapshots: SnapshotMessage[] = [];
+    const guestPongs: PongMessage[] = [];
+    const guestPathModes: GameTransportP2pPathMode[] = [];
+    const centralWsCalls = vi.fn();
+    const guestTransport = new GameTransport(
+      {
+        onSnapshot: (m) => guestSnapshots.push(m),
+        onPong: (m) => guestPongs.push(m),
+        onP2pPathModeChange: (m) => guestPathModes.push(m),
+      },
+      {
+        wsUrl: 'ws://central.example/ws',
+        storage: null,
+        createWebSocket: (url) => {
+          centralWsCalls(url);
+          throw new Error('Should not open central WS for P2P code');
+        },
+        p2pSignalingUrls: ['https://signal.monkeyslaw.cc'],
+        p2pFetchImpl: env.fetchIce,
+        p2pCreateSignalingWebSocket: env.createWebSocket,
+        p2pCreatePeerConnection: env.createGuestPc,
+      },
+    );
+
+    guestTransport.connect({ playerName: 'GuestHero', roomCode });
+    await flushAsync();
+
+    expect(centralWsCalls).not.toHaveBeenCalled();
+    expect(guestTransport.getConnectionState()).toBe('connected');
+    expect(guestTransport.getP2pPathMode()).toBe('direct');
+    expect(guestPathModes).toContain('direct');
+    expect(localHost.openedSlots).toContain('guest-1');
+    expect(localHost.guestCounts.at(-1)).toBe(1);
+    expect(hostBridge.getStats()).toEqual({
+      connectedGuests: 1,
+      directCount: 1,
+      relayCount: 0,
+      signalingConnected: true,
+    });
+    expect(hostStatsHistory.at(-1)?.connectedGuests).toBe(1);
+
+    // Host local server replies WELCOME (bin_v1) + 0x93 snapshots + PONG -> Guest decodes cleanly
+    const hostToGuestEncoder = new BinarySnapshotEncoder();
+    localHost.emit({
+      peerSlot: 'guest-1',
+      kind: 'message',
+      data: JSON.stringify({
+        type: 'WELCOME',
+        playerId: 'p2',
+        reconnectToken: 'tok_guest',
+        roomCode,
+        roomId: 'room_p2p_1',
+        isHost: false,
+        serverTimeMs: 1000,
+        wireEncoding: 'bin_v1',
+      }),
+    });
+    await flushAsync();
+    expect(guestTransport.getWireEncoding()).toBe('bin_v1');
+
+    // Send keyframe (ml-reliable) + steady delta (ml-unreliable) + PONG (ml-unreliable)
+    const s1: SnapshotMessage = {
+      type: 'SNAPSHOT',
+      snapshot: makeSnapshot({ tick: 1, roundTick: 1 }),
+    };
+    const s2: SnapshotMessage = {
+      type: 'SNAPSHOT',
+      snapshot: makeSnapshot({ tick: 2, roundTick: 2, players: [makePlayer({ x: 18 })] }),
+    };
+    localHost.emit({ peerSlot: 'guest-1', kind: 'message', data: hostToGuestEncoder.encode(s1) });
+    localHost.emit({ peerSlot: 'guest-1', kind: 'message', data: hostToGuestEncoder.encode(s2) });
+    localHost.emit({
+      peerSlot: 'guest-1',
+      kind: 'message',
+      data: encodeBinaryPong({ type: 'PONG', clientTimeMs: 500, serverTimeMs: 515 }),
+    });
+    await flushAsync();
+
+    expect(guestSnapshots).toHaveLength(2);
+    expect(guestSnapshots[1]?.snapshot.players[0]?.x).toBe(18);
+    expect(guestPongs).toEqual([{ type: 'PONG', clientTimeMs: 500, serverTimeMs: 515 }]);
+    expect(env.hostPcs[0]!.channels.get(0)!.sentCount).toBe(2); // WELCOME + keyframe
+    expect(env.hostPcs[0]!.channels.get(1)!.sentCount).toBe(2); // steady delta + PONG
+
+    // Guest sends INPUT & PING on ml-unreliable and SELECT_FIGHTER JSON on ml-reliable
+    expect(
+      guestTransport.sendInput({
+        seq: 1,
+        moveX: 1,
+        moveY: 0,
+        jump: true,
+        attack: false,
+        special: false,
+        shield: false,
+      }),
+    ).toBe(true);
+    expect(guestTransport.sendPing()).toBe(true);
+    expect(guestTransport.selectFighter('peachy')).toBe(true);
+    await flushAsync();
+
+    const guestPc = env.guestPcs[0]!;
+    expect(guestPc.channels.get(1)!.sentCount).toBe(2); // INPUT + PING on ml-unreliable
+    const guestFramesToLocal = localHost.framesFromSlots.get('guest-1') ?? [];
+    expect(
+      guestFramesToLocal.some((f) => f instanceof Uint8Array && f[0] === BIN_V1_OP_INPUT),
+    ).toBe(true);
+    expect(guestFramesToLocal.some((f) => f instanceof Uint8Array && f[0] === BIN_V1_OP_PING)).toBe(
+      true,
+    );
+    expect(
+      guestFramesToLocal.some(
+        (f) => typeof f === 'string' && JSON.parse(f).type === 'SELECT_FIGHTER',
+      ),
+    ).toBe(true);
+
+    // 3. Test TURN relay path mode detection on a second guest
+    env.setCandidateType('relay');
+    const relayGuest = new GameTransport(
+      {},
+      {
+        storage: null,
+        p2pSignalingUrls: ['https://signal.monkeyslaw.cc'],
+        p2pFetchImpl: env.fetchIce,
+        p2pCreateSignalingWebSocket: env.createWebSocket,
+        p2pCreatePeerConnection: env.createGuestPc,
+      },
+    );
+    relayGuest.connect({ playerName: 'RelayGuest', roomCode });
+    await flushAsync();
+    expect(relayGuest.getP2pPathMode()).toBe('relay');
+    expect(hostBridge.getStats()).toEqual({
+      connectedGuests: 2,
+      directCount: 1,
+      relayCount: 1,
+      signalingConnected: true,
+    });
+
+    guestTransport.disconnect();
+    relayGuest.disconnect();
+    hostTransport.disconnect();
+    hostBridge.stop();
+    await flushAsync();
+    expect(guestTransport.getP2pPathMode()).toBeNull();
+    expect(hostTransport.getP2pPathMode()).toBeNull();
+  });
+
+  it('tunnels guest deck preview/save RPC, blocks BYOK 403, falls back when ml-unreliable is closed, and restores default fetchImpl on disconnect', async () => {
+    const roomCode = 'P2P-DECK99';
+    const env = createMockSignalingEnv(roomCode);
+    env.setAutoOpenUnreliable(false); // Force fallback onto ml-reliable!
+
+    const preview: DeckPreview = {
+      schemaVersion: DECK_SCHEMA_VERSION,
+      deckId: 'deck_xyz',
+      createdAt: '2026-12-03T00:00:00.000Z',
+      title: 'Gravity Chaos',
+      rules: [
+        {
+          id: 'r1',
+          title: 'Low Gravity',
+          titleZh: '低重力',
+          monkeyPawNote: 'Floaty jumps, faster ring-outs',
+          monkeyPawNoteZh: '漂浮跳跃，击飞威力大幅增强',
+          category: 'physics',
+          iconEmoji: '⚡',
+          fairnessMode: 'symmetric',
+          authorName: 'Host',
+          origin: 'fallback',
+        },
+      ],
+    };
+
+    const localHost = createFakeDesktopBridge((_slot, req) => {
+      if (req.method === 'GET' && req.path === '/api/decks/deck_xyz') {
+        return {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ preview }),
+        };
+      }
+      if (req.method === 'POST' && req.path === '/api/decks') {
+        return {
+          status: 201,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            deckId: 'deck_saved_1',
+            sharePath: '/?deck=deck_saved_1',
+            preview: { ...preview, deckId: 'deck_saved_1' },
+          }),
+        };
+      }
+      return {
+        status: 403,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Host-only endpoint.' } }),
+      };
+    });
+
+    const hostBridge = new HostP2pBridgeController({
+      bridge: localHost.bridge,
+      session: {
+        roomCode,
+        roomId: 'room_deck',
+        signalingWsUrl: `wss://signal.monkeyslaw.cc/ws/p2p/${roomCode}?role=host`,
+        hostToken: 'host_token_secret_deck_123456',
+        iceServers: [],
+      },
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createHostPc,
+    });
+    hostBridge.start();
+
+    const defaultCentralFetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ preview }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+    );
+
+    const guestTransport = new GameTransport(
+      {},
+      {
+        storage: null,
+        apiBaseUrl: 'https://central.example',
+        fetchImpl: defaultCentralFetch,
+        p2pSignalingUrls: ['https://signal.monkeyslaw.cc'],
+        p2pFetchImpl: env.fetchIce,
+        p2pCreateSignalingWebSocket: env.createWebSocket,
+        p2pCreatePeerConnection: env.createGuestPc,
+      },
+    );
+    guestTransport.connect({ playerName: 'DeckGuest', roomCode });
+    await flushAsync();
+
+    // 1. Guest deck preview & save tunnel over ml-reliable RPC to localHost ('guest-1')
+    const fetchedPreview = await guestTransport.fetchDeckPreview('deck_xyz');
+    expect(fetchedPreview.title).toBe('Gravity Chaos');
+    const saved = await guestTransport.saveDeckSnapshot('room_deck', 'match_1');
+    expect(saved.deckId).toBe('deck_saved_1');
+    expect(defaultCentralFetch).not.toHaveBeenCalled();
+    expect(localHost.restCalls.map((c) => `${c.slot}:${c.req.method}:${c.req.path}`)).toEqual([
+      'guest-1:GET:/api/decks/deck_xyz',
+      'guest-1:POST:/api/decks',
+    ]);
+
+    // 2. Guest attempting host-only BYOK endpoint gets 403 FORBIDDEN without touching host bridge
+    await expect(
+      guestTransport.setHostLlmConfig(roomCode, 'tok', {
+        provider: 'openai_compat',
+        model: 'gpt-4o-mini',
+        apiKey: 'sk-blocked-1234567890',
+      }),
+    ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' } satisfies Partial<ApiClientError>);
+    expect(localHost.restCalls).toHaveLength(2);
+
+    // 3. Fallback when ml-unreliable is closed: binary INPUT/PING & deltas traverse ml-reliable cleanly
+    localHost.emit({
+      peerSlot: 'guest-1',
+      kind: 'message',
+      data: JSON.stringify({
+        type: 'WELCOME',
+        playerId: 'p2',
+        reconnectToken: 'tok_g',
+        roomCode,
+        roomId: 'room_deck',
+        isHost: false,
+        serverTimeMs: 1000,
+        wireEncoding: 'bin_v1',
+      }),
+    });
+    await flushAsync();
+    guestTransport.sendPing();
+    await flushAsync();
+    expect(
+      (localHost.framesFromSlots.get('guest-1') ?? []).some(
+        (f) => f instanceof Uint8Array && f[0] === BIN_V1_OP_PING,
+      ),
+    ).toBe(true);
+
+    // 4. Disconnect cleanly restores default central fetchImpl
+    guestTransport.disconnect();
+    await guestTransport.fetchDeckPreview('deck_xyz');
+    expect(defaultCentralFetch).toHaveBeenCalledTimes(1);
+    hostBridge.stop();
+  });
+
+  it('survives mid-match signaling drop, handles ICE restart, enforces 512KB backpressure cutoff, and caps guests at 16', async () => {
+    const roomCode = 'P2P-RESL2A';
+    const env = createMockSignalingEnv(roomCode);
+    const localHost = createFakeDesktopBridge();
+    const hostBridge = new HostP2pBridgeController({
+      bridge: localHost.bridge,
+      session: {
+        roomCode,
+        roomId: 'room_resil',
+        signalingWsUrl: `wss://signal.monkeyslaw.cc/ws/p2p/${roomCode}?role=host`,
+        hostToken: 'host_token_secret_resil_12345',
+        iceServers: [],
+      },
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createHostPc,
+    });
+    hostBridge.start();
+
+    const receivedSnaps: SnapshotMessage[] = [];
+    const onProtocolError = vi.fn();
+    let now = 50_000;
+    const guest = new GameTransport(
+      { onSnapshot: (m) => receivedSnaps.push(m), onProtocolError },
+      {
+        storage: null,
+        nowMs: () => now,
+        p2pSignalingUrls: ['https://signal.monkeyslaw.cc'],
+        p2pFetchImpl: env.fetchIce,
+        p2pCreateSignalingWebSocket: env.createWebSocket,
+        p2pCreatePeerConnection: env.createGuestPc,
+      },
+    );
+    guest.connect({ playerName: 'Survivor', roomCode });
+    await flushAsync();
+    expect(guest.getConnectionState()).toBe('connected');
+
+    localHost.emit({
+      peerSlot: 'guest-1',
+      kind: 'message',
+      data: JSON.stringify({
+        type: 'WELCOME',
+        playerId: 'p2',
+        reconnectToken: 'tok_s',
+        roomCode,
+        roomId: 'room_resil',
+        isHost: false,
+        serverTimeMs: now,
+        wireEncoding: 'bin_v1',
+      }),
+    });
+    await flushAsync();
+
+    // 1. Mid-match signaling drop on BOTH host and guest MUST NOT close active RTCPeerConnection!
+    vi.useFakeTimers();
+    env.getHostWs()?.close(1006, 'cf_drop');
+    for (const gWs of env.getGuestSockets().values()) gWs.close(1006, 'cf_drop');
+    await flushAsync();
+
+    expect(hostBridge.getStats().signalingConnected).toBe(false);
+    expect(hostBridge.getStats().connectedGuests).toBe(1);
+    expect(guest.getConnectionState()).toBe('connected');
+
+    // Stream 40 ticks with simulated 25% unreliable loss + reordering while signaling is offline
+    const encoder = new BinarySnapshotEncoder();
+    const hostUnrel = env.hostPcs[0]!.channels.get(1)!;
+    let sendIdx = 0;
+    let delayed: Uint8Array | null = null;
+    hostUnrel.onTransmit = (bytes, remote) => {
+      sendIdx += 1;
+      if (sendIdx % 4 === 0) return; // 25% UDP loss
+      if (sendIdx % 3 === 0 && !delayed) {
+        delayed = bytes;
+        return;
+      }
+      queueMicrotask(() => {
+        if (remote.readyState === 'open') remote.onmessage?.({ data: bytes.buffer });
+        if (delayed && remote.readyState === 'open') {
+          const old = delayed;
+          delayed = null;
+          remote.onmessage?.({ data: old.buffer }); // out-of-order late arrival
+        }
+      });
+    };
+
+    for (let tick = 1; tick <= 40; tick++) {
+      now += 33;
+      const snap = makeSnapshot({
+        tick,
+        roundTick: tick,
+        players: [makePlayer({ x: tick * 5 })],
+        events: tick === 20 ? [{ k: 'fx', preset: 'ko_beam', x: 0, y: 0, count: 8 }] : [],
+      });
+      localHost.emit({
+        peerSlot: 'guest-1',
+        kind: 'message',
+        data: encoder.encode({ type: 'SNAPSHOT', snapshot: snap }),
+      });
+      await flushAsync(2);
+    }
+
+    expect(onProtocolError).not.toHaveBeenCalled();
+    expect(guest.getProtocolErrorCount()).toBe(0);
+    expect(receivedSnaps.length).toBeGreaterThan(20);
+    expect(guest.getPacketLossPct()).toBeGreaterThan(10);
+
+    // 2. Host signaling reconnects cleanly after backoff; verify in-place ICE restart on active signaling peer
+    await vi.advanceTimersByTimeAsync(600);
+    await flushAsync();
+    expect(hostBridge.getStats().signalingConnected).toBe(true);
+    vi.useRealTimers();
+
+    const iceGuest = new GameTransport(
+      {},
+      {
+        storage: null,
+        p2pSignalingUrls: ['https://signal.monkeyslaw.cc'],
+        p2pFetchImpl: env.fetchIce,
+        p2pCreateSignalingWebSocket: env.createWebSocket,
+        p2pCreatePeerConnection: env.createGuestPc,
+      },
+    );
+    iceGuest.connect({ playerName: 'IceRestarter', roomCode });
+    await flushAsync();
+    expect(hostBridge.getStats().connectedGuests).toBe(2);
+
+    const iceGuestPc = env.guestPcs.at(-1)!;
+    const hostIcePc = env.hostPcs.at(-1)!;
+    const offersBefore = iceGuestPc.offerCount;
+    const answersBefore = hostIcePc.answerCount;
+    iceGuestPc.setIceState('failed');
+    await flushAsync();
+    expect(iceGuestPc.restartIceCalls).toBe(1);
+    expect(iceGuestPc.offerCount).toBe(offersBefore + 1);
+    expect(hostIcePc.answerCount).toBe(answersBefore + 1);
+    expect(iceGuestPc.iceConnectionState).toBe('connected');
+    expect(iceGuest.getConnectionState()).toBe('connected');
+    expect(hostBridge.getStats().connectedGuests).toBe(2);
+    iceGuest.disconnect();
+    await flushAsync();
+    expect(hostBridge.getStats().connectedGuests).toBe(1);
+
+    // 3. 512KB backpressure safeguard disconnects stalled guest immediately
+    env.hostPcs[0]!.channels.get(0)!.bufferedAmount = HOST_P2P_MAX_BUFFERED_BYTES + 1;
+    localHost.emit({
+      peerSlot: 'guest-1',
+      kind: 'message',
+      data: JSON.stringify({ type: 'PONG', clientTimeMs: 1, serverTimeMs: 2 }),
+    });
+    await flushAsync();
+    expect(hostBridge.getStats().connectedGuests).toBe(0);
+    expect(
+      localHost.closedSlots.some(
+        (c) => c.slot === 'guest-1' && c.reason === 'backpressure_overflow',
+      ),
+    ).toBe(true);
+
+    // 4. Max 16 concurrent guests cap: 17th guest offer is rejected with PEER_LEAVE
+    const extraGuests: GameTransport[] = [];
+    for (let i = 0; i < 16; i++) {
+      const g = new GameTransport(
+        {},
+        {
+          storage: null,
+          p2pSignalingUrls: ['https://signal.monkeyslaw.cc'],
+          p2pFetchImpl: env.fetchIce,
+          p2pCreateSignalingWebSocket: env.createWebSocket,
+          p2pCreatePeerConnection: env.createGuestPc,
+        },
+      );
+      g.connect({ playerName: `Guest${i + 1}`, roomCode });
+      extraGuests.push(g);
+      await flushAsync();
+    }
+    expect(hostBridge.getStats().connectedGuests).toBe(16);
+
+    const leavesBefore = env.hostSentPeerLeaves.length;
+    const seventeenth = new GameTransport(
+      {},
+      {
+        storage: null,
+        p2pSignalingUrls: ['https://signal.monkeyslaw.cc'],
+        p2pFetchImpl: env.fetchIce,
+        p2pCreateSignalingWebSocket: env.createWebSocket,
+        p2pCreatePeerConnection: env.createGuestPc,
+      },
+    );
+    seventeenth.connect({ playerName: 'Guest17', roomCode });
+    await flushAsync();
+    expect(hostBridge.getStats().connectedGuests).toBe(16);
+    expect(env.hostSentPeerLeaves.length).toBe(leavesBefore + 1);
+
+    for (const g of extraGuests) g.disconnect();
+    seventeenth.disconnect();
+    guest.disconnect();
+    hostBridge.stop();
+  });
+
+  it('keeps standard non-P2P room codes on the existing central WebSocket and REST path', () => {
+    const openedUrls: string[] = [];
+    const centralWs: WebSocketLike = {
+      readyState: 1,
+      binaryType: 'arraybuffer',
+      send: vi.fn(),
+      close: vi.fn(),
+      onopen: null,
+      onmessage: null,
+      onclose: null,
+      onerror: null,
+    };
+    const p2pFetchSpy = vi.fn();
+    const transport = new GameTransport(
+      {},
+      {
+        wsUrl: 'wss://central.monkeyslaw.cc/ws',
+        storage: null,
+        createWebSocket: (url) => {
+          openedUrls.push(url);
+          return centralWs;
+        },
+        p2pFetchImpl: p2pFetchSpy,
+      },
+    );
+
+    transport.connect({ playerName: 'CentralHero', roomCode: 'ABC123' });
+    expect(openedUrls).toEqual(['wss://central.monkeyslaw.cc/ws']);
+    expect(p2pFetchSpy).not.toHaveBeenCalled();
+    expect(transport.getP2pPathMode()).toBeNull();
+    transport.disconnect();
+  });
+});

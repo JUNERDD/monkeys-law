@@ -194,16 +194,30 @@ export async function refreshHostLlmModels(
 export class RoomRestClient {
   protected readonly apiBaseUrl: string;
   protected readonly fetchImpl: FetchLike | undefined;
+  private restFetchOverride: FetchLike | undefined;
+  private restApiBaseUrlOverride: string | undefined;
 
   constructor(apiBaseUrl = '', fetchImpl?: FetchLike) {
     this.apiBaseUrl = apiBaseUrl;
     this.fetchImpl = fetchImpl;
   }
 
+  protected setRestTransportOverride(fetchImpl?: FetchLike, apiBaseUrl?: string): void {
+    this.restFetchOverride = fetchImpl;
+    this.restApiBaseUrlOverride = apiBaseUrl;
+  }
+
+  protected clearRestTransportOverride(): void {
+    this.restFetchOverride = undefined;
+    this.restApiBaseUrlOverride = undefined;
+  }
+
   private restOpts(): RestRequestOptions {
+    const activeFetch = this.restFetchOverride ?? this.fetchImpl;
+    const activeBase = this.restApiBaseUrlOverride ?? this.apiBaseUrl;
     return {
-      apiBaseUrl: this.apiBaseUrl,
-      ...(this.fetchImpl ? { fetchImpl: this.fetchImpl } : {}),
+      apiBaseUrl: activeBase,
+      ...(activeFetch ? { fetchImpl: activeFetch } : {}),
     };
   }
 
