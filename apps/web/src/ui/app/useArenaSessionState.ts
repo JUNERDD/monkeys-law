@@ -21,13 +21,17 @@ import type { Locale, TranslationMessages } from '../../i18n/index.js';
 import type { InputController } from '../../input/inputController.js';
 import type { ArenaRenderer } from '../../render/arenaRenderer.js';
 import { SnapshotInterpolator } from '../../render/interpolator.js';
-import { GameTransport } from '../../transport/GameTransport.js';
 import type { ConnectionState } from '../../transport/GameTransport.js';
-import { fetchProviderAccess } from '../../transport/providerApi.js';
+import { createArenaTransport } from '../../transport/createArenaTransport.js';
 import type { AnnouncementToast } from '../banners/CombatAlertOverlays.js';
 import { readStoredCameraModePreference, resolveDefaultCameraMode } from '../cameraMode.js';
 import type { CameraMode } from '../cameraMode.js';
-import { readStoredPlayNetworkMode, writeStoredPlayNetworkMode } from '../playNetworkMode.js';
+import {
+  DEFAULT_PLAY_NETWORK_MODE,
+  normalizePlayNetworkMode,
+  readStoredPlayNetworkMode,
+  writeStoredPlayNetworkMode,
+} from '../playNetworkMode.js';
 import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { useTimeoutRegistry } from '../shared/timeoutRegistry.js';
 import {
@@ -35,10 +39,10 @@ import {
   parseCurrentRoute,
   pickDefaultNicknameIndices,
 } from './pveSessionHelpers.js';
-import { createTransportCallbacks, resetRoomSessionState } from './transportCallbacks.js';
 import type { ArenaSessionRefs, PendingDeckConfig, SensoryFrame } from './transportCallbacks.js';
 import { useCampaignProgress } from './useCampaignProgress.js';
 import { useGraphicsSettings } from './useGraphicsSettings.js';
+import { useArenaTransportBinding } from './useP2pRoomActions.js';
 
 export function useArenaSessionState(locale: Locale, messages: TranslationMessages) {
   const localeRef = useRef(locale);
@@ -59,7 +63,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
     engine.setLocale(locale);
     return engine;
   });
-  const [transport] = useState(() => new GameTransport());
+  const [transport] = useState(() => createArenaTransport());
 
   const localPlayerIdRef = useRef<string | null>(null);
   const latestLocalPlayerRef = useRef<PackedPlayer | null>(null);
@@ -114,8 +118,9 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
     initialRoute.roomCode || initialRoute.deckId ? 'online' : readStoredPlayNetworkMode(),
   );
   const setPlayNetworkMode = useCallback((nextMode: PlayNetworkMode) => {
-    setPlayNetworkModeState(nextMode);
-    writeStoredPlayNetworkMode(nextMode);
+    const resolved = normalizePlayNetworkMode(nextMode) ?? DEFAULT_PLAY_NETWORK_MODE;
+    setPlayNetworkModeState(resolved);
+    writeStoredPlayNetworkMode(resolved);
   }, []);
   const graphics = useGraphicsSettings(rendererRef);
   const [connectingAction, setConnectingAction] = useState<boolean>(
@@ -206,56 +211,23 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
     [interpolator, sessionRefs, sfx],
   );
 
-  const resetSession = useCallback(() => {
-    resetRoomSessionState(resetDeps);
-  }, [resetDeps]);
-
-  useEffect(() => {
-    transport.setCallbacks(
-      createTransportCallbacks({
-        ...resetDeps,
-        transport,
-        sfx,
-        interpolator,
-        mergeServerPveProgress,
-        recordSketchBrawlMatchCompleted,
-        pushToast,
-        setConnectionState,
-        setConnectingAction,
-        setErrorBanner,
-        setSelectedFighterId,
-      }),
-    );
-  }, [
-    interpolator,
-    mergeServerPveProgress,
-    pushToast,
-    recordSketchBrawlMatchCompleted,
-    resetDeps,
-    sfx,
+  const { resetSession, onRegisterP2pTeardown } = useArenaTransportBinding({
     transport,
-  ]);
-
-  useEffect(() => {
-    return () => {
-      transport.disconnect();
-    };
-  }, [transport]);
-
-  useEffect(() => {
-    if (playNetworkMode !== 'online') return;
-    let active = true;
-    void fetchProviderAccess()
-      .then((res) => {
-        if (active) {
-          setProviderAccess(res);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [playNetworkMode]);
+    resetDeps,
+    callbackDeps: {
+      sfx,
+      interpolator,
+      mergeServerPveProgress,
+      recordSketchBrawlMatchCompleted,
+      pushToast,
+      setConnectionState,
+      setConnectingAction,
+      setErrorBanner,
+      setSelectedFighterId,
+    },
+    playNetworkMode,
+    setProviderAccess,
+  });
 
   return {
     initialRoute,
@@ -305,6 +277,7 @@ export function useArenaSessionState(locale: Locale, messages: TranslationMessag
     replaceCampaignProgress,
     setPendingDeckConfig,
     resetSession,
+    onRegisterP2pTeardown,
     syncCameraMode,
     setPlayNetworkMode,
     pushToast,

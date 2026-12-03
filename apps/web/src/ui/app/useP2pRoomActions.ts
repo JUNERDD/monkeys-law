@@ -1,0 +1,287 @@
+import { DEFAULT_CAMPAIGN_MISSION_ID } from '@monkeys-law/shared';
+import type { CreateRoomRequest, FighterId, ProviderAccessResponse } from '@monkeys-law/shared';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import { localizeServerError } from '../../i18n/index.js';
+import type { Locale, TranslationMessages } from '../../i18n/index.js';
+import type { SnapshotInterpolator } from '../../render/interpolator.js';
+import { ApiClientError } from '../../transport/GameTransport.js';
+import type { GameTransport } from '../../transport/GameTransport.js';
+import { attachArenaTransportCallbacks } from '../../transport/createArenaTransport.js';
+import { fetchProviderAccess } from '../../transport/providerApi.js';
+import {
+  HostP2pBridgeController,
+  getDesktopHostBridge,
+  type DesktopHostBridge,
+  type HostP2pBridgeOptions,
+} from '../../transport/webrtc/index.js';
+import { resetP2pUiStatus, setP2pHostStats, setP2pPathMode } from '../lobby/p2pStatusStore.js';
+import type { PlayNetworkMode } from '../playNetworkMode.js';
+import {
+  createTransportCallbacks,
+  resetRoomSessionState,
+  type RoomSessionResetDeps,
+  type TransportCallbackDeps,
+} from './transportCallbacks.js';
+
+export interface UseP2pRoomActionsParams {
+  readonly locale: Locale;
+  readonly messages: TranslationMessages;
+  readonly selectedFighterId: FighterId;
+  readonly transport: GameTransport;
+  readonly interpolator: SnapshotInterpolator;
+  readonly setErrorBanner: Dispatch<SetStateAction<string | null>>;
+  readonly setConnectingAction: Dispatch<SetStateAction<boolean>>;
+  readonly onRegisterP2pTeardown?: (fn: (() => void) | null) => void;
+  readonly getHostBridge?: () => DesktopHostBridge | null;
+  readonly createBridgeController?: (
+    options: HostP2pBridgeOptions,
+  ) => Pick<HostP2pBridgeController, 'start' | 'stop' | 'getStats' | 'onStatsChange'>;
+}
+
+interface ActiveP2pHostHandle {
+  readonly bridge: DesktopHostBridge;
+  readonly controller: Pick<
+    HostP2pBridgeController,
+    'start' | 'stop' | 'getStats' | 'onStatsChange'
+  >;
+  readonly unsubscribeStats: () => void;
+}
+
+const IPC_PREFIX_RE = /^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/;
+const CODE_PREFIX_RE = /^([A-Z0-9_]{3,40}):\s*(.*)$/;
+
+export function localizeP2pHostError(
+  err: unknown,
+  locale: Locale,
+  messages: TranslationMessages,
+): string {
+  if (err instanceof ApiClientError) {
+    return localizeServerError(err.code, err.message, locale);
+  }
+  if (err instanceof Error) {
+    const cleaned = err.message.replace(IPC_PREFIX_RE, '').trim();
+    const codeMatch = CODE_PREFIX_RE.exec(cleaned);
+    if (codeMatch?.[1]) {
+      return localizeServerError(codeMatch[1], codeMatch[2] ?? cleaned, locale);
+    }
+    if (cleaned.length > 0) {
+      return localizeServerError(undefined, cleaned, locale);
+    }
+  }
+  return messages.p2pHost.hostStartFailed;
+}
+
+export function useP2pRoomActions(paramsRef: MutableRefObject<UseP2pRoomActionsParams>) {
+  const activeHostRef = useRef<ActiveP2pHostHandle | null>(null);
+  const launchSeqRef = useRef(0);
+  const unmountedRef = useRef(false);
+
+  const stopP2pHostSession = useCallback(() => {
+    launchSeqRef.current += 1;
+    const active = activeHostRef.current;
+    activeHostRef.current = null;
+    if (!active) {
+      setP2pHostStats(null, null);
+      return;
+    }
+    try {
+      active.unsubscribeStats();
+    } catch {
+      // Ignore cleanup errors.
+    }
+    try {
+      active.controller.stop('host_closed');
+    } catch {
+      // Ignore cleanup errors.
+    }
+    setP2pHostStats(null, null);
+    void active.bridge.stopHostSession().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    unmountedRef.current = false;
+    const register = paramsRef.current.onRegisterP2pTeardown;
+    register?.(stopP2pHostSession);
+    return () => {
+      unmountedRef.current = true;
+      register?.(null);
+      stopP2pHostSession();
+    };
+  }, [paramsRef, stopP2pHostSession]);
+
+  const launchP2pHostRoom = useCallback(
+    async (
+      playerName: string,
+      launchPveCampaign: boolean,
+      spectateHost: boolean,
+    ): Promise<void> => {
+      stopP2pHostSession();
+      const mySeq = launchSeqRef.current;
+      const p = paramsRef.current;
+      const bridge = (p.getHostBridge ?? getDesktopHostBridge)();
+      if (!bridge) {
+        p.setErrorBanner(p.messages.p2pHost.hostBridgeUnavailable);
+        p.setConnectingAction(false);
+        return;
+      }
+
+      const initPayload: CreateRoomRequest = launchPveCampaign
+        ? {
+            playerName,
+            matchMode: 'pve_campaign',
+            campaignMissionId: DEFAULT_CAMPAIGN_MISSION_ID,
+          }
+        : { playerName };
+
+      let startedBridge = false;
+      try {
+        const session = await bridge.startHostSession(initPayload);
+        startedBridge = true;
+        if (unmountedRef.current || launchSeqRef.current !== mySeq) {
+          void bridge.stopHostSession().catch(() => {});
+          return;
+        }
+        const factory =
+          paramsRef.current.createBridgeController ??
+          ((opts: HostP2pBridgeOptions) => new HostP2pBridgeController(opts));
+        const controller = factory({ bridge, session });
+        const unsubscribeStats = controller.onStatsChange((stats) => {
+          setP2pHostStats(stats, session.roomCode);
+        });
+        activeHostRef.current = { bridge, controller, unsubscribeStats };
+        setP2pHostStats(controller.getStats(), session.roomCode);
+        controller.start();
+
+        const cur = paramsRef.current;
+        cur.interpolator.reset();
+        cur.transport.connectHostP2p({
+          playerName,
+          roomCode: session.roomCode,
+          bridge,
+          ...(spectateHost
+            ? { participantRole: 'spectator' as const }
+            : { fighterId: cur.selectedFighterId }),
+        });
+      } catch (err: unknown) {
+        if (activeHostRef.current) {
+          stopP2pHostSession();
+        } else if (startedBridge) {
+          void bridge.stopHostSession().catch(() => {});
+        }
+        const cur = paramsRef.current;
+        cur.setErrorBanner(localizeP2pHostError(err, cur.locale, cur.messages));
+        cur.setConnectingAction(false);
+      }
+    },
+    [paramsRef, stopP2pHostSession],
+  );
+
+  return useMemo(
+    () => ({
+      launchP2pHostRoom,
+      stopP2pHostSession,
+    }),
+    [launchP2pHostRoom, stopP2pHostSession],
+  );
+}
+
+export interface ArenaTransportBindingParams {
+  readonly transport: GameTransport;
+  readonly resetDeps: RoomSessionResetDeps;
+  readonly callbackDeps: Omit<
+    TransportCallbackDeps,
+    Exclude<keyof RoomSessionResetDeps, 'sfx' | 'interpolator'> | 'transport'
+  >;
+  readonly playNetworkMode: PlayNetworkMode;
+  readonly setProviderAccess: Dispatch<SetStateAction<ProviderAccessResponse | null>>;
+}
+
+export function useArenaTransportBinding({
+  transport,
+  resetDeps,
+  callbackDeps,
+  playNetworkMode,
+  setProviderAccess,
+}: ArenaTransportBindingParams) {
+  const p2pTeardownRef = useRef<(() => void) | null>(null);
+  const onRegisterP2pTeardown = useCallback((fn: (() => void) | null) => {
+    p2pTeardownRef.current = fn;
+  }, []);
+
+  const resetSession = useCallback(() => {
+    p2pTeardownRef.current?.();
+    resetP2pUiStatus();
+    resetRoomSessionState(resetDeps);
+  }, [resetDeps]);
+
+  const {
+    sfx,
+    interpolator,
+    mergeServerPveProgress,
+    recordSketchBrawlMatchCompleted,
+    pushToast,
+    setConnectionState,
+    setConnectingAction,
+    setErrorBanner,
+    setSelectedFighterId,
+  } = callbackDeps;
+
+  useEffect(() => {
+    const baseCallbacks = createTransportCallbacks({
+      ...resetDeps,
+      transport,
+      sfx,
+      interpolator,
+      mergeServerPveProgress,
+      ...(recordSketchBrawlMatchCompleted ? { recordSketchBrawlMatchCompleted } : {}),
+      pushToast,
+      setConnectionState,
+      setConnectingAction,
+      setErrorBanner,
+      setSelectedFighterId,
+    });
+    attachArenaTransportCallbacks(transport, baseCallbacks, {
+      onP2pPathModeChange: setP2pPathMode,
+      onSessionDisconnected: () => {
+        p2pTeardownRef.current?.();
+        resetP2pUiStatus();
+      },
+    });
+  }, [
+    interpolator,
+    mergeServerPveProgress,
+    pushToast,
+    recordSketchBrawlMatchCompleted,
+    resetDeps,
+    setConnectingAction,
+    setConnectionState,
+    setErrorBanner,
+    setSelectedFighterId,
+    sfx,
+    transport,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      p2pTeardownRef.current?.();
+      resetP2pUiStatus();
+      transport.disconnect();
+    };
+  }, [transport]);
+
+  useEffect(() => {
+    if (playNetworkMode !== 'online') return;
+    let active = true;
+    void fetchProviderAccess()
+      .then((res) => {
+        if (active) setProviderAccess(res);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [playNetworkMode, setProviderAccess]);
+
+  return { resetSession, onRegisterP2pTeardown };
+}

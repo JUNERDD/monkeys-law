@@ -62,6 +62,30 @@ export function resolveEffectiveLobbyDrawer(
   return drawer === 'mission' && !isPve ? 'none' : drawer;
 }
 
+export interface BuildLobbyInviteUrlOptions {
+  readonly origin?: string;
+  readonly spectate?: boolean;
+}
+
+export function buildLobbyInviteUrl(
+  roomCode: string,
+  options: BuildLobbyInviteUrlOptions = {},
+): string {
+  const normalizedCode = roomCode.trim().toUpperCase();
+  const safeCode = encodeURIComponent(normalizedCode);
+  const spectate =
+    options.spectate ??
+    (typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('spectate') === '1');
+  const spectateQuery = spectate ? '?spectate=1' : '';
+  const rawOrigin = options.origin ?? (typeof window === 'undefined' ? '' : window.location.origin);
+  const cleanOrigin = rawOrigin === 'null' ? '' : rawOrigin.replace(/\/+$/, '');
+  if (!cleanOrigin) {
+    return normalizedCode;
+  }
+  return `${cleanOrigin}/room/${safeCode}${spectateQuery}`;
+}
+
 export function useLobbyController({
   roomState,
   roomView,
@@ -118,8 +142,7 @@ export function useLobbyController({
 
   const handleCopyInvite = () => {
     if (isLocalSolo) return;
-    const origin = typeof window === 'undefined' ? '' : window.location.origin;
-    void copyInviteText(`${origin}/room/${roomState.roomCode}`);
+    void copyInviteText(buildLobbyInviteUrl(roomState.roomCode));
   };
 
   const toggleDrawer = (target: Exclude<LobbyActiveDrawer, 'none'>) => {

@@ -4,10 +4,12 @@ import { ArenaIcon } from '../icons.js';
 import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { useClipboardCopy } from '../shared/timeoutRegistry.js';
 import { StartNetworkModeSwitch } from './StartNetworkModeSwitch.js';
+import { StartP2pHostControls } from './StartP2pHostControls.js';
 
 export interface StartOnlineHostControlsProps {
   readonly playNetworkMode: PlayNetworkMode;
   readonly onChangePlayNetworkMode: (next: PlayNetworkMode) => void;
+  readonly desktopHostAvailable?: boolean;
   readonly hostAsSpectator: boolean;
   readonly onToggleHostAsSpectator: () => void;
   readonly roomCodePreview?: string;
@@ -24,6 +26,7 @@ export function buildSpectatorShareUrl(roomCode: string, origin?: string): strin
 export function StartOnlineHostControls({
   playNetworkMode,
   onChangePlayNetworkMode,
+  desktopHostAvailable,
   hostAsSpectator,
   onToggleHostAsSpectator,
   roomCodePreview = '',
@@ -41,9 +44,14 @@ export function StartOnlineHostControls({
       <StartNetworkModeSwitch
         mode={playNetworkMode}
         onChangeMode={onChangePlayNetworkMode}
+        {...(desktopHostAvailable !== undefined ? { desktopHostAvailable } : {})}
         disabled={disabled}
         compactLandscape={compactLandscape}
       />
+
+      {playNetworkMode === 'p2p_host' && (
+        <StartP2pHostControls compactLandscape={compactLandscape} />
+      )}
 
       {playNetworkMode === 'online' && (
         <div className="px-1">

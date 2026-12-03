@@ -13,6 +13,7 @@ import { ArenaIcon, FighterAvatar } from '../icons.js';
 import type { LobbyActiveDrawer, LobbyModeGroup } from '../LobbyOverlay.js';
 import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
 import { LobbyDesktopMapStrip } from './LobbyDesktopMapStrip.js';
+import { LobbyP2pStatusBadge } from './LobbyP2pStatusBadge.js';
 
 export interface LobbyDesktopBarProps {
   readonly roomState: RoomStatePayload;
@@ -145,6 +146,11 @@ export function LobbyDesktopBar({
             <span>{copied ? messages.common.copied : messages.common.copy}</span>
           </button>
         )}
+        <LobbyP2pStatusBadge
+          roomCode={roomState.roomCode}
+          isHost={isHost}
+          isLocalSolo={isLocalSolo}
+        />
       </div>
 
       <div
