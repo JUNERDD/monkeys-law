@@ -24,6 +24,12 @@ import {
   type TransportCallbackDeps,
 } from './transportCallbacks.js';
 
+export interface P2pTeardownOptions {
+  readonly fromTransportDisconnect?: boolean;
+}
+
+export type P2pTeardownHandler = (options?: P2pTeardownOptions) => boolean | void;
+
 export interface UseP2pRoomActionsParams {
   readonly locale: Locale;
   readonly messages: TranslationMessages;
@@ -32,7 +38,7 @@ export interface UseP2pRoomActionsParams {
   readonly interpolator: SnapshotInterpolator;
   readonly setErrorBanner: Dispatch<SetStateAction<string | null>>;
   readonly setConnectingAction: Dispatch<SetStateAction<boolean>>;
-  readonly onRegisterP2pTeardown?: (fn: (() => void) | null) => void;
+  readonly onRegisterP2pTeardown?: (fn: P2pTeardownHandler | null) => void;
   readonly getHostBridge?: () => DesktopHostBridge | null;
   readonly createBridgeController?: (
     options: HostP2pBridgeOptions,
@@ -75,15 +81,20 @@ export function localizeP2pHostError(
 export function useP2pRoomActions(paramsRef: MutableRefObject<UseP2pRoomActionsParams>) {
   const activeHostRef = useRef<ActiveP2pHostHandle | null>(null);
   const launchSeqRef = useRef(0);
+  const launchingHostRef = useRef(false);
   const unmountedRef = useRef(false);
 
-  const stopP2pHostSession = useCallback(() => {
+  const stopP2pHostSession = useCallback((options?: P2pTeardownOptions): boolean => {
+    if (options?.fromTransportDisconnect && launchingHostRef.current) {
+      return false;
+    }
+    launchingHostRef.current = false;
     launchSeqRef.current += 1;
     const active = activeHostRef.current;
     activeHostRef.current = null;
     if (!active) {
       setP2pHostStats(null, null);
-      return;
+      return true;
     }
     try {
       active.unsubscribeStats();
@@ -97,6 +108,7 @@ export function useP2pRoomActions(paramsRef: MutableRefObject<UseP2pRoomActionsP
     }
     setP2pHostStats(null, null);
     void active.bridge.stopHostSession().catch(() => {});
+    return true;
   }, []);
 
   useEffect(() => {
@@ -126,6 +138,15 @@ export function useP2pRoomActions(paramsRef: MutableRefObject<UseP2pRoomActionsP
         return;
       }
 
+      launchingHostRef.current = true;
+      if (typeof p.transport.disconnect === 'function') {
+        const state = p.transport.getConnectionState?.();
+        if (state === 'connecting' || state === 'reconnecting' || state === 'connected') {
+          p.transport.disconnect();
+          paramsRef.current.setConnectingAction(true);
+        }
+      }
+
       const initPayload: CreateRoomRequest = launchPveCampaign
         ? {
             playerName,
@@ -139,7 +160,12 @@ export function useP2pRoomActions(paramsRef: MutableRefObject<UseP2pRoomActionsP
         const session = await bridge.startHostSession(initPayload);
         startedBridge = true;
         if (unmountedRef.current || launchSeqRef.current !== mySeq) {
-          void bridge.stopHostSession().catch(() => {});
+          if (!launchingHostRef.current) {
+            void bridge.stopHostSession().catch(() => {});
+            if (!unmountedRef.current) {
+              paramsRef.current.setConnectingAction(false);
+            }
+          }
           return;
         }
         const factory =
@@ -153,6 +179,7 @@ export function useP2pRoomActions(paramsRef: MutableRefObject<UseP2pRoomActionsP
         setP2pHostStats(controller.getStats(), session.roomCode);
         controller.start();
 
+        launchingHostRef.current = false;
         const cur = paramsRef.current;
         cur.interpolator.reset();
         cur.transport.connectHostP2p({
@@ -164,14 +191,24 @@ export function useP2pRoomActions(paramsRef: MutableRefObject<UseP2pRoomActionsP
             : { fighterId: cur.selectedFighterId }),
         });
       } catch (err: unknown) {
+        const isCurrentLaunch = launchSeqRef.current === mySeq;
+        if (isCurrentLaunch) {
+          launchingHostRef.current = false;
+        }
         if (activeHostRef.current) {
           stopP2pHostSession();
-        } else if (startedBridge) {
+        } else if (startedBridge && !launchingHostRef.current) {
           void bridge.stopHostSession().catch(() => {});
         }
-        const cur = paramsRef.current;
-        cur.setErrorBanner(localizeP2pHostError(err, cur.locale, cur.messages));
-        cur.setConnectingAction(false);
+        if (!unmountedRef.current) {
+          const cur = paramsRef.current;
+          if (isCurrentLaunch) {
+            cur.setErrorBanner(localizeP2pHostError(err, cur.locale, cur.messages));
+          }
+          if (!launchingHostRef.current) {
+            cur.setConnectingAction(false);
+          }
+        }
       }
     },
     [paramsRef, stopP2pHostSession],
@@ -204,8 +241,8 @@ export function useArenaTransportBinding({
   playNetworkMode,
   setProviderAccess,
 }: ArenaTransportBindingParams) {
-  const p2pTeardownRef = useRef<(() => void) | null>(null);
-  const onRegisterP2pTeardown = useCallback((fn: (() => void) | null) => {
+  const p2pTeardownRef = useRef<P2pTeardownHandler | null>(null);
+  const onRegisterP2pTeardown = useCallback((fn: P2pTeardownHandler | null) => {
     p2pTeardownRef.current = fn;
   }, []);
 
@@ -244,8 +281,10 @@ export function useArenaTransportBinding({
     attachArenaTransportCallbacks(transport, baseCallbacks, {
       onP2pPathModeChange: setP2pPathMode,
       onSessionDisconnected: () => {
-        p2pTeardownRef.current?.();
-        resetP2pUiStatus();
+        const toreDown = p2pTeardownRef.current?.({ fromTransportDisconnect: true });
+        if (toreDown !== false) {
+          resetP2pUiStatus();
+        }
       },
     });
   }, [

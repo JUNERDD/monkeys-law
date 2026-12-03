@@ -15,6 +15,7 @@ import {
   type WebSocketFactory,
   type WebSocketLike,
 } from '../wsTypes.js';
+import { getDesktopHostSignalingUrls } from './desktopHostBridge.js';
 
 // ---------------------------------------------------------------------------
 // P2P Signaling REST & Reconnecting WebSocket Client (Independent Peer Lifetime)
@@ -58,30 +59,35 @@ function readViteSignalingEnv(): string | undefined {
     : undefined;
 }
 
-/** Resolves ordered signaling origins from options, `VITE_SIGNALING_URLS`, or default + localhost. */
+/** Resolves ordered signaling origins from options, desktop preload, `VITE_SIGNALING_URLS`, or default. */
 export function resolveSignalingUrls(configured?: readonly string[] | string): string[] {
-  const rawList: string[] = [];
-  let hadExplicit = false;
-  if (Array.isArray(configured) && configured.length > 0) {
-    hadExplicit = true;
-    for (const item of configured) if (typeof item === 'string') rawList.push(item);
-  } else if (typeof configured === 'string' && configured.trim()) {
-    hadExplicit = true;
-    rawList.push(...configured.split(','));
-  } else {
-    const envRaw = readViteSignalingEnv();
-    if (envRaw) {
-      hadExplicit = true;
-      rawList.push(...envRaw.split(','));
-    }
-  }
-
   const out: string[] = [];
   const pushUnique = (candidate: string): void => {
     const norm = normalizeOrigin(candidate);
     if (norm && !out.includes(norm)) out.push(norm);
   };
-  for (const item of rawList) pushUnique(item);
+  const collect = (items: readonly string[]): boolean => {
+    const before = out.length;
+    for (const item of items) if (typeof item === 'string') pushUnique(item);
+    return out.length > before;
+  };
+
+  let hadExplicit = false;
+  if (Array.isArray(configured) && configured.length > 0) {
+    hadExplicit = collect(configured);
+  } else if (typeof configured === 'string' && configured.trim()) {
+    hadExplicit = collect(configured.split(','));
+  } else {
+    const desktopUrls = getDesktopHostSignalingUrls();
+    if (desktopUrls.length > 0) {
+      hadExplicit = collect(desktopUrls);
+    }
+    if (!hadExplicit) {
+      const envRaw = readViteSignalingEnv();
+      if (envRaw) hadExplicit = collect(envRaw.split(','));
+    }
+  }
+
   if (!hadExplicit || out.length === 0) {
     pushUnique(DEFAULT_SIGNALING_URL);
     if (
