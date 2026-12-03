@@ -61,6 +61,12 @@ const EN_ERROR_BY_CODE: Readonly<Record<string, string>> = {
   AGENT_TURN_LIMIT_REACHED: 'This agent session has reached the maximum decision turn limit.',
   WAIT_CONFLICT: 'Another wait request is already active for this agent session.',
   SPECTATOR_ACTION_FORBIDDEN: 'Spectators cannot perform combat or hero gameplay actions.',
+  P2P_ROOM_OFFLINE: 'This P2P host room is offline or no longer accepting players.',
+  P2P_SIGNALING_FAILED:
+    'Could not reach the P2P signaling service. Check your connection and try again.',
+  P2P_ICE_FAILED:
+    'Direct P2P connection failed due to a strict NAT or firewall. Retry or configure a TURN relay.',
+  HOST_CLOSED: 'The room host ended this P2P session.',
 };
 
 const ZH_ERROR_BY_CODE: Readonly<Record<string, string>> = {
@@ -111,6 +117,11 @@ const ZH_ERROR_BY_CODE: Readonly<Record<string, string>> = {
   AGENT_TURN_LIMIT_REACHED: '该智能体会话已达到本局决策回合上限。',
   WAIT_CONFLICT: '该智能体会话已有正在等待中的长轮询请求。',
   SPECTATOR_ACTION_FORBIDDEN: '观战席位不能执行战斗或勇者玩法操作。',
+  P2P_ROOM_OFFLINE: '该 P2P 房主房间已离线或已关闭。',
+  P2P_SIGNALING_FAILED: '无法连接到 P2P 握手信令服务，请检查网络后重试。',
+  P2P_ICE_FAILED:
+    'P2P 直连握手失败（可能处于严格对称型 NAT 或防火墙环境），请重试或检查 TURN 中继配置。',
+  HOST_CLOSED: '房主已关闭本次 P2P 房间会话。',
 };
 
 function localizeInvalidRequestZh(message: string): string {

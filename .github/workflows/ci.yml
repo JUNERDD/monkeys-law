@@ -52,8 +52,8 @@ jobs:
       - name: Run unit & integration tests
         run: pnpm test
 
-      - name: Test release download mirroring and budget protection
-        run: node --test scripts/downloads/*.test.mjs ops/download-budget/*.test.mjs
+      - name: Test release download mirroring, budget protection, and P2P signaling worker
+        run: node --test scripts/downloads/*.test.mjs ops/download-budget/*.test.mjs ops/p2p-signaling/*.test.mjs
 
   desktop:
     name: Desktop installer (${{ matrix.os }})

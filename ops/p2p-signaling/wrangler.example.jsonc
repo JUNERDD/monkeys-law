@@ -1,0 +1,46 @@
+{
+  "name": "monkeys-law-p2p-signaling",
+  // This path also resolves from a private config at tmp/p2p-signaling/wrangler.jsonc.
+  "main": "../../ops/p2p-signaling/worker.mjs",
+  "account_id": "YOUR_CLOUDFLARE_ACCOUNT_ID",
+  "compatibility_date": "2026-12-03",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "signal.YOUR_DOMAIN.example/*",
+      "zone_id": "YOUR_CLOUDFLARE_ZONE_ID",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "SIGNALING_ROOMS",
+        "class_name": "SignalingRoomDO",
+      },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["SignalingRoomDO"],
+    },
+  ],
+  "vars": {
+    "STUN_URLS": "[\"stun:stun.miwifi.com:3478\",\"stun:stun.qq.com:3478\",\"stun:stun.cloudflare.com:3478\"]",
+    // Optional pure-IP coturn URLs for symmetric NAT4 fallback, e.g.:
+    // "[\"turn:203.0.113.10:3478?transport=udp\",\"turn:203.0.113.10:3478?transport=tcp\"]"
+    "TURN_URLS": "[]",
+    "SIGNALING_ALLOWED_ORIGINS": "[\"https://monkeyslaw.cc\",\"https://www.monkeyslaw.cc\"]",
+  },
+  // Optional secret when TURN_URLS is non-empty (matches coturn static-auth-secret):
+  // "secrets": {
+  //   "required": ["TURN_SHARED_SECRET"],
+  // },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true,
+    },
+  },
+}
