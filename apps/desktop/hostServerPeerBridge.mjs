@@ -26,22 +26,58 @@ function safeCloseSocket(ws, code, reason) {
   }
 }
 
+function normalizeRoomCode(raw) {
+  if (typeof raw !== 'string') return null;
+  const normalized = raw.trim().toUpperCase();
+  return normalized.length > 0 ? normalized : null;
+}
+
+function isAllowedGuestTextFrame(frame, activeRoomCode) {
+  let parsed;
+  try {
+    parsed = JSON.parse(frame);
+  } catch {
+    return false;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return false;
+  }
+  const type = typeof parsed.type === 'string' ? parsed.type.trim().toUpperCase() : '';
+  if (type !== 'JOIN_ROOM') {
+    return true;
+  }
+  const expected = normalizeRoomCode(activeRoomCode);
+  const requested = normalizeRoomCode(parsed.roomCode);
+  return expected !== null && requested !== null && requested === expected;
+}
+
 /**
  * Maintains at most one loopback WebSocket per validated peerSlot (`'host'` or
- * `'guest-1'..'guest-16'`), forwarding text and Uint8Array binary frames.
+ * `'guest-1'..'guest-16'`), injecting per-slot forwarded headers, blocking
+ * unauthorized guest `JOIN_ROOM` frames, and forwarding text/binary payloads.
  */
-export function createPeerSocketBridge({ getWsUrl, emitEvent }) {
+export function createPeerSocketBridge({ getWsUrl, getActiveRoomCode, emitEvent }) {
   const peerSockets = new Map();
 
   function closeAll(code = 1000, reason = 'host_closed') {
-    for (const entry of peerSockets.values()) {
-      safeCloseSocket(entry.ws, code, reason);
-    }
+    const closeCode = normalizeCloseCode(code);
+    const closeReason = normalizeCloseReason(reason);
+    const entries = Array.from(peerSockets.entries());
     peerSockets.clear();
+    for (const [peerSlot, entry] of entries) {
+      entry.superseded = true;
+      entry.abortOpen?.(closeCode, closeReason);
+      safeCloseSocket(entry.ws, closeCode, closeReason);
+      emitEvent({ peerSlot, kind: 'close', code: closeCode, reason: closeReason });
+    }
   }
 
   function openPeerSocket(peerSlot) {
     if (!isValidPeerSlot(peerSlot)) {
+      return Promise.reject(new Error('FORBIDDEN'));
+    }
+    const syntheticIp = syntheticIpForPeerSlot(peerSlot);
+    if (!syntheticIp) {
       return Promise.reject(new Error('FORBIDDEN'));
     }
     const wsUrl = getWsUrl();
@@ -53,12 +89,18 @@ export function createPeerSocketBridge({ getWsUrl, emitEvent }) {
     if (existing) {
       existing.superseded = true;
       peerSockets.delete(peerSlot);
+      existing.abortOpen?.(1000, 'reopen_slot');
       safeCloseSocket(existing.ws, 1000, 'reopen_slot');
     }
 
-    const ws = new WebSocket(wsUrl);
+    const ws = new WebSocket(wsUrl, {
+      headers: {
+        'x-forwarded-for': syntheticIp,
+        'x-forwarded-proto': 'https',
+      },
+    });
     ws.binaryType = 'arraybuffer';
-    const entry = { ws, syntheticIp: syntheticIpForPeerSlot(peerSlot), superseded: false };
+    const entry = { ws, syntheticIp, superseded: false, abortOpen: null };
     peerSockets.set(peerSlot, entry);
 
     return new Promise((resolve, reject) => {
@@ -70,6 +112,18 @@ export function createPeerSocketBridge({ getWsUrl, emitEvent }) {
           reject(new Error('Local host socket timed out while opening.'));
         }
       }, PEER_OPEN_TIMEOUT_MS);
+
+      entry.abortOpen = (closeCode, closeReason) => {
+        if (!opened) {
+          opened = true;
+          clearTimeout(openTimer);
+          reject(
+            new Error(
+              `Local host socket closed before opening (${closeCode}${closeReason ? `: ${closeReason}` : ''}).`,
+            ),
+          );
+        }
+      };
 
       ws.addEventListener('open', () => {
         if (entry.superseded) {
@@ -138,18 +192,32 @@ export function createPeerSocketBridge({ getWsUrl, emitEvent }) {
   }
 
   function sendPeerFrame(peerSlot, frame) {
-    if (!isValidPeerSlot(peerSlot)) return;
+    if (!isValidPeerSlot(peerSlot)) return false;
     const entry = peerSockets.get(peerSlot);
-    if (!entry || entry.ws.readyState !== WebSocket.OPEN) return;
+    if (!entry || entry.ws.readyState !== WebSocket.OPEN) return false;
     if (typeof frame === 'string') {
+      if (peerSlot !== 'host') {
+        const activeRoomCode = typeof getActiveRoomCode === 'function' ? getActiveRoomCode() : null;
+        if (!isAllowedGuestTextFrame(frame, activeRoomCode)) {
+          return false;
+        }
+      }
       entry.ws.send(frame);
-    } else if (frame instanceof Uint8Array) {
-      entry.ws.send(frame);
-    } else if (ArrayBuffer.isView(frame)) {
-      entry.ws.send(new Uint8Array(frame.buffer, frame.byteOffset, frame.byteLength));
-    } else if (frame instanceof ArrayBuffer) {
-      entry.ws.send(new Uint8Array(frame));
+      return true;
     }
+    if (frame instanceof Uint8Array) {
+      entry.ws.send(frame);
+      return true;
+    }
+    if (ArrayBuffer.isView(frame)) {
+      entry.ws.send(new Uint8Array(frame.buffer, frame.byteOffset, frame.byteLength));
+      return true;
+    }
+    if (frame instanceof ArrayBuffer) {
+      entry.ws.send(new Uint8Array(frame));
+      return true;
+    }
+    return false;
   }
 
   function closePeerSocket(peerSlot, code, reason) {
@@ -165,6 +233,7 @@ export function createPeerSocketBridge({ getWsUrl, emitEvent }) {
     sendPeerFrame,
     closePeerSocket,
     closeAll,
+    hasPeerSocket: (peerSlot) => peerSockets.has(peerSlot),
     getActiveSlotCount: () => peerSockets.size,
   };
 }

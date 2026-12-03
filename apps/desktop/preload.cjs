@@ -1,8 +1,44 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+const SIGNALING_ARG_PREFIX = '--monkeys-law-signaling-urls=';
+
+function readSignalingUrls() {
+  const arg = process.argv.find(
+    (entry) => typeof entry === 'string' && entry.startsWith(SIGNALING_ARG_PREFIX),
+  );
+  if (!arg) return Object.freeze([]);
+  const raw = arg.slice(SIGNALING_ARG_PREFIX.length);
+  const origins = [];
+  for (const part of raw.split(',')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    try {
+      const url = new URL(trimmed);
+      const local =
+        url.hostname === '127.0.0.1' || url.hostname === '[::1]' || url.hostname === 'localhost';
+      if (
+        (url.protocol === 'https:' || (local && url.protocol === 'http:')) &&
+        !url.username &&
+        !url.password &&
+        url.pathname === '/' &&
+        !url.search &&
+        !url.hash &&
+        !origins.includes(url.origin)
+      ) {
+        origins.push(url.origin);
+      }
+    } catch {
+      // Ignore malformed signaling origin arguments.
+    }
+  }
+  return Object.freeze(origins);
+}
+
 if (process.isMainFrame) {
+  const signalingUrls = readSignalingUrls();
   contextBridge.exposeInMainWorld('desktopHost', {
     isAvailable: true,
+    signalingUrls,
     startHostSession: (init) => ipcRenderer.invoke('desktop-host:start', init),
     stopHostSession: () => ipcRenderer.invoke('desktop-host:stop'),
     setActiveGuestCount: (count) => ipcRenderer.send('desktop-host:set-guest-count', count),

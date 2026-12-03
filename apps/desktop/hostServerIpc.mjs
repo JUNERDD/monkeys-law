@@ -7,6 +7,7 @@ import {
   FORBIDDEN_GUEST_REST_RESPONSE,
   MAX_P2P_GUEST_SLOTS,
   executeLocalRestRequest,
+  isValidPeerSlot,
   registerP2pSignalingRoom,
 } from './hostServerPolicy.mjs';
 import { createHostServerProcessController } from './hostServerProcess.mjs';
@@ -45,6 +46,7 @@ export function enableDesktopHost(gameOrigins, { signalingOrigins }) {
   let ownerContents = null;
   let activeGuestCount = 0;
   let blockerId = null;
+  let unexpectedExit = false;
   let lifecycleQueue = Promise.resolve();
 
   const observedOwners = new WeakSet();
@@ -85,19 +87,27 @@ export function enableDesktopHost(gameOrigins, { signalingOrigins }) {
     scriptPath: resolveHostServerScriptPath(),
     userDataDir: app.getPath('userData'),
     onUnexpectedExit() {
+      const hadActiveRoom = activeRoom !== null;
       activeRoom = null;
       activeGuestCount = 0;
-      peerBridge.closeAll(1001, 'host_server_exited');
+      unexpectedExit = true;
+      const hadHostSocket = peerBridge.hasPeerSocket('host');
+      peerBridge.closeAll(4004, 'HOST_CLOSED');
+      if (hadActiveRoom && !hadHostSocket) {
+        sendPeerEvent({ peerSlot: 'host', kind: 'close', code: 4004, reason: 'HOST_CLOSED' });
+      }
       releasePowerBlocker();
     },
   });
 
   const peerBridge = createPeerSocketBridge({
     getWsUrl: () => hostProcess.getBound()?.wsUrl ?? null,
+    getActiveRoomCode: () => activeRoom?.roomCode ?? null,
     emitEvent: sendPeerEvent,
   });
 
   async function stopSessionInternal({ killChild = true } = {}) {
+    unexpectedExit = false;
     peerBridge.closeAll(1000, 'host_closed');
     activeGuestCount = 0;
     const prevRoomId = activeRoom?.roomId ?? null;
@@ -172,8 +182,11 @@ export function enableDesktopHost(gameOrigins, { signalingOrigins }) {
   });
 
   ipcMain.handle('desktop-host:stop', (event) => {
-    if (!fromGame(event)) return;
-    return enqueueLifecycle(() => stopSessionInternal({ killChild: true }));
+    if (!fromGame(event) || !ownerContents || event.sender !== ownerContents) return;
+    return enqueueLifecycle(() => {
+      if (event.sender !== ownerContents) return;
+      return stopSessionInternal({ killChild: true });
+    });
   });
 
   ipcMain.on('desktop-host:set-guest-count', (event, count) => {
@@ -183,8 +196,12 @@ export function enableDesktopHost(gameOrigins, { signalingOrigins }) {
   });
 
   ipcMain.handle('desktop-host:open-peer-socket', (event, peerSlot) => {
-    if (!fromGame(event) || event.sender !== ownerContents) {
+    if (!fromGame(event) || event.sender !== ownerContents || !isValidPeerSlot(peerSlot)) {
       throw new Error('FORBIDDEN');
+    }
+    if (unexpectedExit && !hostProcess.isRunning()) {
+      sendPeerEvent({ peerSlot, kind: 'close', code: 4004, reason: 'HOST_CLOSED' });
+      throw new Error('HOST_CLOSED');
     }
     return peerBridge.openPeerSocket(peerSlot);
   });
@@ -200,10 +217,7 @@ export function enableDesktopHost(gameOrigins, { signalingOrigins }) {
   });
 
   ipcMain.handle('desktop-host:request-local-rest', (event, peerSlot, req) => {
-    if (!fromGame(event)) {
-      return forbiddenResponseCopy();
-    }
-    if (ownerContents && event.sender !== ownerContents) {
+    if (!fromGame(event) || !ownerContents || event.sender !== ownerContents) {
       return forbiddenResponseCopy();
     }
     return executeLocalRestRequest({

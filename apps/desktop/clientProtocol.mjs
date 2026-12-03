@@ -3,6 +3,7 @@ import path from 'node:path';
 const roomPath = /^\/room\/[A-Za-z0-9_-]{1,16}\/?$/;
 const deckId = /^[A-Za-z0-9_-]{3,64}$/;
 const assetPath = /^\/(?:assets|art|audio)\//;
+const signalingApiPath = /^\/api\/p2p\/rooms(?:\/[A-Za-z0-9_-]{1,16}\/ice)?\/?$/;
 
 export const DEFAULT_SIGNALING_ORIGIN = 'https://signal.monkeyslaw.cc';
 
@@ -82,8 +83,9 @@ export function createClientHandler({
   const validatedSignaling = Array.isArray(extraSignalingOrigins)
     ? extraSignalingOrigins.map((entry) => validateOrigin(entry, 'MONKEYS_LAW_SIGNALING_URLS'))
     : signalingOrigins(extraSignalingOrigins);
+  const allowedSignalingOrigins = new Set(validatedSignaling);
   const connectSources = ["'self'", origin.replace(/^http/, 'ws')];
-  for (const sigOrigin of validatedSignaling) {
+  for (const sigOrigin of allowedSignalingOrigins) {
     for (const candidate of [sigOrigin, sigOrigin.replace(/^http/, 'ws')]) {
       if (!connectSources.includes(candidate)) connectSources.push(candidate);
     }
@@ -105,7 +107,18 @@ export function createClientHandler({
   ].join('; ');
   return async (request) => {
     const url = new URL(request.url);
-    if (url.origin !== origin) return new Response(null, { status: 403 });
+    if (url.origin !== origin) {
+      const method = request.method.toUpperCase();
+      if (
+        allowedSignalingOrigins.has(url.origin) &&
+        signalingApiPath.test(url.pathname) &&
+        (method === 'GET' || method === 'POST') &&
+        (!request.destination || request.destination === 'empty')
+      ) {
+        return requestApi(request);
+      }
+      return new Response(null, { status: 403 });
+    }
     if (url.pathname.startsWith('/api/')) {
       // Main documents and scripts can only originate in the installed game.
       if (request.destination && request.destination !== 'empty')

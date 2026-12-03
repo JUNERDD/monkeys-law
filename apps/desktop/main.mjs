@@ -41,7 +41,10 @@ function openGame(route = '/', origin = defaultOrigin) {
       nodeIntegration: false,
       webSecurity: true,
       preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)),
-      additionalArguments: updateTarget ? ['--monkeys-law-desktop-updates'] : [],
+      additionalArguments: [
+        ...(updateTarget ? ['--monkeys-law-desktop-updates'] : []),
+        `--monkeys-law-signaling-urls=${configuredSignalingOrigins.join(',')}`,
+      ],
     },
   });
   gameOrigins.set(win.webContents, origin);

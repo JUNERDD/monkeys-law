@@ -66,7 +66,7 @@ export function buildHostProcessEnv(userDataDir, sourceEnv = process.env) {
   }
   env.HOST = '127.0.0.1';
   env.PORT = '0';
-  env.TRUST_PROXY = '0';
+  env.TRUST_PROXY = '1';
   env.DECKS_DB_PATH = path.join(userDataDir, 'host-decks.sqlite');
   env.MONKEYS_LAW_CREDENTIAL_BACKEND = 'memory';
   env.COMPILE_WORKER_COUNT = '1';
@@ -179,10 +179,23 @@ export async function executeLocalRestRequest({ baseUrl, peerSlot, req, fetchImp
     };
   }
 
+  const syntheticIp = syntheticIpForPeerSlot(peerSlot);
+  if (!syntheticIp) {
+    return {
+      status: FORBIDDEN_GUEST_REST_RESPONSE.status,
+      headers: { ...FORBIDDEN_GUEST_REST_RESPONSE.headers },
+      body: FORBIDDEN_GUEST_REST_RESPONSE.body,
+    };
+  }
+
   const targetUrl = new URL(access.pathWithSearch, baseUrl);
   const response = await fetchImpl(targetUrl, {
     method: access.method,
-    headers: access.headers,
+    headers: {
+      ...access.headers,
+      'x-forwarded-for': syntheticIp,
+      'x-forwarded-proto': 'https',
+    },
     ...(hasBody ? { body: req.body } : {}),
     redirect: 'error',
     signal: AbortSignal.timeout(10_000),

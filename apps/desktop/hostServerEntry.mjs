@@ -29,7 +29,8 @@ export function buildSanitizedServerEnv(sourceEnv = process.env) {
   }
   env.HOST = '127.0.0.1';
   env.PORT = '0';
-  env.TRUST_PROXY = '0';
+  // Loopback-only embedded host trusts 1 hop from Main process synthetic peer headers.
+  env.TRUST_PROXY = '1';
   env.MONKEYS_LAW_CREDENTIAL_BACKEND = 'memory';
   env.COMPILE_WORKER_COUNT = '1';
   env.WS_MAX_CONNECTIONS_PER_IP = '32';
@@ -51,7 +52,7 @@ export function createEmbeddedHostServer(options = {}) {
     config: {
       host: '127.0.0.1',
       port: 0,
-      trustProxyHops: 0,
+      trustProxyHops: 1,
       credentialBackendMode: 'memory',
       llmApiKey: undefined,
       providerAdminToken: undefined,
@@ -65,9 +66,15 @@ export function createEmbeddedHostServer(options = {}) {
       ...options.config,
     },
     compileWorkerUrl,
-    maxRooms: options.maxRooms ?? 4,
+    maxRooms: options.maxRooms ?? 1,
     maxPendingUnjoinedRoomsPerIp: options.maxPendingUnjoinedRoomsPerIp ?? 4,
     maxRoomCreatesPerIpPerMinute: options.maxRoomCreatesPerIpPerMinute ?? 30,
+    ...(options.deckMaxCreatesPerIpPerHour !== undefined
+      ? { deckMaxCreatesPerIpPerHour: options.deckMaxCreatesPerIpPerHour }
+      : {}),
+    ...(options.deckMaxCreatesPerRoomPerHour !== undefined
+      ? { deckMaxCreatesPerRoomPerHour: options.deckMaxCreatesPerRoomPerHour }
+      : {}),
     logger: options.logger ?? ((line) => console.error(line)),
   });
 }
