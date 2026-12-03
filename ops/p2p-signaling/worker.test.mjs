@@ -13,19 +13,27 @@ import {
 } from './roomDo.mjs';
 import {
   DEFAULT_STUN_URLS,
+  MAX_WS_CLOSE_REASON_BYTES,
   buildIceServers,
   generateTurnCredential,
   parseIceUrlList,
+  safeCloseWs,
 } from './turnCredentials.mjs';
 import worker, { handleRequest } from './worker.mjs';
 
 const START_MS = Date.parse('2026-12-03T12:00:00Z');
 
 class MockSocketEndpoint {
+  static CONNECTING = 0;
+  static OPEN = 1;
+  static CLOSING = 2;
+  static CLOSED = 3;
+
   constructor() {
     this.peer = null;
     this.sent = [];
-    this.closed = false;
+    this.readyState = MockSocketEndpoint.OPEN;
+    this.halfOpen = false;
     this.closeCode = null;
     this.closeReason = null;
     this.attachmentJson = null;
@@ -33,7 +41,14 @@ class MockSocketEndpoint {
     this.onServerClose = null;
   }
 
+  get closed() {
+    return this.readyState === MockSocketEndpoint.CLOSED;
+  }
+
   serializeAttachment(value) {
+    if (this.readyState !== MockSocketEndpoint.OPEN) {
+      throw new Error('Cannot serialize attachment on non-open WebSocket.');
+    }
     // Round-trip through JSON to verify WebSocket Hibernation serializability.
     this.attachmentJson = JSON.stringify(value);
   }
@@ -43,25 +58,49 @@ class MockSocketEndpoint {
   }
 
   send(data) {
-    if (this.closed) throw new Error('socket_closed');
+    if (this.readyState !== MockSocketEndpoint.OPEN) throw new Error('socket_closed');
     if (this.onServerMessage) {
       return this.onServerMessage(data);
+    }
+    if (this.halfOpen || !this.peer || this.peer.readyState !== MockSocketEndpoint.OPEN) {
+      return;
     }
     this.peer.sent.push(typeof data === 'string' ? JSON.parse(data) : data);
   }
 
   close(code = 1000, reason = '') {
-    if (this.closed) return;
-    this.closed = true;
+    const reasonStr = reason === undefined ? '' : String(reason);
+    if (Buffer.byteLength(reasonStr, 'utf8') > MAX_WS_CLOSE_REASON_BYTES) {
+      throw new SyntaxError('WebSocket close reason must not exceed 123 UTF-8 bytes.');
+    }
+    if (
+      this.readyState === MockSocketEndpoint.CLOSING ||
+      this.readyState === MockSocketEndpoint.CLOSED
+    ) {
+      return;
+    }
+    this.readyState = MockSocketEndpoint.CLOSING;
+    this.closeCode = code;
+    this.closeReason = reasonStr;
+    if (this.halfOpen || this.peer?.halfOpen) {
+      return;
+    }
+    return this.finalizeClose(code, reasonStr);
+  }
+
+  finalizeClose(code = this.closeCode ?? 1000, reason = this.closeReason ?? '') {
+    if (this.readyState === MockSocketEndpoint.CLOSED) return;
+    this.readyState = MockSocketEndpoint.CLOSED;
     this.closeCode = code;
     this.closeReason = reason;
-    if (this.peer && !this.peer.closed) {
-      this.peer.closed = true;
+    if (this.peer && this.peer.readyState !== MockSocketEndpoint.CLOSED) {
+      this.peer.readyState = MockSocketEndpoint.CLOSED;
       this.peer.closeCode = code;
       this.peer.closeReason = reason;
     }
-    if (this.onServerClose) {
-      return this.onServerClose(code, reason);
+    const cb = this.onServerClose ?? this.peer?.onServerClose ?? null;
+    if (cb) {
+      return cb(code, reason);
     }
   }
 }
@@ -117,7 +156,10 @@ function createRoomDoFixture(envOverrides = {}) {
       client.onServerMessage = async (payload) => {
         await roomDo.webSocketMessage(server, payload);
       };
+      let closeHandled = false;
       const handleClose = async () => {
+        if (closeHandled) return;
+        closeHandled = true;
         sockets.delete(server);
         socketTags.delete(server);
         await roomDo.webSocketClose(server);
@@ -554,6 +596,182 @@ test('SignalingRoomDO alarm cleans up expired rooms and unrecovered host disconn
     assert.equal(guestWs.sent.at(-1).code, 'P2P_ROOM_OFFLINE');
     assert.equal(guestWs.closed, true);
     assert.equal(doFixture.db.prepare('SELECT * FROM room_meta').all().length, 0);
+  } finally {
+    globalThis.WebSocketPair = prevWsPair;
+  }
+});
+
+test('SignalingRoomDO skips half-open CLOSING host and guest sockets across relays, grace alarms, and capacity checks (B3)', async () => {
+  const prevWsPair = globalThis.WebSocketPair;
+  globalThis.WebSocketPair = MockWebSocketPair;
+  try {
+    const h = createWorkerHarness();
+    const { roomCode, hostToken } = await (
+      await h.req('/api/p2p/rooms', { method: 'POST' })
+    ).json();
+    const doFixture = h.instances.get(roomCode);
+
+    // Host 1 connects and authenticates, then its TCP path stalls half-open
+    const hostWs1 = (
+      await h.req(`/ws/p2p/${roomCode}?role=host`, { headers: { Upgrade: 'websocket' } })
+    ).webSocket;
+    await hostWs1.send(JSON.stringify({ type: 'HOST_AUTH', roomCode, hostToken }));
+    assert.equal(hostWs1.sent.at(-1).type, 'HOST_READY');
+    hostWs1.halfOpen = true;
+
+    // Host 2 reconnects and authenticates while Host 1's server socket remains at index 0 in CLOSING (2)
+    h.advanceMs(5_000);
+    const hostWs2 = (
+      await h.req(`/ws/p2p/${roomCode}?role=host`, { headers: { Upgrade: 'websocket' } })
+    ).webSocket;
+    await hostWs2.send(JSON.stringify({ type: 'HOST_AUTH', roomCode, hostToken }));
+    assert.equal(hostWs2.sent.at(-1).type, 'HOST_READY');
+    assert.equal(hostWs1.peer.readyState, MockSocketEndpoint.CLOSING);
+    assert.throws(() => hostWs1.peer.serializeAttachment({ role: 'host' }), /non-open/);
+    assert.equal(hostWs1.peer.deserializeAttachment().authed, false);
+    assert.equal(doFixture.roomDo.ctx.getWebSockets('host')[0], hostWs1.peer);
+    assert.equal(doFixture.roomDo.ctx.getWebSockets('host').length, 2);
+
+    // Guest joins and sends GUEST_OFFER: must route to active Host 2, never swallowed by CLOSING Host 1
+    const guest1 = (
+      await h.req(`/ws/p2p/${roomCode}?role=guest`, { headers: { Upgrade: 'websocket' } })
+    ).webSocket;
+    await guest1.send(JSON.stringify({ type: 'GUEST_JOIN', roomCode }));
+    const join1 = guest1.sent.at(-1);
+    assert.equal(join1.type, 'GUEST_JOINED');
+    assert.equal(hostWs2.sent.at(-1).type, 'GUEST_JOINED');
+    assert.equal(hostWs2.sent.at(-1).peerId, join1.peerId);
+
+    await guest1.send(
+      JSON.stringify({ type: 'GUEST_OFFER', sdp: 'v=0\r\ns=reconnected-host\r\n' }),
+    );
+    assert.equal(hostWs2.sent.at(-1).type, 'GUEST_OFFER');
+    assert.equal(hostWs2.sent.at(-1).peerId, join1.peerId);
+
+    // Fill room to MAX_GUESTS_PER_ROOM, then half-open kick guest1 via PEER_LEAVE -> CLOSING guest must not block slot
+    const otherGuests = [];
+    for (let i = 1; i < MAX_GUESTS_PER_ROOM; i++) {
+      const res = await h.req(`/ws/p2p/${roomCode}?role=guest`, {
+        headers: { Upgrade: 'websocket' },
+      });
+      assert.equal(res.status, 101);
+      otherGuests.push(res.webSocket);
+    }
+    guest1.halfOpen = true;
+    await hostWs2.send(JSON.stringify({ type: 'PEER_LEAVE', peerId: join1.peerId }));
+    assert.equal(guest1.peer.readyState, MockSocketEndpoint.CLOSING);
+    assert.equal(doFixture.roomDo.ctx.getWebSockets('guest').length, MAX_GUESTS_PER_ROOM);
+
+    const replacementGuestRes = await h.req(`/ws/p2p/${roomCode}?role=guest`, {
+      headers: { Upgrade: 'websocket' },
+    });
+    assert.equal(replacementGuestRes.status, 101);
+
+    // Active Host 2 drops unexpectedly while Host 1 is STILL stuck in CLOSING -> must schedule 90s grace alarm
+    h.advanceMs(10_000);
+    const dropMs = START_MS + 15_000;
+    await hostWs2.close();
+    assert.equal(doFixture.getAlarm(), dropMs + HOST_RECONNECT_GRACE_MS);
+    const iceWhileOffline = await (await h.req(`/api/p2p/rooms/${roomCode}/ice`)).json();
+    assert.equal(iceWhileOffline.online, false);
+
+    // Host 3 reconnects within grace, then Host 1's delayed TCP close finally completes -> must NOT clobber Host 3's TTL alarm
+    h.advanceMs(20_000);
+    const reconnectMs = dropMs + 20_000;
+    const hostWs3 = (
+      await h.req(`/ws/p2p/${roomCode}?role=host`, { headers: { Upgrade: 'websocket' } })
+    ).webSocket;
+    await hostWs3.send(JSON.stringify({ type: 'HOST_AUTH', roomCode, hostToken }));
+    assert.equal(hostWs3.sent.at(-1).type, 'HOST_READY');
+    assert.equal(doFixture.getAlarm(), reconnectMs + ROOM_TTL_MS);
+
+    await hostWs1.peer.finalizeClose();
+    await guest1.peer.finalizeClose();
+    assert.equal(doFixture.getAlarm(), reconnectMs + ROOM_TTL_MS);
+    const metaAfterOldClose = doFixture.db
+      .prepare('SELECT host_connected FROM room_meta WHERE id = 1')
+      .get();
+    assert.equal(metaAfterOldClose.host_connected, 1);
+
+    // Half-open webSocketError on Host 3 leaves Host 3 in CLOSING with authed=false, and Host 4 can still authenticate
+    h.advanceMs(5_000);
+    const errorMs = reconnectMs + 5_000;
+    hostWs3.halfOpen = true;
+    await doFixture.roomDo.webSocketError(hostWs3.peer);
+    assert.equal(hostWs3.peer.readyState, MockSocketEndpoint.CLOSING);
+    assert.equal(hostWs3.peer.deserializeAttachment().authed, false);
+    assert.equal(doFixture.getAlarm(), errorMs + HOST_RECONNECT_GRACE_MS);
+
+    const hostWs4 = (
+      await h.req(`/ws/p2p/${roomCode}?role=host`, { headers: { Upgrade: 'websocket' } })
+    ).webSocket;
+    await hostWs4.send(JSON.stringify({ type: 'HOST_AUTH', roomCode, hostToken }));
+    assert.equal(hostWs4.sent.at(-1).type, 'HOST_READY');
+    await hostWs3.peer.finalizeClose();
+    assert.equal(doFixture.getAlarm(), errorMs + ROOM_TTL_MS);
+  } finally {
+    globalThis.WebSocketPair = prevWsPair;
+  }
+});
+
+test('HOST_CLOSE and safeCloseWs truncate >123 UTF-8 byte reasons on code-point boundaries and close all sockets (B12)', async () => {
+  // Verify MockSocketEndpoint strictly enforces RFC 6455 <= 123 UTF-8 byte close reason limit
+  assert.throws(
+    () => new MockSocketEndpoint().close(1000, 'a'.repeat(MAX_WS_CLOSE_REASON_BYTES + 1)),
+    SyntaxError,
+  );
+
+  // Verify safeCloseWs fallback when close(code, reason) throws for any reason
+  let bareCloseCode = null;
+  safeCloseWs(
+    {
+      close(code, reason) {
+        if (reason !== undefined) throw new Error('reject_reason');
+        bareCloseCode = code;
+      },
+    },
+    1000,
+    'custom_reason',
+  );
+  assert.equal(bareCloseCode, 1000);
+
+  const prevWsPair = globalThis.WebSocketPair;
+  globalThis.WebSocketPair = MockWebSocketPair;
+  try {
+    const h = createWorkerHarness();
+
+    for (const { reason, expectedCloseReason } of [
+      { reason: 'a'.repeat(128), expectedCloseReason: 'a'.repeat(123) },
+      { reason: '局'.repeat(60), expectedCloseReason: '局'.repeat(41) },
+      { reason: '🚀'.repeat(40), expectedCloseReason: '🚀'.repeat(30) },
+      { reason: '\uD800'.repeat(50), expectedCloseReason: '\uFFFD'.repeat(41) },
+      { reason: 'ok_\uD800_end', expectedCloseReason: 'ok_\uFFFD_end' },
+    ]) {
+      const { roomCode, hostToken } = await (
+        await h.req('/api/p2p/rooms', { method: 'POST' })
+      ).json();
+      const doFixture = h.instances.get(roomCode);
+
+      const hostWs = (
+        await h.req(`/ws/p2p/${roomCode}?role=host`, { headers: { Upgrade: 'websocket' } })
+      ).webSocket;
+      await hostWs.send(JSON.stringify({ type: 'HOST_AUTH', roomCode, hostToken }));
+      const guestWs = (
+        await h.req(`/ws/p2p/${roomCode}?role=guest`, { headers: { Upgrade: 'websocket' } })
+      ).webSocket;
+
+      await hostWs.send(JSON.stringify({ type: 'HOST_CLOSE', reason }));
+      assert.equal(guestWs.sent.at(-1).type, 'ROOM_CLOSED');
+      assert.equal(guestWs.sent.at(-1).code, 'HOST_CLOSED');
+      assert.equal(guestWs.sent.at(-1).reason, reason);
+      assert.equal(hostWs.closed, true);
+      assert.equal(guestWs.closed, true);
+      assert.equal(guestWs.closeReason, expectedCloseReason);
+      assert.ok(Buffer.byteLength(guestWs.closeReason, 'utf8') <= MAX_WS_CLOSE_REASON_BYTES);
+      assert.equal(doFixture.roomDo.ctx.getWebSockets().length, 0);
+      assert.equal(doFixture.getAlarm(), null);
+      assert.equal(doFixture.db.prepare('SELECT * FROM room_meta').all().length, 0);
+    }
   } finally {
     globalThis.WebSocketPair = prevWsPair;
   }

@@ -1,4 +1,8 @@
-import { getWorldMapNode, resolveWorldMapNavigationTarget } from '@monkeys-law/shared';
+import {
+  getWorldMapNode,
+  isP2pRoomCode,
+  resolveWorldMapNavigationTarget,
+} from '@monkeys-law/shared';
 import type {
   GamePhase,
   PackedPlayer,
@@ -96,6 +100,8 @@ function PveCampaignModalsInner({
     transport.abortMatch();
     onUpdateConfig?.({ matchMode: mode });
   };
+  const canLaunchTownDeck =
+    Boolean(onOpenDeckReplay) && (isP2pRoomCode(roomState.roomCode) ? isHost : canControlPve);
 
   return (
     <>
@@ -188,6 +194,7 @@ function PveCampaignModalsInner({
           localPlayerId={localPlayerId}
           localPackedPlayer={localPackedPlayer}
           canControlPve={canControlPve}
+          canLaunchDeck={canLaunchTownDeck}
           campaignProgress={campaignProgress}
           sketchBrawlMatches={sketchBrawlMatches}
           onEnterPvpMode={handleEnterPvpMode}

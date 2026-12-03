@@ -28,6 +28,7 @@ export interface HostP2pConnectParams {
   readonly roomCode: string;
   readonly fighterId?: FighterId;
   readonly participantRole?: ParticipantRole;
+  readonly deckId?: string;
   readonly bridge?: DesktopHostBridge;
 }
 
@@ -98,6 +99,7 @@ export function resolveConnectEndpoint(
   roomCode: string | null | undefined,
   config: TransportEndpointResolverConfig,
   hostBridge: DesktopHostBridge | null = null,
+  isReconnect = false,
 ): ResolvedTransportEndpoint {
   if (hostBridge) {
     return resolveHostP2pEndpoint(hostBridge, config.onP2pPathModeChange);
@@ -105,6 +107,7 @@ export function resolveConnectEndpoint(
   if (isP2pRoomCode(roomCode)) {
     const guestSocket = createWebRtcGuestSocket({
       roomCode: roomCode!,
+      ...(isReconnect ? { isReconnect: true } : {}),
       ...(config.signalingUrls !== undefined ? { signalingUrls: config.signalingUrls } : {}),
       ...(config.p2pFetchImpl !== undefined ? { fetchImpl: config.p2pFetchImpl } : {}),
       ...(config.p2pCreateSignalingWebSocket !== undefined

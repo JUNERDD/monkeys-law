@@ -1,4 +1,4 @@
-import { getCampaignMission } from '@monkeys-law/shared';
+import { getCampaignMission, isP2pRoomCode } from '@monkeys-law/shared';
 import type {
   CampaignMissionId,
   DifficultyLevel,
@@ -9,6 +9,7 @@ import type {
 } from '@monkeys-law/shared';
 import { isGameUiTarget } from '../../input/keyBindings.js';
 import { useEffect, useState } from 'react';
+import { resolveSignalingUrls } from '../../transport/webrtc/index.js';
 import { globalModalEscapeStack } from '../shared/modalStack.js';
 import { createInviteCopyController, useClipboardCopy } from '../shared/timeoutRegistry.js';
 import type { InviteCopyController } from '../shared/timeoutRegistry.js';
@@ -65,6 +66,7 @@ export function resolveEffectiveLobbyDrawer(
 export interface BuildLobbyInviteUrlOptions {
   readonly origin?: string;
   readonly spectate?: boolean;
+  readonly signalingUrls?: readonly string[] | string;
 }
 
 export function buildLobbyInviteUrl(
@@ -78,7 +80,11 @@ export function buildLobbyInviteUrl(
     (typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).get('spectate') === '1');
   const spectateQuery = spectate ? '?spectate=1' : '';
-  const rawOrigin = options.origin ?? (typeof window === 'undefined' ? '' : window.location.origin);
+  const fallbackOrigin = typeof window === 'undefined' ? '' : window.location.origin;
+  const defaultOrigin = isP2pRoomCode(normalizedCode)
+    ? (resolveSignalingUrls(options.signalingUrls)[0] ?? fallbackOrigin)
+    : fallbackOrigin;
+  const rawOrigin = options.origin ?? defaultOrigin;
   const cleanOrigin = rawOrigin === 'null' ? '' : rawOrigin.replace(/\/+$/, '');
   if (!cleanOrigin) {
     return normalizedCode;

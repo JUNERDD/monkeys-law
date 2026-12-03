@@ -309,6 +309,7 @@ export class GameTransport extends RoomClientCommands {
       roomCode,
       this.endpointConfig,
       this.hostP2pBridge,
+      isReconnect,
     );
     this.activeEndpoint = endpoint;
     if (endpoint.fetchOverride) {

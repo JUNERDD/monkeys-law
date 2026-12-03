@@ -1,12 +1,16 @@
+import { isP2pRoomCode } from '@monkeys-law/shared';
 import { useState } from 'react';
 import type { FormEvent, JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { VESPER_SKETCH_BRAWL_MATCHES_REQUIRED } from '../../storage.js';
 import { ArenaIcon } from '../icons.js';
+import { useP2pUiStatus } from '../lobby/p2pStatusStore.js';
 import { ModalFrame } from '../primitives.js';
 
 export interface RiftCrucibleGateModalProps {
   readonly isHost: boolean;
+  readonly isRoomHost?: boolean;
+  readonly canLaunchDeck?: boolean;
   readonly isLocalSolo?: boolean;
   readonly sketchBrawlMatches?: number;
   readonly onEnterPvpMode: (mode: 'standard' | 'sketch_brawl') => void;
@@ -15,8 +19,22 @@ export interface RiftCrucibleGateModalProps {
   readonly onClose: () => void;
 }
 
+function isCurrentRouteP2pRoom(): boolean {
+  if (typeof window === 'undefined') return false;
+  const pathname = window.location?.pathname ?? '';
+  const match = /^\/room\/([^/?#]+)/i.exec(pathname);
+  if (!match?.[1]) return false;
+  try {
+    return isP2pRoomCode(decodeURIComponent(match[1]));
+  } catch {
+    return false;
+  }
+}
+
 export function RiftCrucibleGateModal({
   isHost,
+  isRoomHost,
+  canLaunchDeck,
   isLocalSolo = false,
   sketchBrawlMatches = 0,
   onEnterPvpMode,
@@ -25,12 +43,25 @@ export function RiftCrucibleGateModal({
   onClose,
 }: RiftCrucibleGateModalProps): JSX.Element {
   const { messages } = useI18n();
+  const p2pStatus = useP2pUiStatus();
   const [deckInput, setDeckInput] = useState('');
   const text = messages.loreExpansion.riftGate;
+  const isWebRtcGuest = p2pStatus.pathMode === 'direct' || p2pStatus.pathMode === 'relay';
+  const isUnwiredRouteP2pGuest =
+    canLaunchDeck === undefined &&
+    isRoomHost === undefined &&
+    isCurrentRouteP2pRoom() &&
+    p2pStatus.pathMode !== 'host_local' &&
+    p2pStatus.hostedRoomCode === null;
+  const canSubmitDeck =
+    !isLocalSolo &&
+    !isWebRtcGuest &&
+    !isUnwiredRouteP2pGuest &&
+    (canLaunchDeck ?? isRoomHost ?? isHost);
 
   const handleDeckSubmit = (ev: FormEvent) => {
     ev.preventDefault();
-    if (isLocalSolo) return;
+    if (!canSubmitDeck) return;
     const cleaned =
       deckInput
         .trim()
@@ -138,7 +169,7 @@ export function RiftCrucibleGateModal({
             <input
               type="text"
               data-testid="rift-gate-deck-input"
-              disabled={isLocalSolo}
+              disabled={!canSubmitDeck}
               value={deckInput}
               onChange={(ev) => setDeckInput(ev.target.value)}
               placeholder={text.deckInputPlaceholder}
@@ -147,7 +178,7 @@ export function RiftCrucibleGateModal({
             <button
               type="submit"
               data-testid="rift-gate-deck-submit-btn"
-              disabled={isLocalSolo || deckInput.trim().length === 0}
+              disabled={!canSubmitDeck || deckInput.trim().length === 0}
               className="va-btn-brawler-gold inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-[12px] font-black disabled:cursor-default disabled:opacity-45"
             >
               <ArenaIcon name="chevronRight" size={14} />

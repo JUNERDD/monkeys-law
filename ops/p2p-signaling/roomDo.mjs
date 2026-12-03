@@ -16,7 +16,6 @@ export const P2P_PEER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 export const MAX_GUESTS_PER_ROOM = 16;
 export const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
 export const HOST_RECONNECT_GRACE_MS = 90 * 1000;
-
 const RATE_WINDOW_MS = 10_000;
 const GUEST_RATE_LIMIT = 120;
 const HOST_RATE_LIMIT = 600;
@@ -35,7 +34,6 @@ const wsUpgradeRes = (client) => {
     return { status: 101, ok: false, webSocket: client, headers: new Headers() };
   }
 };
-
 const sha256Bytes = async (text) =>
   new Uint8Array(await crypto.subtle.digest('SHA-256', textEncoder.encode(text)));
 
@@ -49,11 +47,18 @@ function constantTimeEqual(a, b) {
   return diff === 0;
 }
 
-const CREATE_SQL = `CREATE TABLE IF NOT EXISTS room_meta (
-  id INTEGER PRIMARY KEY CHECK (id = 1), room_code TEXT NOT NULL, host_token_hash TEXT NOT NULL,
-  created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
-  host_connected INTEGER NOT NULL DEFAULT 0, host_disconnected_at INTEGER
-)`;
+function revokeSocketAuth(ws) {
+  const att = ws.deserializeAttachment?.();
+  if (!att?.authed || !S.isSocketOpen(ws)) return;
+  try {
+    ws.serializeAttachment?.({ ...att, authed: false });
+  } catch {
+    // Ignore closing sockets that reject attachment writes.
+  }
+}
+
+const CREATE_SQL =
+  'CREATE TABLE IF NOT EXISTS room_meta (id INTEGER PRIMARY KEY CHECK (id = 1), room_code TEXT NOT NULL, host_token_hash TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, host_connected INTEGER NOT NULL DEFAULT 0, host_disconnected_at INTEGER)';
 const SELECT_SQL =
   'SELECT room_code, host_token_hash, created_at, expires_at, host_connected, host_disconnected_at FROM room_meta WHERE id = 1';
 const UPSERT_SQL =
@@ -63,9 +68,7 @@ export class SignalingRoomDO extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.rateWindows = new WeakMap();
-    ctx.blockConcurrencyWhile(async () => {
-      this.ctx.storage.sql.exec(CREATE_SQL);
-    });
+    ctx.blockConcurrencyWhile(async () => this.ctx.storage.sql.exec(CREATE_SQL));
   }
 
   now() {
@@ -83,7 +86,7 @@ export class SignalingRoomDO extends DurableObject {
 
   findSocket(tag, match, excludeWs = null) {
     for (const ws of this.ctx.getWebSockets(tag)) {
-      if (ws === excludeWs) continue;
+      if (ws === excludeWs || !S.isSocketOpen(ws)) continue;
       const att = ws.deserializeAttachment?.();
       if (att && match(att)) return ws;
     }
@@ -166,7 +169,7 @@ export class SignalingRoomDO extends DurableObject {
     if (role !== 'host' && role !== 'guest') return errRes(400, 'BAD_REQUEST', 'Invalid role.');
     if (role === 'guest') {
       if (!this.getHostSocket()) return errRes(404, 'P2P_ROOM_OFFLINE', 'Room host is offline.');
-      if (this.ctx.getWebSockets('guest').length >= MAX_GUESTS_PER_ROOM) {
+      if (this.ctx.getWebSockets('guest').filter(S.isSocketOpen).length >= MAX_GUESTS_PER_ROOM) {
         return errRes(409, 'ROOM_FULL', 'Maximum guest signaling capacity reached.');
       }
     }
@@ -222,7 +225,9 @@ export class SignalingRoomDO extends DurableObject {
       }
       ws.serializeAttachment({ ...att, authed: true });
       for (const prev of this.ctx.getWebSockets('host')) {
-        if (prev !== ws) S.safeCloseWs(prev, 1000, 'replaced_by_host_reconnect');
+        if (prev === ws) continue;
+        revokeSocketAuth(prev);
+        S.safeCloseWs(prev, 1000, 'replaced_by_host_reconnect');
       }
       const expiresAt = now + ROOM_TTL_MS;
       this.ctx.storage.sql.exec(
@@ -308,6 +313,7 @@ export class SignalingRoomDO extends DurableObject {
 
   async webSocketError(ws) {
     await this.webSocketClose(ws);
+    revokeSocketAuth(ws);
     S.safeCloseWs(ws, 1011, 'socket_error');
   }
 

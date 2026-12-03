@@ -1,4 +1,4 @@
-import { isPveMatchMode, isSketchBrawlMode } from '@monkeys-law/shared';
+import { isP2pRoomCode, isPveMatchMode, isSketchBrawlMode } from '@monkeys-law/shared';
 import type { PackedPlayer, RoomStatePayload, ServerSnapshot } from '@monkeys-law/shared';
 import { memo, useCallback, useMemo } from 'react';
 import type { JSX } from 'react';
@@ -243,6 +243,7 @@ export const ArenaModalsAndHud = memo(function ArenaModalsAndHud({
             activeRules={roomState.activeRules}
             isHost={isHost}
             isLocalSolo={isLocalSolo}
+            hideDeckShare={isP2pRoomCode(roomState.roomCode)}
             onSaveDeck={(roomId, matchId) => transport.saveDeckSnapshot(roomId, matchId)}
             onPlayAgain={(mode) => {
               transport.playAgain(mode);

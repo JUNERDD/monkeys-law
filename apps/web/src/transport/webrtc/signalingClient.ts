@@ -1,28 +1,34 @@
 import {
-  GetP2pIceResponseSchema,
   SignalingClientMessageSchema,
-  normalizeP2pRoomCode,
   parseSignalingServerMessage,
-  type IceServerConfig,
   type P2pSignalingErrorCode,
   type SignalingClientMessage,
   type SignalingServerMessage,
 } from '@monkeys-law/shared';
-import { ApiClientError, parseErrorResponse, resolveFetch, type FetchLike } from '../httpJson.js';
+import type { FetchLike } from '../httpJson.js';
 import {
   closeSocketQuietly,
   wrapBrowserWebSocket,
   type WebSocketFactory,
   type WebSocketLike,
 } from '../wsTypes.js';
-import { getDesktopHostSignalingUrls } from './desktopHostBridge.js';
+import { probeHostRoomExpired } from './signalingRestClient.js';
+
+export {
+  DEFAULT_SIGNALING_URL,
+  fetchGuestIceConfig,
+  probeHostRoomExpired,
+  resolveSignalingUrls,
+  toSignalingHttpOrigin,
+  toSignalingWsUrl,
+  type FetchGuestIceOptions,
+  type GuestIceConfigResult,
+} from './signalingRestClient.js';
 
 // ---------------------------------------------------------------------------
-// P2P Signaling REST & Reconnecting WebSocket Client (Independent Peer Lifetime)
+// Reconnecting P2P Signaling WebSocket Client (Independent Peer Lifetime)
 // ---------------------------------------------------------------------------
 
-export const DEFAULT_SIGNALING_URL = 'https://signal.monkeyslaw.cc';
-const DEFAULT_REST_TIMEOUT_MS = 8_000;
 const DEFAULT_WS_BASE_BACKOFF_MS = 500;
 const DEFAULT_WS_MAX_BACKOFF_MS = 15_000;
 const WS_OPEN = 1;
@@ -35,168 +41,19 @@ const TERMINAL_SIGNALING_ERRORS: ReadonlySet<P2pSignalingErrorCode> = new Set([
   'HOST_CLOSED',
 ]);
 
-const isLoopbackHost = (hostname: string): boolean =>
-  hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
-
-function normalizeOrigin(raw: string): string | null {
-  const trimmed = raw.trim().replace(/\/+$/, '');
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    const okProto =
-      parsed.protocol === 'https:' ||
-      (parsed.protocol === 'http:' && isLoopbackHost(parsed.hostname));
-    return okProto && !parsed.username && !parsed.password ? parsed.origin : null;
-  } catch {
-    return null;
-  }
-}
-
-function readViteSignalingEnv(): string | undefined {
-  const env = (import.meta as { readonly env?: Record<string, unknown> }).env;
-  return typeof env?.VITE_SIGNALING_URLS === 'string' && env.VITE_SIGNALING_URLS.trim()
-    ? env.VITE_SIGNALING_URLS
-    : undefined;
-}
-
-/** Resolves ordered signaling origins from options, desktop preload, `VITE_SIGNALING_URLS`, or default. */
-export function resolveSignalingUrls(configured?: readonly string[] | string): string[] {
-  const out: string[] = [];
-  const pushUnique = (candidate: string): void => {
-    const norm = normalizeOrigin(candidate);
-    if (norm && !out.includes(norm)) out.push(norm);
-  };
-  const collect = (items: readonly string[]): boolean => {
-    const before = out.length;
-    for (const item of items) if (typeof item === 'string') pushUnique(item);
-    return out.length > before;
-  };
-
-  let hadExplicit = false;
-  if (Array.isArray(configured) && configured.length > 0) {
-    hadExplicit = collect(configured);
-  } else if (typeof configured === 'string' && configured.trim()) {
-    hadExplicit = collect(configured.split(','));
-  } else {
-    const desktopUrls = getDesktopHostSignalingUrls();
-    if (desktopUrls.length > 0) {
-      hadExplicit = collect(desktopUrls);
-    }
-    if (!hadExplicit) {
-      const envRaw = readViteSignalingEnv();
-      if (envRaw) hadExplicit = collect(envRaw.split(','));
-    }
-  }
-
-  if (!hadExplicit || out.length === 0) {
-    pushUnique(DEFAULT_SIGNALING_URL);
-    if (
-      typeof window !== 'undefined' &&
-      window.location &&
-      isLoopbackHost(window.location.hostname)
-    ) {
-      pushUnique(window.location.origin);
-    }
-  }
-  return out;
-}
-
-export function toSignalingWsUrl(origin: string, roomCode: string, role: 'host' | 'guest'): string {
-  return `${origin.replace(/^http/i, 'ws').replace(/\/+$/, '')}/ws/p2p/${encodeURIComponent(roomCode)}?role=${role}`;
-}
-
-export interface FetchGuestIceOptions {
-  readonly signalingUrls?: readonly string[] | string;
-  readonly fetchImpl?: FetchLike;
-  readonly timeoutMs?: number;
-}
-
-export interface GuestIceConfigResult {
-  readonly roomCode: string;
-  readonly signalingOrigin: string;
-  readonly signalingWsUrl: string;
-  readonly online: true;
-  readonly iceServers: readonly IceServerConfig[];
-  readonly expiresAt?: number;
-}
-
-export async function fetchGuestIceConfig(
-  roomCode: string,
-  options: FetchGuestIceOptions = {},
-): Promise<GuestIceConfigResult> {
-  const normalizedCode = normalizeP2pRoomCode(roomCode);
-  if (!normalizedCode) throw new ApiClientError(400, 'BAD_REQUEST', 'Invalid P2P room code.');
-  const origins = resolveSignalingUrls(options.signalingUrls);
-  const fetchFn = resolveFetch(options.fetchImpl);
-  const timeoutMs = Math.max(100, options.timeoutMs ?? DEFAULT_REST_TIMEOUT_MS);
-
-  let offlineError: ApiClientError | null = null;
-  const failures: string[] = [];
-
-  for (const origin of origins) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const res = await fetchFn(
-        `${origin}/api/p2p/rooms/${encodeURIComponent(normalizedCode)}/ice`,
-        { method: 'GET', headers: { Accept: 'application/json' }, signal: controller.signal },
-      );
-      if (!res.ok) {
-        const apiErr = await parseErrorResponse(res);
-        if (
-          res.status === 404 ||
-          apiErr.code === 'P2P_ROOM_OFFLINE' ||
-          apiErr.code === 'ROOM_NOT_FOUND'
-        ) {
-          offlineError = new ApiClientError(404, 'P2P_ROOM_OFFLINE', apiErr.message);
-        } else {
-          failures.push(`${origin}: HTTP ${res.status} (${apiErr.code})`);
-        }
-        continue;
-      }
-      const parsed = GetP2pIceResponseSchema.safeParse(await res.json());
-      if (!parsed.success) {
-        failures.push(`${origin}: invalid ICE response payload`);
-        continue;
-      }
-      if (!parsed.data.online) {
-        offlineError = new ApiClientError(404, 'P2P_ROOM_OFFLINE', 'P2P room is offline.');
-        continue;
-      }
-      return {
-        roomCode: normalizedCode,
-        signalingOrigin: origin,
-        signalingWsUrl: toSignalingWsUrl(origin, normalizedCode, 'guest'),
-        online: true,
-        iceServers: parsed.data.iceServers,
-        ...(parsed.data.expiresAt !== undefined ? { expiresAt: parsed.data.expiresAt } : {}),
-      };
-    } catch (err) {
-      failures.push(`${origin}: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  if (offlineError) throw offlineError;
-  throw new ApiClientError(
-    503,
-    'P2P_SIGNALING_FAILED',
-    failures.length > 0 ? failures.join('; ') : 'Failed to reach P2P signaling service.',
-  );
-}
-
 export interface SignalingWsClientOptions {
   readonly role: 'host' | 'guest';
   readonly roomCode: string;
   readonly wsUrl: string;
   readonly hostToken?: string;
+  readonly fetchImpl?: FetchLike;
   readonly createWebSocket?: WebSocketFactory;
   readonly autoReconnect?: boolean;
   readonly baseBackoffMs?: number;
   readonly maxBackoffMs?: number;
   readonly onMessage?: (msg: SignalingServerMessage) => void;
   readonly onConnectionChange?: (connected: boolean) => void;
+  readonly onRoomExpired?: (reason: string) => void;
 }
 
 /** Reconnecting signaling WebSocket client that never closes active `RTCPeerConnection`s on drop. */
@@ -207,6 +64,7 @@ export class SignalingWsClient {
   private readonly maxBackoffMs: number;
   private ws: WebSocketLike | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private probeAbort: AbortController | null = null;
   private reconnectAttempt = 0;
   private connected = false;
   private stopped = false;
@@ -234,6 +92,7 @@ export class SignalingWsClient {
 
   send(msg: SignalingClientMessage): boolean {
     if (this.stopped || !this.ws || this.ws.readyState !== WS_OPEN) return false;
+    if (this.opts.role === 'host' && msg.type !== 'HOST_AUTH' && !this.connected) return false;
     const validated = SignalingClientMessageSchema.safeParse(msg);
     if (!validated.success) return false;
     try {
@@ -248,6 +107,7 @@ export class SignalingWsClient {
     if (sendFinalMessage && !this.stopped) this.send(sendFinalMessage);
     this.stopped = true;
     this.clearReconnectTimer();
+    this.abortExpiryProbe();
     const sock = this.ws;
     this.ws = null;
     closeSocketQuietly(sock);
@@ -267,6 +127,7 @@ export class SignalingWsClient {
       return;
     }
     this.ws = sock;
+    let authedThisSocket = false;
 
     sock.onopen = () => {
       if (this.ws !== sock || this.stopped) return;
@@ -287,15 +148,28 @@ export class SignalingWsClient {
       if (this.ws !== sock || this.stopped || typeof ev.data !== 'string') return;
       const parsed = parseSignalingServerMessage(ev.data);
       if (!parsed) return;
-      if (parsed.type === 'HOST_READY' || parsed.type === 'GUEST_JOINED') this.setConnected(true);
-      else if (
+      let hostTerminalErrorCode: P2pSignalingErrorCode | null = null;
+      if (parsed.type === 'HOST_READY' || parsed.type === 'GUEST_JOINED') {
+        authedThisSocket = true;
+        this.abortExpiryProbe();
+        this.setConnected(true);
+      } else if (
         parsed.type === 'ROOM_CLOSED' ||
-        (parsed.type === 'SIGNALING_ERROR' && TERMINAL_SIGNALING_ERRORS.has(parsed.code))
+        (parsed.type === 'SIGNALING_ERROR' && TERMINAL_SIGNALING_ERRORS.has(parsed.code)) ||
+        (this.opts.role === 'guest' && parsed.type === 'PEER_LEFT')
       ) {
         this.stopped = true;
         this.clearReconnectTimer();
+        this.abortExpiryProbe();
+        if (this.opts.role === 'host' && parsed.type === 'SIGNALING_ERROR') {
+          hostTerminalErrorCode = parsed.code;
+        }
       }
       this.opts.onMessage?.(parsed);
+      if (hostTerminalErrorCode !== null) {
+        this.setConnected(false);
+        this.opts.onRoomExpired?.(hostTerminalErrorCode);
+      }
     };
 
     sock.onerror = () => {};
@@ -303,8 +177,40 @@ export class SignalingWsClient {
       if (this.ws !== sock) return;
       this.ws = null;
       this.setConnected(false);
-      if (!this.stopped && (this.opts.autoReconnect ?? true)) this.scheduleReconnect();
+      if (this.stopped || !(this.opts.autoReconnect ?? true)) return;
+      this.scheduleReconnect();
+      if (this.opts.role === 'host' && !authedThisSocket) {
+        this.startHostExpiryProbe();
+      }
     };
+  }
+
+  private startHostExpiryProbe(): void {
+    if (this.stopped || this.probeAbort !== null) return;
+    const controller = new AbortController();
+    this.probeAbort = controller;
+    void probeHostRoomExpired(this.opts.wsUrl, this.opts.roomCode, {
+      ...(this.opts.fetchImpl ? { fetchImpl: this.opts.fetchImpl } : {}),
+      signal: controller.signal,
+    }).then((expired) => {
+      if (this.probeAbort === controller) this.probeAbort = null;
+      if (!expired || this.stopped || controller.signal.aborted) return;
+      this.stopped = true;
+      this.clearReconnectTimer();
+      const activeSock = this.ws;
+      this.ws = null;
+      closeSocketQuietly(activeSock);
+      this.setConnected(false);
+      this.opts.onRoomExpired?.('P2P_ROOM_OFFLINE');
+    });
+  }
+
+  private abortExpiryProbe(): void {
+    if (this.probeAbort !== null) {
+      const controller = this.probeAbort;
+      this.probeAbort = null;
+      controller.abort();
+    }
   }
 
   private scheduleReconnect(): void {

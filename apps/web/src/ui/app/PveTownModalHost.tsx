@@ -1,3 +1,4 @@
+import { isP2pRoomCode } from '@monkeys-law/shared';
 import type {
   AllTownNpcId,
   PackedPlayer,
@@ -24,6 +25,8 @@ export interface PveTownModalHostProps {
   readonly localPlayerId: string | null;
   readonly localPackedPlayer: PackedPlayer | null;
   readonly canControlPve: boolean;
+  readonly canLaunchDeck?: boolean;
+  readonly isRoomHost?: boolean;
   readonly campaignProgress: LocalCampaignProgress;
   readonly sketchBrawlMatches: number;
   readonly onEnterPvpMode: (mode: 'standard' | 'sketch_brawl') => void;
@@ -41,6 +44,8 @@ export function PveTownModalHost({
   localPlayerId,
   localPackedPlayer,
   canControlPve,
+  canLaunchDeck,
+  isRoomHost,
   campaignProgress,
   sketchBrawlMatches,
   onEnterPvpMode,
@@ -50,9 +55,20 @@ export function PveTownModalHost({
   inputMode,
   onWalkableTownDrawerOpenChange,
 }: PveTownModalHostProps): JSX.Element {
+  const isLocalSolo = typeof transport.isLocalSolo === 'function' && transport.isLocalSolo();
+  const transportPathMode = transport.getP2pPathMode?.() ?? null;
+  const sessionRoomCode = transport.getSessionInfo?.().roomCode ?? null;
+  const isP2pGuestSession =
+    transportPathMode === 'direct' ||
+    transportPathMode === 'relay' ||
+    (Boolean(sessionRoomCode && isP2pRoomCode(sessionRoomCode)) && isRoomHost === false);
+  const effectiveCanLaunchDeck =
+    !isLocalSolo && !isP2pGuestSession && (canLaunchDeck ?? isRoomHost ?? canControlPve);
+
   const sharedProps = {
     localPlayerId,
     isHost: canControlPve,
+    canLaunchDeck: effectiveCanLaunchDeck,
     sketchBrawlMatches,
     ...(campaignProgress.partyGold !== undefined
       ? { fallbackPartyGold: campaignProgress.partyGold }
@@ -124,11 +140,12 @@ export function PveTownModalHost({
       transport.buyShopItem(itemKind, itemId);
     },
     onEnterPvpMode,
-    onOpenDeckReplay,
+    onOpenDeckReplay: (deckId: string) => {
+      if (!effectiveCanLaunchDeck) return;
+      onOpenDeckReplay(deckId);
+    },
     onOpenCodex,
   };
-
-  const isLocalSolo = typeof transport.isLocalSolo === 'function' && transport.isLocalSolo();
 
   if (activePveState?.stageStyle === 'walkable_town') {
     return (

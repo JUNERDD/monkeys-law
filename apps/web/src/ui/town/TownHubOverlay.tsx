@@ -45,6 +45,7 @@ export interface TownHubOverlayProps {
   readonly pveState?: PackedPveState | null;
   readonly localPlayerId?: string | null;
   readonly isHost: boolean;
+  readonly canLaunchDeck?: boolean;
   readonly isLocalSolo?: boolean;
   readonly initialTab?: TownDistrictTab;
   readonly initialRiftGateOpen?: boolean;
@@ -96,6 +97,7 @@ function TownHubOverlayInner({
   pveState = null,
   localPlayerId = null,
   isHost,
+  canLaunchDeck,
   isLocalSolo = false,
   initialTab = 'npcs',
   initialRiftGateOpen = false,
@@ -310,6 +312,7 @@ function TownHubOverlayInner({
       {riftGateOpen && onEnterPvpMode && onOpenDeckReplay && (
         <RiftCrucibleGateModal
           isHost={isHost}
+          {...(canLaunchDeck !== undefined ? { canLaunchDeck } : {})}
           isLocalSolo={isLocalSolo}
           sketchBrawlMatches={sketchBrawlMatches}
           onEnterPvpMode={onEnterPvpMode}

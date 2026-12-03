@@ -38,6 +38,7 @@ export interface WalkableTownPropDrawerProps {
   readonly localPlayer?: PackedPlayer | null;
   readonly sketchBrawlMatches?: number;
   readonly isHost: boolean;
+  readonly canLaunchDeck?: boolean;
   readonly isLocalSolo?: boolean;
   readonly onOrderMeal: (buffId: PveTownBuffId) => void;
   readonly onAcceptBounty: (bountyId: PveBountyId) => void;
@@ -71,6 +72,7 @@ export function WalkableTownPropDrawer({
   localPlayer,
   sketchBrawlMatches = 0,
   isHost,
+  canLaunchDeck,
   isLocalSolo = false,
   onOrderMeal,
   onAcceptBounty,
@@ -106,6 +108,7 @@ export function WalkableTownPropDrawer({
     return (
       <RiftCrucibleGateModal
         isHost={isHost}
+        {...(canLaunchDeck !== undefined ? { canLaunchDeck } : {})}
         isLocalSolo={isLocalSolo}
         sketchBrawlMatches={sketchBrawlMatches}
         onEnterPvpMode={onEnterPvpMode}

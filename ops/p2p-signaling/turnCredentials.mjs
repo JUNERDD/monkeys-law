@@ -13,6 +13,7 @@ export const DEFAULT_TURN_TTL_SEC = 6 * 60 * 60; // 6 hours
 export const MAX_SDP_CHARS = 12_288;
 export const MAX_ICE_CANDIDATE_CHARS = 1_024;
 export const MAX_PAYLOAD_BYTES = 16_384;
+export const MAX_WS_CLOSE_REASON_BYTES = 123;
 
 const STUN_URL_RE = /^stuns?:[^\s]+$/i;
 const TURN_URL_RE = /^turns?:[^\s]+$/i;
@@ -141,11 +142,33 @@ export function sendWsJson(ws, payload) {
 export const sendWsError = (ws, code, message) =>
   sendWsJson(ws, { type: 'SIGNALING_ERROR', code, message });
 
+export const isSocketOpen = (ws) => Boolean(ws) && (ws.readyState ?? 1) === 1;
+
+export function truncateWsCloseReason(reason, maxBytes = MAX_WS_CLOSE_REASON_BYTES) {
+  if (typeof reason !== 'string' || reason.length === 0) return '';
+  const wellFormed = typeof reason.toWellFormed === 'function' ? reason.toWellFormed() : reason;
+  if (utf8ByteLength(wellFormed) <= maxBytes) return wellFormed;
+  const parts = [];
+  let used = 0;
+  for (const ch of wellFormed) {
+    const bytes = utf8ByteLength(ch);
+    if (used + bytes > maxBytes) break;
+    parts.push(ch);
+    used += bytes;
+  }
+  return parts.join('');
+}
+
 export function safeCloseWs(ws, code = 1000, reason = 'closed') {
+  const truncated = truncateWsCloseReason(typeof reason === 'string' ? reason : 'closed');
   try {
-    ws.close(code, reason);
+    ws.close(code, truncated);
   } catch {
-    // Socket already closed.
+    try {
+      ws.close(code);
+    } catch {
+      // Socket already closed.
+    }
   }
 }
 

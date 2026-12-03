@@ -6,7 +6,7 @@ import { startUpdateChecks } from './desktopUpdates.mjs';
 import { installMac } from './installMac.mjs';
 import { installPackage } from './installPackage.mjs';
 
-export function enableDesktopUpdates(target, gameOrigins) {
+export function enableDesktopUpdates(target, gameOrigins, hooks = {}) {
   function isInstalledDocument(contents, url) {
     const origin = gameOrigins.get(contents);
     return origin && URL.canParse(url) && isGameDocument(new URL(url), origin);
@@ -33,7 +33,14 @@ export function enableDesktopUpdates(target, gameOrigins) {
     directory: path.join(app.getPath('userData'), 'desktop-updates'),
     request: (url, options) => net.fetch(url, options),
     install: (verified) => {
-      const options = { ...verified, executable: process.execPath, quit: () => app.quit() };
+      const options = {
+        ...verified,
+        executable: process.execPath,
+        quit: () => {
+          hooks.onInstallStart?.();
+          app.quit();
+        },
+      };
       const result =
         target.platform === 'darwin'
           ? installMac(options)
@@ -43,6 +50,7 @@ export function enableDesktopUpdates(target, gameOrigins) {
               relaunch: () => app.relaunch(),
             });
       return result.catch((error) => {
+        hooks.onInstallAbort?.();
         if (error?.code !== 'UPDATE_CANCELLED')
           console.warn('Desktop update installation failed.', error.message);
         throw error;

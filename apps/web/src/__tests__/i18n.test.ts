@@ -581,6 +581,7 @@ describe('i18n server/engine dynamic text localization', () => {
       'INVALID_JSON',
       'PAYLOAD_TOO_LARGE',
       'BODY_TOO_LARGE',
+      'HOST_UNAVAILABLE',
     ] as const;
 
     for (const code of allErrorCodes) {
@@ -685,6 +686,19 @@ describe('i18n server/engine dynamic text localization', () => {
       expect(zhLocalized).not.toContain('已断开连接（');
       expect(zhLocalized).toMatch(/[\u3400-\u9fff]/);
     }
+    const lowerHostClosedInfo = {
+      code: 1000,
+      reason: 'host_closed',
+      replaced: false,
+      message: 'Disconnected (host_closed).',
+    };
+    const enLowerHostClosed = localizeTerminalDisconnect(lowerHostClosedInfo, 'en');
+    const zhLowerHostClosed = localizeTerminalDisconnect(lowerHostClosedInfo, 'zh-CN');
+    expect(enLowerHostClosed).not.toContain('host_closed');
+    expect(enLowerHostClosed).not.toContain('Disconnected (');
+    expect(zhLowerHostClosed).not.toContain('host_closed');
+    expect(zhLowerHostClosed).not.toContain('已断开连接（');
+    expect(zhLowerHostClosed).toMatch(/[\u3400-\u9fff]/);
     expect(localizeServerError('ROOM_NOT_FOUND', 'Room "ABCD12" was not found.', 'zh-CN')).toBe(
       '未找到房间“ABCD12”。',
     );

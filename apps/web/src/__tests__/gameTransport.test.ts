@@ -1987,4 +1987,72 @@ describe('GameTransport & REST BYOK/Deck helpers', () => {
     expect(transport.getPacketLossPct()).toBe(28.6);
     transport.disconnect();
   });
+
+  it('routes RoomRestClient.createRoom strictly to central fetchImpl even while P2P rest override is active (B5)', async () => {
+    const centralCalls: Array<{ url: string; method?: string }> = [];
+    const centralFetch: FetchLike = async (url, init) => {
+      centralCalls.push({ url, ...(init?.method ? { method: init.method } : {}) });
+      return new Response(
+        JSON.stringify({
+          roomCode: 'CENT99',
+          roomId: 'room_central_99',
+        }),
+        { status: 201, headers: { 'Content-Type': 'application/json' } },
+      );
+    };
+
+    const localRestSpy = vi.fn(async () => ({
+      status: 403,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Host local REST blocked' } }),
+    }));
+    const transport = new GameTransport(
+      {},
+      {
+        apiBaseUrl: 'https://central.example',
+        fetchImpl: centralFetch,
+        storage: null,
+        p2pSignalingUrls: ['https://signal.example'],
+        p2pFetchImpl: (_url, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener(
+              'abort',
+              () => reject(new DOMException('Aborted', 'AbortError')),
+              { once: true },
+            );
+          }),
+      },
+    );
+
+    // 1. While connected to a desktop host P2P bridge (active restFetchOverride), createRoom still hits central server
+    transport.connectHostP2p({
+      playerName: 'Host',
+      roomCode: 'P2P-8F3K9A',
+      bridge: {
+        isAvailable: true,
+        startHostSession: vi.fn(),
+        stopHostSession: vi.fn(async () => {}),
+        setActiveGuestCount: vi.fn(),
+        openPeerSocket: vi.fn(async () => {}),
+        sendPeerFrame: vi.fn(),
+        closePeerSocket: vi.fn(),
+        onPeerEvent: () => () => {},
+        requestLocalRest: localRestSpy,
+      },
+    });
+    const createdFromHost = await transport.createRoom({ playerName: 'Host' });
+    expect(createdFromHost.roomCode).toBe('CENT99');
+    expect(localRestSpy).not.toHaveBeenCalled();
+
+    // 2. While connecting/reconnecting to a P2P guest room (webrtcGuestFetch override active), createRoom still hits central server
+    transport.connect({ playerName: 'Guest', roomCode: 'P2P-8F3K9A' });
+    const createdFromGuest = await transport.createRoom({ playerName: 'Guest' });
+    expect(createdFromGuest.roomCode).toBe('CENT99');
+    expect(centralCalls).toEqual([
+      { url: 'https://central.example/api/rooms', method: 'POST' },
+      { url: 'https://central.example/api/rooms', method: 'POST' },
+    ]);
+
+    transport.disconnect();
+  });
 });

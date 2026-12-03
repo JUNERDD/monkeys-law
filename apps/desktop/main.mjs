@@ -114,7 +114,12 @@ if (!app.requestSingleInstanceLock()) {
     desktopHost = enableDesktopHost(gameOrigins, {
       signalingOrigins: configuredSignalingOrigins,
     });
-    if (updateTarget) enableDesktopUpdates(updateTarget, gameOrigins);
+    if (updateTarget) {
+      enableDesktopUpdates(updateTarget, gameOrigins, {
+        onInstallStart: () => desktopHost?.markInstallingUpdate(true),
+        onInstallAbort: () => desktopHost?.markInstallingUpdate(false),
+      });
+    }
     // Keep native editing shortcuts for room codes, names and wish text.
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([

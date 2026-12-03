@@ -23,6 +23,7 @@ export const EN_P2P_HOST_MESSAGES: P2pHostMessages = {
     statusGuestRelay: 'TURN Relay',
     statusGuestConnecting: 'P2P Linking',
     statusSignalingReconnecting: 'Signaling reconnecting…',
+    statusSignalingExpired: 'Room code expired — recreate room for new players',
     statusBadgeAria: 'P2P connection status',
     copyRoomCodeAria: 'Copy P2P room code',
     copyRoomCode: 'Copy Code',

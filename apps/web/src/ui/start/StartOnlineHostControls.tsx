@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { ArenaIcon } from '../icons.js';
+import { buildLobbyInviteUrl } from '../lobby/useLobbyController.js';
 import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { useClipboardCopy } from '../shared/timeoutRegistry.js';
 import { StartNetworkModeSwitch } from './StartNetworkModeSwitch.js';
@@ -18,9 +19,10 @@ export interface StartOnlineHostControlsProps {
 }
 
 export function buildSpectatorShareUrl(roomCode: string, origin?: string): string {
-  const safeCode = encodeURIComponent(roomCode.trim().toUpperCase());
-  const baseOrigin = origin ?? (typeof window === 'undefined' ? '' : window.location.origin);
-  return `${baseOrigin}/room/${safeCode}?spectate=1`;
+  return buildLobbyInviteUrl(roomCode, {
+    ...(origin !== undefined ? { origin } : {}),
+    spectate: true,
+  });
 }
 
 export function StartOnlineHostControls({

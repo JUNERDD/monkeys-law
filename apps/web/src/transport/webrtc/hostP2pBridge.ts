@@ -1,9 +1,11 @@
 import { P2P_SIGNALING_MAX_GUESTS } from '@monkeys-law/shared';
 import type { P2pIceCandidatePayload, SignalingServerMessage } from '@monkeys-law/shared';
+import type { FetchLike } from '../httpJson.js';
 import * as Ws from '../wsTypes.js';
 import * as Bridge from './desktopHostBridge.js';
-import { HostDualChannelTracker, createDualDataChannels } from './dualChannelCodec.js';
+import { createDualDataChannels } from './dualChannelCodec.js';
 import type { P2pRestRpcRequest } from './dualChannelCodec.js';
+import { createHostGuestPeerRecord, type HostGuestPeer } from './hostP2pBridgeHelpers.js';
 import { SignalingWsClient } from './signalingClient.js';
 import { encodeHostRpcError, executeHostGuestRestRpc } from './webrtcGuestFetch.js';
 
@@ -20,35 +22,12 @@ export type { HostP2pBridgeStats } from './desktopHostBridge.js';
 export interface HostP2pBridgeOptions {
   readonly bridge: Bridge.DesktopHostBridge;
   readonly session: Bridge.DesktopHostSessionInfo;
+  readonly fetchImpl?: FetchLike;
   readonly createWebSocket?: Ws.WebSocketFactory;
   readonly createPeerConnection?: Ws.PeerConnectionFactory;
   readonly maxPeers?: number;
   readonly maxBufferedBytes?: number;
 }
-
-interface HostGuestPeer {
-  readonly peerId: string;
-  readonly slot: Bridge.DesktopHostPeerSlot;
-  readonly pc: Ws.RtcPeerConnectionLike;
-  readonly reliableCh: Ws.RtcDataChannelLike;
-  readonly unreliableCh: Ws.RtcDataChannelLike;
-  readonly tracker: HostDualChannelTracker;
-  connected: boolean;
-  localOpen: boolean;
-  remoteDescSet: boolean;
-  pathType: Ws.P2pPathType;
-  lastInputSeq: number;
-  inflightRpcs: number;
-  iceGraceTimer: ReturnType<typeof setTimeout> | null;
-  readonly pendingIce: P2pIceCandidatePayload[];
-  readonly pendingLocal: Array<string | Uint8Array>;
-}
-
-const sameStats = (a: Bridge.HostP2pBridgeStats, b: Bridge.HostP2pBridgeStats): boolean =>
-  a.connectedGuests === b.connectedGuests &&
-  a.directCount === b.directCount &&
-  a.relayCount === b.relayCount &&
-  a.signalingConnected === b.signalingConnected;
 
 export class HostP2pBridgeController {
   private readonly opts: HostP2pBridgeOptions;
@@ -62,9 +41,10 @@ export class HostP2pBridgeController {
   private signaling: SignalingWsClient | null = null;
   private unsubscribeBridge: (() => void) | null = null;
   private signalingConnected = false;
+  private signalingExpired = false;
   private started = false;
   private stopped = false;
-  private lastStats = Bridge.computeHostBridgeStats([], false);
+  private lastStats = Bridge.computeHostBridgeStats([], false, false);
 
   constructor(options: HostP2pBridgeOptions) {
     this.opts = options;
@@ -79,6 +59,7 @@ export class HostP2pBridgeController {
     if (this.started) return;
     this.started = true;
     this.stopped = false;
+    this.signalingExpired = false;
     this.unsubscribeBridge = this.opts.bridge.onPeerEvent((ev) => this.handleLocalEvent(ev));
     const { roomCode, signalingWsUrl, hostToken } = this.opts.session;
     this.signaling = new SignalingWsClient({
@@ -86,6 +67,7 @@ export class HostP2pBridgeController {
       roomCode,
       wsUrl: signalingWsUrl,
       hostToken,
+      ...(this.opts.fetchImpl ? { fetchImpl: this.opts.fetchImpl } : {}),
       ...(this.opts.createWebSocket ? { createWebSocket: this.opts.createWebSocket } : {}),
       autoReconnect: true,
       onMessage: (msg) => this.handleSignaling(msg),
@@ -93,6 +75,7 @@ export class HostP2pBridgeController {
         this.signalingConnected = c;
         this.syncStats();
       },
+      onRoomExpired: () => this.handleSignalingExpired(),
     });
     this.signaling.start();
   }
@@ -107,16 +90,32 @@ export class HostP2pBridgeController {
     this.preOfferIce.clear();
     for (const peerId of this.peersById.keys()) this.removePeer(peerId, 1000, reason);
     this.signalingConnected = false;
+    this.signalingExpired = false;
     this.opts.bridge.setActiveGuestCount(0);
     this.syncStats();
   }
 
   getStats = (): Bridge.HostP2pBridgeStats =>
-    Bridge.computeHostBridgeStats(this.peersById.values(), this.signalingConnected);
+    Bridge.computeHostBridgeStats(
+      this.peersById.values(),
+      this.signalingConnected,
+      this.signalingExpired,
+    );
 
   onStatsChange(cb: (stats: Bridge.HostP2pBridgeStats) => void): () => void {
     this.statsListeners.add(cb);
     return () => this.statsListeners.delete(cb);
+  }
+
+  private handleSignalingExpired(): void {
+    if (this.stopped || this.signalingExpired) return;
+    this.signalingExpired = true;
+    const sig = this.signaling;
+    this.signaling = null;
+    sig?.close();
+    this.signalingConnected = false;
+    this.preOfferIce.clear();
+    this.syncStats();
   }
 
   private isLive = (peer: HostGuestPeer): boolean =>
@@ -148,7 +147,7 @@ export class HostP2pBridgeController {
       if (peer && (msg.reason === 'peer_leave' || !peer.connected)) {
         this.removePeer(msg.peerId, 1000, msg.reason ?? 'peer_left');
       }
-    } else if (msg.type === 'ROOM_CLOSED') this.stop(msg.reason ?? 'room_closed');
+    } else if (msg.type === 'ROOM_CLOSED') this.handleSignalingExpired();
   }
 
   private async handleGuestOffer(peerId: string, sdp: string): Promise<void> {
@@ -182,23 +181,7 @@ export class HostP2pBridgeController {
     const earlyIce = this.preOfferIce.get(peerId) ?? [];
     this.preOfferIce.delete(peerId);
 
-    const peer: HostGuestPeer = {
-      peerId,
-      slot,
-      pc,
-      reliableCh,
-      unreliableCh,
-      tracker: new HostDualChannelTracker(),
-      connected: false,
-      localOpen: false,
-      remoteDescSet: false,
-      pathType: 'unknown',
-      lastInputSeq: 0,
-      inflightRpcs: 0,
-      iceGraceTimer: null,
-      pendingIce: [...earlyIce],
-      pendingLocal: [],
-    };
+    const peer = createHostGuestPeerRecord(peerId, slot, pc, reliableCh, unreliableCh, earlyIce);
     this.peersById.set(peerId, peer);
     this.peersBySlot.set(slot, peer);
 
@@ -237,6 +220,7 @@ export class HostP2pBridgeController {
       peer.connected = true;
       refreshPath();
       this.syncStats();
+      peer.localRequested = true;
       void this.opts.bridge.openPeerSocket(slot).then(
         () => {
           if (!this.isLive(peer)) return;
@@ -293,7 +277,7 @@ export class HostP2pBridgeController {
   private handleLocalEvent(ev: Bridge.DesktopHostPeerEvent): void {
     if (this.stopped || ev.peerSlot === 'host') return;
     const peer = this.peersBySlot.get(ev.peerSlot as Bridge.DesktopHostPeerSlot);
-    if (!peer) return;
+    if (!peer || !peer.localRequested) return;
     if (ev.kind === 'open') {
       peer.localOpen = true;
       this.flushLocal(peer);
@@ -321,7 +305,7 @@ export class HostP2pBridgeController {
     this.clearIceGrace(peer);
     this.peersById.delete(peerId);
     this.peersBySlot.delete(peer.slot);
-    peer.connected = peer.localOpen = false;
+    peer.connected = peer.localRequested = peer.localOpen = false;
     peer.pendingLocal.length = 0;
     Ws.closePeerConnectionResources(peer.pc, [peer.reliableCh, peer.unreliableCh]);
     try {
@@ -337,7 +321,7 @@ export class HostP2pBridgeController {
     if (next.connectedGuests !== this.lastStats.connectedGuests) {
       this.opts.bridge.setActiveGuestCount(next.connectedGuests);
     }
-    if (!sameStats(next, this.lastStats)) {
+    if (!Bridge.sameHostBridgeStats(next, this.lastStats)) {
       this.lastStats = next;
       for (const listener of this.statsListeners) listener(next);
     }

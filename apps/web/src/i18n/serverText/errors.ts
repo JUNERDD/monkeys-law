@@ -67,6 +67,7 @@ const EN_ERROR_BY_CODE: Readonly<Record<string, string>> = {
   P2P_ICE_FAILED:
     'Direct P2P connection failed due to a strict NAT or firewall. Retry or configure a TURN relay.',
   HOST_CLOSED: 'The room host ended this P2P session.',
+  HOST_UNAVAILABLE: 'Local P2P host server is unavailable. Please try again.',
 };
 
 const ZH_ERROR_BY_CODE: Readonly<Record<string, string>> = {
@@ -122,6 +123,7 @@ const ZH_ERROR_BY_CODE: Readonly<Record<string, string>> = {
   P2P_ICE_FAILED:
     'P2P 直连握手失败（可能处于严格对称型 NAT 或防火墙环境），请重试或检查 TURN 中继配置。',
   HOST_CLOSED: '房主已关闭本次 P2P 房间会话。',
+  HOST_UNAVAILABLE: '本地 P2P 房主服务当前不可用，请重试。',
 };
 
 function localizeInvalidRequestZh(message: string): string {

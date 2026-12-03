@@ -224,7 +224,9 @@ export function createPeerSocketBridge({ getWsUrl, getActiveRoomCode, emitEvent 
     if (!isValidPeerSlot(peerSlot)) return;
     const entry = peerSockets.get(peerSlot);
     if (!entry) return;
+    entry.superseded = true;
     peerSockets.delete(peerSlot);
+    entry.abortOpen?.(normalizeCloseCode(code), normalizeCloseReason(reason));
     safeCloseSocket(entry.ws, code, reason);
   }
 

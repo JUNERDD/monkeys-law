@@ -21,6 +21,7 @@ export const ZH_CN_P2P_HOST_MESSAGES: P2pHostMessages = {
     statusGuestRelay: '中继连接',
     statusGuestConnecting: 'P2P 连接中',
     statusSignalingReconnecting: '信令重连中…',
+    statusSignalingExpired: '房间码已过期（新玩家需重开房间加入）',
     statusBadgeAria: 'P2P 连接状态',
     copyRoomCodeAria: '复制 P2P 房间号',
     copyRoomCode: '复制房号',

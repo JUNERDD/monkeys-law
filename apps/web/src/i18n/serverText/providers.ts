@@ -45,7 +45,7 @@ export function localizeLlmNotice(notice: string, locale: Locale): string {
 
 export function localizeTerminalDisconnect(info: TerminalDisconnectInfo, locale: Locale): string {
   if (!info.replaced) {
-    const reasonCode = info.reason?.trim();
+    const reasonCode = info.reason?.trim().toUpperCase();
     if (reasonCode && TERMINAL_REASON_ERROR_CODES.has(reasonCode)) {
       return localizeServerError(reasonCode, '', locale);
     }

@@ -37,6 +37,7 @@ const HOST_ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', '
 const MAX_GUEST_REST_BODY_BYTES = 16 * 1024;
 const MAX_HOST_REST_BODY_BYTES = 64 * 1024;
 const MAX_LOCAL_REST_RESPONSE_BYTES = 256 * 1024;
+export const LOCAL_REST_TIMEOUT_MS = 15_000;
 
 export const FORBIDDEN_GUEST_REST_RESPONSE = Object.freeze({
   status: 403,
@@ -189,19 +190,33 @@ export async function executeLocalRestRequest({ baseUrl, peerSlot, req, fetchImp
   }
 
   const targetUrl = new URL(access.pathWithSearch, baseUrl);
-  const response = await fetchImpl(targetUrl, {
-    method: access.method,
-    headers: {
-      ...access.headers,
-      'x-forwarded-for': syntheticIp,
-      'x-forwarded-proto': 'https',
-    },
-    ...(hasBody ? { body: req.body } : {}),
-    redirect: 'error',
-    signal: AbortSignal.timeout(10_000),
-  });
-
-  const body = await response.text();
+  let response;
+  let body;
+  try {
+    response = await fetchImpl(targetUrl, {
+      method: access.method,
+      headers: {
+        ...access.headers,
+        'x-forwarded-for': syntheticIp,
+        'x-forwarded-proto': 'https',
+      },
+      ...(hasBody ? { body: req.body } : {}),
+      redirect: 'error',
+      signal: AbortSignal.timeout(LOCAL_REST_TIMEOUT_MS),
+    });
+    body = await response.text();
+  } catch (error) {
+    const isTimeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+    return {
+      status: isTimeout ? 504 : 502,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        error: isTimeout
+          ? { code: 'TIMEOUT', message: 'Local host request timed out.' }
+          : { code: 'HOST_UNAVAILABLE', message: 'Local host server request failed.' },
+      }),
+    };
+  }
   if (Buffer.byteLength(body, 'utf8') > MAX_LOCAL_REST_RESPONSE_BYTES) {
     return {
       status: 502,

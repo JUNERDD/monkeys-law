@@ -529,6 +529,7 @@ describe('WebRTC Dual-Channel P2P Transport End-to-End Integration', () => {
       directCount: 1,
       relayCount: 0,
       signalingConnected: true,
+      signalingExpired: false,
     });
     expect(hostStatsHistory.at(-1)?.connectedGuests).toBe(1);
 
@@ -626,6 +627,7 @@ describe('WebRTC Dual-Channel P2P Transport End-to-End Integration', () => {
       directCount: 1,
       relayCount: 1,
       signalingConnected: true,
+      signalingExpired: false,
     });
 
     guestTransport.disconnect();
@@ -1313,5 +1315,770 @@ describe('WebRTC Dual-Channel P2P Transport End-to-End Integration', () => {
     expect(resolveSignalingUrls(['https://explicit.example.com'])).toEqual([
       'https://explicit.example.com',
     ]);
+  });
+
+  it('retries P2P guest reconnects across transient 200 online:false, 503, and pre-open ICE failures while preserving reconnectToken, and terminates on 404 (B1)', async () => {
+    vi.useFakeTimers();
+    const roomCode = 'P2P-REC22A';
+    const env = createMockSignalingEnv(roomCode);
+    const localHost = createFakeDesktopBridge();
+    const hostBridge = new HostP2pBridgeController({
+      bridge: localHost.bridge,
+      session: {
+        roomCode,
+        roomId: 'room_rec',
+        signalingWsUrl: `wss://signal.monkeyslaw.cc/ws/p2p/${roomCode}?role=host`,
+        hostToken: 'host_token_secret_rec_123456',
+        iceServers: [],
+      },
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createHostPc,
+    });
+    hostBridge.start();
+
+    let iceMode: 'online' | 'reconnecting' | '503' | '404' = 'online';
+    const dynamicFetchIce = async (): Promise<Response> => {
+      if (iceMode === 'reconnecting') {
+        return new Response(JSON.stringify({ roomCode, online: false, iceServers: [] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (iceMode === '503') {
+        return new Response(JSON.stringify({ error: { code: 'UNAVAILABLE', message: 'blip' } }), {
+          status: 503,
+        });
+      }
+      if (iceMode === '404') {
+        return new Response(
+          JSON.stringify({ error: { code: 'P2P_ROOM_OFFLINE', message: 'deleted' } }),
+          { status: 404 },
+        );
+      }
+      return env.fetchIce();
+    };
+
+    // 1. Initial join against 200 { online: false } still fails immediately with terminal 4004 P2P_ROOM_OFFLINE
+    iceMode = 'reconnecting';
+    const initialTerminals: Array<{ code?: number; reason?: string }> = [];
+    const initialGuest = new GameTransport(
+      {
+        onTerminalDisconnect: (info) =>
+          initialTerminals.push({
+            ...(info.code !== undefined ? { code: info.code } : {}),
+            ...(info.reason !== undefined ? { reason: info.reason } : {}),
+          }),
+      },
+      {
+        storage: null,
+        p2pSignalingUrls: ['https://signal.monkeyslaw.cc'],
+        p2pFetchImpl: dynamicFetchIce,
+        p2pCreateSignalingWebSocket: env.createWebSocket,
+        p2pCreatePeerConnection: env.createGuestPc,
+      },
+    );
+    initialGuest.connect({ playerName: 'InitOffline', roomCode });
+    await flushAsync(24);
+    expect(initialTerminals).toEqual([{ code: 4004, reason: 'P2P_ROOM_OFFLINE' }]);
+    expect(initialGuest.getConnectionState()).toBe('disconnected');
+
+    // 2. Connect normally and receive WELCOME with reconnectToken
+    iceMode = 'online';
+    const reconnectTerminals: Array<{ code?: number; reason?: string }> = [];
+    const guest = new GameTransport(
+      {
+        onTerminalDisconnect: (info) =>
+          reconnectTerminals.push({
+            ...(info.code !== undefined ? { code: info.code } : {}),
+            ...(info.reason !== undefined ? { reason: info.reason } : {}),
+          }),
+      },
+      {
+        storage: null,
+        baseBackoffMs: 100,
+        maxBackoffMs: 200,
+        heartbeatIntervalMs: 60_000,
+        heartbeatTimeoutMs: 60_000,
+        p2pSignalingUrls: ['https://signal.monkeyslaw.cc'],
+        p2pFetchImpl: dynamicFetchIce,
+        p2pCreateSignalingWebSocket: env.createWebSocket,
+        p2pCreatePeerConnection: env.createGuestPc,
+      },
+    );
+    guest.connect({ playerName: 'RetryGuest', roomCode });
+    await flushAsync(24);
+    localHost.emit({
+      peerSlot: 'guest-1',
+      kind: 'message',
+      data: JSON.stringify({
+        type: 'WELCOME',
+        playerId: 'p_retry',
+        reconnectToken: 'tok_retry_keep',
+        roomCode,
+        roomId: 'room_rec',
+        isHost: false,
+        serverTimeMs: 1000,
+        wireEncoding: 'bin_v1',
+      }),
+    });
+    await flushAsync(24);
+    expect(guest.getSessionInfo().reconnectToken).toBe('tok_retry_keep');
+
+    // 3. Drop DataChannel while host is temporarily reconnecting (200 online:false) -> stays reconnecting
+    iceMode = 'reconnecting';
+    env.guestPcs.at(-1)!.channels.get(0)!.close();
+    await flushAsync(16);
+    expect(guest.getConnectionState()).toBe('reconnecting');
+
+    await vi.advanceTimersByTimeAsync(100);
+    await flushAsync(16);
+    expect(reconnectTerminals).toHaveLength(0);
+    expect(guest.getConnectionState()).toBe('reconnecting');
+    expect(guest.getSessionInfo().reconnectToken).toBe('tok_retry_keep');
+
+    // 4. Next retry hits 503 signaling blip -> still stays reconnecting with token preserved
+    iceMode = '503';
+    await vi.advanceTimersByTimeAsync(200);
+    await flushAsync(16);
+    expect(reconnectTerminals).toHaveLength(0);
+    expect(guest.getConnectionState()).toBe('reconnecting');
+    expect(guest.getSessionInfo().reconnectToken).toBe('tok_retry_keep');
+
+    // 4b. Next retry gets ICE config but hits pre-open ICE failure -> still retryable 1006 with token preserved
+    iceMode = 'online';
+    const pausedHostWs = env.getHostWs();
+    const savedHostOnMessage = pausedHostWs?.onmessage ?? null;
+    if (pausedHostWs) pausedHostWs.onmessage = null;
+    await vi.advanceTimersByTimeAsync(200);
+    await flushAsync(24);
+    env.guestPcs.at(-1)!.setIceState('failed');
+    await flushAsync(16);
+    expect(reconnectTerminals).toHaveLength(0);
+    expect(guest.getConnectionState()).toBe('reconnecting');
+    expect(guest.getSessionInfo().reconnectToken).toBe('tok_retry_keep');
+    if (pausedHostWs) pausedHostWs.onmessage = savedHostOnMessage;
+
+    // 5. Host comes back -> reconnect succeeds and sends JOIN_ROOM with preserved reconnectToken!
+    iceMode = 'online';
+    await vi.advanceTimersByTimeAsync(200);
+    await flushAsync(32);
+    expect(guest.getConnectionState()).toBe('connected');
+    expect(reconnectTerminals).toHaveLength(0);
+    const forwarded = Array.from(localHost.framesFromSlots.values()).flat();
+    expect(
+      forwarded.some(
+        (f) =>
+          typeof f === 'string' &&
+          JSON.parse(f).type === 'JOIN_ROOM' &&
+          JSON.parse(f).reconnectToken === 'tok_retry_keep',
+      ),
+    ).toBe(true);
+
+    // 6. Authoritative 404 P2P_ROOM_OFFLINE during reconnect terminates immediately with 4004
+    iceMode = '404';
+    env.guestPcs.at(-1)!.channels.get(0)!.close();
+    await flushAsync(16);
+    await vi.advanceTimersByTimeAsync(200);
+    await flushAsync(24);
+    expect(reconnectTerminals).toEqual([{ code: 4004, reason: 'P2P_ROOM_OFFLINE' }]);
+    expect(guest.getConnectionState()).toBe('disconnected');
+
+    hostBridge.stop();
+  });
+
+  it('fences HostP2pBridgeController against async closePeerSocket events on a reused guest slot (B2)', async () => {
+    const roomCode = 'P2P-SLT22B';
+    const env = createMockSignalingEnv(roomCode);
+    const localHost = createFakeDesktopBridge();
+    // Simulate real async close event from a closing loopback socket (previously a mock mirage!)
+    const baseClosePeerSocket = localHost.bridge.closePeerSocket;
+    const delayedCloseQueue: Array<() => void> = [];
+    localHost.bridge.closePeerSocket = vi.fn((slot, code, reason) => {
+      baseClosePeerSocket(slot, code, reason);
+      delayedCloseQueue.push(() => {
+        localHost.emit({
+          peerSlot: slot,
+          kind: 'close',
+          ...(code !== undefined ? { code } : {}),
+          ...(reason !== undefined ? { reason } : {}),
+        });
+      });
+    });
+
+    const hostBridge = new HostP2pBridgeController({
+      bridge: localHost.bridge,
+      session: {
+        roomCode,
+        roomId: 'room_slot',
+        signalingWsUrl: `wss://signal.monkeyslaw.cc/ws/p2p/${roomCode}?role=host`,
+        hostToken: 'host_token_secret_slot_123456',
+        iceServers: [],
+      },
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createHostPc,
+    });
+    hostBridge.start();
+
+    // Guest 1 connects on guest-1, then disconnects -> queues delayed close event for guest-1
+    const g1 = createWebRtcGuestSocket({
+      roomCode,
+      signalingUrls: ['https://signal.monkeyslaw.cc'],
+      fetchImpl: env.fetchIce,
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createGuestPc,
+    });
+    await flushAsync();
+    expect(hostBridge.getStats().connectedGuests).toBe(1);
+    g1.close();
+    await flushAsync();
+    expect(delayedCloseQueue).toHaveLength(1);
+
+    // Pause linking so Guest 2 allocates guest-1 BEFORE reliableCh.onopen calls openPeerSocket('guest-1')
+    const baseCreateWebSocket = env.createWebSocket;
+    let pendingHostOfferCount = 0;
+    const g2 = createWebRtcGuestSocket({
+      roomCode,
+      signalingUrls: ['https://signal.monkeyslaw.cc'],
+      fetchImpl: env.fetchIce,
+      createWebSocket: (url) => {
+        const ws = baseCreateWebSocket(url);
+        const origSend = ws.send.bind(ws);
+        ws.send = (data) => {
+          if (typeof data === 'string' && data.includes('GUEST_OFFER')) {
+            pendingHostOfferCount += 1;
+            origSend(data);
+            // Fire Peer 1's stale async close event right after Peer 2 allocates guest-1 (before Peer 2 opens reliableCh)
+            queueMicrotask(() => {
+              delayedCloseQueue.shift()?.();
+            });
+            return;
+          }
+          origSend(data);
+        };
+        return ws;
+      },
+      createPeerConnection: env.createGuestPc,
+    });
+    await flushAsync(32);
+
+    expect(pendingHostOfferCount).toBe(1);
+    expect(hostBridge.getStats().connectedGuests).toBe(1);
+    expect(g2.readyState).toBe(1);
+
+    g2.close();
+    hostBridge.stop();
+  });
+
+  it('publishes signalingExpired on host grace/TTL expiry while keeping active WebRTC guests alive (B8)', async () => {
+    vi.useFakeTimers();
+    const roomCode = 'P2P-EXP88C';
+    const env = createMockSignalingEnv(roomCode);
+    const localHost = createFakeDesktopBridge();
+    const statsLog: HostP2pBridgeStats[] = [];
+
+    let hostWsCount = 0;
+    let rejectNextHostWs = false;
+    const hostBridge = new HostP2pBridgeController({
+      bridge: localHost.bridge,
+      session: {
+        roomCode,
+        roomId: 'room_exp',
+        signalingWsUrl: `wss://signal.monkeyslaw.cc/ws/p2p/${roomCode}?role=host`,
+        hostToken: 'host_token_secret_exp_123456',
+        iceServers: [],
+      },
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({ error: { code: 'P2P_ROOM_OFFLINE', message: 'host_timeout' } }),
+          { status: 404, headers: { 'content-type': 'application/json' } },
+        ),
+      createWebSocket: (url) => {
+        if (url.includes('role=host')) {
+          hostWsCount += 1;
+          if (rejectNextHostWs) {
+            let deadState = 0;
+            const deadWs: WebSocketLike = {
+              get readyState() {
+                return deadState;
+              },
+              binaryType: 'arraybuffer',
+              send: vi.fn(),
+              close() {
+                deadState = 3;
+                this.onclose?.({ code: 1006, reason: '' });
+              },
+              onopen: null,
+              onmessage: null,
+              onclose: null,
+              onerror: null,
+            };
+            queueMicrotask(() => {
+              deadState = 3;
+              deadWs.onclose?.({ code: 1006, reason: '' });
+            });
+            return deadWs;
+          }
+        }
+        return env.createWebSocket(url);
+      },
+      createPeerConnection: env.createHostPc,
+    });
+    hostBridge.onStatsChange((s) => statsLog.push(s));
+    hostBridge.start();
+
+    const received: SnapshotMessage[] = [];
+    const guest = new GameTransport(
+      { onSnapshot: (m) => received.push(m) },
+      {
+        storage: null,
+        heartbeatIntervalMs: 120_000,
+        heartbeatTimeoutMs: 120_000,
+        p2pSignalingUrls: ['https://signal.monkeyslaw.cc'],
+        p2pFetchImpl: env.fetchIce,
+        p2pCreateSignalingWebSocket: env.createWebSocket,
+        p2pCreatePeerConnection: env.createGuestPc,
+      },
+    );
+    guest.connect({ playerName: 'LiveGuest', roomCode });
+    await flushAsync(24);
+    localHost.emit({
+      peerSlot: 'guest-1',
+      kind: 'message',
+      data: JSON.stringify({
+        type: 'WELCOME',
+        playerId: 'p2',
+        reconnectToken: 'tok_live',
+        roomCode,
+        roomId: 'room_exp',
+        isHost: false,
+        serverTimeMs: 1000,
+        wireEncoding: 'bin_v1',
+      }),
+    });
+    await flushAsync(16);
+    expect(hostBridge.getStats().connectedGuests).toBe(1);
+
+    // Host signaling drops >90s -> DO alarm broadcasts ROOM_CLOSED(P2P_ROOM_OFFLINE, host_timeout) to connected guests AND host reconnect probe confirms 404
+    rejectNextHostWs = true;
+    env.getHostWs()?.close(1006, 'net_outage');
+    for (const guestSig of env.getGuestSockets().values()) {
+      guestSig.deliver({
+        type: 'ROOM_CLOSED',
+        roomCode,
+        code: 'P2P_ROOM_OFFLINE',
+        reason: 'host_timeout',
+      });
+    }
+    await vi.advanceTimersByTimeAsync(500);
+    await flushAsync(24);
+
+    expect(hostBridge.getStats()).toEqual({
+      connectedGuests: 1,
+      directCount: 1,
+      relayCount: 0,
+      signalingConnected: false,
+      signalingExpired: true,
+    });
+    expect(statsLog.at(-1)?.signalingExpired).toBe(true);
+
+    // No further host WS reconnect loops after advancing 60s
+    const countAfterExpiry = hostWsCount;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(hostWsCount).toBe(countAfterExpiry);
+
+    // Active guest DataChannel remains alive despite receiving ROOM_CLOSED(P2P_ROOM_OFFLINE) and keeps receiving snapshots!
+    const enc = new BinarySnapshotEncoder();
+    localHost.emit({
+      peerSlot: 'guest-1',
+      kind: 'message',
+      data: enc.encode({ type: 'SNAPSHOT', snapshot: makeSnapshot({ tick: 1, roundTick: 1 }) }),
+    });
+    await flushAsync(16);
+    expect(guest.getConnectionState()).toBe('connected');
+    expect(received).toHaveLength(1);
+
+    guest.disconnect();
+    hostBridge.stop();
+
+    // Also verify ROOM_CLOSED(P2P_ROOM_OFFLINE, ttl_expired) broadcast to BOTH host AND guest preserves live WebRTC link & bidirectional traffic,
+    // while explicit ROOM_CLOSED(HOST_CLOSED) still tears down the connected guest with terminal 4004!
+    const envLive = createMockSignalingEnv(roomCode);
+    const localLive = createFakeDesktopBridge();
+    const liveHost = new HostP2pBridgeController({
+      bridge: localLive.bridge,
+      session: {
+        roomCode,
+        roomId: 'room_ttl',
+        signalingWsUrl: `wss://signal.monkeyslaw.cc/ws/p2p/${roomCode}?role=host`,
+        hostToken: 'host_token_secret_ttl_123456',
+        iceServers: [],
+      },
+      createWebSocket: envLive.createWebSocket,
+      createPeerConnection: envLive.createHostPc,
+    });
+    liveHost.start();
+    const liveGuest = createWebRtcGuestSocket({
+      roomCode,
+      signalingUrls: ['https://signal.monkeyslaw.cc'],
+      fetchImpl: envLive.fetchIce,
+      createWebSocket: envLive.createWebSocket,
+      createPeerConnection: envLive.createGuestPc,
+    });
+    const liveGuestMessages: unknown[] = [];
+    liveGuest.onmessage = (ev) => liveGuestMessages.push(ev.data);
+    await flushAsync(24);
+    expect(liveHost.getStats().connectedGuests).toBe(1);
+    const ttlNotice = {
+      type: 'ROOM_CLOSED',
+      roomCode,
+      code: 'P2P_ROOM_OFFLINE',
+      reason: 'ttl_expired',
+    };
+    envLive.getHostWs()?.deliver(ttlNotice);
+    for (const guestSig of envLive.getGuestSockets().values()) {
+      guestSig.deliver(ttlNotice);
+    }
+    await flushAsync(16);
+    expect(liveHost.getStats()).toEqual({
+      connectedGuests: 1,
+      directCount: 1,
+      relayCount: 0,
+      signalingConnected: false,
+      signalingExpired: true,
+    });
+    expect(liveGuest.readyState).toBe(1);
+    liveGuest.send(JSON.stringify({ type: 'SELECT_FIGHTER', fighterId: 'voltbean' }));
+    localLive.emit({
+      peerSlot: 'guest-1',
+      kind: 'message',
+      data: JSON.stringify({ type: 'PONG', clientTimeMs: 1, serverTimeMs: 2 }),
+    });
+    await flushAsync(16);
+    expect(
+      (localLive.framesFromSlots.get('guest-1') ?? []).some(
+        (f) => typeof f === 'string' && JSON.parse(f).type === 'SELECT_FIGHTER',
+      ),
+    ).toBe(true);
+    expect(liveGuestMessages).toContain(
+      JSON.stringify({ type: 'PONG', clientTimeMs: 1, serverTimeMs: 2 }),
+    );
+    liveGuest.close();
+    liveHost.stop();
+
+    // Explicit HOST_CLOSED ROOM_CLOSED still tears down an already-connected guest immediately with 4004 HOST_CLOSED
+    const envClose = createMockSignalingEnv(roomCode);
+    const localClose = createFakeDesktopBridge();
+    const closeHost = new HostP2pBridgeController({
+      bridge: localClose.bridge,
+      session: {
+        roomCode,
+        roomId: 'room_explicit_close',
+        signalingWsUrl: `wss://signal.monkeyslaw.cc/ws/p2p/${roomCode}?role=host`,
+        hostToken: 'host_token_secret_close_1234',
+        iceServers: [],
+      },
+      createWebSocket: envClose.createWebSocket,
+      createPeerConnection: envClose.createHostPc,
+    });
+    closeHost.start();
+    const closingGuest = createWebRtcGuestSocket({
+      roomCode,
+      signalingUrls: ['https://signal.monkeyslaw.cc'],
+      fetchImpl: envClose.fetchIce,
+      createWebSocket: envClose.createWebSocket,
+      createPeerConnection: envClose.createGuestPc,
+    });
+    const explicitCloses: WebSocketCloseEventLike[] = [];
+    closingGuest.onclose = (ev) => explicitCloses.push(ev);
+    await flushAsync(24);
+    expect(closingGuest.readyState).toBe(1);
+    for (const guestSig of envClose.getGuestSockets().values()) {
+      guestSig.deliver({
+        type: 'ROOM_CLOSED',
+        roomCode,
+        code: 'HOST_CLOSED',
+        reason: 'host_closed',
+      });
+    }
+    await flushAsync(16);
+    expect(explicitCloses).toEqual([{ code: 4004, reason: 'HOST_CLOSED' }]);
+    closeHost.stop();
+
+    // Also verify terminal SIGNALING_ERROR (e.g. UNAUTHORIZED) sets signalingExpired:true while keeping active guests alive (B8 #1)
+    const envErr = createMockSignalingEnv(roomCode);
+    const localErr = createFakeDesktopBridge();
+    const errHost = new HostP2pBridgeController({
+      bridge: localErr.bridge,
+      session: {
+        roomCode,
+        roomId: 'room_unauth',
+        signalingWsUrl: `wss://signal.monkeyslaw.cc/ws/p2p/${roomCode}?role=host`,
+        hostToken: 'host_token_secret_unauth_1234',
+        iceServers: [],
+      },
+      createWebSocket: envErr.createWebSocket,
+      createPeerConnection: envErr.createHostPc,
+    });
+    errHost.start();
+    const errGuest = createWebRtcGuestSocket({
+      roomCode,
+      signalingUrls: ['https://signal.monkeyslaw.cc'],
+      fetchImpl: envErr.fetchIce,
+      createWebSocket: envErr.createWebSocket,
+      createPeerConnection: envErr.createGuestPc,
+    });
+    await flushAsync(24);
+    expect(errHost.getStats().connectedGuests).toBe(1);
+    envErr.getHostWs()?.deliver({
+      type: 'SIGNALING_ERROR',
+      code: 'UNAUTHORIZED',
+      message: 'Invalid host credentials.',
+    });
+    await flushAsync(16);
+    expect(errHost.getStats()).toEqual({
+      connectedGuests: 1,
+      directCount: 1,
+      relayCount: 0,
+      signalingConnected: false,
+      signalingExpired: true,
+    });
+    expect(errGuest.readyState).toBe(1);
+    errGuest.close();
+    errHost.stop();
+  });
+
+  it('handles guest PEER_LEFT eviction, pre-open peerId rotation re-offer, ICE restart checking timeout, and handshake abort (B15/B16/B7)', async () => {
+    vi.useFakeTimers();
+    const roomCode = 'P2P-EDG99D';
+
+    // 1. B7: closing WebRtcGuestSocket aborts in-flight fetchGuestIceConfig immediately without dialing fallback
+    const abortedUrls: string[] = [];
+    let fetchSignalAborted = false;
+    const abortingSock = createWebRtcGuestSocket({
+      roomCode,
+      signalingUrls: ['https://slow.example', 'https://never-reached.example'],
+      fetchImpl: (url, init) => {
+        abortedUrls.push(url);
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            'abort',
+            () => {
+              fetchSignalAborted = true;
+              reject(new DOMException('Aborted', 'AbortError'));
+            },
+            { once: true },
+          );
+        });
+      },
+    });
+    await Promise.resolve();
+    abortingSock.close(1000, 'user_cancel');
+    await flushAsync(8);
+    expect(fetchSignalAborted).toBe(true);
+    expect(abortedUrls).toEqual([`https://slow.example/api/p2p/rooms/${roomCode}/ice`]);
+
+    // 2. B15a: Guest receiving PEER_LEFT pre-open fails immediately with 4004 ROOM_FULL (no 15s wait)
+    const env = createMockSignalingEnv(roomCode);
+    const localHost = createFakeDesktopBridge();
+    const fullHost = new HostP2pBridgeController({
+      bridge: localHost.bridge,
+      session: {
+        roomCode,
+        roomId: 'room_full',
+        signalingWsUrl: `wss://signal.monkeyslaw.cc/ws/p2p/${roomCode}?role=host`,
+        hostToken: 'host_token_secret_full_123456',
+        iceServers: [],
+      },
+      maxPeers: 1,
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createHostPc,
+    });
+    fullHost.start();
+
+    const firstGuest = createWebRtcGuestSocket({
+      roomCode,
+      signalingUrls: ['https://signal.monkeyslaw.cc'],
+      fetchImpl: env.fetchIce,
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createGuestPc,
+    });
+    await flushAsync(24);
+    expect(fullHost.getStats().connectedGuests).toBe(1);
+
+    const evictedCloses: WebSocketCloseEventLike[] = [];
+    const secondGuest = createWebRtcGuestSocket({
+      roomCode,
+      signalingUrls: ['https://signal.monkeyslaw.cc'],
+      fetchImpl: env.fetchIce,
+      createWebSocket: env.createWebSocket,
+      createPeerConnection: env.createGuestPc,
+    });
+    secondGuest.onclose = (ev) => evictedCloses.push(ev);
+    await flushAsync(24);
+    expect(evictedCloses).toEqual([{ code: 4004, reason: 'ROOM_FULL' }]);
+
+    // 3. B16: ICE restart timer tears down with 1006 when ICE stays stuck in 'checking' (not just 'failed')
+    const firstCloses: WebSocketCloseEventLike[] = [];
+    firstGuest.onclose = (ev) => firstCloses.push(ev);
+    // Pause host signaling so restart answer never arrives and ICE remains in 'checking'
+    const guestPc = env.guestPcs[0]!;
+    const hostWs = env.getHostWs();
+    if (hostWs) hostWs.onmessage = null;
+    guestPc.setIceState('failed');
+    await flushAsync(8);
+    expect(guestPc.restartIceCalls).toBe(1);
+    guestPc.setIceState('checking');
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flushAsync(8);
+    expect(firstCloses).toEqual([{ code: 1006, reason: 'ice_reconnect_required' }]);
+
+    fullHost.stop();
+
+    // 4. B15b: Pre-open signaling drop + peerId rotation automatically re-offers and completes handshake
+    const env2 = createMockSignalingEnv(roomCode);
+    const localHost2 = createFakeDesktopBridge();
+    const host2 = new HostP2pBridgeController({
+      bridge: localHost2.bridge,
+      session: {
+        roomCode,
+        roomId: 'room_rot',
+        signalingWsUrl: `wss://signal.monkeyslaw.cc/ws/p2p/${roomCode}?role=host`,
+        hostToken: 'host_token_secret_rot_123456',
+        iceServers: [],
+      },
+      createWebSocket: env2.createWebSocket,
+      createPeerConnection: env2.createHostPc,
+    });
+    host2.start();
+    await flushAsync(8);
+
+    let guestSigCount = 0;
+    const rotatedGuest = createWebRtcGuestSocket({
+      roomCode,
+      signalingUrls: ['https://signal.monkeyslaw.cc'],
+      fetchImpl: env2.fetchIce,
+      createWebSocket: (url) => {
+        const ws = env2.createWebSocket(url);
+        guestSigCount += 1;
+        if (guestSigCount === 1) {
+          // Drop the first guest signaling WS right after initial GUEST_OFFER before host answers
+          const origSend = ws.send.bind(ws);
+          ws.send = (data) => {
+            if (typeof data === 'string' && data.includes('GUEST_OFFER')) {
+              ws.close(1006, 'pre_open_drop');
+              return;
+            }
+            origSend(data);
+          };
+        }
+        return ws;
+      },
+      createPeerConnection: env2.createGuestPc,
+    });
+    await flushAsync(16);
+    expect(rotatedGuest.readyState).toBe(0);
+    // Advance signaling backoff so guest reconnects with rotated peerId -> re-offers -> completes!
+    await vi.advanceTimersByTimeAsync(600);
+    await flushAsync(32);
+    expect(guestSigCount).toBe(2);
+    expect(rotatedGuest.readyState).toBe(1);
+    expect(host2.getStats().connectedGuests).toBe(1);
+
+    rotatedGuest.close();
+    host2.stop();
+
+    // 5. B15/B1: Reconnecting guest hitting 16/16 capacity during host 6s ICE grace gets retryable 1006 (keeps reconnectToken) and rejoins once slot frees
+    const envCap = createMockSignalingEnv(roomCode);
+    const localCap = createFakeDesktopBridge();
+    const capHost = new HostP2pBridgeController({
+      bridge: localCap.bridge,
+      session: {
+        roomCode,
+        roomId: 'room_cap_retry',
+        signalingWsUrl: `wss://signal.monkeyslaw.cc/ws/p2p/${roomCode}?role=host`,
+        hostToken: 'host_token_secret_cap_123456',
+        iceServers: [],
+      },
+      maxPeers: 1,
+      createWebSocket: envCap.createWebSocket,
+      createPeerConnection: envCap.createHostPc,
+    });
+    capHost.start();
+
+    const capTerminals: Array<{ code?: number; reason?: string }> = [];
+    const capGuest = new GameTransport(
+      {
+        onTerminalDisconnect: (info) =>
+          capTerminals.push({
+            ...(info.code !== undefined ? { code: info.code } : {}),
+            ...(info.reason !== undefined ? { reason: info.reason } : {}),
+          }),
+      },
+      {
+        storage: null,
+        baseBackoffMs: 300,
+        maxBackoffMs: 1_500,
+        heartbeatIntervalMs: 60_000,
+        heartbeatTimeoutMs: 60_000,
+        p2pSignalingUrls: ['https://signal.monkeyslaw.cc'],
+        p2pFetchImpl: envCap.fetchIce,
+        p2pCreateSignalingWebSocket: envCap.createWebSocket,
+        p2pCreatePeerConnection: envCap.createGuestPc,
+      },
+    );
+    capGuest.connect({ playerName: 'Slot16Guest', roomCode });
+    await flushAsync(24);
+    localCap.emit({
+      peerSlot: 'guest-1',
+      kind: 'message',
+      data: JSON.stringify({
+        type: 'WELCOME',
+        playerId: 'p_slot16',
+        reconnectToken: 'tok_slot16_keep',
+        roomCode,
+        roomId: 'room_cap_retry',
+        isHost: false,
+        serverTimeMs: 1000,
+        wireEncoding: 'bin_v1',
+      }),
+    });
+    await flushAsync(24);
+    expect(capHost.getStats().connectedGuests).toBe(1);
+
+    // Simulate asymmetric drop: host PC enters 'disconnected' (holds guest-1 for 6s grace) while guest side drops
+    const staleHostPc = envCap.hostPcs[0]!;
+    const staleGuestCh = envCap.guestPcs[0]!.channels.get(0)!;
+    staleGuestCh.peer = null; // decouple mock peer so host keeps holding guest-1 until 6s grace expires
+    staleHostPc.setIceState('disconnected');
+    staleGuestCh.close();
+    await flushAsync(16);
+    expect(capGuest.getConnectionState()).toBe('reconnecting');
+
+    // At 300ms, guest retries while host still holds guest-1 -> host sends PEER_LEAVE -> retryable 1006 (NOT terminal 4004!)
+    await vi.advanceTimersByTimeAsync(300);
+    await flushAsync(24);
+    expect(envCap.hostSentPeerLeaves.length).toBeGreaterThanOrEqual(1);
+    expect(capTerminals).toHaveLength(0);
+    expect(capGuest.getConnectionState()).toBe('reconnecting');
+    expect(capGuest.getSessionInfo().reconnectToken).toBe('tok_slot16_keep');
+
+    // Advance past HOST_ICE_DISCONNECTED_GRACE_MS (6_000ms) -> host frees guest-1 -> subsequent guest retry succeeds with preserved reconnectToken!
+    await vi.advanceTimersByTimeAsync(HOST_ICE_DISCONNECTED_GRACE_MS + 1_500);
+    await flushAsync(32);
+    expect(capTerminals).toHaveLength(0);
+    expect(capGuest.getConnectionState()).toBe('connected');
+    expect(capHost.getStats().connectedGuests).toBe(1);
+    const capFrames = localCap.framesFromSlots.get('guest-1') ?? [];
+    expect(
+      capFrames.some(
+        (f) =>
+          typeof f === 'string' &&
+          JSON.parse(f).type === 'JOIN_ROOM' &&
+          JSON.parse(f).reconnectToken === 'tok_slot16_keep',
+      ),
+    ).toBe(true);
+
+    capGuest.disconnect();
+    capHost.stop();
   });
 });

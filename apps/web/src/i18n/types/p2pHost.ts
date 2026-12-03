@@ -18,6 +18,7 @@ export interface P2pHostMessages {
     readonly statusGuestRelay: string;
     readonly statusGuestConnecting: string;
     readonly statusSignalingReconnecting: string;
+    readonly statusSignalingExpired: string;
     readonly statusBadgeAria: string;
     readonly copyRoomCodeAria: string;
     readonly copyRoomCode: string;

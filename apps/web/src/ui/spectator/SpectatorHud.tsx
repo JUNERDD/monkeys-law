@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { ArenaIcon } from '../icons.js';
 import { useClipboardCopy } from '../shared/timeoutRegistry.js';
-import { buildSpectatorShareUrl } from '../start/StartOnlineHostControls.js';
+import { buildLobbyInviteUrl } from '../lobby/useLobbyController.js';
 import { SpectatorDmBar } from './SpectatorDmBar.js';
 
 export interface SpectatorHudProps {
@@ -78,7 +78,7 @@ function SpectatorHudInner({
           type="button"
           data-testid="spectator-copy-link-btn"
           onClick={(ev) => {
-            void copyLink(buildSpectatorShareUrl(roomState.roomCode));
+            void copyLink(buildLobbyInviteUrl(roomState.roomCode, { spectate: true }));
             ev.currentTarget.blur();
           }}
           className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-[7px] border-[1.5px] border-[#181412] bg-[#183446] px-2 text-[10px] font-extrabold text-[#bae6fd] shadow-[0_1.5px_0_#12100e] hover:bg-[#1f445b]"

@@ -2,9 +2,13 @@ import { useSyncExternalStore } from 'react';
 import type { GameTransportP2pPathMode } from '../../transport/GameTransport.js';
 import type { HostP2pBridgeStats } from '../../transport/webrtc/index.js';
 
+export type P2pHostUiStats = HostP2pBridgeStats & {
+  readonly signalingExpired?: boolean;
+};
+
 export interface P2pUiStatusSnapshot {
   readonly pathMode: GameTransportP2pPathMode;
-  readonly hostStats: HostP2pBridgeStats | null;
+  readonly hostStats: P2pHostUiStats | null;
   readonly hostedRoomCode: string | null;
 }
 
@@ -23,14 +27,15 @@ function emit(): void {
   }
 }
 
-function sameHostStats(a: HostP2pBridgeStats | null, b: HostP2pBridgeStats | null): boolean {
+function sameHostStats(a: P2pHostUiStats | null, b: P2pHostUiStats | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   return (
     a.connectedGuests === b.connectedGuests &&
     a.directCount === b.directCount &&
     a.relayCount === b.relayCount &&
-    a.signalingConnected === b.signalingConnected
+    a.signalingConnected === b.signalingConnected &&
+    Boolean(a.signalingExpired) === Boolean(b.signalingExpired)
   );
 }
 
@@ -55,7 +60,7 @@ export function setP2pPathMode(pathMode: GameTransportP2pPathMode): void {
 }
 
 export function setP2pHostStats(
-  hostStats: HostP2pBridgeStats | null,
+  hostStats: P2pHostUiStats | null,
   hostedRoomCode: string | null = hostStats ? currentSnapshot.hostedRoomCode : null,
 ): void {
   if (

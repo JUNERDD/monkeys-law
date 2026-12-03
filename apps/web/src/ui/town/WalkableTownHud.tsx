@@ -27,10 +27,12 @@ import {
   resolveTownCycleLayer,
   useWalkableTownControls,
 } from './walkableTownHelpers.js';
-import type { WalkableTownHudProps } from './walkableTownHelpers.js';
+import type { WalkableTownHudProps as BaseWalkableTownHudProps } from './walkableTownHelpers.js';
 
 export { findNearbyWalkableProp, isPlayerInPropRange, resolveTownCycleLayer };
-export type { WalkableTownHudProps };
+export type WalkableTownHudProps = BaseWalkableTownHudProps & {
+  readonly canLaunchDeck?: boolean;
+};
 
 function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
   const {
@@ -132,6 +134,7 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
       pveState={pveState}
       localPlayerId={localPlayerId}
       isHost={isHost}
+      {...(props.canLaunchDeck !== undefined ? { canLaunchDeck: props.canLaunchDeck } : {})}
       isLocalSolo={isLocalSolo}
       fallbackPartyGold={partyGold}
       fallbackHeroProgress={heroProgress}
@@ -233,6 +236,7 @@ function WalkableTownHudInner(props: WalkableTownHudProps): JSX.Element {
           localPlayer={localPlayer}
           sketchBrawlMatches={props.sketchBrawlMatches ?? 0}
           isHost={isHost}
+          {...(props.canLaunchDeck !== undefined ? { canLaunchDeck: props.canLaunchDeck } : {})}
           isLocalSolo={isLocalSolo}
           onOrderMeal={props.onOrderMeal}
           onAcceptBounty={props.onAcceptBounty}

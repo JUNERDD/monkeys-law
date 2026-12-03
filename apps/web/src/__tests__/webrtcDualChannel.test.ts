@@ -1,12 +1,29 @@
 import {
+  BIN_V1_OP_INPUT,
+  BIN_V1_OP_PING,
   BinarySnapshotDecoder,
   BinarySnapshotEncoder,
   encodeBinaryPong,
   type SnapshotMessage,
 } from '@monkeys-law/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiClientError } from '../transport/httpJson.js';
 import { PacketLossMonitor } from '../transport/packetLossMonitor.js';
-import type { WebSocketCloseEventLike, WebSocketLike } from '../transport/wsTypes.js';
+import type {
+  RtcDataChannelLike,
+  WebSocketCloseEventLike,
+  WebSocketLike,
+} from '../transport/wsTypes.js';
+import {
+  dispatchGuestReliableFrame,
+  encodeGuestOutboundFrame,
+  isIceRestartUnrecovered,
+  resolveIceFetchCloseDecision,
+  resolvePreOpenFailureCode,
+  resolveSignalingErrorCloseDecision,
+  shouldPreserveLivePeerOnRoomClosed,
+  trySendOnDataChannel,
+} from '../transport/webrtc/guestSocketClosePolicy.js';
 import {
   DEFAULT_SIGNALING_URL,
   GuestDualChannelTracker,
@@ -426,6 +443,11 @@ describe('WebRTC Dual-Channel Codec, Trackers, Signaling & Bridges', () => {
       roomCode: 'P2P-8F3K9A',
       wsUrl: 'wss://sig-up.example.com/ws/p2p/P2P-8F3K9A?role=host',
       hostToken: 'secret_host_token_1234567890',
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ roomCode: 'P2P-8F3K9A', online: false, iceServers: [] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
       baseBackoffMs: 200,
       maxBackoffMs: 1_000,
       createWebSocket: () => {
@@ -632,5 +654,508 @@ describe('WebRTC Dual-Channel Codec, Trackers, Signaling & Bridges', () => {
     expect(
       classifyGuestInboundFrame(encodeP2pJsonWsFrame('{broken-json'), true, tracker, 'P2P-8F3K9A'),
     ).toBeNull();
+  });
+
+  it('prevents fallback 404 from masking primary signaling outages and separates 200 online:false (B6/B1)', async () => {
+    // 1. Primary 503 + fallback 404 P2P_ROOM_OFFLINE -> MUST report 503 P2P_SIGNALING_FAILED, not 404
+    await expect(
+      fetchGuestIceConfig('P2P-8F3K9A', {
+        signalingUrls: ['https://primary-down.example', 'https://fallback-other.example'],
+        fetchImpl: async (url) => {
+          if (url.startsWith('https://primary-down.example')) {
+            return new Response(
+              JSON.stringify({ error: { code: 'UNAVAILABLE', message: 'down' } }),
+              { status: 503 },
+            );
+          }
+          return new Response(
+            JSON.stringify({ error: { code: 'P2P_ROOM_OFFLINE', message: 'not on fallback' } }),
+            { status: 404 },
+          );
+        },
+      }),
+    ).rejects.toMatchObject({ status: 503, code: 'P2P_SIGNALING_FAILED' });
+
+    // 2. Generic 404 NOT_FOUND (e.g. non-signaling server) -> 503 P2P_SIGNALING_FAILED even alone
+    await expect(
+      fetchGuestIceConfig('P2P-8F3K9A', {
+        signalingUrls: ['https://wrong-host.example'],
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'Route missing' } }), {
+            status: 404,
+          }),
+      }),
+    ).rejects.toMatchObject({ status: 503, code: 'P2P_SIGNALING_FAILED' });
+
+    // 3. Primary 503 + fallback 200 { online: false } (proves room ownership) -> 503 P2P_HOST_RECONNECTING
+    await expect(
+      fetchGuestIceConfig('P2P-8F3K9A', {
+        signalingUrls: ['https://primary-down.example', 'https://owner.example'],
+        fetchImpl: async (url) => {
+          if (url.startsWith('https://primary-down.example')) {
+            throw new Error('network error');
+          }
+          return new Response(
+            JSON.stringify({ roomCode: 'P2P-8F3K9A', online: false, iceServers: [] }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        },
+      }),
+    ).rejects.toMatchObject({ status: 503, code: 'P2P_HOST_RECONNECTING' });
+
+    // 4. All healthy origins return 404 P2P_ROOM_OFFLINE (failures.length === 0) -> 404 P2P_ROOM_OFFLINE
+    await expect(
+      fetchGuestIceConfig('P2P-8F3K9A', {
+        signalingUrls: ['https://sig1.example', 'https://sig2.example'],
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ error: { code: 'P2P_ROOM_OFFLINE', message: 'gone' } }), {
+            status: 404,
+          }),
+      }),
+    ).rejects.toMatchObject({ status: 404, code: 'P2P_ROOM_OFFLINE' });
+
+    // 5. Default loopback Web origin (signalingUrls omitted): auto-appended localhost fallback failures must NOT mask authoritative 404 P2P_ROOM_OFFLINE
+    vi.stubGlobal('window', {
+      location: { hostname: 'localhost', origin: 'http://localhost:5173' },
+    });
+    for (const loopbackResponse of [
+      () =>
+        new Response(
+          JSON.stringify({ error: { code: 'NOT_FOUND', message: 'Route not found.' } }),
+          {
+            status: 404,
+            headers: { 'content-type': 'application/json' },
+          },
+        ),
+      () => new Response('Bad Gateway', { status: 502 }),
+      () =>
+        new Response('<!doctype html><html><body>SPA</body></html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        }),
+    ]) {
+      await expect(
+        fetchGuestIceConfig('P2P-8F3K9A', {
+          fetchImpl: async (url) => {
+            if (url.startsWith(DEFAULT_SIGNALING_URL)) {
+              return new Response(
+                JSON.stringify({ error: { code: 'P2P_ROOM_OFFLINE', message: 'deleted' } }),
+                { status: 404, headers: { 'content-type': 'application/json' } },
+              );
+            }
+            return loopbackResponse();
+          },
+        }),
+      ).rejects.toMatchObject({ status: 404, code: 'P2P_ROOM_OFFLINE' });
+    }
+
+    // 5b. Default loopback Web still connects when local dev signaling server hosts the room (200 online:true)
+    const localDevIce = await fetchGuestIceConfig('P2P-8F3K9A', {
+      fetchImpl: async (url) => {
+        if (url.startsWith(DEFAULT_SIGNALING_URL)) {
+          return new Response(
+            JSON.stringify({ error: { code: 'P2P_ROOM_OFFLINE', message: 'not on prod' } }),
+            { status: 404, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        return new Response(
+          JSON.stringify({ roomCode: 'P2P-8F3K9A', online: true, iceServers: [] }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      },
+    });
+    expect(localDevIce.signalingOrigin).toBe('http://localhost:5173');
+
+    // 5c. Default loopback Web still reports 503 P2P_SIGNALING_FAILED when DEFAULT_SIGNALING_URL is down (503) even if loopback returns 404
+    await expect(
+      fetchGuestIceConfig('P2P-8F3K9A', {
+        fetchImpl: async (url) => {
+          if (url.startsWith(DEFAULT_SIGNALING_URL)) {
+            return new Response(
+              JSON.stringify({ error: { code: 'UNAVAILABLE', message: 'outage' } }),
+              { status: 503, headers: { 'content-type': 'application/json' } },
+            );
+          }
+          return new Response(
+            JSON.stringify({ error: { code: 'P2P_ROOM_OFFLINE', message: 'none' } }),
+            { status: 404, headers: { 'content-type': 'application/json' } },
+          );
+        },
+      }),
+    ).rejects.toMatchObject({ status: 503, code: 'P2P_SIGNALING_FAILED' });
+  });
+
+  it('bounds multi-origin ICE fetch within totalBudgetMs and aborts immediately on external signal (B7)', async () => {
+    vi.useFakeTimers();
+
+    // 1. Three origins under a 15s total budget: two hanging origins time out at 5s each so origin 3 succeeds
+    const tried: string[] = [];
+    const icePromise = fetchGuestIceConfig('P2P-8F3K9A', {
+      signalingUrls: ['https://hang1.example', 'https://hang2.example', 'https://healthy.example'],
+      timeoutMs: 8_000,
+      totalBudgetMs: 15_000,
+      fetchImpl: (url, init) => {
+        tried.push(url);
+        if (url.startsWith('https://healthy.example')) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                roomCode: 'P2P-8F3K9A',
+                online: true,
+                iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }],
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            ),
+          );
+        }
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            'abort',
+            () => reject(new DOMException('Aborted', 'AbortError')),
+            { once: true },
+          );
+        });
+      },
+    });
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(5_000);
+    const ice = await icePromise;
+    expect(ice.signalingOrigin).toBe('https://healthy.example');
+    expect(tried).toEqual([
+      'https://hang1.example/api/p2p/rooms/P2P-8F3K9A/ice',
+      'https://hang2.example/api/p2p/rooms/P2P-8F3K9A/ice',
+      'https://healthy.example/api/p2p/rooms/P2P-8F3K9A/ice',
+    ]);
+
+    // 2. External AbortSignal immediately aborts in-flight request and never attempts origin 2
+    const abortCtrl = new AbortController();
+    const abortedCalls: string[] = [];
+    let childAborted = false;
+    const abortedPromise = fetchGuestIceConfig('P2P-8F3K9A', {
+      signalingUrls: ['https://slow1.example', 'https://never.example'],
+      signal: abortCtrl.signal,
+      fetchImpl: (url, init) => {
+        abortedCalls.push(url);
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            'abort',
+            () => {
+              childAborted = true;
+              reject(new DOMException('Aborted', 'AbortError'));
+            },
+            { once: true },
+          );
+        });
+      },
+    });
+    abortCtrl.abort();
+    await expect(abortedPromise).rejects.toThrow(/Aborted/);
+    expect(childAborted).toBe(true);
+    expect(abortedCalls).toEqual(['https://slow1.example/api/p2p/rooms/P2P-8F3K9A/ice']);
+  });
+
+  it('probes expired host rooms on unauthed WS close, stops guest reconnect on PEER_LEFT, and fences pre-open IPC close (B8/B15/B2)', async () => {
+    vi.useFakeTimers();
+
+    // 1. B8: Host SignalingWsClient stops 404 reconnect loop and emits onRoomExpired when /ice returns 404 P2P_ROOM_OFFLINE
+    const hostSockets: MockSignalingWs[] = [];
+    const expiredReasons: string[] = [];
+    let probeCalls = 0;
+    const hostClient = new SignalingWsClient({
+      role: 'host',
+      roomCode: 'P2P-8F3K9A',
+      wsUrl: 'wss://signal.example/ws/p2p/P2P-8F3K9A?role=host',
+      hostToken: 'secret_host_token_1234567890',
+      baseBackoffMs: 500,
+      maxBackoffMs: 1_000,
+      fetchImpl: async () => {
+        probeCalls += 1;
+        return new Response(
+          JSON.stringify({ error: { code: 'P2P_ROOM_OFFLINE', message: 'expired' } }),
+          { status: 404, headers: { 'content-type': 'application/json' } },
+        );
+      },
+      createWebSocket: () => {
+        const ws = new MockSignalingWs();
+        hostSockets.push(ws);
+        return ws;
+      },
+      onRoomExpired: (reason) => expiredReasons.push(reason),
+    });
+    hostClient.start();
+    hostSockets[0]!.open();
+    hostSockets[0]!.receiveJson({ type: 'HOST_READY', roomCode: 'P2P-8F3K9A', expiresAt: 999999 });
+    // First drop (was authed) schedules normal reconnect without probing yet
+    hostSockets[0]!.close(1006, 'net_drop');
+    expect(probeCalls).toBe(0);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(hostSockets).toHaveLength(2);
+    // Reconnect attempt fails upgrade (closes without HOST_READY) -> probes /ice -> detects 404 P2P_ROOM_OFFLINE -> stops!
+    hostSockets[1]!.close(1006, '');
+    await vi.advanceTimersByTimeAsync(0);
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    expect(probeCalls).toBe(1);
+    expect(expiredReasons).toEqual(['P2P_ROOM_OFFLINE']);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(hostSockets).toHaveLength(2);
+
+    // 2. B15: Guest SignalingWsClient stops reconnecting after receiving PEER_LEFT
+    const guestSockets: MockSignalingWs[] = [];
+    const guestClient = new SignalingWsClient({
+      role: 'guest',
+      roomCode: 'P2P-8F3K9A',
+      wsUrl: 'wss://signal.example/ws/p2p/P2P-8F3K9A?role=guest',
+      baseBackoffMs: 200,
+      createWebSocket: () => {
+        const ws = new MockSignalingWs();
+        guestSockets.push(ws);
+        return ws;
+      },
+    });
+    guestClient.start();
+    guestSockets[0]!.open();
+    guestSockets[0]!.receiveJson({
+      type: 'PEER_LEFT',
+      peerId: 'guest_1',
+      reason: 'host_disconnected_peer',
+    });
+    guestSockets[0]!.close(1000, 'host_disconnected_peer');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(guestSockets).toHaveLength(1);
+
+    // 3. B2: createDesktopHostLocalSocket ignores stale peerSlot 'close' emitted before openPeerSocket microtask runs
+    const listeners = new Set<(ev: DesktopHostPeerEvent) => void>();
+    const bridge: DesktopHostBridge = {
+      isAvailable: true,
+      startHostSession: vi.fn(),
+      stopHostSession: vi.fn(async () => {}),
+      setActiveGuestCount: vi.fn(),
+      openPeerSocket: vi.fn(async (slot) => {
+        for (const fn of listeners) fn({ peerSlot: slot, kind: 'open' });
+      }),
+      sendPeerFrame: vi.fn(),
+      closePeerSocket: vi.fn(),
+      onPeerEvent: (cb) => {
+        listeners.add(cb);
+        return () => listeners.delete(cb);
+      },
+      requestLocalRest: vi.fn(),
+    };
+    const localSock = createDesktopHostLocalSocket(bridge, 'host');
+    const closes: WebSocketCloseEventLike[] = [];
+    let didOpen = false;
+    localSock.onopen = () => {
+      didOpen = true;
+    };
+    localSock.onclose = (ev) => closes.push(ev);
+    // Stale close arrives BEFORE the queued microtask requests openPeerSocket('host')
+    for (const fn of listeners) {
+      fn({ peerSlot: 'host', kind: 'close', code: 1000, reason: 'stale_prev_socket' });
+    }
+    expect(closes).toHaveLength(0);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(didOpen).toBe(true);
+    expect(closes).toHaveLength(0);
+    localSock.close(1000, 'done');
+
+    // 4. B8 #1 & #2: Host SignalingWsClient blocks non-HOST_AUTH sends until HOST_READY and triggers onRoomExpired on terminal SIGNALING_ERROR
+    const gatedHostSockets: MockSignalingWs[] = [];
+    const terminalExpiredCodes: string[] = [];
+    const gatedHost = new SignalingWsClient({
+      role: 'host',
+      roomCode: 'P2P-8F3K9A',
+      wsUrl: 'wss://signal.example/ws/p2p/P2P-8F3K9A?role=host',
+      hostToken: 'secret_host_token_1234567890',
+      baseBackoffMs: 200,
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ roomCode: 'P2P-8F3K9A', online: false, iceServers: [] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      createWebSocket: () => {
+        const ws = new MockSignalingWs();
+        gatedHostSockets.push(ws);
+        return ws;
+      },
+      onRoomExpired: (code) => terminalExpiredCodes.push(code),
+    });
+    gatedHost.start();
+    gatedHostSockets[0]!.open();
+    // Only HOST_AUTH is allowed before HOST_READY (prevents racing await sha256Bytes into UNAUTHORIZED)
+    expect(gatedHostSockets[0]!.sent).toHaveLength(1);
+    expect(JSON.parse(gatedHostSockets[0]!.sent[0]!).type).toBe('HOST_AUTH');
+    expect(
+      gatedHost.send({
+        type: 'ICE_CANDIDATE',
+        peerId: 'guest_1',
+        candidate: { candidate: 'candidate:1', sdpMid: '0', sdpMLineIndex: 0 },
+      }),
+    ).toBe(false);
+    expect(gatedHost.send({ type: 'HOST_ANSWER', peerId: 'guest_1', sdp: 'v=0' })).toBe(false);
+    expect(gatedHost.send({ type: 'PEER_LEAVE', peerId: 'guest_1' })).toBe(false);
+    expect(gatedHostSockets[0]!.sent).toHaveLength(1);
+
+    // After HOST_READY, non-HOST_AUTH frames send normally
+    gatedHostSockets[0]!.receiveJson({
+      type: 'HOST_READY',
+      roomCode: 'P2P-8F3K9A',
+      expiresAt: 999999,
+    });
+    expect(gatedHost.send({ type: 'PEER_LEAVE', peerId: 'guest_1' })).toBe(true);
+    expect(gatedHostSockets[0]!.sent).toHaveLength(2);
+
+    // After reconnect WS opens (before second HOST_READY), non-HOST_AUTH sends are blocked again
+    gatedHostSockets[0]!.close(1006, 'blip');
+    await vi.advanceTimersByTimeAsync(200);
+    gatedHostSockets[1]!.open();
+    expect(gatedHost.send({ type: 'PEER_LEAVE', peerId: 'guest_2' })).toBe(false);
+    expect(gatedHostSockets[1]!.sent).toHaveLength(1);
+
+    // Terminal SIGNALING_ERROR (e.g. UNAUTHORIZED) immediately invokes onRoomExpired and halts reconnects
+    gatedHostSockets[1]!.receiveJson({
+      type: 'SIGNALING_ERROR',
+      code: 'UNAUTHORIZED',
+      message: 'Invalid host credentials.',
+    });
+    expect(gatedHost.isConnected()).toBe(false);
+    expect(terminalExpiredCodes).toEqual(['UNAUTHORIZED']);
+    gatedHostSockets[1]!.close(1008, 'unauthorized');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(gatedHostSockets).toHaveLength(2);
+  });
+
+  it('directly verifies guestSocketClosePolicy helpers for ROOM_FULL symmetry, live ROOM_CLOSED preservation, and framing', () => {
+    // resolveIceFetchCloseDecision
+    expect(
+      resolveIceFetchCloseDecision(new ApiClientError(404, 'P2P_ROOM_OFFLINE', 'gone'), true),
+    ).toEqual({ code: 4004, reason: 'P2P_ROOM_OFFLINE' });
+    expect(
+      resolveIceFetchCloseDecision(new ApiClientError(400, 'BAD_REQUEST', 'bad'), true),
+    ).toEqual({ code: 4004, reason: 'BAD_REQUEST' });
+    expect(
+      resolveIceFetchCloseDecision(new ApiClientError(503, 'P2P_HOST_RECONNECTING', 'grace'), true),
+    ).toEqual({ code: 1006, reason: 'P2P_HOST_RECONNECTING' });
+    expect(
+      resolveIceFetchCloseDecision(
+        new ApiClientError(503, 'P2P_HOST_RECONNECTING', 'grace'),
+        false,
+      ),
+    ).toEqual({ code: 4004, reason: 'P2P_ROOM_OFFLINE' });
+    expect(
+      resolveIceFetchCloseDecision(new ApiClientError(503, 'P2P_SIGNALING_FAILED', 'down'), true),
+    ).toEqual({ code: 1006, reason: 'P2P_SIGNALING_FAILED' });
+    expect(resolveIceFetchCloseDecision(new Error('boom'), false)).toEqual({
+      code: 4004,
+      reason: 'P2P_SIGNALING_FAILED',
+    });
+
+    // resolveSignalingErrorCloseDecision (ROOM_FULL symmetric with pre-open PEER_LEFT)
+    expect(resolveSignalingErrorCloseDecision('ROOM_FULL', false)).toEqual({
+      code: 4004,
+      reason: 'ROOM_FULL',
+    });
+    expect(resolveSignalingErrorCloseDecision('ROOM_FULL', true)).toEqual({
+      code: 1006,
+      reason: 'ROOM_FULL',
+    });
+    expect(resolveSignalingErrorCloseDecision('P2P_ROOM_OFFLINE', false)).toEqual({
+      code: 4004,
+      reason: 'P2P_ROOM_OFFLINE',
+    });
+    expect(resolveSignalingErrorCloseDecision('P2P_ROOM_OFFLINE', true)).toEqual({
+      code: 1006,
+      reason: 'P2P_ROOM_OFFLINE',
+    });
+    expect(resolveSignalingErrorCloseDecision('ROOM_NOT_FOUND', true)).toEqual({
+      code: 4004,
+      reason: 'ROOM_NOT_FOUND',
+    });
+    expect(resolveSignalingErrorCloseDecision('HOST_CLOSED', true)).toEqual({
+      code: 4004,
+      reason: 'HOST_CLOSED',
+    });
+    expect(resolveSignalingErrorCloseDecision('RATE_LIMITED', true)).toEqual({
+      code: 1006,
+      reason: 'P2P_SIGNALING_FAILED',
+    });
+    expect(resolveSignalingErrorCloseDecision('RATE_LIMITED', false)).toEqual({
+      code: 4004,
+      reason: 'P2P_SIGNALING_FAILED',
+    });
+
+    // resolvePreOpenFailureCode, shouldPreserveLivePeerOnRoomClosed, isIceRestartUnrecovered
+    expect(resolvePreOpenFailureCode(false, false)).toBe(4004);
+    expect(resolvePreOpenFailureCode(false, true)).toBe(1006);
+    expect(resolvePreOpenFailureCode(true, false)).toBe(1006);
+
+    expect(shouldPreserveLivePeerOnRoomClosed(true, 'P2P_ROOM_OFFLINE')).toBe(true);
+    expect(shouldPreserveLivePeerOnRoomClosed(true, 'HOST_CLOSED')).toBe(false);
+    expect(shouldPreserveLivePeerOnRoomClosed(true, undefined)).toBe(false);
+    expect(shouldPreserveLivePeerOnRoomClosed(false, 'P2P_ROOM_OFFLINE')).toBe(false);
+
+    expect(isIceRestartUnrecovered('connected')).toBe(false);
+    expect(isIceRestartUnrecovered('completed')).toBe(false);
+    expect(isIceRestartUnrecovered('checking')).toBe(true);
+    expect(isIceRestartUnrecovered('disconnected')).toBe(true);
+    expect(isIceRestartUnrecovered('failed')).toBe(true);
+
+    // encodeGuestOutboundFrame, dispatchGuestReliableFrame, trySendOnDataChannel
+    let seq = 0;
+    const jsonOut = encodeGuestOutboundFrame('{"type":"PING"}', () => ++seq);
+    expect(jsonOut?.preferUnreliable).toBe(false);
+    const inputOut = encodeGuestOutboundFrame(new Uint8Array([BIN_V1_OP_INPUT, 1, 2]), () => ++seq);
+    expect(inputOut?.preferUnreliable).toBe(true);
+    expect(seq).toBe(1);
+    const pingOut = encodeGuestOutboundFrame(new Uint8Array([BIN_V1_OP_PING, 1]), () => ++seq);
+    expect(pingOut?.preferUnreliable).toBe(true);
+    expect(seq).toBe(1);
+    const otherBinOut = encodeGuestOutboundFrame(new Uint8Array([0xff, 1]), () => ++seq);
+    expect(otherBinOut?.preferUnreliable).toBe(false);
+    expect(encodeGuestOutboundFrame(new Uint8Array([]), () => ++seq)).toBeNull();
+
+    const tracker = new GuestDualChannelTracker();
+    const msgs: Array<string | Uint8Array> = [];
+    const rpcResponses: unknown[] = [];
+    dispatchGuestReliableFrame(encodeP2pJsonWsFrame('{"ok":true}'), {
+      tracker,
+      onMessage: (d) => msgs.push(d),
+      onUnreliable: () => {},
+      onRestRpcResponse: (r) => rpcResponses.push(r),
+    });
+    dispatchGuestReliableFrame(
+      encodeP2pRestRpcResponse({ id: 'rpc1', status: 200, headers: {}, body: '{}' }),
+      {
+        tracker,
+        onMessage: (d) => msgs.push(d),
+        onUnreliable: () => {},
+        onRestRpcResponse: (r) => rpcResponses.push(r),
+      },
+    );
+    expect(msgs).toEqual(['{"ok":true}']);
+    expect(rpcResponses).toHaveLength(1);
+
+    const closedCh: RtcDataChannelLike = {
+      label: 'ml-reliable',
+      readyState: 'closed',
+      binaryType: 'arraybuffer',
+      bufferedAmount: 0,
+      send: vi.fn(),
+      close: vi.fn(),
+      onopen: null,
+      onmessage: null,
+      onclose: null,
+      onerror: null,
+    };
+    expect(trySendOnDataChannel(closedCh, new Uint8Array([1]))).toBe(false);
+    const throwingCh: RtcDataChannelLike = {
+      ...closedCh,
+      readyState: 'open',
+      send: () => {
+        throw new Error('send failed');
+      },
+    };
+    expect(trySendOnDataChannel(throwingCh, new Uint8Array([1]))).toBe(false);
   });
 });

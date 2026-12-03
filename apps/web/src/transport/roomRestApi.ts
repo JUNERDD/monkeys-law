@@ -212,6 +212,13 @@ export class RoomRestClient {
     this.restApiBaseUrlOverride = undefined;
   }
 
+  private centralRestOpts(): RestRequestOptions {
+    return {
+      apiBaseUrl: this.apiBaseUrl,
+      ...(this.fetchImpl ? { fetchImpl: this.fetchImpl } : {}),
+    };
+  }
+
   private restOpts(): RestRequestOptions {
     const activeFetch = this.restFetchOverride ?? this.fetchImpl;
     const activeBase = this.restApiBaseUrlOverride ?? this.apiBaseUrl;
@@ -222,7 +229,7 @@ export class RoomRestClient {
   }
 
   createRoom(req: CreateRoomRequest = {}): Promise<CreateRoomResponse> {
-    return createRoom(req, this.restOpts());
+    return createRoom(req, this.centralRestOpts());
   }
 
   fetchDeckPreview(deckId: string): Promise<DeckPreview> {

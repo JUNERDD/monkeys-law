@@ -105,7 +105,7 @@ export function LobbySettingsSidebar({
       data-testid="lobby-settings-sidebar"
       className="flex shrink-0 flex-col border-b-2 border-[#181412] bg-[#101a14] md:w-[268px] md:border-b-0 md:border-r-2"
     >
-      <div className="va-cel-modal-header flex shrink-0 flex-col justify-center border-b-2 border-[#181412] px-4 py-3.5 md:h-[88px] md:px-4 md:py-0">
+      <div className="va-cel-modal-header flex shrink-0 flex-col justify-center border-b-2 border-[#181412] px-4 py-3.5 md:min-h-[88px] md:px-4 md:py-3">
         <div className="flex items-center justify-between gap-2">
           <h2 id={titleId} className="va-text-heading whitespace-nowrap text-[var(--ink-primary)]">
             {messages.lobby.matchSetup}

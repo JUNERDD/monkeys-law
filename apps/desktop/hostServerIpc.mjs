@@ -34,6 +34,12 @@ export function enableDesktopHost(gameOrigins, { signalingOrigins }) {
     return Boolean(origin && URL.canParse(url) && isGameDocument(new URL(url), origin));
   }
 
+  function isValidActiveSender(contents) {
+    return Boolean(
+      contents && !contents.isDestroyed() && isInstalledDocument(contents, contents.getURL()),
+    );
+  }
+
   function fromGame({ sender, senderFrame }) {
     return Boolean(
       senderFrame &&
@@ -47,11 +53,18 @@ export function enableDesktopHost(gameOrigins, { signalingOrigins }) {
   let activeGuestCount = 0;
   let blockerId = null;
   let unexpectedExit = false;
+  let quittingApp = false;
+  let installingUpdate = false;
   let lifecycleQueue = Promise.resolve();
 
   const observedOwners = new WeakSet();
+  const senderEpochs = new WeakMap();
   const allowCloseWindows = new WeakSet();
-  const closePromptOpen = new WeakSet();
+  const closePromptState = new WeakMap();
+
+  function bumpSenderEpoch(contents) {
+    senderEpochs.set(contents, (senderEpochs.get(contents) ?? 0) + 1);
+  }
 
   function enqueueLifecycle(task) {
     const run = lifecycleQueue.then(task, task);
@@ -128,13 +141,23 @@ export function enableDesktopHost(gameOrigins, { signalingOrigins }) {
     if (observedOwners.has(contents)) return;
     observedOwners.add(contents);
     contents.once('destroyed', () => {
+      bumpSenderEpoch(contents);
       if (ownerContents === contents) {
-        void enqueueLifecycle(() => stopSessionInternal({ killChild: true }));
+        void enqueueLifecycle(() => {
+          if (ownerContents !== contents) return;
+          return stopSessionInternal({ killChild: true });
+        });
       }
     });
     contents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
-      if (!isInPlace && isMainFrame && ownerContents === contents) {
-        void enqueueLifecycle(() => stopSessionInternal({ killChild: true }));
+      if (!isInPlace && isMainFrame) {
+        bumpSenderEpoch(contents);
+        if (ownerContents === contents) {
+          void enqueueLifecycle(() => {
+            if (ownerContents !== contents) return;
+            return stopSessionInternal({ killChild: true });
+          });
+        }
       }
     });
   }
@@ -143,17 +166,34 @@ export function enableDesktopHost(gameOrigins, { signalingOrigins }) {
     if (!fromGame(event)) {
       throw new Error('FORBIDDEN');
     }
+    observeOwnerCleanup(event.sender);
+    const startEpoch = senderEpochs.get(event.sender) ?? 0;
+    const isStartStillValid = () =>
+      isValidActiveSender(event.sender) && (senderEpochs.get(event.sender) ?? 0) === startEpoch;
+
     return enqueueLifecycle(async () => {
+      if (!isStartStillValid()) {
+        throw new Error('REQUEST_ABORTED');
+      }
       await stopSessionInternal({ killChild: false });
+      if (!isStartStillValid()) {
+        await stopSessionInternal({ killChild: true });
+        throw new Error('REQUEST_ABORTED');
+      }
       ownerContents = event.sender;
-      observeOwnerCleanup(event.sender);
       ensurePowerBlocker();
       try {
         await hostProcess.ensureStarted();
+        if (!isStartStillValid() || ownerContents !== event.sender) {
+          throw new Error('REQUEST_ABORTED');
+        }
         const signaling = await registerP2pSignalingRoom({
           signalingOrigins,
           fetchImpl: (url, opts) => net.fetch(url, opts),
         });
+        if (!isStartStillValid() || ownerContents !== event.sender) {
+          throw new Error('REQUEST_ABORTED');
+        }
         const created = await hostProcess.sendCommand({
           type: 'create_room',
           input: {
@@ -161,6 +201,9 @@ export function enableDesktopHost(gameOrigins, { signalingOrigins }) {
             requestedRoomCode: signaling.roomCode,
           },
         });
+        if (!isStartStillValid() || ownerContents !== event.sender) {
+          throw new Error('REQUEST_ABORTED');
+        }
         if (!created?.ok) {
           throw new Error(
             `${created?.code ?? 'CREATE_ROOM_FAILED'}: ${created?.message ?? 'Failed to create local host room.'}`,
@@ -227,6 +270,10 @@ export function enableDesktopHost(gameOrigins, { signalingOrigins }) {
     });
   });
 
+  app.on('before-quit', () => {
+    quittingApp = true;
+  });
+
   app.once('will-quit', () => {
     peerBridge.closeAll(1001, 'app_quitting');
     releasePowerBlocker();
@@ -235,11 +282,18 @@ export function enableDesktopHost(gameOrigins, { signalingOrigins }) {
 
   function attachWindowCloseGuard(win) {
     win.on('close', (event) => {
-      if (allowCloseWindows.has(win)) return;
+      if (installingUpdate || allowCloseWindows.has(win)) return;
       if (!activeRoom || activeGuestCount <= 0 || win.webContents !== ownerContents) return;
+      const wasQuittingApp = quittingApp;
+      quittingApp = false;
       event.preventDefault();
-      if (closePromptOpen.has(win)) return;
-      closePromptOpen.add(win);
+      const openPrompt = closePromptState.get(win);
+      if (openPrompt) {
+        if (wasQuittingApp) openPrompt.quitApp = true;
+        return;
+      }
+      const promptState = { quitApp: wasQuittingApp };
+      closePromptState.set(win, promptState);
       const zh = app.getLocale().toLowerCase().startsWith('zh');
       const guests = activeGuestCount;
       void dialog
@@ -259,19 +313,24 @@ export function enableDesktopHost(gameOrigins, { signalingOrigins }) {
         .then(async ({ response }) => {
           if (response !== 1) return;
           await enqueueLifecycle(() => stopSessionInternal({ killChild: true }));
-          if (!win.isDestroyed()) {
-            allowCloseWindows.add(win);
+          allowCloseWindows.add(win);
+          if (promptState.quitApp) {
+            app.quit();
+          } else if (!win.isDestroyed()) {
             win.close();
           }
         })
         .finally(() => {
-          closePromptOpen.delete(win);
+          closePromptState.delete(win);
         });
     });
   }
 
   return {
     attachWindowCloseGuard,
+    markInstallingUpdate(active = true) {
+      installingUpdate = Boolean(active);
+    },
     stopHostSession: () => enqueueLifecycle(() => stopSessionInternal({ killChild: true })),
   };
 }

@@ -37,20 +37,27 @@ export function LobbyP2pStatusBadge({
     const guests = status.hostStats?.connectedGuests ?? 0;
     const directCount = status.hostStats?.directCount ?? 0;
     const relayCount = status.hostStats?.relayCount ?? 0;
+    const signalingExpired = Boolean(status.hostStats?.signalingExpired);
     const signalingReconnecting =
-      status.hostStats !== null && status.hostStats.signalingConnected === false;
+      !signalingExpired &&
+      status.hostStats !== null &&
+      status.hostStats.signalingConnected === false;
     const hasBreakdown = guests > 0 && (directCount > 0 || relayCount > 0);
     const breakdownText = hasBreakdown ? p2p.statusHostPathBreakdown(directCount, relayCount) : '';
     const label = compact ? p2p.statusHostCompact(guests) : p2p.statusHostBadge(guests);
     const titleParts = [p2p.statusHostBadge(guests)];
     if (breakdownText) titleParts.push(breakdownText);
-    if (signalingReconnecting) titleParts.push(p2p.statusSignalingReconnecting);
+    if (signalingExpired) titleParts.push(p2p.statusSignalingExpired);
+    else if (signalingReconnecting) titleParts.push(p2p.statusSignalingReconnecting);
 
     return (
       <span
         data-testid="lobby-p2p-status-badge"
         data-p2p-role="host"
         data-p2p-path="host_local"
+        data-p2p-signaling={
+          signalingExpired ? 'expired' : signalingReconnecting ? 'reconnecting' : 'connected'
+        }
         aria-label={p2p.statusBadgeAria}
         title={titleParts.join(' · ')}
         className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] border-[2px] border-[#181412] bg-[#10261c] font-extrabold text-[#bbf7d0] shadow-[0_2px_0_#12100e] ring-1 ring-inset ring-[#5ee08d]/45 ${
@@ -60,7 +67,11 @@ export function LobbyP2pStatusBadge({
         <span
           aria-hidden="true"
           className={`h-2 w-2 shrink-0 rounded-full border border-[#181412] ${
-            signalingReconnecting ? 'bg-[#f4c430]' : 'bg-[#5ee08d]'
+            signalingExpired
+              ? 'bg-[#fb7185]'
+              : signalingReconnecting
+                ? 'bg-[#f4c430]'
+                : 'bg-[#5ee08d]'
           }`}
         />
         <ArenaIcon name="server" size={12} className="shrink-0 text-[#5ee08d]" />
