@@ -12,7 +12,7 @@ import { createLinkedJobController } from './queue/signalHelpers.js';
 import type {
   ActiveBossMutatorJobEntry,
   ActiveJobEntry,
-  CompileQueueOptions,
+  CompileQueueOptions as BaseCompileQueueOptions,
   EnqueueBossMutatorCompileInput,
   EnqueueBossMutatorCompileResult,
   EnqueueWishCompileInput,
@@ -21,8 +21,12 @@ import type {
 } from './queue/types.js';
 import { CompileWorkerPool } from './queue/workerPool.js';
 
+export interface CompileQueueOptions extends BaseCompileQueueOptions {
+  /** Optional explicit worker module URL for bundled host runtimes. */
+  readonly compileWorkerUrl?: URL;
+}
+
 export type {
-  CompileQueueOptions,
   EnqueueBossMutatorCompileInput,
   EnqueueBossMutatorCompileResult,
   EnqueueWishCompileInput,
@@ -30,9 +34,18 @@ export type {
   WorkerEnvDiagnostics,
 } from './queue/types.js';
 
-function resolveCompileWorkerUrl(): URL {
+function resolveCompileWorkerUrl(override?: URL): URL {
+  if (override) {
+    return override;
+  }
   const isTsSource = import.meta.url.endsWith('.ts');
-  return new URL(isTsSource ? './compileWorker.ts' : './compileWorker.js', import.meta.url);
+  const isMjsBundle = import.meta.url.endsWith('.mjs');
+  const fileName = isTsSource
+    ? './compileWorker.ts'
+    : isMjsBundle
+      ? './compileWorker.mjs'
+      : './compileWorker.js';
+  return new URL(fileName, import.meta.url);
 }
 
 /**
@@ -54,7 +67,7 @@ export class CompileQueue {
 
   constructor(options: CompileQueueOptions = {}) {
     this.pool = new CompileWorkerPool({
-      workerUrl: resolveCompileWorkerUrl(),
+      workerUrl: resolveCompileWorkerUrl(options.compileWorkerUrl),
       ...(options.workerCount !== undefined ? { workerCount: options.workerCount } : {}),
       ...(options.orphanWatchdogMs !== undefined
         ? { orphanWatchdogMs: options.orphanWatchdogMs }

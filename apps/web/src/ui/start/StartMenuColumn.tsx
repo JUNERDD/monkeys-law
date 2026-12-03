@@ -8,6 +8,7 @@ import { ArtImage } from '../primitives.js';
 import { DesktopUpdateControls } from './DesktopUpdateControls.js';
 import { StartJoinRoomPanel } from './StartJoinRoomPanel.js';
 import { StartOnlineHostControls } from './StartOnlineHostControls.js';
+import { resolveStartMenuModeCopy } from './StartP2pHostControls.js';
 import type { DesktopUpdates } from './useDesktopUpdates.js';
 
 export interface StartMenuColumnProps {
@@ -60,13 +61,14 @@ export function StartMenuColumn({
   onChangePlayNetworkMode,
 }: StartMenuColumnProps): JSX.Element {
   const { locale, messages } = useI18n();
-  const localSolo = playNetworkMode === 'local_solo';
-  const storySubline =
-    completedChaptersCount > 0
-      ? messages.startScreen.storyModeProgress(completedChaptersCount, totalChaptersCount)
-      : localSolo
-        ? messages.startScreen.soloStoryDesc(totalChaptersCount)
-        : messages.startScreen.storyModeDesc(totalChaptersCount);
+  const modeCopy = resolveStartMenuModeCopy(
+    playNetworkMode,
+    completedChaptersCount,
+    totalChaptersCount,
+    connectingAction,
+    locale,
+    messages,
+  );
 
   return (
     <div
@@ -103,7 +105,7 @@ export function StartMenuColumn({
 
         {!compactLandscape && (
           <p className="va-text-body mt-2.5 max-w-[44ch] text-pretty font-bold text-[#f5f7f0] [text-shadow:0_2px_0_#09120c,0_4px_14px_rgba(4,10,6,0.78)] lg:w-[460px]">
-            {localSolo ? messages.startScreen.soloTagline : messages.startScreen.tagline}
+            {modeCopy.tagline}
           </p>
         )}
         {desktopUpdates && <DesktopUpdateControls updates={desktopUpdates} location="home" />}
@@ -177,14 +179,10 @@ export function StartMenuColumn({
                       compactLandscape ? 'text-[14.5px] leading-tight' : 'va-text-heading'
                     }`}
                   >
-                    {connectingAction
-                      ? messages.app.enteringArena
-                      : messages.startScreen.arenaModeTitle}
+                    {modeCopy.arenaTitle}
                   </span>
                   <span className="shrink-0 rounded-md border border-[#09120c] bg-[#09120c]/35 px-1.5 py-0.5 text-[9px] font-black tracking-wider text-[#fef08a]">
-                    {localSolo
-                      ? pickBilingualText('VS BOTS', '对战电脑', locale)
-                      : pickBilingualText('PVP CHAOS', '乱斗竞技', locale)}
+                    {modeCopy.arenaBadge}
                   </span>
                 </span>
                 <span
@@ -192,9 +190,7 @@ export function StartMenuColumn({
                     compactLandscape ? 'text-[11px] leading-tight' : 'va-text-sm'
                   }`}
                 >
-                  {localSolo
-                    ? messages.startScreen.soloArenaDesc
-                    : messages.startScreen.arenaModeDesc}
+                  {modeCopy.arenaDesc}
                 </span>
               </span>
               <ArenaIcon
@@ -238,9 +234,7 @@ export function StartMenuColumn({
                       compactLandscape ? 'text-[14.5px] leading-tight' : 'va-text-heading'
                     }`}
                   >
-                    {localSolo
-                      ? messages.startScreen.soloStoryTitle
-                      : messages.startScreen.storyModeTitle}
+                    {modeCopy.storyTitle}
                   </span>
                   <span className="shrink-0 rounded-md border border-[#f4c430]/70 bg-[#2a210a] px-1.5 py-0.5 text-[9px] font-black tracking-wider text-[#f4c430]">
                     {pickBilingualText('EXPEDITION', '远征战役', locale)}
@@ -251,7 +245,7 @@ export function StartMenuColumn({
                     compactLandscape ? 'text-[11px] leading-tight' : 'va-text-sm'
                   }`}
                 >
-                  {storySubline}
+                  {modeCopy.storySubline}
                 </span>
               </span>
               <ArenaIcon

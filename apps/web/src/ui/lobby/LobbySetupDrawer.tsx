@@ -153,6 +153,7 @@ export function LobbySetupDrawer({
           className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 bg-gradient-to-r from-[#8b5e1a] via-[#f4c430] to-[#8b5e1a]"
         />
         <LobbySettingsSidebar
+          isHost={isHost}
           isLocalSolo={isLocalSolo}
           titleId={titleId}
           idPrefix={idPrefix}

@@ -14,8 +14,8 @@
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
-    "desktop": "turbo run build --filter=@monkeys-law/web && pnpm --filter @monkeys-law/desktop start",
-    "desktop:package": "turbo run build --filter=@monkeys-law/web && pnpm --filter @monkeys-law/desktop package"
+    "desktop": "turbo run build --filter=@monkeys-law/web --filter=@monkeys-law/server && node apps/desktop/scripts/stageHostServer.mjs && pnpm --filter @monkeys-law/desktop start",
+    "desktop:package": "turbo run build --filter=@monkeys-law/web --filter=@monkeys-law/server && node apps/desktop/scripts/stageHostServer.mjs && pnpm --filter @monkeys-law/desktop package"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

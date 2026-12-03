@@ -1,13 +1,16 @@
 import type { JSX } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { ArenaIcon } from '../icons.js';
+import { buildLobbyInviteUrl } from '../lobby/useLobbyController.js';
 import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { useClipboardCopy } from '../shared/timeoutRegistry.js';
 import { StartNetworkModeSwitch } from './StartNetworkModeSwitch.js';
+import { StartP2pHostControls } from './StartP2pHostControls.js';
 
 export interface StartOnlineHostControlsProps {
   readonly playNetworkMode: PlayNetworkMode;
   readonly onChangePlayNetworkMode: (next: PlayNetworkMode) => void;
+  readonly desktopHostAvailable?: boolean;
   readonly hostAsSpectator: boolean;
   readonly onToggleHostAsSpectator: () => void;
   readonly roomCodePreview?: string;
@@ -16,14 +19,16 @@ export interface StartOnlineHostControlsProps {
 }
 
 export function buildSpectatorShareUrl(roomCode: string, origin?: string): string {
-  const safeCode = encodeURIComponent(roomCode.trim().toUpperCase());
-  const baseOrigin = origin ?? (typeof window === 'undefined' ? '' : window.location.origin);
-  return `${baseOrigin}/room/${safeCode}?spectate=1`;
+  return buildLobbyInviteUrl(roomCode, {
+    ...(origin !== undefined ? { origin } : {}),
+    spectate: true,
+  });
 }
 
 export function StartOnlineHostControls({
   playNetworkMode,
   onChangePlayNetworkMode,
+  desktopHostAvailable,
   hostAsSpectator,
   onToggleHostAsSpectator,
   roomCodePreview = '',
@@ -41,9 +46,14 @@ export function StartOnlineHostControls({
       <StartNetworkModeSwitch
         mode={playNetworkMode}
         onChangeMode={onChangePlayNetworkMode}
+        {...(desktopHostAvailable !== undefined ? { desktopHostAvailable } : {})}
         disabled={disabled}
         compactLandscape={compactLandscape}
       />
+
+      {playNetworkMode === 'p2p_host' && (
+        <StartP2pHostControls compactLandscape={compactLandscape} />
+      )}
 
       {playNetworkMode === 'online' && (
         <div className="px-1">

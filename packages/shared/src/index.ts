@@ -7,6 +7,7 @@ export * from './events.js';
 export * from './fighters.js';
 export * from './maps.js';
 export * from './mod-api.js';
+export * from './p2p.js';
 export * from './prng.js';
 export * from './protocol.js';
 export * from './providers.js';

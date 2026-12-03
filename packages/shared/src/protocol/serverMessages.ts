@@ -137,6 +137,10 @@ export const SERVER_ERROR_CODES = [
   'AGENT_TURN_LIMIT_REACHED',
   'WAIT_CONFLICT',
   'SPECTATOR_ACTION_FORBIDDEN',
+  'P2P_ROOM_OFFLINE',
+  'P2P_SIGNALING_FAILED',
+  'P2P_ICE_FAILED',
+  'HOST_CLOSED',
 ] as const;
 
 export type ServerErrorCode = (typeof SERVER_ERROR_CODES)[number];

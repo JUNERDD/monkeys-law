@@ -144,7 +144,54 @@ The v0.7.0 macOS package uses an ad hoc signature and ships without Apple notari
 
 ---
 
-## 6. Security & Operational Checklist
+## 6. WebRTC P2P Signaling Worker & Optional Pure-IP `coturn` TURN
+
+Desktop built-in Listen Server rooms (`P2P-XXXXXX`) run gameplay directly over encrypted WebRTC `RTCDataChannel` links once peers finish a lightweight ~0.5s SDP/ICE handshake coordinated by the standalone Cloudflare Worker in `ops/p2p-signaling/` (one SQLite-backed `SignalingRoomDO` Durable Object per room code with WebSocket Hibernation).
+
+### Deploy `ops/p2p-signaling` on Cloudflare Workers
+
+1. Copy the redacted Wrangler template into the gitignored `tmp/` directory and fill in `account_id`, `zone_id`, and your signaling hostname route (for example `signal.monkeyslaw.cc/*`):
+
+```bash
+mkdir -p tmp/p2p-signaling
+cp -n ops/p2p-signaling/wrangler.example.jsonc tmp/p2p-signaling/wrangler.jsonc
+```
+
+2. Validate the bundle and deploy the Worker with its initial SQLite Durable Object migration (`new_sqlite_classes: ["SignalingRoomDO"]`):
+
+```bash
+wrangler deploy --dry-run --config tmp/p2p-signaling/wrangler.jsonc --outdir tmp/p2p-signaling/bundle
+wrangler deploy --config tmp/p2p-signaling/wrangler.jsonc
+```
+
+3. Verify the signaling worker unit tests locally and probe `/healthz`:
+
+```bash
+node --test ops/p2p-signaling/*.test.mjs
+curl https://signal.YOUR_DOMAIN.example/healthz
+```
+
+Clients default to `https://signal.monkeyslaw.cc` and support an ordered comma-separated fallback list via `MONKEYS_LAW_SIGNALING_URLS` (desktop main process) or `VITE_SIGNALING_URLS` (web renderer).
+
+### Optional pure-IP `coturn` TURN fallback
+
+Most residential connections complete direct UDP/DTLS hole-punching using the configured `STUN_URLS`. For strict symmetric NAT4 peers (~15–20% of campus or mobile networks), deploy a `coturn` instance with `use-auth-secret` and `static-auth-secret`, then bind pure-IP TURN URLs in `tmp/p2p-signaling/wrangler.jsonc`:
+
+```jsonc
+"TURN_URLS": "[\"turn:203.0.113.10:3478?transport=udp\",\"turn:203.0.113.10:3478?transport=tcp\"]"
+```
+
+Store the matching shared secret as a Wrangler secret (never commit it to Git):
+
+```bash
+wrangler secret put TURN_SHARED_SECRET --config tmp/p2p-signaling/wrangler.jsonc
+```
+
+`ops/p2p-signaling/turnCredentials.mjs` issues ephemeral RFC 8489 HMAC-SHA1 credentials (`username: "<expiry>:<peerId>"`) strictly for active rooms with an online host. See [ops/p2p-signaling/README.md](../ops/p2p-signaling/README.md) for endpoint details.
+
+---
+
+## 7. Security & Operational Checklist
 
 - Keep `ALLOW_LOCAL_OLLAMA=false` and `ALLOW_CUSTOM_LLM_BASE_URL=false` in public deployments.
 - Mount `/app/data` on persistent local disk (avoid network filesystems for SQLite WAL).

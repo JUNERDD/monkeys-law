@@ -1,4 +1,4 @@
-import { getCampaignMission } from '@monkeys-law/shared';
+import { getCampaignMission, isP2pRoomCode } from '@monkeys-law/shared';
 import type {
   CampaignMissionId,
   DifficultyLevel,
@@ -9,6 +9,7 @@ import type {
 } from '@monkeys-law/shared';
 import { isGameUiTarget } from '../../input/keyBindings.js';
 import { useEffect, useState } from 'react';
+import { resolveSignalingUrls } from '../../transport/webrtc/index.js';
 import { globalModalEscapeStack } from '../shared/modalStack.js';
 import { createInviteCopyController, useClipboardCopy } from '../shared/timeoutRegistry.js';
 import type { InviteCopyController } from '../shared/timeoutRegistry.js';
@@ -60,6 +61,35 @@ export function resolveEffectiveLobbyDrawer(
   isPve: boolean,
 ): LobbyActiveDrawer {
   return drawer === 'mission' && !isPve ? 'none' : drawer;
+}
+
+export interface BuildLobbyInviteUrlOptions {
+  readonly origin?: string;
+  readonly spectate?: boolean;
+  readonly signalingUrls?: readonly string[] | string;
+}
+
+export function buildLobbyInviteUrl(
+  roomCode: string,
+  options: BuildLobbyInviteUrlOptions = {},
+): string {
+  const normalizedCode = roomCode.trim().toUpperCase();
+  const safeCode = encodeURIComponent(normalizedCode);
+  const spectate =
+    options.spectate ??
+    (typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('spectate') === '1');
+  const spectateQuery = spectate ? '?spectate=1' : '';
+  const fallbackOrigin = typeof window === 'undefined' ? '' : window.location.origin;
+  const defaultOrigin = isP2pRoomCode(normalizedCode)
+    ? (resolveSignalingUrls(options.signalingUrls)[0] ?? fallbackOrigin)
+    : fallbackOrigin;
+  const rawOrigin = options.origin ?? defaultOrigin;
+  const cleanOrigin = rawOrigin === 'null' ? '' : rawOrigin.replace(/\/+$/, '');
+  if (!cleanOrigin) {
+    return normalizedCode;
+  }
+  return `${cleanOrigin}/room/${safeCode}${spectateQuery}`;
 }
 
 export function useLobbyController({
@@ -118,8 +148,7 @@ export function useLobbyController({
 
   const handleCopyInvite = () => {
     if (isLocalSolo) return;
-    const origin = typeof window === 'undefined' ? '' : window.location.origin;
-    void copyInviteText(`${origin}/room/${roomState.roomCode}`);
+    void copyInviteText(buildLobbyInviteUrl(roomState.roomCode));
   };
 
   const toggleDrawer = (target: Exclude<LobbyActiveDrawer, 'none'>) => {

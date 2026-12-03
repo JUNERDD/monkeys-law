@@ -11,15 +11,9 @@ import { createLocalSoloSocket } from './localWorker/localSoloSocket.js';
 import { PacketLossMonitor } from './packetLossMonitor.js';
 import { clearStoredReconnectToken, getStoredReconnectToken } from './reconnectStorage.js';
 import { RoomClientCommands } from './roomClientCommands.js';
-import {
-  bindTransportSocketHandlers,
-  createTransportSessionState,
-  handleRemoteVisibilityTransition,
-  handleRemoteWakeTransition,
-  handleTransportHeartbeatTimeout,
-  type TransportSessionHost,
-} from './transportSessionLifecycle.js';
+import * as Lifecycle from './transportSessionLifecycle.js';
 import { VisibilityController, getVisibilityDocument } from './visibilityMonitor.js';
+import * as WebRtc from './webrtc/index.js';
 import {
   DEFAULT_WS_CLIENT_PING_INTERVAL_MS,
   DEFAULT_WS_CLIENT_PONG_TIMEOUT_MS,
@@ -34,8 +28,8 @@ import {
   type ConnectionState,
   type GameTransportCallbacks,
   type GameTransportOptions,
+  type GameTransportP2pPathMode,
   type LocalSoloConnectParams,
-  type WebSocketFactory,
 } from './wsTypes.js';
 
 export { ApiClientError, parseErrorResponse, readJsonResponse } from './httpJson.js';
@@ -61,21 +55,22 @@ export type {
   ConnectionState,
   GameTransportCallbacks,
   GameTransportOptions,
+  GameTransportP2pPathMode,
   LocalSoloConnectParams,
   TerminalDisconnectInfo,
   WebSocketCloseEventLike,
   WebSocketFactory,
   WebSocketLike,
 } from './wsTypes.js';
+export type HostP2pConnectParams = WebRtc.HostP2pConnectParams;
 
 const WS_OPEN = 1;
 const MIN_DEFAULT_RECONNECT_WINDOW_MS = 45_000;
 
 export class GameTransport extends RoomClientCommands {
-  private readonly wsUrl: string;
+  private readonly endpointConfig: WebRtc.TransportEndpointResolverConfig;
   private readonly storage: Storage | null | undefined;
   private readonly fallbackStorage: Storage | null | undefined;
-  private readonly createWebSocket: WebSocketFactory;
   private readonly nowMs: () => number;
   private readonly preferredWireEncoding: WireEncoding | undefined;
   private readonly reconnect: ReconnectScheduler;
@@ -83,18 +78,23 @@ export class GameTransport extends RoomClientCommands {
   private readonly packetLoss = new PacketLossMonitor();
   private readonly binaryDecoder = new BinarySnapshotDecoder();
   private readonly visibility = new VisibilityController();
-  private readonly session = createTransportSessionState();
-  private readonly sessionHost: TransportSessionHost;
+  private readonly session = Lifecycle.createTransportSessionState();
+  private readonly sessionHost: Lifecycle.TransportSessionHost;
+  private activeEndpoint: WebRtc.ResolvedTransportEndpoint | null = null;
+  private hostP2pBridge: WebRtc.DesktopHostBridge | null = null;
+  private lastP2pPathMode: GameTransportP2pPathMode = null;
   private callbacks: GameTransportCallbacks;
 
   constructor(callbacks: GameTransportCallbacks = {}, options: GameTransportOptions = {}) {
     super(options.apiBaseUrl ?? '', options.fetchImpl);
     this.callbacks = callbacks;
-    this.wsUrl = options.wsUrl ?? deriveDefaultWsUrl();
+    const wsUrl = options.wsUrl ?? deriveDefaultWsUrl();
+    const createWs = options.createWebSocket ?? ((url) => wrapBrowserWebSocket(new WebSocket(url)));
+    this.endpointConfig = WebRtc.buildEndpointResolverConfig(wsUrl, createWs, options, (m) =>
+      this.emitP2pPathMode(m),
+    );
     this.storage = options.storage;
     this.fallbackStorage = options.fallbackStorage;
-    this.createWebSocket =
-      options.createWebSocket ?? ((url) => wrapBrowserWebSocket(new WebSocket(url)));
     this.nowMs = options.nowMs ?? (() => Date.now());
     this.preferredWireEncoding = options.wireEncoding;
     const defaultWindowMs = Math.max(MIN_DEFAULT_RECONNECT_WINDOW_MS, RECONNECT_GRACE_SEC * 1000);
@@ -107,7 +107,7 @@ export class GameTransport extends RoomClientCommands {
     this.heartbeat = new WsHeartbeatController(
       {
         sendPing: () => this.sendPing(),
-        onTimeout: () => handleTransportHeartbeatTimeout(this.sessionHost),
+        onTimeout: () => Lifecycle.handleTransportHeartbeatTimeout(this.sessionHost),
       },
       options.heartbeatIntervalMs ?? DEFAULT_WS_CLIENT_PING_INTERVAL_MS,
       options.heartbeatTimeoutMs ?? DEFAULT_WS_CLIENT_PONG_TIMEOUT_MS,
@@ -129,6 +129,7 @@ export class GameTransport extends RoomClientCommands {
       sendMessage: (msg) => this.send(msg),
       closeCurrentSocket: () => this.closeCurrentSocket(),
       openReconnectSocket: () => this.openSocket(true),
+      onTransportDisconnected: () => this.clearActiveP2pEndpoint(),
     };
   }
 
@@ -139,6 +140,7 @@ export class GameTransport extends RoomClientCommands {
   getWireEncoding = (): WireEncoding => this.session.wireEncoding;
   getPacketLossPct = (): number | null => this.packetLoss.getLossPct();
   getProtocolErrorCount = (): number => this.packetLoss.getProtocolErrorCount();
+  getP2pPathMode = (): GameTransportP2pPathMode => this.activeEndpoint?.getP2pPathMode() ?? null;
   isLocalSolo = (): boolean => this.session.localSoloMode;
   isJoined = (): boolean => this.session.state === 'connected' && this.session.hasJoinedRoom;
   getParticipantRole = (): ParticipantRole | undefined =>
@@ -156,18 +158,13 @@ export class GameTransport extends RoomClientCommands {
   };
 
   connect(params: ConnectParams): void {
-    this.resetTransportBeforeConnect(false);
-    const normalized = normalizeConnectParams(params, (code) =>
-      getStoredReconnectToken(code, this.storage, this.fallbackStorage, this.nowMs),
-    );
-    this.session.lastConnectParams = normalized;
-    if (normalized.roomCode) this.session.roomCode = normalized.roomCode;
-    if (normalized.reconnectToken) this.session.reconnectToken = normalized.reconnectToken;
-    this.visibility.attach(
-      (hidden) => handleRemoteVisibilityTransition(this.sessionHost, hidden),
-      () => handleRemoteWakeTransition(this.sessionHost),
-    );
-    this.openSocket(false);
+    this.startRemoteConnect(params, null);
+  }
+
+  connectHostP2p(params: HostP2pConnectParams): void {
+    const bridge = params.bridge ?? WebRtc.getDesktopHostBridge();
+    if (!bridge) throw new Error('Desktop host bridge is unavailable.');
+    this.startRemoteConnect(params, bridge);
   }
 
   connectLocalSolo(params: LocalSoloConnectParams): void {
@@ -198,22 +195,19 @@ export class GameTransport extends RoomClientCommands {
       ...(params.tickMs !== undefined ? { tickMs: params.tickMs } : {}),
       nowMs: this.nowMs,
     });
-    bindTransportSocketHandlers(this.sessionHost, socket, true);
+    Lifecycle.bindTransportSocketHandlers(this.sessionHost, socket, true);
   }
 
   disconnect(): void {
     this.session.intentionalDisconnect = true;
-    this.session.localSoloMode = false;
-    this.session.soloMenuPaused = false;
-    this.session.lastSentSoloHidden = null;
-    this.session.resumeReconnectOnForeground = false;
-    this.session.hasJoinedRoom = false;
+    this.resetSessionTransientFlags(false);
     this.heartbeat.stop();
     this.visibility.detach();
     this.binaryDecoder.reset();
     this.packetLoss.reset();
     this.reconnect.clear();
     this.closeCurrentSocket();
+    this.clearActiveP2pEndpoint();
     this.setState('disconnected');
   }
 
@@ -250,20 +244,58 @@ export class GameTransport extends RoomClientCommands {
     return this.send({ type: 'PING', clientTimeMs: this.nowMs() });
   }
 
-  private resetTransportBeforeConnect(localSolo: boolean): void {
-    this.heartbeat.stop();
-    this.reconnect.clear();
-    this.closeCurrentSocket();
-    this.binaryDecoder.reset();
-    this.packetLoss.reset();
-    this.session.intentionalDisconnect = false;
+  private startRemoteConnect(
+    params: ConnectParams,
+    hostBridge: WebRtc.DesktopHostBridge | null,
+  ): void {
+    this.resetTransportBeforeConnect(false);
+    this.hostP2pBridge = hostBridge;
+    const normalized = normalizeConnectParams(params, (code) =>
+      getStoredReconnectToken(code, this.storage, this.fallbackStorage, this.nowMs),
+    );
+    this.session.lastConnectParams = normalized;
+    this.session.roomCode = normalized.roomCode ?? null;
+    this.session.reconnectToken = normalized.reconnectToken ?? null;
+    this.visibility.attach(
+      (hidden) => Lifecycle.handleRemoteVisibilityTransition(this.sessionHost, hidden),
+      () => Lifecycle.handleRemoteWakeTransition(this.sessionHost),
+    );
+    this.openSocket(false);
+  }
+
+  private resetSessionTransientFlags(localSolo: boolean): void {
     this.session.localSoloMode = localSolo;
     this.session.soloMenuPaused = false;
     this.session.lastSentSoloHidden = null;
     this.session.resumeReconnectOnForeground = false;
     this.session.hasJoinedRoom = false;
+  }
+
+  private resetTransportBeforeConnect(localSolo: boolean): void {
+    this.heartbeat.stop();
+    this.reconnect.clear();
+    this.closeCurrentSocket();
+    this.clearActiveP2pEndpoint();
+    this.binaryDecoder.reset();
+    this.packetLoss.reset();
+    this.session.intentionalDisconnect = false;
+    this.resetSessionTransientFlags(localSolo);
     this.session.wireEncoding = 'json';
     this.reconnect.reset();
+  }
+
+  private clearActiveP2pEndpoint(): void {
+    this.hostP2pBridge = null;
+    this.activeEndpoint = null;
+    this.clearRestTransportOverride();
+    this.emitP2pPathMode(null);
+  }
+
+  private emitP2pPathMode(mode: GameTransportP2pPathMode): void {
+    if (this.lastP2pPathMode !== mode) {
+      this.lastP2pPathMode = mode;
+      this.callbacks.onP2pPathModeChange?.(mode);
+    }
   }
 
   private openSocket(isReconnect: boolean): void {
@@ -272,7 +304,21 @@ export class GameTransport extends RoomClientCommands {
     this.session.wireEncoding = 'json';
     this.binaryDecoder.reset();
     this.setState(isReconnect ? 'reconnecting' : 'connecting');
-    bindTransportSocketHandlers(this.sessionHost, this.createWebSocket(this.wsUrl), false);
+    const roomCode = this.session.roomCode ?? this.session.lastConnectParams?.roomCode;
+    const endpoint = WebRtc.resolveConnectEndpoint(
+      roomCode,
+      this.endpointConfig,
+      this.hostP2pBridge,
+      isReconnect,
+    );
+    this.activeEndpoint = endpoint;
+    if (endpoint.fetchOverride) {
+      this.setRestTransportOverride(endpoint.fetchOverride, endpoint.apiBaseUrlOverride);
+    } else {
+      this.clearRestTransportOverride();
+    }
+    this.emitP2pPathMode(endpoint.getP2pPathMode());
+    Lifecycle.bindTransportSocketHandlers(this.sessionHost, endpoint.socket, false);
   }
 
   private syncSoloVisibility(force = false): void {

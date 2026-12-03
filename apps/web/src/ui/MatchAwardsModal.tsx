@@ -23,6 +23,7 @@ export interface MatchAwardsModalProps {
   readonly activeRules: readonly ActiveRuleSlot[];
   readonly isHost: boolean;
   readonly isLocalSolo?: boolean;
+  readonly hideDeckShare?: boolean;
   readonly onSaveDeck: (roomId: string, matchId: string) => Promise<CreateDeckResponse>;
   readonly onPlayAgain: (mode: 'replay' | 'remix') => void;
   readonly onLeaveRoom?: () => void;
@@ -37,6 +38,7 @@ export function MatchAwardsModal({
   activeRules,
   isHost,
   isLocalSolo = false,
+  hideDeckShare = false,
   onSaveDeck,
   onPlayAgain,
   onLeaveRoom,
@@ -169,7 +171,7 @@ export function MatchAwardsModal({
 
       <AwardsGrid awards={awards} />
 
-      {!isLocalSolo && (
+      {!isLocalSolo && !hideDeckShare && (
         <DeckShareSection
           roomId={roomId}
           matchId={matchId}

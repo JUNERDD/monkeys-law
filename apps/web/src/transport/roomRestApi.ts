@@ -194,21 +194,42 @@ export async function refreshHostLlmModels(
 export class RoomRestClient {
   protected readonly apiBaseUrl: string;
   protected readonly fetchImpl: FetchLike | undefined;
+  private restFetchOverride: FetchLike | undefined;
+  private restApiBaseUrlOverride: string | undefined;
 
   constructor(apiBaseUrl = '', fetchImpl?: FetchLike) {
     this.apiBaseUrl = apiBaseUrl;
     this.fetchImpl = fetchImpl;
   }
 
-  private restOpts(): RestRequestOptions {
+  protected setRestTransportOverride(fetchImpl?: FetchLike, apiBaseUrl?: string): void {
+    this.restFetchOverride = fetchImpl;
+    this.restApiBaseUrlOverride = apiBaseUrl;
+  }
+
+  protected clearRestTransportOverride(): void {
+    this.restFetchOverride = undefined;
+    this.restApiBaseUrlOverride = undefined;
+  }
+
+  private centralRestOpts(): RestRequestOptions {
     return {
       apiBaseUrl: this.apiBaseUrl,
       ...(this.fetchImpl ? { fetchImpl: this.fetchImpl } : {}),
     };
   }
 
+  private restOpts(): RestRequestOptions {
+    const activeFetch = this.restFetchOverride ?? this.fetchImpl;
+    const activeBase = this.restApiBaseUrlOverride ?? this.apiBaseUrl;
+    return {
+      apiBaseUrl: activeBase,
+      ...(activeFetch ? { fetchImpl: activeFetch } : {}),
+    };
+  }
+
   createRoom(req: CreateRoomRequest = {}): Promise<CreateRoomResponse> {
-    return createRoom(req, this.restOpts());
+    return createRoom(req, this.centralRestOpts());
   }
 
   fetchDeckPreview(deckId: string): Promise<DeckPreview> {

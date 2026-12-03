@@ -77,6 +77,7 @@ export interface TransportSessionHost {
   readonly sendMessage: (msg: ClientMessage) => boolean;
   readonly closeCurrentSocket: () => void;
   readonly openReconnectSocket: () => void;
+  readonly onTransportDisconnected?: () => void;
 }
 
 export function bindTransportSocketHandlers(
@@ -116,7 +117,13 @@ export function bindTransportSocketHandlers(
     }
     const { message: msg, wireMeta } = parsed;
     if (!isLocalSolo && msg.type === 'SNAPSHOT') {
-      host.packetLoss.recordSnapshotTick(msg.snapshot.tick, wireMeta, msg.snapshot.phase);
+      const hidden = Boolean(getVisibilityDocument()?.hidden);
+      host.packetLoss.recordSnapshotTick(
+        msg.snapshot.tick,
+        wireMeta,
+        msg.snapshot.phase,
+        hidden ? undefined : host.nowMs(),
+      );
     }
     dispatchParsedServerMessage(msg, callbacks, {
       onWelcomeAccepted: (welcome) => {
@@ -203,6 +210,7 @@ export function handleTransportSocketClose(
     s.reconnectToken = null;
     host.reconnect.clear();
     host.detachVisibility();
+    host.onTransportDisconnected?.();
     host.setState('disconnected');
     host.getCallbacks().onTerminalDisconnect?.(terminal);
     return;
@@ -220,6 +228,7 @@ export function handleTransportSocketClose(
         return;
       }
       host.detachVisibility();
+      host.onTransportDisconnected?.();
       host.setState('disconnected');
     },
   );
@@ -241,6 +250,7 @@ export function handleRemoteVisibilityTransition(
   if (s.localSoloMode) return;
   if (hidden) {
     host.heartbeat.setPaused(true);
+    host.packetLoss.clearStallTracking();
     if (s.state === 'connected' && s.hasJoinedRoom) {
       host.sendMessage({ type: 'CLIENT_VISIBILITY', hidden: true });
     }

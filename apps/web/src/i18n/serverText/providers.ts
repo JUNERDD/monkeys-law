@@ -2,8 +2,18 @@ import type { TerminalDisconnectInfo } from '../../transport/GameTransport.js';
 import { EN_MESSAGES } from '../locales/en.js';
 import { ZH_CN_MESSAGES } from '../locales/zh-CN.js';
 import type { Locale } from '../types.js';
+import { localizeServerError } from './errors.js';
 
 export const HAS_CJK_RE = /[\u3400-\u9fff]/;
+
+const TERMINAL_REASON_ERROR_CODES: ReadonlySet<string> = new Set([
+  'P2P_ROOM_OFFLINE',
+  'P2P_SIGNALING_FAILED',
+  'P2P_ICE_FAILED',
+  'HOST_CLOSED',
+  'ROOM_FULL',
+  'ROOM_NOT_FOUND',
+]);
 
 const HTTP_STATUS_RE = /\bHTTP\s+(\d{3})\b/i;
 const KEYRING_AVAILABLE_RE = /^OS keyring \(([^)]+)\) (?:is available|ready)\.?$/i;
@@ -34,6 +44,12 @@ export function localizeLlmNotice(notice: string, locale: Locale): string {
 }
 
 export function localizeTerminalDisconnect(info: TerminalDisconnectInfo, locale: Locale): string {
+  if (!info.replaced) {
+    const reasonCode = info.reason?.trim().toUpperCase();
+    if (reasonCode && TERMINAL_REASON_ERROR_CODES.has(reasonCode)) {
+      return localizeServerError(reasonCode, '', locale);
+    }
+  }
   if (locale === 'en') {
     return info.message || EN_MESSAGES.transport.connectionClosed;
   }

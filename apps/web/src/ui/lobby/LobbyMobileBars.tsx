@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/index.js';
 import { ArenaIcon, FighterAvatar } from '../icons.js';
 import type { LobbyActiveDrawer } from '../LobbyOverlay.js';
 import { useDeviceCapabilities } from '../mobile/useDeviceCapabilities.js';
+import { LobbyP2pStatusBadge } from './LobbyP2pStatusBadge.js';
 
 export interface LobbyMobileBarsProps {
   readonly roomState: RoomStatePayload;
@@ -87,6 +88,12 @@ export function LobbyMobileBars({
               </span>
             </button>
           )}
+          <LobbyP2pStatusBadge
+            roomCode={roomState.roomCode}
+            isHost={isHost}
+            isLocalSolo={isLocalSolo}
+            compact
+          />
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">

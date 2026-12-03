@@ -7,11 +7,9 @@ import type { FighterId, RoomConfigPatch, RoomStatePayload } from '@monkeys-law/
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { Dispatch, FormEvent, MutableRefObject, SetStateAction } from 'react';
 import type { SfxEngine } from '../../audio/sfxEngine.js';
-import { localizeServerError } from '../../i18n/index.js';
 import type { Locale, TranslationMessages } from '../../i18n/index.js';
 import type { ArenaRenderer } from '../../render/arenaRenderer.js';
 import type { SnapshotInterpolator } from '../../render/interpolator.js';
-import { ApiClientError } from '../../transport/GameTransport.js';
 import type { GameTransport } from '../../transport/GameTransport.js';
 import type { AnnouncementToast } from '../banners/CombatAlertOverlays.js';
 import { DEFAULT_CAMERA_MODE, getNextCameraMode, writeStoredCameraMode } from '../cameraMode.js';
@@ -20,7 +18,10 @@ import { DEFAULT_PLAY_NETWORK_MODE } from '../playNetworkMode.js';
 import type { PlayNetworkMode } from '../playNetworkMode.js';
 import { pickDefaultNicknameIndices } from './pveSessionHelpers.js';
 import type { ParsedRoute } from './pveSessionHelpers.js';
+import { executeRoomDeckLaunch, localizeRoomActionError } from './roomDeckLaunchHelpers.js';
 import type { PendingDeckConfig } from './transportCallbacks.js';
+import { useP2pRoomActions } from './useP2pRoomActions.js';
+import type { UseP2pRoomActionsParams } from './useP2pRoomActions.js';
 import { useRoomByokActions } from './useRoomByokActions.js';
 
 export interface UseRoomActionsParams {
@@ -33,6 +34,8 @@ export interface UseRoomActionsParams {
   readonly selectedFighterId: FighterId;
   readonly joinCodeInput: string;
   readonly hostAsSpectator?: boolean;
+  readonly isHost?: boolean;
+  readonly roomState?: RoomStatePayload | null;
   readonly cameraMode?: CameraMode;
   readonly playNetworkMode?: PlayNetworkMode;
   readonly transport: GameTransport;
@@ -41,6 +44,9 @@ export interface UseRoomActionsParams {
   readonly setPendingDeckConfig: (cfg: PendingDeckConfig | null) => void;
   readonly onResetSession: () => void;
   readonly onSyncCameraMode: (mode: CameraMode) => void;
+  readonly onRegisterP2pTeardown?: UseP2pRoomActionsParams['onRegisterP2pTeardown'];
+  readonly getHostBridge?: UseP2pRoomActionsParams['getHostBridge'];
+  readonly createBridgeController?: UseP2pRoomActionsParams['createBridgeController'];
   readonly setCustomPlayerName: Dispatch<SetStateAction<string | null>>;
   readonly setDefaultNickIndices: Dispatch<
     SetStateAction<{ readonly adjIdx: number; readonly nounIdx: number }>
@@ -105,6 +111,7 @@ export function useRoomActions(params: UseRoomActionsParams) {
   }, []);
 
   const byokActions = useRoomByokActions(paramsRef);
+  const { isHostingP2pRoom, launchP2pHostRoom, stopP2pHostSession } = useP2pRoomActions(paramsRef);
 
   const handleQuickPlayOrCreate = useCallback(
     async (launchPveCampaign = false, options?: { readonly hostAsSpectator?: boolean }) => {
@@ -120,20 +127,27 @@ export function useRoomActions(params: UseRoomActionsParams) {
         const name = cleanPlayerName();
         const networkMode = p.playNetworkMode ?? DEFAULT_PLAY_NETWORK_MODE;
         if (networkMode === 'local_solo') {
+          stopP2pHostSession();
           p.interpolator.reset();
           p.transport.connectLocalSolo({
             playerName: name,
             fighterId: paramsRef.current.selectedFighterId,
             initialConfig: launchPveCampaign
-              ? {
-                  matchMode: 'pve_campaign',
-                  campaignMissionId: DEFAULT_CAMPAIGN_MISSION_ID,
-                }
+              ? { matchMode: 'pve_campaign', campaignMissionId: DEFAULT_CAMPAIGN_MISSION_ID }
               : {},
           });
           return;
         }
+        if (networkMode === 'p2p_host') {
+          await launchP2pHostRoom(name, launchPveCampaign, Boolean(options?.hostAsSpectator));
+          return;
+        }
         const spectateHost = Boolean(options?.hostAsSpectator ?? p.hostAsSpectator);
+        stopP2pHostSession();
+        if (!p.transport.isJoined() && typeof p.transport.disconnect === 'function') {
+          p.transport.disconnect();
+          p.setConnectingAction(true);
+        }
         const created = await p.transport.createRoom(
           launchPveCampaign
             ? {
@@ -153,17 +167,13 @@ export function useRoomActions(params: UseRoomActionsParams) {
         });
       } catch (err: unknown) {
         const cur = paramsRef.current;
-        const msg =
-          err instanceof ApiClientError
-            ? localizeServerError(err.code, err.message, cur.locale)
-            : err instanceof Error
-              ? localizeServerError(undefined, err.message, cur.locale)
-              : cur.messages.app.createRoomFailed;
-        cur.setErrorBanner(msg);
+        cur.setErrorBanner(
+          localizeRoomActionError(err, cur.locale, cur.messages.app.createRoomFailed),
+        );
         cur.setConnectingAction(false);
       }
     },
-    [cleanPlayerName],
+    [cleanPlayerName, launchP2pHostRoom, stopP2pHostSession],
   );
 
   const connectToCode = useCallback(
@@ -175,6 +185,7 @@ export function useRoomActions(params: UseRoomActionsParams) {
       p.sfx.play('ui_confirm');
       manualJoinRef.current = true;
       autoJoinedRef.current = true;
+      stopP2pHostSession();
       p.setPendingDeckConfig(null);
       p.setErrorBanner(null);
       p.setConnectingAction(true);
@@ -187,7 +198,7 @@ export function useRoomActions(params: UseRoomActionsParams) {
           : { fighterId: p.selectedFighterId }),
       });
     },
-    [cleanPlayerName],
+    [cleanPlayerName, stopP2pHostSession],
   );
 
   const handleJoinByCode = useCallback(
@@ -207,38 +218,30 @@ export function useRoomActions(params: UseRoomActionsParams) {
       const p = paramsRef.current;
       p.sfx.unlock();
       p.sfx.play('ui_confirm');
-      if (p.transport.isJoined()) {
-        p.transport.leaveRoom();
-        p.onResetSession();
-      }
       manualJoinRef.current = true;
       autoJoinedRef.current = true;
-      p.setErrorBanner(null);
-      const name = cleanPlayerName();
-      const created = await p.transport.createRoom({ deckId, playerName: name });
-      p.setPendingDeckConfig({
-        pureDeckReplay,
-        ...(soloMode ? { autoFillBots: true } : {}),
-      });
-      p.setPreviewDeckId(null);
-      p.interpolator.reset();
-      p.transport.connect({
-        playerName: name,
-        roomCode: created.roomCode,
+      await executeRoomDeckLaunch({
         deckId,
-        fighterId: paramsRef.current.selectedFighterId,
+        pureDeckReplay,
+        soloMode,
+        playerName: cleanPlayerName(),
+        getParams: () => paramsRef.current,
+        isHostingP2pRoom,
+        launchP2pHostRoom,
+        stopP2pHostSession,
       });
     },
-    [cleanPlayerName],
+    [cleanPlayerName, isHostingP2pRoom, launchP2pHostRoom, stopP2pHostSession],
   );
 
   const handleLeaveRoom = useCallback(() => {
     const p = paramsRef.current;
     p.sfx.play('ui_back');
     p.transport.leaveRoom();
+    stopP2pHostSession();
     p.onResetSession();
     if (typeof window !== 'undefined') window.history.replaceState(null, '', '/');
-  }, []);
+  }, [stopP2pHostSession]);
 
   const handleSelectFighter = useCallback((fighterId: FighterId) => {
     const p = paramsRef.current;

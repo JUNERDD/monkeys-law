@@ -1,12 +1,14 @@
-import { MAX_PLAYERS, getDifficultyPreset } from '@monkeys-law/shared';
+import { MAX_PLAYERS, getDifficultyPreset, isP2pRoomCode } from '@monkeys-law/shared';
 import type { DifficultyLevel, RoomStatePayload } from '@monkeys-law/shared';
 import { useRef } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
 import { useI18n } from '../../i18n/index.js';
 import { ArenaIcon } from '../icons.js';
 import type { ArenaIconName } from '../icons.js';
-import type { LobbyModeGroup } from './lobbyRoomView.js';
 import { Keycap } from '../primitives.js';
+import { useClipboardCopy } from '../shared/timeoutRegistry.js';
+import { LobbyP2pStatusBadge } from './LobbyP2pStatusBadge.js';
+import type { LobbyModeGroup } from './lobbyRoomView.js';
 
 export type SettingsSectionId = 'stage' | 'rules' | 'ai' | 'preferences' | 'controls';
 
@@ -35,6 +37,7 @@ export interface LobbySettingsSidebarProps {
   readonly titleId: string;
   readonly idPrefix: string;
   readonly roomState: RoomStatePayload;
+  readonly isHost?: boolean;
   readonly isLocalSolo?: boolean;
   readonly modeGroup: LobbyModeGroup;
   readonly activeModeLabel: string;
@@ -68,6 +71,7 @@ export function LobbySettingsSidebar({
   titleId,
   idPrefix,
   roomState,
+  isHost = false,
   isLocalSolo = false,
   modeGroup,
   activeModeLabel,
@@ -78,6 +82,8 @@ export function LobbySettingsSidebar({
   const { messages } = useI18n();
   const diffPreset = getDifficultyPreset(activeDifficulty);
   const tabRefs = useRef<Partial<Record<SettingsSectionId, HTMLButtonElement | null>>>({});
+  const { copied: codeCopied, copy: copyRoomCode } = useClipboardCopy(1600);
+  const isP2pRoom = !isLocalSolo && isP2pRoomCode(roomState.roomCode);
 
   const aiDotClass =
     roomState.llmStatus.llmMode === 'byok'
@@ -99,7 +105,7 @@ export function LobbySettingsSidebar({
       data-testid="lobby-settings-sidebar"
       className="flex shrink-0 flex-col border-b-2 border-[#181412] bg-[#101a14] md:w-[268px] md:border-b-0 md:border-r-2"
     >
-      <div className="va-cel-modal-header flex shrink-0 flex-col justify-center border-b-2 border-[#181412] px-4 py-3.5 md:h-[88px] md:px-4 md:py-0">
+      <div className="va-cel-modal-header flex shrink-0 flex-col justify-center border-b-2 border-[#181412] px-4 py-3.5 md:min-h-[88px] md:px-4 md:py-3">
         <div className="flex items-center justify-between gap-2">
           <h2 id={titleId} className="va-text-heading whitespace-nowrap text-[var(--ink-primary)]">
             {messages.lobby.matchSetup}
@@ -131,6 +137,37 @@ export function LobbySettingsSidebar({
             {messages.difficulties[activeDifficulty].name}
           </span>
         </div>
+
+        {isP2pRoom && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <LobbyP2pStatusBadge
+              roomCode={roomState.roomCode}
+              isHost={isHost}
+              isLocalSolo={isLocalSolo}
+              compact
+              showBreakdown
+            />
+            <button
+              type="button"
+              data-testid="lobby-copy-p2p-code-btn"
+              aria-label={messages.p2pHost.copyRoomCodeAria}
+              onClick={(ev) => {
+                ev.currentTarget.blur();
+                void copyRoomCode(roomState.roomCode);
+              }}
+              className="va-hardware-switch inline-flex h-8 cursor-pointer items-center gap-1 rounded-[8px] px-2 text-[10.5px] font-extrabold"
+            >
+              <ArenaIcon
+                name={codeCopied ? 'check' : 'copy'}
+                size={12}
+                className={codeCopied ? 'text-[#5EE08D]' : 'text-[#D4A44A]'}
+              />
+              <span>
+                {codeCopied ? messages.p2pHost.roomCodeCopied : messages.p2pHost.copyRoomCode}
+              </span>
+            </button>
+          </div>
+        )}
       </div>
 
       <nav aria-label={messages.settings.navAria} className="min-h-0 md:flex-1">

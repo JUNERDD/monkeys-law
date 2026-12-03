@@ -14,7 +14,11 @@ module.exports = {
     'installMac.mjs',
     'installPackage.mjs',
     'updateIpc.mjs',
-    'updatesPreload.cjs',
+    'hostServerIpc.mjs',
+    'hostServerPeerBridge.mjs',
+    'hostServerPolicy.mjs',
+    'hostServerProcess.mjs',
+    'preload.cjs',
   ],
   directories: {
     output: 'dist',
@@ -25,6 +29,10 @@ module.exports = {
       from: '../web/dist',
       to: 'game',
       filter: ['**/*', '!**/*.br', '!**/*.gz', '!**/*.map'],
+    },
+    {
+      from: 'node_modules/.cache/monkeys-law-host-server',
+      to: 'host-server',
     },
   ],
   protocols: [

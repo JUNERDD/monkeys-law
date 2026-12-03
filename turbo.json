@@ -40,6 +40,10 @@
       "dependsOn": ["^build"],
       "outputs": []
     },
+    "@monkeys-law/desktop#test": {
+      "dependsOn": ["@monkeys-law/server#build", "^build"],
+      "outputs": []
+    },
     "lint": {
       "outputs": []
     },
