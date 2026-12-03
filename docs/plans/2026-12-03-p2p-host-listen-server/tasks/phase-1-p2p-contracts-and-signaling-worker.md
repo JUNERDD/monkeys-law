@@ -23,11 +23,11 @@ Deliver the shared `@monkeys-law/shared` P2P addressing, signaling, and binary-d
 
 ## Task Todos
 
-- [ ] Implement `packages/shared/src/p2p/{addressing,signaling,deltaFrameInspect}.ts` and re-export from `packages/shared/src/index.ts`, reusing `packages/shared/src/protocol/binary/{io,snapshotDeltaTypes}.ts` without duplicating binary opcodes or breaking `bin_v1` wire compatibility.
-- [ ] Register lockstep P2P error codes (`P2P_ROOM_OFFLINE`, `P2P_SIGNALING_FAILED`, `P2P_ICE_FAILED`, `HOST_CLOSED`) in `packages/shared` and `apps/web/src/i18n/serverText/errors.ts` with full `en` and `zh-CN` parity.
-- [ ] Add `packages/shared/src/__tests__/p2pContracts.test.ts` verifying `P2P-XXXXXX` regex bounds, signaling schema size caps, and `inspectBinaryServerFrameForP2p` classification across `0x91` full snapshots, `0x92` pongs, pure-dynamic `0x93` deltas, and baseline/event-mutating `0x93` deltas.
-- [ ] Implement standalone `ops/p2p-signaling/{worker,roomDo,turnCredentials}.mjs`, `wrangler.example.jsonc`, and `README.md` following `ops/download-budget/` conventions (zero npm runtime deps, strict guest-to-host-only relay isolation, WebSocket Hibernation, SQLite DO storage, and Web Crypto HMAC-SHA1 TURN credentials).
-- [ ] Add `ops/p2p-signaling/worker.test.mjs` and wire it into `.github/workflows/ci.yml` alongside `ops/download-budget/*.test.mjs`.
+- [x] Implement `packages/shared/src/p2p/{addressing,signaling,deltaFrameInspect}.ts` and re-export from `packages/shared/src/index.ts`, reusing `packages/shared/src/protocol/binary/{io,snapshotDeltaTypes}.ts` without duplicating binary opcodes or breaking `bin_v1` wire compatibility.
+- [x] Register lockstep P2P error codes (`P2P_ROOM_OFFLINE`, `P2P_SIGNALING_FAILED`, `P2P_ICE_FAILED`, `HOST_CLOSED`) in `packages/shared` and `apps/web/src/i18n/serverText/errors.ts` with full `en` and `zh-CN` parity.
+- [x] Add `packages/shared/src/__tests__/p2pContracts.test.ts` verifying `P2P-XXXXXX` regex bounds, signaling schema size caps, and `inspectBinaryServerFrameForP2p` classification across `0x91` full snapshots, `0x92` pongs, pure-dynamic `0x93` deltas, and baseline/event-mutating `0x93` deltas.
+- [x] Implement standalone `ops/p2p-signaling/{worker,roomDo,turnCredentials}.mjs`, `wrangler.example.jsonc`, and `README.md` following `ops/download-budget/` conventions (zero npm runtime deps, strict guest-to-host-only relay isolation, WebSocket Hibernation, SQLite DO storage, and Web Crypto HMAC-SHA1 TURN credentials).
+- [x] Add `ops/p2p-signaling/worker.test.mjs` and wire it into `.github/workflows/ci.yml` alongside `ops/download-budget/*.test.mjs`.
 
 ## Verification
 

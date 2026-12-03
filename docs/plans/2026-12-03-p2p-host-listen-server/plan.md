@@ -1,8 +1,8 @@
 # Built-In WebRTC P2P Host Room (Listen Server) Implementation Plan
 
-Status: In progress
+Status: Completed
 Created: 2026-12-03
-Approval: Approved on 2026-12-03
+Approval: Completed on 2026-12-03
 
 ## Summary
 
@@ -42,10 +42,10 @@ Approval: Approved on 2026-12-03
 
 ## Plan Todos
 
-- [ ] **Phase 1 — 共享 P2P 契约与 Cloudflare DO 信令服务**（详见 [tasks/phase-1-p2p-contracts-and-signaling-worker.md](./tasks/phase-1-p2p-contracts-and-signaling-worker.md)）：在 `@monkeys-law/shared` 中**扩展**现有 `bin_v1` 二进制常量（复用 `snapshotDeltaTypes.ts`/`io.ts`，新建 `p2p/{addressing,signaling,deltaFrameInspect}.ts`）并锁步更新 `apps/web/src/i18n/serverText/errors.ts`；参照 `ops/download-budget/` 范式**新建**零依赖 Cloudflare Worker + SQLite Durable Object 信令模块 `ops/p2p-signaling/`（支持 WebSocket Hibernation、纯 IP TURN HMAC-SHA1 凭证与 `/room/P2P-XXXXXX` 唤醒跳转）并接入 `.github/workflows/ci.yml`。
-- [ ] **Phase 2 — Electron 内嵌房主服与三文件精简打包**（详见 [tasks/phase-2-desktop-embedded-host-server.md](./tasks/phase-2-desktop-embedded-host-server.md)）：在 `apps/server` 中**扩展** `RoomManager` 支持内部 `requestedRoomCode` 与可配置 `compileWorkerUrl`；**复用** Electron 45 内置 `Node 24.22.3 + node:sqlite` 与仓库已授权的 `esbuild`，新建 `stageHostServer.mjs` 生成 3 文件 `extraResources/host-server/`（零平台密钥），并在 `apps/desktop/` 新建 `hostServerIpc.mjs`、`hostServerEntry.mjs` 与统一 `preload.cjs`（复用 `updateIpc.mjs` 的 `fromGame` 校验模式，增加 `powerSaveBlocker` 与客机 REST 白名单 `403` 隔离）。
-- [ ] **Phase 3 — 双通道 WebRTC P2P 传输层、房主桥接与丢包统计修复**（详见 [tasks/phase-3-webrtc-dual-channel-transport.md](./tasks/phase-3-webrtc-dual-channel-transport.md)）：**适配** `GameTransport` 既有的 `WebSocketLike` 与 `FetchLike` 扩展点（参考 `localSoloSocket.ts` 模式，拒绝引入原生 C++ WebRTC 插件），在 `apps/web/src/transport/webrtc/` 新建 `dualChannelCodec.ts`（`baselineEpoch` + 单调 `wireSeq` 护栏）、`signalingClient.ts`、`webrtcGuestSocket.ts`、`webrtcGuestFetch.ts`、`hostP2pBridge.ts`（`<= 16` 客机上限 + `512KB` 背压断开）与 `transportEndpointResolver.ts`；同步**扩展** `packetLossMonitor.ts` 补齐 `wireSeq` 跳号与前台 TCP 卡顿粘包失效帧统计（解决云服与 P2P 虚报 `0.0%` 问题），并补齐高丢包乱序模拟集成测试。
-- [ ] **Phase 4 — 房主建房 UI、双语 i18n、文档同步与全链路验收**（详见 [tasks/phase-4-host-ui-i18n-and-e2e-verification.md](./tasks/phase-4-host-ui-i18n-and-e2e-verification.md)）：先拆分 `StartMenuColumn.tsx`/`useRoomActions.ts`/`useArenaSessionState.ts` 严守 `350` 行上限；**扩展** `playNetworkMode.ts` 与 `StartNetworkModeSwitch.tsx` 增加桌面端专属 `p2p_host` 模式（保持 `local_solo` 默认不破坏 `smokeInstalled.mjs`）；**新建**独立 `p2pHost` 双语 i18n 分片避免撑爆 `types/core.ts`；同步更新 `AGENTS.md` 与 `docs/DEPLOY.md`，完成全仓静态/单测/打包校验与实机渲染截图目检。
+- [x] **Phase 1 — 共享 P2P 契约与 Cloudflare DO 信令服务**（详见 [tasks/phase-1-p2p-contracts-and-signaling-worker.md](./tasks/phase-1-p2p-contracts-and-signaling-worker.md)）：在 `@monkeys-law/shared` 中**扩展**现有 `bin_v1` 二进制常量（复用 `snapshotDeltaTypes.ts`/`io.ts`，新建 `p2p/{addressing,signaling,deltaFrameInspect}.ts`）并锁步更新 `apps/web/src/i18n/serverText/errors.ts`；参照 `ops/download-budget/` 范式**新建**零依赖 Cloudflare Worker + SQLite Durable Object 信令模块 `ops/p2p-signaling/`（支持 WebSocket Hibernation、纯 IP TURN HMAC-SHA1 凭证与 `/room/P2P-XXXXXX` 唤醒跳转）并接入 `.github/workflows/ci.yml`。
+- [x] **Phase 2 — Electron 内嵌房主服与三文件精简打包**（详见 [tasks/phase-2-desktop-embedded-host-server.md](./tasks/phase-2-desktop-embedded-host-server.md)）：在 `apps/server` 中**扩展** `RoomManager` 支持内部 `requestedRoomCode` 与可配置 `compileWorkerUrl`；**复用** Electron 45 内置 `Node 24.22.3 + node:sqlite` 与仓库已授权的 `esbuild`，新建 `stageHostServer.mjs` 生成 3 文件 `extraResources/host-server/`（零平台密钥），并在 `apps/desktop/` 新建 `hostServerIpc.mjs`、`hostServerEntry.mjs` 与统一 `preload.cjs`（复用 `updateIpc.mjs` 的 `fromGame` 校验模式，增加 `powerSaveBlocker` 与客机 REST 白名单 `403` 隔离）。
+- [x] **Phase 3 — 双通道 WebRTC P2P 传输层、房主桥接与丢包统计修复**（详见 [tasks/phase-3-webrtc-dual-channel-transport.md](./tasks/phase-3-webrtc-dual-channel-transport.md)）：**适配** `GameTransport` 既有的 `WebSocketLike` 与 `FetchLike` 扩展点（参考 `localSoloSocket.ts` 模式，拒绝引入原生 C++ WebRTC 插件），在 `apps/web/src/transport/webrtc/` 新建 `dualChannelCodec.ts`（`baselineEpoch` + 单调 `wireSeq` 护栏）、`signalingClient.ts`、`webrtcGuestSocket.ts`、`webrtcGuestFetch.ts`、`hostP2pBridge.ts`（`<= 16` 客机上限 + `512KB` 背压断开）与 `transportEndpointResolver.ts`；同步**扩展** `packetLossMonitor.ts` 补齐 `wireSeq` 跳号与前台 TCP 卡顿粘包失效帧统计（解决云服与 P2P 虚报 `0.0%` 问题），并补齐高丢包乱序模拟集成测试。
+- [x] **Phase 4 — 房主建房 UI、双语 i18n、文档同步与全链路验收**（详见 [tasks/phase-4-host-ui-i18n-and-e2e-verification.md](./tasks/phase-4-host-ui-i18n-and-e2e-verification.md)）：先拆分 `StartMenuColumn.tsx`/`useRoomActions.ts`/`useArenaSessionState.ts` 严守 `350` 行上限；**扩展** `playNetworkMode.ts` 与 `StartNetworkModeSwitch.tsx` 增加桌面端专属 `p2p_host` 模式（保持 `local_solo` 默认不破坏 `smokeInstalled.mjs`）；**新建**独立 `p2pHost` 双语 i18n 分片避免撑爆 `types/core.ts`；同步更新 `AGENTS.md` 与 `docs/DEPLOY.md`，完成全仓静态/单测/打包校验与实机渲染截图目检。
 
 ## Grill-Me Outcome
 
@@ -79,4 +79,4 @@ Approval: Approved on 2026-12-03
 
 ## Approval
 
-- Status: Approved on 2026-12-03 (executing via multitask-coordinator + /swarm)
+- Status: Completed on 2026-12-03 (implemented and verified on branch `feat/p2p-host-listen-server`)

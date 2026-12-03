@@ -20,11 +20,11 @@ Package a zero-secret embedded build of `@monkeys-law/server` into `@monkeys-law
 
 ## Task Todos
 
-- [ ] Extend `apps/server/src/rooms/manager/types.ts` and `apps/server/src/rooms/roomManager.ts` with internal `requestedRoomCode` support and `compileQueue.ts` worker-URL resolution; cover with unit tests in `apps/server/src/__tests__/roomManagerRequestedCode.test.ts`.
-- [ ] Build `apps/desktop/hostServerEntry.mjs` and `apps/desktop/scripts/stageHostServer.mjs` using `esbuild` (`platform: 'node'`, `target: 'node24'`, `external: ['node:*']`) to produce the 3-file `host-server/` bundle (`hostServer.mjs`, `compileWorker.mjs`, QuickJS `.wasm`) and wire `extraResources` in `electron-builder.config.cjs` and root `package.json`.
-- [ ] Implement `apps/desktop/hostServerIpc.mjs` and unified `apps/desktop/preload.cjs`, integrating lazy `utilityProcess.fork()`, `powerSaveBlocker`, `fromGame(event)` IPC guards, guest REST allowlisting (`403` on BYOK/provider endpoints), and host window close confirmation in `apps/desktop/main.mjs`.
-- [ ] Update `apps/desktop/clientProtocol.mjs` CSP `connect-src` to include the validated signaling origin(s) while preserving strict HTTPS/loopback enforcement and `apps/desktop/tests/clientProtocol.test.mjs`.
-- [ ] Add `apps/desktop/tests/hostServerBundle.test.mjs` asserting zero `.env`/secret leakage in staged artifacts, working `node:sqlite` + QuickJS dry-run inside the Electron runtime, guest BYOK rejection, and `smokeInstalled.mjs` boot invariant (`local_solo` default untouched).
+- [x] Extend `apps/server/src/rooms/manager/types.ts` and `apps/server/src/rooms/roomManager.ts` with internal `requestedRoomCode` support and `compileQueue.ts` worker-URL resolution; cover with unit tests in `apps/server/src/__tests__/roomManagerRequestedCode.test.ts`.
+- [x] Build `apps/desktop/hostServerEntry.mjs` and `apps/desktop/scripts/stageHostServer.mjs` using `esbuild` (`platform: 'node'`, `target: 'node24'`, `external: ['node:*']`) to produce the 3-file `host-server/` bundle (`hostServer.mjs`, `compileWorker.mjs`, QuickJS `.wasm`) and wire `extraResources` in `electron-builder.config.cjs` and root `package.json`.
+- [x] Implement `apps/desktop/hostServerIpc.mjs` and unified `apps/desktop/preload.cjs`, integrating lazy `utilityProcess.fork()`, `powerSaveBlocker`, `fromGame(event)` IPC guards, guest REST allowlisting (`403` on BYOK/provider endpoints), and host window close confirmation in `apps/desktop/main.mjs`.
+- [x] Update `apps/desktop/clientProtocol.mjs` CSP `connect-src` to include the validated signaling origin(s) while preserving strict HTTPS/loopback enforcement and `apps/desktop/tests/clientProtocol.test.mjs`.
+- [x] Add `apps/desktop/tests/hostServerBundle.test.mjs` asserting zero `.env`/secret leakage in staged artifacts, working `node:sqlite` + QuickJS dry-run inside the Electron runtime, guest BYOK rejection, and `smokeInstalled.mjs` boot invariant (`local_solo` default untouched).
 
 ## Verification
 

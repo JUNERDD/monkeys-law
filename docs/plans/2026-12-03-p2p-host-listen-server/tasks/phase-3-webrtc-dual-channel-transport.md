@@ -20,12 +20,12 @@ Implement the browser/Electron-native WebRTC `RTCDataChannel` P2P transport laye
 
 ## Task Todos
 
-- [ ] Implement `apps/web/src/transport/webrtc/dualChannelCodec.ts` with `baselineEpoch` tracking, monotonic `wireSeq` drop guards, and bounded JSON-RPC framing for guest REST calls.
-- [ ] Implement `apps/web/src/transport/webrtc/signalingClient.ts` supporting multi-URL fallback, `GET /api/p2p/rooms/:code/ice`, trickle ICE relay, and background reconnect without tearing down live peers.
-- [ ] Implement `apps/web/src/transport/webrtc/{webrtcGuestSocket,webrtcGuestFetch,hostP2pBridge}.ts` reusing `inspectBinaryServerFrameForP2p` from `@monkeys-law/shared`, enforcing `maxPeers <= 16` and `512KB` `bufferedAmount` backpressure disconnect, and reporting ICE path type (`direct` vs `relay`).
-- [ ] Implement `apps/web/src/transport/webrtc/transportEndpointResolver.ts` and wire dynamic resolution into `apps/web/src/transport/GameTransport.ts` (`< 350L`) so `connect({ roomCode: 'P2P-XXXXXX' })` auto-routes to WebRTC while host sessions connect over `0ms` local loopback.
-- [ ] Upgrade `apps/web/src/transport/packetLossMonitor.ts` and `apps/web/src/transport/transportSessionLifecycle.ts` to count WebRTC `wireSeq` gaps (`serverDropped + wireSeqGap`) and visible full-rate TCP head-of-line post-stall (`>= 140ms`) coalesced-burst (`<= 8ms`) expired frames while keeping `15Hz`/`10Hz`/`5Hz` pacing and existing synchronous tests at `0.0%`.
-- [ ] Add deterministic unit and mock-RTC integration tests in `apps/web/src/__tests__/webrtcDualChannel.test.ts`, `apps/web/src/__tests__/webrtcTransportIntegration.test.ts`, and `apps/web/src/__tests__/gameTransport.test.ts` proving zero `PROTOCOL_ERROR`s under 25% simulated unreliable packet loss + reordering and accurate HUD loss percentages for both TCP stall bursts and UDP drops.
+- [x] Implement `apps/web/src/transport/webrtc/dualChannelCodec.ts` with `baselineEpoch` tracking, monotonic `wireSeq` drop guards, and bounded JSON-RPC framing for guest REST calls.
+- [x] Implement `apps/web/src/transport/webrtc/signalingClient.ts` supporting multi-URL fallback, `GET /api/p2p/rooms/:code/ice`, trickle ICE relay, and background reconnect without tearing down live peers.
+- [x] Implement `apps/web/src/transport/webrtc/{webrtcGuestSocket,webrtcGuestFetch,hostP2pBridge}.ts` reusing `inspectBinaryServerFrameForP2p` from `@monkeys-law/shared`, enforcing `maxPeers <= 16` and `512KB` `bufferedAmount` backpressure disconnect, and reporting ICE path type (`direct` vs `relay`).
+- [x] Implement `apps/web/src/transport/webrtc/transportEndpointResolver.ts` and wire dynamic resolution into `apps/web/src/transport/GameTransport.ts` (`< 350L`) so `connect({ roomCode: 'P2P-XXXXXX' })` auto-routes to WebRTC while host sessions connect over `0ms` local loopback.
+- [x] Upgrade `apps/web/src/transport/packetLossMonitor.ts` and `apps/web/src/transport/transportSessionLifecycle.ts` to count WebRTC `wireSeq` gaps (`serverDropped + wireSeqGap`) and visible full-rate TCP head-of-line post-stall (`>= 140ms`) coalesced-burst (`<= 8ms`) expired frames while keeping `15Hz`/`10Hz`/`5Hz` pacing and existing synchronous tests at `0.0%`.
+- [x] Add deterministic unit and mock-RTC integration tests in `apps/web/src/__tests__/webrtcDualChannel.test.ts`, `apps/web/src/__tests__/webrtcTransportIntegration.test.ts`, and `apps/web/src/__tests__/gameTransport.test.ts` proving zero `PROTOCOL_ERROR`s under 25% simulated unreliable packet loss + reordering and accurate HUD loss percentages for both TCP stall bursts and UDP drops.
 
 ## Verification
 

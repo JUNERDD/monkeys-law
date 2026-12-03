@@ -18,11 +18,11 @@ Pre-split near-350-line web UI files, expose the desktop-only `p2p_host` Listen 
 
 ## Task Todos
 
-- [ ] Pre-split `apps/web/src/ui/start/StartMenuColumn.tsx`, `apps/web/src/ui/app/useRoomActions.ts`, and `apps/web/src/ui/app/useArenaSessionState.ts` by extracting `StartP2pHostControls.tsx`, `useP2pRoomActions.ts`, and `createArenaTransport.ts`, keeping every non-test source file strictly `<= 350` lines.
-- [ ] Add dedicated bilingual `p2pHost` i18n slice (`types/p2pHost.ts`, `locales/en/p2pHost.ts`, `locales/zh-CN/p2pHost.ts`) covering mode switch labels, `fallback_only` + BYOK host guidance, P2P Direct/TURN status badges, and host close confirmation copy.
-- [ ] Extend `playNetworkMode.ts`, `StartNetworkModeSwitch.tsx`, and lobby HUD to support desktop-only `p2p_host` room hosting, automatic `P2P-XXXXXX` guest/spectator joining from both Desktop and Web, and clean host teardown on leave.
-- [ ] Update `AGENTS.md` (Section 2 `@monkeys-law/desktop` row & security invariants) and `docs/DEPLOY.md` (`ops/p2p-signaling` Wrangler deployment + optional pure-IP `coturn` HMAC-SHA1 configuration).
-- [ ] Add UI/i18n tests in `apps/web/src/__tests__/p2pHostUi.test.tsx`, run full monorepo verification (`pnpm check`, `pnpm build`, `pnpm --filter @monkeys-law/desktop test`, `node --test ops/p2p-signaling/*.test.mjs`), and capture live rendered screenshots of the start-screen mode switch and P2P lobby HUD to verify cel-vector UI cohesion.
+- [x] Pre-split `apps/web/src/ui/start/StartMenuColumn.tsx`, `apps/web/src/ui/app/useRoomActions.ts`, and `apps/web/src/ui/app/useArenaSessionState.ts` by extracting `StartP2pHostControls.tsx`, `useP2pRoomActions.ts`, and `createArenaTransport.ts`, keeping every non-test source file strictly `<= 350` lines.
+- [x] Add dedicated bilingual `p2pHost` i18n slice (`types/p2pHost.ts`, `locales/en/p2pHost.ts`, `locales/zh-CN/p2pHost.ts`) covering mode switch labels, `fallback_only` + BYOK host guidance, P2P Direct/TURN status badges, and host close confirmation copy.
+- [x] Extend `playNetworkMode.ts`, `StartNetworkModeSwitch.tsx`, and lobby HUD to support desktop-only `p2p_host` room hosting, automatic `P2P-XXXXXX` guest/spectator joining from both Desktop and Web, and clean host teardown on leave.
+- [x] Update `AGENTS.md` (Section 2 `@monkeys-law/desktop` row & security invariants) and `docs/DEPLOY.md` (`ops/p2p-signaling` Wrangler deployment + optional pure-IP `coturn` HMAC-SHA1 configuration).
+- [x] Add UI/i18n tests in `apps/web/src/__tests__/p2pHostUi.test.tsx`, run full monorepo verification (`pnpm check`, `pnpm build`, `pnpm --filter @monkeys-law/desktop test`, `node --test ops/p2p-signaling/*.test.mjs`), and capture live rendered screenshots of the start-screen mode switch and P2P lobby HUD to verify cel-vector UI cohesion.
 
 ## Verification
 
