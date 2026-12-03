@@ -21,7 +21,8 @@ import {
   DEFAULT_DECK_STATIC_GATE_TIMEOUT_MS,
   DEFAULT_MAX_CREATES_PER_IP_PER_MINUTE,
   DEFAULT_MAX_PENDING_UNJOINED_PER_IP,
-  generateRoomCode,
+  allocateRoomCode,
+  validateRequestedRoomCode,
   type CreateRoomInput,
   type CreateRoomResult,
   type RoomManagerOptions,
@@ -51,6 +52,7 @@ export class RoomManager {
 
   private readonly roomsByCode = new Map<string, RoomInstance>();
   private readonly roomsById = new Map<string, RoomInstance>();
+  private readonly pendingRequestedCodes = new Set<string>();
   private readonly rateLimiter: RoomCreationRateLimiter;
   private totalDeckStaticGateChecks = 0;
   private disposed = false;
@@ -163,6 +165,14 @@ export class RoomManager {
       };
     }
 
+    const isCodeTaken = (code: string): boolean =>
+      this.getRoomByCode(code) !== undefined || this.pendingRequestedCodes.has(code);
+    const requestedCheck = validateRequestedRoomCode(options.requestedRoomCode, isCodeTaken);
+    if (!requestedCheck.ok) {
+      return requestedCheck;
+    }
+    const requestedCode = requestedCheck.code;
+
     // Fail closed when behind a reverse proxy (TRUST_PROXY >= 1) and client IP cannot be verified
     if (this.trustProxyHops >= 1 && !options.clientIp) {
       return {
@@ -175,6 +185,9 @@ export class RoomManager {
     const reservation = this.rateLimiter.tryAcquireReservation(this.roomsById, options.clientIp);
     if (!reservation.ok) {
       return reservation;
+    }
+    if (requestedCode) {
+      this.pendingRequestedCodes.add(requestedCode);
     }
 
     try {
@@ -206,10 +219,7 @@ export class RoomManager {
         };
       }
 
-      let roomCode = generateRoomCode();
-      for (let attempt = 0; attempt < 32 && this.roomsByCode.has(roomCode); attempt++) {
-        roomCode = generateRoomCode();
-      }
+      const roomCode = allocateRoomCode(requestedCode, isCodeTaken);
       const roomId = `room_${crypto.randomBytes(6).toString('hex')}`;
 
       const clampedStocks =
@@ -250,6 +260,14 @@ export class RoomManager {
           message: `Maximum active room capacity (${this.maxRooms}) reached.`,
         };
       }
+      if (this.getRoomByCode(roomCode)) {
+        room.dispose('room_code_conflict');
+        return {
+          ok: false,
+          code: 'ROOM_CODE_CONFLICT',
+          message: `Room code "${roomCode}" is already in use.`,
+        };
+      }
 
       this.roomsByCode.set(roomCode, room);
       this.roomsById.set(roomId, room);
@@ -263,6 +281,9 @@ export class RoomManager {
         deckStaticGateChecks,
       };
     } finally {
+      if (requestedCode) {
+        this.pendingRequestedCodes.delete(requestedCode);
+      }
       this.rateLimiter.releaseReservation(reservation.ipKey);
     }
   }
@@ -300,6 +321,7 @@ export class RoomManager {
     }
     this.roomsById.clear();
     this.roomsByCode.clear();
+    this.pendingRequestedCodes.clear();
     this.rateLimiter.clear();
   }
 }
